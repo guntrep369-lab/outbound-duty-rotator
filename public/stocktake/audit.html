@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>ผลนับสต๊อก — ทีม Audit</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../wms-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
+<link rel="apple-touch-icon" href="../wms-icon-180.png">
+<link rel="stylesheet" href="../wms-theme.css">
+<!--
+  หน้าลิงก์ Audit: ทีม Audit นับแยกเองส่วนตัว ไม่ได้ใช้แอป เปิดหน้านี้จากลิงก์ที่หัวหน้าส่งใน LINE
+  (ปุ่ม 🔗 ลิงก์ Audit ในหน้านับสต๊อกใหญ่) ค้น SKU ที่สุ่มมาดูว่าทีม Inventory นับครบทุกโลหรือยัง นับได้เท่าไหร่
+  ผู้ใช้ตอบ 2026-12-03: ไม่ให้เห็นยอดในสมุด · ไม่ขึ้นชื่อคนนับ ขึ้นแค่เวลาที่นับ
+  ข้อมูลมาจาก ?api=st-look ของ apps-script/stocktake-api.gs ซึ่งตัดยอดในสมุด ชื่อคนนับ และผลของทีมบัญชีออกตั้งแต่ต้นทาง
+  หน้านี้คิดเองด้วย WmsStocktake.lookIndex · ดึงเพิ่มทุก 1 นาทีตอนเปิดหน้าอยู่
+  ไม่มีหน้าเข้าระบบและเมนูของ WMS · หัวหน้ากดทำลิงก์ใหม่ (↻) = รหัสเปลี่ยน ลิงก์นี้ใช้ไม่ได้อีก
+-->
+<!-- โหมดทดลอง (ลิงก์ #u=demo:st) ต้องมาก่อนทุกสคริปต์ · ปกติไม่ทำอะไร -->
+<script src="../wms-demo.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--wms-bg);color:var(--wms-text);font-family:var(--wms-font);-webkit-text-size-adjust:100%}
+.au{max-width:1100px;margin:0 auto;padding:0 12px 60px}
+.au-head{display:flex;align-items:center;gap:10px;padding:14px 0 10px}
+.au-head img{width:34px;height:34px;flex:none}
+.au-head .tt{flex:1;min-width:0}
+.au-head h1{font-size:17px;font-weight:700;line-height:1.3}
+.au-head p{font-size:12px;color:var(--wms-muted);margin-top:2px}
+.au-head p .err{color:#B91C1C;font-weight:600}
+.au-btn{flex:none;border:1px solid var(--wms-border2);background:var(--wms-surface);border-radius:999px;padding:7px 12px;
+  font:inherit;font-size:13px;color:var(--wms-text);cursor:pointer}
+.au-btn:disabled{opacity:.55;cursor:default}
+
+.top{position:sticky;top:0;z-index:3;background:var(--wms-bg);padding:2px 0 8px}
+.au-q{width:100%;font:inherit;font-size:16px;padding:11px 14px;border:1.5px solid var(--wms-border2);border-radius:10px;
+  background:var(--wms-surface);color:var(--wms-text)}
+.au-q:focus{outline:none;border-color:var(--wms-primary)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none;align-items:center}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid transparent;border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;
+  background:#E2E8F0;color:#334155;white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums;margin-left:3px}
+.chip.on{border-color:var(--wms-text)}
+.chip.ok{background:#D1FAE5;color:#065F46}
+.chip.left{background:#FEF3C7;color:#92400E}
+.chips .sp{flex:1}
+.info{flex:none;border:0;background:none;font:inherit;font-size:12px;color:var(--wms-muted);cursor:pointer;padding:4px 2px}
+.help{font-size:12.5px;line-height:1.6;color:var(--wms-muted);background:var(--wms-surface);border:1px solid var(--wms-border);
+  border-radius:10px;padding:8px 12px;margin-top:8px}
+.alert{border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.5;margin:0 0 8px;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE}
+.alert.warn{background:#FEF3C7;color:#92400E;border-color:#FCD34D}
+.miss{font-size:13px;color:#B91C1C;margin:0 0 8px;line-height:1.5}
+
+.wrap{overflow-x:auto;border:1px solid var(--wms-border);border-radius:10px;background:var(--wms-surface)}
+table.xl{width:100%;border-collapse:collapse;font-size:13px}
+.xl th{position:sticky;top:0;background:var(--wms-surface2);font-weight:600;font-size:12px;color:var(--wms-muted);text-align:left;
+  padding:7px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.xl td{padding:7px 8px;border-bottom:1px solid var(--wms-border);vertical-align:top}
+.xl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xl tr.sk{cursor:pointer}
+.xl tr.sk:hover td{background:var(--wms-surface2)}
+.xl tr.sk.open td{background:#EEF2FF}
+.xl td.sku b{font-weight:700;white-space:nowrap}
+.xl td.sku small{display:block;font-size:11px;color:var(--wms-muted);white-space:nowrap}
+.xl td.sku .nm2{display:none;white-space:normal}
+.xl td.qty{font-size:15px;font-weight:700}
+.xl td.chev{width:22px;color:var(--wms-muted);text-align:center}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.ok{background:#D1FAE5;color:#065F46}
+.tag.left{background:#FEF3C7;color:#92400E}
+.tag.wait{background:#E0E7FF;color:#3730A3}
+.tag.zero{background:#FEE2E2;color:#991B1B}
+.tag.mute{background:#F1F5F9;color:#64748B}
+.st small{display:block;font-size:11px;color:var(--wms-muted);margin-top:2px;white-space:nowrap}
+
+.xl tr.sub > td{padding:0 0 8px 0;background:#F8FAFF}
+table.locs{width:100%;border-collapse:collapse;font-size:12.5px}
+.locs th{font-size:11px;color:var(--wms-muted);font-weight:600;text-align:left;padding:5px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.locs td{padding:5px 8px;border-bottom:1px dashed var(--wms-border);vertical-align:top}
+.locs tr:last-child td{border-bottom:0}
+.locs td.loc{font-weight:700;white-space:nowrap}
+.locs td.tm{white-space:nowrap;color:var(--wms-muted);font-size:12px}
+.locs .lp{white-space:nowrap}
+.locs .lp small{color:var(--wms-muted)}
+.locs .dash{color:var(--wms-faint)}
+.more{font-size:12.5px;color:var(--wms-muted);text-align:center;padding:10px}
+
+.empty,.loading{text-align:center;color:var(--wms-muted);padding:40px 10px;font-size:14px}
+.empty img{width:120px;height:auto;display:block;margin:0 auto 8px}
+.fatal{text-align:center;padding:40px 16px}
+.fatal img{width:150px;height:auto}
+.fatal h2{font-size:18px;margin:10px 0 6px}
+.fatal p{font-size:14px;color:var(--wms-muted);line-height:1.6}
+
+/* มือถือ: ชื่อสินค้าย้ายไปใต้ SKU · ตาราง LOT / PO รวมเป็นช่องเดียว */
+@media (max-width:640px){
+  .xl th.nm,.xl td.nm{display:none}
+  .xl td.sku .nm2{display:block}
+  .locs th.po,.locs td.po{display:none}
+  .locs td.lp .po2{display:block}
+  .xl .lg,.locs th.tm,.locs td.tm{display:none}
+  .locs .tm2{display:block}
+  .xl td,.xl th{padding:7px 6px}
+}
+@media (min-width:641px){ .locs td.lp .po2,.locs .tm2{display:none} }
+.locs .tm2{font-size:11px;color:var(--wms-muted);margin-top:2px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="au">
+  <header class="au-head">
+    <img src="../icons/search.png" alt="" width="34" height="34">
+    <div class="tt"><h1 id="title">ผลนับสต๊อก</h1><p id="sub"></p></div>
+    <button type="button" class="au-btn" id="reload" data-act="reload" aria-label="โหลดใหม่">🔄</button>
+  </header>
+  <main id="main"><div class="loading">⏳ กำลังโหลดผลนับ…</div></main>
+</div>
+
+<script src="../wms-gas.js"></script>
+<script src="../wms-stocktake.js"></script>
+<script>
+'use strict';
+const ST = window.WmsStocktake;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 });
+const GONE = /ใช้ไม่ได้แล้ว|ยังไม่มีลิงก์|ไม่พบรอบ|ถูกหัวหน้าลบ/;   // ข้อความจากสคริปต์ = ลิงก์นี้ใช้ต่อไม่ได้
+const MAX_ROWS = 200;          // SKU ต่อหน้าจอ ที่เหลือพิมพ์ค้นเอา
+const POLL_MS = 60000;         // ดึงเพิ่มทุก 1 นาทีตอนเปิดหน้าอยู่
+const FULL_MS = 10 * 60000;    // ดึงใหม่ทั้งชุดทุก 10 นาที (แผนรอบ 2 / วันที่ 2 ที่หัวหน้าเพิ่งตั้ง)
+
+const L = ST.parseLookLink(location.hash);
+/* rows = แถวบันทึกนับตามเลขแถวในชีต · since = แถวสุดท้ายที่อ่านแล้ว */
+const A = { base: null, rows: new Map(), since: 0, round: null, index: [], q: '', view: 'all', open: new Set(), at: 0, fullAt: 0, loading: false, err: '' };
+
+/* ── โหลด ─────────────────────────────────────────────────────────────── */
+
+async function load(full) {
+  if (A.loading || !L) return;
+  A.loading = true; $('reload').disabled = true;
+  let again = false;
+  try {
+    const since = full || !A.base ? 0 : A.since;
+    const q = new URLSearchParams({ api: 'st-look', round: L.round, a: L.key, since: String(since) });
+    const d = await WmsGas.json(L.url + (L.url.includes('?') ? '&' : '?') + q.toString(), 'st-look', { retries: 1 });
+    if (d && d.error) throw new Error(d.error);
+    if (!d || !d.round || !Array.isArray(d.rows)) throw new Error('OLD');
+    const r0 = A.round;
+    if (since && r0 && (d.round.pass !== r0.pass || d.round.day !== r0.day || d.round.status !== r0.status)) again = true;   // รอบเปลี่ยนขั้น: แผน / วันที่ 2 ต้องดึงใหม่
+    else {
+      if (!since) { A.base = d; A.rows = new Map(); A.fullAt = Date.now(); }
+      d.rows.forEach(r => A.rows.set(r[0], r));
+      A.since = d.rows.reduce((m, r) => Math.max(m, r[0]), Math.max(since, +d.upto || 0));
+      A.round = d.round; A.at = Date.now(); A.err = '';
+      A.index = ST.lookIndex({ ...A.base, rows: [...A.rows.values()], round: d.round });
+      paint();
+    }
+  } catch (e) {
+    if (!A.base || GONE.test(e.message) || e.message === 'OLD') fatal(e.message);
+    else { A.err = 'ดึงล่าสุดไม่ได้ · ' + e.message; paintSub(); }
+  }
+  A.loading = false; $('reload').disabled = false;
+  if (again) load(true);
+}
+
+function fatal(msg) {
+  const old = msg === 'OLD', gone = GONE.test(msg) || msg === 'BADLINK';
+  $('sub').textContent = '';
+  const img = gone ? '../icons/empty-link.png' : '../icons/mascot-oops.png';
+  $('main').innerHTML = `<div class="fatal"><img src="${img}" alt="">
+    <h2>${old ? 'ยังเปิดไม่ได้' : gone ? 'ลิงก์นี้ใช้ไม่ได้' : 'โหลดผลนับไม่ได้'}</h2>
+    <p>${old ? 'สคริปต์นับสต๊อกยังเป็นรุ่นเก่า บอกหัวหน้าให้ Deploy สคริปต์รุ่นใหม่ก่อน'
+      : msg === 'BADLINK' ? 'ลิงก์ไม่ครบ ขอลิงก์ใหม่จากหัวหน้า' : esc(msg)}</p>
+    ${gone ? '' : '<p style="margin-top:12px"><button class="au-btn" data-act="reload">ลองใหม่</button></p>'}</div>`;
+}
+
+/* ── วาด ─────────────────────────────────────────────────────────────── */
+
+function hm(ms) {
+  if (!(ms > 0)) return '';
+  const t = ST.thaiTime(ms), now = ST.thaiTime(Date.now());
+  return t.d === now.d ? t.t.slice(0, 5) : t.s;
+}
+
+function paintSub() {
+  const r = A.round;
+  if (!r) return;
+  $('title').textContent = 'ผลนับสต๊อก · ' + (r.name || r.id);
+  $('sub').innerHTML = `${esc(r.status)} · อัปเดต ${esc(hm(A.at))}` + (A.err ? ` · <span class="err">${esc(A.err)}</span>` : '');
+}
+
+function alerts() {
+  const r = A.round;
+  if (r.status === 'ตั้งค่า') return '<div class="alert warn">ยังไม่เริ่มนับ</div>';
+  const out = [];
+  if (r.day === 1) out.push('<div class="alert">นับ 2 วัน · วันนี้วันแรก โลที่ยังขายอยู่จะนับวันที่ 2</div>');
+  if (r.pass >= 2 && r.status !== 'ปิดแล้ว') out.push('<div class="alert">กำลังนับรอบ 2 (นับซ้ำบางโล) · ตัวเลขโลที่รอนับซ้ำอาจเปลี่ยน</div>');
+  if (r.status === 'ปิดแล้ว') out.push('<div class="alert">ปิดรอบแล้ว</div>');
+  return out.join('');
+}
+
+function shell() {
+  $('main').innerHTML = `<div id="alerts"></div><div class="top">
+    <input id="q" class="au-q" type="search" placeholder="ค้น SKU / ชื่อสินค้า · วางรายการ SKU ได้" value="${esc(A.q)}"
+      autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="ค้น SKU">
+    <div class="chips" id="chips"></div>
+    <div class="help" id="help" hidden>ตัวเลข = ที่ทีม Inventory นับได้ (ไม่ใช่ยอดในสมุด) · โลที่นับซ้ำรอบ 2 แล้วใช้ตัวเลขรอบ 2<br>
+      นับครบ = ทุกโลของ SKU นี้นับแล้ว · โลของ SKU = โลที่สมุดบอกว่ามี กับโลที่ Inventory นับเจอ<br>
+      วางรายการ SKU จาก Excel (Ctrl+V) ได้ทีละหลายตัว · แตะแถวเพื่อดูราย Location / LOT / PO</div>
+  </div><div id="list"></div>`;
+}
+
+function stOf(s) {
+  const sub = [];
+  if (s.recount) sub.push(`รอนับซ้ำ ${s.recount} โล`);
+  if (s.skip) sub.push(`ไม่นับรอบนี้ ${s.skip} โล`);
+  const main = s.full ? '<span class="tag ok">นับครบ</span>'
+    : !s.left ? `<span class="tag wait">รอวันที่ 2 · ${s.wait} โล</span>`
+    : `<span class="tag left">ค้าง ${s.left + s.wait} โล</span>`;
+  return main + (sub.length ? `<small>${esc(sub.join(' · '))}</small>` : '');
+}
+
+const LOC_TAG = { 'นับแล้ว': 'ok', 'นับแล้ว ไม่เจอ': 'zero', 'ยังไม่นับ': 'left', 'รอวันที่ 2': 'wait', 'ไม่นับรอบนี้': 'mute' };
+
+function locsTable(s) {
+  const rows = [];
+  s.locs.forEach(l => {
+    const tags = `<span class="tag ${LOC_TAG[l.st] || 'mute'}">${esc(l.st)}</span>` +
+      (l.recount ? ' <span class="tag wait">รอนับซ้ำ</span>' : '') + (l.pass === 2 ? ' <span class="tag mute">รอบ 2</span>' : '') +
+      (l.extra && l.qty ? ' <span class="tag mute">นอกสมุด</span>' : '');
+    const lots = l.lots.length ? l.lots : [null];
+    lots.forEach((x, i) => {
+      const first = i === 0;
+      rows.push(`<tr>
+        <td class="loc">${first ? esc(l.loc) : ''}</td>
+        <td class="lp">${x ? `LOT ${esc(x.lot || '—')}<small class="po2">PO ${esc(x.po || '—')}</small>` : '<span class="dash">—</span>'}</td>
+        <td class="po">${x ? esc(x.po || '—') : ''}</td>
+        <td class="num">${x ? f(x.qty) : l.qty === 0 ? '0' : '<span class="dash">—</span>'}</td>
+        <td>${first ? tags + (l.at ? `<small class="tm2">${esc(hm(l.at))}</small>` : '') : ''}</td>
+        <td class="tm">${first ? esc(hm(l.at)) : ''}</td></tr>`);
+    });
+  });
+  return `<table class="locs"><thead><tr><th>Location</th><th>LOT</th><th class="po">PO</th><th class="num">นับได้</th><th>สถานะ</th><th class="tm">เวลา</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table>`;
+}
+
+function paintList() {
+  const res = ST.lookFind(A.index, A.q);
+  const nFull = res.rows.filter(s => s.full).length;
+  const rows = res.rows.filter(s => A.view === 'all' || (A.view === 'full' ? s.full : !s.full));
+  $('chips').innerHTML = [['all', 'ทั้งหมด', res.rows.length, ''], ['full', 'นับครบ', nFull, 'ok'], ['left', 'ยังไม่ครบ', res.rows.length - nFull, 'left']]
+    .map(([v, t, n, c]) => `<button type="button" class="chip ${c} ${A.view === v ? 'on' : ''}" data-view="${v}">${t}<b>${f(n)}</b></button>`).join('') +
+    `<span class="sp"></span><button type="button" class="info" data-act="help">ⓘ อ่านตัวเลขยังไง</button>`;
+  if (rows.length === 1) A.open.add(rows[0].k);
+  const miss = res.miss.length ? `<div class="miss">ไม่มีในรอบนี้ (สมุดไม่มี และ Inventory ไม่ได้นับเจอ): ${res.miss.map(esc).join(', ')}</div>` : '';
+  if (!rows.length) {
+    $('list').innerHTML = miss + `<div class="empty"><img src="../icons/empty-search.png" alt="">${A.index.length ? 'ไม่เจอ SKU นี้' : 'ยังไม่มีข้อมูลของรอบนี้'}</div>`;
+    return;
+  }
+  const show = rows.slice(0, MAX_ROWS);
+  $('list').innerHTML = miss + `<div class="wrap"><table class="xl"><thead><tr><th>SKU</th><th class="nm">ชื่อสินค้า</th>
+    <th class="num"><span class="lg">Inventory </span>นับได้</th><th class="num">โล<span class="lg">ที่นับแล้ว</span></th><th>สถานะ</th><th></th></tr></thead><tbody>` +
+    show.map(s => {
+      const open = A.open.has(s.k);
+      return `<tr class="sk ${open ? 'open' : ''}" data-k="${esc(s.k)}">
+        <td class="sku"><b>${esc(s.sku)}</b>${s.long && s.long !== s.sku ? `<small>${esc(s.long)}</small>` : ''}<small class="nm2">${esc(s.name)}</small></td>
+        <td class="nm">${esc(s.name)}</td>
+        <td class="num qty">${f(s.qty)}</td>
+        <td class="num">${f(s.done)}/${f(s.n - s.skip)}</td>
+        <td class="st">${stOf(s)}</td>
+        <td class="chev">${open ? '▾' : '▸'}</td></tr>` +
+        (open ? `<tr class="sub"><td colspan="6">${locsTable(s)}</td></tr>` : '');
+    }).join('') + '</tbody></table></div>' +
+    (rows.length > show.length ? `<div class="more">แสดง ${f(show.length)} จาก ${f(rows.length)} SKU · พิมพ์ค้นเพื่อดูตัวอื่น</div>` : '');
+}
+
+function paint() {
+  paintSub();
+  if (!$('q')) shell();
+  const al = alerts();
+  if ($('alerts').innerHTML !== al) $('alerts').innerHTML = al;
+  paintList();
+}
+
+/* ── ปุ่มและช่อง ─────────────────────────────────────────────────────── */
+
+let qTimer = 0;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => { A.q = e.target.value; paintList(); }, 120);
+});
+
+/* วางรายการ SKU จาก Excel: ช่องค้นบรรทัดเดียวตัดขึ้นบรรทัดใหม่ทิ้ง จึงแปลงเป็นคั่นด้วย , เอง · วางที่ไหนในหน้าก็ได้ */
+document.addEventListener('paste', e => {
+  const q = $('q');
+  if (!q || !A.base) return;
+  const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+  const inBox = e.target === q;
+  if (!/[\r\n\t]/.test(text.trim()) && inBox) return;   // คำเดียวในช่องค้น ให้เบราว์เซอร์วางเอง
+  if (!inBox && /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) return;
+  e.preventDefault();
+  const list = text.split(/[\r\n\t]+/).map(s => s.trim()).filter(Boolean);
+  q.value = list.length > 1 ? list.join(', ') : (list[0] || '');
+  A.q = q.value; A.view = 'all';
+  paintList();
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-view],[data-k]');
+  if (!t) return;
+  if (t.dataset.view) { A.view = t.dataset.view; paintList(); return; }
+  if (t.dataset.k) {
+    const k = t.dataset.k;
+    if (A.open.has(k)) A.open.delete(k); else A.open.add(k);
+    paintList(); return;
+  }
+  const act = t.dataset.act;
+  if (act === 'reload') { if (!A.base) $('main').innerHTML = '<div class="loading">⏳ กำลังโหลดผลนับ…</div>'; load(!A.base); }
+  else if (act === 'help') $('help').hidden = !$('help').hidden;
+});
+
+/* ── เริ่ม ────────────────────────────────────────────────────────────── */
+
+if (!L) fatal('BADLINK');
+else {
+  load(true);
+  setInterval(() => { if (document.visibilityState === 'visible') load(Date.now() - A.fullAt > FULL_MS); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && A.base && Date.now() - A.at > 30000) load(Date.now() - A.fullAt > FULL_MS);
+  });
+}
+</script>
+</body>
+</html>

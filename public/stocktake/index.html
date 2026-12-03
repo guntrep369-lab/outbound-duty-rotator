@@ -169,6 +169,11 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-q:focus{outline:none;border-color:var(--wms-primary)}
 .st-led{margin-top:4px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.7;color:var(--wms-text)}
 .st-led a{color:var(--wms-primary-dark)}
+.st-hist{margin-top:6px;font-size:12px;line-height:1.75;color:var(--wms-text)}
+.st-hist .old{color:var(--wms-muted);text-decoration:line-through}
+.st-hist .why{color:var(--wms-muted);margin:-3px 0 0 14px}
+.st-hist .me{font-weight:700}
+.st-hist .tm{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
 
 /* ── รอบ 2 และปิดรอบ ── */
 .st-g.edit{background:#FDF4FF;color:#A21CAF}
@@ -374,7 +379,7 @@ body.st-tv .ct-g .gh b{font-size:14px}
       <div>
         <h2>นับสต๊อกใหญ่</h2>
         <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-        <p>นับทั้งคลังเป็นรอบ: ตั้งรอบ ดึงยอดตั้งต้นจากสมุด แบ่งโซนให้ทีม Inventory กับ Audit ส่งลิงก์ให้คนนับกรอกบนมือถือ แล้วดูความคืบหน้าสด ๆ — ไม่แก้ชีต Transaction</p>
+        <p>นับทั้งคลังเป็นรอบ: ตั้งรอบ ดึงยอดตั้งต้นจากสมุด แบ่งโซนให้ทีม Inventory กับบัญชี ส่งลิงก์ให้คนนับกรอกบนมือถือ แล้วดูความคืบหน้าสด ๆ — ไม่แก้ชีต Transaction</p>
       </div>
     </div>
   </div>
@@ -532,7 +537,9 @@ function paintSrc() {
     : counting() ? `<span class="st-pill go">● ${esc(r.status)}</span>` : `<span class="st-pill">${esc(r.status)}</span>`;
   box.innerHTML = `<select id="rsel" aria-label="รอบนับ">${opts}<option value="new" ${S.rid === 'new' ? 'selected' : ''}>+ รอบใหม่</option></select>` +
     pill + (r && S.rid !== 'new' ? `<span>${esc(r.id)}</span>` : '') + `<span class="sp"></span>` +
-    (r && S.rid !== 'new' ? `<button class="st-btn" data-act="copy">คัดลอกลิงก์คนนับ</button>` : '') +
+    (r && S.rid !== 'new' ? `<button class="st-btn" data-act="copy">คัดลอกลิงก์คนนับ</button>` +
+      `<button class="st-btn" data-act="look" title="ทีม Audit ที่นับแยกเอง เปิดค้น SKU ว่า Inventory นับครบไหม นับได้เท่าไหร่ · ไม่เห็นยอดในสมุดและชื่อคนนับ">🔗 ลิงก์ Audit</button>` +
+      (r.settings && r.settings.look ? `<button class="st-btn" data-act="looknew" title="ทำลิงก์ Audit ใหม่ ลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้" aria-label="ทำลิงก์ Audit ใหม่">↻</button>` : '') : '') +
     `<button class="st-btn" data-act="reload" ${S.busy ? 'disabled' : ''}>ดึงใหม่</button>` + msg +
     (S.old ? `<div class="st-msg err"><b>สคริปต์นับสต๊อกยังเป็นรุ่นเก่า</b> (รุ่น ${S.old.have || 'ไม่มีเลขรุ่น'} ต้องรุ่น ${S.old.need}) ·
       เปิดชีตนับสต๊อก › ส่วนขยาย › Apps Script › วางไฟล์ stocktake-api.gs ล่าสุดทับ › ทำให้ใช้งานได้ › จัดการ › แก้ไข › เวอร์ชันใหม่</div>` : '');
@@ -609,7 +616,7 @@ function roundForm(r) {
     <tr><td>ชื่อรอบ</td><td><input class="st-in" id="fName" maxlength="80" placeholder="เช่น นับสต๊อกสิ้นปี 2569" value="${esc(x.name)}"></td></tr>
     <tr><td>วันที่นับ</td><td><input class="st-in" id="fDate" type="date" value="${esc(x.date)}" ${lock ? 'disabled' : ''}></td></tr>
     <tr><td>เวลาตัดยอด</td><td><input class="st-in" id="fCut" type="datetime-local" value="${esc(String(x.cutoff).replace(' ', 'T'))}" ${lock ? 'disabled' : ''}></td></tr>
-    <tr><td>Audit ขั้นต่ำ</td><td><input class="st-in" id="fAud" type="number" min="0" max="100" step="1" value="${esc(x.settings.auditMin ?? ST.AUDIT_MIN)}"> % ของโลในแต่ละแถว</td></tr>
+    <tr><td>บัญชีสุ่มขั้นต่ำ</td><td><input class="st-in" id="fAud" type="number" min="0" max="100" step="1" value="${esc(x.settings.auditMin ?? ST.AUDIT_MIN)}"> % ของโลในแต่ละแถว</td></tr>
   </tbody></table></div>
   <div class="st-bar" style="margin-top:8px"><button class="st-btn p" data-act="round-save">${r ? 'บันทึกรอบ' : 'สร้างรอบ'}</button>
     ${lock ? '<span>เริ่มนับแล้ว เปลี่ยนวันที่กับเวลาตัดยอดไม่ได้</span>' : ''}</div>`;
@@ -636,7 +643,7 @@ function setupView() {
   const pa = d2 && !d2.on ? ST.progress(all, S.head.teams, S.log, { pass: 1, auditMin: auditMin() }) : p;
   const teamOk = inv.length > 0 && pa.unassigned === 0 && pa.total > 0;
   const teamDetail = pa.total
-    ? `Inventory <b>${inv.length}</b> ทีม · มีทีมแล้ว <b>${f(pa.total - pa.unassigned)}/${f(pa.total)}</b> โล${pa.unassigned ? ` · <span class="no">ยังไม่มีทีม ${f(pa.unassigned)} โล</span>` : ''} · Audit <b>${aud.length}</b> คน ดู ${f(pa.audit.n)} โล`
+    ? `Inventory <b>${inv.length}</b> ทีม · มีทีมแล้ว <b>${f(pa.total - pa.unassigned)}/${f(pa.total)}</b> โล${pa.unassigned ? ` · <span class="no">ยังไม่มีทีม ${f(pa.unassigned)} โล</span>` : ''} · บัญชี <b>${aud.length}</b> คน ดู ${f(pa.audit.n)} โล`
     : 'ยังไม่มีรายการ Location — ดึงยอดตั้งต้นก่อน';
   const linkRow = `<span class="st-sub">ส่งใน LINE ให้คนนับ เปิดแล้วเลือกทีมกับชื่อตัวเอง ไม่ต้องล็อกอิน</span><span class="st-link">${esc(link())}</span>`;
   const c1 = r.status === 'นับรอบ 1';
@@ -804,9 +811,9 @@ function teamsView() {
     list.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 
   const teamRows = d.teams.map((t, i) => `<tr>
-      <td class="k">${esc(t.id)}</td><td class="mu">${t.kind}</td>
+      <td class="k">${esc(t.id)}</td><td class="mu">${esc(ST.kindName(t.kind))}</td>
       <td><input class="st-in" data-team="${i}" data-f="name" value="${esc(t.name)}" maxlength="60"></td>
-      <td><input class="st-in" data-team="${i}" data-f="members" value="${esc(t.members)}" placeholder="${t.kind === 'Audit' ? 'ชื่อคน Audit' : 'สมชาย, สมหญิง'}"></td>
+      <td><input class="st-in" data-team="${i}" data-f="members" value="${esc(t.members)}" placeholder="${t.kind === 'Audit' ? 'ชื่อคนบัญชี' : 'สมชาย, สมหญิง'}"></td>
       <td class="num">${f(t.kind === 'Audit' ? cnt(d.aud, t.id) : cnt(d.inv, t.id))}</td>
       <td><button class="st-x" data-del-team="${i}" aria-label="ลบทีม ${esc(t.name)}">×</button></td></tr>`).join('');
 
@@ -840,18 +847,18 @@ function teamsView() {
       const zg = gl.filter(x => x.zone === zone);
       rows += `<tr class="z"><td>โซน ${esc(zone)}</td><td class="num">${f(zg.reduce((s, x) => s + x.n, 0))}</td><td class="num">${f(zg.reduce((s, x) => s + gp[x.group], 0))}</td>${dz ? '<td></td>' : ''}
         <td><select class="st-in" data-zone-inv="${esc(zone)}" aria-label="ทีม Inventory ทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${invT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่นับ</option></select></td>
-        <td><select class="st-in" data-zone-aud="${esc(zone)}" aria-label="Audit ทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${audT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่มี</option></select></td></tr>`;
+        <td><select class="st-in" data-zone-aud="${esc(zone)}" aria-label="บัญชีทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${audT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่มี</option></select></td></tr>`;
     }
     const iv = d.inv[g.group] || '';
     rows += `<tr><td class="k">${esc(g.group)}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
       <td><select class="st-in ${!iv ? 'none' : iv === ST.SKIP ? 'skip' : ''}" data-inv="${esc(g.group)}" aria-label="ทีม Inventory แถว ${esc(g.group)}">${opt(invT, iv === ST.SKIP ? '' : iv, 'ยังไม่มีทีม')}<option value="${ST.SKIP}" ${iv === ST.SKIP ? 'selected' : ''}>ไม่นับ</option></select></td>
-      <td><select class="st-in" data-aud="${esc(g.group)}" aria-label="Audit แถว ${esc(g.group)}">${opt(audT, d.aud[g.group] || '', '—')}</select></td></tr>`;
+      <td><select class="st-in" data-aud="${esc(g.group)}" aria-label="บัญชีแถว ${esc(g.group)}">${opt(audT, d.aud[g.group] || '', '—')}</select></td></tr>`;
   });
 
-  return `<div class="st-h">ทีม <span class="st-sub">Inventory นับทุกโลในแถวที่ได้ · Audit หนึ่งแถวต่อหนึ่งคน เลือกโลสุ่มตรวจเอง อย่างน้อย ${auditMin()}% ต่อแถว</span></div>
+  return `<div class="st-h">ทีม <span class="st-sub">Inventory นับทุกโลในแถวที่ได้ · บัญชีหนึ่งแถวต่อหนึ่งคน เลือกโลสุ่มตรวจเอง อย่างน้อย ${auditMin()}% ต่อแถว</span></div>
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>ชื่อทีม</th><th>คนนับ (คั่นด้วย ,)</th><th class="num">โล</th><th></th></tr></thead>
       <tbody>${teamRows || '<tr><td colspan="6" class="mu">ยังไม่มีทีม — กดเพิ่มข้างล่าง</td></tr>'}</tbody></table></div>
-    <div class="st-bar" style="margin-top:6px"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button><button class="st-btn" data-add-team="Audit">+ Audit</button></div>
+    <div class="st-bar" style="margin-top:6px"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button><button class="st-btn" data-add-team="Audit">+ บัญชี</button></div>
 
     ${dayBar}
     <div class="st-h">แบ่งแถว <span class="st-sub">${f(d.locs.length)} โล · วางรายการ Location ด้วย Ctrl+V เพื่อเพิ่มโลที่ไม่มีในสมุด</span></div>
@@ -860,14 +867,14 @@ function teamsView() {
       ${invT.map(t => chip(t.id, t.name, cnt(d.inv, t.id))).join('')}
       ${none ? chip('none', 'ยังไม่มีทีม', none, 'red') : ''}
       ${skipN ? chip('skip', 'ไม่นับ', skipN) : ''}
-      ${audT.map(t => chip('a:' + t.id, 'Audit ' + t.name, cnt(d.aud, t.id), 'amber')).join('')}
+      ${audT.map(t => chip('a:' + t.id, 'บัญชี ' + t.name, cnt(d.aud, t.id), 'amber')).join('')}
       <span class="sp"></span>
       <input class="st-add" id="addLoc" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่ม Location">
       <button class="st-btn" data-auto="inv" ${invT.length ? '' : 'disabled'}>แบ่ง Inventory อัตโนมัติ</button>
-      <button class="st-btn" data-auto="aud" ${audT.length ? '' : 'disabled'}>แบ่ง Audit อัตโนมัติ</button>
+      <button class="st-btn" data-auto="aud" ${audT.length ? '' : 'disabled'}>แบ่งบัญชีอัตโนมัติ</button>
     </div>
     ${TOAST ? `<div class="st-toast">${esc(TOAST)}</div>` : ''}
-    <div class="st-wrap"><table class="st-xl"><thead><tr><th>แถว</th><th class="num">โล</th><th class="num">กองในสมุด</th>${dz ? '<th>วันนับ</th>' : ''}<th>ทีม Inventory</th><th>Audit</th></tr></thead>
+    <div class="st-wrap"><table class="st-xl"><thead><tr><th>แถว</th><th class="num">โล</th><th class="num">กองในสมุด</th>${dz ? '<th>วันนับ</th>' : ''}<th>ทีม Inventory</th><th>บัญชี</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${dz ? 6 : 5}" class="mu">ไม่มีแถวตามที่กรอง</td></tr>`}</tbody></table></div>
     <div class="st-save"><span>${d.dirty ? `<b>แก้แล้ว ${d.dirty} อย่าง ยังไม่บันทึก</b>` : 'บันทึกแล้ว'}</span><span class="sp"></span>
       ${d.dirty ? '<button class="st-btn" data-act="undo">ยกเลิกที่แก้</button>' : ''}
@@ -1084,7 +1091,7 @@ function ctSel(cm) {
       <span class="sp"></span>${cm.pass === 1 ? '<button class="st-btn" data-act="ct-analyze">ดูในวิเคราะห์</button>' : ''}<button class="st-btn" data-act="ct-clear">ปิด</button></div>
     ${rows ? `<div class="st-wrap" style="margin-top:8px"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
         <th class="num">สมุด</th><th class="num">นับ</th><th class="num">ต่าง</th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<div class="st-note">${c.s === 'ok' ? 'โลนี้ว่างทั้งในสมุดและที่นับได้' : 'ยังไม่มีผลนับ และในสมุดไม่มีของ'}</div>`}</div>`;
+      : `<div class="st-note">${c.s === 'ok' ? 'โลนี้ว่างทั้งในสมุดและที่นับได้' : 'ยังไม่มีผลนับ และในสมุดไม่มีของ'}</div>`}${histHtml(l, '')}</div>`;
 }
 
 function controlView() {
@@ -1125,7 +1132,7 @@ function controlView() {
       <div class="ln">${last}</div></button>`;
   }).join('');
   const au = cm.pass === 1 ? prog().audit : null;
-  const audit = au && au.n ? `<div class="ct-aud">Audit สุ่มแล้ว <b>${au.pct}%</b> ของ ${f(au.n)} โล (ขั้นต่ำ ${au.min}%)</div>` : '';
+  const audit = au && au.n ? `<div class="ct-aud">บัญชีสุ่มแล้ว <b>${au.pct}%</b> ของ ${f(au.n)} โล (ขั้นต่ำ ${au.min}%)</div>` : '';
 
   const head = tv
     ? `<div class="ct-tvhead"><img src="../icons/mascot-walk.png" alt="" width="48" height="48"><div class="nm"><b>${esc(r.name)}</b><span>${esc(r.status)}${cm.label ? ' · ' + cm.label : ''}</span></div>
@@ -1232,14 +1239,14 @@ function progressView() {
         : `<span class="st-chip plain amber">วันแรก · รอวันที่ 2 <b>${f(countLocsAll().length - countLocs().length)}</b> โล</span>`)(day2())}
       ${chip('', 'นับครบ', `${f(p.done)}/${f(p.total)} · ${p.pct}%`, p.pct === 100 ? 'green' : '')}
       ${p.teams.filter(t => t.kind !== 'Audit').map(t => chip(t.id, t.name, t.pct + '%', t.pct === 100 ? 'green' : '')).join('')}
-      <span class="st-chip plain ${p.audit.pct < p.audit.min ? 'amber' : 'green'}">Audit <b>${p.audit.pct}% / ${p.audit.min}%</b></span>
+      <span class="st-chip plain ${p.audit.pct < p.audit.min ? 'amber' : 'green'}">บัญชี <b>${p.audit.pct}% / ${p.audit.min}%</b></span>
       ${leftN ? chip('left', 'แถวยังไม่ครบ', leftN, 'red') : ''}
-      ${lowN ? chip('low', 'Audit ไม่ถึง', lowN, 'amber') : ''}
+      ${lowN ? chip('low', 'บัญชีไม่ถึง', lowN, 'amber') : ''}
       ${p.extra.length ? `<span class="st-chip plain">โลนอกรายการ <b>${p.extra.length}</b></span>` : ''}
       <span class="sp"></span><span>${time ? 'อัปเดต ' + time : ''}</span>
       <button class="st-btn" data-act="moves" ${S.busy ? 'disabled' : ''}>เช็คสมุด</button>
     </div>
-    <div class="st-wrap"><table class="st-xl"><thead><tr><th>แถว</th><th>ทีม</th><th class="num">โล</th><th class="num">นับแล้ว</th><th class="num">เหลือ</th><th>Audit</th><th class="num">สุ่ม</th><th class="num">%</th><th></th></tr></thead>
+    <div class="st-wrap"><table class="st-xl"><thead><tr><th>แถว</th><th>ทีม</th><th class="num">โล</th><th class="num">นับแล้ว</th><th class="num">เหลือ</th><th>บัญชี</th><th class="num">สุ่ม</th><th class="num">%</th><th></th></tr></thead>
       <tbody>${rows || '<tr><td colspan="9" class="mu">ไม่มีแถวตามที่กรอง</td></tr>'}</tbody></table></div>
     ${p.extra.length ? `<div class="st-note">โลที่คนนับเพิ่มเองนอกรายการ: ${p.extra.map(x => `${esc(x.loc)} (${x.n})`).join(', ')}</div>` : ''}
     ${MOVES && MOVES.err ? `<div class="st-note">เช็คสมุดไม่สำเร็จ: ${esc(MOVES.err)}</div>` : MOVES && !MOVES.list.length ? `<div class="st-note">✓ ${MOVES.day1 ? 'โลวันแรกไม่มีของขยับในสมุด' : 'สมุดไม่มีแถวใหม่หลังดึงยอดตั้งต้น'} (เช็คเมื่อ ${new Date(MOVES.at).toLocaleTimeString('th-TH')})</div>` : ''}`;
@@ -1280,7 +1287,7 @@ async function checkMoves(fresh) {
 
 /* ── แท็บวิเคราะห์ ───────────────────────────────────────────────────── */
 
-const GCLS = { 'ขาด': 'short', 'เกิน': 'over', 'วางผิดโล': 'moved', 'LOT/PO ผิด': 'lotpo', 'น่าจะพิมพ์ผิด': 'typo', 'ยังไม่นับ': 'left', 'Inv≠Audit': 'audit', 'ตรง': 'ok', 'หัวหน้าแก้': 'edit', 'โลไม่มีจริง': 'typo', 'ตั้งไว้ไม่นับ': 'left' };
+const GCLS = { 'ขาด': 'short', 'เกิน': 'over', 'วางผิดโล': 'moved', 'LOT/PO ผิด': 'lotpo', 'น่าจะพิมพ์ผิด': 'typo', 'ยังไม่นับ': 'left', 'Inv≠บัญชี': 'audit', 'Inv≠Audit': 'audit', 'ตรง': 'ok', 'หัวหน้าแก้': 'edit', 'โลไม่มีจริง': 'typo', 'ตั้งไว้ไม่นับ': 'left' };
 const AN_LIMIT = 300;   // แถวที่วาดต่อครั้ง เกินนี้ให้กรองเพิ่ม หน้าไม่หน่วง
 
 /** คิดจากยอดตั้งต้นกับบันทึกนับที่มีในหน้าอยู่แล้ว ไม่ต้องถามสคริปต์ คิดใหม่เมื่อมีแถวใหม่หรือข้อมูลรอบเปลี่ยน */
@@ -1292,6 +1299,28 @@ function analysis() {
 }
 
 const signed = (n) => (n > 0 ? '+' : '') + f(n);
+
+/**
+ * ประวัติการกดบันทึกของโลนี้: ใครนับ / แก้ / ลบ เมื่อไร (ทุกแถวในชีต แถวที่ถูกแทนแล้วขีดฆ่า)
+ * k = SKU ของแถวที่เปิดอยู่ แถวของ SKU นี้ตัวหนา · ยาวเกิน HIST_MAX ครั้ง ขึ้นเฉพาะล่าสุด (ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)
+ */
+const HIST_MAX = 20;
+function histHtml(loc, k) {
+  const list = ST.history(S.raw, { loc, used: S.log });
+  if (!list.length) return '<div class="st-hist"><b>ประวัติโลนี้</b> · ยังไม่มีใครกดบันทึก</div>';
+  const tn = {};
+  (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
+  const two = list.some(h => h.pass === 2);
+  const rows = list.slice(-HIST_MAX).map(h => {
+    const item = h.sku || h.long ? `${esc(h.sku || h.long)} LOT ${esc(h.lot || '-')} PO ${esc(h.po || '-')} · ` : '';
+    const team = `${esc(tn[h.team] || h.team || '—')}${two ? ' รอบ ' + h.pass : ''}${h.kind === 'Audit' ? ' (บัญชี)' : ''}`;
+    const gone = !!h.state && h.state !== 'ใช้อยู่';
+    const me = k && (ST.norm(h.long) === k || ST.norm(h.sku) === k) ? ' me' : '';
+    const why = gone ? `<div class="why">${esc(h.state)}${h.by ? ` โดย ${esc(h.by.who)} ${esc(ST.thaiTime(h.by.ms).s)}` : ''}</div>` : '';
+    return `<div class="${gone ? 'old' : ''}${me}"><span class="tm">${esc(ST.thaiTime(h.ms).s || '—')}</span> · ${esc(h.who || '—')} · ${team} · ${item}${esc(ST.historyText(h))}</div>${why}`;
+  }).join('');
+  return `<div class="st-hist"><b>ประวัติโลนี้</b> · กดบันทึก ${f(list.length)} ครั้ง${list.length > HIST_MAX ? ` (ขึ้น ${HIST_MAX} ครั้งล่าสุด ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)` : ''}${rows}</div>`;
+}
 
 /** แถวในสมุดที่น่าจะเป็นต้นเหตุ อ่านสมุด (ข้อมูลกลาง) ครั้งแรกที่กาง ⓘ */
 function ledgerHtml(l) {
@@ -1322,7 +1351,7 @@ function analyzeView() {
   const q = ST.up(AQ);
   /* โลที่หลายคนนับในงานเดียวกัน ยอดอาจซ้ำ (หรือแค่แบ่งกันนับคนละกอง) */
   const mloc = new Map();
-  (a.multi || []).forEach(m => mloc.set(m.loc, (mloc.get(m.loc) || []).concat([`${m.kind === 'Audit' ? 'Audit ' : ''}${m.who.join(', ')}`])));
+  (a.multi || []).forEach(m => mloc.set(m.loc, (mloc.get(m.loc) || []).concat([`${m.kind === 'Audit' ? 'บัญชี ' : ''}${m.who.join(', ')}`])));
   const base = FILTER === 'ok' ? a.lines.filter(l => l.group === G.OK)
     : FILTER === 'm' ? a.lines.concat(a.audit).filter(l => mloc.has(l.loc)) : problems;
   const list = base.filter(l => {
@@ -1332,7 +1361,7 @@ function analyzeView() {
     return !q || l.loc.includes(q) || ST.up(l.sku).includes(q) || ST.up(l.long).includes(q) || ST.up(l.name).includes(q);
   }).sort((x, y) => order(x.group) - order(y.group) || ST.locCmp(x.loc, y.loc) || ST.natCmp(x.sku, y.sku));
   const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
-  const gcls = { 'ขาด': 'red', 'เกิน': 'amber', 'วางผิดโล': 'amber', 'LOT/PO ผิด': 'amber', 'น่าจะพิมพ์ผิด': 'amber', 'ยังไม่นับ': 'red', 'Inv≠Audit': 'amber' };
+  const gcls = { 'ขาด': 'red', 'เกิน': 'amber', 'วางผิดโล': 'amber', 'LOT/PO ผิด': 'amber', 'น่าจะพิมพ์ผิด': 'amber', 'ยังไม่นับ': 'red', 'Inv≠บัญชี': 'amber', 'Inv≠Audit': 'amber' };
   const t = a.totals;
   const closed = r.status === 'ปิดแล้ว';
   const band = r.status === 'นับรอบ 1'
@@ -1351,14 +1380,15 @@ function analyzeView() {
       <td class="num">${l.aud === null || l.aud === undefined ? '' : f(l.aud)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="a:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
       (open ? `<tr class="info"><td colspan="11"><b>${esc(l.note || l.group)}</b><br>
-        ทีม ${esc(T[l.team] || l.team || '—')} · คนนับ ${esc((l.who || []).join(', ') || '—')}${l.auditor ? ' · Audit ' + esc(l.auditor.join(', ')) : ''} · แถว ${esc(l.row)}${l.level ? ' ชั้น ' + l.level : ''}
+        ทีม ${esc(T[l.team] || l.team || '—')} · คนนับ ${esc((l.who || []).join(', ') || '—')}${l.auditor ? ' · บัญชี ' + esc(l.auditor.join(', ')) : ''} · แถว ${esc(l.row)}${l.level ? ' ชั้น ' + l.level : ''}
         ${pair ? '<br>' + pair : ''}${l.fix ? `<br>แก้: <b>${esc(l.fix)}</b>` : ''}
-        ${mloc.has(l.loc) ? `<br>หลายคนนับโลนี้ (${esc(mloc.get(l.loc).join(' · '))}) ถามว่านับกองเดียวกันซ้ำไหม` : ''}${l.sku ? ledgerHtml(l) : ''}</td></tr>` : '');
+        ${mloc.has(l.loc) ? `<br>หลายคนนับโลนี้ (${esc(mloc.get(l.loc).join(' · '))}) ถามว่านับกองเดียวกันซ้ำไหม` : ''}${histHtml(l.loc, l.k)}${l.sku ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   return `${band}<div class="st-tot">
       <span>สมุด <b>${f(t.book)}</b></span><span>นับได้ <b>${f(t.inv)}</b></span><span>ต่าง <b>${signed(t.diff)}</b></span>
       <span>นับแล้ว <b>${f(t.counted)}/${f(t.locs)}</b> โล</span><span class="sp"></span>
       ${r.settings.summaryAt && !closed ? `<span>บันทึกล่าสุด ${esc(r.settings.summaryAt)}</span>` : ''}
+      <button class="st-btn" data-act="xlsx-log" ${S.busy ? 'disabled' : ''} title="ทุกครั้งที่กดบันทึก: ใครนับ เมื่อไร นับ / แก้ / ลบ / ว่าง">Excel ผลนับทั้งหมด</button>
       ${closed ? '' : `<button class="st-btn" data-act="summary" ${S.busy ? 'disabled' : ''}>บันทึกผลลงชีต</button>`}
     </div>
     <div class="st-bar">
@@ -1369,9 +1399,9 @@ function analyzeView() {
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / ชื่อ" value="${esc(AQ)}" aria-label="ค้นหาในผลวิเคราะห์">
     </div>
     ${hot ? `<div class="st-bar"><span class="st-lbl">ผิดบ่อย</span>${hot}</div>` : ''}
-    ${ppl ? `<div class="st-bar"><span class="st-lbl">ต่างกับ Audit บ่อย</span>${ppl}</div>` : ''}
+    ${ppl ? `<div class="st-bar"><span class="st-lbl">ต่างกับบัญชีบ่อย</span>${ppl}</div>` : ''}
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>Location</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
-      <th class="num">สมุด</th><th class="num">นับ</th><th class="num">ต่าง</th><th class="num">Audit</th><th></th></tr></thead>
+      <th class="num">สมุด</th><th class="num">นับ</th><th class="num">ต่าง</th><th class="num">บัญชี</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="11" class="mu">${problems.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่เจอปัญหา นับตรงกับสมุดทุกกอง'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
     <div class="st-note">กดชิปเพื่อกรอง · ⓘ = คนนับ โลคู่ วิธีแก้ และแถวในสมุดที่น่าสงสัย · ตัวเลขคิดสดจากบันทึกนับ ชีตผลสรุปเก็บภาพตอนกดบันทึก</div>`;
@@ -1475,10 +1505,10 @@ function round2View() {
   return `${band}
     <div class="st-bar"><span class="st-lbl">นับซ้ำ</span>${gchips}
       <span class="st-lbl">ต่าง ≥</span><input class="st-num" id="r2Min" type="number" min="0" step="1" value="${esc(o.minQty)}" ${closed ? 'disabled' : ''} aria-label="ต่างกันกี่ชิ้นขึ้นไปถึงนับซ้ำ">
-      <span class="st-lbl">นับทั้งแถวเมื่อ Audit ไม่ตรง ≥</span><input class="st-num" id="r2Hot" type="number" min="0" max="100" step="5" value="${esc(o.hotPct)}" ${closed ? 'disabled' : ''} aria-label="เปอร์เซ็นต์ที่ Audit ไม่ตรงในแถว"><span class="st-lbl">%</span>
-      <span class="st-lbl">สุ่ม ≥</span><input class="st-num" id="r2HotMin" type="number" min="1" step="1" value="${esc(o.hotMin)}" ${closed ? 'disabled' : ''} aria-label="Audit ต้องสุ่มอย่างน้อยกี่โล"><span class="st-lbl">โล</span>
+      <span class="st-lbl">นับทั้งแถวเมื่อบัญชีไม่ตรง ≥</span><input class="st-num" id="r2Hot" type="number" min="0" max="100" step="5" value="${esc(o.hotPct)}" ${closed ? 'disabled' : ''} aria-label="เปอร์เซ็นต์ที่บัญชีไม่ตรงในแถว"><span class="st-lbl">%</span>
+      <span class="st-lbl">สุ่ม ≥</span><input class="st-num" id="r2HotMin" type="number" min="1" step="1" value="${esc(o.hotMin)}" ${closed ? 'disabled' : ''} aria-label="บัญชีต้องสุ่มอย่างน้อยกี่โล"><span class="st-lbl">โล</span>
     </div>
-    ${hot ? `<div class="st-bar"><span class="st-lbl">Audit ไม่ตรงในแถว</span>${hot}</div>` : ''}
+    ${hot ? `<div class="st-bar"><span class="st-lbl">บัญชีไม่ตรงในแถว</span>${hot}</div>` : ''}
     ${p.warn.length ? `<div class="st-warn">${p.warn.slice(0, 5).map(esc).join('<br>')}${p.warn.length > 5 ? `<br>และอีก ${p.warn.length - 5} ข้อ` : ''}</div>` : ''}
     <div class="st-bar">
       ${chip('', 'นับซ้ำ', f(picked.length))}${teamChips}
@@ -1601,7 +1631,7 @@ function closeView() {
       ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
       (open ? `<tr class="info"><td colspan="14">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
-        <br>${who}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
+        <br>${who}${histHtml(l.loc, l.k)}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   const sc = (s) => (t.src[s] ? chip('s:' + s, s, f(t.src[s]), s === ST.SRC.EDIT ? 'amber' : '') : '');
   const fc = (x, cls) => (t.flag[x] ? chip('f:' + x, x, f(t.flag[x]), cls) : '');
@@ -1625,7 +1655,7 @@ function closeView() {
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / ชื่อ" value="${esc(AQ)}" aria-label="ค้นหาในยอดสุดท้าย">
     </div>
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>Location</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
-      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">Audit</th><th class="num">รอบ 2</th><th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
+      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th><th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="14" class="mu">${fin.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่มีผลนับ'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
     ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> (เก็บในเครื่องนี้จนกว่าจะอนุมัติ)` : 'ยอดจากรอบ 2 ถ้านับซ้ำ ไม่งั้นรอบ 1 · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
@@ -1672,6 +1702,25 @@ function xlsxLib() {
     });
   }
   return XLSX_LOAD;
+}
+
+/** Excel ผลนับทั้งหมด: ทุกครั้งที่กดบันทึก ใครนับ เมื่อไร ทำอะไร (นับ / แก้ / ลบ / ว่าง) ตอนนี้ยังใช้อยู่ไหม */
+async function downloadLog() {
+  const r = R();
+  if (!S.raw.length) { S.err = 'ยังไม่มีผลนับในรอบนี้'; paintSrc(); return; }
+  const tn = {};
+  (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
+  const sh = ST.historySheet(S.raw, { skus: S.head.skus, teamName: tn, used: S.log });
+  await job('กำลังสร้างไฟล์ Excel…', async () => {
+    const X = await xlsxLib();
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet(sh.aoa);
+    ws['!cols'] = sh.cols.map(w => ({ wch: w }));
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.aoa.length - 1, c: sh.aoa[0].length - 1 } }) };
+    X.utils.book_append_sheet(wb, ws, sh.name);
+    X.writeFile(wb, `ผลนับทั้งหมด-${r.id}.xlsx`);
+    S.ok = `✓ โหลดผลนับทั้งหมดแล้ว ${f(sh.aoa.length - 1)} แถว (ทุกครั้งที่กดบันทึก)`;
+  });
 }
 
 /** สามชีต: ปรับยอด · จับคู่ย้ายโล/แก้ LOT · สรุป (ปิดแล้วใช้ผลสรุปที่อนุมัติ ยังไม่ปิด = ร่างจากตัวเลขตอนนี้) */
@@ -1763,7 +1812,7 @@ function reportView() {
       ${tile('ความแม่นยำ SKU', k.acc.sku.pct, `รวมทุกโลแล้วตรง ${f(k.acc.sku.ok)} / ${f(k.acc.sku.n)} SKU`)}
       ${tile('ยอดตรง (ชิ้น)', k.acc.qty, `ต่าง ${f(k.acc.diff)} จาก ${f(k.acc.book)} ชิ้น`)}
       ${k.first.checked ? tile('นับครั้งแรกถูก', k.first.pct, `แก้หลังนับ ${f(k.first.n - k.first.ok)} จาก ${f(k.first.n)} รายการ`)
-        : tile('Audit ตรงกับ Inventory', k.audit.pct, k.audit.n ? `ตรง ${f(k.audit.ok)} / ${f(k.audit.n)} รายการที่สุ่ม` : 'ยังไม่มีผล Audit')}</div>`;
+        : tile('บัญชีตรงกับ Inventory', k.audit.pct, k.audit.n ? `ตรง ${f(k.audit.ok)} / ${f(k.audit.n)} รายการที่สุ่ม` : 'ยังไม่มีผลบัญชี')}</div>`;
   const sum = `<div class="rp-sec"><h3>ยอดรวม <small>${f(k.tot.lines)} รายการ · ต้องปรับ ${f(k.tot.adjLines)}</small></h3>
       <div class="st-wrap"><table class="st-xl">${th([['', 0], ['สมุด', 1], ['ยอดสุดท้าย', 1], ['ขาด', 1], ['เกิน', 1], ['สุทธิ', 1]])}<tbody>
       <tr><td class="k">ชิ้น</td><td class="num">${f(k.tot.book)}</td><td class="num">${f(k.tot.final)}</td><td class="num neg">−${f(k.tot.minus)}</td>
@@ -1783,7 +1832,7 @@ function reportView() {
     ['ไม่ได้นับ', !k.left ? '0' : (lb => [[lb.book, 'ใช้ยอดสมุด', 1], [lb.skip, 'ตั้งไว้ไม่นับ ยกยอดสมุด'], [lb.ghost, 'โลไม่มีจริง = 0'], [lb.hand, 'หัวหน้าใส่ยอดเอง', 1]]
       .filter(x => x[0]).map(x => x[2] ? `<b class="neg">${esc(x[1])} ${f(x[0])}</b>` : `${esc(x[1])} ${f(x[0])}`).join(' · ') || `${f(k.left)} รายการ`)(k.leftBy || { book: k.left })],
     ['นับซ้ำรอบ 2', `${f(k.recount.locs)} โล${k.recount.pct !== null ? ` (${k.recount.pct}% ของโลที่นับ)` : ''}`],
-    ['Audit ตรงกับ Inventory', k.audit.n ? `${pctText(k.audit.pct)} · สุ่ม ${f(k.audit.n)} รายการ` : '—'],
+    ['บัญชีตรงกับ Inventory', k.audit.n ? `${pctText(k.audit.pct)} · สุ่ม ${f(k.audit.n)} รายการ` : '—'],
     ['นับครั้งแรกถูก', k.first.checked ? `${pctText(k.first.pct)} · แก้หลังนับ ${f(k.first.n - k.first.ok)} รายการ` : '— ยังไม่มีรอบ 2 / หัวหน้าแก้ ให้เทียบ'],
     ['คนนับ', `${f(k.span.people)} คน${teamsN ? ` · ${f(teamsN)} ทีม Inventory` : ''}`],
     ['ช่วงเวลา', esc(rangeText(k.span.start, k.span.end))],
@@ -2213,7 +2262,7 @@ function drawReport(k, m) {
     ['ความแม่นยำ SKU', k.acc.sku.pct, `ตรง ${f(k.acc.sku.ok)} / ${f(k.acc.sku.n)} SKU`],
     ['ยอดตรง (ชิ้น)', k.acc.qty, `ต่าง ${f(k.acc.diff)} จาก ${f(k.acc.book)} ชิ้น`],
     k.first.checked ? ['นับครั้งแรกถูก', k.first.pct, `แก้หลังนับ ${f(k.first.n - k.first.ok)} รายการ`]
-      : ['Audit ตรงกับ Inventory', k.audit.pct, k.audit.n ? `ตรง ${f(k.audit.ok)} / ${f(k.audit.n)} รายการที่สุ่ม` : 'ยังไม่มีผล Audit'],
+      : ['บัญชีตรงกับ Inventory', k.audit.pct, k.audit.n ? `ตรง ${f(k.audit.ok)} / ${f(k.audit.n)} รายการที่สุ่ม` : 'ยังไม่มีผลบัญชี'],
   ];
   const gap = 10, tw = (IW - gap) / 2, th = 78;
   tiles.forEach(([lb, v, s], i) => {
@@ -2388,6 +2437,40 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SHOT) cl
 
 /* ── ปุ่มและช่อง ─────────────────────────────────────────────────────── */
 
+/* ── ลิงก์ Audit: ทีม Audit นับแยกเอง (ไม่ได้ใช้แอป) เปิด audit.html ค้นราย SKU ว่า Inventory นับครบไหม นับได้เท่าไหร่ ──
+   ไม่มียอดในสมุด ไม่มีชื่อคนนับ (สคริปต์ตัดออกเอง) · รหัสลิงก์สุ่มที่สคริปต์ (st-look-key) เก็บในค่าตั้งของรอบ ทำใหม่แล้วลิงก์เดิมใช้ไม่ได้ */
+function lookUrl(key) {
+  return ST.lookLink(new URL('audit.html', location.href).href, new URL(cfg().url, location.href).href, key, S.rid);
+}
+function setLook(rid, key) {
+  const put = x => ({ ...x, settings: { ...(x.settings || {}), look: key } });
+  if (S.head && S.head.round.id === rid) S.head.round = put(S.head.round);
+  if (S.rounds) S.rounds = S.rounds.map(x => x.id === rid ? put(x) : x);
+}
+async function copyLook(renew) {
+  const r = R();
+  if (!r) return;
+  if (renew && !confirm('ทำลิงก์ Audit ใหม่?\nลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้อีก ต้องส่งลิงก์ใหม่ให้ทีม Audit')) return;
+  let key = renew ? '' : (r.settings && r.settings.look) || '';
+  if (!key) {
+    S.busy = 'กำลังทำลิงก์ Audit…'; S.err = ''; S.ok = ''; paintSrc();
+    try {
+      key = (await post({ op: 'st-look-key', round: r.id })).key;
+      if (!key) throw new Error('ไม่รู้จักคำสั่งนี้');
+      setLook(r.id, key);
+    } catch (e) {
+      S.busy = '';
+      S.err = /ไม่รู้จักคำสั่ง/.test(e.message) ? `ลิงก์ Audit ต้องใช้สคริปต์นับสต๊อกรุ่น ${ST.LOOK_V} · วาง stocktake-api.gs ล่าสุดแล้ว Deploy เป็น New version` : e.message;
+      paintSrc(); return;
+    }
+    S.busy = '';
+  }
+  const text = lookUrl(key);
+  try { await navigator.clipboard.writeText(text); S.ok = '✓ คัดลอกลิงก์ Audit แล้ว ส่งใน LINE ได้เลย · ทีม Audit ค้น SKU ดูยอดที่ Inventory นับได้ ไม่เห็นยอดในสมุดและชื่อคนนับ'; }
+  catch (e) { prompt('คัดลอกลิงก์นี้ส่งให้ทีม Audit', text); S.ok = renew ? '✓ ทำลิงก์ Audit ใหม่แล้ว' : ''; }
+  S.err = ''; paintSrc();
+}
+
 async function copyLink() {
   const text = link();
   try { await navigator.clipboard.writeText(text); S.ok = '✓ คัดลอกลิงก์คนนับแล้ว ส่งใน LINE ได้เลย'; }
@@ -2499,7 +2582,7 @@ document.addEventListener('click', (e) => {
     const ids = dd.teams.filter(t => t.kind === (d.auto === 'aud' ? 'Audit' : 'Inventory')).map(t => t.id);
     const split = ST.autoSplit(gl, ids);
     Object.assign(d.auto === 'aud' ? dd.aud : dd.inv, split);
-    touch(`✓ แบ่ง ${d.auto === 'aud' ? 'Audit' : 'Inventory'} ${ids.length} ${d.auto === 'aud' ? 'คน' : 'ทีม'} แล้ว ตรวจแล้วกดบันทึก`);
+    touch(`✓ แบ่ง ${d.auto === 'aud' ? 'บัญชี' : 'Inventory'} ${ids.length} ${d.auto === 'aud' ? 'คน' : 'ทีม'} แล้ว ตรวจแล้วกดบันทึก`);
     return;
   }
   if (d.day2) {
@@ -2523,6 +2606,8 @@ document.addEventListener('click', (e) => {
   const act = d.act;
   if (act === 'reload') loadRounds();
   else if (act === 'copy') copyLink();
+  else if (act === 'look') copyLook(false);
+  else if (act === 'looknew') copyLook(true);
   else if (act === 'share') navigator.share({ title: 'ลิงก์นับสต๊อก ' + (R() ? R().name : ''), url: link() }).catch(() => {});
   else if (act === 'base') pullBase();
   else if (act === 'start') setStatus('นับรอบ 1');
@@ -2569,6 +2654,7 @@ document.addEventListener('click', (e) => {
   }
   else if (act === 'stop2') { if (confirm('ปิดรับนับรอบ 2?\nเครื่องที่ค้างส่งยังส่งเข้ามาได้ เปิดนับต่อได้' + unsentText(2))) setStatus('วิเคราะห์'); }
   else if (act === 'xlsx') downloadXlsx();
+  else if (act === 'xlsx-log') downloadLog();
   else if (act === 'close') closeRound();
   else if (act === 'del-open') { DEL = true; paintBody(); const el = $('delName'); if (el) el.focus(); }
   else if (act === 'del-cancel') { DEL = false; paintBody(); }

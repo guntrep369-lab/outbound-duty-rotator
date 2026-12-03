@@ -22,6 +22,8 @@
  *   คนนับไม่เคยได้ยอดในสมุด ต่อให้เปิดดูคำตอบของสคริปต์เอง และแต่ละทีมได้แค่แถวของทีมตัวเอง
  *   รหัสลิงก์เจ้านาย (รอบเช็คความเสี่ยง MFG) สคริปต์สุ่มให้ทีละรอบ เก็บในค่าตั้งของรอบ ไม่ต้องตั้งเอง
  *               ทำได้แค่ดูรายงานของรอบนั้นกับเลือกคำตัดสิน · หัวหน้าทำลิงก์ใหม่ = ลิงก์เก่าใช้ไม่ได้
+ *   รหัสลิงก์ Audit (ทีม Audit ที่นับแยกเอง ไม่ได้ใช้แอป) สุ่มให้ทีละรอบแบบเดียวกัน ทำได้แค่ดูผลนับของ Inventory
+ *               ไม่มียอดในสมุด ไม่มีชื่อคนนับ ไม่มีผลของทีมบัญชี · หัวหน้าทำลิงก์ใหม่ = ลิงก์เก่าใช้ไม่ได้
  *
  * ?api=st-rounds&t=…             รายการรอบนับทั้งหมด (หัวหน้า)
  * ?api=st-head&round=…&t=…       ทุกอย่างของรอบ รวมยอดตั้งต้น (หัวหน้า)
@@ -29,6 +31,7 @@
  * ?api=st-round&round=…&k=…      รอบ ทีม Location SKU PO สำหรับหน้ากรอก ไม่มียอดในสมุด (คนนับ)
  * ?api=st-mine&round=…&team=…&since=…&k=…   แถวบันทึกนับของทีมเดียว (คนนับ)
  * ?api=st-boss&round=…&b=…       รายงาน MFG ให้เจ้านาย: ยอดตั้งต้น ผลนับ คำตัดสิน + รอบเดือนก่อน (ลิงก์เจ้านาย)
+ * ?api=st-look&round=…&a=…&since=…   ผลนับของ Inventory ให้ทีม Audit ค้นราย SKU ไม่มียอดในสมุด (ลิงก์ Audit)
  * POST {op:'st-round-save'}  สร้าง / แก้รอบ (หัวหน้า)
  * POST {op:'st-baseline'}    เก็บยอดตั้งต้นชุดใหม่ (หัวหน้า)
  * POST {op:'st-teams'}       บันทึกทีม / โซน / Location ของรอบ (หัวหน้า)
@@ -42,6 +45,7 @@
  * POST {op:'st-count'}       ส่งผลนับเป็นชุด ส่งซ้ำได้ แถวที่เคยรับแล้วไม่ถูกเขียนซ้ำ (คนนับ)
  * POST {op:'st-open'}        เครื่องนี้เปิดโลไหนอยู่ ตอบว่ามีใครในงานเดียวกันเปิดโลนั้นอยู่ (คนนับ ไม่ลงชีต)
  * POST {op:'st-boss-key'}    ทำลิงก์เจ้านายของรอบ MFG รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
+ * POST {op:'st-look-key'}    ทำลิงก์ Audit ของรอบ รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
  * POST {op:'st-decide'}      บันทึกคำตัดสินราย SKU ลงค่าตั้งของรอบ (ลิงก์เจ้านาย หรือรหัสหัวหน้า) + Remark ทีม (รหัสหัวหน้า)
  * ไม่ใส่ api                 บอกแค่ว่าเป็นสคริปต์นี้ ให้หน้าเว็บเช็คว่าใส่ URL ถูกตัว
  *
@@ -49,8 +53,9 @@
  */
 
 /* เพิ่มทีละ 1 ทุกครั้งที่หน้าเว็บต้องใช้ของใหม่จากสคริปต์ (ต้องตรงกับ API_V ใน public/wms-stocktake.js)
-   คำใบ้ SKU ของรอบ MFG (hint ใน st-round) ไม่เพิ่มรุ่น: หน้าคนนับดูว่ามีช่อง hint ไหมเอง นับสต๊อกใหญ่จะได้ไม่ขึ้นแถบให้ Deploy */
-var VERSION = 7;
+   คำใบ้ SKU ของรอบ MFG (hint ใน st-round) ไม่เพิ่มรุ่น: หน้าคนนับดูว่ามีช่อง hint ไหมเอง นับสต๊อกใหญ่จะได้ไม่ขึ้นแถบให้ Deploy
+   ลิงก์ Audit (st-look รุ่น 8) ไม่เพิ่ม API_V ในหน้าเว็บ: ปุ่มลิงก์ Audit บอกให้ Deploy เองตอนกด งานนับอย่างอื่นไม่ต้องรอ */
+var VERSION = 8;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -142,6 +147,7 @@ function doGet(e) {
       return out_(mv);
     }
     if (p.api === 'st-boss') return out_(bossView_(String(p.round || ''), p.b));
+    if (p.api === 'st-look') return out_(lookView_(String(p.round || ''), p.a, +p.since || 0));
   } catch (err) {
     return out_({ error: String(err && err.message || err) });
   }
@@ -169,6 +175,7 @@ function doPost(e) {
     if (req.op === 'st-day2') { head_(req.t); return out_(day2Set_(req)); }
     if (req.op === 'st-day2-open') { head_(req.t); return out_(day2Open_(req)); }
     if (req.op === 'st-boss-key') { head_(req.t); return out_(bossKey_(req)); }
+    if (req.op === 'st-look-key') { head_(req.t); return out_(lookKey_(req)); }
     if (req.op === 'st-decide') return out_(decide_(req));   // ตรวจรหัสหัวหน้าหรือรหัสลิงก์เจ้านายข้างใน (รหัสลิงก์อยู่ในค่าตั้งของรอบ)
     return out_({ error: 'ไม่รู้จักคำสั่งนี้' });
   } catch (err) {
@@ -444,6 +451,8 @@ function roundSave_(req) {
       /* รหัสลิงก์เจ้านายเปลี่ยนผ่าน st-boss-key เท่านั้น หน้าเว็บส่งค่าตั้งชุดเก่ามาก็ไม่ทับ และตั้งรหัสเองไม่ได้ */
       var boss = r.settings && r.settings.boss;
       if (boss) settings.boss = boss; else delete settings.boss;
+      var look = r.settings && r.settings.look;   // รหัสลิงก์ Audit เหมือนกัน เปลี่ยนผ่าน st-look-key เท่านั้น
+      if (look) settings.look = look; else delete settings.look;
       /* Remark ทีมแก้ผ่าน st-decide เท่านั้น (รวมใต้ล็อก) หน้าที่เปิดค้างส่งชุดเก่ามาก็ไม่ทับ */
       var remark = r.settings && r.settings.remark;
       if (remark) settings.remark = remark; else delete settings.remark;
@@ -998,6 +1007,61 @@ function logRows_(id, since, team) {
     return [x.row, ms_(c[0]), +c[2] || 1, text_(c[3]), text_(c[4]), text_(c[5]), text_(c[6]), text_(c[7]), text_(c[8]),
       text_(c[9]), text_(c[10]), num_(c[11]), text_(c[12]), text_(c[13]), text_(c[14]), text_(c[16])];
   });
+}
+
+/* ── ลิงก์ Audit (ทีม Audit นับแยกเอง ค้นราย SKU ว่า Inventory นับครบไหม นับได้เท่าไหร่) ───── */
+
+function look_(r, a) {
+  var key = r.settings && r.settings.look;
+  if (!key) throw new Error('รอบนี้ยังไม่มีลิงก์ Audit ขอลิงก์จากหัวหน้า');
+  if (String(a || '') !== key) throw new Error('ลิงก์นี้ใช้ไม่ได้แล้ว ขอลิงก์ใหม่จากหัวหน้า');
+}
+
+/** หัวหน้าทำลิงก์ Audit: สุ่มรหัสใหม่ทุกครั้ง ลิงก์ที่เคยส่งไปใช้ไม่ได้อีก */
+function lookKey_(req) {
+  var who = plain_(req.by, 60);
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    r.settings = r.settings || {};
+    r.settings.look = Utilities.getUuid().replace(/-/g, '');
+    r.editBy = who; r.editAt = stamp_();
+    writeRound_(r);
+    return { app: 'stocktake', round: public_(r), key: r.settings.look };
+  });
+}
+
+/**
+ * หน้าลิงก์ Audit: แถวบันทึกนับของ Inventory เท่านั้น ไม่มีชื่อคนนับ ไม่มีรหัสทีม ไม่มีแถวของทีมบัญชี
+ * since = แถวสุดท้ายที่หน้าเว็บมีแล้ว (ดึงเพิ่มทีละนิด) · since = 0 ส่งกองในสมุดไปด้วย แต่ไม่มียอด (บอกแค่ว่าโลไหนควรมี SKU อะไร)
+ * upto = แถวสุดท้ายของแท็บตอนอ่าน ครั้งหน้าส่ง since เท่านี้ แถวของรอบอื่น / ทีมบัญชีจะได้ไม่ถูกอ่านซ้ำ
+ */
+function lookView_(id, a, since) {
+  setup_();
+  var r = round_(id);
+  look_(r, a);
+  var d = day2_(r);
+  var upto = tab_(T_LOG).getLastRow();
+  var rows = logRows_(r.id, since, '').filter(function (x) { return x[4] !== 'Audit'; }).map(function (x) {
+    x[3] = ''; x[5] = '';
+    return x;
+  });
+  var out = {
+    app: 'stocktake', upto: upto, rows: rows,
+    round: { id: r.id, name: r.name, date: r.date, status: r.status, pass: r.pass, day: d ? (d.on ? 2 : 1) : 0 },
+  };
+  if (since) return out;
+  var seen = {};
+  out.piles = baseRows_(r).filter(function (b) {
+    var k = [b[0], b[1], b[2], b[4], b[5]].join('|');
+    if (!(b[6] > 0) || seen[k]) return false;
+    seen[k] = 1;
+    return true;
+  }).map(function (b) { return [b[0], b[1], b[2], b[3], b[4], b[5]]; });
+  out.skus = master_(r.id).skus;
+  out.skip = (r.settings && r.settings.skip) || [];
+  out.day2 = d ? { zones: d.zones, locs: d.locs, on: d.on, at: d.at, moved: d.moved } : null;
+  out.plan = planOf_(r.id).map(function (p) { return p[0]; });
+  return out;
 }
 
 /* ── ลิงก์เจ้านาย (รอบเช็คความเสี่ยง MFG) ──────────────────────────────────── */

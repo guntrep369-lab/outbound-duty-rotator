@@ -158,6 +158,7 @@ button,input{font-family:inherit}
 .ct-pile.on{border-color:var(--wms-primary);box-shadow:0 0 0 2px rgba(79,70,229,.18)}
 .ct-pile .d{flex:1;min-width:0;font-size:15px;font-weight:700}
 .ct-pile .d small{display:block;font-size:12.5px;font-weight:400;color:var(--wms-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-pile .d small.by{color:#4338CA}
 .ct-pile .q{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .ct-pile .pend{font-size:11px;font-weight:600;color:#4338CA}
 .ct-pile.empty{justify-content:center;font-size:16px;font-weight:700;color:#047857;background:#ECFDF5;border-color:#A7F3D0}
@@ -812,7 +813,7 @@ function whoView() {
   const card = (t, i) => {
     const n = ST.teamLocs(t, RD.locs).length;
     const z = pass >= 2 ? 'รอบ 2 นับซ้ำ' : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
-    return `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}"><span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${t.kind}</span></button>`;
+    return `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}"><span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${esc(ST.kindName ? ST.kindName(t.kind) : t.kind)}</span></button>`;
   };
   const inv = list.filter(t => t.kind !== 'Audit'), aud = list.filter(t => t.kind === 'Audit');
   const t = list.find(x => x.id === sel.team);
@@ -821,7 +822,7 @@ function whoView() {
   const back = ME && team() ? '<button type="button" class="ct-btn sm" style="margin-bottom:10px" data-act="who-cancel">‹ กลับไปนับต่อ</button>' : '';
   return oldBand() + lineBand() + back + `<div class="ct-hi"><img src="${MAS.walk}" alt="" width="58" height="58"><span><b>${hi[0]}</b>${hi[1]}</span></div>` +
     `<div class="ct-h">เลือกทีมของคุณ</div><div class="ct-pick">${inv.map(card).join('')}</div>` +
-    (aud.length ? `<div class="ct-h">Audit</div><div class="ct-pick">${aud.map(card).join('')}</div>` : '') +
+    (aud.length ? `<div class="ct-h">บัญชี</div><div class="ct-pick">${aud.map(card).join('')}</div>` : '') +
     (t ? `<div class="ct-h">ชื่อคุณ</div>
       ${t.members.length ? `<div class="ct-names">${t.members.map(m => `<button class="ct-name ${sel.who === m ? 'on' : ''}" data-name="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
       <input class="ct-in" id="whoIn" style="margin-top:8px" maxlength="40" placeholder="หรือพิมพ์ชื่อ" value="${esc(t.members.includes(sel.who) ? '' : sel.who)}" autocomplete="name">
@@ -911,7 +912,7 @@ function listView() {
     </div>
     ${hintOld() ? '<div class="ct-band warn">ยังไม่มีคำใบ้ว่าแต่ละโลควรมี SKU อะไร · แจ้งหัวหน้าให้ Deploy สคริปต์นับสต๊อกรุ่นใหม่ · นับต่อได้ตามปกติ</div>' : ''}
     ${dayBand}
-    ${audit ? `<div class="ct-band info">Audit เลือกโลสุ่มตรวจเอง อย่างน้อย ${min}% ของแต่ละแถว · ไม่เห็นตัวเลขของทีม Inventory</div>` : ''}
+    ${audit ? `<div class="ct-band info">บัญชีเลือกโลสุ่มตรวจเอง อย่างน้อย ${min}% ของแต่ละแถว · ไม่เห็นตัวเลขของทีม Inventory</div>` : ''}
     <div class="ct-qrow"><input class="ct-in" id="locQ" placeholder="${bySku ? 'ค้นหา SKU หรือโล' : 'ค้นหาโล'}" value="${esc(Q)}" autocapitalize="characters" autocomplete="off" spellcheck="false">${ME.pass < 2 ? '<button type="button" class="ct-btn" data-act="addloc">+ เพิ่มโล</button>' : ''}</div>
     ${typed ? `<button class="ct-btn w" style="margin-top:8px" data-act="addloc">+ เพิ่มโล ${esc(q)} (นอกรายการ)</button>` : ''}
     <div class="ct-list" style="margin-top:10px">${rows || `<div class="ct-msg">${FILTER === 'left' && !q
@@ -930,15 +931,21 @@ function skuName(long, sku) {
   return s ? s[2] : '';
 }
 
-/** กองที่นับแล้วในโลนี้ · กองที่เพิ่งเพิ่มเด้งลง · แถวที่เพิ่งส่งถึงชีตขึ้น "✓ ส่งแล้ว" แล้วจางไป */
+/** ใครกดบันทึกแถวนี้ เวลาเท่าไร (เวลาไทย) เช่น "สมชาย 10:32" · wms-stocktake.js รุ่นเก่าในแคช = ชื่ออย่างเดียว */
+function byText(r) {
+  const t = ST.thaiTime && ST.countedAt ? ST.thaiTime(ST.countedAt(r)).t.slice(0, 5) : '';
+  return [r.who || '', t].filter(Boolean).join(' ');
+}
+
+/** กองที่นับแล้วในโลนี้ ใต้แต่ละกองบอกใครนับ เวลาเท่าไร · กองที่เพิ่งเพิ่มเด้งลง · แถวที่เพิ่งส่งถึงชีตขึ้น "✓ ส่งแล้ว" แล้วจางไป */
 function pilesHTML() {
   const rows = atLoc(LOC);
   const pend = pending();
   const empty = rows.find(r => r.type === 'ว่าง');
   return rows.filter(r => r.type === 'นับ').map(r => `<button class="ct-pile ${EDIT === r.uid ? 'on' : ''} ${FRESH === r.uid ? 'fresh' : ''}" data-pile="${esc(r.uid)}">
-      <span class="d">${esc(r.sku || r.long)}<small>${esc(skuName(r.long, r.sku) || '—')} · LOT ${esc(r.lot || '-')} · PO ${esc(r.po || '-')}${r.who && r.who !== ME.who ? ' · ' + esc(r.who) : ''}</small>${pend.has(r.uid) ? '<span class="pend">รอส่ง</span>' : SENT.has(r.uid) ? '<span class="pend sent">✓ ส่งแล้ว</span>' : ''}</span>
+      <span class="d">${esc(r.sku || r.long)}<small>${esc(skuName(r.long, r.sku) || '—')} · LOT ${esc(r.lot || '-')} · PO ${esc(r.po || '-')}</small>${byText(r) ? `<small class="by">${esc(byText(r))}</small>` : ''}${pend.has(r.uid) ? '<span class="pend">รอส่ง</span>' : SENT.has(r.uid) ? '<span class="pend sent">✓ ส่งแล้ว</span>' : ''}</span>
       <span class="q">${f(r.qty)}</span></button>`).join('') +
-    (empty ? `<button class="ct-pile empty" data-act="unempty">ว่าง ✓ <span style="font-weight:400;font-size:13px">(แตะเพื่อยกเลิก)</span></button>` : '');
+    (empty ? `<button class="ct-pile empty" data-act="unempty">ว่าง ✓ <span style="font-weight:400;font-size:13px">${byText(empty) ? esc(byText(empty)) + ' · ' : ''}(แตะเพื่อยกเลิก)</span></button>` : '');
 }
 
 function locView() {
@@ -999,7 +1006,8 @@ function hints() {
     sh.textContent = FORM.sku && !hits.length ? 'ไม่พบ SKU นี้ในคลัง — ตรวจตัวสะกดอีกครั้ง' : '';
     ss.innerHTML = FORM.sku && hits.length ? `<div class="ct-sug">${hits.map(s => `<button data-sku="${esc(s[0] || s[1])}">${esc(s[0] || s[1])}<small>${esc(s[2])}${s[0] ? ' · ' + esc(s[1]) : ''}</small></button>`).join('')}</div>` : '';
   }
-  const poHit = RD.pos.find(p => ST.norm(p[0]) === ST.norm(FORM.po));
+  /* พิมพ์แค่เลขหลักก็เจอ (-01 -26 ต่อท้าย = วันที่รับเข้า PO เดียวกัน) · wms-stocktake.js รุ่นเก่าในแคชยังไม่มี poFind = เทียบตรงตัวแบบเดิม */
+  const poHit = ST.poFind ? ST.poFind(RD.pos, FORM.po) : RD.pos.find(p => ST.norm(p[0]) === ST.norm(FORM.po));
   const odd = poHit ? ST.pileWarn({ sku: FORM.sku, long: FORM.long, lot: FORM.lot, po: FORM.po }, RD.pos, RD.skus, true) : [];
   if (poHit && odd.length) { ph.className = 'ct-hint bad'; ph.textContent = '⚠ ' + odd.join(' · '); ps.innerHTML = ''; }
   else if (poHit) { ph.className = 'ct-hint ok'; ph.textContent = poHit[1] ? `✓ PO ${poHit[0]} · ${poHit[1]}` : `✓ PO ${poHit[0]}`; ps.innerHTML = ''; }
@@ -1160,7 +1168,7 @@ function addPile(stay) {
   const v = readForm();
   if (!v) return false;
   const rows = atLoc(LOC);
-  const same = rows.find(r => r.type === 'นับ' && ST.norm(r.long || r.sku) === ST.norm(v.long || v.sku) && ST.norm(r.lot) === ST.norm(v.lot) && ST.norm(r.po) === ST.norm(v.po));
+  const same = rows.find(r => r.type === 'นับ' && ST.norm(r.long || r.sku) === ST.norm(v.long || v.sku) && ST.norm(r.lot) === ST.norm(v.lot) && (ST.poKey || ST.norm)(r.po) === (ST.poKey || ST.norm)(v.po));
   if (same && !confirm(`มีกอง ${v.sku} LOT ${v.lot || '-'} PO ${v.po || '-'} ในโลนี้แล้ว (${f(same.qty)})\nเพิ่มเป็นอีกกองแยก? ยอดจะรวมกัน`)) return false;
   const empty = rows.find(r => r.type === 'ว่าง');
   if (empty) push('ยกเลิก', { ref: empty.uid });

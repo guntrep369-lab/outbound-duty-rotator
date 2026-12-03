@@ -351,7 +351,7 @@
         var zones = i < 3 ? ['R' + (i + 1)] : groups.filter(function (g) { return !rack(g); });
         return { id: t.id, kind: 'Inventory', name: t.name, members: t.members, zones: zones };
       });
-      teams.push({ id: 'AUD1', kind: 'Audit', name: 'ทีม Audit', members: ['วิไล'], zones: groups.slice() });
+      teams.push({ id: 'AUD1', kind: 'Audit', name: 'ทีมบัญชี', members: ['วิไล'], zones: groups.slice() });
       teams.forEach(function (t) { t.locs = ST.teamLocs(t, list).length; });
       post({ op: 'st-teams', round: id, pass: 1, teams: teams, locs: locs });
       CLOCK.t = start - 5 * 60000;

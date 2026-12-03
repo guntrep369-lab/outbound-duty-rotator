@@ -48,7 +48,8 @@ const item = (o) => ({ uid: o.uid, pass: 1, team: 'INV1', who: 'สมชาย'
 
 describe('stocktake-api.gs — รหัสและรอบนับ', () => {
   it('ไม่ใส่ api บอกว่าเป็นสคริปต์นับสต๊อก', () => {
-    expect(loadStocktake().get({})).toEqual({ app: 'stocktake', v: S.API_V });
+    expect(loadStocktake().get({})).toEqual({ app: 'stocktake', v: expect.any(Number) });
+    expect(loadStocktake().get({}).v).toBeGreaterThanOrEqual(S.API_V);
   });
 
   it('ยังไม่ตั้ง HEAD_TOKEN ไม่ให้ใครใช้หน้าหัวหน้า แม้ส่งรหัสว่างมา', () => {
@@ -363,9 +364,9 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
   it('ทุกคำตอบบอกรุ่นสคริปต์ ตรงกับรุ่นที่หน้าเว็บต้องใช้ · ไม่มีเลขรุ่น = รุ่นเก่า', () => {
     const api = loadStocktake();
     const id = ready(api);
-    expect(api.get({ api: 'st-round', round: id }).v).toBe(S.API_V);
-    expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBe(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.API_V });
+    expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
+    expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.LOOK_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -839,7 +840,7 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
   it('แถวผลสรุปลงชีต: ยอดสุดท้ายใช้ที่นับ โลที่ยังไม่นับใช้ยอดในสมุด Inv≠Audit ติดกลุ่มไว้', () => {
     const rows = S.summaryRows(R);
     const r1 = rows.find((r) => r[0] === 'R1-01-01' && r[1] === 'AAA001');
-    expect(r1).toEqual(['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ 1', '8', '9900000001', 10, 10, 9, '', 10, 0, 'Inv≠Audit', 'Inventory 10 · Audit 9', 'ทีม 1', 'สมชาย']);
+    expect(r1).toEqual(['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ 1', '8', '9900000001', 10, 10, 9, '', 10, 0, 'Inv≠บัญชี', 'Inventory 10 · บัญชี 9', 'ทีม 1', 'สมชาย']);
     const left = rows.find((r) => r[0] === 'A-01-03');
     expect(left.slice(6, 13)).toEqual([2, '', '', '', 2, 0, 'ยังไม่นับ']);
     expect(rows.every((r) => r.length === 16)).toBe(true);
@@ -886,7 +887,7 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
       const p = S.plan2(R, { teams: T2, locs: LOCS2 });
       expect(p.opts).toMatchObject({ groups: S.GROUPS, minQty: 1, hotPct: 30, hotMin: 2 });
       expect(p.locs.map((l) => [l.loc, l.why])).toEqual([
-        ['R1-01-01', 'Inv≠Audit 1'],
+        ['R1-01-01', 'Inv≠บัญชี 1'],
         ['R1-01-02', 'LOT/PO ผิด 6'],
         ['R1-02-01', 'วางผิดโล 5 คู่ A-01-01'],
         ['R1-02-02', 'น่าจะพิมพ์ผิด 9'],
@@ -897,6 +898,15 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
       ]);
       expect(p.counts).toMatchObject({ all: 8, picked: 8, dropped: 0 });
       expect(p.warn).toEqual([]);
+    });
+
+    it('ทีม Audit เรียกว่าบัญชี: ค่าที่บันทึกไว้ด้วยชื่อกลุ่มเดิม Inv≠Audit ยังเลือกกลุ่มนี้อยู่ ค่าในชีตยังเป็น Audit', () => {
+      expect(S.G.AUDIT).toBe('Inv≠บัญชี');
+      expect(S.kindName('Audit')).toBe('บัญชี');
+      expect(S.kindName('Inventory')).toBe('Inventory');
+      const old = S.plan2(R, { teams: T2, locs: LOCS2, opts: { groups: ['Inv≠Audit', 'Inv≠บัญชี', 'LOT/PO ผิด'] } });
+      expect(old.opts.groups).toEqual(['Inv≠บัญชี', 'LOT/PO ผิด']);
+      expect(old.locs.map((l) => [l.loc, l.why])).toEqual([['R1-01-01', 'Inv≠บัญชี 1'], ['R1-01-02', 'LOT/PO ผิด 6']]);
     });
 
     it('ทีมรอบ 2 ไม่ใช่ทีมที่นับรอบ 1 และห้ามคนที่นับโลนั้นในรอบ 1', () => {
@@ -912,8 +922,8 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
     it('ปรับค่าได้: ต่างน้อยไม่นับซ้ำ แถวที่ Audit ผิดบ่อยนับทั้งแถว ตัดออก เพิ่มเอง เลือกทีมเอง', () => {
       const p = S.plan2(R, { teams: T2, locs: LOCS2, opts: { minQty: 3, hotMin: 1, drop: ['r1-02-02'], add: ['B-01-01'], set: { 'A-01-03': 'INV2' } } });
       expect(one(p, 'A-01-02')).toBeUndefined();
-      expect(one(p, 'R1-01-01').why).toBe('ทั้งแถว R1 (Audit ไม่ตรง 1/1 โล)');
-      expect(one(p, 'R1-01-02').why).toBe('LOT/PO ผิด 6 · ทั้งแถว R1 (Audit ไม่ตรง 1/1 โล)');
+      expect(one(p, 'R1-01-01').why).toBe('ทั้งแถว R1 (บัญชีไม่ตรง 1/1 โล)');
+      expect(one(p, 'R1-01-02').why).toBe('LOT/PO ผิด 6 · ทั้งแถว R1 (บัญชีไม่ตรง 1/1 โล)');
       expect(one(p, 'R1-02-02')).toMatchObject({ drop: true, team: '' });
       expect(one(p, 'B-01-01')).toMatchObject({ why: 'หัวหน้าเพิ่ม', r1team: '', team: 'INV1' });
       expect(one(p, 'A-01-03')).toMatchObject({ team: 'INV2', auto: 'INV1' });
@@ -1106,6 +1116,160 @@ describe('WmsStocktake — ยอดสุดท้ายใช้ของท�
     const op = S.openingRows({ lines: fin, fifo: fakeFifo([]), piles, note: 'Stock Count ทดสอบ', name: 'หัวหน้าสมมติ' });
     expect(op.rows.map((r) => [r[6], r[7]])).toEqual([['R1-01-01', 14], ['R1-01-03', 7], ['S-01-01', 6]]);
     expect(op.tot).toMatchObject({ book: 1, skip: 1, hand: 0 });
+  });
+});
+
+describe('WmsStocktake — PO ที่ลง -01 ต่อท้าย (วันที่รับเข้า) เทียบด้วยเลขหลัก คนนับพิมพ์แค่เลขหลักได้', () => {
+  const SKUS = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ']];
+  const piles = [
+    ['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001-01', 10, 0],
+    ['R1-01-02', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000002-05', 4, 0],   // PO เดียวกันรับสองวัน วางโลเดียวกัน
+    ['R1-01-02', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000002-12', 3, 0],
+    ['R1-01-03', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000003-01', 5, 0],
+    ['R1-02-01', 'BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', '9', '9900000004-02', 6, 0],
+  ];
+  const teams = [{ id: 'T1', kind: 'Inventory', name: 'ทีม 1', zones: ['R1-01', 'R1-02'], pass: 1 }];
+  const e = (uid, loc, sku, long, lot, po, qty, type = 'นับ') => ({ uid, pass: 1, team: 'T1', kind: 'Inventory', who: 'สมชาย', loc, sku, long, lot, po, qty, type, at: '10:00' });
+  const entries = [
+    e('1', 'R1-01-01', 'AAA001', 'AAA0000000001', '8', '9900000001', 10),       // พิมพ์แค่เลขหลัก
+    e('2', 'R1-01-02', 'AAA001', 'AAA0000000001', '8', '9900000002', 7),
+    e('3', 'R1-01-03', 'AAA001', 'AAA0000000001', '8', '9900000003-01', 3),    // พิมพ์ตามป้ายมีเลขต่อท้าย
+    e('4', 'R1-02-01', '', '', '', '', 0, 'ว่าง'),
+    e('5', 'R1-02-02', 'BBB001', 'BBB0000000001', '9', '9900000004', 6),       // ของจาก R1-02-01 มาอยู่นี่
+  ];
+  let res;
+  beforeAll(() => {
+    const locs = S.locations({ locs: ['R1-01-01', 'R1-01-02', 'R1-01-03', 'R1-02-01', 'R1-02-02'].map((loc) => ({ loc, piles: 1 })) });
+    res = S.analyze({ piles, entries, teams, locs, skus: SKUS, pass: 1 });
+  });
+  const at = (list, loc) => list.filter((l) => l.loc === loc && (l.sku || l.long));
+
+  it('poKey / poBase: ตัดเลขต่อท้ายเฉพาะ PO เลขล้วน 6 หลักขึ้นไป', () => {
+    expect(S.poKey('9900000001-01')).toBe('9900000001');
+    expect(S.poKey(' 9900000001-7 ')).toBe('9900000001');
+    expect(S.poKey('9900000001')).toBe('9900000001');
+    expect(S.poKey('12345-01')).toBe('12345-01');
+    expect(S.poKey('PO-01')).toBe('PO-01');
+    expect(S.poBase('9900000001-26')).toBe('9900000001');
+  });
+
+  it('นับด้วยเลขหลัก = ตรงกับกอง -01 ในสมุด ไม่ขึ้น LOT/PO ผิด และ PO ที่แสดงยังเป็นตัวเต็มตามสมุด', () => {
+    expect(at(res.lines, 'R1-01-01')).toMatchObject([{ po: '9900000001-01', book: 10, inv: 10, diff: 0, group: 'ตรง' }]);
+    expect(at(res.lines, 'R1-01-03')).toMatchObject([{ po: '9900000003-01', book: 5, inv: 3, diff: -2, group: 'ขาด' }]);
+    expect(res.counts['LOT/PO ผิด'].n).toBe(0);
+  });
+
+  it('กอง -05 กับ -12 ของ PO เดียวกันในโลเดียวกัน รวมเป็นแถวเดียว หมายเหตุบอกยอดแยกตามสมุด', () => {
+    const l = at(res.lines, 'R1-01-02');
+    expect(l).toMatchObject([{ po: '9900000002', book: 7, inv: 7, diff: 0, group: 'ตรง' }]);
+    expect(l[0].note).toContain('สมุดแยก 9900000002-05 = 4, 9900000002-12 = 3');
+  });
+
+  it('วางผิดโล: กองที่นับเจอเป็นเลขหลัก จับคู่กับ PO -02 ที่หายจากโลเดิม ไฟล์ปรับยอดลงเป็นย้ายโลด้วย PO เต็ม', () => {
+    expect(at(res.lines, 'R1-02-01')).toMatchObject([{ po: '9900000004-02', book: 6, inv: 0, group: 'วางผิดโล' }]);
+    expect(at(res.lines, 'R1-02-02')).toMatchObject([{ po: '9900000004-02', book: 0, inv: 6, group: 'วางผิดโล' }]);
+    const fin = S.finalLines(res, null, [], {});
+    const pairs = S.pairAdjust(S.closeRows(fin, {}).filter((r) => r[11] !== 0));
+    expect(pairs.map((p) => [p[0], p[1], p[2], p[7], p[9], p[10]])).toEqual([
+      ['ย้ายโล', 'R1-02-01', 'R1-02-02', '9900000004-02', '9900000004-02', 6],
+    ]);
+  });
+
+  it('pairAdjust: -01 กับเลขหลักคือ PO เดียวกัน ไม่จับเป็นแก้ PO', () => {
+    const row = (loc, po, adj) => [loc, 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', po, 0, '', '', '', 0, adj, '', '', '', ''];
+    expect(S.pairAdjust([row('R1-01-01', '9900000001-01', -3), row('R1-01-01', '9900000001', 3)])).toEqual([]);
+    expect(S.pairAdjust([row('R1-01-01', '9900000001-01', -3), row('R1-01-05', '9900000001', 3)]).map((p) => p[0])).toEqual(['ย้ายโล']);
+  });
+
+  it('ยอดที่หัวหน้าแก้ไว้ก่อน (id มี PO เต็ม) ยังใช้ได้', () => {
+    const L = at(res.lines, 'R1-01-03')[0];
+    const old = `R1-01-03|${L.k}|8|9900000003-01`;
+    expect(L.id).not.toBe(old);
+    expect(at(S.finalLines(res, null, [], { [old]: 4 }), 'R1-01-03')).toMatchObject([{ final: 4, src: 'หัวหน้าแก้' }]);
+  });
+
+  it('มือถือ: ปุ่มแนะนำ PO ละปุ่มเดียวเป็นเลขหลัก พิมพ์เลขหลักหรือมีเลขต่อท้ายก็ผ่าน', () => {
+    const pos = [
+      ['9900000001-01', 'ผู้ผลิต ก', ['AAA0000000001'], ['8'], '2026-10-01'],
+      ['9900000001-15', '', ['BBB0000000001'], ['9'], '2026-09-15'],
+      ['9900000002', 'ผู้ผลิต ข', ['AAA0000000001'], ['10'], '2026-11-01'],
+    ];
+    const m = S.poMerge(pos);
+    expect(m).toEqual([
+      ['9900000001', 'ผู้ผลิต ก', ['AAA0000000001', 'BBB0000000001'], ['8', '9'], '2026-09-15'],
+      ['9900000002', 'ผู้ผลิต ข', ['AAA0000000001'], ['10'], '2026-11-01'],
+    ]);
+    expect(S.poMerge(m.slice())).toEqual(m);
+    expect(S.poChoices(pos, SKUS, 'AAA001', '')).toEqual([['9900000002', 'ผู้ผลิต ข'], ['9900000001', 'ผู้ผลิต ก']]);
+    expect(S.lotChoices(pos, SKUS, 'BBB001', '9900000001-01')).toEqual(['9', '8']);
+    const v = (po) => ({ sku: 'AAA001', long: 'AAA0000000001', lot: '8', po });
+    expect(S.pileWarn(v('9900000001'), pos, SKUS)).toEqual([]);
+    expect(S.pileWarn(v('9900000001-01'), pos, SKUS)).toEqual([]);
+    expect(S.pileWarn(v('9900000001-07'), pos, SKUS)).toEqual([]);
+    expect(S.pileWarn(v('9900000009'), pos, SKUS)).toEqual(['ไม่พบ PO 9900000009 ในสมุด']);
+    expect(S.poFind(pos, '9900000001-01')[0]).toBe('9900000001');
+    expect(S.poFind(pos, '0')).toBe(null);
+    expect(S.poSearch(pos, '9900000001-').map((p) => p[0])).toEqual(['9900000001']);
+    expect(S.poSearch(pos, '99000').length).toBe(2);
+    /* รอบเก่าที่รายการ PO ไม่มีช่อง SKU / LOT */
+    expect(S.poMerge([['9900000003-01', 'ก'], ['9900000003-02', '']])).toEqual([['9900000003', 'ก']]);
+  });
+
+  it('ตั้งต้นสมุด: กองเลขหลักหาวันรับจาก GR -01 / -15 เจอ และจองยอด GR ทั้งสองรอบ ไม่แจกซ้ำให้กองที่ไม่รู้ PO', () => {
+    const fifo = {
+      skus: [SKUS[0]], pos: ['9900000001-01', '9900000001-15'], locs: ['A-01-01'], days: ['2026-09-01', '2026-09-15'],
+      rows: [[2, 0, 8, 0, -1, 0, 10, 0, 0, 2 + 8], [3, 0, 8, 1, -1, 0, 5, 0, 1, 2 + 8]],
+    };
+    const ln = (loc, lot, po, final) => ({ loc, sku: 'AAA001', long: 'AAA0000000001', name: 'ที่นอนสมมติ', lot, po, final, src: 'รอบ 1' });
+    const op = S.openingRows({ lines: [ln('A-01-01', '8', '9900000001', 15), ln('R1-01-01', '0', '0', 3)], fifo, note: 'Stock Count ทดสอบ' });
+    const known = op.rows.find((r) => r[6] === 'A-01-01');
+    expect(known[9]).toContain('GR 01-09-26');
+    expect(op.est).toMatchObject([{ loc: 'R1-01-01', to: [], left: 3 }]);
+  });
+});
+
+describe('WmsStocktake — ประวัติการกดบันทึก ใครนับ เมื่อไร', () => {
+  const T = (h, m) => Date.UTC(2026, 11, 19, h - 7, m, 0);   // เวลาไทย 19 ธ.ค.
+  const row = (uid, n, type, fields, who, h, m) => ({
+    row: n, at: T(h, m), pass: 1, team: 'T1', kind: 'Inventory', who, loc: 'R1-01-01', sku: '', long: '', lot: '', po: '', qty: '', type, ref: '', uid, clientAt: '', ...fields,
+  });
+  const aaa = { sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001' };
+  const entries = [
+    row('u1', 2, 'นับ', { ...aaa, qty: 10 }, 'สมชาย', 10, 32),
+    row('u2', 3, 'นับ', { ...aaa, lot: '9', qty: 12, ref: 'u1' }, 'สมหญิง', 10, 40),
+    row('u3', 4, 'นับ', { sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5 }, 'สมชาย', 10, 45),
+    row('u4', 5, 'ยกเลิก', { ref: 'u3' }, 'สมชาย', 10, 50),
+    row('u5', 6, 'ว่าง', { loc: 'R1-01-02', qty: 0 }, 'มานะ', 11, 0),
+    row('u6', 7, 'ยกเลิก', { loc: 'R1-01-02', ref: 'u5' }, 'มานะ', 11, 5),
+  ];
+
+  it('เวลาไทยจาก ms', () => {
+    expect(S.thaiTime(Date.UTC(2026, 11, 19, 3, 32, 5))).toEqual({ d: '19/12/2026', t: '10:32:05', s: '19/12 10:32' });
+    expect(S.thaiTime(0)).toEqual({ d: '', t: '', s: '' });
+  });
+
+  it('ทุกแถวของโลอยู่ครบ: นับ แก้ ลบ บอกว่าใครทำ เมื่อไร แถวไหนถูกแทนแล้ว', () => {
+    const h = S.history(entries, { loc: 'r1-01-01' });
+    expect(h.map((x) => [x.who, x.act, x.state])).toEqual([
+      ['สมชาย', 'นับ', 'ถูกแก้'], ['สมหญิง', 'แก้', 'ใช้อยู่'], ['สมชาย', 'นับ', 'ถูกลบ'], ['สมชาย', 'ลบ', ''],
+    ]);
+    expect(h[0].by).toEqual({ who: 'สมหญิง', ms: T(10, 40), act: 'แก้' });
+    expect(h[3]).toMatchObject({ sku: 'BBB001', lot: '9', po: '9900000002', qty: '' });
+    expect(h.map(S.historyText)).toEqual(['นับ 10', 'แก้ 10 → 12 (LOT 8 → 9)', 'นับ 5', 'ลบกอง 5']);
+    expect(S.history(entries, { loc: 'R1-01-02' }).map((x) => [x.act, x.state])).toEqual([['ว่าง', 'ถูกลบ'], ['ยกเลิกว่าง', '']]);
+  });
+
+  it('ผลวันแรกของโลที่ขยับ (ไม่อยู่ในแถวที่ใช้คิด) ขึ้นว่าไม่ใช้', () => {
+    expect(S.history(entries.slice(0, 1), { used: [] })[0].state).toBe('ไม่ใช้ (โลขยับ นับใหม่วันที่ 2)');
+  });
+
+  it('Excel ผลนับทั้งหมด: ทุกครั้งที่กดบันทึก เรียงตามเวลา มีชื่อสินค้า ชื่อทีม และใครมาแก้ทับ', () => {
+    const sh = S.historySheet(entries, { skus: [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ']], teamName: { T1: 'ทีม 1' } });
+    expect(sh.aoa.length).toBe(7);
+    expect(sh.aoa[0].length).toBe(sh.cols.length);
+    expect(sh.aoa[1]).toEqual(['19/12/2026', '10:32:00', 1, 'ทีม 1', 'Inventory', 'สมชาย', 'R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ',
+      '8', '9900000001', 10, 'นับ', 'นับ 10', 'ถูกแก้', 'สมหญิง', '19/12/2026 10:40:00']);
+    expect(sh.aoa[4].slice(12, 16)).toEqual(['', 'ลบ', 'ลบกอง 5', '']);
   });
 });
 
@@ -2422,5 +2586,135 @@ describe('กระทบ TRcloud — WH-02 / WH-QA ให้เท่ายอ�
     const t = S.trcParse(loadStockApi(fakeStockTabs()).get({ api: 'stock-all' }));
     expect(t.n).toBeGreaterThan(20);
     expect(t.loss['YYY0000000001']).toBe(5);
+  });
+});
+
+describe('ลิงก์ Audit — ทีม Audit นับแยกเอง ค้นราย SKU ว่า Inventory นับครบไหม นับได้เท่าไหร่', () => {
+  it('st-look-key ใช้รหัสหัวหน้า · ยังไม่มีลิงก์ / รหัสผิด เปิดไม่ได้ · บันทึกรอบไม่ทับรหัส · ทำใหม่แล้วลิงก์เก่าใช้ไม่ได้', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    expect(api.get({ api: 'st-look', round: id, a: 'x' }).error).toMatch(/ยังไม่มีลิงก์ Audit/);
+    expect(api.post({ op: 'st-look-key', round: id }).error).toMatch(/รหัสหัวหน้า/);
+    const k1 = api.post({ op: 'st-look-key', t: HEAD, round: id, by: 'หัวหน้าสมมติ' }).key;
+    expect(k1).toMatch(/^\w{20,}$/);
+    expect(api.get({ api: 'st-look', round: id, a: 'ผิด' }).error).toMatch(/ใช้ไม่ได้แล้ว/);
+    expect(api.get({ api: 'st-look', round: id, a: k1 }).round.id).toBe(id);
+    /* หน้าตั้งรอบที่เปิดค้างไว้ส่งค่าตั้งชุดเก่า (ไม่มีรหัส) มาบันทึก รหัสต้องอยู่ */
+    expect(api.post({ op: 'st-round-save', t: HEAD, round: { ...ROUND, id, name: 'ชื่อใหม่', settings: { auditMin: 30 } } }).error).toBeUndefined();
+    expect(api.get({ api: 'st-look', round: id, a: k1 }).error).toBeUndefined();
+    const k2 = api.post({ op: 'st-look-key', t: HEAD, round: id }).key;
+    expect(k2).not.toBe(k1);
+    expect(api.get({ api: 'st-look', round: id, a: k1 }).error).toMatch(/ใช้ไม่ได้แล้ว/);
+    expect(api.get({ api: 'st-look', round: id, a: k2 }).v).toBeGreaterThanOrEqual(S.LOOK_V);
+    /* หน้าคนนับไม่เคยได้รหัสลิงก์ Audit */
+    expect(JSON.stringify(api.get({ api: 'st-round', round: id }))).not.toContain(k2);
+  });
+
+  it('ไม่มียอดในสมุด ไม่มีชื่อคนนับ ไม่มีรหัสทีม ไม่มีแถวของทีมบัญชี · since ดึงเพิ่มแค่แถวใหม่', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    const a = api.post({ op: 'st-look-key', t: HEAD, round: id }).key;
+    api.post({ op: 'st-count', round: id, items: [item({ uid: 'i1' }), item({ uid: 'a1', team: 'AUD1', who: 'วิไล', qty: 9 })] });
+    const v = api.get({ api: 'st-look', round: id, a });
+    expect(v.piles.every((p) => p.length === 6)).toBe(true);
+    expect(v.piles.map((p) => p[0])).toEqual(['R1-01-01', 'R1-01-02', 'A-01-01']);
+    expect(v.rows).toHaveLength(1);
+    expect(v.rows[0][3]).toBe('');
+    expect(v.rows[0][4]).toBe('Inventory');
+    expect(v.rows[0][5]).toBe('');
+    const txt = JSON.stringify(v);
+    ['สมชาย', 'สมหญิง', 'วิไล', 'INV1', 'AUD1', 'countKey', 'head-secret'].forEach((w) => expect(txt).not.toContain(w));
+    expect(v.round).toEqual({ id, name: ROUND.name, date: ROUND.date, status: 'นับรอบ 1', pass: 1, day: 0 });
+    expect(v.skip).toEqual([]);
+    expect(v.day2).toBe(null);
+    expect(v.plan).toEqual([]);
+
+    api.post({ op: 'st-count', round: id, items: [item({ uid: 'i2', team: 'INV2', who: 'มานะ', loc: 'A-01-01', qty: 2 })] });
+    const v2 = api.get({ api: 'st-look', round: id, a, since: v.upto });
+    expect(v2.piles).toBeUndefined();
+    expect(v2.rows.map((r) => r[6])).toEqual(['A-01-01']);
+    expect(v2.upto).toBeGreaterThan(v.upto);
+
+    /* หน้าเว็บคิดต่อเองได้ */
+    const idx = S.lookIndex({ ...v, rows: v.rows.concat(v2.rows) });
+    const aaa = idx.find((s) => s.sku === 'AAA001');
+    expect(aaa).toMatchObject({ name: 'ที่นอนสมมติ', qty: 12, n: 2, done: 2, left: 0, full: true });
+    const bbb = idx.find((s) => s.sku === 'BBB001');
+    expect(bbb).toMatchObject({ qty: 0, n: 1, done: 0, left: 1, full: false });
+    expect(bbb.locs[0]).toMatchObject({ loc: 'R1-01-02', st: S.LOOK.LEFT, qty: null });
+  });
+
+  const SKUS = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ']];
+  const P = (loc, k, lot, po) => [loc, k === 'A' ? 'AAA001' : 'BBB001', k === 'A' ? 'AAA0000000001' : 'BBB0000000001', '', lot, po];
+  const PIL = [
+    P('R1-01-01', 'A', '8', '9900000001'), P('R1-01-02', 'A', '8', '9900000001'), P('A-01-01', 'A', '9', '9900000002'),
+    P('A-02-01', 'A', '9', '9900000002'), P('S-01-01', 'A', '9', '9900000002'), P('R1-01-02', 'B', '9', '9900000003'),
+  ];
+  let n = 0;
+  const E = (o) => ({ row: ++n + 1, at: 1000 + n, pass: 1, team: '', kind: 'Inventory', who: '', loc: 'R1-01-01', sku: 'AAA001', long: '', lot: '8', po: '9900000001', qty: 1, type: 'นับ', ref: '', uid: 'u' + n, clientAt: '', ...o });
+  const ROWS = () => [
+    E({ qty: 6, po: '9900000001-05' }), E({ qty: 4 }),
+    E({ loc: 'R1-01-02', sku: 'BBB001', lot: '9', po: '9900000003', qty: 3 }),
+    E({ loc: 'B-01-01', lot: '10', qty: 5, uid: 'x1' }), E({ loc: 'B-01-01', lot: '10', qty: 2, ref: 'x1', uid: 'x2' }),
+    E({ loc: 'A-01-01', kind: 'Audit', qty: 9 }),
+  ];
+  const base = (o) => ({ round: { pass: 1 }, skus: SKUS, piles: PIL, skip: ['A-02'], day2: { zones: ['S'], locs: [], on: 0 }, plan: [], rows: ROWS(), ...o });
+  const at = (s, loc) => s.locs.find((l) => l.loc === loc);
+
+  it('สถานะรายโล: นับแล้ว / นับแล้วไม่เจอ / ยังไม่นับ / รอวันที่ 2 / ไม่นับรอบนี้ · PO ที่ลง -05 รวมกับเลขหลัก · แก้กองใช้ตัวล่าสุด · ไม่สนแถวทีมบัญชี', () => {
+    const idx = S.lookIndex(base());
+    expect(idx.map((s) => s.sku)).toEqual(['AAA001', 'BBB001']);
+    const a = idx[0];
+    expect(at(a, 'R1-01-01')).toMatchObject({ st: S.LOOK.DONE, qty: 10, lots: [{ lot: '8', po: '9900000001', qty: 10 }], pass: 1, extra: false });
+    expect(at(a, 'R1-01-02')).toMatchObject({ st: S.LOOK.ZERO, qty: 0, lots: [] });
+    expect(at(a, 'B-01-01')).toMatchObject({ st: S.LOOK.DONE, qty: 2, extra: true });
+    expect(at(a, 'A-01-01')).toMatchObject({ st: S.LOOK.LEFT, qty: null, at: 0 });
+    expect(at(a, 'A-02-01')).toMatchObject({ st: S.LOOK.SKIP, qty: null });
+    expect(at(a, 'S-01-01')).toMatchObject({ st: S.LOOK.WAIT, qty: null });
+    expect(a).toMatchObject({ name: 'ที่นอนสมมติ', qty: 12, n: 6, done: 3, left: 1, wait: 1, skip: 1, recount: 0, full: false });
+    expect(at(a, 'R1-01-02').at).toBeGreaterThan(0);   // นับโลแล้วแต่ไม่เจอ ขึ้นเวลาที่นับโลนั้น
+    expect(idx[1]).toMatchObject({ qty: 3, n: 1, done: 1, full: true });
+  });
+
+  it('รอบ 2: โลที่นับซ้ำแล้วใช้รอบ 2 ทั้งโล · โลในแผนที่ยังไม่นับซ้ำติดรอนับซ้ำ · นับ 2 วันโลที่ขยับไม่ใช้ผลวันแรก', () => {
+    const r2 = S.lookIndex(base({ round: { pass: 2 }, plan: ['R1-01-01', 'R1-01-02'], rows: ROWS().concat([E({ pass: 2, qty: 9 })]) }))[0];
+    expect(at(r2, 'R1-01-01')).toMatchObject({ st: S.LOOK.DONE, qty: 9, pass: 2, recount: false });
+    expect(at(r2, 'R1-01-02')).toMatchObject({ st: S.LOOK.ZERO, pass: 1, recount: true });
+    expect(r2).toMatchObject({ qty: 11, recount: 1 });
+
+    const d2 = S.lookIndex(base({ day2: { zones: ['S'], locs: [], on: 1, at: 5000, moved: ['R1-01-01'] } }))[0];
+    expect(at(d2, 'R1-01-01')).toMatchObject({ st: S.LOOK.LEFT, qty: null });
+    expect(at(d2, 'S-01-01').st).toBe(S.LOOK.LEFT);   // เปิดวันที่ 2 แล้ว โลวันที่ 2 นับได้
+  });
+
+  it('ค้น: คำเดียว (ตรงตัวขึ้นก่อน) · ชื่อสินค้า · วางรายการหลายบรรทัด / คั่นด้วยช่องว่าง เรียงตามที่วาง บอกตัวที่ไม่มี', () => {
+    const idx = S.lookIndex(base());
+    const ids = (r) => r.rows.map((s) => s.sku);
+    expect(ids(S.lookFind(idx, ''))).toEqual(['AAA001', 'BBB001']);
+    expect(ids(S.lookFind(idx, 'aaa001'))).toEqual(['AAA001']);
+    expect(ids(S.lookFind(idx, 'ท็อปเปอร์'))).toEqual(['BBB001']);
+    expect(ids(S.lookFind(idx, 'สมมติ'))).toEqual(['AAA001', 'BBB001']);
+    expect(S.lookFind(idx, 'BBB0000000001\nAAA001\nZZZ9')).toEqual({ rows: [idx[1], idx[0]], miss: ['ZZZ9'], list: true });
+    expect(S.lookFind(idx, 'BBB001, AAA001')).toMatchObject({ rows: [idx[1], idx[0]], miss: [], list: true });
+    expect(ids(S.lookFind(idx, 'BBB001 AAA001'))).toEqual(['BBB001', 'AAA001']);
+    expect(S.lookFind(idx, 'ไม่มีแน่')).toEqual({ rows: [], miss: [], list: false });
+  });
+
+  it('ลิงก์: ใส่รหัสลิงก์ Audit หลัง # อ่านกลับได้ · ไม่ครบ / URL แปลก = null', () => {
+    const url = S.lookLink('https://x.test/stocktake/audit.html#old', 'https://script.test/exec', 'k1', 'ST261203-1');
+    expect(url).toBe('https://x.test/stocktake/audit.html#u=https%3A%2F%2Fscript.test%2Fexec&a=k1&r=ST261203-1');
+    expect(S.parseLookLink(url.slice(url.indexOf('#')))).toEqual({ url: 'https://script.test/exec', key: 'k1', round: 'ST261203-1' });
+    expect(S.parseLookLink('#u=demo%3Ast&a=k&r=R')).toEqual({ url: 'demo:st', key: 'k', round: 'R' });
+    expect(S.parseLookLink('#u=javascript%3Ax&a=k&r=R')).toBe(null);
+    expect(S.parseLookLink('#u=https%3A%2F%2Fs&r=R')).toBe(null);
+  });
+
+  it('หน้าหัวหน้ามีปุ่มลิงก์ Audit · หน้า audit.html ใช้ st-look และโหลดโหมดทดลองก่อนสคริปต์อื่น', () => {
+    const head = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+    expect(head).toContain('data-act="look"');
+    expect(head).toContain("op: 'st-look-key'");
+    const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
+    expect(page).toContain("api: 'st-look'");
+    expect(page.indexOf('wms-demo.js')).toBeLessThan(page.indexOf('wms-gas.js'));
   });
 });

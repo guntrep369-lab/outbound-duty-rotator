@@ -30,6 +30,14 @@
    */
   function norm(v) { return up(v).replace(/\s+/g, ' ').replace(/^0+(?=\d)/, ''); }
 
+  /**
+   * PO ที่ลง -01 -26 ต่อท้าย (วันที่รับเข้าคลัง) คือ PO เดียวกันที่ทยอยรับ (ผู้ใช้ยืนยัน 2026-11-04 กติกาเดียวกับ WmsFifo.basePo)
+   * คนนับพิมพ์แค่เลขหลักก็ได้ จึงเทียบ PO ด้วยเลขหลักเสมอ · poBase = เลขหลักตามที่พิมพ์ (ไว้แสดง)  poKey = ค่าที่ใช้เทียบ
+   */
+  var PO_DAY = /^(\d{6,})-\d{1,2}$/;
+  function poBase(v) { var s = String(v == null ? '' : v).trim(), m = PO_DAY.exec(s); return m ? m[1] : s; }
+  function poKey(v) { return norm(poBase(v)); }
+
   function round3(n) { return Math.round(n * 1000) / 1000; }
 
   /* ── Location ─────────────────────────────────────────────────────────── */
@@ -327,6 +335,80 @@
     return (entries || []).filter(function (e) { return !gone[e.uid] && (e.type === 'นับ' || e.type === 'ว่าง'); });
   }
 
+  /** วันเวลาไทยของ ms → {d: 'dd/mm/yyyy', t: 'HH:mm:ss', s: 'dd/mm HH:mm'} ไม่รู้เวลา = ช่องว่าง */
+  function thaiTime(ms) {
+    if (!(ms > 0)) return { d: '', t: '', s: '' };
+    var x = new Date(ms + 7 * 3600000).toISOString();
+    var d = x.slice(8, 10) + '/' + x.slice(5, 7);
+    return { d: d + '/' + x.slice(0, 4), t: x.slice(11, 19), s: d + ' ' + x.slice(11, 16) };
+  }
+
+  /**
+   * ประวัติการกดบันทึก ทุกแถวในชีต (แถวที่ถูกแก้ทับ / ลบแล้วยังอยู่) เรียงตามเวลานับ
+   * entries = แถวทั้งหมดของรอบ  o = {loc: เฉพาะโลนี้, used: แถวที่ใช้คิดจริง (ตัดผลวันแรกของโลที่ขยับแล้ว) ไม่ส่ง = ทุกแถวที่ยังมีผล}
+   * → [{uid, ms, pass, team, kind, who, loc, sku, long, lot, po, qty, act, state, from, by}]
+   *   act   = นับ · แก้ (แถวนับที่แทนกองเดิม) · ลบ (ยกเลิกกอง) · ว่าง · ยกเลิกว่าง
+   *   state = ใช้อยู่ · ถูกแก้ · ถูกลบ · ไม่ใช้ (โลขยับ นับใหม่วันที่ 2) · '' (แถวลบ / ยกเลิกว่าง)
+   *   from  = กองเดิมที่แถวนี้แก้ / ลบ  by = แถวที่มาแก้ / ลบแถวนี้ {who, ms, act}
+   */
+  function history(entries, o) {
+    o = o || {};
+    var all = entries || [], want = o.loc ? up(o.loc) : '';
+    var byId = {}, next = {};
+    all.forEach(function (e) { if (e && e.uid) byId[e.uid] = e; });
+    all.forEach(function (e) { if (e && e.ref && byId[e.ref]) next[e.ref] = e; });
+    var used = null;
+    if (o.used) { used = {}; o.used.forEach(function (e) { if (e && e.uid) used[e.uid] = 1; }); }
+    var out = all.filter(function (e) { return e && e.uid && (!want || up(e.loc) === want); }).map(function (e) {
+      var ref = e.ref ? byId[e.ref] : null, nx = next[e.uid];
+      var act = e.type === 'ยกเลิก' ? (ref && ref.type === 'ว่าง' ? 'ยกเลิกว่าง' : 'ลบ') : e.type === 'นับ' && ref ? 'แก้' : e.type;
+      var state = e.type === 'ยกเลิก' ? '' : nx ? (nx.type === 'ยกเลิก' ? 'ถูกลบ' : 'ถูกแก้') : used && !used[e.uid] ? 'ไม่ใช้ (โลขยับ นับใหม่วันที่ 2)' : 'ใช้อยู่';
+      var src = act === 'ลบ' && ref ? ref : e;
+      return {
+        uid: e.uid, row: e.row || 0, ms: countedAt(e), pass: e.pass || 1, team: e.team || '', kind: e.kind || '', who: e.who || '', loc: up(e.loc),
+        sku: src.sku || '', long: src.long || '', lot: String(src.lot == null ? '' : src.lot), po: String(src.po == null ? '' : src.po),
+        qty: act === 'ลบ' || act === 'ยกเลิกว่าง' ? '' : e.qty, act: act, state: state,
+        from: ref ? { sku: ref.sku || '', long: ref.long || '', lot: String(ref.lot == null ? '' : ref.lot), po: String(ref.po == null ? '' : ref.po), qty: ref.qty } : null,
+        by: nx ? { who: nx.who || '', ms: countedAt(nx), act: nx.type === 'ยกเลิก' ? 'ลบ' : 'แก้' } : null,
+      };
+    });
+    return out.sort(function (a, b) { return a.ms - b.ms || a.row - b.row || locCmp(a.loc, b.loc); });
+  }
+
+  /** ข้อความสั้นของแถวประวัติ (หน้าหัวหน้า / Excel): นับ 10 · แก้ 10 → 12 (LOT 8 → 9) · ลบกอง 10 · ว่าง */
+  function historyText(h) {
+    var f = h.from, ch = [];
+    if (h.act === 'แก้' && f) {
+      if (norm(f.long || f.sku) !== norm(h.long || h.sku)) ch.push('SKU ' + (f.sku || f.long) + ' → ' + (h.sku || h.long));
+      if (norm(f.lot) !== norm(h.lot)) ch.push('LOT ' + (f.lot || '-') + ' → ' + (h.lot || '-'));
+      if (poKey(f.po) !== poKey(h.po)) ch.push('PO ' + (f.po || '-') + ' → ' + (h.po || '-'));
+      return 'แก้ ' + f3(f.qty) + ' → ' + f3(h.qty) + (ch.length ? ' (' + ch.join(', ') + ')' : '');
+    }
+    if (h.act === 'ลบ') return 'ลบกอง' + (f ? ' ' + f3(f.qty) : '');
+    if (h.act === 'นับ') return 'นับ ' + f3(h.qty);
+    return h.act;
+  }
+
+  /**
+   * Excel ผลนับทั้งหมด: ทุกแถวที่กดบันทึก ใครนับ เมื่อไร ทำอะไร ตอนนี้ยังใช้อยู่ไหม (ไม่ใช่แค่ยอดล่าสุด)
+   * o = {skus: [[SKU, SKU เต็ม, ชื่อ]], teamName: {id: ชื่อ}, used, round: {id, name}}
+   * @returns {{name, aoa, cols}}
+   */
+  function historySheet(entries, o) {
+    o = o || {};
+    var names = {}, T = o.teamName || {};
+    (o.skus || []).forEach(function (s) { if (s[1]) names[norm(s[1])] = s[2] || ''; if (s[0]) names[norm(s[0])] = names[norm(s[0])] || s[2] || ''; });
+    var aoa = [['วันที่', 'เวลา', 'รอบนับ', 'ทีม', 'ประเภท', 'คนนับ', 'Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'จำนวน',
+      'ทำอะไร', 'รายละเอียด', 'สถานะตอนนี้', 'แก้ / ลบโดย', 'แก้ / ลบเมื่อ']];
+    history(entries, { used: o.used }).forEach(function (h) {
+      var tt = thaiTime(h.ms), bt = h.by ? thaiTime(h.by.ms) : null;
+      aoa.push([tt.d, tt.t, h.pass, T[h.team] || h.team, h.kind, h.who, h.loc, h.sku, h.long, names[norm(h.long)] || names[norm(h.sku)] || '',
+        h.lot, h.po, h.qty === '' || h.qty === null || h.qty === undefined ? '' : +h.qty, h.act, historyText(h), h.state,
+        h.by ? h.by.who : '', bt ? bt.d + ' ' + bt.t : '']);
+    });
+    return { name: 'ผลนับทั้งหมด', aoa: aoa, cols: [11, 9, 7, 12, 10, 14, 12, 14, 18, 30, 7, 14, 8, 10, 28, 18, 14, 19] };
+  }
+
   /** แถวของ Location หนึ่งของทีมหนึ่ง ที่ยังมีผลอยู่ */
   function atLoc(entries, loc, team, pass) {
     var u = up(loc);
@@ -554,12 +636,57 @@
     return round3(sum);
   }
 
+  /**
+   * รายการ PO ของรอบ รวม PO ที่ต่างกันแค่เลขต่อท้าย (-01 -26) เป็นแถวเดียวด้วยเลขหลัก
+   * [[PO, Supplier, [SKU เต็ม], [LOT], วันรับแรก]] → แบบเดียวกัน SKU / LOT รวมกัน วันรับเอาวันแรกสุด
+   * รอบเก่าที่ไม่มีช่อง SKU / LOT ยังไม่มีเหมือนเดิม · เรียกกับผลที่รวมแล้วได้ ผลเหมือนเดิม (หน้ากรอกเรียกบ่อย จำผลล่าสุดไว้)
+   */
+  var poMemo = { src: null, out: [] };
+  function poMerge(pos) {
+    var list = pos || [];
+    if (poMemo.src === list) return poMemo.out;
+    var by = {}, out = [];
+    var uniq = function (a, b) {
+      var seen = {}, r = [];
+      a.concat(b).forEach(function (x) { var k = norm(x); if (k && !seen[k]) { seen[k] = 1; r.push(x); } });
+      return r.sort(natCmp);
+    };
+    list.forEach(function (p) {
+      if (!p) return;
+      var key = poKey(p[0]);
+      if (!key) return;
+      var m = by[key];
+      if (!m) {
+        m = by[key] = [poBase(p[0]), p[1] || '', Array.isArray(p[2]) ? p[2].slice() : null, Array.isArray(p[3]) ? p[3].slice() : null, p[4] || ''];
+        out.push(m);
+        return;
+      }
+      if (!m[1] && p[1]) m[1] = p[1];
+      if (Array.isArray(p[2])) m[2] = uniq(m[2] || [], p[2]);
+      if (Array.isArray(p[3])) m[3] = uniq(m[3] || [], p[3]);
+      var d = p[4] || '', iso = /^\d{4}-\d{2}-\d{2}$/;
+      if (d && (!m[4] || (iso.test(d) && (!iso.test(m[4]) || d < m[4])))) m[4] = d;
+    });
+    out.forEach(function (m) { if (!m[2]) m.length = 2; else if (!m[3]) m[3] = []; });
+    poMemo = { src: list, out: out };
+    return out;
+  }
+
+  /** PO ที่พิมพ์ (มีหรือไม่มีเลขต่อท้ายก็ได้) ในรายการ PO ของรอบ → แถวที่รวมแล้ว หรือ null · 0 / ว่าง = null */
+  function poFind(pos, po) {
+    var n = poKey(po);
+    if (!n || n === '0') return null;
+    var list = poMerge(pos);
+    for (var i = 0; i < list.length; i++) if (poKey(list[i][0]) === n) return list[i];
+    return null;
+  }
+
   /** PO ที่เคยรับ SKU นี้ตามยอดตั้งต้น (pos แบบเก่าที่ไม่มีรายการ SKU = ไม่มี) */
   function posOfSku(pos, skus, sku) {
     var ex = skuExact(skus, sku);
     var key = (ex ? [norm(ex[0]), norm(ex[1])] : [norm(sku)]).filter(function (k) { return k; });
     if (!key.length) return [];
-    return (pos || []).filter(function (p) {
+    return poMerge(pos).filter(function (p) {
       return Array.isArray(p[2]) && p[2].some(function (h) { return key.indexOf(norm(h)) !== -1; });
     });
   }
@@ -568,6 +695,7 @@
 
   /**
    * ปุ่มเลือก PO บนแป้นตัวเลข: PO ที่เคยรับ SKU นี้ ใหม่สุดก่อน → [[PO, Supplier]]
+   * PO ละปุ่มเดียวเป็นเลขหลัก (-01 -26 ที่ทยอยรับรวมกันแล้ว)
    * ใส่ LOT แล้วเหลือเฉพาะ PO ที่มี LOT นั้น (ถ้าไม่มีสักใบ ขึ้นทั้งหมด ให้คำเตือนเป็นตัวบอก)
    */
   function poChoices(pos, skus, sku, lot) {
@@ -581,8 +709,7 @@
 
   /** ปุ่มเลือก LOT: ใส่ PO ที่มีในสมุดแล้ว = LOT ของ PO นั้น · ยังไม่ใส่ = LOT ทุกใบที่เคยรับ SKU นี้ ใหม่สุดก่อน */
   function lotChoices(pos, skus, sku, po) {
-    var n = norm(po), rows = [];
-    if (n && n !== '0') rows = (pos || []).filter(function (p) { return norm(p[0]) === n && Array.isArray(p[3]); });
+    var hit = poFind(pos, po), rows = hit && Array.isArray(hit[3]) ? [hit] : [];
     if (!rows.length) rows = posOfSku(pos, skus, sku);
     var seen = {}, out = [];
     rows.forEach(function (p) {
@@ -608,8 +735,7 @@
       else if (!po) out.push('ไม่ได้ใส่ PO (ไม่มีป้าย ให้ใส่ 0)');
     }
     if (!po || norm(po) === '0' || !(pos || []).length) return out;
-    var n = norm(po), hit = null;
-    for (var i = 0; i < pos.length && !hit; i++) if (norm(pos[i][0]) === n) hit = pos[i];
+    var hit = poFind(pos, po);   // พิมพ์แค่เลขหลัก หรือมี -01 ต่อท้าย ก็เป็น PO เดียวกัน
     if (!hit) { if (!typing || po.length >= 4) out.push('ไม่พบ PO ' + po + ' ในสมุด'); return out; }
     var have = hit[2] || [], lots = hit[3] || [];
     var short = {};
@@ -645,11 +771,11 @@
     return null;
   }
 
-  /** PO ที่ขึ้นต้นด้วยที่พิมพ์ พร้อมชื่อ Supplier pos = [[PO, Supplier]] */
+  /** PO ที่ขึ้นต้นด้วยที่พิมพ์ พร้อมชื่อ Supplier pos = [[PO, Supplier]] · เลขหลัก (-01 -26 รวมแล้ว) พิมพ์เลขต่อท้ายมาด้วยก็หาเจอ */
   function poSearch(pos, q, limit) {
-    var n = norm(q);
+    var n = norm(q).replace(/^(\d{6,})-\d{0,2}$/, '$1');
     if (n.length < 2) return [];
-    return (pos || []).filter(function (p) { return norm(p[0]).indexOf(n) === 0; }).slice(0, limit || 6);
+    return poMerge(pos).filter(function (p) { return norm(p[0]).indexOf(n) === 0; }).slice(0, limit || 6);
   }
 
   /* ── สมุดขยับระหว่างนับ ──────────────────────────────────────────────── */
@@ -1072,14 +1198,161 @@
     return o;
   }
 
+  /* ── ลิงก์ Audit: ทีม Audit ที่นับแยกเอง (ไม่ได้ใช้แอป) ค้นราย SKU ว่า Inventory นับครบไหม นับได้เท่าไหร่ ──
+     ผู้ใช้ตอบ 2026-12-03: ไม่ให้เห็นยอดในสมุด · ไม่ขึ้นชื่อคนนับ ขึ้นแค่เวลา · สคริปต์ตัดสองอย่างนี้ออกตั้งแต่ต้นทาง */
+  var LOOK_V = 8;   // รุ่นสคริปต์ที่มี st-look / st-look-key (ไม่เพิ่ม API_V งานนับอื่นจะได้ไม่ขึ้นแถบให้ Deploy)
+  var LOOK = { DONE: 'นับแล้ว', ZERO: 'นับแล้ว ไม่เจอ', LEFT: 'ยังไม่นับ', WAIT: 'รอวันที่ 2', SKIP: 'ไม่นับรอบนี้' };
+
+  /** ลิงก์ Audit: page#u=URL สคริปต์&a=รหัสลิงก์&r=รอบ (หลัง # ไม่ถูกส่งไปกับการเปิดหน้า) */
+  function lookLink(page, url, key, round) {
+    return String(page).split('#')[0] + '#u=' + encodeURIComponent(url || '') + '&a=' + encodeURIComponent(key || '') + '&r=' + encodeURIComponent(round || '');
+  }
+
+  /** ส่วนหลัง # ของลิงก์ Audit → {url, key, round} หรือ null ถ้าไม่ครบ (demo: = หน้าทดลอง) */
+  function parseLookLink(hash) {
+    var p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+    var u = p.get('u'), a = p.get('a'), r = p.get('r');
+    if (!u || !a || !r || !/^(https?:\/\/|demo:)/.test(u)) return null;
+    return { url: u, key: a, round: r };
+  }
+
+  /**
+   * ดัชนีราย SKU จากคำตอบ st-look (ไม่มียอดในสมุด ไม่มีชื่อคนนับ)
+   *   d = {piles: [[โล, SKU, SKU เต็ม, ชื่อ, LOT, PO]], rows: แถวบันทึกนับดิบ, skus, skip, day2, plan: [โลรอบ 2], round}
+   * โลของ SKU = โลที่สมุดบอกว่ามี + โลที่ Inventory นับเจอ · โลที่นับรอบ 2 แล้วใช้รอบ 2 ทั้งโล (เหมือน finalLines)
+   * นับครบ = ไม่เหลือโลที่ยังไม่นับ / รอวันที่ 2 (แถวที่ตั้งไม่นับรอบนี้ไม่นับว่าค้าง)
+   * @returns {Array<{k, sku, long, name, qty, n, done, left, wait, skip, recount, full, at, locs: Array<{loc, st, qty, lots, at, pass, recount, extra}>}>}
+   */
+  function lookIndex(d) {
+    var o = d || {};
+    var info = {}, canon = {};
+    (o.skus || []).forEach(function (s) {
+      var long = norm(s[1] || s[0]);
+      if (!long) return;
+      info[long] = { sku: s[0] || s[1], long: s[1] || s[0], name: s[2] || '' };
+      canon[long] = long;
+      if (s[0]) canon[norm(s[0])] = long;
+    });
+    function keyOf(sku, long) { var a = norm(long), b = norm(sku); return canon[a] || canon[b] || a || b; }
+    var skip = {};
+    (o.skip || []).forEach(function (g) { skip[up(g)] = 1; });
+    var day2 = day2Of({ day2: o.day2 });
+    var wait = day2Wait(day2);
+    var plan = {};
+    (o.plan || []).forEach(function (l) { plan[up(l)] = 1; });
+    var r2 = !!(o.round && o.round.pass >= 2);
+    var raw = (o.rows || []).map(function (r) { return Array.isArray(r) ? fromRow(r) : r; }).filter(function (e) { return e.kind !== 'Audit'; });
+    var eff = effective(voidMoved(raw, day2));
+
+    var done = { 1: {}, 2: {} }, locAt = { 1: {}, 2: {} };
+    eff.forEach(function (e) {
+      var u = up(e.loc), p = e.pass === 2 ? 2 : 1, t = countedAt(e);
+      if (!u) return;
+      done[p][u] = 1;
+      if (t > (locAt[p][u] || 0)) locAt[p][u] = t;
+    });
+    function passOf(u) { return plan[u] && done[2][u] ? 2 : 1; }
+
+    var sk = {}, order = [];
+    function skuOf(k, sku, long, name) {
+      var s = sk[k];
+      if (!s) {
+        var nfo = info[k] || {};
+        s = sk[k] = { k: k, sku: nfo.sku || sku || long || k, long: nfo.long || long || sku || k, name: nfo.name || name || '', book: {}, cnt: {} };
+        order.push(k);
+      }
+      if (!s.name && name) s.name = name;
+      return s;
+    }
+    (o.piles || []).forEach(function (p) {
+      var k = keyOf(p[1], p[2]), u = up(p[0]);
+      if (k && u) skuOf(k, p[1], p[2], p[3]).book[u] = 1;
+    });
+    eff.forEach(function (e) {
+      var u = up(e.loc), k = keyOf(e.sku, e.long);
+      if (e.type !== 'นับ' || !u || !k) return;
+      var c = skuOf(k, e.sku, e.long, '').cnt;
+      (c[u] = c[u] || { 1: [], 2: [] })[e.pass === 2 ? 2 : 1].push(e);
+    });
+
+    return order.map(function (k) {
+      var s = sk[k], all = {};
+      Object.keys(s.book).forEach(function (u) { all[u] = 1; });
+      Object.keys(s.cnt).forEach(function (u) { all[u] = 1; });
+      var locs = Object.keys(all).sort(locCmp).map(function (u) {
+        var p = passOf(u), counted = !!done[p][u];
+        var es = (s.cnt[u] && s.cnt[u][p]) || [];
+        var by = {}, lots = [];
+        es.forEach(function (e) {
+          var id = norm(e.lot) + '|' + poKey(e.po);
+          if (!by[id]) { by[id] = { lot: String(e.lot == null ? '' : e.lot), po: poBase(e.po), qty: 0 }; lots.push(by[id]); }
+          by[id].qty = round3(by[id].qty + (+e.qty || 0));
+        });
+        lots.sort(function (a, b) { return natCmp(a.lot, b.lot) || natCmp(a.po, b.po); });
+        var qty = round3(lots.reduce(function (a, L) { return a + L.qty; }, 0));
+        var at = es.reduce(function (m, e) { return Math.max(m, countedAt(e)); }, 0) || (counted ? locAt[p][u] || 0 : 0);
+        var st = counted ? (qty > 0 ? LOOK.DONE : LOOK.ZERO) : skip[up(parseLoc(u).group)] ? LOOK.SKIP : wait(u) ? LOOK.WAIT : LOOK.LEFT;
+        return { loc: u, st: st, qty: counted ? qty : null, lots: lots, at: at, pass: counted ? p : 0,
+          recount: r2 && !!plan[u] && !done[2][u], extra: !s.book[u] };
+      });
+      var cnt = function (st) { return locs.filter(function (l) { return l.st === st; }).length; };
+      var left = cnt(LOOK.LEFT), wt = cnt(LOOK.WAIT), sp = cnt(LOOK.SKIP);
+      return {
+        k: k, sku: s.sku, long: s.long, name: s.name,
+        qty: round3(locs.reduce(function (a, l) { return a + (l.qty || 0); }, 0)),
+        n: locs.length, done: locs.length - left - wt - sp, left: left, wait: wt, skip: sp,
+        recount: locs.filter(function (l) { return l.recount; }).length,
+        full: !left && !wt, at: locs.reduce(function (m, l) { return Math.max(m, l.at); }, 0), locs: locs,
+      };
+    }).sort(function (a, b) { return natCmp(a.sku, b.sku) || natCmp(a.long, b.long); });
+  }
+
+  /**
+   * ค้นในดัชนีราย SKU
+   *   หลายบรรทัด / คั่นด้วย , ; (วางรายการจาก Excel) = รายการ SKU ตรงตัว เรียงตามที่วาง ที่ไม่เจออยู่ใน miss
+   *   คำเดียวหรือหลายคำคั่นด้วยช่องว่าง = ทุกคำต้องอยู่ใน SKU / SKU เต็ม / ชื่อ (ตรงตัวขึ้นก่อน)
+   *     ถ้าไม่เจอเลยแต่ทุกคำเป็นรหัส SKU = รายการ SKU เหมือนวาง
+   * @returns {{rows: Array, miss: string[], list: boolean}}
+   */
+  function lookFind(index, q) {
+    var list = index || [];
+    var text = String(q == null ? '' : q).trim();
+    if (!text) return { rows: list, miss: [], list: false };
+    var exact = {};
+    list.forEach(function (s) { [s.sku, s.long, s.k].forEach(function (v) { var n = norm(v); if (n && !exact[n]) exact[n] = s; }); });
+    function asList(words) {
+      var rows = [], miss = [], seen = {};
+      words.forEach(function (w) {
+        var hit = exact[norm(w)];
+        if (!hit) { if (miss.indexOf(w) < 0) miss.push(w); return; }
+        if (!seen[hit.k]) { seen[hit.k] = 1; rows.push(hit); }
+      });
+      return { rows: rows, miss: miss, list: true };
+    }
+    if (/[\n,;\t]/.test(text)) return asList(text.split(/[\n,;\t]+/).map(function (w) { return w.trim(); }).filter(Boolean));
+    var words = norm(text).split(' ').filter(Boolean);
+    var rows = list.filter(function (s) {
+      var hay = norm([s.sku, s.long, s.name].join(' '));
+      return words.every(function (w) { return hay.indexOf(w) !== -1; });
+    });
+    if (!rows.length && words.length > 1 && words.every(function (w) { return exact[w]; })) return asList(words);
+    var one = words.length === 1 ? exact[words[0]] : null;
+    if (one) rows = [one].concat(rows.filter(function (s) { return s !== one; }));
+    return { rows: rows, miss: [], list: false };
+  }
+
   /* ── วิเคราะห์ผลนับ (ขั้นที่ 2) ───────────────────────────────────────── */
 
   var G = {
     SHORT: 'ขาด', OVER: 'เกิน', MOVED: 'วางผิดโล', LOTPO: 'LOT/PO ผิด', TYPO: 'น่าจะพิมพ์ผิด',
-    LEFT: 'ยังไม่นับ', AUDIT: 'Inv≠Audit', OK: 'ตรง',
+    LEFT: 'ยังไม่นับ', AUDIT: 'Inv≠บัญชี', OK: 'ตรง',
   };
   /* ลำดับชิปบนหน้า เรื่องที่ต้องลงมือก่อนอยู่หน้า */
   var GROUPS = [G.SHORT, G.OVER, G.MOVED, G.LOTPO, G.TYPO, G.LEFT, G.AUDIT];
+  /* ชื่อกลุ่มเดิมที่อาจค้างอยู่ในค่าที่บันทึกไว้ (ทีม Audit เปลี่ยนชื่อเรียกเป็นบัญชี) */
+  var OLD_G = { 'Inv≠Audit': G.AUDIT };
+  /** ชื่อประเภททีมที่ขึ้นบนจอ ค่าในชีตยังเป็น 'Audit' เหมือนเดิม (สคริปต์ตรวจค่านี้) */
+  function kindName(k) { return k === 'Audit' ? 'บัญชี' : String(k == null ? '' : k); }
 
   /** ระยะแก้ไขระหว่างสองรหัส (เพิ่ม ลบ เปลี่ยนตัวอักษร) หยุดนับเมื่อเกิน max */
   function editDist(a, b, max) {
@@ -1193,18 +1466,49 @@
     }
     (o.locs || []).forEach(function (l) { var u = touch(l.loc); if (u) listed[u] = 1; });
 
-    /* ยอดในสมุด */
-    var book = {}, skipBook = {};
+    /* ยอดในสมุด · PO เทียบด้วยเลขหลัก (poKey): กอง -01 กับ -02 ของ SKU LOT เดียวกันในโลเดียวกันรวมเป็นกองเดียว
+       ช่อง PO ที่แสดง = PO เต็มตามสมุดถ้ามีใบเดียว (ไฟล์ปรับยอดลงสมุดได้ตรงกอง) หลายใบ = เลขหลัก
+       full = ราย SKU|LOT|เลขหลัก ทั้งคลังมี PO เต็มอะไรบ้าง ใช้เติมเลขต่อท้ายให้กองที่นับเจอแต่สมุดไม่มีในโลนั้น */
+    var book = {}, skipBook = {}, full = {};
+    function seenPo(m, po, qty) {
+      var t = String(po == null ? '' : po).trim(), n = norm(t);
+      if (!m[n]) m[n] = { po: t, qty: 0 };
+      m[n].qty = round3(m[n].qty + qty);
+    }
     (o.piles || []).forEach(function (p) {
+      var k0 = keyOf(p[1], p[2]), f = full[k0 + '|' + norm(p[4]) + '|' + poKey(p[5])] = full[k0 + '|' + norm(p[4]) + '|' + poKey(p[5])] || {};
+      seenPo(f, p[5], 0);
       var u = touch(p[0]);
       if (!u && !skipped(p[0])) return;
-      var k = keyOf(p[1], p[2]), lot = norm(p[4]), po = norm(p[5]);
+      var k = k0, lot = norm(p[4]), po = poKey(p[5]);
       var id = k + '|' + lot + '|' + po;
       var b = u ? (book[u] = book[u] || {}) : (skipBook[up(p[0])] = skipBook[up(p[0])] || {});
-      if (!b[id]) b[id] = { k: k, sku: p[1], long: p[2], name: p[3], lot: String(p[4] || ''), po: String(p[5] || ''), qty: 0 };
+      if (!b[id]) b[id] = { k: k, sku: p[1], long: p[2], name: p[3], lot: String(p[4] || ''), po: String(p[5] || ''), qty: 0, parts: {} };
       b[id].qty = round3(b[id].qty + (+p[6] || 0));
+      seenPo(b[id].parts, p[5], +p[6] || 0);
       if (p[3] && !info[k]) info[k] = { sku: p[1] || p[2], long: p[2] || p[1], name: p[3] };
     });
+    /* กองที่รวมหลาย PO เต็ม: แสดงเลขหลัก หมายเหตุบอกยอดแยกตามสมุด · ใบเดียว: id แบบเดิม (PO เต็ม) ให้ยอดที่หัวหน้าแก้ไว้ก่อนหน้ายังตามเจอ */
+    [book, skipBook].forEach(function (m) {
+      Object.keys(m).forEach(function (u) {
+        Object.keys(m[u]).forEach(function (id) {
+          var b = m[u][id], ps = Object.keys(b.parts).map(function (n) { return b.parts[n]; });
+          if (ps.length > 1) {
+            b.po = poBase(ps[0].po);
+            b.split = 'สมุดแยก ' + ps.sort(function (x, y) { return natCmp(x.po, y.po); }).map(function (x) { return x.po + ' = ' + f3(x.qty); }).join(', ') + ' (PO เดียวกันที่ทยอยรับ รวมแล้ว)';
+          } else if (ps.length === 1 && norm(ps[0].po) !== poKey(ps[0].po)) b.old = b.k + '|' + norm(b.lot) + '|' + norm(ps[0].po);
+          delete b.parts;
+        });
+      });
+    });
+    /** PO ที่แสดงของกองที่นับเจอแต่สมุดไม่มีในโลนั้น: PO เต็มตามที่พิมพ์ถ้ามีในสมุด · ทั้งคลังมี PO เต็มใบเดียว = ใบนั้น · ไม่งั้นเลขหลัก */
+    function poShow(k, lot, typed) {
+      var f = full[k + '|' + norm(lot) + '|' + poKey(typed)], t = String(typed == null ? '' : typed).trim();
+      if (!f) return poBase(t);
+      if (f[norm(t)]) return f[norm(t)].po;
+      var ks = Object.keys(f);
+      return ks.length === 1 ? f[ks[0]].po : poBase(t);
+    }
 
     /* ยอดนับ แยก Inventory กับ Audit */
     var eff = effective(o.entries).filter(function (e) { return (e.pass || 1) === pass; });
@@ -1217,7 +1521,7 @@
     var inv = {}, aud = {}, invDone = {}, audDone = {}, invTeam = {}, invWho = {}, audWho = {};
     function add(map, u, e) {
       if (e.type !== 'นับ') return;
-      var k = keyOf(e.sku, e.long), lot = norm(e.lot), po = norm(e.po);
+      var k = keyOf(e.sku, e.long), lot = norm(e.lot), po = poKey(e.po);
       var id = k + '|' + lot + '|' + po;
       var m = (map[u] = map[u] || {});
       if (!m[id]) m[id] = { k: k, sku: e.sku, long: e.long, lot: String(e.lot || ''), po: String(e.po || ''), qty: 0, who: {} };
@@ -1266,11 +1570,13 @@
       var p = meta[u];
       var L = {
         id: u + '|' + id, loc: u, zone: p.zone, row: p.group, level: p.level,
-        k: k, sku: nfo.sku, long: nfo.long, name: nfo.name, lot: src.lot, po: src.po,
+        k: k, sku: nfo.sku, long: nfo.long, name: nfo.name, lot: src.lot, po: b ? b.po : poShow(k, src.lot, src.po), pk: id.slice(id.lastIndexOf('|') + 1),
         book: b ? b.qty : 0, inv: c ? c.qty : (invDone[u] ? 0 : null), aud: audDone[u] ? (a ? a.qty : 0) : null,
         team: invTeam[u] || owner[u] || owner[up(p.group)] || '', who: c ? Object.keys(c.who) : Object.keys(invWho[u] || {}),
         known: !!info[k], pairs: [], left: 0, group: '', note: '',
       };
+      if (b && b.old) L.old = u + '|' + b.old;
+      if (b && b.split) L.split = b.split;
       L.diff = L.inv === null ? null : round3(L.inv - L.book);
       L.left = L.diff === null ? 0 : Math.abs(L.diff);
       lines.push(L);
@@ -1323,11 +1629,11 @@
     });
 
     /* 3. วางผิดโล: แถวเดียวกันก่อน แล้วโซนเดียวกัน แล้วที่ไหนก็ได้ LOT/PO ตรงกันมาก่อน */
-    [function (s, x) { return x.row === s.row && x.lot === s.lot && x.po === s.po; },
+    [function (s, x) { return x.row === s.row && x.lot === s.lot && x.pk === s.pk; },
       function (s, x) { return x.row === s.row; },
-      function (s, x) { return x.zone === s.zone && x.lot === s.lot && x.po === s.po; },
+      function (s, x) { return x.zone === s.zone && x.lot === s.lot && x.pk === s.pk; },
       function (s, x) { return x.zone === s.zone; },
-      function (s, x) { return x.lot === s.lot && x.po === s.po; },
+      function (s, x) { return x.lot === s.lot && x.pk === s.pk; },
       function () { return true; }].forEach(function (near) {
       shorts().forEach(function (s) {
         overs().forEach(function (x) { if (s.left > 0 && x.loc !== s.loc && x.k === s.k && near(s, x)) pair(s, x, G.MOVED); });
@@ -1352,6 +1658,7 @@
     lines.forEach(function (L) {
       if (!L.group) L.group = G.OK;
       if (L.group === G.LEFT) L.note = L.sku ? 'ยังไม่มีใครนับโลนี้' : 'โลนี้ยังไม่ถูกนับ (ในสมุดว่าง)';
+      if (L.split) L.note = (L.note ? L.note + ' · ' : '') + L.split;
       L.fix = fixOf(L, teamName);
     });
 
@@ -1370,10 +1677,10 @@
         var src = c[id] || a[id], nfo = infoOf(src.k, src.sku, src.long), p = meta[u];
         audit.push({
           id: 'A|' + u + '|' + id, group: G.AUDIT, loc: u, zone: p.zone, row: p.group, level: p.level,
-          k: src.k, sku: nfo.sku, long: nfo.long, name: nfo.name, lot: src.lot, po: src.po,
+          k: src.k, sku: nfo.sku, long: nfo.long, name: nfo.name, lot: src.lot, po: b[id] ? b[id].po : poShow(src.k, src.lot, src.po),
           book: b[id] ? b[id].qty : 0, inv: ci, aud: ai, diff: round3(ci - ai),
           team: invTeam[u], who: Object.keys(invWho[u] || {}), auditor: Object.keys(audWho[u] || {}),
-          note: 'Inventory ' + f3(ci) + ' · Audit ' + f3(ai), fix: 'นับรอบ 2 โดยทีมอื่น', pairs: [],
+          note: 'Inventory ' + f3(ci) + ' · บัญชี ' + f3(ai), fix: 'นับรอบ 2 โดยทีมอื่น', pairs: [],
         });
       });
       var ar = auditRows[meta[u].group] = auditRows[meta[u].group] || { checked: 0, bad: 0 };
@@ -1426,7 +1733,7 @@
       Object.keys(skipBook[u]).forEach(function (id) {
         var b = skipBook[u][id], nfo = infoOf(b.k, b.sku, b.long);
         if (!b.qty) return;
-        skipLines.push({ id: u + '|' + id, loc: u, zone: p.zone, row: p.group, level: p.level, k: b.k, sku: nfo.sku, long: nfo.long, name: nfo.name || b.name || '', lot: b.lot, po: b.po, book: b.qty });
+        skipLines.push({ id: u + '|' + id, loc: u, zone: p.zone, row: p.group, level: p.level, k: b.k, sku: nfo.sku, long: nfo.long, name: nfo.name || b.name || '', lot: b.lot, po: b.po, book: b.qty, old: b.old ? u + '|' + b.old : '', note: b.split || '' });
       });
     });
 
@@ -1506,9 +1813,9 @@
   function summaryRows(res) {
     var r = res || {};
     var audit = {};
-    (r.audit || []).forEach(function (a) { audit[a.loc + '|' + a.k + '|' + norm(a.lot) + '|' + norm(a.po)] = a; });
+    (r.audit || []).forEach(function (a) { audit[String(a.id).slice(2)] = a; });   // 'A|' + id ของแถว (PO เทียบเลขหลักแบบเดียวกัน)
     return (r.lines || []).filter(function (L) { return L.sku || L.long; }).map(function (L) {
-      var a = audit[L.loc + '|' + L.k + '|' + norm(L.lot) + '|' + norm(L.po)];
+      var a = audit[L.id];
       var final = L.inv === null ? L.book : L.inv;
       var group = L.group === G.OK && a ? G.AUDIT : L.group;
       var note = a ? (L.note ? L.note + ' · ' : '') + a.note : L.note;
@@ -1540,7 +1847,7 @@
     var set = {};
     if (o.set && typeof o.set === 'object') Object.keys(o.set).forEach(function (l) { if (o.set[l]) set[up(l)] = up(o.set[l]); });
     return {
-      groups: Array.isArray(o.groups) ? o.groups.filter(function (g) { return GROUPS.indexOf(g) !== -1; }) : R2.groups.slice(),
+      groups: Array.isArray(o.groups) ? o.groups.map(function (g) { return OLD_G[g] || g; }).filter(function (g, i, a) { return GROUPS.indexOf(g) !== -1 && a.indexOf(g) === i; }) : R2.groups.slice(),
       minQty: numOr(o.minQty, R2.minQty, 0, 1e9),
       hotPct: numOr(o.hotPct, R2.hotPct, 0, 100),
       hotMin: numOr(o.hotMin, R2.hotMin, 1, 1e6),
@@ -1624,7 +1931,7 @@
       hot.push({ row: row, checked: s.checked, bad: s.bad, pct: pct, on: on });
       if (!on) return;
       (o.locs || []).forEach(function (l) {
-        if (up(l.group || parseLoc(l.loc).group) === up(row)) add(l.loc, R2_ROW, 'Audit ไม่ตรง ' + s.bad + '/' + s.checked + ' โล');
+        if (up(l.group || parseLoc(l.loc).group) === up(row)) add(l.loc, R2_ROW, 'บัญชีไม่ตรง ' + s.bad + '/' + s.checked + ' โล');
       });
     });
     hot.sort(function (a, b) { return b.pct - a.pct || b.bad - a.bad || groupCmp(a.row, b.row); });
@@ -1785,7 +2092,7 @@
       else if (!isRealLoc(loc)) { auto = 0; src = SRC.GHOST; }
       else { auto = book; src = SRC.BOOK; flag = FLAG.NONE; }
       var final = auto;
-      var e = ed[id];
+      var old = (s.L1 || s.L2).old, e = ed[id] === undefined && old ? ed[old] : ed[id];   // ยอดที่แก้ไว้ก่อนเทียบ PO ด้วยเลขหลัก (id มี PO เต็ม)
       if (typeof e === 'number' && isFinite(e) && e >= 0 && (e !== auto || flag === FLAG.NONE)) {
         final = e;
         if (flag === FLAG.NONE) flag = FLAG.HAND;
@@ -1813,14 +2120,14 @@
     ((res1 && res1.skipped) || []).forEach(function (L) {
       /* ตั้งไม่นับทีหลัง แต่โลนั้นนับรอบ 2 ไปแล้ว: ใช้ผลนับ (มีแถวอยู่แล้ว) ไม่ยกยอดสมุดซ้ำ */
       if (by[L.id] || done2[L.loc]) return;
-      var final = L.book, src = SRC.SKIP, e = ed[L.id];
+      var final = L.book, src = SRC.SKIP, e = ed[L.id] === undefined && L.old ? ed[L.old] : ed[L.id];
       if (typeof e === 'number' && isFinite(e) && e >= 0 && e !== final) { final = round3(e); src = SRC.EDIT; }
       var adj = round3(final - L.book);
       out.push({
         id: L.id, loc: L.loc, row: L.row, zone: L.zone, k: L.k, sku: L.sku, long: L.long, name: L.name, lot: L.lot, po: L.po,
         book: L.book, r1: null, aud: null, r2: null, auto: L.book, final: final, adj: adj,
         src: src, flag: '', plan: false, group: adj ? SRC.EDIT : SRC.SKIP, g1: '', g2: '',
-        note: 'แถว ' + L.row + ' ตั้งไว้ไม่นับรอบนี้ ยกยอดสมุดไปสมุดใหม่', team: '', who: [], team2: '', who2: [],
+        note: 'แถว ' + L.row + ' ตั้งไว้ไม่นับรอบนี้ ยกยอดสมุดไปสมุดใหม่' + (L.note ? ' · ' + L.note : ''), team: '', who: [], team2: '', who2: [],
       });
     });
 
@@ -1829,7 +2136,7 @@
     out.forEach(function (l) { if (l.adj > 0) (plus[l.k] = plus[l.k] || []).push(l); });
     out.forEach(function (l) {
       if (l.src !== SRC.GHOST) return;
-      var same = function (h) { return h.lot === l.lot && h.po === l.po ? 1 : 0; };
+      var same = function (h) { return h.lot === l.lot && poKey(h.po) === poKey(l.po) ? 1 : 0; };
       var hit = (plus[l.k] || []).slice().sort(function (a, b) { return same(b) - same(a) || locCmp(a.loc, b.loc); });
       var seen = {}, where = [];
       hit.forEach(function (h) { if (!seen[h.loc] && where.length < 3) { seen[h.loc] = 1; where.push(h.loc + ' +' + f3(h.adj)); } });
@@ -2109,8 +2416,9 @@
       var lot = r[2] === null || r[2] === undefined ? '' : String(r[2]).trim(), po = String(pos[r[3]] || '').trim();
       (rec[k] = rec[k] || []).push({ lot: lot, po: po, qty: +r[6], d: d });
       var a = k + '|' + up(lot) + '|' + up(po), b = k + '|' + up(po);
-      if (!first[a] || d < first[a]) first[a] = d;
-      if (!firstPo[b] || d < firstPo[b]) firstPo[b] = d;
+      /* เลขหลักด้วย (~) ให้กองที่ยอดสุดท้ายเป็นเลขหลัก (รวม -01 -02) หาวันรับเจอ */
+      [a, k + '|' + up(lot) + '|~' + poKey(po)].forEach(function (x) { if (!first[x] || d < first[x]) first[x] = d; });
+      [b, k + '|~' + poKey(po)].forEach(function (x) { if (!firstPo[x] || d < firstPo[x]) firstPo[x] = d; });
     });
     return { rec: rec, first: first, firstPo: firstPo };
   }
@@ -2139,7 +2447,7 @@
     var claim = {};
     lines.forEach(function (l) {
       if (unknownCode(l.lot) || unknownCode(l.po)) return;
-      var c = key(l) + '|' + up(l.lot) + '|' + up(l.po);
+      var c = key(l) + '|' + up(l.lot) + '|' + poKey(l.po);
       claim[c] = round3((claim[c] || 0) + l.final);
     });
     var pools = {};
@@ -2148,16 +2456,20 @@
       var by = {}, list = [];
       (g.rec[k] || []).forEach(function (r) {
         if (unknownCode(r.lot) || unknownCode(r.po)) return;
-        var id = up(r.lot) + '|' + up(r.po);
+        var id = up(r.lot) + '|' + poKey(r.po);
         if (!by[id]) { by[id] = { lot: r.lot, po: r.po, qty: 0, d: r.d }; list.push(by[id]); }
+        else if (norm(by[id].po) !== norm(r.po)) by[id].po = poBase(r.po);   // PO เดียวกันที่ทยอยรับหลายวัน = เลขหลัก
         by[id].qty = round3(by[id].qty + r.qty);
         if (r.d > by[id].d) by[id].d = r.d;
       });
-      list.forEach(function (x) { x.left = Math.max(0, round3(x.qty - (claim[k + '|' + up(x.lot) + '|' + up(x.po)] || 0))); });
+      list.forEach(function (x) { x.left = Math.max(0, round3(x.qty - (claim[k + '|' + up(x.lot) + '|' + poKey(x.po)] || 0))); });
       list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : natCmp(b.po, a.po) || natCmp(b.lot, a.lot); });
       return (pools[k] = list);
     }
-    function gr(k, lot, po) { return g.first[k + '|' + up(lot) + '|' + up(po)] || g.firstPo[k + '|' + up(po)] || ''; }
+    function gr(k, lot, po) {
+      return g.first[k + '|' + up(lot) + '|' + up(po)] || g.first[k + '|' + up(lot) + '|~' + poKey(po)] ||
+        g.firstPo[k + '|' + up(po)] || g.firstPo[k + '|~' + poKey(po)] || '';
+    }
 
     var parts = [], est = [];
     function part(l, lot, po, qty, kind) {
@@ -2178,7 +2490,7 @@
       pool(key(l)).forEach(function (x) {
         if (need <= 0 || x.left <= 0) return;
         if (!u.uL && up(x.lot) !== up(l.lot)) return;
-        if (!u.uP && up(x.po) !== up(l.po)) return;
+        if (!u.uP && poKey(x.po) !== poKey(l.po)) return;
         var take = round3(Math.min(x.left, need));
         x.left = round3(x.left - take); need = round3(need - take);
         to.push({ lot: x.lot, po: x.po, qty: take, gr: part(l, x.lot, x.po, take, 'est') });
@@ -2596,6 +2908,7 @@
    * จับคู่ปรับเพิ่ม-ปรับลดที่ลงสมุดเป็นรายการเดียวได้ แทนการปรับยอดสองบรรทัด
    *   แก้ LOT/PO = โลเดียวกัน SKU เดียวกัน ลดใน LOT/PO หนึ่ง เพิ่มในอีก LOT/PO
    *   ย้ายโล    = SKU LOT PO เดียวกัน ลดที่โลหนึ่ง เพิ่มอีกโล (แถวเดียวกันก่อน แล้วโซนเดียวกัน แล้วที่ไหนก็ได้)
+   *   PO เทียบด้วยเลขหลัก: -01 กับไม่มีเลขต่อท้ายคือ PO เดียวกัน ไม่ใช่แก้ PO
    * rows = แถว 16 ช่องที่ปรับ (ช่องที่ 12 ≠ 0)
    */
   function pairAdjust(rows) {
@@ -2614,13 +2927,13 @@
     }
     negs.forEach(function (n) {
       poss.forEach(function (x) {
-        if (n.left > 0 && x.loc === n.loc && x.k === n.k && (norm(x.lot) !== norm(n.lot) || norm(x.po) !== norm(n.po))) take(n, x, 'แก้ LOT/PO');
+        if (n.left > 0 && x.loc === n.loc && x.k === n.k && (norm(x.lot) !== norm(n.lot) || poKey(x.po) !== poKey(n.po))) take(n, x, 'แก้ LOT/PO');
       });
     });
     [function (n, x) { return x.row === n.row; }, function (n, x) { return x.zone === n.zone; }, function () { return true; }].forEach(function (near) {
       negs.forEach(function (n) {
         poss.forEach(function (x) {
-          if (n.left > 0 && x.loc !== n.loc && x.k === n.k && norm(x.lot) === norm(n.lot) && norm(x.po) === norm(n.po) && near(n, x)) take(n, x, 'ย้ายโล');
+          if (n.left > 0 && x.loc !== n.loc && x.k === n.k && norm(x.lot) === norm(n.lot) && poKey(x.po) === poKey(n.po) && near(n, x)) take(n, x, 'ย้ายโล');
         });
       });
     });
@@ -2638,7 +2951,7 @@
     var all = rows || [];
     var adj = all.filter(function (r) { return numCell(r[11]) !== 0; });
     var cell = function (v) { return v === null || v === undefined ? '' : v; };
-    var a1 = [['Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'ยอดในสมุด', 'ยอดนับสุดท้าย', 'ปรับ', 'ปรับเพิ่ม/ลด', 'รอบ 1', 'Audit', 'รอบ 2', 'กลุ่ม', 'หมายเหตุ']];
+    var a1 = [['Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'ยอดในสมุด', 'ยอดนับสุดท้าย', 'ปรับ', 'ปรับเพิ่ม/ลด', 'รอบ 1', 'บัญชี', 'รอบ 2', 'กลุ่ม', 'หมายเหตุ']];
     adj.forEach(function (r) {
       var d = numCell(r[11]);
       a1.push([r[0], r[1], r[2], r[3], cell(r[4]), cell(r[5]), numCell(r[6]), numCell(r[10]), d, d > 0 ? 'ปรับเพิ่ม' : 'ปรับลด', cell(r[7]), cell(r[8]), cell(r[9]), cell(r[12]), cell(r[13])]);
@@ -2665,17 +2978,18 @@
   }
 
   window.WmsStocktake = {
-    ZONES: ZONES, OTHER: OTHER, SKIP: SKIP, AUDIT_MIN: AUDIT_MIN, G: G, GROUPS: GROUPS,
+    ZONES: ZONES, OTHER: OTHER, SKIP: SKIP, AUDIT_MIN: AUDIT_MIN, G: G, GROUPS: GROUPS, kindName: kindName,
+    LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
-    up: up, norm: norm,
+    up: up, norm: norm, poKey: poKey, poBase: poBase, poMerge: poMerge, poFind: poFind,
     parseLoc: parseLoc, isRealLoc: isRealLoc, natCmp: natCmp, locCmp: locCmp, groupCmp: groupCmp, zoneOfGroup: zoneOfGroup,
     baseline: baseline, ledgerCheck: ledgerCheck, LEDGER: LEDGER, deviceWatch: deviceWatch, locations: locations, parseLocList: parseLocList, groups: groups, autoSplit: autoSplit,
-    fromRow: fromRow, effective: effective, atLoc: atLoc, uid: uid, deviceId: deviceId,
+    fromRow: fromRow, effective: effective, atLoc: atLoc, history: history, historyText: historyText, historySheet: historySheet, thaiTime: thaiTime, uid: uid, deviceId: deviceId,
     batch: batch, ack: ack, merge: merge,
     teamsOf: teamsOf, teamLocs: teamLocs, locCheck: locCheck, scanSku: scanSku, progress: progress,
     skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty,
