@@ -1178,6 +1178,11 @@
     });
 
     var listed = {}, universe = {}, meta = {};
+    /* แถวที่ตั้งไม่นับ: ไม่เอามาวิเคราะห์ แต่เก็บยอดสมุดไว้ ยอดสุดท้ายยกยอดนี้ไปสมุดใหม่ (ไม่งั้นของทั้งแถวหายจากสมุดใหม่) */
+    function skipped(loc) {
+      var u = up(loc);
+      return !!u && !only && !!skip[up(parseLoc(u).group)];
+    }
     function touch(loc) {
       var u = up(loc);
       if (!u) return null;
@@ -1189,13 +1194,13 @@
     (o.locs || []).forEach(function (l) { var u = touch(l.loc); if (u) listed[u] = 1; });
 
     /* ยอดในสมุด */
-    var book = {};
+    var book = {}, skipBook = {};
     (o.piles || []).forEach(function (p) {
       var u = touch(p[0]);
-      if (!u) return;
+      if (!u && !skipped(p[0])) return;
       var k = keyOf(p[1], p[2]), lot = norm(p[4]), po = norm(p[5]);
       var id = k + '|' + lot + '|' + po;
-      var b = (book[u] = book[u] || {});
+      var b = u ? (book[u] = book[u] || {}) : (skipBook[up(p[0])] = skipBook[up(p[0])] || {});
       if (!b[id]) b[id] = { k: k, sku: p[1], long: p[2], name: p[3], lot: String(p[4] || ''), po: String(p[5] || ''), qty: 0 };
       b[id].qty = round3(b[id].qty + (+p[6] || 0));
       if (p[3] && !info[k]) info[k] = { sku: p[1] || p[2], long: p[2] || p[1], name: p[3] };
@@ -1415,9 +1420,19 @@
     totals.diff = round3(totals.inv - totals.book);
     totals.counted = Object.keys(invDone).filter(function (u) { return listed[u]; }).length;
 
+    var skipLines = [];
+    Object.keys(skipBook).sort(locCmp).forEach(function (u) {
+      var p = parseLoc(u);
+      Object.keys(skipBook[u]).forEach(function (id) {
+        var b = skipBook[u][id], nfo = infoOf(b.k, b.sku, b.long);
+        if (!b.qty) return;
+        skipLines.push({ id: u + '|' + id, loc: u, zone: p.zone, row: p.group, level: p.level, k: b.k, sku: nfo.sku, long: nfo.long, name: nfo.name || b.name || '', lot: b.lot, po: b.po, book: b.qty });
+      });
+    });
+
     return {
       lines: lines, audit: audit, counts: counts, totals: totals, hot: hot, people: people, teamName: teamName,
-      done: Object.keys(invDone).sort(locCmp), auditRows: auditRows, multi: multi,
+      done: Object.keys(invDone).sort(locCmp), auditRows: auditRows, multi: multi, skipped: skipLines,
     };
   }
 
@@ -1589,7 +1604,8 @@
 
     (r.lines || []).forEach(function (L) {
       if (!want[L.group]) return;
-      if (L.group === G.LEFT) { add(L.loc, G.LEFT, ''); return; }
+      /* ชื่อโลที่ไม่มีจริง ส่งคนไปนับไม่ได้ ยอดสุดท้ายเป็น 0 เอง (finalLines) */
+      if (L.group === G.LEFT) { if (isRealLoc(L.loc)) add(L.loc, G.LEFT, ''); return; }
       if (!L.diff || !(Math.abs(L.diff) >= opt.minQty)) return;
       add(L.loc, L.group, L.diff);
       if (L.group === G.MOVED) {
@@ -1728,15 +1744,19 @@
     };
   }
 
-  var SRC = { R2: 'รอบ 2', R1: 'รอบ 1', BOOK: 'สมุด', EDIT: 'หัวหน้าแก้' };
-  var FLAG = { NONE: 'ไม่ได้นับ', WAIT: 'ค้างรอบ 2', ODD: 'สามค่าไม่ตรง' };
+  /* GHOST = ชื่อโลที่ไม่มีจริง (พิมพ์ผิดในสมุด) ไม่มีใครนับ → 0  SKIP = แถวที่ตั้งไม่นับรอบนี้ → ยกยอดสมุด */
+  var SRC = { R2: 'รอบ 2', R1: 'รอบ 1', BOOK: 'สมุด', EDIT: 'หัวหน้าแก้', GHOST: 'โลไม่มีจริง', SKIP: 'ตั้งไว้ไม่นับ' };
+  /* NONE = โลจริงที่มีของในสมุดแต่ไม่มีใครนับ ห้ามปิดรอบจนกว่าจะนับ หรือหัวหน้าใส่ยอดเอง (HAND) */
+  var FLAG = { NONE: 'ไม่ได้นับ', WAIT: 'ค้างรอบ 2', ODD: 'สามค่าไม่ตรง', HAND: 'หัวหน้าใส่ยอดเอง' };
 
   /**
    * ยอดสุดท้ายราย Location × SKU × LOT × PO
    *   โลที่นับรอบ 2 แล้ว → ใช้รอบ 2 ทั้งโล (กองที่รอบ 2 ไม่เจอ = 0)
    *   ไม่ได้นับรอบ 2 → ใช้รอบ 1 (ถ้าอยู่ในแผนรอบ 2 ขึ้นว่าค้างรอบ 2)
-   *   ไม่มีใครนับเลย → ใช้ยอดในสมุด ขึ้นว่าไม่ได้นับ
-   *   หัวหน้าแก้ตัวเลข (edits = {id: จำนวน}) ทับทุกอย่าง
+   *   ไม่มีใครนับเลย → ใช้ยอดในสมุด ขึ้นว่าไม่ได้นับ (closeCheck ห้ามปิดรอบ ต้องนับรอบ 2 หรือหัวหน้าใส่ยอดเอง)
+   *   ชื่อโลที่ไม่มีจริง ไม่มีใครนับ → 0 (ของจริงอยู่โลอื่น หมายเหตุบอกโลที่นับเกิน SKU เดียวกัน)
+   *   แถวที่ตั้งไม่นับ (res1.skipped) → ยกยอดสมุด ติดป้ายตั้งไว้ไม่นับ
+   *   หัวหน้าแก้ตัวเลข (edits = {id: จำนวน}) ทับทุกอย่าง แถวไม่ได้นับ ใส่เท่ายอดสมุดก็นับว่ายืนยันเอง
    * res1 = analyze รอบ 1  res2 = analyze รอบ 2 (only = โลในแผน)  planLocs = [{loc}] หรือ ['loc']
    */
   function finalLines(res1, res2, planLocs, edits) {
@@ -1762,15 +1782,21 @@
       var src, auto, flag = '';
       if (r2 !== null) { auto = r2; src = SRC.R2; if (r1 !== null && r2 !== r1 && r2 !== book) flag = FLAG.ODD; }
       else if (r1 !== null) { auto = r1; src = SRC.R1; if (plan[loc]) flag = FLAG.WAIT; }
+      else if (!isRealLoc(loc)) { auto = 0; src = SRC.GHOST; }
       else { auto = book; src = SRC.BOOK; flag = FLAG.NONE; }
       var final = auto;
       var e = ed[id];
-      if (typeof e === 'number' && isFinite(e) && e >= 0 && e !== auto) { final = e; src = SRC.EDIT; }
+      if (typeof e === 'number' && isFinite(e) && e >= 0 && (e !== auto || flag === FLAG.NONE)) {
+        final = e;
+        if (flag === FLAG.NONE) flag = FLAG.HAND;
+        src = SRC.EDIT;
+      }
       final = round3(final);
       var adj = round3(final - book);
       var g1 = s.L1 ? s.L1.group : '', g2 = s.L2 ? s.L2.group : '';
-      var group = !adj ? (src === SRC.BOOK ? G.LEFT : G.OK)
+      var group = !adj ? (src === SRC.BOOK || flag === FLAG.HAND ? G.LEFT : G.OK)
         : src === SRC.EDIT ? SRC.EDIT
+        : src === SRC.GHOST ? SRC.GHOST
         : src === SRC.R2 && g2 && g2 !== G.OK && g2 !== G.LEFT ? g2
         : src === SRC.R1 && g1 && g1 !== G.OK && g1 !== G.LEFT ? g1
         : adj < 0 ? G.SHORT : G.OVER;
@@ -1783,7 +1809,55 @@
         team: s.L1 ? s.L1.team : '', who: s.L1 ? s.L1.who : [], team2: s.L2 ? s.L2.team : '', who2: s.L2 ? s.L2.who : [],
       };
     });
+
+    ((res1 && res1.skipped) || []).forEach(function (L) {
+      /* ตั้งไม่นับทีหลัง แต่โลนั้นนับรอบ 2 ไปแล้ว: ใช้ผลนับ (มีแถวอยู่แล้ว) ไม่ยกยอดสมุดซ้ำ */
+      if (by[L.id] || done2[L.loc]) return;
+      var final = L.book, src = SRC.SKIP, e = ed[L.id];
+      if (typeof e === 'number' && isFinite(e) && e >= 0 && e !== final) { final = round3(e); src = SRC.EDIT; }
+      var adj = round3(final - L.book);
+      out.push({
+        id: L.id, loc: L.loc, row: L.row, zone: L.zone, k: L.k, sku: L.sku, long: L.long, name: L.name, lot: L.lot, po: L.po,
+        book: L.book, r1: null, aud: null, r2: null, auto: L.book, final: final, adj: adj,
+        src: src, flag: '', plan: false, group: adj ? SRC.EDIT : SRC.SKIP, g1: '', g2: '',
+        note: 'แถว ' + L.row + ' ตั้งไว้ไม่นับรอบนี้ ยกยอดสมุดไปสมุดใหม่', team: '', who: [], team2: '', who2: [],
+      });
+    });
+
+    /* ของในโลที่ไม่มีจริงไปอยู่ไหน: โลที่นับเกิน SKU เดียวกัน (LOT/PO ตรงขึ้นก่อน) */
+    var plus = {};
+    out.forEach(function (l) { if (l.adj > 0) (plus[l.k] = plus[l.k] || []).push(l); });
+    out.forEach(function (l) {
+      if (l.src !== SRC.GHOST) return;
+      var same = function (h) { return h.lot === l.lot && h.po === l.po ? 1 : 0; };
+      var hit = (plus[l.k] || []).slice().sort(function (a, b) { return same(b) - same(a) || locCmp(a.loc, b.loc); });
+      var seen = {}, where = [];
+      hit.forEach(function (h) { if (!seen[h.loc] && where.length < 3) { seen[h.loc] = 1; where.push(h.loc + ' +' + f3(h.adj)); } });
+      l.note = 'ชื่อโลนี้ไม่มีจริง (พิมพ์ผิดในสมุด) ไม่มีใครนับ ยอดเป็น 0' + (where.length ? ' · นับเกินที่ ' + where.join(', ') : '');
+    });
     return out.sort(function (a, b) { return locCmp(a.loc, b.loc) || natCmp(a.sku, b.sku) || natCmp(a.lot, b.lot) || natCmp(a.po, b.po); });
+  }
+
+  /**
+   * ก่อนปิดรอบ: โลจริงที่มีของในสมุดแต่ไม่มีใครนับ (ห้ามปิด ต้องนับรอบ 2 หรือหัวหน้าใส่ยอดเอง)
+   * และโลว่างในสมุดที่ไม่มีใครไปดู (เตือนเฉย ๆ อาจมีของที่สมุดไม่รู้)
+   * @returns {{block: Array<{loc, lines, qty}>, empty: string[]}}
+   */
+  function closeCheck(fin, res1, res2) {
+    var by = {}, block = [];
+    (fin || []).forEach(function (l) {
+      if (l.flag !== FLAG.NONE) return;
+      if (!by[l.loc]) { by[l.loc] = { loc: l.loc, lines: 0, qty: 0 }; block.push(by[l.loc]); }
+      by[l.loc].lines++;
+      by[l.loc].qty = round3(by[l.loc].qty + l.book);
+    });
+    var done2 = {};
+    ((res2 && res2.done) || []).forEach(function (u) { done2[u] = 1; });
+    var empty = [];
+    ((res1 && res1.lines) || []).forEach(function (L) {
+      if (L.group === G.LEFT && !L.sku && !L.long && !done2[L.loc] && isRealLoc(L.loc)) empty.push(L.loc);
+    });
+    return { block: block.sort(function (a, b) { return locCmp(a.loc, b.loc); }), empty: empty.sort(locCmp) };
   }
 
   /** ยอดรวมของยอดสุดท้าย ให้แถบบนหน้าปิดรอบและช่องสรุปในไฟล์ Excel */
@@ -1892,7 +1966,17 @@
     });
 
     var tot = finalTotals(lines);
-    var counted = lines.filter(function (l) { return l.src !== SRC.BOOK; });
+    /* นับจริง = มีผลนับรอบ 1 หรือรอบ 2 (ยอดสมุด ตั้งไว้ไม่นับ โลไม่มีจริง หัวหน้าใส่ยอดเอง ไม่ใช่ผลนับ) */
+    function wasCounted(l) { return (l.r1 !== null && l.r1 !== undefined) || (l.r2 !== null && l.r2 !== undefined); }
+    var counted = lines.filter(wasCounted);
+    var leftBy = { book: 0, skip: 0, ghost: 0, hand: 0 };
+    lines.forEach(function (l) {
+      if (wasCounted(l)) return;
+      if (l.flag === FLAG.HAND) leftBy.hand++;
+      else if (l.src === SRC.SKIP) leftBy.skip++;
+      else if (l.src === SRC.GHOST) leftBy.ghost++;
+      else leftBy.book++;
+    });
     var acc = { line: { n: counted.length, ok: 0 }, loc: { n: 0, ok: 0 }, sku: { n: 0, ok: 0 }, qty: null, diff: 0, book: 0 };
     var first = { n: 0, ok: 0, checked: 0 }, audit = { n: 0, ok: 0 };
     var locBad = {}, skuNet = {}, zones = {}, groups = {}, top = {}, recount = {};
@@ -1916,7 +2000,7 @@
         tp.net = round3(tp.net + l.adj); tp.val = money(tp.val + val); tp.locs[u] = 1;
         if (!tp.name && l.name) tp.name = l.name;
       }
-      if (l.src === SRC.BOOK) { zr.left++; return; }
+      if (!wasCounted(l)) { zr.left++; return; }
       /* นับแล้ว */
       zr.locs[u] = 1; zr.lines++;
       if (!l.adj) { acc.line.ok++; zr.ok++; if (!(u in locBad)) locBad[u] = 0; } else locBad[u] = 1;
@@ -1950,7 +2034,7 @@
     value.missing = Object.keys(missing).length;
     value.priced = Object.keys(top).length - value.missing;
 
-    var gOrder = GROUPS.concat([SRC.EDIT]);
+    var gOrder = GROUPS.concat([SRC.GHOST, SRC.EDIT]);
     var gl = Object.keys(groups).map(function (g) { return groups[g]; }).sort(function (a, b) {
       var x = gOrder.indexOf(a.group), y = gOrder.indexOf(b.group);
       return (x === -1 ? 99 : x) - (y === -1 ? 99 : y) || b.qty - a.qty;
@@ -1983,7 +2067,7 @@
 
     return {
       tot: tot, acc: acc, first: first, audit: audit, value: value,
-      counted: { lines: counted.length, locs: countedLocs }, left: lines.length - counted.length,
+      counted: { lines: counted.length, locs: countedLocs }, left: lines.length - counted.length, leftBy: leftBy,
       recount: { locs: Object.keys(recount).length, pct: pct1(Object.keys(recount).length, countedLocs), entered: Object.keys(r2Locs).length },
       groups: gl, zones: zl, teams: tl, top: tops.slice(0, o.top || 10), topMore: Math.max(0, tops.length - (o.top || 10)),
       span: { start: times[0] || 0, end: times[times.length - 1] || 0, workMin: Math.round(workMs(times, CTRL.gap) / MIN_MS), people: Object.keys(people).length },
@@ -2106,7 +2190,7 @@
     parts.sort(function (a, b) {
       return locCmp(a.l.loc, b.l.loc) || natCmp(a.l.long || a.l.sku, b.l.long || b.l.sku) || natCmp(a.lot, b.lot) || natCmp(a.po, b.po);
     });
-    var tot = { rows: 0, qty: 0, lines: lines.length, est: { lines: est.length, qty: 0, left: 0 }, book: 0, open: 0, noGr: 0, neg: { lines: 0, qty: 0 } };
+    var tot = { rows: 0, qty: 0, lines: lines.length, est: { lines: est.length, qty: 0, left: 0 }, book: 0, skip: 0, hand: 0, open: 0, noGr: 0, neg: { lines: 0, qty: 0 } };
     /* ยอดติดลบ (โลที่ไม่มีใครนับ ใช้ยอดสมุดที่ติดลบ) ลงสมุดใหม่ไม่ได้ ถือเป็น 0 แล้วบอกไว้ */
     (o.lines || []).forEach(function (l) { if ((l.sku || l.long) && l.final < 0) { tot.neg.lines++; tot.neg.qty = round3(tot.neg.qty + l.final); } });
     var openSeen = {}, info = [];
@@ -2118,11 +2202,15 @@
       if (p.kind === 'left') tot.est.left = round3(tot.est.left + p.qty);
       if (!p.gr && p.kind !== 'left') tot.noGr++;
       if (st && !openSeen[loc]) { openSeen[loc] = 1; tot.open++; }
-      info.push({ kind: p.kind, src: l.src || '', open: !!st });
+      info.push({ kind: p.kind, src: l.src || '', flag: l.flag || '', open: !!st });
       return [l.sku || '', l.long || '', l.name || '', p.lot === null || p.lot === undefined ? '' : String(p.lot), p.po === null || p.po === undefined ? '' : String(p.po),
         '', loc, p.qty, 'รับ', n, st, name];
     });
-    lines.forEach(function (l) { if (l.src === SRC.BOOK) tot.book++; });
+    lines.forEach(function (l) {
+      if (l.src === SRC.BOOK) tot.book++;
+      if (l.src === SRC.SKIP) tot.skip++;
+      if (l.flag === FLAG.HAND) tot.hand++;
+    });
     return { rows: rows, info: info, est: est, tot: tot };
   }
 
@@ -2581,7 +2669,7 @@
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
-    finalLines: finalLines, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
+    finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
     up: up, norm: norm,

@@ -973,7 +973,9 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
     });
 
     it('ยอดสุดท้าย: นับรอบ 2 แล้วใช้รอบ 2 ทั้งโล ยังไม่นับรอบ 2 ใช้รอบ 1 และขึ้นว่าค้าง', () => {
-      expect(fin).toHaveLength(12);
+      expect(fin).toHaveLength(13);
+      /* RIB ตั้งไว้ไม่นับรอบนี้: ยกยอดสมุดไปเลย (เดิมหายไปทั้งแถว สมุดใหม่ของหาย 7 ชิ้น) */
+      expect(line('RIB', 'AAA001')).toMatchObject({ book: 7, r1: null, r2: null, final: 7, adj: 0, src: 'ตั้งไว้ไม่นับ', flag: '', group: 'ตั้งไว้ไม่นับ' });
       expect(line('R1-01-01', 'AAA001')).toMatchObject({ book: 10, r1: 10, aud: 9, r2: 9, final: 9, adj: -1, src: 'รอบ 2', flag: 'สามค่าไม่ตรง', group: 'ขาด' });
       expect(line('R1-02-01', 'BBB001')).toMatchObject({ book: 5, r1: 0, r2: 0, final: 0, adj: -5, src: 'รอบ 2', flag: '', group: 'วางผิดโล' });
       expect(line('R1-03-01', 'AAA008')).toMatchObject({ book: 0, r1: 4, r2: 0, final: 0, adj: 0, group: 'ตรง' });
@@ -997,8 +999,8 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
 
     it('ยอดรวม: สมุด ยอดสุดท้าย ปรับเพิ่ม ปรับลด สุทธิ และนับธงแต่ละแบบ', () => {
       expect(S.finalTotals(fin)).toMatchObject({
-        lines: 12, adjLines: 9, book: 42, final: 52, plus: 24, minus: 14, net: 10,
-        src: { 'รอบ 2': 7, 'รอบ 1': 5 }, flag: { 'สามค่าไม่ตรง': 1, 'ค้างรอบ 2': 5 },
+        lines: 13, adjLines: 9, book: 49, final: 59, plus: 24, minus: 14, net: 10,
+        src: { 'รอบ 2': 7, 'รอบ 1': 5, 'ตั้งไว้ไม่นับ': 1 }, flag: { 'สามค่าไม่ตรง': 1, 'ค้างรอบ 2': 5 },
       });
     });
 
@@ -1021,10 +1023,89 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
         ['ย้ายโล', 'R1-02-01', 'A-01-01', 'BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', '8', '9900000002', '8', '9900000002', 5],
       ]);
       const kv = Object.fromEntries(sum.aoa.slice(1));
-      expect(kv).toMatchObject({ 'อนุมัติโดย': 'หัวหน้าสมมติ', 'รายการทั้งหมด': 12, 'รายการที่ต้องปรับ': 9, 'ปรับเพิ่มรวม': 24, 'ปรับลดรวม': 14, 'สุทธิ': 10, 'จับคู่ย้ายโล': 1 });
+      expect(kv).toMatchObject({ 'อนุมัติโดย': 'หัวหน้าสมมติ', 'รายการทั้งหมด': 13, 'รายการที่ต้องปรับ': 9, 'ปรับเพิ่มรวม': 24, 'ปรับลดรวม': 14, 'สุทธิ': 10, 'จับคู่ย้ายโล': 1 });
       expect(S.adjustBook(rows, {})[2].aoa.find((r) => r[0] === 'อนุมัติโดย')[1]).toMatch(/ร่าง/);
       expect(sum.aoa.every((r) => r.length === 2) && adj.aoa.every((r) => r.length === 15)).toBe(true);
     });
+  });
+});
+
+/* ยกยอดไปสมุดใหม่ต้องเป็นของที่มีจริง: เคยใช้ยอดสมุดของโลที่ไม่มีใครนับ (ของซ้ำกับที่นับเกินโลอื่น)
+   ทำแถวที่ตั้งไม่นับหายทั้งแถว และยกของในชื่อโลที่พิมพ์ผิดไปด้วย
+   ของจริงในคลังตัวอย่างนี้ = R1-01-01 นับได้ 14 + แถว S-01 ที่ไม่ได้นับ 6 = 20 */
+describe('WmsStocktake — ยอดสุดท้ายใช้ของที่นับจริง', () => {
+  const piles = [
+    ['R1-01-01', 'AAA001', 'AAA001', 'ที่นอนสมมติ', '8', '990001', 10, 0],   // นับได้ 14 (ของจาก R1-0104 มาอยู่นี่)
+    ['R1-01-02', 'AAA001', 'AAA001', 'ที่นอนสมมติ', '8', '990001', 5, 0],    // ไปดูแล้วว่าง
+    ['R1-01-03', 'AAA001', 'AAA001', 'ที่นอนสมมติ', '8', '990001', 7, 0],    // โลจริง ไม่มีใครไปนับ
+    ['R1-0104', 'AAA001', 'AAA001', 'ที่นอนสมมติ', '8', '990001', 4, 0],     // ชื่อโลพิมพ์ผิดในสมุด
+    ['S-01-01', 'AAA001', 'AAA001', 'ที่นอนสมมติ', '8', '990001', 6, 1],     // แถว S-01 ตั้งไม่นับรอบนี้
+  ];
+  const teams = [{ id: 'T1', kind: 'Inventory', name: 'ทีม 1', zones: ['R1'], pass: 1 }];
+  const e = (uid, loc, type, qty, pass = 1) => ({ uid, pass, team: 'T1', kind: 'Inventory', who: 'สมชาย', loc, sku: 'AAA001', long: 'AAA001', lot: '8', po: '990001', qty, type, at: '10:00' });
+  const entries = [e('1', 'R1-01-01', 'นับ', 14), e('2', 'R1-01-02', 'ว่าง', 0)];
+  let locs, res1;
+  beforeAll(() => {
+    locs = S.locations({ locs: [...new Set(piles.map((p) => p[0]))].map((loc) => ({ loc, piles: 1 })).concat([{ loc: 'R1-01-05', piles: 0 }]) });
+    const count = locs.filter((l) => l.group !== 'S-01');
+    res1 = S.analyze({ piles, entries, teams, locs: count, skus: [['AAA001', 'AAA001', 'ที่นอนสมมติ']], skip: ['S-01'], pass: 1 });
+  });
+  const at = (fin, loc) => fin.find((l) => l.loc === loc);
+
+  it('โลไม่มีจริงเป็น 0 บอกว่าของไปโผล่ที่ไหน · แถวที่ตั้งไม่นับยกยอดสมุด · โลจริงที่ไม่ได้นับห้ามปิดรอบ', () => {
+    const fin = S.finalLines(res1, null, [], {});
+    expect(at(fin, 'R1-0104')).toMatchObject({ book: 4, final: 0, adj: -4, src: 'โลไม่มีจริง', flag: '', group: 'โลไม่มีจริง' });
+    expect(at(fin, 'R1-0104').note).toContain('นับเกินที่ R1-01-01 +4');
+    expect(at(fin, 'S-01-01')).toMatchObject({ book: 6, final: 6, adj: 0, src: 'ตั้งไว้ไม่นับ', group: 'ตั้งไว้ไม่นับ', row: 'S-01' });
+    expect(at(fin, 'R1-01-03')).toMatchObject({ book: 7, final: 7, src: 'สมุด', flag: 'ไม่ได้นับ' });
+    const chk = S.closeCheck(fin, res1, null);
+    expect(chk.block).toEqual([{ loc: 'R1-01-03', lines: 1, qty: 7 }]);
+    expect(chk.empty).toEqual(['R1-01-05']);
+  });
+
+  it('นับ R1-01-03 ในรอบ 2 แล้วปิดได้ ยอดรวมเท่าของจริง 20', () => {
+    const plan = [{ loc: 'R1-01-03', team: 'T1' }, { loc: 'R1-01-05', team: 'T1' }];
+    const all = entries.concat([e('3', 'R1-01-03', 'ว่าง', 0, 2), e('4', 'R1-01-05', 'ว่าง', 0, 2)]);
+    const res2 = S.analyze({ piles, entries: all, teams: teams.concat([{ ...teams[0], pass: 2, zones: plan.map((p) => p.loc) }]), locs: plan, skus: [], pass: 2, only: plan.map((p) => p.loc) });
+    const fin = S.finalLines(res1, res2, plan, {});
+    expect(S.closeCheck(fin, res1, res2)).toEqual({ block: [], empty: [] });
+    expect(S.finalTotals(fin).final).toBe(20);
+  });
+
+  it('ตั้งแถวไม่นับทีหลัง แต่โลนั้นนับรอบ 2 ไปแล้ว: ใช้ผลนับ ไม่ยกยอดสมุดซ้ำ', () => {
+    const plan = [{ loc: 'R1-01-03', team: 'T1' }, { loc: 'S-01-01', team: 'T1' }];
+    const all = entries.concat([e('3', 'R1-01-03', 'ว่าง', 0, 2), e('5', 'S-01-01', 'นับ', 5, 2)]);
+    const res2 = S.analyze({ piles, entries: all, teams: teams.concat([{ ...teams[0], pass: 2, zones: plan.map((p) => p.loc) }]), locs: plan, skus: [], pass: 2, only: plan.map((p) => p.loc) });
+    const fin = S.finalLines(res1, res2, plan, {});
+    expect(fin.filter((l) => l.loc === 'S-01-01').map((l) => [l.src, l.book, l.final])).toEqual([['รอบ 2', 6, 5]]);
+    expect(S.finalTotals(fin).final).toBe(19);
+  });
+
+  it('หัวหน้าใส่ยอดเองในแถวที่ไม่ได้นับ (เท่ายอดสมุดก็ได้) = ยืนยันเอง ปิดได้ แต่มีธงบอก', () => {
+    const id = at(S.finalLines(res1, null, [], {}), 'R1-01-03').id;
+    const same = S.finalLines(res1, null, [], { [id]: 7 });
+    expect(at(same, 'R1-01-03')).toMatchObject({ final: 7, adj: 0, src: 'หัวหน้าแก้', flag: 'หัวหน้าใส่ยอดเอง', group: 'ยังไม่นับ' });
+    expect(S.closeCheck(same, res1, null).block).toEqual([]);
+    expect(S.closeRows(same, {}).find((r) => r[0] === 'R1-01-03')[13]).toContain('หัวหน้าใส่ยอดเอง');
+  });
+
+  it('แผนรอบ 2 ไม่ส่งคนไปนับชื่อโลที่ไม่มีจริง', () => {
+    const p = S.plan2(res1, { teams: teams.concat([{ id: 'T2', kind: 'Inventory', name: 'ทีม 2', zones: [], pass: 1 }]), locs: locs.filter((l) => l.group !== 'S-01'), opts: { groups: ['ยังไม่นับ'] } });
+    const got = p.locs.map((l) => l.loc);
+    expect(got).toContain('R1-01-03');
+    expect(got).not.toContain('R1-0104');
+  });
+
+  it('รายงานปิดรอบไม่นับยอดสมุด / ตั้งไว้ไม่นับ / โลไม่มีจริง เป็นผลนับ · สมุดใหม่ไม่มีแถวยอด 0 และนับแถวที่ยกยอดสมุด', () => {
+    const fin = S.finalLines(res1, null, [], {});
+    const rep = S.closeReport({ lines: fin, entries, teams });
+    expect(rep.counted.lines).toBe(2);
+    expect(rep.left).toBe(3);
+    expect(rep.leftBy).toEqual({ book: 1, skip: 1, ghost: 1, hand: 0 });
+    expect(rep.groups.map((g) => g.group)).toContain('โลไม่มีจริง');
+    const op = S.openingRows({ lines: fin, fifo: fakeFifo([]), piles, note: 'Stock Count ทดสอบ', name: 'หัวหน้าสมมติ' });
+    expect(op.rows.map((r) => [r[6], r[7]])).toEqual([['R1-01-01', 14], ['R1-01-03', 7], ['S-01-01', 6]]);
+    expect(op.tot).toMatchObject({ book: 1, skip: 1, hand: 0 });
   });
 });
 

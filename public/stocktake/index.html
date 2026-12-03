@@ -60,6 +60,10 @@
 .st-warn{margin-bottom:10px;padding:8px 12px;border-radius:var(--wms-radius-sm);background:#FEF3C7;border:1px solid #FDE68A;
   color:#92400E;font-size:13px;line-height:1.6}
 .st-warn b{font-weight:700}
+.st-block{margin-bottom:10px;padding:8px 12px;border-radius:var(--wms-radius-sm);background:#FEF2F2;border:1px solid #FECACA;
+  color:#B91C1C;font-size:13px;line-height:1.7}
+.st-block b{font-weight:700}
+.st-block .st-btn,.st-block .st-chip{margin-top:4px}
 
 /* ── ตารางแบบ Excel: แถวเตี้ย เส้นบาง ช่องแก้ได้ในตัว ── */
 .st-wrap{overflow:auto;border:1px solid var(--wms-border2);border-radius:8px;background:var(--wms-surface)}
@@ -1276,7 +1280,7 @@ async function checkMoves(fresh) {
 
 /* ── แท็บวิเคราะห์ ───────────────────────────────────────────────────── */
 
-const GCLS = { 'ขาด': 'short', 'เกิน': 'over', 'วางผิดโล': 'moved', 'LOT/PO ผิด': 'lotpo', 'น่าจะพิมพ์ผิด': 'typo', 'ยังไม่นับ': 'left', 'Inv≠Audit': 'audit', 'ตรง': 'ok', 'หัวหน้าแก้': 'edit' };
+const GCLS = { 'ขาด': 'short', 'เกิน': 'over', 'วางผิดโล': 'moved', 'LOT/PO ผิด': 'lotpo', 'น่าจะพิมพ์ผิด': 'typo', 'ยังไม่นับ': 'left', 'Inv≠Audit': 'audit', 'ตรง': 'ok', 'หัวหน้าแก้': 'edit', 'โลไม่มีจริง': 'typo', 'ตั้งไว้ไม่นับ': 'left' };
 const AN_LIMIT = 300;   // แถวที่วาดต่อครั้ง เกินนี้ให้กรองเพิ่ม หน้าไม่หน่วง
 
 /** คิดจากยอดตั้งต้นกับบันทึกนับที่มีในหน้าอยู่แล้ว ไม่ต้องถามสคริปต์ คิดใหม่เมื่อมีแถวใหม่หรือข้อมูลรอบเปลี่ยน */
@@ -1550,6 +1554,9 @@ function setEdit(id, v) {
   save(editKey(), JSON.stringify(m));
 }
 function finals() { return ST.finalLines(analysis(), analysis2(), planSaved(), edits()); }
+/** โลจริงที่มีของแต่ไม่มีใครนับ (ห้ามปิดรอบ) และโลว่างที่ไม่มีใครไปดู */
+function closeChk(fin) { return ST.closeCheck(fin, analysis(), analysis2()); }
+const locsText = (list, n) => list.slice(0, n).map(esc).join(', ') + (list.length > n ? ` และอีก ${f(list.length - n)} โล` : '');
 
 /** แถวผลสรุปที่เก็บตอนปิดรอบ → หน้าตาเดียวกับ finalLines ไว้วาดตาราง (อ่านอย่างเดียว) */
 function fromSum(r, i) {
@@ -1568,6 +1575,8 @@ function closeView() {
   const t = ST.finalTotals(fin);
   const ed = closed ? {} : edits();
   const T = analysis().teamName;
+  const chk = closed ? { block: [], empty: [] } : closeChk(fin);
+  const blocked = chk.block.length > 0;
   const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
   const q = ST.up(AQ);
   const list = fin.filter(l => {
@@ -1591,7 +1600,7 @@ function closeView() {
       <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>
       ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
-      (open ? `<tr class="info"><td colspan="14">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
+      (open ? `<tr class="info"><td colspan="14">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
         <br>${who}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   const sc = (s) => (t.src[s] ? chip('s:' + s, s, f(t.src[s]), s === ST.SRC.EDIT ? 'amber' : '') : '');
@@ -1600,7 +1609,11 @@ function closeView() {
     ? `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)} · ${f(t.lines)} รายการ ต้องปรับ ${f(t.adjLines)} · แอปไม่ได้แก้สมุด ลงปรับยอดตามไฟล์ Excel</div>`
     : r.status === 'นับรอบ 2' ? `<div class="st-warn">ยังเปิดนับรอบ 2 อยู่ ตัวเลขยังเปลี่ยนได้ · <button class="st-btn" data-go="round2">ดูรอบ 2</button></div>`
     : !planSaved().length ? '<div class="st-note" style="margin:0 0 8px">ไม่มีแผนรอบ 2 — ยอดสุดท้ายใช้ผลรอบ 1 · ⓘ ดูคนนับ แก้ตัวเลขในช่องยอดสุดท้ายได้</div>' : '';
-  return `${band}<div class="st-tot">
+  /* ยอดสมุดของโลที่ไม่มีใครนับไม่ใช่ของจริง ยกไปสมุดใหม่ไม่ได้ ต้องนับก่อน (หรือหัวหน้ายืนยันเองทีละรายการ) */
+  const block = blocked ? `<div class="st-block" role="alert"><b>ยังปิดรอบไม่ได้ · ${f(chk.block.length)} โลมีของในสมุดแต่ไม่มีใครนับ</b>
+      ยอดสมุดของโลพวกนี้ไม่ใช่ของที่นับจริง ส่งนับรอบ 2 ก่อน (หรือหัวหน้าใส่ยอดเองในช่องยอดสุดท้าย)<br>${locsText(chk.block.map(b => b.loc), 12)}
+      <br><button class="st-btn p" data-act="r2-left">เพิ่ม ${f(chk.block.length)} โลเข้าแผนรอบ 2</button> ${chip('f:' + ST.FLAG.NONE, 'ดูรายการ', f(t.flag[ST.FLAG.NONE] || 0), 'red')}</div>` : '';
+  return `${band}${block}<div class="st-tot">
       <span>สมุด <b>${f(t.book)}</b></span><span>ยอดสุดท้าย <b>${f(t.final)}</b></span>
       <span>ปรับเพิ่ม <b>+${f(t.plus)}</b></span><span>ปรับลด <b>−${f(t.minus)}</b></span><span>สุทธิ <b>${signed(t.net)}</b></span><span class="sp"></span>
       <button class="st-btn" data-act="xlsx" ${S.busy ? 'disabled' : ''}>Excel ปรับยอด${closed ? '' : ' (ร่าง)'}</button>
@@ -1608,7 +1621,7 @@ function closeView() {
     <div class="st-bar">
       ${chip('', 'ต้องดู', f(fin.filter(l => l.adj || l.flag || l.src === ST.SRC.EDIT).length), 'red')}
       ${chip('all', 'ทั้งหมด', f(t.lines))}${chip('ok', 'ตรง', f(t.lines - t.adjLines), 'green')}
-      ${closed ? '' : sc(ST.SRC.R2) + sc(ST.SRC.R1) + sc(ST.SRC.EDIT) + fc(ST.FLAG.WAIT, 'amber') + fc(ST.FLAG.ODD, 'amber') + fc(ST.FLAG.NONE, 'red')}
+      ${closed ? '' : sc(ST.SRC.R2) + sc(ST.SRC.R1) + sc(ST.SRC.EDIT) + sc(ST.SRC.GHOST) + sc(ST.SRC.SKIP) + fc(ST.FLAG.WAIT, 'amber') + fc(ST.FLAG.ODD, 'amber') + fc(ST.FLAG.HAND, 'amber') + fc(ST.FLAG.NONE, 'red')}
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / ชื่อ" value="${esc(AQ)}" aria-label="ค้นหาในยอดสุดท้าย">
     </div>
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>Location</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
@@ -1617,7 +1630,7 @@ function closeView() {
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
     ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> (เก็บในเครื่องนี้จนกว่าจะอนุมัติ)` : 'ยอดจากรอบ 2 ถ้านับซ้ำ ไม่งั้นรอบ 1 · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
       <input class="st-ap" id="apName" maxlength="60" placeholder="ชื่อคนอนุมัติ" value="${esc(who())}" aria-label="ชื่อคนอนุมัติ">
-      <button class="st-btn p" data-act="close" ${S.busy || !fin.length ? 'disabled' : ''}>อนุมัติและปิดรอบ</button></div>`}`;
+      <button class="st-btn p" data-act="close" ${S.busy || !fin.length || blocked ? 'disabled' : ''} ${blocked ? 'title="ยังมีโลที่ไม่มีใครนับ ส่งนับรอบ 2 ก่อน"' : ''}>อนุมัติและปิดรอบ</button></div>`}`;
 }
 
 async function closeRound() {
@@ -1625,10 +1638,18 @@ async function closeRound() {
   if (!name) { S.err = 'ใส่ชื่อคนอนุมัติก่อน'; paintSrc(); if ($('apName')) $('apName').focus(); return; }
   const fin = finals();
   const t = ST.finalTotals(fin);
+  const chk = closeChk(fin);
+  if (chk.block.length) {
+    alert(`ยังปิดรอบไม่ได้\n${chk.block.length} โลมีของในสมุดแต่ไม่มีใครนับ: ${chk.block.slice(0, 8).map(b => b.loc).join(', ')}${chk.block.length > 8 ? ' …' : ''}\n\nส่งนับรอบ 2 ก่อน หรือหัวหน้าใส่ยอดเองในช่องยอดสุดท้าย`);
+    return;
+  }
   const warn = [];
   if (R().status === 'นับรอบ 2') warn.push('ยังเปิดนับรอบ 2 อยู่ ปิดแล้วเครื่องที่ค้างส่งจะส่งไม่ได้');
   if (t.flag[ST.FLAG.WAIT]) warn.push(`ค้างรอบ 2 ${f(t.flag[ST.FLAG.WAIT])} รายการ (ใช้ยอดรอบ 1)`);
-  if (t.flag[ST.FLAG.NONE]) warn.push(`ไม่ได้นับ ${f(t.flag[ST.FLAG.NONE])} รายการ (ใช้ยอดสมุด)`);
+  if (t.flag[ST.FLAG.HAND]) warn.push(`ไม่ได้นับ หัวหน้าใส่ยอดเอง ${f(t.flag[ST.FLAG.HAND])} รายการ`);
+  if (t.src[ST.SRC.GHOST]) warn.push(`ชื่อโลไม่มีจริง ${f(t.src[ST.SRC.GHOST])} รายการ ยอดเป็น 0`);
+  if (t.src[ST.SRC.SKIP]) warn.push(`แถวที่ตั้งไว้ไม่นับ ${f(t.src[ST.SRC.SKIP])} รายการ ยกยอดสมุดไป`);
+  if (chk.empty.length) warn.push(`โลว่างในสมุดที่ไม่มีใครไปดู ${f(chk.empty.length)} โล (ถ้ามีของอยู่ จะไม่เข้าสมุดใหม่)`);
   if (!confirm(`อนุมัติยอดสุดท้ายและปิดรอบ?\n\nผู้อนุมัติ: ${name}\n${f(t.lines)} รายการ · ต้องปรับ ${f(t.adjLines)}\nปรับเพิ่ม +${f(t.plus)} · ปรับลด −${f(t.minus)} · สุทธิ ${signed(t.net)}\n` +
     (warn.length ? '\n⚠ ' + warn.join('\n⚠ ') + '\n' : '') + '\nปิดแล้วแก้ไม่ได้ คนนับส่งผลไม่ได้อีก')) return;
   await job('กำลังปิดรอบ…', async () => {
@@ -1759,7 +1780,8 @@ function reportView() {
   const teamsN = k.teams.length;
   const kv = [
     ['โลที่นับ', `${f(k.counted.locs)} โล · ${f(k.counted.lines)} รายการ`],
-    ['ไม่ได้นับ (ใช้ยอดสมุด)', k.left ? `<b class="neg">${f(k.left)} รายการ</b>` : '0'],
+    ['ไม่ได้นับ', !k.left ? '0' : (lb => [[lb.book, 'ใช้ยอดสมุด', 1], [lb.skip, 'ตั้งไว้ไม่นับ ยกยอดสมุด'], [lb.ghost, 'โลไม่มีจริง = 0'], [lb.hand, 'หัวหน้าใส่ยอดเอง', 1]]
+      .filter(x => x[0]).map(x => x[2] ? `<b class="neg">${esc(x[1])} ${f(x[0])}</b>` : `${esc(x[1])} ${f(x[0])}`).join(' · ') || `${f(k.left)} รายการ`)(k.leftBy || { book: k.left })],
     ['นับซ้ำรอบ 2', `${f(k.recount.locs)} โล${k.recount.pct !== null ? ` (${k.recount.pct}% ของโลที่นับ)` : ''}`],
     ['Audit ตรงกับ Inventory', k.audit.n ? `${pctText(k.audit.pct)} · สุ่ม ${f(k.audit.n)} รายการ` : '—'],
     ['นับครั้งแรกถูก', k.first.checked ? `${pctText(k.first.pct)} · แก้หลังนับ ${f(k.first.n - k.first.ok)} รายการ` : '— ยังไม่มีรอบ 2 / หัวหน้าแก้ ให้เทียบ'],
@@ -2040,6 +2062,8 @@ function openingView() {
     if (FILTER === 'est' && x.kind !== 'est') return false;
     if (FILTER === 'left' && x.kind !== 'left') return false;
     if (FILTER === 'book' && x.src !== ST.SRC.BOOK) return false;
+    if (FILTER === 'skip' && x.src !== ST.SRC.SKIP) return false;
+    if (FILTER === 'hand' && x.flag !== ST.FLAG.HAND) return false;
     if (FILTER === 'open' && !x.open) return false;
     return !q || [row[0], row[1], row[2], row[3], row[4], row[6]].some(v => ST.up(v).includes(q));
   });
@@ -2075,6 +2099,8 @@ function openingView() {
       ${chip('est', 'ประมาณ LOT/PO', `${f(cnt(x => x.kind === 'est'))} · ${f(t.est.qty)} ชิ้น`, 'amber')}
       ${t.est.left ? chip('left', 'ยังไม่รู้ LOT/PO', `${f(cnt(x => x.kind === 'left'))} · ${f(t.est.left)} ชิ้น`, 'red') : ''}
       ${t.book ? chip('book', 'ไม่ได้นับ (ยอดสมุด)', f(cnt(x => x.src === ST.SRC.BOOK)), 'red') : ''}
+      ${t.skip ? chip('skip', 'ตั้งไว้ไม่นับ (ยอดสมุด)', f(cnt(x => x.src === ST.SRC.SKIP))) : ''}
+      ${t.hand ? chip('hand', 'หัวหน้าใส่ยอดเอง', f(cnt(x => x.flag === ST.FLAG.HAND)), 'amber') : ''}
       ${chip('open', 'โลเปิด', `${f(t.open)} โล`)}
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / LOT / PO" value="${esc(AQ)}" aria-label="ค้นหาในแถวตั้งต้น">
     </div>
@@ -2447,6 +2473,12 @@ document.addEventListener('click', (e) => {
   if (d.r2g) { r2Set(o => { o.groups = o.groups.includes(d.r2g) ? o.groups.filter(g => g !== d.r2g) : o.groups.concat([d.r2g]); }); return; }
   if (d.r2m) { r2Set(o => { o.multi = !o.multi; }); return; }
   if (d.unedit) { setEdit(d.unedit, null); paintBody(); return; }
+  if (d.book) {
+    const l = finals().find(x => x.id === d.book);
+    if (l) setEdit(l.id, l.book);
+    paintBody(); paintSrc();
+    return;
+  }
   if (d.addTeam) {
     const id = nextId(d.addTeam);
     D().teams.push({ id, kind: d.addTeam, name: d.addTeam === 'Audit' ? '' : 'ทีม ' + id.replace('INV', ''), members: '' });
@@ -2521,6 +2553,15 @@ document.addEventListener('click', (e) => {
   else if (act === 'reopen') setStatus('นับรอบ 1');
   else if (act === 'plan-save') savePlan();
   else if (act === 'r2-undo') { R2D = null; paintBody(); }
+  else if (act === 'r2-left') {
+    const locs = closeChk(finals()).block.map(b => b.loc);
+    addR2(locs);
+    TAB = 'round2'; FILTER = ''; AQ = '';
+    history.replaceState(null, '', '?tab=round2');
+    S.err = '';
+    S.ok = `เพิ่ม ${f(locs.length)} โลที่ยังไม่มีใครนับเข้าแผนรอบ 2 แล้ว — เลือกทีม กดบันทึกแผน แล้วเปิดนับรอบ 2`;
+    paint();
+  }
   else if (act === 'start2') {
     const n = planSaved().length;
     if (planDiff(planNow()) && !confirm('แผนที่แสดงอยู่ยังไม่ได้บันทึก คนนับจะเห็นแผนที่บันทึกล่าสุด เปิดนับต่อไหม?')) return;
