@@ -51,8 +51,9 @@ export const MODULES = [
      ไม่ใช่หน้าที่เปิดดูประจำแบบหน้าอื่นในสินค้าคงคลัง ให้กดเข้าได้ทันทีไม่ต้องกางหมวดก่อน */
   { id: 'stocktake', label: 'นับสต๊อกใหญ่', labelEn: 'Stocktake', path: 'stocktake/', icon: 'listChecks' },
   /* สมุดสต๊อกแทนชีต Transaction (ผู้ใช้ขอ 2026-11-18) · เมนูเดี่ยวนอกหมวด (ผู้ใช้ขอ 2026-11-21): เป็นแอปของทีม Inventory
-     ใช้ทั้งวัน ระบบใหม่เปิดแล้วหน้านี้มีเมนูของตัวเอง (วันนี้ ขาเข้า ขาออก คุมยอด เอกสาร) ไม่ต้องกางหมวด */
-  { id: 'book', label: 'สมุดสต๊อก', labelEn: 'Stock Book', path: 'book/', icon: 'bookOpen' },
+     ใช้ทั้งวัน ระบบใหม่เปิดแล้วหน้านี้มีเมนูของตัวเอง (วันนี้ ขาเข้า ขาออก คุมยอด เอกสาร) ไม่ต้องกางหมวด
+     ซ่อน 4 ธ.ค. 2569: หยุดระบบใหม่ บริษัทจะเขียนระบบเอง ยังไม่มีใครใช้หน้านี้ทำงานจริง (หน้ายังอยู่ เปิดตามลิงก์ได้) */
+  { id: 'book', label: 'สมุดสต๊อก', labelEn: 'Stock Book', path: 'book/', icon: 'bookOpen', hidden: true },
   { id: 'history', label: 'ย้อนหลัง', labelEn: 'History', path: 'history/', icon: 'history', hidden: true },
   { id: 'order', label: 'เทียบ Order', labelEn: 'Order Compare', path: 'order-compare/', icon: 'clipboard', group: 'order' },
   { id: 'lookup', label: 'ค้นหาออเดอร์', labelEn: 'Order Lookup', path: 'order-lookup/', icon: 'search', group: 'order' },

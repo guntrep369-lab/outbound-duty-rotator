@@ -637,7 +637,7 @@ function renderBody() {
   body.innerHTML = `<div class="pw-bar">
       <button class="tx-opt p" id="copyBtn">📋 คัดลอกไปวางในชีต</button>
       <button class="tx-opt" id="xlsxBtn">⬇️ Excel</button>
-      <button class="tx-opt" id="bookBtn" title="ส่งแถวไปแท็บรับของในหน้าสมุดสต๊อก (แถว ย้ายจาก RIB ไปแท็บย้าย) ใส่ LOT ที่เห็นบนของแล้วลงสมุด">📥 ส่งไปสมุด (รับของ)</button>
+      ${window.BookFire ? `<button class="tx-opt" id="bookBtn" title="ส่งแถวไปแท็บรับของในหน้าสมุดสต๊อก (แถว ย้ายจาก RIB ไปแท็บย้าย) ใส่ LOT ที่เห็นบนของแล้วลงสมุด">📥 ส่งไปสมุด (รับของ)</button>` : ''}
       ${PLAN.skipped.length ? `<details class="pw-skip"><summary>ข้าม ${f(PLAN.skipped.length)} แถว</summary><ul>${PLAN.skipped.map((s) => `<li>${esc(s.label || 'แถว ' + s.n)}${s.code ? ` (${esc(s.code)})` : ''}: ${esc(s.why)}</li>`).join('')}</ul></details>` : ''}
       <span class="sp"></span>
       ${edited ? `<span class="pw-edit">✎ แก้เอง ${f(edited)} บรรทัด</span> <button class="tx-opt" id="resetAll">คืนค่าทั้งหมด</button>` : ''}

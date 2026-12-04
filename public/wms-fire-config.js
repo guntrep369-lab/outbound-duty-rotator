@@ -18,13 +18,17 @@
  *   ?fire=demo   โหมดซ้อม ข้อมูลสมมติเก็บในเครื่องนี้ ไม่แตะฐานจริง
  * dev server (localhost) ไม่ต่อ Firebase จริงเด็ดขาด ใช้ ?fire=dev หรือ ?fire=demo
  */
+/*
+ * หยุดระบบใหม่ 4 ธ.ค. 2569: บริษัทจะเขียนระบบเอง · ล้าง web config แล้ว ทุกหน้าใช้ระบบเดิม ?fire=live เปิดระบบใหม่ไม่ได้
+ * ลบโปรเจกต์ Firebase เดิมแล้ว · ถ้าจะกลับมาใช้: สร้างโปรเจกต์ใหม่ตาม docs/firebase-golive.md ตั้งแต่ข้อ 1.1 แล้วใส่ web config ครบ 4 ช่อง
+ */
 window.WMS_FIRE_CONFIG = {
   on: false,
   domain: 'lunio.co.th',
   firebase: {
-    apiKey: 'AIzaSyD_XUc0KWGM9OBqy6Wyu24a3ykW1RvWgmY',
-    authDomain: 'hrz-wms.firebaseapp.com',
-    projectId: 'hrz-wms',
-    appId: '1:681444802240:web:52d212226ed35614c1f725',
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    appId: '',
   },
 };

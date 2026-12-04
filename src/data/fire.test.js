@@ -1468,6 +1468,10 @@ describe('wms-fire-core.js', () => {
     };
     const win = load('', fireConfig());
     expect(win.BookFire).toBe(null);   // config ที่ commit ไว้ยังไม่มี web config: หน้าที่ deploy ใช้ระบบเดิม
+    /* หยุดระบบใหม่ 4 ธ.ค. 69: web config ว่าง → หัวหน้าเปิด ?fire=live บนเว็บก็ได้ระบบเดิม · ปุ่มส่งไปสมุดในหน้าจัดที่เก็บขึ้นเฉพาะตอนระบบใหม่เปิด */
+    expect(fireConfig()).toMatchObject({ on: false, firebase: { apiKey: '', authDomain: '', projectId: '', appId: '' } });
+    expect(load('?fire=live', fireConfig()).BookFire).toBe(null);
+    expect(read('putaway/index.html')).toContain('${window.BookFire ? `<button class="tx-opt" id="bookBtn"');
     const pick = win.BookFireMode;
     const full = { on: true, domain: 'co.test', firebase: { apiKey: 'k', authDomain: 'p.firebaseapp.com', projectId: 'p', appId: '1:2:web:3' } };
     const off = { ...full, on: false }, empty = { on: true, domain: 'co.test', firebase: { apiKey: '', authDomain: '', projectId: '', appId: '' } };

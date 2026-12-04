@@ -37,14 +37,16 @@ describe('เมนูข้าง', () => {
     expect(inGroups).not.toContain('data-mod="stocktake"');
   });
 
-  it('สมุดสต๊อกเป็นเมนูเดี่ยวของทีม Inventory ต่อจากนับสต๊อกใหญ่ ไอคอนไม่ซ้ำสมุดกะ', () => {
-    const html = sidebarHTML('stock', '../');
+  it('สมุดสต๊อกซ่อนจากเมนู (หยุดระบบใหม่) แต่เปิดหน้าตรง ๆ แล้วเมนูยังโชว์เป็นเมนูเดี่ยว ไอคอนไม่ซ้ำสมุดกะ', () => {
+    expect(mods(sidebarHTML('stock', '../'))).not.toContain('book');
+    const html = sidebarHTML('book', '../');
     expect(mods(html).slice(0, 3)).toEqual(['shiftlog', 'stocktake', 'book']);
     expect(html).toMatch(/data-mod="book"[^>]*><svg class="sysmod-ic"/);
     const inGroups = [...html.matchAll(/<div class="sysgrp-items"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]).join('');
     expect(inGroups).not.toContain('data-mod="book"');
     const book = MODULES.find((m) => m.id === 'book'), log = MODULES.find((m) => m.id === 'shiftlog');
     expect(book.icon).not.toBe(log.icon);
+    expect(book.hidden).toBe(true);
   });
 
   it('เปิดหน้าที่ซ่อนอยู่ — เมนูยังโชว์หน้านั้นเป็นหน้าปัจจุบัน', () => {
