@@ -349,6 +349,15 @@ a leader who finished earlier but forgot to press.
   hours changed (กะบ่าย → กะสาย) still compares. Red = worse, green = better, only for the three where
   more is clearly worse (OT, late share, later finish); order numbers get an arrow but no colour. It
   follows the shift chips, and is added under the summary in the Excel file and in the LINE picture.
+- **⏱ OT รายคน** (OT per person, most first): for each staff / OS ประจำ person with OT this month,
+  hours, days, the longest run of OT days in a row, the heaviest week (Monday–Sunday, days in the month
+  only) and their share of all per-person OT. OS เสริม has no names, so it is one grey row (hours, days,
+  people-times). The line above gives the totals and how much the top 3 did, to show OT piling up on
+  a few people. A week over **36 hours** turns red with a warning line: Thai labour law caps OT plus
+  holiday OT at 36 hours a week. People and hours come from `RosterCalc.otOf`, so a person counts for
+  the shift whose leader entered them. Follows the shift chips. Excel gets a third sheet **OT รายคน**;
+  the LINE picture shows the top 10 (the rest are in Excel). The schedule's ลา · ขาด · สาย · OT tab
+  still lists everyone's monthly OT by name order.
 
 **⏱ OT (who worked overtime, how many hours):** a bar in ต่องาน with one button per shift that has
 started today, showing the shift's total hours. Pressing one opens it:

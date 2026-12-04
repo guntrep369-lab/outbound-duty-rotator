@@ -482,6 +482,47 @@
     });
     return out;
   }
+  /**
+   * OT รายคนของเดือน — list = [{date, shift, name (ชื่อกะ), people:[{name, nick, os, h}], osH, osN}] หนึ่งรายการต่อวันต่อกะ
+   *   (people จาก RosterCalc.otOf — คนหนึ่งเป็นของกะเดียวต่อวัน) · osH / osN = OS เสริม ชั่วโมงรวม / คน-ครั้ง (ไม่มีชื่อ)
+   * คืน {people:[{name, nick, os, hours, days, streak, week, weekStart, share, shifts:[ชื่อกะ]}] ชั่วโมงมากสุดก่อน,
+   *      staffH, os:{hours, days, people}, total, top3, over:[ชื่อ]}
+   * streak = ทำ OT ติดกันกี่วันมากสุด · week = สัปดาห์ (จันทร์–อาทิตย์) ที่ OT รวมมากสุด นับเฉพาะวันในรายการ
+   * share = % ของ OT รายคน · top3 = % ที่ 3 คนแรกทำ (มีมากกว่า 3 คน) · over = คนที่สัปดาห์ไหนเกิน OT_WEEK_MAX
+   */
+  var OT_WEEK_MAX = 36;   // กฎหมายแรงงาน: OT + OT วันหยุด รวมไม่เกินสัปดาห์ละ 36 ชม.
+  function otMonth(list) {
+    var r2 = function (v) { return Math.round(v * 100) / 100; }, P = {}, os = { hours: 0, days: {}, people: 0 };
+    (list || []).forEach(function (x) {
+      (x.people || []).forEach(function (p) {
+        if (!(p.h > 0)) return;
+        var o = P[p.name] || (P[p.name] = { name: p.name, nick: p.nick || '', os: !!p.os, byDate: {}, shifts: [] });
+        o.byDate[x.date] = (o.byDate[x.date] || 0) + p.h;
+        if (o.shifts.indexOf(x.name) < 0) o.shifts.push(x.name);
+      });
+      if (x.osH > 0) { os.hours += x.osH; os.days[x.date] = 1; os.people += x.osN || 0; }
+    });
+    var people = Object.keys(P).map(function (k) {
+      var o = P[k], ds = Object.keys(o.byDate).sort(), wk = {}, run = 0, best = 0, prev = null;
+      ds.forEach(function (d) {
+        var t = pd(d), mon = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7));
+        wk[mon] = (wk[mon] || 0) + o.byDate[d];
+        run = prev && Math.round((t - pd(prev)) / 864e5) === 1 ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = d;
+      });
+      var ws = Object.keys(wk).sort().reduce(function (a, w) { return a === null || wk[w] > wk[a] ? w : a; }, null);
+      return { name: o.name, nick: o.nick, os: o.os, shifts: o.shifts, days: ds.length, streak: best,
+        hours: r2(ds.reduce(function (a, d) { return a + o.byDate[d]; }, 0)), week: ws ? r2(wk[ws]) : 0, weekStart: ws };
+    }).sort(function (a, b) { return b.hours - a.hours || b.days - a.days || (a.name < b.name ? -1 : 1); });
+    var staffH = r2(people.reduce(function (a, p) { return a + p.hours; }, 0));
+    people.forEach(function (p) { p.share = staffH ? Math.round(p.hours / staffH * 100) : 0; });
+    var top = people.slice(0, 3).reduce(function (a, p) { return a + p.hours; }, 0);
+    return { people: people, staffH: staffH, os: { hours: r2(os.hours), days: Object.keys(os.days).length, people: os.people },
+      total: r2(staffH + os.hours), top3: people.length > 3 && staffH ? Math.round(top / staffH * 100) : null,
+      over: people.filter(function (p) { return p.week > OT_WEEK_MAX; }).map(function (p) { return p.name; }) };
+  }
+
   /** เดือนก่อนของ 'YYYY-MM' */
   function prevMonth(ym) {
     var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
@@ -617,7 +658,7 @@
     DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
     finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth, doneFilter: doneFilter,
     PLAN_MIN: PLAN_MIN, donePlan: donePlan, planNeed: planNeed, planLevels: planLevels,
-    doneStats: doneStats, doneCompare: doneCompare, prevMonth: prevMonth,
+    doneStats: doneStats, doneCompare: doneCompare, prevMonth: prevMonth, OT_WEEK_MAX: OT_WEEK_MAX, otMonth: otMonth,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };
 })();

@@ -532,6 +532,27 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
     });
   });
 
+  it('OT รายคน — มากสุดก่อน · ติดกันกี่วัน · สัปดาห์หนักสุด (จันทร์–อาทิตย์) · % ของรายคน · OS เสริมแยก', () => {
+    const P = (name, h, os) => ({ name, nick: 'น' + name.length, os: !!os, h });
+    const o = L.otMonth([
+      { date: '2026-12-01', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 3), P('มานี', 2)], osH: 4, osN: 2 },
+      { date: '2026-12-02', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 3)], osH: 0, osN: 0 },
+      { date: '2026-12-03', shift: 'morning', name: 'กะเช้า', people: [P('มานะ', 4), P('สมชาย', 1)], osH: 2, osN: 1 },
+      { date: '2026-12-05', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 2), P('โอหนึ่ง', 2, 1)] },
+      { date: '2026-12-07', shift: 'evening', name: 'กะบ่าย', people: [P('มานี', 1), P('สมชาย', 0)] },
+    ]);
+    expect(o.people.map((p) => [p.name, p.hours, p.days, p.streak, p.week, p.weekStart, p.share, p.shifts.join('/'), p.os])).toEqual([
+      ['มานะ', 12, 4, 3, 12, '2026-11-30', 67, 'กะบ่าย/กะเช้า', false],
+      ['มานี', 3, 2, 1, 2, '2026-11-30', 17, 'กะบ่าย', false],   // 1 ธ.ค. 2 ชม. สัปดาห์แรก · 7 ธ.ค. 1 ชม. สัปดาห์ถัดไป
+      ['โอหนึ่ง', 2, 1, 1, 2, '2026-11-30', 11, 'กะบ่าย', true],
+      ['สมชาย', 1, 1, 1, 1, '2026-11-30', 6, 'กะเช้า', false]]);
+    expect([o.staffH, o.os, o.total, o.top3, o.over]).toEqual([18, { hours: 6, days: 2, people: 3 }, 24, 94, []]);
+    // สัปดาห์เดียวเกิน 36 ชม. — ขึ้นเตือน
+    const heavy = L.otMonth(['07', '08', '09', '10', '11', '12'].map((d) => ({ date: '2026-12-' + d, shift: 'morning', name: 'กะเช้า', people: [P('มานะ', 6.5)] })));
+    expect([heavy.people[0].week, heavy.people[0].weekStart, heavy.people[0].streak, heavy.over, heavy.top3]).toEqual([39, '2026-12-07', 6, ['มานะ'], null]);
+    expect(L.otMonth([])).toMatchObject({ people: [], total: 0, top3: null });
+  });
+
   it('ชื่อกะกับเวลาเลิกตามค่าตั้งกะของวันนั้น — หลังเปลี่ยนเป็นกะสายเทียบกับ 19:00', () => {
     const log = { 'done-2026-12-14-evening': { kind: 'done', date: '2026-12-14', shift: 'evening', time: '19:20', by: 'x', at: 1 } };
     const r = L.doneMonth(log, '2026-12', LATE, { today: '2026-12-14' }).rows;
@@ -567,6 +588,18 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
     expect(html).toContain("ps=L.doneStats(L.doneFilter(doneData(pm),_dnShift))");
     expect(html).toContain('<div class="dn-cmp" id="dn-cmp">');
     expect(html.match(/cmpData\(ym,/g).length).toBe(4);   // ตัวฟังก์ชัน + หน้า + Excel + รูป
+  });
+  it('OT รายคน — ตามปุ่มเลือกกะ ทั้งหน้า Excel รูป · คนจาก RosterCalc.otOf', () => {
+    expect(html).toContain('<div class="dn-ot" id="dn-ot">');
+    expect(html).toContain("var o=otOfDay(r.date,r.shift)||{people:[],os:{hours:0,people:0}};");
+    expect(html.match(/L\.otMonth\(otList\((dm|t\.dm)\)\)/g).length).toBe(3);   // หน้า + Excel + รูป
+    expect(html).toContain("X.utils.book_append_sheet(wb,ws3,'OT รายคน');");
+  });
+  it('ชื่อฟังก์ชันในหน้าไม่ซ้ำกัน — ตัวหลังทับตัวแรกเงียบ ๆ (เคยเกือบทับแถบ ⏱ OT ของต่องาน)', () => {
+    const names = [...html.matchAll(/^(?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    expect(names).toContain('renderOt');
+    expect(names).toContain('renderOtMonth');
   });
 });
 

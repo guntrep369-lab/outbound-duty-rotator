@@ -108,7 +108,10 @@
 .dn-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
 .dn-sh{display:block}
 .dn-two{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)}
-.dn-cmp,.dn-plan{flex:1 1 360px;min-width:0}
+.dn-cmp,.dn-plan,.dn-ot{flex:1 1 360px;min-width:0}
+.dn-ot-os{font-size:10px;font-weight:700;color:var(--txt3);border:1px solid var(--wms-border2);border-radius:4px;padding:0 4px;margin-left:4px}
+.mtbl tr.dn-ot-x td{color:var(--txt2);background:#f8fafc}
+.dn-plan-r .dn-bad-t{color:#b91c1c}
 .dn-two[hidden],.dn-plan-ask[hidden]{display:none}
 .mtbl td.dn-bad{color:#b91c1c}
 .mtbl td.dn-good{color:#15803d}
@@ -428,6 +431,11 @@ body.sheet-open{overflow:hidden}
       <div class="dn-plan-ask no-print" id="dn-plan-ask"><label for="dn-ask">ถ้าออเดอร์</label>
         <input id="dn-ask" type="number" inputmode="numeric" min="1" step="1" placeholder="เช่น 300" aria-describedby="dn-ask-out"> → <span id="dn-ask-out" aria-live="polite"></span></div>
       <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-plan-t"></table></div>
+    </div>
+    <div class="dn-ot" id="dn-ot">
+      <div class="dn-plan-h">⏱ OT รายคน <span class="hint" id="dn-ot-h">มากสุดก่อน</span></div>
+      <div class="dn-plan-r" id="dn-ot-r"></div>
+      <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-ot-t"></table></div>
     </div>
     </div>
   </div>
@@ -1008,6 +1016,34 @@ function renderDoneMonth(ym){
   el('dn-two').hidden=!dm.all.rows.length;
   renderCmp(ym,dm);
   renderPlan(dm);
+  renderOtMonth(dm);
+}
+/* OT รายคน — ใครทำเยอะสุด ติดกันกี่วัน สัปดาห์ไหนหนัก (เกิน 36 ชม. แดง) · ตามปุ่มเลือกกะ (OT ที่นับเป็นของกะนั้น) */
+function otList(dm){
+  return dm.rows.filter(function(r){return r.ot>0;}).map(function(r){
+    var o=otOfDay(r.date,r.shift)||{people:[],os:{hours:0,people:0}};
+    return {date:r.date,shift:r.shift,name:r.name,people:o.people,osH:o.os.hours,osN:o.os.people};});
+}
+function otSumText(o){
+  return 'OT รวม '+o.total+' ชม. · รายคน '+o.staffH+' ชม. '+o.people.length+' คน'+(o.os.hours?' · OS เสริม '+o.os.hours+' ชม. ('+o.os.people+' คน-ครั้ง)':'')+
+    (o.top3!==null?' · 3 คนแรกทำ '+o.top3+'% ของ OT รายคน':'');
+}
+var OT_HEAD=['#','ชื่อ','กะ','OT (ชม.)','วัน','ติดกันสูงสุด (วัน)','สัปดาห์หนักสุด (ชม.)','% ของรายคน'];
+function otRows(o){
+  return o.people.map(function(p,i){return [i+1,p.name+(p.nick?' ('+p.nick+')':''),p.shifts.join(' / '),p.hours,p.days,p.streak,p.week,p.share+'%'];});
+}
+function otWeekTip(p){return 'สัปดาห์เริ่ม '+L.dayText(p.weekStart)+(p.week>L.OT_WEEK_MAX?' · กฎหมายแรงงานให้ OT รวมไม่เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์':'');}
+function renderOtMonth(dm){
+  var o=L.otMonth(otList(dm));
+  el('dn-ot-h').textContent='มากสุดก่อน'+(dm.shiftName?' · '+dm.shiftName:'');
+  if(!o.total){el('dn-ot-r').textContent='เดือนนี้ยังไม่มี OT';el('dn-ot-t').innerHTML='';return;}
+  el('dn-ot-r').innerHTML=esc(otSumText(o))+(o.over.length?'<br><b class="dn-bad-t">⚠ OT เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์: '+esc(o.over.join(', '))+'</b>':'');
+  el('dn-ot-t').innerHTML='<thead><tr>'+OT_HEAD.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
+    o.people.map(function(p,i){
+      return '<tr><td class="n">'+(i+1)+'</td><td class="dn-l">'+esc(p.name)+(p.nick?' <span class="hint">'+esc(p.nick)+'</span>':'')+(p.os?'<span class="dn-ot-os">OS</span>':'')+'</td>'+
+        '<td class="dn-l">'+esc(p.shifts.join(' / '))+'</td><td class="n">'+p.hours+'</td><td class="n">'+p.days+'</td><td class="n">'+p.streak+'</td>'+
+        '<td class="n'+(p.week>L.OT_WEEK_MAX?' dn-bad':'')+'" title="'+esc(otWeekTip(p))+'">'+p.week+'</td><td class="n">'+p.share+'%</td></tr>';}).join('')+
+    (o.os.hours?'<tr class="dn-ot-x"><td></td><td class="dn-l">OS เสริม (ไม่มีชื่อ)</td><td></td><td class="n">'+o.os.hours+'</td><td class="n">'+o.os.days+'</td><td></td><td></td><td class="n">'+o.os.people+' คน-ครั้ง</td></tr>':'')+'</tbody>';
 }
 /* เทียบเดือนก่อน — ตามปุ่มเลือกกะ (เลือกกะไว้ = เทียบเฉพาะกะนั้น) · ต่อวันเทียบได้แม้เดือนนี้ยังไม่จบ */
 var MON_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -1107,6 +1143,13 @@ function doneXlsx(){
       ['ออเดอร์/คน/ชม. = ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT) · คนขั้นต่ำ = เร็วเท่าวันหนักสุดที่ยังเลิกทัน · คนสบาย = เร็วเท่าวันปกติที่เลิกทัน'],[],pr.head],pr.rows);
     var ws2=X.utils.aoa_to_sheet(pa);ws2['!cols']=[40,20,16,16].map(function(w){return {wch:w};});
     X.utils.book_append_sheet(wb,ws2,'วางแผนคน');
+    var ot=L.otMonth(otList(t.dm)),oa=[['OT รายคน · '+ym+(nm?' · '+nm:'')]];
+    if(!ot.total)oa.push(['เดือนนี้ยังไม่มี OT']);
+    else{oa=oa.concat([[otSumText(ot)],[],OT_HEAD.concat(['สัปดาห์หนักสุดเริ่ม'])],otRows(ot).map(function(r,i){var p=ot.people[i];r[7]=p.share;return r.concat([L.dayText(p.weekStart)]);}));
+      if(ot.os.hours)oa.push(['','OS เสริม (ไม่มีชื่อ)','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง']);
+      oa.push([],['% ของรายคน = ชั่วโมงของคนนั้น ÷ OT รายคนทั้งหมด · กฎหมายแรงงานให้ OT รวมไม่เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์ (สัปดาห์ = จันทร์–อาทิตย์ นับเฉพาะวันในเดือน)']);}
+    var ws3=X.utils.aoa_to_sheet(oa);ws3['!cols']=[6,26,14,9,6,12,14,10,18].map(function(w){return {wch:w};});
+    X.utils.book_append_sheet(wb,ws3,'OT รายคน');
     X.writeFile(wb,'เวลาเลิกงาน-'+ym+(nm?'-'+nm.replace(/[\/:*?"<>| ]+/g,''):'')+'.xlsx');dnMsg('✓ โหลด Excel แล้ว');
   }).catch(function(e){dnMsg('⚠ '+e.message);});
 }
@@ -1121,6 +1164,8 @@ async function doneImage(){
   var pl=L.donePlan(t.dm.all),pt=planRows(pl),PW=[90,150].concat(pt.head.slice(2).map(function(){return 120;}));
   var PH=pl.ready?14+22+20+HH+pt.rows.length*RH:0,cm=cmpData(ym,t.dm),CW=[260,110,110,150];
   if(cm.ps)PH+=14+22+20+HH+cm.rows.length*RH;
+  var ot=L.otMonth(otList(t.dm)),orr=otRows(ot).slice(0,10),OW=[40,220,120,80,56,110,130,90],oxs=ot.os.hours?1:0;
+  if(ot.total)PH+=14+22+20+HH+(orr.length+oxs)*RH+(ot.people.length>10?20:0);
   var SL=s.shifts.length*18,Hd=P+30+22+SL+12+HH+t.rows.length*RH+PH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
   var c=cv.getContext('2d');c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
   var tx=function(v,x,yy,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(v),x,yy);};
@@ -1171,6 +1216,22 @@ async function doneImage(){
     yy+=HH;
     pt.rows.forEach(function(r){x=P;r.forEach(function(v,i){tx(v,x+PW[i]/2,yy+RH/2,12,i===1?700:400,'#0f172a','center');x+=PW[i];});
       c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,PT,1);yy+=RH;});
+  }
+  if(ot.total){   // OT รายคน — 10 คนแรก
+    yy+=14;tx('OT รายคน (มากสุดก่อน)'+(t.dm.shiftName?' · '+t.dm.shiftName:''),P,yy+11,14,700);
+    tx(otSumText(ot)+(ot.over.length?' · ⚠ เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์: '+ot.over.join(', '):''),P,yy+32,12,400,ot.over.length?'#b91c1c':'#475569');yy+=42;
+    var OT2=OW.reduce(function(a,b){return a+b;},0);x=P;
+    c.fillStyle='#f1f5f9';c.fillRect(P,yy,OT2,HH);
+    OT_HEAD.forEach(function(h,i){tx(h,x+OW[i]/2,yy+HH/2,11,700,'#475569','center');x+=OW[i];});
+    yy+=HH;
+    orr.forEach(function(r,j){var p=ot.people[j];x=P;r.forEach(function(v,i){
+        var red=i===6&&p.week>L.OT_WEEK_MAX;if(red){c.fillStyle='#fee2e2';c.fillRect(x,yy,OW[i],RH);}
+        tx(v,i===1?x+8:x+OW[i]/2,yy+RH/2,12,i===3||red?700:400,red?'#991b1b':'#0f172a',i===1?'left':'center');x+=OW[i];});
+      c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,OT2,1);yy+=RH;});
+    if(oxs){c.fillStyle='#f8fafc';c.fillRect(P,yy,OT2,RH);x=P;
+      ['','OS เสริม (ไม่มีชื่อ)','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง'].forEach(function(v,i){tx(v,i===1?x+8:x+OW[i]/2,yy+RH/2,12,400,'#475569',i===1?'left':'center');x+=OW[i];});
+      yy+=RH;}
+    if(ot.people.length>10){tx('และอีก '+(ot.people.length-10)+' คน — ดูครบใน Excel',P,yy+10,11,400,'#94a3b8');yy+=20;}
   }
   tx('WMS · สมุดกะ · คนทำงานนับจากตารางกะ (พนักงาน + OS ประจำ + OS เสริม) · ออเดอร์ต่อคน = ออเดอร์ ÷ คนทุกกะ · ต่อคนต่อชม. = ออเดอร์ ÷ (คน × ชม.กะ + OT)',P,yy+20,11,400,'#94a3b8');
   tx('ทำรูปเมื่อ '+new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),Wd-P,yy+20,11,400,'#94a3b8','right');
