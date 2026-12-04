@@ -69,6 +69,18 @@
 .oxr-full:hover{filter:brightness(.92)}
 .oxr-by{font-size:12px;opacity:.85}
 .oxr-short{background:#fecaca;color:#991b1b;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700}
+.oxr-in input[type=time]{width:auto;font-size:14px}
+.oxr-in select{padding:6px 8px;font-size:13px;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:#fff;color:var(--wms-text)}
+
+/* ═══ 🏁 งานเสร็จ — กะที่ 2 กดตอนงานชิ้นสุดท้ายเสร็จ · สรุปเดือนให้เจ้านายดูว่าคนกับงานพอดีกันไหม ═══ */
+.dn-go{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;min-height:44px}
+.dn-go:hover{filter:brightness(.92)}
+.dn-sum{font-size:13px;color:var(--txt2);margin-bottom:10px;line-height:1.7}
+.dn-sum b{color:var(--txt)}
+.dn-msg{font-size:12px;color:var(--txt2)}
+.mtbl td.dn-over{background:#fef2f2;color:#991b1b}
+.mtbl td.dn-miss{color:var(--txt3);font-weight:400}
+.mtbl tr.dn-foot td{background:#f8fafc;font-weight:700;border-top:2px solid var(--border)}
 @media(max-width:560px){.btn-ack{width:100%}}
 
 /* ═══ ฟอร์มแบบป๊อปอัป — มือถือเต็มจอ ปุ่มบันทึกอยู่ล่างเสมอ ═══ */
@@ -307,6 +319,8 @@ body.sheet-open{overflow:hidden}
 <div id="page-log" class="page active">
   <div id="ack-bar" class="ack-bar no-print" role="status"></div>
   <div id="ox-bar" class="ox-bar no-print"></div>
+  <div id="ord-bar" class="ox-bar no-print"></div>
+  <div id="done-bar" class="ox-bar no-print"></div>
   <div class="act-bar no-print">
     <button type="button" class="btn-add" onclick="openForm('order')">＋ ออเดอร์ติดปัญหา</button>
     <button type="button" class="btn-add2" onclick="openForm('handover')">＋ เรื่องอื่น</button>
@@ -343,6 +357,16 @@ body.sheet-open{overflow:hidden}
     <button type="button" class="btn-cancel" onclick="window.print()">🖨 พิมพ์</button>
   </div>
   <div class="tiles" id="m-tiles"></div>
+  <div class="card">
+    <div class="card-title">🏁 <span id="dn-title">กะที่ 2 งานเสร็จกี่โมง</span> <span class="hint">คนกับงานพอดีกันไหม</span>
+      <span class="sp"></span>
+      <span class="dn-msg no-print" id="dn-msg"></span>
+      <button type="button" class="btn-s no-print" onclick="doneXlsx()">⬇️ Excel</button>
+      <button type="button" class="btn-s no-print" onclick="doneImage()">📷 รูปส่ง LINE</button>
+    </div>
+    <div class="dn-sum" id="dn-sum"></div>
+    <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
+  </div>
   <div class="m-cols">
     <div class="card">
       <div class="card-title">ติดเพราะอะไร</div>
@@ -443,6 +467,8 @@ body.sheet-open{overflow:hidden}
 <script src="../wms-stock.js"></script>
 <script src="../roster/roster-sync.js"></script>
 <script src="../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
 <script src="shiftlog.js"></script>
 <script>
 var L=window.ShiftLog;
@@ -592,7 +618,7 @@ function renderOpen(){
   if(g.wait.length)h+=head('รอของ / กำลังตาม',g.wait.length)+orderTable(g.wait,today);
   if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+g.hand.map(function(e){return entHtml(e,today,true);}).join('');
   el('open-list').innerHTML=h||'<div class="empty">ไม่มีงานค้าง 👍</div>';
-  renderAck();renderOx();
+  renderAck();renderOx();renderOrd();renderDone();
 }
 
 /* OS เสริมมาจริง — กะที่ขอคนเสริมไว้ หัวหน้ากะใส่ว่ามาจริงกี่คน ตัวเลขไปขึ้นแถว "มาจริง" ในตารางกะ
@@ -632,6 +658,223 @@ el('ox-bar').addEventListener('change',function(ev){
   i.blur();oxGot(i.dataset.d,i.dataset.s,t===''?null:+t);
 });
 el('ox-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-d]'))ev.target.blur();});
+
+/* 📦 ออเดอร์ของวัน — กะเช้ากรอก เพราะเป็นคนจัดงานรอบ cutoff รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร
+   พิมพ์ออเดอร์แล้วกด Enter หรือแตะที่อื่น = บันทึก · ชิ้นใส่หรือไม่ใส่ก็ได้ · ลบออเดอร์ให้ว่าง = ลบยอดวันนั้น
+   กะเช้าเลิกแล้วยังว่าง แถบเป็นสีเหลือง · ย้อนดู 2 วันที่ไม่มีใครกรอก (ลืมกรอก) */
+function renderOrd(){
+  var bar=el('ord-bar'),a=document.activeElement;
+  if(a&&a.tagName==='INPUT'&&bar.contains(a))return;   // กำลังพิมพ์อยู่ — ไม่วาดทับ
+  if(!Array.isArray(data.employees)){bar.innerHTML='';return;}
+  var worked=function(d){var h=headOf(d,WmsShifts.order(defs(),d)[0]);return !h||h.total>0;};
+  bar.innerHTML=L.ordersSlots(log(),new Date(),defs(),2,worked).map(function(s){
+    var r=s.rec,at=dnAttr(s),nm='<b>'+shName(s)+'</b>',num=function(f,v){return '<input type="number" inputmode="numeric" min="0" data-f="'+f+'"'+at+
+      ' value="'+(typeof v==='number'?v:'')+'" aria-label="'+(f==='orders'?'ออเดอร์':'ชิ้น')+' '+esc(s.date)+'">';};
+    var ins='<label class="oxr-in">ออเดอร์ '+num('orders',r&&r.orders)+'</label><label class="oxr-in">ชิ้น '+num('pieces',r&&r.pieces)+'</label>';
+    if(s.missing)return '<div class="oxr need"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+nm+' '+shortDay(s.date)+'</span>'+ins+'</div>';
+    if(!r){
+      var late=L.overMin(hhmm(new Date()),WmsShifts.shift(defs(),s.date,s.shift))>0,o=dayOrders(s.date);
+      return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">📦 ออเดอร์วันนี้ · '+nm+'กรอกหลังจัดงานรอบ cutoff สุดท้าย'+(late?' · <b>ยังไม่กรอก</b>':'')+'</span>'+ins+
+        (o?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+o.orders+','+o.pieces+')" title="ยอดจากออเดอร์ที่เครื่องนี้ดึงไว้วันนี้">ใช้ยอดที่ดึงไว้ '+o.orders+'</button>':'')+'</div>';
+    }
+    return '<div class="oxr ok"><span class="oxr-t">✓ <b>ออเดอร์วันนี้</b> · '+nm+'</span>'+ins+
+      '<span class="oxr-by">'+esc(r.editedBy||r.by||'')+' '+hm(r.editedAt||r.at)+'</span></div>';
+  }).join('');
+}
+function ordWho(){var who=author();if(!who){who=prompt('ชื่อคนกรอก (กะเช้า)');if(who===null||!who.trim())return '';who=who.trim();}return who;}
+function ordFill(d,sh,n,pc){var who=ordWho();if(!who)return;log()[L.ordersId(d)]={kind:'orders',date:d,shift:sh,orders:n,pieces:pc,by:who,at:Date.now()};changed();}
+function renderOrdNow(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();renderOrd();}
+el('ord-bar').addEventListener('change',function(ev){
+  var i=ev.target,f=i.dataset.f;if(!f||!i.dataset.d)return;
+  var d=i.dataset.d,id=L.ordersId(d),e=L.ordersOf(log(),d),t=i.value.trim();
+  if(t!==''&&!/^\d{1,6}$/.test(t)){alert('ใส่เป็นตัวเลข');renderOrdNow();return;}
+  if(!e){
+    if(f!=='orders'||t==='')return;   // ยังไม่มียอด — รอใส่ช่องออเดอร์ก่อน
+    var who=ordWho();if(!who){renderOrdNow();return;}
+    var pc=i.closest('.oxr').querySelector('[data-f="pieces"]').value.trim();
+    e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};
+    if(/^\d{1,7}$/.test(pc))e.pieces=+pc;
+    log()[id]=e;i.blur();changed();return;
+  }
+  if(f==='orders'&&t===''){
+    if(!confirm('ลบยอดออเดอร์ของ '+L.dayText(d)+'?')){renderOrdNow();return;}
+    delete log()[id];i.blur();changed();return;
+  }
+  if(t==='')delete e[f];else e[f]=+t;
+  e.editedAt=Date.now();var w=author();if(w)e.editedBy=w;
+  i.blur();changed();
+});
+el('ord-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-f]'))ev.target.blur();});
+/* ออเดอร์ของวันในแถบงานเสร็จ — อ่านอย่างเดียว กะเช้าเป็นคนกรอก */
+function ordText(d){
+  var o=L.ordersOf(log(),d);
+  return o?'<span class="oxr-by" title="กะเช้ากรอก โดย '+esc(o.editedBy||o.by||'')+'">ออเดอร์ <b>'+o.orders+'</b>'+(typeof o.pieces==='number'?' · '+o.pieces+' ชิ้น':'')+'</span>'
+    :'<span class="oxr-by">ออเดอร์: กะเช้ายังไม่กรอก</span>';
+}
+
+/* 🏁 งานเสร็จ — หัวหน้ากะที่ 2 (กะบ่าย / กะสาย) กดตอนงานชิ้นสุดท้ายเสร็จ ระบบจดเวลาให้
+   คนทำงานนับจากตารางกะตอนดูสรุป (แก้ลา / OS เสริมทีหลังก็ตามไปเอง) · ออเดอร์ของวันกะเช้ากรอกในแถบ 📦 */
+function hhmm(t){return pad2(t.getHours())+':'+pad2(t.getMinutes());}
+function pad2(n){return (n<10?'0':'')+n;}
+/* 25 → "25 นาที" · 509 → "8 ชม. 29 นาที" */
+function durText(m){return m<60?m+' นาที':Math.floor(m/60)+' ชม.'+(m%60?' '+m%60+' นาที':'');}
+function headOf(d,sh){return window.RosterCalc&&Array.isArray(data.employees)?RosterCalc.headcount(data,d,sh):null;}
+function headText(h){return h?h.total+' คน':'—';}
+function headTip(h){return h?'พนักงาน '+h.staff+' · OS ประจำ '+h.os+' · OS เสริม '+h.extra+(h.extraReq?' (ตามที่ขอ ยังไม่กรอกมาจริง)':''):'';}
+/* ออเดอร์ของวัน d จากที่เครื่องนี้ดึงไว้ (sessionStorage) — ดึงคนละวันไม่ใช้ */
+function dayOrders(d){
+  var o=window.OrderIndex&&OrderIndex.get();
+  if(!o||fd(new Date(o.at))!==d)return null;
+  var ids={},n=0,pc=0;
+  o.rows.forEach(function(r){if(r.orderID&&!ids[r.orderID]){ids[r.orderID]=1;n++;}pc+=parseFloat(String(r.qty1==null?1:r.qty1).replace(/,/g,''))||0;});
+  return n?{orders:n,pieces:Math.round(pc)}:null;
+}
+function reasonOpts(v){return '<option value="">—</option>'+L.DONE_REASONS.map(function(r){return '<option value="'+r.id+'"'+(r.id===v?' selected':'')+'>'+esc(r.label)+'</option>';}).join('');}
+function dnAttr(s){return ' data-d="'+esc(s.date)+'" data-s="'+esc(s.shift)+'"';}
+function renderDone(){
+  var bar=el('done-bar'),a=document.activeElement;
+  if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&bar.contains(a))return;   // กำลังกรอกอยู่ — ไม่วาดทับ
+  if(!Array.isArray(data.employees)){bar.innerHTML='';return;}
+  var now=new Date(),worked=function(d){var h=headOf(d,L.DONE_SHIFT);return !h||h.total>0;};
+  bar.innerHTML=L.doneSlots(log(),now,defs(),2,worked).map(function(s){
+    var sh=WmsShifts.shift(defs(),s.date,s.shift),nm='<b>'+shName(s)+'</b>',k=jsAttr(s.date)+','+jsAttr(s.shift),r=s.rec,at=dnAttr(s);
+    if(s.missing)return '<div class="oxr need"><span class="oxr-t">⚠ ลืมกด งานเสร็จ · '+nm+' '+shortDay(s.date)+' · เลิกตามกะ '+esc(sh.end)+'</span>'+
+      '<label class="oxr-in">เสร็จกี่โมง <input type="time" data-f="time"'+at+'></label>'+
+      '<label class="oxr-in">เพราะ <select data-f="reason"'+at+'>'+reasonOpts('')+'</select></label>'+
+      '<button type="button" class="oxr-full" onclick="doneLate('+k+',this)">บันทึก</button></div>';
+    if(!r){
+      var late=L.overMin(hhmm(now),sh)>0;
+      return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">🏁 '+nm+' วันนี้ · เลิกตามกะ '+esc(sh.end)+(late?' · <b>เลยเวลาเลิกกะแล้ว</b>':'')+' · กดตอนงานชิ้นสุดท้ายเสร็จ</span>'+
+        '<button type="button" class="dn-go" onclick="doneNow('+k+')">🏁 งานเสร็จ</button></div>';
+    }
+    var ov=L.overMin(r.time,sh),h=headOf(s.date,s.shift);
+    return '<div class="oxr ok"><span class="oxr-t">✓ <b>งานเสร็จ</b> · '+nm+' วันนี้ · '+
+        (ov>0?'<span class="oxr-short">เกินเวลา '+durText(ov)+'</span>':ov<0?'ก่อนเวลา '+durText(-ov):'ตรงเวลา')+
+        ' · <span title="'+esc(headTip(h))+'">คนทำงาน '+headText(h)+'</span></span>'+
+      '<label class="oxr-in">เสร็จ <input type="time" data-f="time" value="'+esc(r.time)+'"'+at+'></label>'+ordText(s.date)+
+      (ov>0||r.reason?'<label class="oxr-in">เพราะ <select data-f="reason"'+at+'>'+reasonOpts(r.reason||'')+'</select></label>':'')+
+      '<span class="oxr-by">'+esc(r.by||'')+' '+hm(r.at)+'</span>'+
+      '<button type="button" class="btn-s" onclick="doneUndo('+k+')">↺ ยังไม่เสร็จ</button></div>';
+  }).join('');
+}
+function doneWho(){var who=author();if(!who){who=prompt('ชื่อหัวหน้ากะ');if(who===null||!who.trim())return '';who=who.trim();}return who;}
+function doneNow(d,sh){
+  var who=doneWho();if(!who)return;
+  log()[L.doneId(d,sh)]={kind:'done',date:d,shift:sh,time:hhmm(new Date()),by:who,at:Date.now()};changed();
+}
+/* ลืมกด — ใส่เวลาที่เสร็จจริงย้อนหลัง */
+function doneLate(d,sh,btn){
+  var row=btn.closest('.oxr'),v=function(f){return row.querySelector('[data-f="'+f+'"]').value.trim();},t=v('time');
+  if(!/^\d{1,2}:\d{2}$/.test(t)){alert('ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
+  var who=doneWho();if(!who)return;
+  var rec={kind:'done',date:d,shift:sh,time:t,by:who,at:Date.now()};
+  if(v('reason'))rec.reason=v('reason');
+  log()[L.doneId(d,sh)]=rec;changed();
+}
+function doneUndo(d,sh){
+  if(!confirm('ลบเวลางานเสร็จของ'+L.shiftName({date:d,shift:sh},defs())+' '+L.dayText(d)+'?'))return;
+  delete log()[L.doneId(d,sh)];changed();
+}
+/* แก้ในแถบ (เวลา เพราะ) — เปลี่ยนแล้วบันทึกทันที */
+el('done-bar').addEventListener('change',function(ev){
+  var i=ev.target,f=i.dataset.f;if(!f||!i.dataset.d)return;
+  var e=log()[L.doneId(i.dataset.d,i.dataset.s)];if(!e)return;   // แถวลืมกด — รอกดบันทึก
+  var t=i.value.trim();
+  if(f==='time'&&!/^\d{1,2}:\d{2}$/.test(t)){alert('ใส่เวลาที่งานเสร็จ เช่น 23:10');renderDoneNow();return;}
+  if(t==='')delete e[f];else e[f]=t;
+  e.editedAt=Date.now();var who=author();if(who)e.editedBy=who;
+  i.blur();changed();
+});
+el('done-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-f]')&&log()[L.doneId(ev.target.dataset.d,ev.target.dataset.s)])ev.target.blur();});
+function renderDoneNow(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();renderDone();}
+
+// ── สรุปเดือน: กะที่ 2 งานเสร็จกี่โมง ──
+function doneData(ym){return L.doneMonth(log(),ym,defs(),{head:headOf,today:nowShift().date});}
+function overText(r){return r.over===null?'':r.over>0?'+'+r.over:String(r.over);}
+function renderDoneMonth(ym){
+  var dm=doneData(ym),s=dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7);
+  var names=dm.rows.map(function(r){return r.name;}).filter(function(n,i,a){return a.indexOf(n)===i;});
+  el('dn-title').textContent=(names.length?names.join(' / '):'กะที่ 2')+' งานเสร็จกี่โมง';
+  el('dn-sum').innerHTML=!dm.rows.length?'':
+    MON_F[m-1]+' '+(y+543)+' · วันทำงาน <b>'+s.days+'</b> วัน · กดงานเสร็จแล้ว <b>'+s.done+'</b>'+(s.missing?' · ไม่ได้กด <b>'+s.missing+'</b>':'')+
+    ' · เลิกเกินเวลา <b>'+s.over+'</b> วัน'+(s.over?' (เฉลี่ยเกิน '+s.overAvg+' นาที)':'')+
+    (s.finishAvg!==null?' · เสร็จเฉลี่ย <b>'+L.clock(s.finishAvg)+'</b>':'')+(s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย <b>'+s.perHeadAvg+'</b>':'');
+  el('dn-rows').innerHTML=dm.rows.length?dm.rows.map(function(r){
+    var miss=!r.rec;
+    return '<tr><td class="nw">'+L.dayText(r.date)+'</td><td class="nw">'+esc(r.name)+'</td><td class="n">'+esc(r.end)+'</td>'+
+      '<td class="n'+(miss?' dn-miss':'')+'">'+(miss?'ไม่ได้กด':esc(r.time))+'</td>'+
+      '<td class="n'+(r.over>0?' dn-over':'')+'">'+overText(r)+'</td>'+
+      '<td class="n" title="'+esc(headTip(r.head))+'">'+(r.people===null?'—':r.people)+'</td>'+
+      '<td class="n"'+(r.ordersBy?' title="กะเช้ากรอก โดย '+esc(r.ordersBy)+'"':'')+'>'+(r.orders===null?'':r.orders)+'</td><td class="n">'+(r.pieces===null?'':r.pieces)+'</td>'+
+      '<td class="n">'+(r.perHead===null?'':r.perHead)+'</td><td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
+  }).join(''):'<tr><td colspan="11" class="empty">เดือนนี้ยังไม่มีข้อมูล — หัวหน้ากะที่ 2 กด 🏁 งานเสร็จ ในแท็บต่องาน</td></tr>';
+}
+/* ตารางเดียวกันเป็นแถว ๆ ไว้ทำ Excel กับรูป */
+function doneTable(ym){
+  var dm=doneData(ym);
+  return {dm:dm,head:['วันที่','กะ','เลิกตามกะ','เสร็จจริง','เกิน (นาที)','คนทำงาน','ออเดอร์','ชิ้น','ออเดอร์/คน','เพราะ','คนกด'],
+    rows:dm.rows.map(function(r){return [L.dayText(r.date),r.name,r.end,r.rec?r.time:'ไม่ได้กด',r.over===null?'':r.over,r.people===null?'':r.people,
+      r.orders===null?'':r.orders,r.pieces===null?'':r.pieces,r.perHead===null?'':r.perHead,r.reason,r.by];})};
+}
+function dnMsg(t){el('dn-msg').textContent=t;}
+var XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',_xlsxLoad=null;
+function xlsxLib(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  if(!_xlsxLoad)_xlsxLoad=new Promise(function(ok,bad){var s=document.createElement('script');s.src=XLSX_URL;s.onload=function(){ok(window.XLSX);};
+    s.onerror=function(){_xlsxLoad=null;bad(new Error('โหลดตัวสร้างไฟล์ Excel ไม่ได้ ลองใหม่อีกครั้ง'));};document.head.appendChild(s);});
+  return _xlsxLoad;
+}
+function doneXlsx(){
+  var ym=el('m-month').value,t=doneTable(ym),s=t.dm.sum;
+  if(!t.rows.length){dnMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
+  dnMsg('⏳ กำลังสร้างไฟล์…');
+  xlsxLib().then(function(X){
+    var aoa=[t.head].concat(t.rows,[[],['วันทำงาน',s.days],['กดงานเสร็จแล้ว',s.done],['เลิกเกินเวลา (วัน)',s.over],['เกินเฉลี่ย (นาที)',s.overAvg],
+      ['เสร็จเฉลี่ย',s.finishAvg===null?'':L.clock(s.finishAvg)],['ออเดอร์ต่อคนเฉลี่ย',s.perHeadAvg===null?'':s.perHeadAvg]]);
+    var ws=X.utils.aoa_to_sheet(aoa);
+    ws['!cols']=[18,10,10,10,10,10,9,9,11,16,14].map(function(w){return {wch:w};});
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'เลิกงาน '+ym);
+    X.writeFile(wb,'เวลาเลิกงาน-'+ym+'.xlsx');dnMsg('✓ โหลด Excel แล้ว');
+  }).catch(function(e){dnMsg('⚠ '+e.message);});
+}
+/* รูปตารางส่ง LINE — พื้นขาวเสมอ คัดลอกได้กดวางในแชทเลย ไม่ได้ก็โหลดเป็นไฟล์ */
+async function doneImage(){
+  var ym=el('m-month').value,t=doneTable(ym),s=t.dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7);
+  if(!t.rows.length){dnMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
+  dnMsg('⏳ กำลังทำรูป…');
+  var F="'Inter','Noto Sans Thai',sans-serif";
+  try{await Promise.all([400,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
+  var W=[120,70,72,80,76,72,66,60,82,110,96],P=20,RH=28,HH=34,TW=W.reduce(function(a,b){return a+b;},0),Wd=TW+P*2;
+  var Hd=P+30+22+12+HH+t.rows.length*RH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
+  var c=cv.getContext('2d');c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
+  var tx=function(v,x,yy,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(v),x,yy);};
+  var y0=P+14;
+  tx(el('dn-title').textContent+' · '+MON_F[m-1]+' '+(y+543),P,y0,18,700);
+  tx('วันทำงาน '+s.days+' · เลิกเกินเวลา '+s.over+' วัน'+(s.over?' (เฉลี่ยเกิน '+s.overAvg+' นาที)':'')+(s.finishAvg!==null?' · เสร็จเฉลี่ย '+L.clock(s.finishAvg):'')+
+    (s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย '+s.perHeadAvg:''),P,y0+26,12,400,'#475569');
+  var yy=y0+48,x=P;
+  c.fillStyle='#f1f5f9';c.fillRect(P,yy,TW,HH);
+  t.head.forEach(function(h,i){tx(h,x+W[i]/2,yy+HH/2,11,700,'#475569','center');x+=W[i];});
+  yy+=HH;
+  t.dm.rows.forEach(function(r,j){
+    var row=t.rows[j];x=P;
+    if(j%2){c.fillStyle='#f8fafc';c.fillRect(P,yy,TW,RH);}
+    row.forEach(function(v,i){
+      if(i===4&&r.over>0){c.fillStyle='#fee2e2';c.fillRect(x,yy,W[i],RH);}
+      var col=i===4&&r.over>0?'#991b1b':i===3&&!r.rec?'#94a3b8':'#0f172a';
+      tx(i===4&&r.over>0?'+'+v:v,x+W[i]/2,yy+RH/2,12,i===3||i===4?700:400,col,'center');x+=W[i];
+    });
+    c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,TW,1);yy+=RH;
+  });
+  tx('WMS · สมุดกะ · คนทำงานนับจากตารางกะ (พนักงาน + OS ประจำ + OS เสริม)',P,yy+20,11,400,'#94a3b8');
+  tx('ทำรูปเมื่อ '+new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),Wd-P,yy+20,11,400,'#94a3b8','right');
+  cv.toBlob(async function(b){
+    if(!b){dnMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง');return;}
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);dnMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย');}
+    catch(e){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download='เวลาเลิกงาน-'+ym+'.png';document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(u);},5000);dnMsg('✓ โหลดรูปแล้ว (เครื่องนี้คัดลอกรูปไม่ได้)');}
+  },'image/png');
+}
 
 /* รับทราบงานต่อ — กะก่อนส่งงานค้างมา คนเข้ากะอ่านแล้วกด หัวหน้าย้อนดูได้ว่ากะไหนใครรับ
    ยังไม่มีใครกด เลขบนเมนูข้างจะกะพริบ (wms-badges.js) */
@@ -1021,6 +1264,7 @@ function renderMonth(){
       '<td class="nw">'+esc(e.order||'')+'</td><td>'+L.itemsOf(e).map(function(i){return esc(i.product||i.sku);}).join('<br>')+'</td><td class="nw">'+esc(L.reasonLabel(e.reason))+'</td>'+
       '<td class="nw">'+res+'</td><td class="txt">'+esc(e.text||'')+'</td></tr>';}).join(''):
     '<tr><td colspan="8" class="empty">—</td></tr>';
+  renderDoneMonth(ym);
 }
 
 // ── แท็บ ──
@@ -1092,8 +1336,8 @@ el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!el('sheet').hidden)closeForm();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
-setInterval(function(){if(!document.hidden){renderAck();renderOx();}},60000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();}});
+setInterval(function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderDone();}},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderDone();}});
 if(sync)sync.start();
 // ช่องสต๊อกในตารางงานค้างใช้ยอดของวันนี้ — ยังไม่มีในเครื่องก็ดึงให้ครั้งเดียว
 if(window.WmsStock&&!WmsStock.read()&&WmsStock.savedUrl()&&L.openItems(log(),defs()).some(function(e){return L.itemsOf(e).some(function(i){return i.sku;});})&&WmsGas.firstTry('stock:shiftlog')){

@@ -289,6 +289,36 @@ actually came. The number goes into the มาจริง row of the schedule (
 - Two devices entering different shifts don't overwrite each other: the shared sheet merges
   `osExtra` one key at a time. No script change is needed.
 
+**🏁 งานเสร็จ (when shift 2 finished):** the boss asked what time the evening shift really finishes,
+to see whether people and work fit. While shift 2 (กะบ่าย, or กะสาย from the period it starts) is on,
+ต่องาน shows a **🏁 งานเสร็จ** button. The shift leader presses it when the last job is done; the page
+saves the time and who pressed it.
+
+- The bar then turns green: minutes before or past the shift's end, people at work, and the day's
+  orders (read only). The time can be edited in place. Past the end, a **เพราะ** dropdown asks why
+  (ออเดอร์เยอะ · รอของ / รอเติม · รถมาช้า · คนน้อย · อื่น ๆ). **↺ ยังไม่เสร็จ** removes a press made
+  too early.
+- A shift 2 from the last two days that nobody pressed shows **⚠ ลืมกด** with boxes for the time and
+  reason. Days when nobody was scheduled (company holidays) aren't asked about.
+- **📦 ออเดอร์วันนี้ — the morning shift enters it.** The morning shift plans the day's last cutoff
+  round, so it knows the day's total first. A bar above 🏁 has boxes for orders and pieces (pieces
+  optional): type the orders and press Enter. It stays on the day's bar until the next morning shift
+  starts, turns amber when the morning shift has ended with nothing entered, and asks **⚠ ลืมกรอก**
+  for the last two days. **ใช้ยอดที่ดึงไว้** fills it from the orders this browser pulled today.
+  Clearing the orders box removes the day's number. One record per day in `shiftLog`
+  (`orders-<date>`), not an item.
+- People at work come from the schedule when the summary is shown, counted like the มาทำงาน row
+  (`RosterCalc.headcount`): staff and OS ประจำ on a work day, plus OS เสริม (มาจริง, or ขอ until
+  someone enters it). Fixing leave or OS numbers later changes the summary too.
+- Stored as one record per shift in `shiftLog` (`done-<date>-<shift>`), so it travels with the shared
+  sheet. Like the รับทราบ record it isn't an item, so it never shows in the lists.
+- **สรุปเดือน** has a table: date, shift, scheduled end, finish time, minutes over, people, orders,
+  pieces, orders per person, reason, who pressed. Orders come from the morning shift's number; orders
+  per person is that number over shift 2's people. Days nobody pressed show ไม่ได้กด. Above it: work
+  days, days finished late with the average minutes late, average finish time, and average orders per
+  person. **⬇️ Excel** downloads it; **📷 รูปส่ง LINE** copies a picture of it (or downloads it when the
+  browser can't copy).
+
 **The ค้างอยู่ list:**
 
 - Everything still open, grouped as รอ Logis ดำเนินการ, รอของ / กำลังตาม, and เรื่องอื่น. Oldest

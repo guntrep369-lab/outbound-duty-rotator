@@ -78,9 +78,28 @@
       text: lv ? RP.LEAVE[dv].label : dv, cls: cls, late: late, ot: ot, dayOff: v.dayOff };
   }
 
+  /**
+   * คนมาทำงานกะ shift วัน d — นับแบบแถว "มาทำงาน" ในหน้าตารางกะ
+   * พนักงาน + OS ประจำ ที่ช่องเป็นวันทำงาน (W / เวลาพิเศษ ไม่ลา ไม่ขาด) + OS เสริม (มาจริง ถ้ายังไม่กรอกใช้ที่ขอ)
+   * คืน null ถ้าวันนั้นไม่อยู่ในคาบไหน · extraReq = OS เสริมนับจากที่ขอ เพราะยังไม่มีใครกรอกมาจริง
+   */
+  function headcount(data, d, shift) {
+    var sp = sorted(data.periods), p = null;
+    for (var i = 0; i < sp.length; i++) if (sp[i].start <= d && d <= perEnd(sp[i], sp)) p = sp[i];
+    if (!p) return null;
+    var endS = perEnd(p, sp), def = G.WmsShifts.at(data.shiftDefs, p.start), g = groupOf(p, shift);
+    var n = function (list, isOS) {
+      return (list || []).filter(function (x) { var c = cell(data, x, d, shift, endS, def, g, isOS); return !c.out && c.work; }).length;
+    };
+    var staff = n(data.employees, false), os = n(data.outsource, true);
+    var e = (data.osExtra || {})[d + '|' + shift] || {}, got = typeof e.got === 'number' ? e.got : null, req = typeof e.req === 'number' ? e.req : null;
+    var extra = got !== null ? got : req || 0;
+    return { staff: staff, os: os, extra: extra, extraReq: got === null && req !== null, total: staff + os + extra };
+  }
+
   G.RosterCalc = {
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
-    shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell,
+    shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
   };
 })();
