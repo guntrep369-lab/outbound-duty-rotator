@@ -85,7 +85,11 @@ because replacing it cuts the transition off halfway.
   outsource ประจำ, the OS เสริม ขอ row, a legend of the cell types it uses, and the holidays. 📋
   คัดลอกรูป copies it (then Ctrl+V in the LINE chat), 📤 แชร์ opens the phone's share sheet, ⬇️
   โหลดรูป downloads it. [`roster-week.js`](public/roster/roster-week.js) builds and draws it from the
-  same cell rules as the table (`RosterCalc.cell`).
+  same cell rules as the table (`RosterCalc.cell`), and holds the window too (`RosterWeek.open`),
+  so the HR page has the same button.
+- **The ขอ OS เสริม row stands out** in amber (`.osx-req` in `roster-table.css`) on the schedule, the
+  HR page, and the weekly image, because HR uses those numbers to call in extra workers. The image
+  also has an amber label at the top with the total requested per shift.
 - **Days off.** Each person has one weekly day off. Holidays (วันหยุดพิเศษ) are `H` for everyone.
 - **Moving group or changing a day off from a date.** A move or a new day off applies from the
   date you choose, and the periods before it stay as they were. In the edit window (พนักงาน →
@@ -189,6 +193,7 @@ and no copy of the app: HR opens a link.
 
 - **ตารางกะ**: every period, both shifts, with the shift names and hours set in the ⏰ กะ tab. Cells
   show W / H, leave (ลป ลก ลพ), ขาด, edits, and the late / OT corner marks. There is a name search.
+  📷 รูปรายสัปดาห์ next to the period picker makes the same weekly image as the schedule page.
 - **OS เสริม**: the OS เสริม plan for this week and next (Monday–Sunday), one row per shift for
   ขอ and มาจริง, plus a day total. HR uses the ขอ numbers to call in extra workers. ‹ › moves a
   week. The ตารางกะ tab also shows the two OS เสริม rows under each shift.

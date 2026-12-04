@@ -70,6 +70,10 @@ body{background:var(--wms-bg)}
 .ox-tbl .ox-nm{color:var(--os);font-weight:700}
 .ox-tbl td{font-weight:700;color:var(--os);background:#f7fffe;font-size:15px}
 .ox-tbl td.ox-none{color:var(--txt3);font-weight:400;background:#fff;font-size:13px}
+.ox-tbl tr.ox-req-row th{background:#fef3c7;color:#92400e;box-shadow:inset 4px 0 0 #f59e0b}
+.ox-tbl tr.ox-req-row td{background:#fffbeb;color:#92400e}
+.ox-tbl tr.ox-req-row td.ox-req{background:#fbbf24;color:#451a03}
+.ox-tbl tr.ox-req-row td.ox-none{background:#fffbeb;color:var(--txt3)}
 .ox-tbl tr.ox-got td{font-size:13px;color:var(--txt2)}
 .ox-tbl tr.ox-got td.ox-short{background:#fecaca;color:#991b1b}
 .ox-tbl tr.ox-sum th,.ox-tbl tr.ox-sum td{background:#f8fafc;border-top:2px solid var(--wms-border2);color:var(--wms-text)}
@@ -143,6 +147,7 @@ body{background:var(--wms-bg)}
         <button type="button" class="btn" onclick="stepPer(-1)" aria-label="คาบก่อนหน้า">‹</button>
         <select id="sel-per" onchange="CUR=+this.value;render()" aria-label="คาบ"></select>
         <button type="button" class="btn" onclick="stepPer(1)" aria-label="คาบถัดไป">›</button>
+        <button type="button" class="btn" onclick="weekShot()" title="รูปตารางกะทีละสัปดาห์ ส่งใน LINE">📷 รูปรายสัปดาห์</button>
       </div>
       <div class="hr-nav" id="nav-ox" hidden>
         <button type="button" class="btn" onclick="stepWeek(-1)" aria-label="สัปดาห์ก่อน">‹</button>
@@ -199,6 +204,7 @@ body{background:var(--wms-bg)}
 <script src="../wms-shifts.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
+<script src="roster-week.js"></script>
 <script>
 var RP=window.RosterPeople,RC=window.RosterCalc,SH=window.WmsShifts;
 var CFG_KEY='wms:hrView';
@@ -292,6 +298,8 @@ function oxVal(d,sh,f){var e=D.osExtra[d+'|'+sh];return e&&typeof e[f]==='number
 function match(p){var q=el('q').value.trim().toLowerCase();return !q||(p.name+' '+(p.nick||'')).toLowerCase().indexOf(q)>=0;}
 
 // ── ตารางกะ ──
+/* รูปทีละสัปดาห์ของคาบที่ดูอยู่ — หน้าต่างเดียวกับหน้าตารางกะ (roster-week.js) · ไม่ตามช่องค้นหาชื่อ */
+function weekShot(){var sp=RC.sorted(D?D.periods:[]),p=sp[CUR];if(p)RosterWeek.open({data:D,period:p,periods:sp,today:today()});}
 function stepPer(n){var sp=RC.sorted(D.periods),i=CUR+n;if(i>=0&&i<sp.length){CUR=i;render();}}
 function renderSchedule(){
   var sp=RC.sorted(D.periods);
@@ -356,10 +364,10 @@ function section(def,shift,g,dates,endS){
   var rq='',gt='';
   dates.forEach(function(d){
     var q=oxVal(d,shift,'req'),got=oxVal(d,shift,'got'),wk=RC.pd(d).getDay()===1?' wk-s':'';
-    rq+='<td class="'+(q?'':'ox-none')+wk+'">'+(q===null?'·':q)+'</td>';
+    rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'">'+(q===null?'·':q)+'</td>';
     gt+='<td class="'+(got===null?'ox-none':q!==null&&got<q?'ox-short':'')+wk+'">'+(got===null?'·':got)+'</td>';
   });
-  h+='<tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · ขอ (คน)</td>'+rq+'</tr><tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
+  h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0">📣 ขอ OS เสริม (คน)</td>'+rq+'</tr><tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
   if(!emps.length&&!oss.length)h+='<tr><td colspan="4" class="sc0">'+(el('q').value.trim()?'ไม่เจอชื่อนี้ในกะนี้':'ไม่มีคน')+'</td><td colspan="'+dates.length+'"></td></tr>';
   return h+'</tbody>';
 }
@@ -390,10 +398,10 @@ function oxWeek(days){
     days.forEach(function(d,i){
       var q=oxVal(d,id,'req'),got=oxVal(d,id,'got');
       if(q!==null){any=true;sum[i]=(sum[i]||0)+q;}
-      rq+='<td class="'+cls(d,q?'':'ox-none')+'">'+(q===null?'·':q)+'</td>';
+      rq+='<td class="'+cls(d,q?'ox-req':'ox-none')+'">'+(q===null?'·':q)+'</td>';
       gt+='<td class="'+cls(d,got===null?'ox-none':q!==null&&got<q?'ox-short':'')+'">'+(got===null?'·':got)+'</td>';
     });
-    h+='<tr><th><span class="ox-nm">'+esc(nm)+'</span> · ขอ</th>'+rq+'</tr><tr class="ox-got"><th>มาจริง</th>'+gt+'</tr>';
+    h+='<tr class="ox-req-row"><th><span class="ox-nm">'+esc(nm)+'</span> · 📣 ขอ</th>'+rq+'</tr><tr class="ox-got"><th>มาจริง</th>'+gt+'</tr>';
   });
   h+='<tr class="ox-sum"><th>รวมขอทั้งวัน</th>'+sum.map(function(v,i){return '<td class="'+cls(days[i],v===null?'ox-none':'')+'">'+(v===null?'·':v)+'</td>';}).join('')+'</tr>';
   return {h:h+'</tbody></table></div>',any:any};

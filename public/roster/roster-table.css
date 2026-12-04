@@ -72,6 +72,12 @@ td.sc0{font-weight:500;font-size:12px}
 .osx-row td.sc0.ec{cursor:pointer}
 .osx-row td.ox-none{color:var(--txt3);font-weight:400}
 .osx-row td.ox-short{background:#fecaca;color:#991b1b}
+/* แถวขอ OS เสริม — เด่นกว่าแถวอื่น เพราะ HR ใช้ตัวเลขนี้ไปเรียกคนเสริม (สีเดียวกับรูปรายสัปดาห์) */
+.osx-row.osx-req td{background:#fef3c7;color:#92400e;border-top:2px solid #f59e0b!important;border-bottom:2px solid #f59e0b!important}
+.osx-row.osx-req td.sc0{background:#f59e0b;color:#fff;font-size:12px;font-weight:700}
+.osx-row.osx-req td.ox-req{background:#fbbf24;color:#451a03;font-size:14px;font-weight:800}
+.osx-row.osx-req td.ox-none{color:#d6a64a;font-weight:400}
+.osx-row.osx-req .cnt-min{color:#fff;text-decoration:underline}
 
 /* สถานะของแต่ละช่อง */
 .cW{background:#fff;color:#374151}

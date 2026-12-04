@@ -3,7 +3,9 @@
  *
  * model() คิดว่ารูปมีอะไร (ใช้กฎช่องจาก roster-calc.js ชุดเดียวกับหน้าจอ) — เทสต์ได้โดยไม่ต้องมีเบราว์เซอร์
  * draw()  วาด model ลง canvas พื้นขาวเสมอ ไม่ตามโหมดมืด
+ * open()  หน้าต่างเลือกสัปดาห์ + คัดลอก / แชร์ / โหลดรูป — หน้าตารางกะกับหน้า HR เรียกตัวเดียวกัน
  *
+ * แถว "ขอ OS เสริม" เป็นสีเหลืองเด่นกว่าแถวอื่น เพราะ HR ใช้ตัวเลขนี้ไปเรียกคนเสริม
  * ช่วงวันต้องอยู่ในคาบเดียว — ข้ามคาบแล้วกลุ่มสลับกะ ตารางจะอ่านยาก จึงตัดให้อยู่ในคาบที่วันแรกอยู่
  * รูปไม่แสดงวันโปรฯ กับมาสาย / OT เพราะ HR ใช้ดูว่าใครเข้ากะไหน หยุดวันไหน ลาวันไหน
  *
@@ -65,14 +67,16 @@
       };
       var rows = rowsOf(data.employees, false).concat(rowsOf(data.outsource, true));
       var ox = dates.map(function (d) { var e = (data.osExtra || {})[d + '|' + id]; return e && typeof e.req === 'number' ? e.req : null; });
+      var has = ox.some(function (v) { return v !== null; });
       return {
         id: id, name: sh.name, time: SH.timeText(sh), group: g, rows: rows,
-        ox: ox.some(function (v) { return v !== null; }) ? ox : null,
+        ox: has ? ox : null, oxSum: ox.reduce(function (a, v) { return a + (v || 0); }, 0),
         work: dates.map(function (d, j) { return rows.filter(function (r) { return !r.cells[j].out && r.cells[j].work; }).length; }),
       };
     });
     return { from: from, to: to, range: rangeText(from, to), period: i + 1, perStart: p.start, perEnd: endS,
-      perText: rangeText(p.start, endS), lastT: lastT, days: days, sections: sections };
+      perText: rangeText(p.start, endS), lastT: lastT, days: days, sections: sections,
+      oxTotal: sections.reduce(function (a, s) { return a + s.oxSum; }, 0) };
   }
 
   /* สีช่อง [พื้น, ตัวอักษร, กรอบ] — ตรงกับ roster-table.css · วันโปรฯ วาดเป็นช่องทำงานธรรมดา */
@@ -83,6 +87,8 @@
     cVL: ['#CCFBF1', '#0F766E', '#2DD4BF'], cAB: ['#FCE7F3', '#BE185D', '#EC4899'],
   };
   var INK = { text: '#0F172A', muted: '#64748B', faint: '#94A3B8', line: '#E2E8F0', head: '#F8FAFC', os: '#065F46', osBg: '#F0FDF9' };
+  /* แถวขอ OS เสริม — สีเดียวกับ .osx-req ใน roster-table.css */
+  var REQ = { bar: '#F59E0B', bg: '#FEF3C7', cell: '#FBBF24', ink: '#451A03', soft: '#92400E', none: '#D6A64A' };
   var BAR = { morning: '#92400E', evening: '#4C1D95' };
 
   /** วาด model ลง canvas — opt.at = ข้อความเวลาที่ทำรูป · opt.scale (ตั้งต้น 2 ให้คมบนมือถือ) */
@@ -124,10 +130,23 @@
     };
 
     var y = P + 12;
-    txt('ตารางกะ · ' + m.range, X0, y, 22, 700);
+    var titleW = txt('ตารางกะ · ' + m.range, X0, y, 22, 700);
     y += 26;
     txt('คาบที่ ' + m.period + ' · ' + m.perText, X0, y, 12, 400, INK.muted);
     y += 22;
+    if (m.oxTotal) {   // ป้ายสรุป — ขอ OS เสริมรวมกี่คน แยกกะ · มุมขวาบน ที่ไม่พอวางใต้ชื่อ
+      var tag = 'ขอ OS เสริม รวม ' + m.oxTotal + ' คน', sub = m.sections.filter(function (s) { return s.oxSum; })
+        .map(function (s) { return s.name + ' ' + s.oxSum; }).join(' · ');
+      c.font = font(14, 800);
+      var tw = c.measureText(tag).width;
+      c.font = font(11, 600);
+      tw = Math.max(tw, c.measureText(sub).width) + 24;
+      var tx = W - P - tw, ty = P - 2;
+      if (tx < X0 + titleW + 16) { tx = X0; ty = y - 6; y += 52; }
+      rect(tx, ty, tw, 46, REQ.bar);
+      txt(tag, tx + 12, ty + 16, 14, 800, '#FFFFFF');
+      txt(sub, tx + 12, ty + 34, 11, 600, '#FFFFFF');
+    }
 
     // หัววัน — ใช้ร่วมกันทุกกะ
     var HH = 40;
@@ -174,12 +193,20 @@
         grid(y, RH);
         y += RH;
       });
-      if (s.ox) {
-        rect(X0, y, W - P * 2, RH, '#F7FFFE');
-        txt('OS เสริม (ขอ คน)', X0 + 10, y + RH / 2, 12, 600, INK.os);
-        s.ox.forEach(function (v, j) { txt(v === null ? '·' : v, XD + j * DW + DW / 2, y + RH / 2, 13, v === null ? 400 : 700, v === null ? INK.faint : INK.os, 'center'); });
-        grid(y, RH);
-        y += RH;
+      if (s.ox) {   // แถวขอ OS เสริม — เหลืองเด่น HR เห็นทันทีว่าต้องเรียกคนเสริมวันไหนกี่คน
+        var RQH = 36;
+        rect(X0, y, W - P * 2, RQH, REQ.bg);
+        rect(X0, y, NW + OW, RQH, REQ.bar);
+        txt('ขอ OS เสริม (คน)', X0 + 10, y + RQH / 2, 13, 700, '#FFFFFF');
+        txt('รวม ' + s.oxSum, X0 + NW + OW - 8, y + RQH / 2, 12, 700, '#FFFFFF', 'right');
+        s.ox.forEach(function (v, j) {
+          var x = XD + j * DW;
+          if (v) rect(x + 1, y + 1, DW - 1, RQH - 1, REQ.cell);
+          txt(v === null ? '·' : v, x + DW / 2, y + RQH / 2, v === null ? 13 : 16, v === null ? 400 : 800, v === null ? REQ.none : v ? REQ.ink : REQ.soft, 'center');
+        });
+        grid(y, RQH);
+        c.fillStyle = REQ.bar; c.fillRect(X0, y, W - P * 2, 2); c.fillRect(X0, y + RQH - 2, W - P * 2, 2);
+        y += RQH;
       }
       y += 12;
     });
@@ -222,5 +249,126 @@
     return out;
   }
 
-  G.RosterWeek = { FONT: FONT, weeks: weeks, rangeText: rangeText, model: model, draw: draw };
+  /* ── หน้าต่างทำรูป — หน้าตารางกะกับหน้า HR ใช้ตัวเดียวกัน สร้าง DOM เองตอนเปิดครั้งแรก ──
+     สีใช้ตัวแปร --wms-* ของ wms-theme.css ที่ทั้งสองหน้าโหลด · ไม่มีปุ่มกด inline ไม่พึ่งตัวแปรของหน้า */
+  var CSS = '.rw-ov{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:600;justify-content:center;align-items:center;padding:12px}' +
+    '.rw-ov.open{display:flex}' +
+    '.rw-box{background:var(--wms-surface,#fff);color:var(--wms-text,#0f172a);border-radius:var(--wms-radius,12px);padding:20px 22px;width:820px;max-width:100%;max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 25px 60px rgba(0,0,0,.25);font-family:inherit}' +
+    '.rw-title{font-size:17px;font-weight:700;margin-bottom:14px}' +
+    '.rw-pick,.rw-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rw-pick{margin-bottom:8px}' +
+    '.rw-chip{border:1px solid var(--wms-border2,#cbd5e1);background:var(--wms-surface,#fff);color:var(--wms-muted,#475569);border-radius:20px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}' +
+    '.rw-chip.on{background:var(--wms-primary,#4f46e5);border-color:var(--wms-primary,#4f46e5);color:#fff}' +
+    '.rw-range{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--wms-muted,#475569);margin-left:auto}' +
+    '.rw-range input{padding:5px 6px;font-size:13px;border:1px solid var(--wms-border2,#cbd5e1);border-radius:var(--wms-radius-sm,8px);font-family:inherit;background:var(--wms-surface,#fff);color:var(--wms-text,#0f172a)}' +
+    '.rw-msg{font-size:12px;color:var(--wms-muted,#475569);margin-bottom:8px;min-height:16px}' +
+    '.rw-msg.ok{color:var(--wms-success,#16a34a);font-weight:600}.rw-msg.err{color:var(--wms-danger,#dc2626);font-weight:600}' +
+    '.rw-prev{max-height:60vh;overflow:auto;border:1px solid var(--wms-border,#e2e8f0);border-radius:var(--wms-radius-sm,8px);background:#f8fafc}' +
+    '.rw-prev img{display:block;width:100%;height:auto}' +
+    '.rw-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--wms-border,#e2e8f0)}' +
+    '.rw-btn{background:var(--wms-surface,#fff);border:1px solid var(--wms-border2,#cbd5e1);color:var(--wms-muted,#475569);border-radius:var(--wms-radius-sm,8px);padding:9px 16px;font-size:14px;cursor:pointer;min-height:40px;font-family:inherit}' +
+    '.rw-btn:hover{border-color:var(--wms-primary,#4f46e5);color:var(--wms-primary,#4f46e5)}' +
+    '.rw-btn.ok{margin-left:auto;background:var(--wms-primary,#4f46e5);border-color:var(--wms-primary,#4f46e5);color:#fff;font-weight:700}' +
+    '.rw-btn[hidden]{display:none}';
+  var HTML = '<div class="rw-box" role="dialog" aria-modal="true" aria-labelledby="rw-title">' +
+    '<div class="rw-title" id="rw-title">📷 รูปตารางกะรายสัปดาห์</div>' +
+    '<div class="rw-pick"><div class="rw-chips"></div><div class="rw-range">' +
+    '<input type="date" class="rw-from" aria-label="ตั้งแต่วันที่">–<input type="date" class="rw-to" aria-label="ถึงวันที่"></div></div>' +
+    '<div class="rw-msg"></div><div class="rw-prev"><img alt="รูปตารางกะรายสัปดาห์"></div>' +
+    '<div class="rw-btns"><button type="button" class="rw-btn" data-a="close">ปิด</button>' +
+    '<button type="button" class="rw-btn" data-a="save">⬇️ โหลดรูป</button>' +
+    '<button type="button" class="rw-btn" data-a="share" hidden>📤 แชร์</button>' +
+    '<button type="button" class="rw-btn ok" data-a="copy">📋 คัดลอกรูป</button></div></div>';
+  var ui = null, st = { data: null, weeks: [], seq: 0, cur: null };
+
+  function q(sel) { return ui.querySelector(sel); }
+  function msg(t, cls) { var m = q('.rw-msg'); m.textContent = t; m.className = 'rw-msg' + (cls ? ' ' + cls : ''); }
+  function build() {
+    var s = document.createElement('style');
+    s.textContent = CSS;
+    document.head.appendChild(s);
+    ui = document.createElement('div');
+    ui.className = 'rw-ov';
+    ui.innerHTML = HTML;
+    document.body.appendChild(ui);
+    ui.addEventListener('click', function (e) {
+      if (e.target === ui) return close();
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.w) return pick(+b.dataset.w);
+      var a = b.dataset.a;
+      if (a === 'close') close(); else if (a === 'save') save(); else if (a === 'share') share(); else if (a === 'copy') copy();
+    });
+    q('.rw-from').addEventListener('change', render);
+    q('.rw-to').addEventListener('change', render);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.classList.contains('open')) close(); });
+  }
+
+  /**
+   * เปิดหน้าต่างทำรูป — opt = {data: ข้อมูลตารางกะทั้งชุด, period: คาบที่ดูอยู่, periods: คาบเรียงแล้ว, today: 'YYYY-MM-DD'}
+   * เริ่มที่สัปดาห์ที่มีวันนี้ ถ้าวันนี้ไม่อยู่ในคาบนั้นเริ่มสัปดาห์แรก
+   */
+  function open(opt) {
+    var RC = G.RosterCalc, p = opt.period, sp = opt.periods;
+    if (!ui) build();
+    st.data = opt.data;
+    st.weeks = weeks(p, sp);
+    var e = RC.perEnd(p, sp), t = opt.today, i = st.weeks.findIndex(function (w) { return w.from <= t && t <= w.to; });
+    ['.rw-from', '.rw-to'].forEach(function (s) { var x = q(s); x.min = p.start; x.max = e; });
+    q('.rw-chips').innerHTML = st.weeks.map(function (w, j) {
+      return '<button type="button" class="rw-chip" data-w="' + j + '" data-from="' + w.from + '" data-to="' + w.to + '">' + rangeText(w.from, w.to).replace(/ \d{4}$/, '') + '</button>';
+    }).join('');
+    ui.classList.add('open');
+    pick(i < 0 ? 0 : i);
+  }
+  function pick(i) { var w = st.weeks[i]; if (!w) return; q('.rw-from').value = w.from; q('.rw-to').value = w.to; render(); }
+
+  /* วาดใหม่ทุกครั้งที่เปลี่ยนช่วง — กดเร็ว ๆ รูปที่วาดช้ากว่าจะไม่ทับรูปล่าสุด */
+  async function render() {
+    var fi = q('.rw-from'), ti = q('.rw-to'), f = fi.value, t = ti.value, seq = ++st.seq;
+    if (!f || !t) return;
+    if (f > t) { var x = f; f = t; t = x; fi.value = f; ti.value = t; }
+    ui.querySelectorAll('.rw-chip').forEach(function (b) { b.classList.toggle('on', b.dataset.from === f && b.dataset.to === t); });
+    var m = model(st.data, f, t);
+    if (!m) { msg('ช่วงนี้ไม่อยู่ในคาบไหน', 'err'); return; }
+    if (m.to !== t) ti.value = m.to;
+    msg('⏳ กำลังทำรูป…');
+    try { await Promise.all([400, 500, 600, 700].map(function (w) { return document.fonts.load(w + ' 16px ' + FONT, 'กขค ABC 123'); })); } catch (e) { /* ไม่มีฟอนต์ก็วาดด้วยฟอนต์เครื่อง */ }
+    var blob = await new Promise(function (ok) { draw(m, { at: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) }).toBlob(ok, 'image/png'); });
+    if (seq !== st.seq) return;
+    if (!blob) { msg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง', 'err'); return; }
+    if (st.cur) URL.revokeObjectURL(st.cur.url);
+    var name = 'ตารางกะ ' + m.from + ' ถึง ' + m.to + '.png', file = new File([blob], name, { type: 'image/png' }), can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { can = false; }
+    st.cur = { blob: blob, file: file, name: name, url: URL.createObjectURL(blob) };
+    q('.rw-prev img').src = st.cur.url;
+    q('[data-a="share"]').hidden = !can;
+    var phone = can && matchMedia('(pointer:coarse)').matches;
+    msg((m.to < t ? 'ตัดเหลือถึงวันสุดท้ายของคาบ · ' : '') + (phone ? 'กด 📤 แชร์ แล้วเลือก LINE' : 'กด 📋 คัดลอกรูป แล้วไปกด Ctrl+V ในแชท LINE ของ HR'));
+  }
+  async function copy() {
+    if (!st.cur) return;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': st.cur.blob })]); msg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย', 'ok'); }
+    catch (e) { msg('เบราว์เซอร์นี้คัดลอกรูปไม่ได้ กด ⬇️ โหลดรูป หรือ 📤 แชร์ แทน', 'err'); }
+  }
+  async function share() {
+    if (!st.cur) return;
+    try { await navigator.share({ files: [st.cur.file], title: st.cur.name }); msg('✓ แชร์แล้ว', 'ok'); }
+    catch (e) { if (e.name !== 'AbortError') msg('แชร์ไม่ได้ กด ⬇️ โหลดรูป แทน', 'err'); }
+  }
+  function save() {
+    if (!st.cur) return;
+    var a = document.createElement('a');
+    a.href = st.cur.url; a.download = st.cur.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    msg('✓ โหลดรูปแล้ว', 'ok');
+  }
+  function close() {
+    if (!ui) return;
+    ui.classList.remove('open');
+    if (st.cur) URL.revokeObjectURL(st.cur.url);
+    st.cur = null; st.seq++;
+    q('.rw-prev img').removeAttribute('src');
+  }
+
+  G.RosterWeek = { FONT: FONT, weeks: weeks, rangeText: rangeText, model: model, draw: draw, open: open, close: close };
 })();

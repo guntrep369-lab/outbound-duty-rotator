@@ -73,6 +73,9 @@ describe('ข้อมูลของรูป', () => {
     expect(m.sections[0].rows.at(-1)).toMatchObject({ name: 'โอเอส ทดสอบ', os: true });
     expect(m.sections[0].ox).toEqual([2, null, null, null, null, null]);
     expect(m.sections[1].ox).toBe(null);   // มีแต่มาจริง ไม่มีขอ
+    // ยอดรวมไว้ทำป้ายเหลืองบนรูป — HR ดูว่าต้องเรียกคนเสริมกี่คน
+    expect([m.sections[0].oxSum, m.sections[1].oxSum, m.oxTotal]).toEqual([2, 0, 2]);
+    expect(W.model(DATA, '2026-11-15', '2026-11-21').oxTotal).toBe(0);
   });
 
   it('ช่วงที่เลยวันสุดท้ายของคาบ ตัดเหลือแค่ในคาบ · วันแรกอยู่คาบใหม่ได้ชื่อกะใหม่', () => {
@@ -86,5 +89,17 @@ describe('ข้อมูลของรูป', () => {
   it('สลับวันกลับด้านให้เอง · วันที่ไม่อยู่ในคาบไหนได้ null', () => {
     expect(W.model(DATA, '2026-12-12', '2026-12-07').from).toBe('2026-12-07');
     expect(W.model(DATA, '2026-11-01', '2026-11-07')).toBe(null);
+  });
+});
+
+describe('สองหน้าใช้หน้าต่างทำรูปตัวเดียวกัน', () => {
+  it.each(['roster/index.html', 'roster/hr.html'])('%s โหลด roster-week.js แล้วเรียก RosterWeek.open · แถวขอ OS เสริมมีคลาส osx-req', (f) => {
+    const html = read(f);
+    expect(html).toMatch(/<script src="roster-calc\.js"><\/script>\s*<script src="roster-week\.js"><\/script>/);
+    expect(html).toContain('RosterWeek.open({data:');
+    expect(html).toContain('class="osx-row osx-req"');
+  });
+  it('มีสีของแถวขอ OS เสริมใน roster-table.css', () => {
+    expect(read('roster/roster-table.css')).toMatch(/\.osx-row\.osx-req td\.ox-req\{/);
   });
 });

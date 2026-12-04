@@ -147,19 +147,6 @@
 .ox-tbl input{width:48px;text-align:center;padding:6px 4px}
 .ox-hint{font-size:11.5px;color:var(--txt3);margin-top:4px}
 .ox-copy{margin-right:auto}
-/* รูปตารางกะรายสัปดาห์ ส่ง HR ใน LINE */
-.wk-modal{width:820px}
-.wk-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.wk-chip{border:1px solid var(--border2);background:var(--surface);color:var(--txt2);border-radius:20px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
-.wk-chip.on{background:var(--primary);border-color:var(--primary);color:#fff}
-.wk-range{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--txt2);margin-left:auto}
-.wk-range input{padding:5px 6px;font-size:13px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit}
-.wk-msg{font-size:12px;color:var(--txt2);margin-bottom:8px;min-height:16px}
-.wk-msg.ok{color:var(--wms-success);font-weight:600}
-.wk-msg.err{color:var(--wms-danger);font-weight:600}
-.wk-prev{max-height:60vh;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:#f8fafc}
-.wk-prev img{display:block;width:100%;height:auto}
-.wk-btns .btn-ok{margin-left:auto}
 
 /* ═══ INLINE POPUP ═══ */
 #ipop{display:none;position:fixed;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
@@ -603,26 +590,6 @@ button.sh-lk{cursor:pointer}
     <div class="modal-btns">
       <button type="button" class="btn-cancel" onclick="closeModal('per-modal')">ยกเลิก</button>
       <button type="button" class="btn-ok" onclick="savePer()">บันทึก</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay" id="wk-modal" onclick="if(event.target===this)closeWeekShot()">
-  <div class="modal wk-modal" role="dialog" aria-modal="true" aria-labelledby="wk-title">
-    <div class="modal-title" id="wk-title">📷 รูปตารางกะรายสัปดาห์</div>
-    <div class="wk-pick">
-      <div id="wk-chips" class="wk-pick"></div>
-      <div class="wk-range">
-        <input type="date" id="wk-from" onchange="wkDraw()" aria-label="ตั้งแต่วันที่">–<input type="date" id="wk-to" onchange="wkDraw()" aria-label="ถึงวันที่">
-      </div>
-    </div>
-    <div class="wk-msg" id="wk-msg"></div>
-    <div class="wk-prev"><img id="wk-img" alt="รูปตารางกะรายสัปดาห์"></div>
-    <div class="modal-btns wk-btns">
-      <button type="button" class="btn-cancel" onclick="closeWeekShot()">ปิด</button>
-      <button type="button" class="btn-cancel" onclick="wkSave()">⬇️ โหลดรูป</button>
-      <button type="button" class="btn-cancel" id="wk-share" onclick="wkShare()" hidden>📤 แชร์</button>
-      <button type="button" class="btn-ok" onclick="wkCopy()">📋 คัดลอกรูป</button>
     </div>
   </div>
 </div>
@@ -1183,7 +1150,7 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
     rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'req\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' คน">'+(q===null?'·':q)+'</td>';
     gt+='<td class="'+(g===null?'ox-none':q!==null&&g<q?'ox-short':'ox-ok')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'got\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' · มาจริง '+(g===null?'ยังไม่ใส่':g)+'">'+(g===null?'·':g)+'</td>';
   }
-  h+='<tr class="osx-row"><td colspan="4" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์">OS เสริม · ขอ (คน)<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
+  h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์ · ตัวเลขนี้ HR ใช้เรียกคนเสริม">📣 ขอ OS เสริม (คน)<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
   h+='<tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
   // คนที่มาทำงานต่อวัน (W กับ 10-19) — วันหยุดพิเศษทุกคนหยุดอยู่แล้วจึงไม่เตือน
   var mn=typeof minStaff[shift]==='number'?minStaff[shift]:null;
@@ -1291,64 +1258,12 @@ function oxRows(days){
   return out;
 }
 function monOf(s){return addD(s,-((pd(s).getDay()+6)%7));}
-// ── รูปตารางกะรายสัปดาห์ (ส่ง HR ใน LINE) — วาดด้วย roster-week.js จากคาบที่ดูอยู่ ──
-var WK=null,_wkWeeks=[],_wkSeq=0;
+// ── รูปตารางกะรายสัปดาห์ (ส่ง HR ใน LINE) — หน้าต่างอยู่ใน roster-week.js ใช้ร่วมกับหน้า HR ──
 function openWeekShot(){
   var sp=sorted(),p=sp[curPer];
   if(!p){alert('ยังไม่มีคาบ — เพิ่มคาบก่อนที่แท็บ คาบเปลี่ยนกะ');return;}
   closeInline();closeCell();
-  _wkWeeks=RosterWeek.weeks(p,sp);
-  var t=today(),i=_wkWeeks.findIndex(function(w){return w.from<=t&&t<=w.to;}),e=perEnd(p,sp);
-  ['wk-from','wk-to'].forEach(function(id){var x=document.getElementById(id);x.min=p.start;x.max=e;});
-  document.getElementById('wk-chips').innerHTML=_wkWeeks.map(function(w,j){
-    return '<button type="button" class="wk-chip" data-from="'+w.from+'" data-to="'+w.to+'" onclick="wkPick('+j+')">'+RosterWeek.rangeText(w.from,w.to).replace(/ \d{4}$/,'')+'</button>';}).join('');
-  document.getElementById('wk-modal').classList.add('open');
-  wkPick(i<0?0:i);
-}
-function wkPick(i){var w=_wkWeeks[i];if(!w)return;document.getElementById('wk-from').value=w.from;document.getElementById('wk-to').value=w.to;wkDraw();}
-function wkMsg(t,cls){var m=document.getElementById('wk-msg');m.textContent=t;m.className='wk-msg'+(cls?' '+cls:'');}
-/* วาดใหม่ทุกครั้งที่เปลี่ยนช่วง — กดเร็ว ๆ รูปที่วาดช้ากว่าจะไม่ทับรูปล่าสุด */
-async function wkDraw(){
-  var fi=document.getElementById('wk-from'),ti=document.getElementById('wk-to'),f=fi.value,t=ti.value,seq=++_wkSeq;
-  if(!f||!t)return;
-  if(f>t){var x=f;f=t;t=x;fi.value=f;ti.value=t;}
-  document.querySelectorAll('#wk-chips .wk-chip').forEach(function(b){b.classList.toggle('on',b.dataset.from===f&&b.dataset.to===t);});
-  var m=RosterWeek.model(_data(),f,t);
-  if(!m){wkMsg('ช่วงนี้ไม่อยู่ในคาบไหน','err');return;}
-  if(m.to!==t)ti.value=m.to;
-  wkMsg('⏳ กำลังทำรูป…');
-  try{await Promise.all([400,500,600,700].map(function(w){return document.fonts.load(w+' 16px '+RosterWeek.FONT,'กขค ABC 123');}));}catch(e){}
-  var blob=await new Promise(function(ok){RosterWeek.draw(m,{at:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}).toBlob(ok,'image/png');});
-  if(seq!==_wkSeq)return;
-  if(!blob){wkMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง','err');return;}
-  if(WK)URL.revokeObjectURL(WK.url);
-  var name='ตารางกะ '+m.from+' ถึง '+m.to+'.png',file=new File([blob],name,{type:'image/png'}),share=false;
-  try{share=!!(navigator.canShare&&navigator.canShare({files:[file]}));}catch(e){}
-  WK={blob:blob,file:file,name:name,url:URL.createObjectURL(blob)};
-  document.getElementById('wk-img').src=WK.url;
-  document.getElementById('wk-share').hidden=!share;
-  var phone=share&&matchMedia('(pointer:coarse)').matches;
-  wkMsg((m.to<t?'ตัดเหลือถึงวันสุดท้ายของคาบ · ':'')+(phone?'กด 📤 แชร์ แล้วเลือก LINE':'กด 📋 คัดลอกรูป แล้วไปกด Ctrl+V ในแชท LINE ของ HR'));
-}
-async function wkCopy(){
-  if(!WK)return;
-  try{await navigator.clipboard.write([new ClipboardItem({'image/png':WK.blob})]);wkMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย','ok');}
-  catch(e){wkMsg('เบราว์เซอร์นี้คัดลอกรูปไม่ได้ กด ⬇️ โหลดรูป หรือ 📤 แชร์ แทน','err');}
-}
-async function wkShare(){
-  if(!WK)return;
-  try{await navigator.share({files:[WK.file],title:WK.name});wkMsg('✓ แชร์แล้ว','ok');}
-  catch(e){if(e.name!=='AbortError')wkMsg('แชร์ไม่ได้ กด ⬇️ โหลดรูป แทน','err');}
-}
-function wkSave(){
-  if(!WK)return;
-  var a=document.createElement('a');a.href=WK.url;a.download=WK.name;document.body.appendChild(a);a.click();a.remove();
-  wkMsg('✓ โหลดรูปแล้ว','ok');
-}
-function closeWeekShot(){
-  document.getElementById('wk-modal').classList.remove('open');
-  if(WK)URL.revokeObjectURL(WK.url);
-  WK=null;_wkSeq++;document.getElementById('wk-img').removeAttribute('src');
+  RosterWeek.open({data:_data(),period:p,periods:sp,today:today()});
 }
 function openOxPlan(e){
   if(e)e.stopPropagation();closeInline();closeCell();
@@ -1938,7 +1853,7 @@ document.addEventListener('keydown',function(e){
     if(document.getElementById('ipop').style.display==='block')saveInline();
     else if(document.getElementById('kpi-overlay').classList.contains('open'))saveKPIInp();
   }
-  if(e.key==='Escape'){closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ox-modal');if(WK||document.getElementById('wk-modal').classList.contains('open'))closeWeekShot();}
+  if(e.key==='Escape'){closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ox-modal');}
 });
 
 // ── ตารางกะส่วนกลาง (Google Sheet) ──
