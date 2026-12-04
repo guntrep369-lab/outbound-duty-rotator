@@ -359,7 +359,7 @@ describe('หน้าสมุดกะ — แถบ OS เสริมมา�
   it('มีที่วางแถบ และบันทึกลง osExtra ของข้อมูลตารางกะ (รูปแบบเดียวกับหน้าตารางกะ)', () => {
     expect(html).toContain('<div id="ox-bar" class="ox-bar no-print"></div>');
     expect(html).toContain('L.oxSlots(data.osExtra,new Date(),defs())');
-    expect(html).toMatch(/if\(e\.req===undefined&&e\.got===undefined\)delete m\[k\];else m\[k\]=e;/);
+    expect(html).toContain('if(oxEmpty(e))delete m[k];else m[k]=e;');   // ช่องที่ยังมี OT ไม่ถูกลบ
   });
 });
 
@@ -416,7 +416,7 @@ describe('🏁 งานเสร็จ — กะที่ 2 เสร็จก
       ['2026-12-03', '', null, 9, 90, 10, ''],   // กะบ่ายลืมกด แต่ออเดอร์ต่อคนยังคิดได้
     ]);
     expect([dm.rows[0].pieces, dm.rows[0].ordersBy, dm.rows[1].pieces]).toEqual([130, 'มด', null]);
-    expect(dm.sum).toEqual({ days: 3, done: 2, missing: 1, over: 1, overAvg: 40, finishAvg: 1445, perHeadAvg: 13.3 });
+    expect(dm.sum).toEqual({ days: 3, done: 2, missing: 1, over: 1, overAvg: 40, finishAvg: 1445, perHeadAvg: 13.3, otHours: 0, otDays: 0 });
     expect(L.clock(dm.sum.finishAvg)).toBe('00:05 (+1)');
   });
 
@@ -461,12 +461,52 @@ describe('📦 ออเดอร์ของวัน — กะเช้าก
 describe('หน้าสมุดกะ — ออเดอร์กะเช้ากรอก แถบงานเสร็จไม่มีช่องออเดอร์', () => {
   const html = read('shiftlog/index.html');
   it('มีแถบออเดอร์ก่อนแถบงานเสร็จ · บันทึกเป็นรายการ orders-<วันที่>', () => {
-    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n  <div id="done-bar"');
+    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n  <div id="ot-bar" class="ox-bar no-print"></div>\n  <div id="done-bar"');
     expect(html).toContain("e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};");
     const done = html.slice(html.indexOf('function renderDone(){'), html.indexOf('function doneUndo('));
     expect(done).not.toContain('data-f="orders"');
     expect(done).not.toContain('dayOrders(');
     expect(done).toContain('ordText(s.date)');
+  });
+});
+
+describe('⏱ OT — แถบในสมุดกะกับตารางเลิกงาน', () => {
+  it('วันที่กรอกได้ — วันนี้เฉพาะกะที่เข้างานแล้ว · เมื่อวานทุกกะ · หลังเที่ยงคืนยังเป็นวันเดิม', () => {
+    expect(L.otDays(new Date(2026, 11, 4, 9), [])).toEqual({
+      today: { date: '2026-12-04', shifts: ['morning'] }, yday: { date: '2026-12-03', shifts: ['morning', 'evening'] } });
+    expect(L.otDays(new Date(2026, 11, 4, 20), []).today.shifts).toEqual(['morning', 'evening']);
+    expect(L.otDays(new Date(2026, 11, 5, 1), []).today).toEqual({ date: '2026-12-04', shifts: ['morning', 'evening'] });
+    expect(L.otDays(new Date(2026, 11, 14, 11), LATE).today.shifts).toEqual(['morning', 'evening']);   // กะสายเข้า 10:00
+  });
+
+  it('ตารางเลิกงานมี OT ของกะที่ 2 — รวมทั้งเดือนกับจำนวนวันที่มี OT', () => {
+    const log = { 'done-2026-12-01-evening': { kind: 'done', date: '2026-12-01', shift: 'evening', time: '00:30', by: 'นี', at: 1 } };
+    const ots = { '2026-12-01': { total: 9, staffH: 3, os: { hours: 6 } }, '2026-12-02': { total: 1.5, staffH: 1.5, os: { hours: 0 } } };
+    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-03', head: () => null, ot: (d) => ots[d] || { total: 0, staffH: 0, os: { hours: 0 } } });
+    expect(dm.rows.map((r) => [r.date, r.ot, r.otStaff, r.otOs])).toEqual([['2026-12-01', 9, 3, 6], ['2026-12-02', 1.5, 1.5, 0]]);
+    expect([dm.sum.otHours, dm.sum.otDays]).toEqual([10.5, 2]);
+  });
+});
+
+describe('หน้าสมุดกะ — แถบ ⏱ OT', () => {
+  const html = read('shiftlog/index.html');
+  it('OT รายคนลงช่องเดียวกับหน้าตารางกะ · คนเดียววันเดียวเป็นของกะที่กรอกล่าสุด · OS เสริมเป็นกลุ่ม', () => {
+    expect(html).toContain("if(v===null)delete data.ot[ok];else data.ot[ok]=v;");
+    expect(html).toContain("e.otWho[i.dataset.p]=who;");
+    expect(html).toContain("if(gs.length)e.ot=gs;else delete e.ot;");
+    expect(html).toContain("doneData(ym){return L.doneMonth(log(),ym,defs(),{head:headOf,ot:otOfDay,");
+  });
+});
+
+describe('หน้าตารางกะ / HR — แถว OT OS เสริม', () => {
+  const roster = read('roster/index.html').replace(/\r\n/g, '\n'), hr = read('roster/hr.html');
+  it('แถวขึ้นเฉพาะเมื่อมี OT · แก้ OT ในหน้าตารางกะแล้วคนกรอกเปลี่ยนตาม · บันทึกแผนไม่ลบชื่อคนกรอกมาจริง', () => {
+    expect(roster).toContain("if(anyOt)h+='<tr class=\"osx-row osx-ot\">");
+    expect(roster).toContain("if(f==='ot')oxOtEdited(_cDate,_cName,v);");
+    expect(roster).toContain("if(f==='got'&&old!==v){delete e.gotBy;delete e.gotAt;}");
+    expect(roster).toContain('if(RC.oxEmpty(e))delete s[k];else s[k]=e;');
+    expect(hr).toContain("if(anyOt)h+='<tr class=\"osx-row osx-ot\">");
+    expect(hr).toContain('<tr class="ox-ot-row"><th>⏱ OT (ชม.)</th>');
   });
 });
 
@@ -487,5 +527,29 @@ describe('คนมาทำงาน (RosterCalc.headcount) — นับแบ
     expect(w.RosterCalc.headcount(D, '2026-12-05', 'evening')).toMatchObject({ staff: 2, os: 1, extra: 4, extraReq: true, total: 7 });
     expect(w.RosterCalc.headcount(D, '2026-12-10', 'evening').total).toBe(0);
     expect(w.RosterCalc.headcount(D, '2026-11-01', 'evening')).toBe(null);
+  });
+
+  it('คนของกะ — กลุ่มของกะวันนั้น ทำงานไหม (ลา = ไม่ทำงาน) พนักงานก่อน OS', () => {
+    expect(w.RosterCalc.shiftPeople(D, '2026-12-04', 'evening')).toEqual([
+      { name: 'ก', nick: '', os: false, work: true }, { name: 'ข', nick: '', os: false, work: false }, { name: 'โอ', nick: '', os: true, work: true }]);
+    expect(w.RosterCalc.shiftPeople(D, '2026-12-04', 'morning').map((p) => p.name)).toEqual(['ค']);
+  });
+
+  it('OT ของกะ — รายคนตามกลุ่ม · หัวหน้าอีกกะกรอกให้ = ของกะนั้น · OS เสริมเป็นกลุ่ม', () => {
+    const X = { ...D,
+      ot: { '2026-12-04|ก': 2, '2026-12-04|ค': 1.5, '2026-12-04|โอ': 1, '2026-12-03|ก': 9 },
+      osExtra: { '2026-12-04|evening': { got: 2, ot: [{ n: 2, h: 2 }, { n: 1, h: 0.5 }, { n: 0, h: 3 }], otNote: 'บัตร 1-3', otBy: 'นี', otAt: 5,
+        otWho: { 'ค': 'นี' } } } };
+    const eve = w.RosterCalc.otOf(X, '2026-12-04', 'evening');
+    // ค อยู่กะเช้า (กลุ่ม A) แต่หัวหน้ากะบ่ายกรอกให้ — อยู่ต่อช่วงกะบ่าย
+    expect(eve.people.map((p) => [p.name, p.h, p.os, p.by])).toEqual([['ก', 2, false, ''], ['ค', 1.5, false, 'นี'], ['โอ', 1, true, '']]);
+    expect([eve.staffH, eve.os.hours, eve.os.people, eve.total, eve.note, eve.by]).toEqual([4.5, 4.5, 3, 9, 'บัตร 1-3', 'นี']);
+    expect(w.RosterCalc.otOf(X, '2026-12-04', 'morning')).toMatchObject({ people: [], total: 0 });
+  });
+
+  it('ช่อง osExtra ว่าง — ไม่มีขอ มาจริง OT หมายเหตุ หรือคนกรอก OT', () => {
+    const E = w.RosterCalc.oxEmpty;
+    expect([E({}), E({ otWho: {} }), E({ ot: [] }), E(null)]).toEqual([true, true, true, true]);
+    expect([E({ req: 0 }), E({ ot: [{ n: 1, h: 1 }] }), E({ otNote: 'x' }), E({ otWho: { ก: 'นี' } })]).toEqual([false, false, false, false]);
   });
 });

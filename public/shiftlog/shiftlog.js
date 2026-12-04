@@ -31,6 +31,10 @@
  * รหัส orders-<วันที่> วันละหนึ่งรายการ — กะแรกของวัน (กะเช้า) กรอก เพราะเป็นคนจัดงานรอบ cutoff
  * รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร · doneMonth() เอาไปหารคนทำงานกะที่ 2
  *
+ * OT (ไม่ได้อยู่ใน shiftLog): หัวหน้ากะกรอกในแถบ ⏱ OT — พนักงาน / OS ประจำลง ot['วัน|ชื่อ'] ช่องเดียวกับ
+ * หน้าตารางกะ · OS เสริมลง osExtra['วัน|กะ'].ot = [{n, h}] (ไม่มีชื่อ จึงเก็บเป็นกลุ่มคน × ชั่วโมง)
+ * คิดรวมด้วย RosterCalc.otOf · otDays() บอกว่ากรอกของวันไหนกะไหนได้
+ *
  * ชื่อกะ เวลาเข้า-ออก และกะไหนต้องรับทราบงานต่อ มาจากค่าตั้งกะ (wms-shifts.js) ที่หัวหน้าแก้ได้
  * ในหน้าตารางกะ — ที่นี่ไม่มีชื่อหรือเวลากะฝังไว้ ฟังก์ชันที่ต้องรู้เรื่องกะรับ defs (shiftDefs ของ
  * ข้อมูลตารางกะ) ไม่ส่งมา = ใช้ของที่อยู่ในเครื่องนี้
@@ -240,6 +244,18 @@
     return out;
   }
 
+  /**
+   * แถบ ⏱ OT — วันทำงานของตอนนี้ (กะที่เข้างานแล้ว) กับเมื่อวาน (ทุกกะ เผื่อมายืนยันชั่วโมงวันรุ่งขึ้น)
+   * คืน {today:{date, shifts:[รหัสกะ]}, yday:{date, shifts}} กะเรียงตามเวลาเข้า
+   */
+  function otDays(now, defs) {
+    var D = use(defs), cur = W().now(D, now), c = pd(cur.date), y = ymd(new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1));
+    return {
+      today: { date: cur.date, shifts: W().order(D, cur.date).filter(function (id) { return !W().before(D, cur, { date: cur.date, shift: id }); }) },
+      yday: { date: y, shifts: W().order(D, y).slice() },
+    };
+  }
+
   /* ── ออเดอร์ของวัน — กะแรกของวัน (กะเช้า) กรอกหลังจัดงานรอบ cutoff สุดท้าย ── */
   function ordersId(date) { return 'orders-' + date; }
   function ordersOf(log, date) {
@@ -268,10 +284,11 @@
   /**
    * ตารางเลิกงานของเดือน ym สำหรับเจ้านาย — ทุกวันที่กะที่ 2 มีคนทำงาน ถึงวันทำงานของตอนนี้
    * opt.head(date, shift) = คนมาทำงาน {total, ...} หรือ null (RosterCalc.headcount) · opt.today = วันทำงานตอนนี้
+   * opt.ot(date, shift) = OT ของกะ {total, staffH, os:{hours}} (RosterCalc.otOf) — ot = ชั่วโมงรวม (0 = ไม่มี OT)
    * วันที่ไม่มีคนทำงาน ไม่ได้กด และไม่มีออเดอร์ข้าม · วันที่มีคนแต่ไม่ได้กดแสดงเป็นไม่ได้กด
    * ออเดอร์ / ชิ้นมาจากที่กะเช้ากรอก (ordersOf) · ordersBy = คนกรอก · ออเดอร์ต่อคน = ออเดอร์ ÷ คนทำงานกะที่ 2
-   * คืน {rows:[{date, name, end, time, finish, over, head, people, orders, pieces, ordersBy, perHead, reason, by, rec}],
-   *      sum:{days, done, missing, over, overAvg, finishAvg, perHeadAvg}}
+   * คืน {rows:[{date, name, end, time, finish, over, head, people, ot, otStaff, otOs, orders, pieces, ordersBy, perHead, reason, by, rec}],
+   *      sum:{days, done, missing, over, overAvg, finishAvg, perHeadAvg, otHours, otDays}}
    */
   function doneMonth(log, ym, defs, opt) {
     opt = opt || {};
@@ -281,11 +298,12 @@
       var d = ym + '-' + pad(k);
       if (d > today) break;
       var sh = W().shift(D, d, DONE_SHIFT), rec = doneOf(log, d, DONE_SHIFT), head = opt.head ? opt.head(d, DONE_SHIFT) : null;
-      var people = head ? head.total : null, od = ordersOf(log, d);
-      if (!rec && !people && !od) continue;
+      var people = head ? head.total : null, od = ordersOf(log, d), ot = opt.ot ? opt.ot(d, DONE_SHIFT) : null;
+      if (!rec && !people && !od && !(ot && ot.total)) continue;
       var r = { date: d, name: sh.name, end: sh.end, rec: rec, head: head, people: people, time: '', finish: null, over: null,
         orders: od ? od.orders : null, pieces: od && typeof od.pieces === 'number' ? od.pieces : null, ordersBy: od ? od.by || '' : '',
-        perHead: null, reason: '', by: '' };
+        perHead: null, reason: '', by: '',
+        ot: ot ? ot.total : null, otStaff: ot ? ot.staffH : null, otOs: ot ? ot.os.hours : null };
       r.perHead = r.orders !== null && people ? Math.round(r.orders / people * 10) / 10 : null;
       if (rec) {
         r.time = rec.time; r.finish = finishMin(rec.time, sh); r.over = overMin(rec.time, sh);
@@ -301,6 +319,8 @@
       overAvg: ov.length ? Math.round(avg(ov.map(function (r) { return r.over; }))) : 0,
       finishAvg: dn.length ? Math.round(avg(dn.map(function (r) { return r.finish; }))) : null,
       perHeadAvg: ph.length ? Math.round(avg(ph) * 10) / 10 : null,
+      otHours: Math.round(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0) * 100) / 100,
+      otDays: rows.filter(function (r) { return r.ot > 0; }).length,
     } };
   }
 
@@ -407,6 +427,6 @@
     ackId: ackId, ackOf: ackOf, handover: handover, oxSlots: oxSlots,
     DONE_SHIFT: DONE_SHIFT, DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
     finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth,
-    ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots,
+    ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };
 })();

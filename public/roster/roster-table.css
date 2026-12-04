@@ -78,6 +78,11 @@ td.sc0{font-weight:500;font-size:12px}
 .osx-row.osx-req td.ox-req{background:#fbbf24;color:#451a03;font-size:14px;font-weight:800}
 .osx-row.osx-req td.ox-none{color:#d6a64a;font-weight:400}
 .osx-row.osx-req .cnt-min{color:#fff;text-decoration:underline}
+/* แถว OT OS เสริม (ชม.) — หัวหน้ากะกรอกในสมุดกะ (แถบ ⏱ OT) · ขึ้นเฉพาะเมื่อมี OT ในช่วงที่ดู */
+.osx-row.osx-ot td{background:#faf5ff;color:#6b21a8;cursor:default}
+.osx-row.osx-ot td.sc0{background:#f3e8ff}
+.osx-row.osx-ot td.ox-ot{background:#e9d5ff}
+.osx-row.osx-ot td.ox-none{color:#c4b5fd}
 
 /* สถานะของแต่ละช่อง */
 .cW{background:#fff;color:#374151}

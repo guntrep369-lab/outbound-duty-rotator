@@ -130,6 +130,20 @@ describe('หน้าดูของ HR', () => {
     expect(r.data.osExtra).toEqual({ '2026-11-16|morning': { req: 2 }, '2026-11-16|evening': { req: 3, got: 2 } });
   });
 
+  it('OT OS เสริม — HR เห็นกลุ่มคน × ชม. กับหมายเหตุ ไม่เห็นชื่อคนกรอก', () => {
+    const data = { ...FULL, osExtra: {
+      '2026-11-20|evening': { got: 4, gotBy: 'นี', ot: [{ n: 3, h: 2 }, { n: 1, h: 1.5, x: 1 }, { n: 0, h: 2 }, { n: '2', h: 1 }],
+        otNote: 'บัตร 101-104', otBy: 'นี', otAt: 1, otWho: { 'สมชาย ทดสอบ': 'นี' } },
+      '2026-11-21|morning': { ot: [{ n: 2, h: 3 }] },
+      '2026-11-22|morning': { otWho: { 'สมชาย ทดสอบ': 'นี' } },
+    } };
+    const r = script({ data })({ op: 'hr', token: 'staff' });
+    expect(r.data.osExtra).toEqual({
+      '2026-11-20|evening': { got: 4, ot: [{ n: 3, h: 2 }, { n: 1, h: 1.5 }], otNote: 'บัตร 101-104' },
+      '2026-11-21|morning': { ot: [{ n: 2, h: 3 }] },
+    });
+  });
+
   it('คนแต่ละคนได้แค่ชื่อ ชื่อเล่น กลุ่ม วันหยุด และวันที่ย้ายกลุ่ม', () => {
     const r = script({ data: FULL })({ op: 'hr', token: 'staff' });
     expect(r.data.employees[0]).toEqual({ name: 'สมชาย ทดสอบ', nick: 'ชาย', group: 'A', dayOff: 0,

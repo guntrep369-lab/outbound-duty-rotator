@@ -748,16 +748,27 @@ function normOS(){
   });
   return moved;
 }
-/* OS เสริม: osExtra['วันที่|กะ'] = {req: ขอไว้กี่คน, got: มาจริงกี่คน} ไม่มีค่าไหนก็ไม่ใส่ key นั้น
+/* OS เสริม: osExtra['วันที่|กะ'] = {req: ขอไว้กี่คน, got: มาจริงกี่คน, ot?: [{n, h}] OT ของ OS เสริม (คน × ชม.),
+   otNote?, otBy/otAt, otWho?: {ชื่อ: คนกรอก} OT รายคนที่หัวหน้ากะนี้กรอกในสมุดกะ} ไม่เหลือค่าไหนก็ไม่ใส่ key นั้น
    s คือชุดข้อมูลที่จะอ่าน/เขียน — หน้าต่างวางแผนแก้ในชุดร่างก่อน กดบันทึกถึงจะใช้จริง */
 function oxK(d,sh){return d+'|'+sh;}
 function oxGet(d,sh,f,s){var e=(s||osExtra)[oxK(d,sh)];return e&&typeof e[f]==='number'?e[f]:null;}
 /* หัวหน้ากะกรอกมาจริงจากสมุดกะ — บอกในคำอธิบายช่องว่าใครกรอก เมื่อไหร่ */
 function oxBy(d,sh){var e=osExtra[oxK(d,sh)];return e&&typeof e.got==='number'&&(e.gotBy||e.gotAt)?' · กรอกในสมุดกะ'+(e.gotBy?' โดย '+esc(e.gotBy):'')+(e.gotAt?' '+stamp(e.gotAt):''):'';}
-function oxSet(d,sh,f,v,s){s=s||osExtra;var k=oxK(d,sh),e=s[k]||{};
+function oxSet(d,sh,f,v,s){s=s||osExtra;var k=oxK(d,sh),e=s[k]||{},old=typeof e[f]==='number'?e[f]:null;
   if(v===null)delete e[f];else e[f]=v;
-  if(f==='got'){delete e.gotBy;delete e.gotAt;}   // แก้มาจริงที่หน้านี้ — ชื่อคนกรอกจากสมุดกะไม่ใช่ของค่านี้แล้ว
-  if(e.req===undefined&&e.got===undefined)delete s[k];else s[k]=e;}
+  if(f==='got'&&old!==v){delete e.gotBy;delete e.gotAt;}   // แก้มาจริงที่หน้านี้ — ชื่อคนกรอกจากสมุดกะไม่ใช่ของค่านี้แล้ว
+  if(RC.oxEmpty(e))delete s[k];else s[k]=e;}
+/* OT รายคนที่หัวหน้ากะกรอกในสมุดกะ — กะไหน ใครกรอก (otWho) · แก้ที่หน้านี้: ว่าง = ไม่นับเป็นของกะไหน · มีค่า = คนแก้คือหน้านี้ */
+function oxOtWho(d,nm){for(var i=0;i<SH.IDS.length;i++){var e=osExtra[oxK(d,SH.IDS[i])];if(e&&e.otWho&&e.otWho[nm])return {shift:SH.IDS[i],by:e.otWho[nm]};}return null;}
+function oxOtEdited(d,nm,v){
+  SH.IDS.forEach(function(id){var k=oxK(d,id),e=osExtra[k];if(!e||!e.otWho||e.otWho[nm]===undefined)return;
+    if(v===null){delete e.otWho[nm];if(!Object.keys(e.otWho).length)delete e.otWho;if(RC.oxEmpty(e))delete osExtra[k];}
+    else e.otWho[nm]=(window.WmsSettings&&WmsSettings.me())||'หน้าตารางกะ';});
+}
+/* OT OS เสริมของกะ — คำอธิบายช่อง: กลุ่ม หมายเหตุ คนกรอก */
+function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
+  return oo.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
 var _osMigrated=useData(D);
 
 function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,savedAt:Date.now()};}
@@ -908,6 +919,7 @@ function cellNum(f,inp){
   inp.value=v===null?'':v;
   if((m[k]||null)===v)return;
   if(v===null)delete m[k];else m[k]=v;
+  if(f==='ot')oxOtEdited(_cDate,_cName,v);
   changed();
   // เมนูยังเปิดอยู่ — วาดตารางตอนปิด ถ้าวาดตอนนี้ ช่องที่กำลังจะคลิกต่อจะถูกแทนที่จนคลิกไม่ติด
   if(document.getElementById('cpop').style.display==='block')_cDirty=true;else renderSchedule();
@@ -931,6 +943,7 @@ function rename(from,to){
     });
   });
   if(kpiData[from]){kpiData[to]=kpiData[from];delete kpiData[from];}
+  Object.keys(osExtra).forEach(function(k){var w=osExtra[k]&&osExtra[k].otWho;if(w&&w[from]!==undefined){w[to]=w[from];delete w[from];}});
 }
 
 // ── Navigation ──
@@ -1076,7 +1089,8 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
       else if(eveL)cls='cL';
       else if(!isOS&&(isPro(d)||isXP(d)))cls='cP';
       else cls='cW';
-      var mk=(lt>0?' mLate':'')+(o>0?' mOT':''),tt=cellLabel(dv)+(lt>0?' · มาสาย '+lt+' นาที':'')+(o>0?' · OT '+o+' ชม.':'');
+      var ow=o>0?oxOtWho(d,p.name):null;
+      var mk=(lt>0?' mLate':'')+(o>0?' mOT':''),tt=cellLabel(dv)+(lt>0?' · มาสาย '+lt+' นาที':'')+(o>0?' · OT '+o+' ชม.'+(ow?' · กรอกในสมุดกะ ('+SH.name(shiftDefs,d,ow.shift)+') โดย '+ow.by:''):'');
       out+='<td class="'+cls+mk+' clickable'+wk+'" onclick="cellMenu(event,'+jsAttr(d)+','+jsAttr(p.name)+','+jsAttr(av)+')" title="'+esc(tt)+'">'+(lv?RP.LEAVE[dv].short:esc(dv))+'</td>';
     }
     return {h:out,off:offs.map(function(o){return o>=0?DOW[o]:'-';}).join('→')};
@@ -1145,16 +1159,19 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
   }
   // OS เสริม ไม่มีชื่อ — แถวขอไว้กี่คน กับแถวมาจริงกี่คน คลิกช่องใส่ตัวเลข
   // แถวมาทำงานนับจากมาจริงถ้าใส่แล้ว ไม่งั้นนับตามที่ขอ
-  var rq='',gt='';
+  var rq='',gt='',otr='',anyOt=false;
   for(var i=0;i<dates.length;i++){
-    var d=dates[i],q=oxGet(d,shift,'req'),g=oxGet(d,shift,'got'),wk=pd(d).getDay()===1?' wk-s':'';
+    var d=dates[i],q=oxGet(d,shift,'req'),g=oxGet(d,shift,'got'),wk=pd(d).getDay()===1?' wk-s':'',oo=RC.osOt(osExtra[oxK(d,shift)]);
     var dt=pd(d).getDate()+' '+MON[pd(d).getMonth()];
     cnt[i].osx=g!==null?g:(q||0);cnt[i].oxReq=g===null&&q!==null;
     rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'req\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' คน">'+(q===null?'·':q)+'</td>';
     gt+='<td class="'+(g===null?'ox-none':q!==null&&g<q?'ox-short':'ox-ok')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'got\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' · มาจริง '+(g===null?'ยังไม่ใส่':g)+oxBy(d,shift)+'">'+(g===null?'·':g)+'</td>';
+    if(oo.hours)anyOt=true;
+    otr+='<td class="'+(oo.hours?'ox-ot':'ox-none')+wk+'" title="'+esc(dt+' · '+(oo.hours?'OT OS เสริม '+oo.hours+' ชม. · '+oxOtTip(d,shift,oo):'ไม่มี OT OS เสริม')+' · กรอก / แก้ในสมุดกะ')+'">'+(oo.hours||'·')+'</td>';
   }
   h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์ · ตัวเลขนี้ HR ใช้เรียกคนเสริม">📣 ขอ OS เสริม (คน)<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
   h+='<tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
+  if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="4" class="sc0" title="หัวหน้ากะกรอกในสมุดกะ (แถบ ⏱ OT)">⏱ OT OS เสริม (ชม.)</td>'+otr+'</tr>';
   // คนที่มาทำงานต่อวัน (W กับ 10-19) — วันหยุดพิเศษทุกคนหยุดอยู่แล้วจึงไม่เตือน
   var mn=typeof minStaff[shift]==='number'?minStaff[shift]:null;
   h+='<tr class="cnt-row"><td colspan="4" class="sc0 ec" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">มาทำงาน (คน)'+

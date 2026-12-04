@@ -312,12 +312,33 @@ saves the time and who pressed it.
   someone enters it). Fixing leave or OS numbers later changes the summary too.
 - Stored as one record per shift in `shiftLog` (`done-<date>-<shift>`), so it travels with the shared
   sheet. Like the รับทราบ record it isn't an item, so it never shows in the lists.
-- **สรุปเดือน** has a table: date, shift, scheduled end, finish time, minutes over, people, orders,
-  pieces, orders per person, reason, who pressed. Orders come from the morning shift's number; orders
-  per person is that number over shift 2's people. Days nobody pressed show ไม่ได้กด. Above it: work
-  days, days finished late with the average minutes late, average finish time, and average orders per
-  person. **⬇️ Excel** downloads it; **📷 รูปส่ง LINE** copies a picture of it (or downloads it when the
+- **สรุปเดือน** has a table: date, shift, scheduled end, finish time, minutes over, people, OT hours,
+  orders, pieces, orders per person, reason, who pressed. Orders come from the morning shift's number;
+  orders per person is that number over shift 2's people. OT is shift 2's total (staff plus OS เสริม,
+  split in the tooltip). Days nobody pressed show ไม่ได้กด. Above it: work days, days finished late with
+  the average minutes late, average finish time, total OT, and average orders per person. **⬇️ Excel** downloads it; **📷 รูปส่ง LINE** copies a picture of it (or downloads it when the
   browser can't copy).
+
+**⏱ OT (who worked overtime, how many hours):** a bar in ต่องาน with one button per shift that has
+started today, showing the shift's total hours. Pressing one opens it:
+
+- Everyone working that shift today (staff and OS ประจำ, from the schedule) has an hours box (half
+  hours are fine). Type and press Enter; empty means no OT. **+ คนอื่น** adds someone who isn't on
+  this shift, such as a day-off person who came in or a morning person who stayed.
+- Hours go into the same `ot['date|name']` the schedule cell uses, so the OT mark, the ลา · ขาด · สาย ·
+  OT tab, the OT Rate KPI, and the HR page all pick them up. Who entered it is kept in
+  `osExtra['date|shift'].otWho`, and the schedule cell's tooltip says so. A person's OT on a day counts
+  for one shift: their own shift by group, unless a leader entered it under another shift (the latest
+  one wins). Changing the hours on the schedule page keeps the shift and records the editor; clearing
+  them removes it.
+- OS เสริม have no names, so their OT is entered as groups, people × hours (**+ อีกกลุ่ม** for a
+  second group), plus a short note (nickname or agency card number) for checking the agency bill.
+  Stored as `osExtra['date|shift'].ot = [{n, h}]`, `otNote`, `otBy`, `otAt`.
+- **◀ เมื่อวาน** switches to yesterday's shifts, for hours confirmed the next day.
+- The schedule and HR pages get a purple **⏱ OT OS เสริม (ชม.)** row under มาจริง, shown only when
+  some day in view has OS OT; the HR page's OS เสริม tab gets an OT row per shift. The HR page needs
+  the updated `roster-api.gs` deployed to see OS OT (it sends `ot` and `otNote`, never who entered it);
+  everything else works without a script change.
 
 **The ค้างอยู่ list:**
 

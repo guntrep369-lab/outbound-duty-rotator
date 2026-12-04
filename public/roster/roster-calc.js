@@ -84,22 +84,83 @@
    * คืน null ถ้าวันนั้นไม่อยู่ในคาบไหน · extraReq = OS เสริมนับจากที่ขอ เพราะยังไม่มีใครกรอกมาจริง
    */
   function headcount(data, d, shift) {
-    var sp = sorted(data.periods), p = null;
-    for (var i = 0; i < sp.length; i++) if (sp[i].start <= d && d <= perEnd(sp[i], sp)) p = sp[i];
-    if (!p) return null;
-    var endS = perEnd(p, sp), def = G.WmsShifts.at(data.shiftDefs, p.start), g = groupOf(p, shift);
-    var n = function (list, isOS) {
-      return (list || []).filter(function (x) { var c = cell(data, x, d, shift, endS, def, g, isOS); return !c.out && c.work; }).length;
-    };
-    var staff = n(data.employees, false), os = n(data.outsource, true);
+    var ppl = shiftPeople(data, d, shift);
+    if (!ppl) return null;
+    var staff = ppl.filter(function (x) { return x.work && !x.os; }).length, os = ppl.filter(function (x) { return x.work && x.os; }).length;
     var e = (data.osExtra || {})[d + '|' + shift] || {}, got = typeof e.got === 'number' ? e.got : null, req = typeof e.req === 'number' ? e.req : null;
     var extra = got !== null ? got : req || 0;
     return { staff: staff, os: os, extra: extra, extraReq: got === null && req !== null, total: staff + os + extra };
+  }
+
+  /** คาบที่มีวัน d — {p, endS, def} หรือ null */
+  function perAt(data, d) {
+    var sp = sorted(data.periods), p = null;
+    for (var i = 0; i < sp.length; i++) if (sp[i].start <= d && d <= perEnd(sp[i], sp)) p = sp[i];
+    return p ? { p: p, endS: perEnd(p, sp), def: G.WmsShifts.at(data.shiftDefs, p.start) } : null;
+  }
+  /**
+   * คนของกะ shift วัน d (คนที่อยู่กลุ่มของกะนั้นวันนั้น) — [{name, nick, os, work}] พนักงานก่อน แล้ว OS ประจำ
+   * work = ช่องเป็นวันทำงาน (ไม่หยุด ไม่ลา ไม่ขาด) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
+   */
+  function shiftPeople(data, d, shift) {
+    var pa = perAt(data, d);
+    if (!pa) return null;
+    var g = groupOf(pa.p, shift), out = [];
+    [[data.employees, false], [data.outsource, true]].forEach(function (L) {
+      (L[0] || []).forEach(function (x) {
+        if (!x || typeof x.name !== 'string') return;
+        var c = cell(data, x, d, shift, pa.endS, pa.def, g, L[1]);
+        if (!c.out) out.push({ name: x.name, nick: x.nick || '', os: L[1], work: c.work });
+      });
+    });
+    return out;
+  }
+
+  function r2(v) { return Math.round(v * 100) / 100; }
+  /**
+   * OT ของ OS เสริม — osExtra['วัน|กะ'].ot = [{n: กี่คน, h: กี่ชั่วโมง}] (OS เสริมไม่มีชื่อ จึงเก็บเป็นกลุ่ม)
+   * คืน {groups, people, hours} เฉพาะกลุ่มที่ตัวเลขถูก
+   */
+  function osOt(entry) {
+    var gs = (entry && Array.isArray(entry.ot) ? entry.ot : []).filter(function (x) {
+      return x && typeof x.n === 'number' && typeof x.h === 'number' && x.n > 0 && x.h > 0;
+    });
+    return { groups: gs, people: gs.reduce(function (a, x) { return a + x.n; }, 0), hours: r2(gs.reduce(function (a, x) { return a + x.n * x.h; }, 0)) };
+  }
+  /**
+   * OT ของกะ shift วัน d — พนักงาน / OS ประจำรายคน (ot['วัน|ชื่อ'] ชั่วโมง) กับ OS เสริม (osExtra)
+   * คนเป็นของกะตามกลุ่มวันนั้น เว้นแต่หัวหน้ากะไหนกรอกให้ในสมุดกะ (osExtra['วัน|กะ'].otWho[ชื่อ] = คนกรอก)
+   * เช่นคนกะเช้าอยู่ต่อช่วงกะบ่าย หัวหน้ากะบ่ายกรอก — นับเป็น OT ของกะบ่าย
+   * คืน {people:[{name, nick, os, h, by}], staffH, os:{groups, people, hours}, total, note, by, at}
+   */
+  function otOf(data, d, shift) {
+    var X = data.osExtra || {}, ids = G.WmsShifts.IDS, e = X[d + '|' + shift] || {}, pa = perAt(data, d), out = [];
+    var who = function (id) { var w = (X[d + '|' + id] || {}).otWho; return w && typeof w === 'object' ? w : {}; };
+    [[data.employees, false], [data.outsource, true]].forEach(function (L) {
+      (L[0] || []).forEach(function (x) {
+        if (!x || typeof x.name !== 'string') return;
+        var h = Number((data.ot || {})[d + '|' + x.name]) || 0;
+        if (h <= 0) return;
+        var mine = who(shift)[x.name], other = ids.some(function (id) { return id !== shift && who(id)[x.name]; });
+        var own = mine || (!other && pa && shiftOf(pa.p, G.RosterPeople.at(x, d).group) === shift);
+        if (own) out.push({ name: x.name, nick: x.nick || '', os: L[1], h: h, by: typeof mine === 'string' ? mine : '' });
+      });
+    });
+    var staffH = r2(out.reduce(function (a, x) { return a + x.h; }, 0)), os = osOt(e);
+    return { people: out, staffH: staffH, os: os, total: r2(staffH + os.hours),
+      note: typeof e.otNote === 'string' ? e.otNote : '', by: e.otBy || '', at: e.otAt || 0 };
+  }
+  /** ช่อง osExtra ที่ไม่เหลืออะไร — ลบ key ทิ้งได้ (ขอ / มาจริง / OT OS เสริม / หมายเหตุ / คนกรอก OT) */
+  function oxEmpty(e) {
+    if (!e || typeof e !== 'object') return true;
+    var w = e.otWho && typeof e.otWho === 'object' ? Object.keys(e.otWho).length : 0;
+    return e.req === undefined && e.got === undefined && !(Array.isArray(e.ot) && e.ot.length) && !e.otNote && !w;
   }
 
   G.RosterCalc = {
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
+    perAt: perAt, shiftPeople: shiftPeople, osOt: osOt, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

@@ -148,6 +148,8 @@ function shiftDefs_(defs) {
  * ตารางกะสำหรับ HR — คัดในสคริปต์ก่อนส่ง รหัส HR จึงไม่เคยได้ KPI สมุดกะ หรือจำนวนคนขั้นต่ำ
  * คนแต่ละคนส่งแค่ชื่อ ชื่อเล่น กลุ่ม วันหยุด และวันที่ย้ายกลุ่ม · วันลา/สาย/OT ส่งเฉพาะของคนที่ยังอยู่ในรายชื่อ
  * แผน OS เสริม (ขอกี่คน / มาจริงกี่คน ต่อวันต่อกะ) ส่งไปด้วย — HR ใช้ตัวเลขที่ขอไปเรียกคนเสริมเข้ามา
+ * กับ OT ของ OS เสริม (กลุ่มคน × ชั่วโมง และหมายเหตุ) ที่หัวหน้ากะกรอกในสมุดกะ — HR ใช้เช็คบิลเอเจนซี่
+ * ชื่อคนกรอกในสมุดกะ (gotBy / otBy / otWho) ไม่ส่ง
  */
 var HR_PERSON = ['name', 'nick', 'group', 'dayOff', 'shift'];
 
@@ -211,7 +213,12 @@ function osExtra_(map) {
     var e = map[k] || {}, x = {};
     if (typeof e.req === 'number') x.req = e.req;
     if (typeof e.got === 'number') x.got = e.got;
-    if (x.req !== undefined || x.got !== undefined) o[k] = x;
+    var ot = (Array.isArray(e.ot) ? e.ot : []).filter(function (g) {
+      return g && typeof g.n === 'number' && typeof g.h === 'number' && g.n > 0 && g.h > 0;
+    }).map(function (g) { return { n: g.n, h: g.h }; });
+    if (ot.length) x.ot = ot;
+    if (typeof e.otNote === 'string' && e.otNote) x.otNote = e.otNote.slice(0, 120);
+    if (x.req !== undefined || x.got !== undefined || x.ot || x.otNote) o[k] = x;
   }
   return o;
 }

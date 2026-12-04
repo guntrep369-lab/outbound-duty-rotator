@@ -76,6 +76,9 @@ body{background:var(--wms-bg)}
 .ox-tbl tr.ox-req-row td.ox-none{background:#fffbeb;color:var(--txt3)}
 .ox-tbl tr.ox-got td{font-size:13px;color:var(--txt2)}
 .ox-tbl tr.ox-got td.ox-short{background:#fecaca;color:#991b1b}
+.ox-tbl tr.ox-ot-row th{color:#6b21a8}
+.ox-tbl tr.ox-ot-row td{font-size:13px;color:#6b21a8;background:#faf5ff}
+.ox-tbl tr.ox-ot-row td.ox-none{background:#fff;color:var(--txt3)}
 .ox-tbl tr.ox-sum th,.ox-tbl tr.ox-sum td{background:#f8fafc;border-top:2px solid var(--wms-border2);color:var(--wms-text)}
 .ox-tbl .ox-past{opacity:.5}
 /* ชื่อแถวตรึงไว้ซ้าย มือถือเลื่อนดูวันแล้วยังรู้ว่าเป็นกะไหน */
@@ -294,6 +297,9 @@ function showTab(t){
 function render(){if(!D)return;if(TAB==='lv')renderLeave();else if(TAB==='ox')renderOx();else renderSchedule();}
 /* แผน OS เสริม ของวัน d กะ sh — f = 'req' ขอกี่คน / 'got' มาจริงกี่คน · null = ไม่ได้ใส่ */
 function oxVal(d,sh,f){var e=D.osExtra[d+'|'+sh];return e&&typeof e[f]==='number'?e[f]:null;}
+/* OT OS เสริมของกะ (คน × ชม.) — ทีม Outbound กรอกในสมุดกะ · ต้องใช้ roster-api.gs ที่ส่ง ot มาด้วย */
+function oxOt(d,sh){var e=D.osExtra[d+'|'+sh]||{},o=RC.osOt(e);
+  o.tip=o.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'');return o;}
 /* ค้นหาชื่อ / ชื่อเล่น — ว่าง = ทุกคน */
 function match(p){var q=el('q').value.trim().toLowerCase();return !q||(p.name+' '+(p.nick||'')).toLowerCase().indexOf(q)>=0;}
 
@@ -361,13 +367,16 @@ function section(def,shift,g,dates,endS){
     oss.forEach(function(p){h+=row(p,true);});
   }
   // OS เสริม — แถวขอกับแถวมาจริงแบบเดียวกับหน้าตารางกะ (ดูอย่างเดียว)
-  var rq='',gt='';
+  var rq='',gt='',otr='',anyOt=false;
   dates.forEach(function(d){
-    var q=oxVal(d,shift,'req'),got=oxVal(d,shift,'got'),wk=RC.pd(d).getDay()===1?' wk-s':'';
+    var q=oxVal(d,shift,'req'),got=oxVal(d,shift,'got'),wk=RC.pd(d).getDay()===1?' wk-s':'',oo=oxOt(d,shift);
     rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'">'+(q===null?'·':q)+'</td>';
     gt+='<td class="'+(got===null?'ox-none':q!==null&&got<q?'ox-short':'')+wk+'">'+(got===null?'·':got)+'</td>';
+    if(oo.hours)anyOt=true;
+    otr+='<td class="'+(oo.hours?'ox-ot':'ox-none')+wk+'"'+(oo.hours?' title="'+esc(oo.tip)+'"':'')+'>'+(oo.hours||'·')+'</td>';
   });
   h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0">📣 ขอ OS เสริม (คน)</td>'+rq+'</tr><tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
+  if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="4" class="sc0">⏱ OT OS เสริม (ชม.)</td>'+otr+'</tr>';
   if(!emps.length&&!oss.length)h+='<tr><td colspan="4" class="sc0">'+(el('q').value.trim()?'ไม่เจอชื่อนี้ในกะนี้':'ไม่มีคน')+'</td><td colspan="'+dates.length+'"></td></tr>';
   return h+'</tbody>';
 }
@@ -394,14 +403,17 @@ function oxWeek(days){
     return '<th class="'+cls(d,(d===t?'ox-today':'')+(hol?' ox-hol':''))+'"'+(hol?' title="'+esc(RC.holName(D.holidays,d))+'"':'')+'>'+DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]+'</th>';}).join('')+'</tr></thead><tbody>';
   SH.IDS.forEach(function(id){
     var x=a.shifts[id],y=b.shifts[id],nm=x.name===y.name&&SH.timeText(x)===SH.timeText(y)?x.name+' '+SH.timeShort(x):x.name+' / '+y.name;
-    var rq='',gt='';
+    var rq='',gt='',otr='',anyOt=false;
     days.forEach(function(d,i){
-      var q=oxVal(d,id,'req'),got=oxVal(d,id,'got');
+      var q=oxVal(d,id,'req'),got=oxVal(d,id,'got'),oo=oxOt(d,id);
+      if(oo.hours)anyOt=true;
+      otr+='<td class="'+cls(d,oo.hours?'':'ox-none')+'"'+(oo.hours?' title="'+esc(oo.tip)+'"':'')+'>'+(oo.hours||'·')+'</td>';
       if(q!==null){any=true;sum[i]=(sum[i]||0)+q;}
       rq+='<td class="'+cls(d,q?'ox-req':'ox-none')+'">'+(q===null?'·':q)+'</td>';
       gt+='<td class="'+cls(d,got===null?'ox-none':q!==null&&got<q?'ox-short':'')+'">'+(got===null?'·':got)+'</td>';
     });
-    h+='<tr class="ox-req-row"><th><span class="ox-nm">'+esc(nm)+'</span> · 📣 ขอ</th>'+rq+'</tr><tr class="ox-got"><th>มาจริง</th>'+gt+'</tr>';
+    h+='<tr class="ox-req-row"><th><span class="ox-nm">'+esc(nm)+'</span> · 📣 ขอ</th>'+rq+'</tr><tr class="ox-got"><th>มาจริง</th>'+gt+'</tr>'+
+      (anyOt?'<tr class="ox-ot-row"><th>⏱ OT (ชม.)</th>'+otr+'</tr>':'');
   });
   h+='<tr class="ox-sum"><th>รวมขอทั้งวัน</th>'+sum.map(function(v,i){return '<td class="'+cls(days[i],v===null?'ox-none':'')+'">'+(v===null?'·':v)+'</td>';}).join('')+'</tr>';
   return {h:h+'</tbody></table></div>',any:any};
