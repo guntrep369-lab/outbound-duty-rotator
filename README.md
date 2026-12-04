@@ -323,6 +323,10 @@ a leader who finished earlier but forgot to press.
   per shift (pressed, days finished late with the average minutes late, average finish time, OT).
   **⬇️ Excel** downloads it (day numbers on the first row of each day only, plus a per-shift summary);
   **📷 รูปส่ง LINE** copies a picture of it (or downloads it when the browser can't copy).
+- Chips above the table (**ทุกกะ** · one per shift, shown when the month has two or more shifts) pick
+  a shift. The table, the summary, the Excel file and the LINE picture then show only that shift, one
+  row per day, and the title and file names carry the shift's name (`เวลาเลิกงาน-2026-12-กะบ่าย.png`).
+  Orders per person stays the day's orders over the people of every shift.
 
 **⏱ OT (who worked overtime, how many hours):** a bar in ต่องาน with one button per shift that has
 started today, showing the shift's total hours. Pressing one opens it:

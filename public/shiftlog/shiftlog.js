@@ -344,6 +344,28 @@
     } };
   }
 
+  /**
+   * ตารางเลิกงานเฉพาะกะ id (ปุ่มเลือกกะ — ทำรูป / Excel แยกกะ) · id ว่าง = ทุกกะ คืนตัวเดิม
+   * แถวละวัน (first, span คิดใหม่) · ออเดอร์ต่อคนยังเป็นของทั้งวัน (ออเดอร์ ÷ คนทุกกะ) · สรุปเหลือกะนั้นกะเดียว
+   */
+  function doneFilter(dm, id) {
+    if (!id) return dm;
+    var rows = dm.rows.filter(function (r) { return r.shift === id; }).map(function (r) {
+      var o = {};
+      for (var k in r) o[k] = r[k];
+      o.first = true; o.span = 1;
+      return o;
+    });
+    var done = rows.filter(function (r) { return r.rec; }).length;
+    var ph = rows.filter(function (r) { return r.perHead !== null; }).map(function (r) { return r.perHead; });
+    return { rows: rows, sum: {
+      days: rows.length, done: done, missing: rows.length - done,
+      perHeadAvg: ph.length ? Math.round(ph.reduce(function (a, v) { return a + v; }, 0) / ph.length * 10) / 10 : null,
+      otHours: Math.round(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0) * 100) / 100,
+      shifts: dm.sum.shifts.filter(function (x) { return x.id === id; }),
+    } };
+  }
+
   var ITEM_FIELDS = ['product', 'size', 'qty', 'sku'];
   function hasItem(i) { return !!i && ITEM_FIELDS.some(function (k) { return i[k] != null && i[k] !== ''; }); }
   /** สินค้าที่ติดของรายการนี้ — รายการรุ่นแรกที่มีสินค้าตัวเดียวก็ได้เป็นรายการเดียว */
@@ -446,7 +468,7 @@
     openItems: openItems, day: day, month: month, orderLines: orderLines,
     ackId: ackId, ackOf: ackOf, handover: handover, oxSlots: oxSlots,
     DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
-    finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth,
+    finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth, doneFilter: doneFilter,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };
 })();

@@ -429,6 +429,24 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
     expect(L.clock(dm.sum.shifts[1].finishAvg)).toBe('00:05 (+1)');
   });
 
+  it('เลือกกะเดียว (รูป / Excel แยกกะ) — วันละแถว สรุปเหลือกะนั้น ออเดอร์ต่อคนยังเป็นของทั้งวัน', () => {
+    const log = {
+      'done-2026-12-01-morning': { kind: 'done', date: '2026-12-01', shift: 'morning', time: '16:30', by: 'แดง', at: 1 },
+      'done-2026-12-01-evening': { kind: 'done', date: '2026-12-01', shift: 'evening', time: '23:30', by: 'นี', at: 1 },
+      'orders-2026-12-01': { kind: 'orders', date: '2026-12-01', shift: 'morning', orders: 200, by: 'มด', at: 1 },
+    };
+    const head = (d, sh) => ({ total: sh === 'morning' ? 10 : 10 });
+    const ots = { '2026-12-01|evening': { total: 3, staffH: 3, os: { hours: 0 } }, '2026-12-02|evening': { total: 1, staffH: 1, os: { hours: 0 } } };
+    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-02', head, ot: (d, sh) => ots[d + '|' + sh] || { total: 0, staffH: 0, os: { hours: 0 } } });
+    expect(L.doneFilter(dm, '')).toBe(dm);
+    const eve = L.doneFilter(dm, 'evening');
+    expect(eve.rows.map((r) => [r.date, r.shift, r.time, r.perHead, r.first, r.span])).toEqual([
+      ['2026-12-01', 'evening', '23:30', 10, true, 1], ['2026-12-02', 'evening', '', null, true, 1]]);
+    expect(eve.sum).toMatchObject({ days: 2, done: 1, missing: 1, perHeadAvg: 10, otHours: 4 });
+    expect(eve.sum.shifts.map((x) => x.id)).toEqual(['evening']);
+    expect(dm.rows[1].first).toBe(false);   // ตัวเดิมไม่ถูกแก้
+  });
+
   it('ชื่อกะกับเวลาเลิกตามค่าตั้งกะของวันนั้น — หลังเปลี่ยนเป็นกะสายเทียบกับ 19:00', () => {
     const log = { 'done-2026-12-14-evening': { kind: 'done', date: '2026-12-14', shift: 'evening', time: '19:20', by: 'x', at: 1 } };
     const r = L.doneMonth(log, '2026-12', LATE, { today: '2026-12-14' }).rows;
@@ -444,6 +462,10 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
     expect(html).toContain('หรือเสร็จตอน <input type="time" data-f="time"');
     expect(html).toContain("return q?q.value.trim():'';");   // แถวที่ไม่มีช่องเพราะก็บันทึกได้
     expect(html).toContain("sp=r.span>1?' rowspan=\"'+r.span+'\"':''");
+    // ปุ่มเลือกกะ — ตาราง Excel รูป ใช้ตัวที่กรองแล้วชุดเดียวกัน
+    expect(html).toContain('<div class="dn-chips no-print" id="dn-chips"');
+    expect(html).toContain("var v=L.doneFilter(dm,_dnShift);");
+    expect(html.match(/doneView\(ym\)/g).length).toBe(3);   // ตัวฟังก์ชัน + renderDoneMonth + doneTable (Excel / รูป)
   });
 });
 

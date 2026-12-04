@@ -102,6 +102,10 @@
 .mtbl td.dn-over{background:#fef2f2;color:#991b1b}
 .mtbl td.dn-miss{color:var(--txt3);font-weight:400}
 .mtbl tr.dn-day td{border-top:2px solid var(--border)}
+.dn-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.dn-chips:empty{display:none}
+.dn-chip{border:1px solid var(--wms-border2);background:#fff;color:var(--txt2);border-radius:20px;padding:4px 12px;font-size:13px;font-family:inherit;cursor:pointer;min-height:30px}
+.dn-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
 .dn-sh{display:block}
 .mtbl tr.dn-foot td{background:#f8fafc;font-weight:700;border-top:2px solid var(--border)}
 @media(max-width:560px){.btn-ack{width:100%}}
@@ -388,6 +392,7 @@ body.sheet-open{overflow:hidden}
       <button type="button" class="btn-s no-print" onclick="doneXlsx()">⬇️ Excel</button>
       <button type="button" class="btn-s no-print" onclick="doneImage()">📷 รูปส่ง LINE</button>
     </div>
+    <div class="dn-chips no-print" id="dn-chips" role="group" aria-label="เลือกกะ"></div>
     <div class="dn-sum" id="dn-sum"></div>
     <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>OT (ชม.)</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
   </div>
@@ -926,6 +931,15 @@ function renderDoneNow(){document.activeElement&&document.activeElement.blur&&do
 function otOfDay(d,sh){return window.RosterCalc&&Array.isArray(data.employees)?RosterCalc.otOf(data,d,sh):null;}
 function otCellTip(r){return r.ot?'พนักงาน / OS ประจำ '+r.otStaff+' ชม.'+(r.otOs?' · OS เสริม '+r.otOs+' ชม.':''):'';}
 function doneData(ym){return L.doneMonth(log(),ym,defs(),{head:headOf,ot:otOfDay,today:nowShift().date});}
+/* ปุ่มเลือกกะ — ตาราง Excel และรูปส่ง LINE ออกตามกะที่เลือก ('' = ทุกกะ) */
+var _dnShift='';
+function dnShiftName(dm){var x=dm.sum.shifts.find(function(v){return v.id===_dnShift;});return x?x.names.join(' / '):'';}
+function doneView(ym){
+  var dm=doneData(ym);
+  if(_dnShift&&!dm.sum.shifts.some(function(x){return x.id===_dnShift;}))_dnShift='';   // เดือนนี้ไม่มีกะนั้น
+  var v=L.doneFilter(dm,_dnShift);v.all=dm;v.shiftName=dnShiftName(dm);return v;
+}
+function dnPick(id){_dnShift=id;renderDoneMonth(el('m-month').value);}
 function overText(r){return r.over===null?'':r.over>0?'+'+r.over:String(r.over);}
 /* สรุปของกะหนึ่ง — ข้อความเดียวกันทั้งบนหน้า กับในรูป */
 function shSumText(x){
@@ -933,7 +947,10 @@ function shSumText(x){
     (x.finishAvg!==null?' · เสร็จเฉลี่ย '+L.clock(x.finishAvg):'')+(x.otHours?' · OT '+x.otHours+' ชม. ('+x.otDays+' วัน)':'');
 }
 function renderDoneMonth(ym){
-  var dm=doneData(ym),s=dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7);
+  var dm=doneView(ym),s=dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7),sh=dm.all.sum.shifts;
+  el('dn-title').textContent='งานเสร็จกี่โมง · '+(dm.shiftName||'ทุกกะ');
+  el('dn-chips').innerHTML=sh.length<2?'':[{id:'',t:'ทุกกะ'}].concat(sh.map(function(x){return {id:x.id,t:x.names.join(' / ')};})).map(function(c){
+    return '<button type="button" class="dn-chip'+(c.id===_dnShift?' on':'')+'" aria-pressed="'+(c.id===_dnShift)+'" onclick="dnPick('+jsAttr(c.id)+')">'+esc(c.t)+'</button>';}).join('');
   el('dn-sum').innerHTML=!dm.rows.length?'':
     MON_F[m-1]+' '+(y+543)+' · วันทำงาน <b>'+s.days+'</b> วัน'+(s.missing?' · ไม่ได้กด <b>'+s.missing+'</b> กะ':'')+
     (s.otHours?' · OT รวม <b>'+s.otHours+'</b> ชม.':'')+(s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย <b>'+s.perHeadAvg+'</b> (คนทุกกะ)':'')+
@@ -954,7 +971,7 @@ function renderDoneMonth(ym){
 }
 /* ตารางเดียวกันเป็นแถว ๆ ไว้ทำ Excel กับรูป — ออเดอร์ / ชิ้น / ออเดอร์ต่อคนอยู่แถวแรกของวัน ไม่ซ้ำ จะได้รวมใน Excel ไม่เบิ้ล */
 function doneTable(ym){
-  var dm=doneData(ym),v=function(r,x){return r.first&&x!==null?x:'';};
+  var dm=doneView(ym),v=function(r,x){return r.first&&x!==null?x:'';};
   return {dm:dm,head:['วันที่','กะ','เลิกตามกะ','เสร็จจริง','เกิน (นาที)','คนทำงาน','OT (ชม.)','ออเดอร์','ชิ้น','ออเดอร์/คน','เพราะ','คนกด'],
     rows:dm.rows.map(function(r){return [L.dayText(r.date),r.name,r.end,r.rec?r.time:'ไม่ได้กด',r.over===null?'':r.over,r.people===null?'':r.people,r.ot?r.ot:'',
       v(r,r.orders),v(r,r.pieces),v(r,r.perHead),r.reason,r.by];})};
@@ -977,8 +994,8 @@ function doneXlsx(){
       [[],['วันทำงาน',s.days],['OT รวม (ชม.)',s.otHours],['ออเดอร์ต่อคนเฉลี่ย (คนทุกกะ)',s.perHeadAvg===null?'':s.perHeadAvg]]);
     var ws=X.utils.aoa_to_sheet(aoa);
     ws['!cols']=[18,10,10,10,10,10,9,9,9,11,16,14].map(function(w){return {wch:w};});
-    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'เลิกงาน '+ym);
-    X.writeFile(wb,'เวลาเลิกงาน-'+ym+'.xlsx');dnMsg('✓ โหลด Excel แล้ว');
+    var wb=X.utils.book_new(),nm=t.dm.shiftName;X.utils.book_append_sheet(wb,ws,('เลิกงาน '+ym+(nm?' '+nm:'')).replace(/[\/?*\[\]:]/g,'-').slice(0,31));
+    X.writeFile(wb,'เวลาเลิกงาน-'+ym+(nm?'-'+nm.replace(/[\/:*?"<>| ]+/g,''):'')+'.xlsx');dnMsg('✓ โหลด Excel แล้ว');
   }).catch(function(e){dnMsg('⚠ '+e.message);});
 }
 /* รูปตารางส่ง LINE — พื้นขาวเสมอ คัดลอกได้กดวางในแชทเลย ไม่ได้ก็โหลดเป็นไฟล์ */
@@ -1021,7 +1038,7 @@ async function doneImage(){
   cv.toBlob(async function(b){
     if(!b){dnMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง');return;}
     try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);dnMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย');}
-    catch(e){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download='เวลาเลิกงาน-'+ym+'.png';document.body.appendChild(a);a.click();a.remove();
+    catch(e){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download='เวลาเลิกงาน-'+ym+(t.dm.shiftName?'-'+t.dm.shiftName.replace(/[\/:*?"<>| ]+/g,''):'')+'.png';document.body.appendChild(a);a.click();a.remove();
       setTimeout(function(){URL.revokeObjectURL(u);},5000);dnMsg('✓ โหลดรูปแล้ว (เครื่องนี้คัดลอกรูปไม่ได้)');}
   },'image/png');
 }
