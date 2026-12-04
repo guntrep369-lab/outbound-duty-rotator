@@ -420,6 +420,76 @@
   }
 
   /**
+   * ตัวเลขของเดือนไว้เทียบเดือนก่อน — ใช้ได้ทั้งตัวเต็มและตัวที่กรองกะ (doneFilter)
+   * ต่อวัน = หารด้วยวันที่มีในตาราง เดือนที่ยังไม่จบก็เทียบได้
+   * peopleDay = คนในแถวที่เห็น ÷ วัน (กรองกะ = คนของกะนั้น) · ออเดอร์ / ออเดอร์ต่อคน / ต่อคนต่อชม. เป็นของทั้งวัน
+   * shifts[].overPct = กะที่เลิกเกินเวลา % ของกะที่กด · overMean = เลิกเทียบเวลากะเฉลี่ย (นาที ติดลบ = ก่อนเวลา)
+   *   เทียบเป็นนาทีจากเวลาเลิกของกะ ไม่ใช่นาฬิกา — เปลี่ยนเวลากะ (กะบ่าย → กะสาย) ก็ยังเทียบกันได้
+   * ไม่มีแถว → null
+   */
+  function doneStats(dm) {
+    if (!dm || !dm.rows.length) return null;
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var byDate = {};
+    dm.rows.forEach(function (r) { if (!byDate[r.date]) byDate[r.date] = r; });
+    var dates = Object.keys(byDate), days = dates.length;
+    var ord = dates.map(function (d) { return byDate[d].orders; }).filter(function (v) { return v !== null; });
+    var ppl = dm.rows.reduce(function (a, r) { return a + (r.people || 0); }, 0);
+    var ot = dm.rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0);
+    return {
+      days: days,
+      ordersDay: ord.length ? r1(ord.reduce(function (a, v) { return a + v; }, 0) / ord.length) : null,
+      peopleDay: ppl ? r1(ppl / days) : null,
+      perHead: dm.sum.perHeadAvg, perHour: dm.sum.perHourAvg === undefined ? null : dm.sum.perHourAvg,
+      otDay: r1(ot / days),
+      shifts: dm.sum.shifts.map(function (x) {
+        var dn = dm.rows.filter(function (r) { return r.shift === x.id && r.rec; });
+        var ov = dn.filter(function (r) { return r.over > 0; }).length;
+        return { id: x.id, names: x.names, done: dn.length, over: ov,
+          overPct: dn.length ? Math.round(ov / dn.length * 100) : null,
+          overMean: dn.length ? Math.round(dn.reduce(function (a, r) { return a + r.over; }, 0) / dn.length) : null };
+      }),
+    };
+  }
+  /**
+   * เดือนนี้เทียบเดือนก่อน — แถวละตัวเลข {key, label, unit, prev, cur, diff, pct, tone}
+   * diff = เดือนนี้ − เดือนก่อน · pct = เปลี่ยนกี่ % (ตัวเลขที่ไม่มีหน่วย) · ฝั่งไหนไม่มีค่า diff = null
+   * tone: 'bad' / 'good' เฉพาะตัวที่มากขึ้นแปลว่าแย่ (OT ต่อวัน, เลิกเกินเวลา, เลิกช้ากว่าเวลากะ) · ตัวอื่นไม่ตัดสิน ''
+   * กะเรียงตามเดือนนี้ แล้วต่อด้วยกะที่มีแค่เดือนก่อน
+   */
+  function doneCompare(cur, prev) {
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var c = cur || { shifts: [] }, p = prev || { shifts: [] }, out = [];
+    var row = function (key, label, unit, a, b, worseUp) {
+      a = a === undefined ? null : a; b = b === undefined ? null : b;
+      var d = a !== null && b !== null ? r1(b - a) : null;
+      out.push({ key: key, label: label, unit: unit, prev: a, cur: b, diff: d,
+        pct: d !== null && !unit && a ? Math.round(d / a * 100) : null,
+        tone: worseUp && d ? (d > 0 ? 'bad' : 'good') : '' });
+    };
+    row('ordersDay', 'ออเดอร์ต่อวัน', '', p.ordersDay, c.ordersDay);
+    row('peopleDay', 'คนทำงานต่อวัน', '', p.peopleDay, c.peopleDay);
+    row('perHead', 'ออเดอร์ต่อคน', '', p.perHead, c.perHead);
+    row('perHour', 'ออเดอร์/คน/ชม.', '', p.perHour, c.perHour);
+    row('otDay', 'OT ชม. ต่อวัน', 'ชม.', p.otDay, c.otDay, true);
+    var ids = c.shifts.map(function (x) { return x.id; });
+    p.shifts.forEach(function (x) { if (ids.indexOf(x.id) < 0) ids.push(x.id); });
+    ids.forEach(function (id) {
+      var a = p.shifts.filter(function (x) { return x.id === id; })[0] || {}, b = c.shifts.filter(function (x) { return x.id === id; })[0] || {};
+      var nm = (b.names || []).concat(a.names || []).filter(function (n, i, l) { return l.indexOf(n) === i; }).join(' / ');
+      row('overPct:' + id, nm + ' เลิกเกินเวลา', '%', a.overPct, b.overPct, true);
+      row('overMean:' + id, nm + ' เลิกเทียบเวลากะ', 'นาที', a.overMean, b.overMean, true);
+    });
+    return out;
+  }
+  /** เดือนก่อนของ 'YYYY-MM' */
+  function prevMonth(ym) {
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
+    if (!m) { y--; m = 12; }
+    return y + '-' + pad(m);
+  }
+
+  /**
    * ตารางเลิกงานเฉพาะกะ id (ปุ่มเลือกกะ — ทำรูป / Excel แยกกะ) · id ว่าง = ทุกกะ คืนตัวเดิม
    * แถวละวัน (first, span คิดใหม่) · ออเดอร์ต่อคนยังเป็นของทั้งวัน (ออเดอร์ ÷ คนทุกกะ) · สรุปเหลือกะนั้นกะเดียว
    */
@@ -547,6 +617,7 @@
     DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
     finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth, doneFilter: doneFilter,
     PLAN_MIN: PLAN_MIN, donePlan: donePlan, planNeed: planNeed, planLevels: planLevels,
+    doneStats: doneStats, doneCompare: doneCompare, prevMonth: prevMonth,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };
 })();

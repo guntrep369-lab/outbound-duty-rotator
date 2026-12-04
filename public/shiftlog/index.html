@@ -107,7 +107,12 @@
 .dn-chip{border:1px solid var(--wms-border2);background:#fff;color:var(--txt2);border-radius:20px;padding:4px 12px;font-size:13px;font-family:inherit;cursor:pointer;min-height:30px}
 .dn-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
 .dn-sh{display:block}
-.dn-plan{margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)}
+.dn-two{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)}
+.dn-cmp,.dn-plan{flex:1 1 360px;min-width:0}
+.dn-two[hidden],.dn-plan-ask[hidden]{display:none}
+.mtbl td.dn-bad{color:#b91c1c}
+.mtbl td.dn-good{color:#15803d}
+.mtbl td.dn-l{text-align:left;font-weight:400;white-space:nowrap}
 .dn-plan-h{font-size:14px;font-weight:700;color:var(--txt);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dn-i{border:1px solid var(--wms-border2);background:#fff;color:var(--txt2);border-radius:50%;width:24px;height:24px;font-size:12px;cursor:pointer;font-family:inherit;padding:0;line-height:1}
 .dn-plan-note{font-size:12px;color:var(--txt2);background:#f8fafc;border-radius:var(--radius-sm);padding:8px 10px;margin-top:6px;line-height:1.7}
@@ -405,7 +410,13 @@ body.sheet-open{overflow:hidden}
     <div class="dn-chips no-print" id="dn-chips" role="group" aria-label="เลือกกะ"></div>
     <div class="dn-sum" id="dn-sum"></div>
     <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>OT (ชม.)</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
-    <div class="dn-plan" id="dn-plan" hidden>
+    <div class="dn-two" id="dn-two" hidden>
+    <div class="dn-cmp" id="dn-cmp">
+      <div class="dn-plan-h">📊 เทียบเดือนก่อน <span class="hint" id="dn-cmp-h"></span></div>
+      <div class="dn-plan-r" id="dn-cmp-r"></div>
+      <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-cmp-t"></table></div>
+    </div>
+    <div class="dn-plan" id="dn-plan">
       <div class="dn-plan-h">👥 ออเดอร์เท่านี้ ใช้คนเท่าไร <span class="hint">ทั้งวัน ทุกกะรวม</span>
         <button type="button" class="dn-i no-print" id="dn-plan-i" aria-expanded="false" aria-controls="dn-plan-note" title="คิดยังไง" onclick="dnPlanNote()">ⓘ</button></div>
       <div class="dn-plan-note" id="dn-plan-note" hidden>คิดจากวันในเดือนที่เลือกที่มีออเดอร์ (กะเช้ากรอก) กับคนทำงาน ทั้งวันทุกกะรวม ·
@@ -417,6 +428,7 @@ body.sheet-open{overflow:hidden}
       <div class="dn-plan-ask no-print" id="dn-plan-ask"><label for="dn-ask">ถ้าออเดอร์</label>
         <input id="dn-ask" type="number" inputmode="numeric" min="1" step="1" placeholder="เช่น 300" aria-describedby="dn-ask-out"> → <span id="dn-ask-out" aria-live="polite"></span></div>
       <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-plan-t"></table></div>
+    </div>
     </div>
   </div>
   <div class="m-cols">
@@ -993,7 +1005,33 @@ function renderDoneMonth(ym){
       day('<td class="n"'+(r.perHour!==null?' title="ออเดอร์ ÷ '+r.manHours+' ชั่วโมงคน (คน × ชั่วโมงกะ + OT)"':'')+'>'+(r.perHour===null?'':r.perHour)+'</td>')+
       '<td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
   }).join(''):'<tr><td colspan="13" class="empty">เดือนนี้ยังไม่มีข้อมูล — หัวหน้ากะกด 🏁 งานเสร็จ ในแท็บต่องาน</td></tr>';
+  el('dn-two').hidden=!dm.all.rows.length;
+  renderCmp(ym,dm);
   renderPlan(dm);
+}
+/* เทียบเดือนก่อน — ตามปุ่มเลือกกะ (เลือกกะไว้ = เทียบเฉพาะกะนั้น) · ต่อวันเทียบได้แม้เดือนนี้ยังไม่จบ */
+var MON_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function monS(ym){return MON_S[+ym.slice(5,7)-1]+' '+(+ym.slice(0,4)+543);}
+function cmpData(ym,dm){
+  var pm=L.prevMonth(ym),cs=L.doneStats(dm),ps=L.doneStats(L.doneFilter(doneData(pm),_dnShift));
+  var last=dm.rows.length?dm.rows[dm.rows.length-1].date:'';   // เดือนที่ยังไม่จบ บอกว่านับถึงวันไหน
+  return {pm:pm,ps:ps,cs:cs,upto:ym===nowShift().date.slice(0,7)?last:'',rows:cs&&ps?L.doneCompare(cs,ps):[]};
+}
+function cmpVal(r,v){return v===null?'—':r.unit==='นาที'?(v>0?'+':'')+v+' นาที':r.unit==='%'?v+'%':v;}
+function cmpDiff(r){
+  var d=r.diff;if(d===null)return '—';if(!d)return 'เท่าเดิม';
+  var a=Math.round(Math.abs(d)*10)/10;
+  if(r.unit==='นาที')return (d>0?'ช้าลง ':'เร็วขึ้น ')+a+' นาที';
+  return (d>0?'↑ ':'↓ ')+a+(r.unit==='%'?'%':r.pct?' ('+Math.abs(r.pct)+'%)':'');
+}
+function cmpHead(c,ym){return monS(c.pm)+' → '+monS(ym)+(c.upto?' (ถึง '+L.dayText(c.upto)+')':'');}
+function renderCmp(ym,dm){
+  var c=cmpData(ym,dm);
+  el('dn-cmp-h').textContent=cmpHead(c,ym)+(dm.shiftName?' · '+dm.shiftName:'');
+  el('dn-cmp-r').textContent=!c.ps?'เดือนก่อน ('+monS(c.pm)+') ยังไม่มีข้อมูลให้เทียบ':'ต่อวัน = หารด้วยวันทำงานของเดือนนั้น · แดง = แย่ลง เขียว = ดีขึ้น';
+  el('dn-cmp-t').innerHTML=!c.rows.length?'':'<thead><tr><th></th><th>'+esc(monS(c.pm))+'</th><th>'+esc(monS(ym))+'</th><th>เปลี่ยน</th></tr></thead><tbody>'+
+    c.rows.map(function(r){var tn=r.tone?' dn-'+r.tone:'';
+      return '<tr><td class="dn-l">'+esc(r.label)+'</td><td class="n">'+esc(cmpVal(r,r.prev))+'</td><td class="n">'+esc(cmpVal(r,r.cur))+'</td><td class="n'+tn+'">'+esc(cmpDiff(r))+'</td></tr>';}).join('')+'</tbody>';
 }
 /* ออเดอร์เท่านี้ใช้คนเท่าไร — ทั้งวันทุกกะรวม คิดจากทั้งเดือน (ไม่ขึ้นกับปุ่มเลือกกะ) · เลือกกะไว้ = แสดงแค่คอลัมน์ของกะนั้น */
 var _dnPlan=null;
@@ -1012,8 +1050,7 @@ function planRows(p){
       return [n,rng(x.min,x.ok)].concat(cols.map(function(c){var s=x.shifts.find(function(v){return v.id===c.id;});return rng(s.min,s.ok);}));})};
 }
 function renderPlan(dm){
-  var box=el('dn-plan'),p=_dnPlan=L.donePlan(dm.all);
-  box.hidden=!dm.all.rows.length;
+  var p=_dnPlan=L.donePlan(dm.all);
   el('dn-plan-ask').hidden=!p.ready;
   if(!p.ready){
     el('dn-plan-r').textContent='ยังคำนวณไม่ได้ — ต้องมีวันที่ทุกกะกด 🏁 เลิกตรงเวลา และมีออเดอร์ อย่างน้อย '+p.min+' วัน (ตอนนี้ '+p.okDays+' วัน)';
@@ -1056,6 +1093,10 @@ function doneXlsx(){
       s.shifts.map(function(x){return [x.names.join(' / '),x.rows,x.done,x.missing,x.over,x.overAvg,x.finishAvg===null?'':L.clock(x.finishAvg),x.otHours];}),
       [[],['วันทำงาน',s.days],['OT รวม (ชม.)',s.otHours],['ออเดอร์ต่อคนเฉลี่ย (คนทุกกะ)',s.perHeadAvg===null?'':s.perHeadAvg],
        ['ออเดอร์ต่อคนต่อชั่วโมงเฉลี่ย',s.perHourAvg===null?'':s.perHourAvg]]);
+    var cm=cmpData(ym,t.dm);
+    aoa=aoa.concat([[],['เทียบเดือนก่อน · '+cmpHead(cm,ym)+(t.dm.shiftName?' · '+t.dm.shiftName:'')]],
+      !cm.ps?[['เดือนก่อนยังไม่มีข้อมูลให้เทียบ']]:[['',monS(cm.pm),monS(ym),'เปลี่ยน']].concat(cm.rows.map(function(r){
+        return [r.label+(r.unit==='%'||r.unit==='นาที'?' ('+r.unit+')':''),r.prev===null?'':r.prev,r.cur===null?'':r.cur,cmpDiff(r)];})));
     var ws=X.utils.aoa_to_sheet(aoa);
     ws['!cols']=[18,10,10,10,10,10,9,9,9,11,13,16,14].map(function(w){return {wch:w};});
     var wb=X.utils.book_new(),nm=t.dm.shiftName;X.utils.book_append_sheet(wb,ws,('เลิกงาน '+ym+(nm?' '+nm:'')).replace(/[\/?*\[\]:]/g,'-').slice(0,31));
@@ -1078,7 +1119,8 @@ async function doneImage(){
   try{await Promise.all([400,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
   var W=[120,70,72,80,76,72,64,66,60,82,104,110,96],P=20,RH=28,HH=34,TW=W.reduce(function(a,b){return a+b;},0),Wd=TW+P*2;
   var pl=L.donePlan(t.dm.all),pt=planRows(pl),PW=[90,150].concat(pt.head.slice(2).map(function(){return 120;}));
-  var PH=pl.ready?14+22+20+HH+pt.rows.length*RH:0;
+  var PH=pl.ready?14+22+20+HH+pt.rows.length*RH:0,cm=cmpData(ym,t.dm),CW=[260,110,110,150];
+  if(cm.ps)PH+=14+22+20+HH+cm.rows.length*RH;
   var SL=s.shifts.length*18,Hd=P+30+22+SL+12+HH+t.rows.length*RH+PH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
   var c=cv.getContext('2d');c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
   var tx=function(v,x,yy,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(v),x,yy);};
@@ -1106,6 +1148,20 @@ async function doneImage(){
     });
     yy+=RH;
   });
+  if(cm.ps){   // เทียบเดือนก่อน
+    yy+=14;tx('เทียบเดือนก่อน · '+cmpHead(cm,ym)+(t.dm.shiftName?' · '+t.dm.shiftName:''),P,yy+11,14,700);
+    tx('ต่อวัน = หารด้วยวันทำงานของเดือนนั้น · แดง = แย่ลง เขียว = ดีขึ้น',P,yy+32,12,400,'#475569');yy+=42;
+    var CT=CW.reduce(function(a,b){return a+b;},0);x=P;
+    c.fillStyle='#f1f5f9';c.fillRect(P,yy,CT,HH);
+    ['',monS(cm.pm),monS(ym),'เปลี่ยน'].forEach(function(h,i){tx(h,x+CW[i]/2,yy+HH/2,11,700,'#475569','center');x+=CW[i];});
+    yy+=HH;
+    cm.rows.forEach(function(r){
+      tx(r.label,P+10,yy+RH/2,12,400,'#0f172a');
+      tx(cmpVal(r,r.prev),P+CW[0]+CW[1]/2,yy+RH/2,12,400,'#0f172a','center');
+      tx(cmpVal(r,r.cur),P+CW[0]+CW[1]+CW[2]/2,yy+RH/2,12,700,'#0f172a','center');
+      tx(cmpDiff(r),P+CT-CW[3]/2,yy+RH/2,12,700,r.tone==='bad'?'#b91c1c':r.tone==='good'?'#15803d':'#475569','center');
+      c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,CT,1);yy+=RH;});
+  }
   if(pl.ready){   // ออเดอร์เท่านี้ใช้คนเท่าไร — ตารางเล็กใต้ตารางหลัก
     yy+=14;tx('ออเดอร์เท่านี้ ใช้คนเท่าไร (ทั้งวัน ทุกกะรวม · ขั้นต่ำ–สบาย)',P,yy+11,14,700);
     tx(planRateText(pl),P,yy+32,12,400,'#475569');yy+=42;

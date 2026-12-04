@@ -341,6 +341,14 @@ a leader who finished earlier but forgot to press.
   number as you type. With fewer than 3 on-time days it says it can't tell yet. The shift chips only
   hide the other shifts' columns; the numbers always come from the whole month. ⓘ explains the method.
   The Excel file gets a second sheet **วางแผนคน**, and the LINE picture gets the table under the main one.
+- **📊 เทียบเดือนก่อน** sits next to it: last month, this month and the change for orders per day,
+  people per day, orders per person, orders per person-hour, OT hours per day, and per shift the share
+  of pressed shifts that finished late plus the average minutes against the shift's end (negative =
+  early). Per-day numbers divide by the month's work days, so a month still in progress compares fairly
+  (the header says up to which day). Minutes against the shift's end, not clock time, so a shift whose
+  hours changed (กะบ่าย → กะสาย) still compares. Red = worse, green = better, only for the three where
+  more is clearly worse (OT, late share, later finish); order numbers get an arrow but no colour. It
+  follows the shift chips, and is added under the summary in the Excel file and in the LINE picture.
 
 **⏱ OT (who worked overtime, how many hours):** a bar in ต่องาน with one button per shift that has
 started today, showing the shift's total hours. Pressing one opens it:

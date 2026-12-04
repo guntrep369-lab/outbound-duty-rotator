@@ -493,6 +493,45 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
     });
   });
 
+  describe('เทียบเดือนก่อน', () => {
+    const log = {};
+    const put = (ym, d, sh, t) => { log['done-' + ym + '-' + d + '-' + sh] = { kind: 'done', time: t, by: 'x', at: 1 }; };
+    const ord = (ym, d, n) => { log['orders-' + ym + '-' + d] = { kind: 'orders', shift: 'morning', orders: n, by: 'x', at: 1 }; };
+    ord('2026-11', '02', 200); ord('2026-11', '03', 220);
+    put('2026-11', '02', 'morning', '15:40'); put('2026-11', '02', 'evening', '23:50');
+    put('2026-11', '03', 'morning', '16:20'); put('2026-11', '03', 'evening', '00:10');
+    ord('2026-12', '01', 260); ord('2026-12', '02', 240);
+    put('2026-12', '01', 'morning', '16:10'); put('2026-12', '01', 'evening', '00:30');
+    put('2026-12', '02', 'morning', '16:00');   // กะบ่าย 2 ธ.ค. ไม่ได้กด
+    const on = { '2026-11-02': 1, '2026-11-03': 1, '2026-12-01': 1, '2026-12-02': 1 };
+    const head = (d, sh) => (on[d] ? { total: sh === 'morning' ? 3 : 2 } : null);
+    const none = { total: 0, staffH: 0, os: { hours: 0 } };
+    const ot = (d, sh) => (d === '2026-12-01' && sh === 'evening' ? { total: 3, staffH: 3, os: { hours: 0 } } : none);
+    const nov = L.doneMonth(log, '2026-11', [], { head, ot }), dec = L.doneMonth(log, '2026-12', [], { today: '2026-12-02', head, ot });
+
+    it('ตัวเลขต่อวัน — เดือนที่ยังไม่จบก็เทียบได้ · เลิกเทียบเวลากะเป็นนาที (ติดลบ = ก่อนเวลา)', () => {
+      expect(L.doneStats(nov)).toMatchObject({ days: 2, ordersDay: 210, peopleDay: 5, perHead: 42, perHour: 4.9, otDay: 0 });
+      expect(L.doneStats(dec).shifts).toEqual([
+        { id: 'morning', names: ['กะเช้า'], done: 2, over: 1, overPct: 50, overMean: 5 },
+        { id: 'evening', names: ['กะบ่าย'], done: 1, over: 1, overPct: 100, overMean: 30 }]);
+      expect(L.doneStats(L.doneFilter(dec, 'evening'))).toMatchObject({ peopleDay: 2, ordersDay: 250, otDay: 1.5 });   // คนของกะนั้น
+      expect(L.doneStats(L.doneFilter(dec, 'night'))).toBe(null);
+    });
+
+    it('แถวเทียบ — แดง / เขียวเฉพาะตัวที่มากขึ้นแปลว่าแย่ · ตัวเลขออเดอร์ไม่ตัดสิน', () => {
+      const c = L.doneCompare(L.doneStats(dec), L.doneStats(nov));
+      expect(c.map((r) => [r.key, r.prev, r.cur, r.diff, r.pct, r.tone])).toEqual([
+        ['ordersDay', 210, 250, 40, 19, ''], ['peopleDay', 5, 5, 0, 0, ''], ['perHead', 42, 50, 8, 19, ''], ['perHour', 4.9, 5.7, 0.8, 16, ''],
+        ['otDay', 0, 1.5, 1.5, null, 'bad'],
+        ['overPct:morning', 50, 50, 0, null, ''], ['overMean:morning', 0, 5, 5, null, 'bad'],
+        ['overPct:evening', 50, 100, 50, null, 'bad'], ['overMean:evening', 0, 30, 30, null, 'bad']]);
+      expect(c[6].label).toBe('กะเช้า เลิกเทียบเวลากะ');
+      expect(L.doneCompare(L.doneStats(nov), L.doneStats(dec))[4].tone).toBe('good');   // OT ลดลง
+      expect(L.doneCompare(L.doneStats(dec), null).every((r) => r.diff === null)).toBe(true);
+      expect([L.prevMonth('2026-01'), L.prevMonth('2026-12')]).toEqual(['2025-12', '2026-11']);
+    });
+  });
+
   it('ชื่อกะกับเวลาเลิกตามค่าตั้งกะของวันนั้น — หลังเปลี่ยนเป็นกะสายเทียบกับ 19:00', () => {
     const log = { 'done-2026-12-14-evening': { kind: 'done', date: '2026-12-14', shift: 'evening', time: '19:20', by: 'x', at: 1 } };
     const r = L.doneMonth(log, '2026-12', LATE, { today: '2026-12-14' }).rows;
@@ -518,10 +557,16 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
     expect(html).toContain('colspan="13" class="empty">เดือนนี้ยังไม่มีข้อมูล');
     expect(html).toContain("v(r,r.perHead),v(r,r.perHour),r.reason,r.by]");
     expect(html).toContain('DAY=[0,7,8,9,10]');
-    expect(html).toContain("var box=el('dn-plan'),p=_dnPlan=L.donePlan(dm.all);");
+    expect(html).toContain("var p=_dnPlan=L.donePlan(dm.all);");
     expect(html).toContain("X.utils.book_append_sheet(wb,ws2,'วางแผนคน');");
     expect(html).toContain("el('dn-ask').addEventListener('input',planAsk);");   // พิมพ์ยอดแล้วไม่วาดทั้งการ์ดใหม่
     expect(html).toContain('<input id="dn-ask" type="number"');
+    expect(html).toContain('.dn-two[hidden],.dn-plan-ask[hidden]{display:none}');   // display:flex ทับ hidden
+  });
+  it('เทียบเดือนก่อน — ตามปุ่มเลือกกะ ทั้งหน้า Excel รูป', () => {
+    expect(html).toContain("ps=L.doneStats(L.doneFilter(doneData(pm),_dnShift))");
+    expect(html).toContain('<div class="dn-cmp" id="dn-cmp">');
+    expect(html.match(/cmpData\(ym,/g).length).toBe(4);   // ตัวฟังก์ชัน + หน้า + Excel + รูป
   });
 });
 
