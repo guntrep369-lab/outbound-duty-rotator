@@ -229,6 +229,99 @@
   }
 
   /**
+   * เช็คสมุดก่อนวันนับ (ผู้ใช้สั่ง 2026-12-03 "ทำ 3"): ของที่เพี้ยนในสมุดตั้งแต่ก่อนนับ จะกลายเป็นขาด / เกินปลอมตอนวิเคราะห์
+   * แก้ในสมุดให้เสร็จก่อนดึงยอดตั้งต้น ผลวิเคราะห์จะเหลือแต่ส่วนต่างที่เกิดจากของจริง · อ่านจาก tx-fifo ชุดเดียวกับตอนดึงยอด
+   *   neg   ยอดติดลบ: ขาย / ย้ายออกเกินของที่มี บอกแถวที่ทำให้ติดลบ (ครั้งล่าสุดที่ยอดลงต่ำกว่า 0)
+   *   ghost ชื่อโลไม่มีในผัง: ไม่มีใครเดินไปนับ ของขึ้นขาดที่นี่ เกินที่โลจริง
+   *   row   แถวที่ไม่เข้ายอด: จำนวนว่าง / พิมพ์เป็นข้อความ (fifo.bq จาก tx-api.gs รุ่นใหม่) / ไม่มี Location
+   *   code  LOT / PO ว่างหรือ 0: คนนับอ่านจากป้ายได้แต่สมุดไม่มี จะขึ้น LOT/PO ผิด
+   *   iqa   ของค้างที่ IQA: ที่พักของรอตรวจ ตรวจผ่านแล้วต้องโอนออก
+   * o = {skip: [แถวที่ไม่นับรอบนี้]} กองในแถวพวกนี้ไม่ต้องเช็ค (ไม่มีใครนับ ยกยอดสมุด)
+   * @returns {{groups: Array<{key, label, level, fix, items}>, bad, warn, info, rows, qty}} qty = สมุดส่งแถวจำนวนผิดมาให้เช็ค
+   *   item = {loc, sku, long, name, lot, po, qty, why, rows: [เลขแถว], more: แถวที่ไม่ได้ใส่}
+   */
+  var READY = [
+    { key: 'neg', label: 'ยอดติดลบ', level: 'bad', fix: 'แถวนี้ขาย / ย้ายออกเกินของที่มี มักพิมพ์ Location / LOT / PO ผิด แก้ให้ตรงกองที่ของออกจริง' },
+    { key: 'ghost', label: 'ชื่อโลไม่มีในผัง', level: 'bad', fix: 'ไม่มีใครเดินไปนับโลนี้ ของจะขึ้นขาดที่นี่ และเกินที่โลจริง แก้ชื่อ Location ในแถวให้ถูก' },
+    { key: 'row', label: 'แถวที่ไม่เข้ายอด', level: 'bad', fix: 'สมุดคิดยอดแถวนี้ไม่ได้ ยอดตั้งต้นจะขาดไปเท่าแถวนี้ เติมจำนวน / Location ให้ครบ' },
+    { key: 'code', label: 'LOT / PO ว่างหรือ 0', level: 'warn', fix: 'คนนับอ่าน LOT / PO จากป้ายได้ แต่สมุดไม่มี จะขึ้น LOT/PO ผิด เติมจากป้ายหรือใบรับก่อนวันนับ' },
+    { key: 'iqa', label: 'ของค้างที่ IQA', level: 'info', fix: 'IQA เป็นที่พักของรอตรวจ เดินดูว่าของยังอยู่จริงไหม ตรวจผ่านแล้วต้องมีใบโอนออก' },
+  ];
+  var READY_ROWS = 5;   // เลขแถวต่อรายการที่แสดง ที่เหลือบอกเป็นจำนวน
+
+  function readyCheck(fifo, o) {
+    var f = fifo || {}, opt = o || {};
+    var skus = f.skus || [], pos = f.pos || [], locs = f.locs || [];
+    var skip = {};
+    (opt.skip || []).forEach(function (g) { skip[up(g)] = 1; });
+    var by = {};
+    READY.forEach(function (g) { by[g.key] = []; });
+    var piles = {}, order = [], bq = {};
+    (f.bq || []).forEach(function (b) { bq[b[0]] = b[1]; });
+    function str(v) { return v === null || v === undefined ? '' : String(v); }
+    function rowList(list) { return { rows: list.slice(-READY_ROWS), more: Math.max(0, list.length - READY_ROWS) }; }
+    function head(si, lot, poi, loc) {
+      var sk = skus[si] || ['', '', ''];
+      return { loc: str(loc), sku: str(sk[0] || sk[1]), long: str(sk[1] || sk[0]), name: str(sk[2]), lot: str(lot), po: str(pos[poi]) };
+    }
+    (f.rows || []).forEach(function (r) {
+      var row = r[0], si = r[1], lot = r[2], poi = r[3], from = r[4], to = r[5], qty = r[6], t = r[7];
+      var n = typeof qty === 'number' && isFinite(qty) ? qty : NaN;
+      var raw = bq[row];
+      var why = raw !== undefined ? (str(raw).trim() ? 'จำนวน "' + str(raw).trim() + '" ไม่ใช่ตัวเลข' : 'จำนวนว่าง')
+        : isNaN(n) ? 'จำนวน' + (str(qty).trim() ? ' "' + str(qty) + '" อ่านไม่ออก' : 'ว่าง')
+        : t > 0 && from < 0 ? 'ไม่มี Location เบิก' : !t && to < 0 ? 'ไม่มี Location รับ' : '';
+      if (why) {
+        var at = locs[to >= 0 ? to : from];
+        if (at && skip[up(parseLoc(at).group)]) return;
+        by.row.push(Object.assign(head(si, lot, poi, at), { qty: null, why: why, rows: [row], more: 0 }));
+        return;
+      }
+      function pile(li) {
+        var k = si + '|' + up(lot) + '|' + poi + '|' + li;
+        if (!piles[k]) { piles[k] = { si: si, lot: lot, poi: poi, li: li, qty: 0, all: [], ins: [], dip: 0 }; order.push(k); }
+        return piles[k];
+      }
+      if (to >= 0) { var a = pile(to); a.qty = round3(a.qty + n); a.all.push(row); a.ins.push(row); }
+      if (from >= 0) {
+        var b = pile(from), before = b.qty;
+        b.qty = round3(b.qty - n);
+        b.all.push(row);
+        if (before >= 0 && b.qty < 0) b.dip = row;
+      }
+    });
+    order.forEach(function (k) {
+      var p = piles[k], q = round3(p.qty);
+      if (!q) return;
+      var loc = locs[p.li], u = up(loc);
+      if (skip[up(parseLoc(u).group)]) return;
+      var h = function (list) { return Object.assign(head(p.si, p.lot, p.poi, loc), { qty: q, why: '' }, rowList(list)); };
+      if (!isRealLoc(u)) { by.ghost.push(h(p.all)); return; }
+      if (q < 0) { by.neg.push(h(p.dip ? [p.dip] : p.all)); return; }
+      if (unknownCode(p.lot) || unknownCode(pos[p.poi])) by.code.push(h(p.ins));
+      if (u === 'IQA') by.iqa.push(h(p.ins));
+    });
+    var cmp = function (a, b) { return locCmp(a.loc, b.loc) || natCmp(a.sku, b.sku) || natCmp(a.lot, b.lot) || ((a.rows[0] || 0) - (b.rows[0] || 0)); };
+    by.row.sort(function (a, b) { return a.rows[0] - b.rows[0]; });
+    ['neg', 'ghost', 'code', 'iqa'].forEach(function (g) { by[g].sort(cmp); });
+    var out = { groups: READY.map(function (g) { return Object.assign({}, g, { items: by[g.key] }); }), bad: 0, warn: 0, info: 0, rows: (f.rows || []).length, qty: !!f.bq };
+    out.groups.forEach(function (g) { out[g.level] += g.items.length; });
+    return out;
+  }
+
+  /** ผลเช็คสมุด → ชีต Excel ให้ทีมเอาไปไล่แก้ในสมุด */
+  function readySheet(res) {
+    var aoa = [['เรื่อง', 'Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'ยอดในสมุด', 'แถวในสมุด', 'ต้องแก้ยังไง']];
+    ((res && res.groups) || []).forEach(function (g) {
+      g.items.forEach(function (i) {
+        aoa.push([g.label, i.loc, i.sku, i.long, i.name, i.lot, i.po, i.qty === null ? i.why : i.qty,
+          i.rows.join(', ') + (i.more ? ' (+' + i.more + ' แถว)' : ''), g.fix]);
+      });
+    });
+    return { name: 'เช็คสมุดก่อนนับ', aoa: aoa, cols: [18, 12, 12, 16, 30, 7, 14, 10, 18, 60] };
+  }
+
+  /**
    * มือถือคนนับที่หัวหน้าควรรู้ก่อนปิดรับนับ (ผลนับที่ค้างในเครื่องหัวหน้ามองไม่เห็น ปิดรับไปแล้วโลนั้นขึ้นว่ายังไม่นับ)
    * devices = [{device, who, team, pass, pend, old, at}] จากสคริปต์ ทุกครั้งที่มือถือติดต่อมาบอกว่ายังค้างส่งกี่แถว
    *   at = เวลาเซิร์ฟเวอร์ (ms) ที่ติดต่อล่าสุด  old = แถวที่ค้างนานสุดกี่นาที (ตอนติดต่อ)
@@ -615,6 +708,29 @@
     var k = norm(f.sku);
     return (k !== norm(pile.sku) && k !== norm(pile.long)) || norm(f.lot) !== norm(pile.lot) ||
       norm(f.po) !== norm(pile.po) || qtyOf(q) !== Number(pile.qty);
+  }
+
+  /**
+   * กองที่กำลังจะเพิ่มตรงกับกองที่มีในโลแล้วไหม (SKU + LOT + PO เดียวกัน · PO เทียบเลขหลัก) ผู้ใช้สั่ง 2026-12-03
+   * สองคนนับกองเดียวกันแล้วกดเพิ่มทั้งคู่ ยอดจะเกินสองเท่า มือถือจึงถามก่อน บอกว่าใครนับไว้เท่าไร เมื่อไร
+   * rows = แถวของทีมในโลนี้ (atLoc) v = กองที่พิมพ์ {sku, long, lot, po, qty} me = ชื่อคนนับเครื่องนี้
+   * @returns null | {piles: [{uid, who, mine, at, qty}] เก่า → ใหม่, last: กองล่าสุด, qty: ยอดรวมกองเดิม, same: พิมพ์เท่ากองล่าสุด}
+   */
+  function dupPile(rows, v, me) {
+    var lot = norm(v.lot), po = poKey(v.po), m = up(me);
+    /* มี SKU เต็มทั้งสองฝั่งเทียบ SKU เต็ม ไม่งั้นเทียบรหัสสั้น (SKU ที่ไม่มีในคลังไม่มี SKU เต็ม) */
+    var sameSku = function (r) {
+      return r.long && v.long ? norm(r.long) === norm(v.long) : norm(r.sku || r.long) === norm(v.sku || v.long);
+    };
+    var hit = (rows || []).filter(function (r) {
+      return r.type === 'นับ' && sameSku(r) && norm(r.lot) === lot && poKey(r.po) === po;
+    }).map(function (r) {
+      return { uid: r.uid, who: r.who || '', mine: !!m && up(r.who) === m, at: countedAt(r), qty: Number(r.qty) || 0 };
+    }).sort(function (a, b) { return a.at - b.at; });
+    if (!hit.length) return null;
+    var last = hit[hit.length - 1];
+    var sum = round3(hit.reduce(function (s, h) { return s + h.qty; }, 0));
+    return { piles: hit, last: last, qty: sum, same: Number(v.qty) === last.qty };
   }
 
   /**
@@ -1238,20 +1354,23 @@
     (o.skip || []).forEach(function (g) { skip[up(g)] = 1; });
     var day2 = day2Of({ day2: o.day2 });
     var wait = day2Wait(day2);
-    var plan = {};
+    var plan = {}, plan3 = {};
     (o.plan || []).forEach(function (l) { plan[up(l)] = 1; });
-    var r2 = !!(o.round && o.round.pass >= 2);
+    (o.plan3 || []).forEach(function (l) { plan3[up(l)] = 1; });
+    var r2 = !!(o.round && o.round.pass >= 2), r3 = !!(o.round && o.round.pass >= 3);
+    function pOf(e) { return e.pass === 3 ? 3 : e.pass === 2 ? 2 : 1; }
     var raw = (o.rows || []).map(function (r) { return Array.isArray(r) ? fromRow(r) : r; }).filter(function (e) { return e.kind !== 'Audit'; });
     var eff = effective(voidMoved(raw, day2));
 
-    var done = { 1: {}, 2: {} }, locAt = { 1: {}, 2: {} };
+    var done = { 1: {}, 2: {}, 3: {} }, locAt = { 1: {}, 2: {}, 3: {} };
     eff.forEach(function (e) {
-      var u = up(e.loc), p = e.pass === 2 ? 2 : 1, t = countedAt(e);
+      var u = up(e.loc), p = pOf(e), t = countedAt(e);
       if (!u) return;
       done[p][u] = 1;
       if (t > (locAt[p][u] || 0)) locAt[p][u] = t;
     });
-    function passOf(u) { return plan[u] && done[2][u] ? 2 : 1; }
+    /* โลที่นับรอบ 3 แล้วใช้ผลรอบ 3 · นับรอบ 2 แล้วใช้รอบ 2 · ไม่งั้นรอบ 1 */
+    function passOf(u) { return plan3[u] && done[3][u] ? 3 : plan[u] && done[2][u] ? 2 : 1; }
 
     var sk = {}, order = [];
     function skuOf(k, sku, long, name) {
@@ -1272,7 +1391,7 @@
       var u = up(e.loc), k = keyOf(e.sku, e.long);
       if (e.type !== 'นับ' || !u || !k) return;
       var c = skuOf(k, e.sku, e.long, '').cnt;
-      (c[u] = c[u] || { 1: [], 2: [] })[e.pass === 2 ? 2 : 1].push(e);
+      (c[u] = c[u] || { 1: [], 2: [], 3: [] })[pOf(e)].push(e);
     });
 
     return order.map(function (k) {
@@ -1293,7 +1412,7 @@
         var at = es.reduce(function (m, e) { return Math.max(m, countedAt(e)); }, 0) || (counted ? locAt[p][u] || 0 : 0);
         var st = counted ? (qty > 0 ? LOOK.DONE : LOOK.ZERO) : skip[up(parseLoc(u).group)] ? LOOK.SKIP : wait(u) ? LOOK.WAIT : LOOK.LEFT;
         return { loc: u, st: st, qty: counted ? qty : null, lots: lots, at: at, pass: counted ? p : 0,
-          recount: r2 && !!plan[u] && !done[2][u], extra: !s.book[u] };
+          recount: r2 && !!plan[u] && !done[2][u] || r3 && !!plan3[u] && !done[3][u], extra: !s.book[u] };
       });
       var cnt = function (st) { return locs.filter(function (l) { return l.st === st; }).length; };
       var left = cnt(LOOK.LEFT), wt = cnt(LOOK.WAIT), sp = cnt(LOOK.SKIP);
@@ -1860,7 +1979,8 @@
 
   /**
    * แผนนับรอบ 2 จากผลวิเคราะห์รอบ 1
-   * res = analyze() ของรอบ 1  in = { teams (ทุกรอบ), locs = โลที่นับรอบนี้ [{loc, group}], opts }
+   * res = analyze() ของรอบ 1  in = { teams (ทุกรอบ), locs = โลที่นับรอบนี้ [{loc, group}], opts, scope }
+   *   scope = โลของวันนี้ (นับ 2 วัน: วันที่ 2 ทำแผนเฉพาะโลวันที่ 2 + โลวันแรกที่ขยับ) ไม่ใส่ = ทุกโล · โลที่หัวหน้าเพิ่มไม่สน scope
    *
    * เลือกโล: กองที่อยู่ในกลุ่มที่เลือกและต่าง ≥ minQty · โลคู่ของวางผิดโล · Inv≠Audit
    *          · แถวที่ Audit เจอผิดบ่อย (นับทั้งแถว) · โลที่หัวหน้าเพิ่ม
@@ -1877,6 +1997,8 @@
     var want = {}, drop = {};
     opt.groups.forEach(function (g) { want[g] = 1; });
     opt.drop.forEach(function (l) { drop[l] = 1; });
+    var scope = null;
+    if (o.scope) { scope = {}; o.scope.forEach(function (l) { scope[up(l)] = 1; }); }
 
     var inv = teamsOf(o.teams, 1).filter(function (t) { return t.kind !== 'Audit'; });
     var owner = {}, invById = {};
@@ -1902,6 +2024,7 @@
     }
     /* กลุ่มปัญหาเก็บขาดกับเกินแยกกัน แล้วแสดงข้างที่มากกว่า: LOT/PO ผิด 6 ชิ้น ไม่ใช่ 12 (ขาด 6 + เกิน 6) */
     function add(loc, tag, val) {
+      if (scope && !scope[up(loc)] && tag !== R2_ADD) return;
       var m = at(loc);
       if (!(tag in m.by)) { m.tags.push(tag); m.by[tag] = tag === R2_PAIR ? [] : typeof val === 'number' ? { neg: 0, pos: 0 } : ''; }
       if (tag === R2_PAIR) { if (m.by[tag].indexOf(val) === -1) m.by[tag].push(val); }
@@ -2030,8 +2153,12 @@
    * ความคืบหน้ารอบ 2 จากแผนที่บันทึกแล้ว planLocs = [{loc, team}]
    * นับแล้ว = มีแถวนับ/ว่างของ Inventory ในรอบนับ 2 ที่โลนั้น
    */
-  function progress2(planLocs, entries) {
-    var eff = effective(entries).filter(function (e) { return e.pass === 2 && e.kind !== 'Audit'; });
+  function progress2(planLocs, entries) { return progressN(planLocs, entries, 2); }
+
+  /** ความคืบหน้าของรอบนับ pass (2 หรือ 3) จากแผนที่บันทึกแล้ว แบบเดียวกับ progress2 */
+  function progressN(planLocs, entries, pass) {
+    var n0 = pass || 2;
+    var eff = effective(entries).filter(function (e) { return e.pass === n0 && e.kind !== 'Audit'; });
     var done = {}, who = {};
     eff.forEach(function (e) { var u = up(e.loc); done[u] = 1; (who[u] = who[u] || {})[e.who || '?'] = 1; });
     var teams = {}, tlist = [], left = [], known = {}, n = 0;
@@ -2051,10 +2178,187 @@
     };
   }
 
+  /* ── นับรอบ 3 (ผู้ใช้สั่ง 2026-12-03) ─────────────────────────────────── */
+
+  /*
+   * รอบ 3 = โลในแผนรอบ 2 ที่รอบ 1 กับรอบ 2 นับได้ไม่เท่ากัน
+   *   รอบ 1 = รอบ 2 แต่ไม่ตรงสมุด = ต่างจริง ไปเช็คสมุด ไม่ต้องนับซ้ำ
+   *   คนที่นับโลนั้นในรอบ 1 หรือรอบ 2 ห้ามนับรอบ 3
+   * นับ 2 วัน: แต่ละวันมีรอบ 2/3 ของตัวเอง (วันแรกเคลียร์โลวันแรกให้จบ วันที่ 2 ทำเฉพาะโลวันที่ 2)
+   * ค่าตั้ง: groups = เหตุผลที่ต้องนับรอบ 3 · add / drop / set แบบเดียวกับรอบ 2
+   */
+  var R3_DIFF = 'รอบ 1 ≠ รอบ 2', R3_LEFT = 'รอบ 2 ยังไม่นับ';
+  var R3 = { groups: [R3_DIFF, R3_LEFT] };
+  /* สคริปต์รุ่นที่รับรอบ 3 / ปิดรับรอบ 1 วันแรก (ไม่เพิ่ม API_V หน้าเว็บบอกให้ Deploy ตอนกด) */
+  var R3_V = 9;
+
+  function r3Opts(x) {
+    var o = x || {};
+    var set = {};
+    if (o.set && typeof o.set === 'object') Object.keys(o.set).forEach(function (l) { if (o.set[l]) set[up(l)] = up(o.set[l]); });
+    return {
+      groups: Array.isArray(o.groups) ? o.groups.filter(function (g, i, a) { return R3.groups.indexOf(g) !== -1 && a.indexOf(g) === i; }) : R3.groups.slice(),
+      add: (o.add || []).map(up).filter(function (l) { return l; }),
+      drop: (o.drop || []).map(up).filter(function (l) { return l; }),
+      set: set,
+    };
+  }
+
+  /** แถวแผนที่บันทึกแล้ว ([loc, แถว, เหตุผล, ทีม, [ห้ามคนนับ], ทีมรอบ 1] จาก st-head) หรือ {loc, ...} → {loc, row, why, team, forbid, r1team} */
+  function planItem(p) {
+    if (Array.isArray(p)) {
+      return { loc: up(p[0]), row: p[1] || '', why: p[2] || '', team: p[3] || '',
+        forbid: Array.isArray(p[4]) ? p[4].slice() : String(p[4] || '').split(/\s*,\s*/).filter(function (w) { return w; }), r1team: p[5] || '' };
+    }
+    var o = p || {};
+    return { loc: up(o.loc), row: o.row || '', why: o.why || '', team: o.team || '', forbid: (o.forbid || []).slice(), r1team: o.r1team || '' };
+  }
+
+  /** รอบนับที่เปิดล่าสุด (สคริปต์รุ่น 9 เก็บ settings.cur · รอบเก่า = pass) */
+  function curPass(r) { var x = r || {}; return +(x.settings && x.settings.cur) || +x.cur || +x.pass || 0; }
+  /** รอบสูงสุดที่เปิดในวันนี้ (วันที่ 2 เริ่มที่ 1 ใหม่) */
+  function topPass(r) { var x = r || {}; return +(x.settings && x.settings.top) || +x.pass || 0; }
+
+  /**
+   * แผนนับรอบ 3 จากผลรอบ 1 กับรอบ 2
+   * res1 = analyze รอบ 1 · res2 = analyze รอบ 2 (only = โลในแผนรอบ 2)
+   * in = { teams (ทุกรอบ), plan2 = แผนรอบ 2 ที่บันทึกแล้ว, scope = โลของวันนี้ (ไม่ใส่ = ทุกโล), opts }
+   * เลือกโล: โลในแผนรอบ 2 ที่รอบ 1 กับรอบ 2 ได้ไม่เท่ากันอย่างน้อยหนึ่งกอง · โลในแผนรอบ 2 ที่ยังไม่ได้นับ · หัวหน้าเพิ่ม
+   * ห้ามนับ: ทุกคนที่นับโลนั้นในรอบ 1 หรือรอบ 2
+   * ทีม: ทีละแถวตามทางเดิน ให้ทีม Inventory ที่ไม่ใช่ทีมรอบ 1 และรอบ 2 ของโลนั้น งานน้อยสุด (ทีมไม่พอ = ใช้ทีมเดิม แต่คนเดิมห้ามนับ)
+   * @returns แบบเดียวกับ plan2 (planRows ใช้ได้) · locs มี r2team เพิ่ม · teams = pass 3
+   */
+  function plan3(res1, res2, input) {
+    var o = input || {};
+    var opt = r3Opts(o.opts);
+    var want = {}, drop = {};
+    opt.groups.forEach(function (g) { want[g] = 1; });
+    opt.drop.forEach(function (l) { drop[l] = 1; });
+    var scope = null;
+    if (o.scope) { scope = {}; o.scope.forEach(function (l) { scope[up(l)] = 1; }); }
+    var inv = teamsOf(o.teams, 1).filter(function (t) { return t.kind !== 'Audit'; });
+    var invById = {};
+    inv.forEach(function (t) { invById[t.id] = t; });
+
+    var p2 = {};
+    (o.plan2 || []).forEach(function (p) { var it = planItem(p); if (it.loc) p2[it.loc] = it; });
+    var done1 = {}, done2 = {};
+    ((res1 && res1.done) || []).forEach(function (u) { done1[u] = 1; });
+    ((res2 && res2.done) || []).forEach(function (u) { if (p2[u]) done2[u] = 1; });
+
+    /* ยอดรายกองของรอบ 1 (a) กับรอบ 2 (b) · คนที่นับ · ทีมรอบ 2 */
+    var piles = {}, who = {}, team2 = {};
+    function pile(L) { var x = piles[L.loc] = piles[L.loc] || {}; return x[L.id] = x[L.id] || { a: null, b: null }; }
+    function people(L) {
+      if (L.inv === null || L.inv === undefined) return;
+      (L.who || []).forEach(function (w) { if (w && w !== '?') (who[L.loc] = who[L.loc] || {})[w] = 1; });
+    }
+    ((res1 && res1.lines) || []).forEach(function (L) {
+      if (!p2[L.loc]) return;
+      if (L.sku || L.long) pile(L).a = L.inv;
+      people(L);
+    });
+    ((res2 && res2.lines) || []).forEach(function (L) {
+      if (!done2[L.loc]) return;
+      if (L.sku || L.long) pile(L).b = L.inv;
+      if (L.team && L.inv !== null && L.inv !== undefined && !team2[L.loc]) team2[L.loc] = L.team;
+      people(L);
+    });
+
+    var meta = {}, order = [];
+    function add(u, tag, txt) {
+      var it = p2[u] || {};
+      if (!meta[u]) {
+        var pl = parseLoc(u);
+        meta[u] = { loc: u, row: it.row || pl.group, zone: pl.zone, tags: [], why: [] };
+        order.push(u);
+      }
+      var m = meta[u];
+      if (m.tags.indexOf(tag) === -1) { m.tags.push(tag); m.why.push(txt || tag); }
+    }
+    Object.keys(p2).forEach(function (u) {
+      if (scope && !scope[u]) return;
+      if (!done2[u]) { if (want[R3_LEFT]) add(u, R3_LEFT); return; }
+      if (!done1[u] || !want[R3_DIFF]) return;
+      var n = 0, q = 0, x = piles[u] || {};
+      Object.keys(x).forEach(function (id) {
+        var a = x[id].a === null || x[id].a === undefined ? 0 : x[id].a;
+        var b = x[id].b === null || x[id].b === undefined ? 0 : x[id].b;
+        if (round3(a) !== round3(b)) { n++; q = round3(q + Math.abs(b - a)); }
+      });
+      if (n) add(u, R3_DIFF, R3_DIFF + ' ' + n + ' กอง ต่าง ' + f3(q));
+    });
+    opt.add.forEach(function (u) { add(u, R2_ADD); });
+
+    var load = {};
+    inv.forEach(function (t) { load[t.id] = 0; });
+    function lightest(not) {
+      var best = null;
+      inv.forEach(function (t) { if (not.indexOf(t.id) === -1 && (!best || load[t.id] < load[best.id])) best = t; });
+      return best;
+    }
+    order.sort(locCmp);
+    order.forEach(function (u) {
+      var m = meta[u], it = p2[u] || {};
+      m.r1team = it.r1team || '';
+      m.r2team = team2[u] || it.team || '';
+      var f = {};
+      (it.forbid || []).forEach(function (w) { if (w) f[w] = 1; });
+      Object.keys(who[u] || {}).forEach(function (w) { f[w] = 1; });
+      m.forbid = Object.keys(f).sort(natCmp);
+      m.drop = !!drop[u];
+    });
+    var rows = [], byRow = {};
+    order.forEach(function (u) {
+      var m = meta[u];
+      if (m.drop) return;
+      if (!byRow[m.row]) { byRow[m.row] = []; rows.push(m.row); }
+      byRow[m.row].push(m);
+    });
+    rows.forEach(function (row) {
+      var used = [];
+      byRow[row].forEach(function (m) { [m.r1team, m.r2team].forEach(function (t) { if (t && used.indexOf(t) === -1) used.push(t); }); });
+      var pick = lightest(used);
+      byRow[row].forEach(function (m) {
+        var t = pick && pick.id !== m.r1team && pick.id !== m.r2team ? pick
+          : lightest([m.r1team, m.r2team]) || lightest([m.r2team]) || lightest([]);
+        m.auto = t ? t.id : '';
+        m.team = opt.set[m.loc] && invById[opt.set[m.loc]] ? opt.set[m.loc] : m.auto;
+        if (m.team) load[m.team]++;
+      });
+    });
+
+    var warn = [];
+    if (!inv.length) warn.push('ยังไม่มีทีม Inventory ของรอบ 1');
+    else if (inv.length < 3) warn.push('มีทีม Inventory ' + inv.length + ' ทีม บางโลใช้ทีมที่เคยนับ แต่คนที่นับโลนั้นในรอบ 1 หรือ 2 นับไม่ได้');
+    var locs = order.map(function (u) {
+      var m = meta[u];
+      var t = invById[m.team];
+      if (!m.drop && t && t.members && t.members.length && t.members.every(function (w) { return m.forbid.indexOf(w) !== -1; })) {
+        warn.push(u + ': ทุกคนใน ' + (t.name || t.id) + ' เคยนับโลนี้แล้ว เลือกทีมอื่น');
+      }
+      return {
+        loc: u, row: m.row, zone: m.zone, why: m.why.join(' · '), tags: m.tags.slice(), r1team: m.r1team, r2team: m.r2team, forbid: m.forbid,
+        team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
+      };
+    });
+    var teams = inv.map(function (t) {
+      var z = locs.filter(function (l) { return !l.drop && l.team === t.id; }).map(function (l) { return l.loc; });
+      return { pass: 3, id: t.id, kind: 'Inventory', name: t.name, members: (t.members || []).slice(), zones: z, locs: z.length };
+    });
+    var counts = { all: locs.length, picked: 0, dropped: 0, tags: {} };
+    locs.forEach(function (l) {
+      if (l.drop) { counts.dropped++; return; }
+      counts.picked++;
+      l.tags.forEach(function (g) { counts.tags[g] = (counts.tags[g] || 0) + 1; });
+    });
+    return { opts: opt, locs: locs, teams: teams, hot: [], warn: warn, counts: counts };
+  }
+
   /* GHOST = ชื่อโลที่ไม่มีจริง (พิมพ์ผิดในสมุด) ไม่มีใครนับ → 0  SKIP = แถวที่ตั้งไม่นับรอบนี้ → ยกยอดสมุด */
-  var SRC = { R2: 'รอบ 2', R1: 'รอบ 1', BOOK: 'สมุด', EDIT: 'หัวหน้าแก้', GHOST: 'โลไม่มีจริง', SKIP: 'ตั้งไว้ไม่นับ' };
+  var SRC = { R3: 'รอบ 3', R2: 'รอบ 2', R1: 'รอบ 1', BOOK: 'สมุด', EDIT: 'หัวหน้าแก้', GHOST: 'โลไม่มีจริง', SKIP: 'ตั้งไว้ไม่นับ' };
   /* NONE = โลจริงที่มีของในสมุดแต่ไม่มีใครนับ ห้ามปิดรอบจนกว่าจะนับ หรือหัวหน้าใส่ยอดเอง (HAND) */
-  var FLAG = { NONE: 'ไม่ได้นับ', WAIT: 'ค้างรอบ 2', ODD: 'สามค่าไม่ตรง', HAND: 'หัวหน้าใส่ยอดเอง' };
+  var FLAG = { NONE: 'ไม่ได้นับ', WAIT: 'ค้างรอบ 2', WAIT3: 'ค้างรอบ 3', ODD: 'สามค่าไม่ตรง', HAND: 'หัวหน้าใส่ยอดเอง' };
 
   /**
    * ยอดสุดท้ายราย Location × SKU × LOT × PO
@@ -2064,35 +2368,50 @@
    *   ชื่อโลที่ไม่มีจริง ไม่มีใครนับ → 0 (ของจริงอยู่โลอื่น หมายเหตุบอกโลที่นับเกิน SKU เดียวกัน)
    *   แถวที่ตั้งไม่นับ (res1.skipped) → ยกยอดสมุด ติดป้ายตั้งไว้ไม่นับ
    *   หัวหน้าแก้ตัวเลข (edits = {id: จำนวน}) ทับทุกอย่าง แถวไม่ได้นับ ใส่เท่ายอดสมุดก็นับว่ายืนยันเอง
-   * res1 = analyze รอบ 1  res2 = analyze รอบ 2 (only = โลในแผน)  planLocs = [{loc}] หรือ ['loc']
+   * res1 = analyze รอบ 1  res2 = analyze รอบ 2 (only = โลในแผน)  planLocs = [{loc}] หรือ ['loc'] หรือแถวแผน
+   * รอบ 3 (ถ้ามี): res3 = analyze รอบ 3 (only = โลในแผนรอบ 3)  plan3Locs = แผนรอบ 3
+   *   โลที่นับรอบ 3 แล้ว → ใช้รอบ 3 ทั้งโล · อยู่ในแผนรอบ 3 แต่ยังไม่นับ → ใช้รอบ 2 ขึ้นว่าค้างรอบ 3
    */
-  function finalLines(res1, res2, planLocs, edits) {
-    var plan = {};
-    (planLocs || []).forEach(function (l) { plan[up(typeof l === 'string' ? l : l.loc)] = 1; });
+  function finalLines(res1, res2, planLocs, edits, res3, plan3Locs) {
+    var plan = {}, plan3 = {};
+    function locOf(l) { return up(typeof l === 'string' ? l : Array.isArray(l) ? l[0] : l && l.loc); }
+    (planLocs || []).forEach(function (l) { plan[locOf(l)] = 1; });
+    (plan3Locs || []).forEach(function (l) { plan3[locOf(l)] = 1; });
     var ed = edits || {};
-    var done1 = {}, done2 = {};
+    var done1 = {}, done2 = {}, done3 = {};
     ((res1 && res1.done) || []).forEach(function (u) { done1[u] = 1; });
     ((res2 && res2.done) || []).forEach(function (u) { if (plan[u]) done2[u] = 1; });
+    ((res3 && res3.done) || []).forEach(function (u) { if (plan3[u]) done3[u] = 1; });
     var by = {}, order = [];
     function slot(L) {
-      if (!by[L.id]) { by[L.id] = { L1: null, L2: null }; order.push(L.id); }
+      if (!by[L.id]) { by[L.id] = { L1: null, L2: null, L3: null }; order.push(L.id); }
       return by[L.id];
     }
     ((res1 && res1.lines) || []).forEach(function (L) { if (L.sku || L.long) slot(L).L1 = L; });
     ((res2 && res2.lines) || []).forEach(function (L) { if ((L.sku || L.long) && done2[L.loc]) slot(L).L2 = L; });
+    ((res3 && res3.lines) || []).forEach(function (L) { if ((L.sku || L.long) && done3[L.loc]) slot(L).L3 = L; });
 
     var out = order.map(function (id) {
-      var s = by[id], L = s.L2 || s.L1, loc = L.loc;
-      var book = (s.L1 || s.L2).book;
+      var s = by[id], L = s.L3 || s.L2 || s.L1, loc = L.loc;
+      var any = s.L1 || s.L2 || s.L3, book = any.book;
       var r1 = s.L1 && s.L1.inv !== null ? s.L1.inv : (done1[loc] ? 0 : null);
-      var r2 = done2[loc] ? (s.L2 ? s.L2.inv : 0) : null;
+      var r2 = done2[loc] ? (s.L2 && s.L2.inv !== null ? s.L2.inv : 0) : null;
+      var r3 = done3[loc] ? (s.L3 && s.L3.inv !== null ? s.L3.inv : 0) : null;
       var src, auto, flag = '';
-      if (r2 !== null) { auto = r2; src = SRC.R2; if (r1 !== null && r2 !== r1 && r2 !== book) flag = FLAG.ODD; }
-      else if (r1 !== null) { auto = r1; src = SRC.R1; if (plan[loc]) flag = FLAG.WAIT; }
+      if (r3 !== null) {
+        auto = r3; src = SRC.R3;
+        if (r3 !== book && (r1 === null || r3 !== r1) && (r2 === null || r3 !== r2)) flag = FLAG.ODD;
+      }
+      else if (r2 !== null) {
+        auto = r2; src = SRC.R2;
+        if (plan3[loc]) flag = FLAG.WAIT3;
+        else if (r1 !== null && r2 !== r1 && r2 !== book) flag = FLAG.ODD;
+      }
+      else if (r1 !== null) { auto = r1; src = SRC.R1; if (plan3[loc]) flag = FLAG.WAIT3; else if (plan[loc]) flag = FLAG.WAIT; }
       else if (!isRealLoc(loc)) { auto = 0; src = SRC.GHOST; }
       else { auto = book; src = SRC.BOOK; flag = FLAG.NONE; }
       var final = auto;
-      var old = (s.L1 || s.L2).old, e = ed[id] === undefined && old ? ed[old] : ed[id];   // ยอดที่แก้ไว้ก่อนเทียบ PO ด้วยเลขหลัก (id มี PO เต็ม)
+      var old = any.old, e = ed[id] === undefined && old ? ed[old] : ed[id];   // ยอดที่แก้ไว้ก่อนเทียบ PO ด้วยเลขหลัก (id มี PO เต็ม)
       if (typeof e === 'number' && isFinite(e) && e >= 0 && (e !== auto || flag === FLAG.NONE)) {
         final = e;
         if (flag === FLAG.NONE) flag = FLAG.HAND;
@@ -2100,34 +2419,36 @@
       }
       final = round3(final);
       var adj = round3(final - book);
-      var g1 = s.L1 ? s.L1.group : '', g2 = s.L2 ? s.L2.group : '';
+      var g1 = s.L1 ? s.L1.group : '', g2 = s.L2 ? s.L2.group : '', g3 = s.L3 ? s.L3.group : '';
       var group = !adj ? (src === SRC.BOOK || flag === FLAG.HAND ? G.LEFT : G.OK)
         : src === SRC.EDIT ? SRC.EDIT
         : src === SRC.GHOST ? SRC.GHOST
+        : src === SRC.R3 && g3 && g3 !== G.OK && g3 !== G.LEFT ? g3
         : src === SRC.R2 && g2 && g2 !== G.OK && g2 !== G.LEFT ? g2
         : src === SRC.R1 && g1 && g1 !== G.OK && g1 !== G.LEFT ? g1
         : adj < 0 ? G.SHORT : G.OVER;
       return {
         id: id, loc: loc, row: L.row, zone: L.zone, k: L.k, sku: L.sku, long: L.long,
         name: L.name || (s.L1 && s.L1.name) || '', lot: L.lot, po: L.po,
-        book: book, r1: r1, aud: s.L1 ? s.L1.aud : null, r2: r2, auto: round3(auto), final: final, adj: adj,
-        src: src, flag: flag, plan: !!plan[loc], group: group, g1: g1, g2: g2,
-        note: (s.L2 && s.L2.note) || (s.L1 && s.L1.note) || '',
+        book: book, r1: r1, aud: s.L1 ? s.L1.aud : null, r2: r2, r3: r3, auto: round3(auto), final: final, adj: adj,
+        src: src, flag: flag, plan: !!plan[loc], plan3: !!plan3[loc], group: group, g1: g1, g2: g2, g3: g3,
+        note: (s.L3 && s.L3.note) || (s.L2 && s.L2.note) || (s.L1 && s.L1.note) || '',
         team: s.L1 ? s.L1.team : '', who: s.L1 ? s.L1.who : [], team2: s.L2 ? s.L2.team : '', who2: s.L2 ? s.L2.who : [],
+        team3: s.L3 ? s.L3.team : '', who3: s.L3 ? s.L3.who : [],
       };
     });
 
     ((res1 && res1.skipped) || []).forEach(function (L) {
       /* ตั้งไม่นับทีหลัง แต่โลนั้นนับรอบ 2 ไปแล้ว: ใช้ผลนับ (มีแถวอยู่แล้ว) ไม่ยกยอดสมุดซ้ำ */
-      if (by[L.id] || done2[L.loc]) return;
+      if (by[L.id] || done2[L.loc] || done3[L.loc]) return;
       var final = L.book, src = SRC.SKIP, e = ed[L.id] === undefined && L.old ? ed[L.old] : ed[L.id];
       if (typeof e === 'number' && isFinite(e) && e >= 0 && e !== final) { final = round3(e); src = SRC.EDIT; }
       var adj = round3(final - L.book);
       out.push({
         id: L.id, loc: L.loc, row: L.row, zone: L.zone, k: L.k, sku: L.sku, long: L.long, name: L.name, lot: L.lot, po: L.po,
-        book: L.book, r1: null, aud: null, r2: null, auto: L.book, final: final, adj: adj,
-        src: src, flag: '', plan: false, group: adj ? SRC.EDIT : SRC.SKIP, g1: '', g2: '',
-        note: 'แถว ' + L.row + ' ตั้งไว้ไม่นับรอบนี้ ยกยอดสมุดไปสมุดใหม่' + (L.note ? ' · ' + L.note : ''), team: '', who: [], team2: '', who2: [],
+        book: L.book, r1: null, aud: null, r2: null, r3: null, auto: L.book, final: final, adj: adj,
+        src: src, flag: '', plan: false, plan3: false, group: adj ? SRC.EDIT : SRC.SKIP, g1: '', g2: '', g3: '',
+        note: 'แถว ' + L.row + ' ตั้งไว้ไม่นับรอบนี้ ยกยอดสมุดไปสมุดใหม่' + (L.note ? ' · ' + L.note : ''), team: '', who: [], team2: '', who2: [], team3: '', who3: [],
       });
     });
 
@@ -2150,7 +2471,7 @@
    * และโลว่างในสมุดที่ไม่มีใครไปดู (เตือนเฉย ๆ อาจมีของที่สมุดไม่รู้)
    * @returns {{block: Array<{loc, lines, qty}>, empty: string[]}}
    */
-  function closeCheck(fin, res1, res2) {
+  function closeCheck(fin, res1, res2, res3) {
     var by = {}, block = [];
     (fin || []).forEach(function (l) {
       if (l.flag !== FLAG.NONE) return;
@@ -2159,7 +2480,7 @@
       by[l.loc].qty = round3(by[l.loc].qty + l.book);
     });
     var done2 = {};
-    ((res2 && res2.done) || []).forEach(function (u) { done2[u] = 1; });
+    ((res2 && res2.done) || []).concat((res3 && res3.done) || []).forEach(function (u) { done2[u] = 1; });
     var empty = [];
     ((res1 && res1.lines) || []).forEach(function (L) {
       if (L.group === G.LEFT && !L.sku && !L.long && !done2[L.loc] && isRealLoc(L.loc)) empty.push(L.loc);
@@ -2262,7 +2583,7 @@
       if (at) allTimes.push(at);
       if (e.who) people[e.who] = 1;
       if (e.kind === 'Audit') return;
-      if ((e.pass || 1) === 2) { r2Locs[u] = 1; if (e.team) T(e.team).r2[u] = 1; return; }
+      if ((e.pass || 1) >= 2) { r2Locs[u] = 1; if (e.team) T(e.team).r2[u] = 1; return; }
       if (!e.team) return;
       var t = T(e.team);
       t.locs[u] = 1;
@@ -2273,8 +2594,9 @@
     });
 
     var tot = finalTotals(lines);
-    /* นับจริง = มีผลนับรอบ 1 หรือรอบ 2 (ยอดสมุด ตั้งไว้ไม่นับ โลไม่มีจริง หัวหน้าใส่ยอดเอง ไม่ใช่ผลนับ) */
-    function wasCounted(l) { return (l.r1 !== null && l.r1 !== undefined) || (l.r2 !== null && l.r2 !== undefined); }
+    /* นับจริง = มีผลนับรอบ 1 2 หรือ 3 (ยอดสมุด ตั้งไว้ไม่นับ โลไม่มีจริง หัวหน้าใส่ยอดเอง ไม่ใช่ผลนับ) */
+    function has(v) { return v !== null && v !== undefined; }
+    function wasCounted(l) { return has(l.r1) || has(l.r2) || has(l.r3); }
     var counted = lines.filter(wasCounted);
     var leftBy = { book: 0, skip: 0, ghost: 0, hand: 0 };
     lines.forEach(function (l) {
@@ -2316,8 +2638,8 @@
       zr.net = round3(zr.net + l.adj); zr.val = money(zr.val + val);
       skuNet[k] = round3((skuNet[k] || 0) + l.adj);
       acc.diff = round3(acc.diff + Math.abs(l.adj)); acc.book = round3(acc.book + l.book);
-      if (l.r2 !== null && l.r2 !== undefined) recount[u] = 1;
-      if ((l.r2 !== null && l.r2 !== undefined) || l.src === SRC.EDIT) first.checked++;
+      if (has(l.r2) || has(l.r3)) recount[u] = 1;
+      if (has(l.r2) || has(l.r3) || l.src === SRC.EDIT) first.checked++;
       if (l.r1 !== null && l.r1 !== undefined) {
         first.n++;
         var right = l.r1 === l.final;
@@ -2894,9 +3216,12 @@
   function closeRows(fin, teamName) {
     var T = teamName || {};
     return (fin || []).map(function (l) {
-      var note = 'ยอดจาก' + l.src + (l.flag ? ' · ' + l.flag : '') + (l.src === SRC.EDIT ? ' · ระบบคิดได้ ' + f3(l.auto) : '') + (l.note ? ' · ' + l.note : '');
-      var who = (l.who2 && l.who2.length ? 'รอบ 2: ' + l.who2.join(', ') + ' · ' : '') + (l.who && l.who.length ? 'รอบ 1: ' + l.who.join(', ') : '');
-      var team = l.team2 ? T[l.team2] || l.team2 : T[l.team] || l.team || '';
+      var r3 = l.r3 !== null && l.r3 !== undefined;
+      var note = 'ยอดจาก' + l.src + (l.flag ? ' · ' + l.flag : '') + (l.src === SRC.EDIT ? ' · ระบบคิดได้ ' + f3(l.auto) : '')
+        + (r3 && l.src !== SRC.R3 ? ' · รอบ 3 นับได้ ' + f3(l.r3) : '') + (l.note ? ' · ' + l.note : '');
+      var who = (l.who3 && l.who3.length ? 'รอบ 3: ' + l.who3.join(', ') + ' · ' : '') + (l.who2 && l.who2.length ? 'รอบ 2: ' + l.who2.join(', ') + ' · ' : '') + (l.who && l.who.length ? 'รอบ 1: ' + l.who.join(', ') : '');
+      var tid = l.team3 || l.team2 || l.team || '';
+      var team = T[tid] || tid;
       return [l.loc, l.sku, l.long, l.name, l.lot, l.po, l.book, l.r1 === null ? '' : l.r1, l.aud === null || l.aud === undefined ? '' : l.aud,
         l.r2 === null ? '' : l.r2, l.final, l.adj, l.group, note, team, who];
     });
@@ -2980,9 +3305,11 @@
   window.WmsStocktake = {
     ZONES: ZONES, OTHER: OTHER, SKIP: SKIP, AUDIT_MIN: AUDIT_MIN, G: G, GROUPS: GROUPS, kindName: kindName,
     LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind,
+    READY: READY, readyCheck: readyCheck, readySheet: readySheet,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
+    R3: R3, R3_V: R3_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
@@ -2992,7 +3319,7 @@
     fromRow: fromRow, effective: effective, atLoc: atLoc, history: history, historyText: historyText, historySheet: historySheet, thaiTime: thaiTime, uid: uid, deviceId: deviceId,
     batch: batch, ack: ack, merge: merge,
     teamsOf: teamsOf, teamLocs: teamLocs, locCheck: locCheck, scanSku: scanSku, progress: progress,
-    skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty,
+    skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty, dupPile: dupPile,
     qtyOf: qtyOf, poChoices: poChoices, lotChoices: lotChoices,
     movesAfter: movesAfter, countLink: countLink, parseLink: parseLink,
     day2Of: day2Of, day2Test: day2Test, day2Wait: day2Wait, day2Plan: day2Plan, voidMoved: voidMoved, day2Moved: day2Moved, countedAt: countedAt,

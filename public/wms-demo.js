@@ -309,7 +309,7 @@
     return {
       app: 'transaction', at: now, today: ymd(now), last: days[3], conv: 1, lot0: 1, ob: 1,
       sheet: { url: 'https://docs.example/d/ledger/edit', gid: 0 },
-      skus: skus, pos: pos, locs: locs, days: days, rows: rows, before: null, convert: null, cap: null, sup: sup,
+      skus: skus, pos: pos, locs: locs, days: days, rows: rows, bq: [], before: null, convert: null, cap: null, sup: sup,
     };
   }
 

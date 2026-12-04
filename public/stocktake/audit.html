@@ -196,7 +196,7 @@ function alerts() {
   if (r.status === 'ตั้งค่า') return '<div class="alert warn">ยังไม่เริ่มนับ</div>';
   const out = [];
   if (r.day === 1) out.push('<div class="alert">นับ 2 วัน · วันนี้วันแรก โลที่ยังขายอยู่จะนับวันที่ 2</div>');
-  if (r.pass >= 2 && r.status !== 'ปิดแล้ว') out.push('<div class="alert">กำลังนับรอบ 2 (นับซ้ำบางโล) · ตัวเลขโลที่รอนับซ้ำอาจเปลี่ยน</div>');
+  if (r.pass >= 2 && r.status !== 'ปิดแล้ว') out.push(`<div class="alert">กำลังนับซ้ำบางโล (รอบ ${r.pass >= 3 ? '2–3' : '2'}) · ตัวเลขโลที่รอนับซ้ำอาจเปลี่ยน</div>`);
   if (r.status === 'ปิดแล้ว') out.push('<div class="alert">ปิดรอบแล้ว</div>');
   return out.join('');
 }
@@ -206,7 +206,7 @@ function shell() {
     <input id="q" class="au-q" type="search" placeholder="ค้น SKU / ชื่อสินค้า · วางรายการ SKU ได้" value="${esc(A.q)}"
       autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="ค้น SKU">
     <div class="chips" id="chips"></div>
-    <div class="help" id="help" hidden>ตัวเลข = ที่ทีม Inventory นับได้ (ไม่ใช่ยอดในสมุด) · โลที่นับซ้ำรอบ 2 แล้วใช้ตัวเลขรอบ 2<br>
+    <div class="help" id="help" hidden>ตัวเลข = ที่ทีม Inventory นับได้ (ไม่ใช่ยอดในสมุด) · โลที่นับซ้ำแล้วใช้ตัวเลขรอบล่าสุด (รอบ 2 หรือ 3)<br>
       นับครบ = ทุกโลของ SKU นี้นับแล้ว · โลของ SKU = โลที่สมุดบอกว่ามี กับโลที่ Inventory นับเจอ<br>
       วางรายการ SKU จาก Excel (Ctrl+V) ได้ทีละหลายตัว · แตะแถวเพื่อดูราย Location / LOT / PO</div>
   </div><div id="list"></div>`;
@@ -228,7 +228,7 @@ function locsTable(s) {
   const rows = [];
   s.locs.forEach(l => {
     const tags = `<span class="tag ${LOC_TAG[l.st] || 'mute'}">${esc(l.st)}</span>` +
-      (l.recount ? ' <span class="tag wait">รอนับซ้ำ</span>' : '') + (l.pass === 2 ? ' <span class="tag mute">รอบ 2</span>' : '') +
+      (l.recount ? ' <span class="tag wait">รอนับซ้ำ</span>' : '') + (l.pass >= 2 ? ` <span class="tag mute">รอบ ${l.pass}</span>` : '') +
       (l.extra && l.qty ? ' <span class="tag mute">นอกสมุด</span>' : '');
     const lots = l.lots.length ? l.lots : [null];
     lots.forEach((x, i) => {

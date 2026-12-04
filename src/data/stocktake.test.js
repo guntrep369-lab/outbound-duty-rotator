@@ -71,7 +71,7 @@ describe('stocktake-api.gs — รหัสและรอบนับ', () => {
     expect(b.round.id).toMatch(/^ST\d{6}-2$/);
     expect(a.round).toMatchObject({ status: 'ตั้งค่า', pass: 0, set: 0, cutoff: '2026-11-14 18:00', settings: { auditMin: 20 } });
     api.get({ api: 'st-rounds', t: HEAD });
-    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2']);
+    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2', 'แผนนับรอบ 3']);
     expect(api.ss.tab('บันทึกนับ').grid[0]).toContain('รหัสแถว');
     expect(api.get({ api: 'st-rounds', t: HEAD }).rounds.map((r) => r.id)).toEqual([b.round.id, a.round.id]);
   });
@@ -268,7 +268,7 @@ describe('stocktake-api.gs — แผนรอบ 2 นับรอบ 2 แล�
     expect(res.saved).toBe(2);
     expect(res.rejected).toEqual([{ uid: 'p2-1', why: 'สมชาย นับโล R1-01-01 ในรอบ 1 แล้ว ให้คนอื่นนับ' }]);
     const view = api.get({ api: 'st-round', round: id });
-    expect(view.plan).toEqual([['R1-01-01', ['สมชาย']]]);
+    expect(view.plan, 'ช่องที่ 3 = รอบนับของแผน').toEqual([['R1-01-01', ['สมชาย'], 2]]);
     expect(JSON.stringify(view)).not.toContain('ขาด 3');
     expect(view.teams.find((t) => t.pass === 2)).toMatchObject({ id: 'INV1', zones: ['R1-01-01'] });
   });
@@ -366,7 +366,7 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
     const id = ready(api);
     expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
     expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.LOOK_V });
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.R3_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -1667,7 +1667,7 @@ describe('นับ 2 วัน', () => {
     expect(res.round.settings).toMatchObject({ auditMin: 30, day2: { zones: ['A'], row1: 500 } });
   });
 
-  it('วันแรก: หน้ากรอกไม่เห็นโลที่รอวันที่ 2 และสคริปต์ไม่รับผลนับของโลนั้น · ปิดรับนับไม่ได้จนกว่าจะเปิดวันที่ 2', () => {
+  it('วันแรก: หน้ากรอกไม่เห็นโลที่รอวันที่ 2 และสคริปต์ไม่รับผลนับของโลนั้น · ปิดรับรอบ 1 วันแรกได้ แต่ปิดรอบไม่ได้จนกว่าจะเปิดวันที่ 2', () => {
     const api = loadStocktake();
     const id = ready(api);
     set(api, id, D2);
@@ -1680,15 +1680,16 @@ describe('นับ 2 วัน', () => {
     expect(res.saved).toBe(1);
     expect(res.rejected).toEqual([{ uid: 'a1', why: expect.stringMatching(/นับวันที่ 2/) }]);
     expect(res.round.day).toBe(1);
-    expect(api.post({ op: 'st-status', t: HEAD, round: id, status: 'วิเคราะห์' }).error).toMatch(/ยังไม่ได้เปิดนับวันที่ 2/);
+    expect(api.post({ op: 'st-status', t: HEAD, round: id, status: 'วิเคราะห์' }).round.status, 'รุ่น 9: เคลียร์รอบ 2/3 ของวันแรกได้').toBe('วิเคราะห์');
+    expect(api.post({ op: 'st-close', t: HEAD, round: id, approver: 'หัวหน้าสมมติ', lines: [['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 8, '', '', 8, -2, 'ขาด', 'ยอดจากรอบ 1', 'ทีม 1', 'สมชาย']] }).error).toMatch(/ยังไม่ได้เปิดนับวันที่ 2/);
   });
 
-  it('เปิดวันที่ 2: ระหว่างนับรอบ 1 เท่านั้น เปิดซ้ำไม่ได้ · หน้ากรอกเห็นครบทุกโล รู้ว่าโลไหนต้องนับใหม่ · ส่งผลนับโลวันที่ 2 ได้', () => {
+  it('เปิดวันที่ 2: หลังเริ่มนับรอบ 1 เปิดซ้ำไม่ได้ · หน้ากรอกเห็นครบทุกโล รู้ว่าโลไหนต้องนับใหม่ · ส่งผลนับโลวันที่ 2 ได้', () => {
     const api = loadStocktake();
     const id = ready(api, { start: false });
     expect(api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: [] }).error).toMatch(/ไม่ได้แบ่งนับ 2 วัน/);
     set(api, id, D2);
-    expect(api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: [] }).error).toMatch(/ระหว่างนับรอบ 1/);
+    expect(api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: [] }).error).toMatch(/หลังเริ่มนับรอบ 1/);
     api.post({ op: 'st-status', t: HEAD, round: id, status: 'นับรอบ 1' });
     expect(api.post({ op: 'st-day2-open', round: id, moved: [] }).error).toMatch(/รหัสหัวหน้า/);
     const res = api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: ['r1-01-02', 'R1-01-02'], by: 'หัวหน้าสมมติ' });
@@ -1728,13 +1729,13 @@ describe('นับ 2 วัน — หน้าหัวหน้าและ�
     expect(IDX).toMatch(/ST\.analyze\(\{[^}]*pass: 1, day2: day2\(\) \}\)/);
   });
 
-  it('หน้าหัวหน้า: เปิดวันที่ 2 = ดึงยอดสมุดใหม่ก่อน แล้วส่งโลวันแรกที่ขยับ · ปิดรับนับไม่ได้ถ้ายังไม่เปิดวันที่ 2', () => {
+  it('หน้าหัวหน้า: เปิดวันที่ 2 = ดึงยอดสมุดใหม่ก่อน แล้วส่งโลวันแรกที่ขยับ · ปิดรอบไม่ได้ถ้ายังไม่เปิดวันที่ 2', () => {
     const at = IDX.indexOf('async function openDay2(');
     const body = IDX.slice(at, IDX.indexOf('\n}\n', at));
     expect(body.indexOf('await pullCore(r)')).toBeGreaterThan(-1);
     expect(body.indexOf("op: 'st-day2-open'")).toBeGreaterThan(body.indexOf('await pullCore(r)'));
     expect(body).toMatch(/ST\.day2Moved\(fifo, d, /);
-    expect(IDX).toMatch(/if \(d2 && !d2\.on\) \{ alert\('ยังไม่ได้เปิดนับวันที่ 2/);
+    expect(IDX).toMatch(/if \(d2c && !d2c\.on\) \{ alert\('ยังปิดรอบไม่ได้/);
   });
 
   it('หน้าหัวหน้า: เช็คสมุดวันแรกดูเฉพาะแถวที่แตะโลวันแรก (ขายจากโลเปิดเป็นเรื่องปกติ)', () => {
@@ -2716,5 +2717,410 @@ describe('ลิงก์ Audit — ทีม Audit นับแยกเอง 
     const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
     expect(page).toContain("api: 'st-look'");
     expect(page.indexOf('wms-demo.js')).toBeLessThan(page.indexOf('wms-gas.js'));
+  });
+});
+
+describe('เช็คสมุดก่อนนับ — ของเพี้ยนในสมุดที่ต้องแก้ก่อนดึงยอดตั้งต้น', () => {
+  /* เลขแถวในสมุด = ลำดับในรายการ + 2 */
+  const rows = [
+    L({ to: 'R1-01-01', qty: 10 }),                                          // 2 ปกติ
+    L({ from: 'R1-01-01', qty: 4, type: 'ขาย', note: '01/11/2026' }),         // 3 ยังเหลือ 6
+    L({ sku: 'BBB001', to: 'R1-01-02', qty: 5 }),                            // 4
+    L({ sku: 'BBB001', from: 'R1-01-02', qty: 7, type: 'ขาย' }),              // 5 ติดลบครั้งแรก
+    L({ sku: 'BBB001', to: 'R1-01-02', qty: 3 }),                            // 6 กลับมาเป็นบวก
+    L({ sku: 'BBB001', from: 'R1-01-02', qty: 3, type: 'ขาย' }),              // 7 ติดลบอีก → แถวที่ต้องแก้
+    L({ sku: 'CCC001', to: 'DOCK', qty: 6 }),                                // 8 ชื่อโลไม่มีในผัง
+    L({ sku: 'CCC001', from: 'DOCK', to: 'R1-01-03', qty: 2, type: 'เบิก' }), // 9 ยังค้างที่ DOCK 4
+    L({ sku: 'DDD001', to: 'R1-01-04', qty: 'สิบ' }),                        // 10 จำนวนพิมพ์เป็นข้อความ
+    L({ sku: 'DDD001', to: 'R1-01-04', qty: '' }),                           // 11 จำนวนว่าง
+    L({ sku: 'DDD001', from: '', qty: 2, type: 'ขาย' }),                     // 12 ไม่มี Location เบิก
+    L({ sku: 'EEE001', to: 'R1-01-05', qty: 3, lot: 0, po: 0 }),             // 13 LOT 0 / PO 0
+    L({ sku: 'EEE001', to: 'R1-01-06', qty: 3, lot: '' }),                   // 14 LOT ว่าง
+    L({ sku: 'FFF001', to: 'IQA', qty: 2 }),                                 // 15 ของค้างที่ IQA
+    L({ sku: 'GGG001', from: 'R1-02-01', qty: 2, type: 'ขาย' }),              // 16 ขายก่อนลงรับ
+    L({ sku: 'GGG001', to: 'R1-02-01', qty: 5 }),                            // 17 สุดท้ายเหลือ 3 ไม่ติดลบ
+    L({ sku: 'HHH001', to: 'XX-9', qty: 1 }),                                // 18 ชื่อผิด แต่ย้ายออกหมดแล้ว
+    L({ sku: 'HHH001', from: 'XX-9', to: 'R1-02-02', qty: 1, type: 'เบิก' }), // 19
+    L({ sku: 'JJJ001', from: 'R9-01-01', qty: 9, type: 'ขาย' }),              // 20 แถว R9 ไม่นับรอบนี้
+  ];
+  const fifo = () => JSON.parse(JSON.stringify(txApi(rows).fifo_()));
+  const by = (res) => Object.fromEntries(res.groups.map((g) => [g.key, g.items]));
+
+  it('tx-api.gs ส่งแถวที่ QTY ไม่ใช่ตัวเลขมาใน bq', () => {
+    expect(fifo().bq).toEqual([[10, 'สิบ'], [11, '']]);
+  });
+
+  it('แยกห้าเรื่อง บอกแถวที่ต้องแก้ ไม่โวยกองที่ยอดกลับมาปกติ', () => {
+    const res = S.readyCheck(fifo(), { skip: ['R9'] });
+    const g = by(res);
+    expect(g.neg.map((i) => [i.loc, i.sku, i.qty, i.rows])).toEqual([['R1-01-02', 'BBB001', -2, [7]]]);
+    expect(g.ghost.map((i) => [i.loc, i.sku, i.qty, i.rows])).toEqual([['DOCK', 'CCC001', 4, [8, 9]]]);
+    expect(g.row.map((i) => [i.rows[0], i.why, i.loc])).toEqual([
+      [10, 'จำนวน "สิบ" ไม่ใช่ตัวเลข', 'R1-01-04'], [11, 'จำนวนว่าง', 'R1-01-04'], [12, 'ไม่มี Location เบิก', ''],
+    ]);
+    expect(g.code.map((i) => [i.loc, i.lot, i.po, i.rows])).toEqual([['R1-01-05', '0', '0', [13]], ['R1-01-06', '', '9900000001', [14]]]);
+    expect(g.iqa.map((i) => [i.loc, i.sku, i.qty])).toEqual([['IQA', 'FFF001', 2]]);
+    expect([res.bad, res.warn, res.info, res.qty]).toEqual([5, 2, 1, true]);
+    expect(res.groups.map((x) => x.level)).toEqual(['bad', 'bad', 'bad', 'warn', 'info']);
+  });
+
+  it('แถวที่ไม่นับรอบนี้ไม่ต้องเช็ค ไม่ใส่ skip ก็ขึ้นติดลบ', () => {
+    expect(by(S.readyCheck(fifo(), {})).neg.map((i) => i.loc)).toEqual(['R1-01-02', 'R9-01-01']);
+  });
+
+  it('สคริปต์สมุดรุ่นเก่า (ไม่มี bq) ยังเช็คเรื่องอื่นได้ และบอกว่าเช็คจำนวนไม่ได้', () => {
+    const f = fifo();
+    delete f.bq;
+    const res = S.readyCheck(f, { skip: ['R9'] });
+    expect(res.qty).toBe(false);
+    expect(by(res).row.map((i) => i.rows[0])).toEqual([12]);
+    expect(by(res).neg).toHaveLength(1);
+  });
+
+  it('รายการเยอะ ขึ้นเลขแถวล่าสุด 5 แถว ที่เหลือบอกเป็นจำนวน', () => {
+    const many = [L({ to: 'NOWHERE', qty: 1 }), ...Array.from({ length: 7 }, () => L({ to: 'NOWHERE', qty: 1 }))];
+    const it0 = S.readyCheck(JSON.parse(JSON.stringify(txApi(many).fifo_())), {}).groups[1].items[0];
+    expect([it0.qty, it0.rows, it0.more]).toEqual([8, [5, 6, 7, 8, 9], 3]);
+  });
+
+  it('สมุดสะอาด ไม่มีอะไรต้องแก้ และ Excel มีหัวตารางกับทุกรายการ', () => {
+    const clean = S.readyCheck(JSON.parse(JSON.stringify(txApi(rows.slice(0, 2)).fifo_())), {});
+    expect([clean.bad, clean.warn, clean.info]).toEqual([0, 0, 0]);
+    const sh = S.readySheet(S.readyCheck(fifo(), { skip: ['R9'] }));
+    expect(sh.aoa[0]).toEqual(['เรื่อง', 'Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'ยอดในสมุด', 'แถวในสมุด', 'ต้องแก้ยังไง']);
+    expect(sh.aoa).toHaveLength(1 + 8);
+    expect(sh.aoa.find((r) => r[0] === 'ชื่อโลไม่มีในผัง').slice(1, 3).concat(sh.aoa.find((r) => r[0] === 'ชื่อโลไม่มีในผัง')[8])).toEqual(['DOCK', 'CCC001', '8, 9']);
+    expect(sh.aoa.find((r) => r[8] === '10')[7]).toBe('จำนวน "สิบ" ไม่ใช่ตัวเลข');
+  });
+
+  it('หน้าหัวหน้ามีขั้นเช็คสมุดก่อนดึงยอด และดึงยอดแล้วใช้ผลเช็คชุดเดียวกัน', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+    expect(page).toContain('data-act="ready"');
+    expect(page).toContain("act === 'ready') readyRun()");
+    expect(page).toContain('ST.readyCheck(fifo');
+    expect(page.indexOf('readySet(r, fifo, chk)')).toBeGreaterThan(page.indexOf('async function pullCore'));
+  });
+});
+
+describe('กองซ้ำในมือถือ — บอกว่าใครนับไว้ แก้กองเดิมเป็นปุ่มหลัก', () => {
+  const at = (hm) => `2026-12-19T${hm}:00+07:00`;
+  const row = (o) => ({ type: 'นับ', uid: o.uid, who: o.who, sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001-05', qty: o.qty, at: at(o.hm) });
+  const rows = [
+    row({ uid: 'a', who: 'สมชาย', qty: 12, hm: '10:42' }),
+    { type: 'นับ', uid: 'b', who: 'สมชาย', sku: 'AAA001', long: 'AAA0000000001', lot: '9', po: '9900000001', qty: 3, at: at('10:43') },
+    { type: 'ว่าง', uid: 'c', who: 'มานี', qty: 0, at: at('09:00') },
+  ];
+  const v = (o) => ({ sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', qty: 12, ...o });
+
+  it('ตรง SKU + LOT + PO (เลขหลัก) บอกใคร เท่าไร เวลาเท่าไร · คนละ LOT ไม่นับว่าซ้ำ', () => {
+    const d = S.dupPile(rows, v(), 'มานี');
+    expect(d.piles.map((p) => [p.uid, p.who, p.mine, p.qty, S.thaiTime(p.at).t.slice(0, 5)])).toEqual([['a', 'สมชาย', false, 12, '10:42']]);
+    expect([d.last.uid, d.qty, d.same]).toEqual(['a', 12, true]);
+    expect(S.dupPile(rows, v({ lot: '10' }), 'มานี')).toBeNull();
+    expect(S.dupPile(rows, v({ po: '9900000002' }), 'มานี')).toBeNull();
+    expect(S.dupPile([], v(), 'มานี')).toBeNull();
+  });
+
+  it('พิมพ์ไม่เท่ากองเดิม same = false · นับเองไว้ = mine · หลายกองเรียงเก่า → ใหม่ กองล่าสุดเป็นกองที่จะแก้', () => {
+    const more = rows.concat([row({ uid: 'd', who: 'มานี', qty: 5, hm: '11:05' })]);
+    const d = S.dupPile(more, v({ qty: 15, sku: 'aaa001', long: '' }), 'มานี');
+    expect(d.piles.map((p) => [p.uid, p.mine])).toEqual([['a', false], ['d', true]]);
+    expect([d.last.uid, d.qty, d.same]).toEqual(['d', 17, false]);
+  });
+
+  it('หน้ามือถือ: แผ่นเลือกแทน confirm ปุ่มหลักแก้กองเดิม แก้ = แถวนับใหม่ชี้กองเดิม', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+    expect(page).toContain('id="dupBox"');
+    expect(page).toContain('ST.dupPile(rows, v, ME.who)');
+    expect(page).toMatch(/class="ct-btn p w" data-act="dup-edit"/);
+    expect(page).toContain("push('นับ', { ...v, ref: d.last.uid })");
+    expect(page).toContain("case 'dup-add': dupPick('add')");
+  });
+});
+
+/*
+ * นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน (ผู้ใช้สั่ง 2026-12-03)
+ *   วันแรกเคลียร์โลวันแรกให้จบ (รอบ 1 → 2 → 3) วันที่ 2 จะได้โฟกัสเฉพาะโลวันที่ 2
+ *   รอบ 3 = โลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน · คนที่นับโลนั้นในรอบ 1 หรือ 2 ห้ามนับ
+ * พังแล้วเสียจริง: ผลนับรอบ 3 ทับแผนรอบ 2 / คนเดิมนับซ้ำแล้วยืนยันตัวเลขผิดของตัวเอง / ปิดรอบก่อนนับวันที่ 2
+ */
+describe('รอบ 3 — สคริปต์ (stocktake-api.gs รุ่น 9)', () => {
+  const PLAN2 = [['R1-01-01', 'R1', 'ขาด 2', 'INV2', ['สมชาย'], 'INV1', 'R']];
+  const PLAN3 = [['R1-01-01', 'R1', 'รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', 'INV1', ['สมชาย', 'มานะ'], 'INV1', 'R']];
+  const it2 = (o) => item({ pass: 2, team: 'INV2', who: 'มานะ', qty: 9, ...o });
+  const it3 = (o) => item({ pass: 3, team: 'INV1', who: 'สมหญิง', qty: 8, ...o });
+  const st = (api, id, status) => api.post({ op: 'st-status', t: HEAD, round: id, status });
+
+  /** รอบที่นับรอบ 1 กับรอบ 2 เสร็จแล้ว (ปิดรับรอบ 2) */
+  function after2(api) {
+    const id = ready(api);
+    api.post({ op: 'st-count', round: id, items: [item({ uid: 'p1', qty: 8 })] });
+    st(api, id, 'วิเคราะห์');
+    api.post({ op: 'st-plan', t: HEAD, round: id, plan: PLAN2 });
+    st(api, id, 'นับรอบ 2');
+    api.post({ op: 'st-count', round: id, items: [it2({ uid: 'p2' })] });
+    st(api, id, 'วิเคราะห์');
+    return id;
+  }
+
+  it('รุ่นสคริปต์ 9 · หน้าเว็บรู้จักรุ่นที่ต้องใช้ แต่ไม่เพิ่ม API_V (หน้าอื่นไม่ขึ้นแถบให้ Deploy)', () => {
+    expect(loadStocktake().get({}).v).toBeGreaterThanOrEqual(9);
+    expect(S.R3_V).toBe(9);
+    expect(S.API_V).toBeLessThan(S.R3_V);
+  });
+
+  it('แผนรอบ 3: ทำได้หลังปิดรับรอบ 2 ของวันนี้ · เก็บแท็บแยก ไม่ทับแผนรอบ 2 · ทีมรอบนับ 3 ได้รายการโล', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    st(api, id, 'วิเคราะห์');
+    expect(api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 }).error, 'ยังไม่นับรอบ 2').toMatch(/หลังปิดรับนับรอบ 2/);
+    api.post({ op: 'st-plan', t: HEAD, round: id, plan: PLAN2 });
+    st(api, id, 'นับรอบ 2');
+    expect(api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 }).error, 'รอบ 2 ยังเปิดอยู่').toMatch(/หลังปิดรับนับรอบ 2/);
+    st(api, id, 'วิเคราะห์');
+    const res = api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3, opts: { groups: ['รอบ 1 ≠ รอบ 2'] }, by: 'หัวหน้าสมมติ' });
+    expect(res.error).toBeUndefined();
+    expect(res.plan).toEqual([['R1-01-01', 'R1', 'รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', 'INV1', ['สมชาย', 'มานะ'], 'INV1']]);
+    expect(res.teams.filter((t) => t.pass === 3)).toEqual([expect.objectContaining({ id: 'INV1', zones: ['R1-01-01'] })]);
+    expect(res.teams.filter((t) => t.pass === 2), 'ทีมรอบ 2 อยู่ครบ').toEqual([expect.objectContaining({ id: 'INV2', zones: ['R1-01-01'] })]);
+    expect(res.round.settings).toMatchObject({ r3: { groups: ['รอบ 1 ≠ รอบ 2'] }, plan3Rows: 1, plan3By: 'หัวหน้าสมมติ' });
+    expect(res.round.settings.planRows, 'ค่าตั้งแผนรอบ 2 ไม่โดนทับ').toBe(1);
+    const head = api.get({ api: 'st-head', t: HEAD, round: id });
+    expect(head.plan).toEqual([['R1-01-01', 'R1', 'ขาด 2', 'INV2', ['สมชาย'], 'INV1']]);
+    expect(head.plan3).toHaveLength(1);
+    expect(api.ss.tab('แผนนับรอบ 3').grid).toHaveLength(2);
+  });
+
+  it('นับรอบ 3: ต้องมีแผนก่อน · เปิดแล้วรอบนับเป็น 3 · กลับไปนับรอบ 1 ไม่ได้ · กลับไปนับรอบ 2 ต่อได้', () => {
+    const api = loadStocktake();
+    const id = after2(api);
+    expect(st(api, id, 'นับรอบ 3').error).toMatch(/แผนนับรอบ 3/);
+    api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 });
+    const on = st(api, id, 'นับรอบ 3').round;
+    expect(on).toMatchObject({ status: 'นับรอบ 3', pass: 3, settings: expect.objectContaining({ cur: 3, top: 3 }) });
+    expect(api.get({ api: 'st-round', round: id }).round).toMatchObject({ pass: 3, cur: 3 });
+    expect(api.get({ api: 'st-mine', round: id, team: 'INV1', since: 0 }).round).toMatchObject({ cur: 3 });
+    expect(st(api, id, 'วิเคราะห์').round).toMatchObject({ status: 'วิเคราะห์', pass: 3 });
+    expect(st(api, id, 'นับรอบ 1').error).toMatch(/รอบ 2 ของวันนี้/);
+    expect(st(api, id, 'นับรอบ 2').round.settings, 'นับรอบ 2 ต่อ').toMatchObject({ cur: 2, top: 3 });
+  });
+
+  it('รอบ 3: คนที่นับโลนั้นในรอบ 1 หรือรอบ 2 ส่งไม่ได้ · คนอื่นส่งได้ · แถวรอบ 2 ที่ค้างในเครื่องยังส่งเข้ามาได้', () => {
+    const api = loadStocktake();
+    const id = after2(api);
+    api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 });
+    expect(api.post({ op: 'st-count', round: id, items: [it3({ uid: 'p3-0' })] }).rejected[0].why).toMatch(/รอบนับ 3 ยังไม่เปิด/);
+    st(api, id, 'นับรอบ 3');
+    const res = api.post({ op: 'st-count', round: id, items: [
+      it3({ uid: 'p3-1', who: 'สมชาย' }), it3({ uid: 'p3-2', who: 'มานะ' }), it3({ uid: 'p3-3' }), it2({ uid: 'p2-late', who: 'สมหญิง', team: 'INV2' }),
+    ] });
+    expect(res.saved).toBe(2);
+    expect(res.rejected).toEqual([
+      { uid: 'p3-1', why: 'สมชาย นับโล R1-01-01 ในรอบ 1 หรือ 2 แล้ว ให้คนอื่นนับ' },
+      { uid: 'p3-2', why: 'มานะ นับโล R1-01-01 ในรอบ 1 หรือ 2 แล้ว ให้คนอื่นนับ' },
+    ]);
+    const view = api.get({ api: 'st-round', round: id });
+    expect(view.plan, 'หน้ากรอกรู้ว่าห้ามใครในรอบไหน').toEqual([['R1-01-01', ['สมชาย'], 2], ['R1-01-01', ['สมชาย', 'มานะ'], 3]]);
+    expect(JSON.stringify(view)).not.toContain('ต่าง 1');
+  });
+
+  it('ไม่แบ่งวัน: ปิดรอบได้หลังรอบ 3 · บันทึกค่าตั้งรอบจากหน้าที่เปิดค้างไว้ไม่ลบรอบนับที่กำลังเปิด', () => {
+    const api = loadStocktake();
+    const id = after2(api);
+    api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 });
+    st(api, id, 'นับรอบ 3');
+    const saved = api.post({ op: 'st-round-save', t: HEAD, round: { ...ROUND, id, settings: { auditMin: 30 } } });
+    expect(saved.round.settings).toMatchObject({ auditMin: 30, cur: 3, top: 3 });
+    const row = ['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 8, '', 9, 8, -2, 'ขาด', 'ยอดจากรอบ 3', 'ทีม 1', 'รอบ 3: สมหญิง'];
+    expect(api.post({ op: 'st-close', t: HEAD, round: id, approver: 'หัวหน้าสมมติ', lines: [row] }).round.status).toBe('ปิดแล้ว');
+  });
+
+  it('นับ 2 วัน: วันแรกรอบ 1 → 2 → 3 ของโลวันแรก · เปิดวันที่ 2 กลับมารอบ 1 · วันที่ 2 ต้องนับรอบ 2 ใหม่ก่อนรอบ 3 · ปิดรอบได้หลังวันที่ 2', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    api.post({ op: 'st-day2', t: HEAD, round: id, day2: { zones: ['A'], locs: [], openToo: 0 } });
+    api.post({ op: 'st-count', round: id, items: [item({ uid: 'p1', qty: 8 })] });
+    expect(st(api, id, 'วิเคราะห์').round.status).toBe('วิเคราะห์');
+    expect(api.post({ op: 'st-close', t: HEAD, round: id, approver: 'หัวหน้าสมมติ', lines: [['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 8, '', '', 8, -2, 'ขาด', 'ยอดจากรอบ 1', 'ทีม 1', 'สมชาย']] }).error).toMatch(/ยังไม่ได้เปิดนับวันที่ 2/);
+    api.post({ op: 'st-plan', t: HEAD, round: id, plan: PLAN2 });
+    st(api, id, 'นับรอบ 2');
+    api.post({ op: 'st-count', round: id, items: [it2({ uid: 'p2' })] });
+    st(api, id, 'วิเคราะห์');
+    api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 });
+    st(api, id, 'นับรอบ 3');
+    expect(api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: [] }).error, 'รอบ 3 ยังเปิดอยู่').toMatch(/ปิดรับนับรอบ 3ของวันแรกก่อน/);
+    st(api, id, 'วิเคราะห์');
+
+    const open = api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: [], by: 'หัวหน้าสมมติ' });
+    expect(open.round).toMatchObject({ status: 'นับรอบ 1', pass: 3, settings: expect.objectContaining({ cur: 1, top: 1 }) });
+    expect(api.get({ api: 'st-round', round: id }).round).toMatchObject({ day: 2, cur: 1 });
+    const late = api.post({ op: 'st-count', round: id, items: [it3({ uid: 'p3-late' }), item({ uid: 'a1', team: 'INV2', who: 'มานะ', loc: 'A-01-01', qty: 3 })] });
+    expect(late.saved, 'แถวรอบ 3 ของวันแรกที่ค้างส่ง + รอบ 1 วันที่ 2').toBe(2);
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).plan3, 'แผนรอบ 3 วันแรกอยู่ครบ').toHaveLength(1);
+
+    st(api, id, 'วิเคราะห์');
+    expect(st(api, id, 'นับรอบ 3').error, 'วันที่ 2 ยังไม่ได้นับรอบ 2').toMatch(/นับรอบ 2 ของวันนี้ก่อน/);
+    expect(api.post({ op: 'st-plan', t: HEAD, round: id, pass: 3, plan: PLAN3 }).error).toMatch(/รอบ 2 ของวันนี้/);
+    expect(st(api, id, 'นับรอบ 1').round.status, 'วันที่ 2 ยังเปิดรอบ 1 ต่อได้').toBe('นับรอบ 1');
+    st(api, id, 'วิเคราะห์');
+    api.post({ op: 'st-plan', t: HEAD, round: id, plan: [...PLAN2, ['A-01-01', 'A-01', 'ขาด 1', 'INV1', ['มานะ'], 'INV2', 'A']] });
+    expect(st(api, id, 'นับรอบ 2').round.settings).toMatchObject({ cur: 2, top: 2 });
+    st(api, id, 'วิเคราะห์');
+    expect(st(api, id, 'นับรอบ 1').error).toMatch(/รอบ 2 ของวันนี้/);
+    const row = ['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 8, '', 9, 8, -2, 'ขาด', 'ยอดจากรอบ 3', 'ทีม 1', 'รอบ 3: สมหญิง'];
+    expect(api.post({ op: 'st-close', t: HEAD, round: id, approver: 'หัวหน้าสมมติ', lines: [row] }).round.status).toBe('ปิดแล้ว');
+  });
+
+  it('รอบเก่าที่ไม่มี cur / top ใช้ pass แบบเดิม', () => {
+    expect(S.curPass({ pass: 2 })).toBe(2);
+    expect(S.curPass({ pass: 3, settings: { cur: 1 } })).toBe(1);
+    expect(S.curPass({ pass: 2, cur: 2 })).toBe(2);
+    expect(S.topPass({ pass: 2, settings: {} })).toBe(2);
+    expect(S.topPass({ pass: 3, settings: { top: 1 } })).toBe(1);
+    expect(S.curPass(null)).toBe(0);
+  });
+});
+
+describe('รอบ 3 — เลือกโล ห้ามคนเดิม ยอดสุดท้าย', () => {
+  const T3 = [
+    { pass: 1, id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย', 'สมหญิง'], zones: ['R1'] },
+    { pass: 1, id: 'INV2', kind: 'Inventory', name: 'ทีม 2', members: ['มานะ'], zones: ['A-01'] },
+    { pass: 1, id: 'INV3', kind: 'Inventory', name: 'ทีม 3', members: ['ดวงใจ'], zones: [] },
+  ];
+  const LOCS3 = LOCS.map((l) => ({ loc: l[0], zone: l[1], group: l[2] }));
+  const SKUS = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ']];
+  const e = (o) => ({ uid: o.uid, kind: 'Inventory', type: 'นับ', at: 1000, lot: '8', po: '9900000001', ...o });
+  /* รอบ 1: ขาดทุกโล · รอบ 2: R1-01-01 ได้ 9 (≠ รอบ 1) · R1-01-02 ได้ 3 เท่ารอบ 1 (ต่างจริง) · A-01-01 ยังไม่นับ */
+  const E1 = [
+    e({ uid: 'a', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'R1-01-01', sku: 'AAA001', long: 'AAA0000000001', qty: 8 }),
+    e({ uid: 'b', pass: 1, team: 'INV1', who: 'สมหญิง', loc: 'R1-01-02', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 3 }),
+    e({ uid: 'c', pass: 1, team: 'INV2', who: 'มานะ', loc: 'A-01-01', sku: 'AAA001', long: 'AAA0000000001', qty: 2 }),
+    e({ uid: 'd', pass: 1, team: 'INV2', who: 'มานะ', loc: 'A-01-02', type: 'ว่าง', qty: 0 }),
+  ];
+  const E2 = [
+    e({ uid: 'f', pass: 2, team: 'INV2', who: 'มานะ', loc: 'R1-01-01', sku: 'AAA001', long: 'AAA0000000001', qty: 9 }),
+    e({ uid: 'g', pass: 2, team: 'INV2', who: 'มานะ', loc: 'R1-01-02', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 3 }),
+  ];
+  const P2 = [
+    ['R1-01-01', 'R1', 'ขาด 2', 'INV2', ['สมชาย'], 'INV1'],
+    ['R1-01-02', 'R1', 'ขาด 1', 'INV2', ['สมหญิง'], 'INV1'],
+    ['A-01-01', 'A-01', 'ขาด 1', 'INV1', ['มานะ'], 'INV2'],
+  ];
+  const P2T = (teams) => teams.concat([
+    { pass: 2, id: 'INV2', kind: 'Inventory', name: 'ทีม 2', members: ['มานะ'], zones: ['R1-01-01', 'R1-01-02'] },
+    { pass: 2, id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย', 'สมหญิง'], zones: ['A-01-01'] },
+  ]);
+  const run = (entries, teams = T3) => {
+    const all = P2T(teams);
+    const res1 = S.analyze({ piles: PILES, entries, teams: all, locs: LOCS3, skus: SKUS, pass: 1 });
+    const only = P2.map((p) => p[0]);
+    const res2 = S.analyze({ piles: PILES, entries, teams: all, locs: only.map((loc) => ({ loc })), skus: SKUS, pass: 2, only });
+    return { res1, res2, all };
+  };
+
+  it('plan3: เลือกโลที่รอบ 1 ≠ รอบ 2 กับโลที่รอบ 2 ยังไม่นับ · รอบ 1 = รอบ 2 แต่ไม่ตรงสมุด = ต่างจริง ไม่นับซ้ำ', () => {
+    const { res1, res2, all } = run(E1.concat(E2));
+    const p = S.plan3(res1, res2, { teams: all, plan2: P2 });
+    expect(p.locs.map((l) => l.loc).sort()).toEqual(['A-01-01', 'R1-01-01']);
+    const r = p.locs.find((l) => l.loc === 'R1-01-01');
+    expect(r).toMatchObject({ tags: ['รอบ 1 ≠ รอบ 2'], why: 'รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', r1team: 'INV1', r2team: 'INV2', team: 'INV3' });
+    expect(r.forbid.slice().sort(), 'คนนับรอบ 1 + รอบ 2').toEqual(['มานะ', 'สมชาย'].sort());
+    expect(p.locs.find((l) => l.loc === 'A-01-01')).toMatchObject({ tags: ['รอบ 2 ยังไม่นับ'], forbid: ['มานะ'], team: 'INV3' });
+    expect(p.teams.find((t) => t.id === 'INV3')).toMatchObject({ pass: 3, locs: 2 });
+    expect(p.teams.every((t) => t.pass === 3)).toBe(true);
+    expect(S.planRows(p).find((x) => x[0] === 'R1-01-01').slice(0, 4)).toEqual(['R1-01-01', 'R1', 'รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', 'INV3']);
+    expect(p.warn).toEqual([]);
+  });
+
+  it('plan3: เลือกเหตุผล · ตัด / เพิ่ม / เปลี่ยนทีม · นับ 2 วัน = เฉพาะโลวันนี้ · ทีมไม่พอใช้ทีมเดิมแต่คนเดิมห้ามนับ', () => {
+    const { res1, res2, all } = run(E1.concat(E2));
+    const only = S.plan3(res1, res2, { teams: all, plan2: P2, opts: { groups: ['รอบ 1 ≠ รอบ 2'] } });
+    expect(only.locs.map((l) => l.loc)).toEqual(['R1-01-01']);
+    const hand = S.plan3(res1, res2, { teams: all, plan2: P2, opts: { drop: ['A-01-01'], add: ['R1-01-02'], set: { 'r1-01-01': 'INV1' } } });
+    expect(hand.locs.find((l) => l.loc === 'A-01-01')).toMatchObject({ drop: true, team: '' });
+    expect(hand.locs.find((l) => l.loc === 'R1-01-02')).toMatchObject({ tags: ['หัวหน้าเพิ่ม'] });
+    expect(hand.locs.find((l) => l.loc === 'R1-01-01')).toMatchObject({ team: 'INV1', auto: 'INV3' });
+    expect(hand.warn).toEqual([]);
+    const day = S.plan3(res1, res2, { teams: all, plan2: P2, scope: ['A-01-01', 'A-01-02'] });
+    expect(day.locs.map((l) => l.loc), 'วันที่ 2 ไม่ดึงโลวันแรกกลับมา').toEqual(['A-01-01']);
+    const two = S.plan3(res1, res2, { teams: T3.slice(0, 2).concat(P2T([]).slice(0)), plan2: P2 });
+    expect(two.locs.find((l) => l.loc === 'R1-01-01').team, 'ทีม 1 ทีม 2 เคยนับทั้งคู่ → ทีมที่ไม่ใช่ทีมรอบ 2').toBe('INV1');
+    expect(two.warn.join(' ')).toMatch(/มีทีม Inventory 2 ทีม/);
+  });
+
+  it('plan2 scope: วันที่ 2 ทำแผนรอบ 2 เฉพาะโลวันนี้ · โลที่หัวหน้าเพิ่มไม่สน scope', () => {
+    const { res1, all } = run(E1);
+    const full = S.plan2(res1, { teams: all, locs: LOCS3 });
+    expect(full.locs.map((l) => l.loc)).toEqual(expect.arrayContaining(['R1-01-01', 'A-01-01']));
+    const day = S.plan2(res1, { teams: all, locs: LOCS3, scope: ['A-01-01', 'A-01-02'], opts: { add: ['R1-01-02'] } });
+    expect(day.locs.map((l) => l.loc).sort()).toEqual(['A-01-01', 'R1-01-02']);
+  });
+
+  it('finalLines: นับรอบ 3 แล้วใช้รอบ 3 · ในแผนรอบ 3 แต่ยังไม่นับ = ค้างรอบ 3 · ทุกค่าไม่ตรงกันเลย = สามค่าไม่ตรง', () => {
+    const E3 = [e({ uid: 'h', pass: 3, team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-01', sku: 'AAA001', long: 'AAA0000000001', qty: 8 })];
+    const P3 = [['R1-01-01', 'R1', 'รอบ 1 ≠ รอบ 2', 'INV3', ['สมชาย', 'มานะ'], 'INV1'], ['A-01-01', 'A-01', 'รอบ 2 ยังไม่นับ', 'INV3', ['มานะ'], 'INV2']];
+    const teams = T3.concat([{ pass: 3, id: 'INV3', kind: 'Inventory', name: 'ทีม 3', members: ['ดวงใจ'], zones: ['R1-01-01', 'A-01-01'] }]);
+    const go = (e3) => {
+      const { res1, res2, all } = run(E1.concat(E2, e3), teams);
+      const only = P3.map((x) => x[0]);
+      const res3 = S.analyze({ piles: PILES, entries: E1.concat(E2, e3), teams: all, locs: only.map((loc) => ({ loc })), skus: SKUS, pass: 3, only });
+      return { fin: S.finalLines(res1, res2, P2.map((x) => x[0]), {}, res3, P3), res1, res2, res3 };
+    };
+    const { fin, res1, res2, res3 } = go(E3);
+    const a = fin.find((l) => l.loc === 'R1-01-01' && l.sku === 'AAA001');
+    expect(a).toMatchObject({ r1: 8, r2: 9, r3: 8, final: 8, adj: -2, src: 'รอบ 3', flag: '', plan3: true, team3: 'INV3', who3: ['ดวงใจ'] });
+    expect(fin.find((l) => l.loc === 'A-01-01')).toMatchObject({ r1: 2, r2: null, r3: null, src: 'รอบ 1', flag: 'ค้างรอบ 3' });
+    expect(fin.find((l) => l.loc === 'R1-01-02')).toMatchObject({ r1: 3, r2: 3, src: 'รอบ 2', flag: '' });
+    const odd = go([{ ...E3[0], qty: 7 }]).fin.find((l) => l.loc === 'R1-01-01' && l.sku === 'AAA001');
+    expect(odd).toMatchObject({ r3: 7, final: 7, flag: 'สามค่าไม่ตรง' });
+
+    expect(S.closeCheck(fin, res1, res2, res3).block).toEqual([]);
+    const row = S.closeRows([a], { INV3: 'ทีม 3' })[0];
+    expect(row[13]).toMatch(/^ยอดจากรอบ 3/);
+    expect(row[14]).toBe('ทีม 3');
+    expect(row[15]).toBe('รอบ 3: ดวงใจ · รอบ 2: มานะ · รอบ 1: สมชาย');
+    const pr = S.progressN(P3.map((x) => ({ loc: x[0], team: x[3] })), E1.concat(E2, E3), 3);
+    expect(pr).toMatchObject({ total: 2, done: 1, left: ['A-01-01'] });
+    expect(S.progress2(P2.map((x) => ({ loc: x[0], team: x[3] })), E1.concat(E2, E3)).done, 'รอบ 2 นับแยกจากรอบ 3').toBe(2);
+    const rep = S.closeReport({ lines: fin, entries: E1.concat(E2, E3), teams });
+    expect(rep).toBeTruthy();
+  });
+
+  it('ลิงก์ Audit: โลที่นับรอบ 3 แล้วใช้ตัวเลขรอบ 3 · ในแผนรอบ 3 ยังไม่นับ = รอนับซ้ำ', () => {
+    const E3 = [e({ uid: 'h', pass: 3, team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-01', sku: 'AAA001', long: 'AAA0000000001', qty: 8 })];
+    const idx = S.lookIndex({
+      skus: SKUS, piles: PILES, rows: E1.concat(E2, E3), plan: P2.map((x) => x[0]), plan3: ['R1-01-01', 'A-01-01'], round: { pass: 3 },
+    });
+    const aaa = idx.find((x) => x.sku === 'AAA001');
+    expect(aaa.locs.find((l) => l.loc === 'R1-01-01')).toMatchObject({ pass: 3, qty: 8, recount: false });
+    expect(aaa.locs.find((l) => l.loc === 'A-01-01')).toMatchObject({ pass: 1, qty: 2, recount: true });
+  });
+});
+
+describe('รอบ 3 — สายไฟหน้าหัวหน้าและหน้ากรอก', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+
+  it('หน้าหัวหน้า: ยอดสุดท้ายรวมรอบ 3 · บันทึกแผนรอบ 3 ส่ง pass 3 · บันทึกแผนวันที่ 2 ส่งแถววันแรกกลับไปด้วย', () => {
+    expect(IDX).toMatch(/ST\.finalLines\(analysis\(\), analysis2\(\), planSaved\(\), edits\(\), analysis3\(\), plan3Saved\(\)\)/);
+    expect(IDX).toMatch(/ST\.closeCheck\(fin, analysis\(\), analysis2\(\), analysis3\(\)\)/);
+    expect(IDX).toMatch(/op: 'st-plan', pass: 3, round: S\.rid, plan: rows\.concat\(keep\)/);
+    expect(IDX).toMatch(/op: 'st-plan', round: S\.rid, plan: rows\.concat\(keep\)/);
+    expect(IDX).toMatch(/ST\.plan2\(a, \{ teams: S\.head\.teams, locs: countLocs\(\), opts, scope: sc \? \[\.\.\.sc\] : null \}\)/);
+    expect(IDX).toMatch(/ST\.plan3\(a1, a2, \{ teams: S\.head\.teams, plan2: S\.head\.plan \|\| \[\], scope:/);
+  });
+
+  it('หน้าหัวหน้า: สคริปต์เก่าห้ามบันทึกแผนรอบ 3 (สคริปต์รุ่น 8 จะเอาไปทับแผนรอบ 2)', () => {
+    const at = IDX.indexOf('async function savePlan3(');
+    expect(IDX.slice(at, at + 200)).toMatch(/if \(r3Old\(\)\) \{ S\.err = r3Deploy\(\);/);
+    expect(IDX).toMatch(/S\.old = ST\.oldScript\(res\); S\.ver = \+res\.v \|\| 0;/);
+    expect(IDX).not.toMatch(/function top\(/);
+  });
+
+  it('หน้ากรอก: ห้ามคนเดิมตามรอบของแผน · หัวหน้าเปลี่ยนรอบ (รวมวันที่ 2 กลับมารอบ 1) ให้เลือกทีมใหม่', () => {
+    expect(CNT).toMatch(/RD\.plan\.find\(p => p\[0\] === ST\.up\(loc\) && \(\+p\[2\] \|\| 2\) === ME\.pass\)/);
+    expect(CNT).toMatch(/if \(ME && RD && curPass\(\) && curPass\(\) !== ME\.pass && \/\^นับรอบ\/\.test\(RD\.round\.status\)\) \{ ME = null; PICK = null; \}/);
+    expect(CNT).toMatch(/RD\.teams\.filter\(t => t\.pass === pass && t\.zones\.length\)/);
+    expect(CNT).toMatch(/const pass = curPass\(\) \|\| 1;/);
   });
 });

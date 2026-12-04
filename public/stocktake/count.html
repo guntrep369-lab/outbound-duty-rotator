@@ -323,6 +323,14 @@ body.ov-on{overflow:hidden}
 .ct-tag{margin-left:6px;padding:1px 7px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11.5px;font-weight:700}
 @media (prefers-reduced-motion:no-preference){.ct-sheet:not([hidden]) .bx{animation:ct-drop .26s cubic-bezier(.2,.8,.2,1) both}}
 @keyframes ct-drop{from{transform:translateY(-100%)}}
+/* กองซ้ำ: กองที่พิมพ์ตรงกับกองที่มีในโลแล้ว */
+.ct-dup .it{margin:2px 0 8px;font-size:15px}
+.ct-dup .it small{display:block;font-size:13px;color:var(--wms-muted)}
+.ct-dup .was{margin:0 0 6px;padding:8px 12px;border-radius:12px;background:#FEF3C7;color:#78350F;font-size:14.5px;line-height:1.5}
+.ct-dup .was b{font-size:17px}
+.ct-dup .now{margin:0 0 12px;font-size:14.5px}
+.ct-dup .now b{font-size:17px}
+.ct-dup .ct-btn{margin-top:8px}
 
 /* เข้าหน้าใหม่เท่านั้นที่ขยับ วาดซ้ำในหน้าเดิม (ดึงข้อมูลทุกนาที แตะเลือกชื่อ) ไม่ขยับ
    up = เปิดลิงก์ / เริ่มนับ · fwd = เข้าโล (สไลด์จากขวา + แสงสแกนผ่านชื่อโล) · back = กลับรายการ */
@@ -387,6 +395,13 @@ body.ov-on{overflow:hidden}
     <div id="addHint" class="ct-hint"></div>
     <div id="addSug"></div>
     <button type="button" class="ct-btn p w" style="margin-top:10px" id="addGo" data-act="addloc-go" disabled>นับโลนี้</button>
+  </div>
+</div>
+
+<div class="ct-sheet" id="dupBox" hidden>
+  <div class="bx ct-dup" role="dialog" aria-modal="true" aria-labelledby="dupT">
+    <div class="hd"><b id="dupT">กองนี้มีในโลแล้ว</b><button type="button" class="x" data-act="dup-close" aria-label="ปิด">✕</button></div>
+    <div id="dupBody"></div>
   </div>
 </div>
 
@@ -505,10 +520,12 @@ function waitLoc(loc) {
   return (RD.wait || []).some(l => ST.up(l[0]) === u) || (RD.day2.zones || []).includes(ST.parseLoc(u).zone);
 }
 function atLoc(loc) { return ME ? ST.atLoc(entries(), loc, ME.team, ME.pass) : []; }
-/** รอบ 2: คนที่นับโลนี้ในรอบ 1 ห้ามนับซ้ำ (สคริปต์ก็ตีกลับ แต่บอกก่อนจะได้ไม่เสียเวลานับ) */
+/** รอบนับที่หัวหน้าเปิดล่าสุด (สคริปต์รุ่น 9 ส่ง cur · นับ 2 วัน วันที่ 2 กลับมารอบ 1) · สคริปต์เก่า = pass */
+function curPass() { return RD && RD.round ? (+RD.round.cur || +RD.round.pass || 0) : 0; }
+/** รอบ 2: คนที่นับโลนี้ในรอบ 1 ห้ามนับซ้ำ · รอบ 3: คนที่นับในรอบ 1 หรือ 2 ห้ามนับ (สคริปต์ก็ตีกลับ แต่บอกก่อนจะได้ไม่เสียเวลานับ) */
 function banned(loc) {
   if (!ME || ME.pass < 2 || !RD || !RD.plan) return false;
-  const hit = RD.plan.find(p => p[0] === ST.up(loc));
+  const hit = RD.plan.find(p => p[0] === ST.up(loc) && (+p[2] || 2) === ME.pass);
   const me = String(ME.who).trim().toUpperCase();
   return !!hit && (hit[1] || []).some(w => String(w).trim().toUpperCase() === me);
 }
@@ -563,8 +580,8 @@ async function loadRound() {
   }
   NET.loading = false;
   if (ME && !team()) ME = null;       // หัวหน้าลบทีมนี้ไปแล้ว ให้เลือกใหม่
-  /* หัวหน้าเปิดรอบ 2: ทีมกับรายการโลเปลี่ยน ให้เลือกทีมของรอบ 2 ใหม่ (ผลที่ค้างส่งยังอยู่ครบ) */
-  if (ME && RD && RD.round.pass > ME.pass && RD.round.status === 'นับรอบ 2') { ME = null; PICK = null; }
+  /* หัวหน้าเปิดรอบใหม่ (รอบ 2 / 3 หรือวันที่ 2 กลับมารอบ 1): ทีมกับรายการโลเปลี่ยน ให้เลือกทีมใหม่ (ผลที่ค้างส่งยังอยู่ครบ) */
+  if (ME && RD && curPass() && curPass() !== ME.pass && /^นับรอบ/.test(RD.round.status)) { ME = null; PICK = null; }
   if (!ME) VIEW = 'who';
   GO = 'up';
   paint();
@@ -603,12 +620,12 @@ async function pull() {
 }
 
 function got(res, t, since) {
-  const was = RD && RD.round.pass, day = RD && RD.round.day;
+  const was = RD && curPass(), day = RD && RD.round.day;
   if (res.round && RD) Object.assign(RD.round, res.round);
   /* นับ 2 วัน: หัวหน้าเปิดวันที่ 2 (หรือเปลี่ยนการแบ่งวัน) รายการโลเปลี่ยน โหลดใหม่ */
   if (RD && day !== undefined && RD.round.day !== undefined && RD.round.day !== day) { DAY_MSG = RD.round.day === 2; setTimeout(loadRound, 0); }
-  /* เปิดรอบ 2 ระหว่างที่หน้านี้เปิดอยู่: โหลดทีม/แผนของรอบ 2 ใหม่ */
-  if (RD && was && RD.round.pass > was) setTimeout(loadRound, 0);
+  /* เปิดรอบใหม่ระหว่างที่หน้านี้เปิดอยู่: โหลดทีม/แผนของรอบนั้นใหม่ */
+  if (RD && was && curPass() !== was) setTimeout(loadRound, 0);
   if (!ME || ME.team !== t) return;
   if (!MINE || MINE.team !== t) MINE = { round: CFG.round, team: t, since: 0, rows: [] };
   /* คำตอบนี้มีแถวตั้งแต่ since ถ้าในเครื่องยังไม่ถึง since แปลว่ามีช่องโหว่ ไม่เลื่อนจุดอ่านต่อ */
@@ -788,8 +805,8 @@ function bands() {
   let h = oldBand();
   if (!RD.round.pass) h += pic('look', 'warn', `<b>หัวหน้ายังไม่กดเริ่มนับ</b> กรอกไว้ได้ ผลนับเก็บในเครื่องและส่งให้เองเมื่อเปิดนับ<br><button class="ct-btn sm" data-act="reload">เช็คอีกครั้ง</button>`);
   else if (RD.round.status === 'ตั้งค่า') h += '<div class="ct-band warn">หัวหน้าพักการนับไว้ชั่วคราว ผลที่กรอกยังเก็บและส่งได้ตามปกติ</div>';
-  else if (RD.round.status === 'วิเคราะห์') h += `<div class="ct-band info">หัวหน้าปิดรับนับรอบ ${RD.round.pass >= 2 ? 2 : 1} แล้ว ผลที่ค้างในเครื่องยังส่งได้ ถ้าจะนับเพิ่มถามหัวหน้าก่อน</div>`;
-  else if (ME && ME.pass >= 2) h += '<div class="ct-band info"><b>รอบ 2 นับซ้ำ</b> นับทุกกองในโลเหมือนรอบ 1 · โลที่คุณนับในรอบ 1 ให้คนอื่นในทีมนับ</div>';
+  else if (RD.round.status === 'วิเคราะห์') h += `<div class="ct-band info">หัวหน้าปิดรับนับรอบ ${curPass() || 1} แล้ว ผลที่ค้างในเครื่องยังส่งได้ ถ้าจะนับเพิ่มถามหัวหน้าก่อน</div>`;
+  else if (ME && ME.pass >= 2) h += `<div class="ct-band info"><b>รอบ ${ME.pass} นับซ้ำ</b> นับทุกกองในโลเหมือนรอบ 1 · โลที่คุณเคยนับในรอบก่อน ให้คนอื่นในทีมนับ</div>`;
   /* ค้างในเครื่องนาน (เน็ตหลุดในแร็ค / ส่งไม่ผ่าน): ปิดหน้า ปิด LINE หรือล้างเครื่องตอนนี้ ผลนับหาย */
   const om = oldMin();
   if (BOX.out.length && om >= STUCK_MIN) h += pic('oops', 'bad', `<b>ผลนับค้างในเครื่อง ${f(BOX.out.length)} แถว นาน ${om} นาทีแล้ว</b> อย่าปิดหน้านี้ เดินไปจุดที่มีสัญญาณ แล้วแตะป้ายสถานะมุมขวาบนเพื่อส่ง`);
@@ -805,19 +822,19 @@ function bands() {
 /* ── เลือกทีมและชื่อ ─────────────────────────────────────────────────── */
 
 function whoView() {
-  const pass = RD.round.pass || 1;
+  const pass = curPass() || 1;
   const list = RD.teams.filter(t => t.pass === pass && t.zones.length);
   if (!list.length) return `<div class="ct-msg">${mas('look')}<b>ยังไม่มีทีมในรอบนี้</b><br>รอหัวหน้าแบ่งทีมก่อน แล้วกดลองใหม่<br><br><button class="ct-btn" data-act="reload">ลองใหม่</button></div>`;
   const sel = PICK || (ME ? { team: ME.team, who: ME.who } : { team: '', who: '' });
   PICK = sel;
   const card = (t, i) => {
     const n = ST.teamLocs(t, RD.locs).length;
-    const z = pass >= 2 ? 'รอบ 2 นับซ้ำ' : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
+    const z = pass >= 2 ? `รอบ ${pass} นับซ้ำ` : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
     return `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}"><span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${esc(ST.kindName ? ST.kindName(t.kind) : t.kind)}</span></button>`;
   };
   const inv = list.filter(t => t.kind !== 'Audit'), aud = list.filter(t => t.kind === 'Audit');
   const t = list.find(x => x.id === sel.team);
-  const hi = pass >= 2 ? ['รอบ 2 มาช่วยนับซ้ำกัน', 'นับให้ละเอียดเหมือนรอบแรกนะ'] : ['สวัสดี มานับสต๊อกกัน', 'เลือกทีมกับชื่อ แล้วกดเริ่มนับ'];
+  const hi = pass >= 2 ? [`รอบ ${pass} มาช่วยนับซ้ำกัน`, 'นับให้ละเอียดเหมือนรอบแรกนะ'] : ['สวัสดี มานับสต๊อกกัน', 'เลือกทีมกับชื่อ แล้วกดเริ่มนับ'];
   /* เข้ามาจากชื่อบนแถบบน (มีทีมอยู่แล้ว) กลับไปนับต่อได้โดยไม่ต้องเลือกใหม่ */
   const back = ME && team() ? '<button type="button" class="ct-btn sm" style="margin-bottom:10px" data-act="who-cancel">‹ กลับไปนับต่อ</button>' : '';
   return oldBand() + lineBand() + back + `<div class="ct-hi"><img src="${MAS.walk}" alt="" width="58" height="58"><span><b>${hi[0]}</b>${hi[1]}</span></div>` +
@@ -955,7 +972,7 @@ function locView() {
   if (banned(LOC)) {
     return `<div class="ct-lochead"><button class="ct-btn sm" data-act="back" aria-label="กลับไปรายการโล">‹ โล</button>
       <div class="nm">${esc(LOC)}<small>แถว ${esc(p.group)}</small></div></div>
-      <div class="ct-msg">${mas('look')}<b>คุณนับโลนี้ในรอบ 1 แล้ว</b><br>รอบ 2 ให้คนอื่นในทีมนับ ผลจะได้เทียบกันได้จริง</div>`;
+      <div class="ct-msg">${mas('look')}<b>คุณนับโลนี้ในรอบก่อนแล้ว</b><br>รอบ ${ME.pass} ให้คนอื่นในทีมนับ ผลจะได้เทียบกันได้จริง</div>`;
   }
   const editing = EDIT && piles.find(r => r.uid === EDIT);
   return `<div class="ct-lochead"><button class="ct-btn sm" data-act="back" aria-label="กลับไปรายการโล">‹ โล</button>
@@ -1168,8 +1185,20 @@ function addPile(stay) {
   const v = readForm();
   if (!v) return false;
   const rows = atLoc(LOC);
-  const same = rows.find(r => r.type === 'นับ' && ST.norm(r.long || r.sku) === ST.norm(v.long || v.sku) && ST.norm(r.lot) === ST.norm(v.lot) && (ST.poKey || ST.norm)(r.po) === (ST.poKey || ST.norm)(v.po));
-  if (same && !confirm(`มีกอง ${v.sku} LOT ${v.lot || '-'} PO ${v.po || '-'} ในโลนี้แล้ว (${f(same.qty)})\nเพิ่มเป็นอีกกองแยก? ยอดจะรวมกัน`)) return false;
+  /* กองเดียวกันมีแล้ว: ถามในแผ่นเลือก (แก้กองเดิมเป็นปุ่มหลัก) ยังไม่บันทึก · wms-stocktake.js รุ่นเก่าในแคช = ถามแบบเดิม */
+  if (ST.dupPile) {
+    const d = ST.dupPile(rows, v, ME.who);
+    if (d) { dupOpen(v, d); return false; }
+  } else {
+    const same = rows.find(r => r.type === 'นับ' && ST.norm(r.long || r.sku) === ST.norm(v.long || v.sku) && ST.norm(r.lot) === ST.norm(v.lot) && (ST.poKey || ST.norm)(r.po) === (ST.poKey || ST.norm)(v.po));
+    if (same && !confirm(`มีกอง ${v.sku} LOT ${v.lot || '-'} PO ${v.po || '-'} ในโลนี้แล้ว (${f(same.qty)})\nเพิ่มเป็นอีกกองแยก? ยอดจะรวมกัน`)) return false;
+  }
+  return putPile(v, stay);
+}
+
+/** บันทึกกองใหม่ (ผ่านเช็คแล้ว) */
+function putPile(v, stay) {
+  const rows = atLoc(LOC);
   const empty = rows.find(r => r.type === 'ว่าง');
   if (empty) push('ยกเลิก', { ref: empty.uid });
   const from = rectOf(PADF ? '#pad [data-key="go"]' : '[data-act="add"]');
@@ -1180,6 +1209,67 @@ function addPile(stay) {
   paint(); hints(); landFx(from, it);
   setTimeout(() => { const el = $('fSku'); if (el) el.focus(); }, 30);
   return true;
+}
+
+/* ── กองซ้ำ: SKU + LOT + PO ตรงกับกองที่มีในโลนี้แล้ว ─────────────────────
+   สองคนนับกองเดียวกันแล้วกดเพิ่มทั้งคู่ ยอดจะเกินสองเท่า · บอกว่าใครนับไว้เท่าไร เมื่อไร
+   ปุ่มหลัก = แก้กองเดิมเป็นเลขที่เพิ่งนับ (พิมพ์เท่าเดิม = ใช้กองเดิม ไม่เพิ่ม) · อีกกองจริงต้องกดปุ่มรองเอง */
+
+let DUP = null;   // {v, d} กองที่พิมพ์ไว้ กับกองเดิมที่ตรงกัน
+
+function dupWho(p) {
+  const t = ST.thaiTime(p.at).t.slice(0, 5);
+  return `${p.mine ? 'คุณ' : esc(p.who || 'มีคน') + ' '}นับไว้ <b>${f(p.qty)}</b> ชิ้น${t ? ` · ${esc(t)} น.` : ''}`;
+}
+
+function dupOpen(v, d) {
+  if (OV) return;
+  DUP = { v, d };
+  const one = d.piles.length === 1;
+  const was = d.piles.map(p => `<div>${dupWho(p)}</div>`).join('');
+  const total = f(d.qty + v.qty);
+  const main = d.same
+    ? `<button type="button" class="ct-btn p w" data-act="dup-drop">กองเดียวกัน · ใช้กองเดิม</button>`
+    : `<button type="button" class="ct-btn p w" data-act="dup-edit">แก้กอง${one ? 'เดิม' : 'ล่าสุด'}เป็น ${f(v.qty)} ชิ้น</button>
+       <button type="button" class="ct-btn w" data-act="dup-drop">ไม่เพิ่ม · ใช้ยอดเดิม ${f(d.last.qty)}</button>`;
+  $('dupBody').innerHTML = `<div class="it"><b>${esc(v.sku)}</b><small>${esc(skuName(v.long, v.sku) || '—')} · LOT ${esc(v.lot || '-')} · PO ${esc(v.po || '-')}</small></div>
+    <div class="was">${was}</div>
+    <div class="now">คุณเพิ่งนับได้ <b>${f(v.qty)}</b> ชิ้น</div>
+    ${main}
+    <button type="button" class="ct-btn w" data-act="dup-add">เป็นอีกกองจริง · ยอดรวม ${total} ชิ้น</button>`;
+  const a = document.activeElement;
+  if (a && a.blur) a.blur();
+  $('dupBox').hidden = false;
+  document.body.classList.add('ov-on');
+  ovOpen('dup');
+  buzz([30, 40, 30]);
+}
+
+function dupClose(fromPop) {
+  const s = $('dupBox');
+  if (s.hidden) return;
+  s.hidden = true;
+  document.body.classList.remove('ov-on');
+  DUP = null;
+  if (!fromPop) ovDone();
+}
+
+/** edit = แก้กองล่าสุดเป็นเลขใหม่ · drop = ทิ้งที่พิมพ์ ใช้กองเดิม · add = เพิ่มเป็นอีกกอง */
+function dupPick(how) {
+  if (!DUP) return;
+  const { v, d } = DUP;
+  dupClose();
+  if (how === 'add') { putPile(v); return; }
+  FORM = { sku: '', long: '', lot: '', po: '', qty: '' };
+  if (how === 'edit') {
+    const it = push('นับ', { ...v, ref: d.last.uid });
+    FRESH = it.uid;
+    paint(); hints(); landFx(null, it);
+  } else {
+    paint(); hints();
+    buzz(12);
+  }
+  setTimeout(() => { const el = $('fSku'); if (el) el.focus(); }, 30);
 }
 
 function rectOf(sel) { const el = document.querySelector(sel); return el ? el.getBoundingClientRect() : null; }
@@ -1518,6 +1608,7 @@ window.addEventListener('popstate', () => {
   OV = '';
   if (o === 'scan') scanClose(true);
   else if (o === 'addloc') addLocClose(true);
+  else if (o === 'dup') dupClose(true);
 });
 
 /* ── สแกนบาร์โค้ดช่อง SKU (มีไว้เผื่อ จะพิมพ์เองก็ได้) ─────────────────────
@@ -1730,7 +1821,7 @@ document.addEventListener('click', (e) => {
       const typed = ($('whoIn') && $('whoIn').value.trim()) || '';
       const who = typed || PICK.who;
       if (!who) { alert('เลือกหรือพิมพ์ชื่อคุณก่อน'); oops('whoIn'); return; }
-      const tm = RD.teams.find(x => x.id === PICK.team && x.pass === (RD.round.pass || 1));
+      const tm = RD.teams.find(x => x.id === PICK.team && x.pass === (curPass() || 1));
       if (BOX.out.length && ME && ME.team !== tm.id) { alert('ยังมีผลนับของทีมเดิมรอส่ง ' + BOX.out.length + ' แถว — รอให้ส่งครบก่อนเปลี่ยนทีม'); return; }
       ME = { round: CFG.round, pass: tm.pass, team: tm.id, who };
       save(K.me, ME);
@@ -1763,6 +1854,10 @@ document.addEventListener('click', (e) => {
     case 'scan-torch': scanTorch(); break;
     case 'addloc': addLocOpen(); break;
     case 'addloc-close': addLocClose(); break;
+    case 'dup-close': dupClose(); break;
+    case 'dup-edit': dupPick('edit'); break;
+    case 'dup-drop': dupPick('drop'); break;
+    case 'dup-add': dupPick('add'); break;
     case 'addloc-go': addLocGo(); break;
   }
 });
@@ -1784,7 +1879,8 @@ document.addEventListener('input', (e) => {
 
 /* Enter = ไปช่องถัดไป ช่องจำนวนกด Enter = เพิ่มกอง เหมือนกรอกลงชีต */
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && OV) { OV === 'scan' ? scanClose() : addLocClose(); return; }
+  if (e.key === 'Escape' && OV) { OV === 'scan' ? scanClose() : OV === 'dup' ? dupClose() : addLocClose(); return; }
+  if (OV === 'dup') return;
   if (e.key !== 'Enter') return;
   if (e.target.id === 'addQ') { e.preventDefault(); addLocGo(); return; }
   const order = ['fSku', 'fLot', 'fPo', 'fQty'];

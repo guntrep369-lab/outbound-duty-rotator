@@ -762,6 +762,9 @@ function fifo_() {
     /* แถวนับสต๊อกที่ไม่มีวันรับ: เดือนของรอบนับจาก Note (Stock Count Q4/26 = ธ.ค. 2026) หน้าเว็บใช้บอกปีของ LOT
        [[yyyy-mm-dd, แถวแรก, แถวสุดท้าย]] แถวนับเดือนเดียวกันที่อยู่ติดกันรวมเป็นช่วงเดียว แถวอื่นที่คั่นอยู่หน้าเว็บไม่เอาไปใช้ */
     cq: [],
+    /* แถวที่ช่อง QTY ไม่ใช่ตัวเลข (ว่าง / พิมพ์เป็นข้อความ) [เลขแถว, ค่าที่พิมพ์] ในแถวด้านบนจำนวนเป็น 0 ตามสูตรชีต
+       หน้านับสต๊อกใช้บอกว่าต้องแก้ก่อนดึงยอดตั้งต้น (เช็คสมุดก่อนนับ) */
+    bq: [],
   };
   var idx = { sku: {}, po: {}, loc: {}, day: {} };
   function no(kind, list, key, v) {
@@ -781,6 +784,7 @@ function fifo_() {
       r.to ? no('loc', out.locs, same_(r.to), r.to) : -1,
       r.qty, t, r.near ? no('day', out.days, r.near, r.near) : -1, flag,
     ]);
+    if (r.badQty !== null) out.bq.push([r.row, r.badQty]);
     var cg = flag & 4 ? /\bGR\s*(\d{1,2})-(\d{1,2})-(\d{2})\b/i.exec(r.note) : null;
     var cd = cg ? ymd_(cg[3], cg[2], cg[1]) : '';
     if (cd) out.cgr.push([r.row, cd]);

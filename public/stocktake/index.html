@@ -128,6 +128,14 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-steps td.dt b{color:var(--wms-text)}
 .st-steps .yes{color:#047857;font-weight:700}
 .st-steps .no{color:#B91C1C;font-weight:700}
+.st-steps .warn{color:#B45309;font-weight:700}
+.st-rdy td.why{color:#B91C1C;font-weight:600}
+.st-rdy td.mu{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.st-rdy td.rw a{margin-right:6px}
+.st-rdy tr.z td{height:auto;padding:6px 8px;white-space:normal}
+.st-rdy tr.z .st-sub{font-weight:400;margin-left:6px}
+.st-rdy tr.z.bad td{background:#FEF2F2;color:#991B1B}
+.st-rdy tr.z.warn td{background:#FFFBEB;color:#92400E}
 .st-link{display:block;margin-top:4px;padding:5px 8px;border-radius:6px;background:var(--wms-surface2);font-family:ui-monospace,Menlo,monospace;
   font-size:11.5px;color:var(--wms-text);word-break:break-all;user-select:all}
 
@@ -410,7 +418,7 @@ function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 /* ?tab= ไว้ส่งลิงก์ตรงไปหน้าความคืบหน้า */
 const TABS = [['setup', 'ตั้งรอบ', '../icons/settings.png'], ['teams', 'ทีม/โซน', '../icons/list-checks.png'], ['control', 'ห้องควบคุม', '../icons/boxes.png'],
   ['progress', 'ความคืบหน้า', '../icons/tab-count.png'],
-  ['analyze', 'วิเคราะห์', '../icons/tab-compare.png'], ['round2', 'รอบ 2', '../icons/tab-refill.png'], ['close', 'ปิดรอบ', '../icons/tab-fix.png'],
+  ['analyze', 'วิเคราะห์', '../icons/tab-compare.png'], ['round2', 'รอบ 2/3', '../icons/tab-refill.png'], ['close', 'ปิดรอบ', '../icons/tab-fix.png'],
   ['report', 'รายงาน', '../icons/clipboard-list.png'],
   ['trc', 'กระทบ TRcloud', '../icons/sys-sheet.png'], ['opening', 'ตั้งต้นสมุด', '../icons/notebook.png']]
   .filter(t => !(window.WmsDemo && WmsDemo.hideTabs.includes(t[0])));
@@ -422,6 +430,8 @@ let DRAFT = null;      // ทีม/โซนที่กำลังแก้ �
 let MOVES = null;      // แถวสมุดหลังดึงยอดตั้งต้น {list, at, err}
 let FIFO = null;       // สมุดที่อ่านไว้ {data, at} ใช้ทั้งเช็คแถวใหม่และหาแถวที่น่าสงสัย
 let FIFO_BUSY = false;
+let RDY = null;        // เช็คสมุดก่อนนับ {rid, at, sheet, chk, res} ไม่บันทึกที่ไหน กดเช็คใหม่ได้เรื่อย ๆ
+let RDY_F = '';        // ชิปเรื่องที่กรองอยู่ในผลเช็คสมุด
 let AN = null;         // ผลวิเคราะห์ที่คิดไว้ คิดใหม่เมื่อบันทึกนับหรือข้อมูลรอบเปลี่ยน
 let AQ = '';           // ช่องค้นหาในแท็บวิเคราะห์
 let FILTER = '';       // ชิปที่กดกรองอยู่
@@ -431,6 +441,11 @@ let DEL = false;       // กล่องยืนยันลบรอบกา
 let R2D = null;        // ค่าตั้งแผนรอบ 2 ที่กำลังแก้ {rid, opts} เริ่มจากที่บันทึกไว้ในรอบ
 let PN = null;         // แผนรอบ 2 ที่คิดไว้
 let AN2 = null;        // ผลวิเคราะห์รอบ 2 (เฉพาะโลในแผนที่บันทึก)
+let R23 = 0;           // แท็บรอบ 2/3 ดูรอบไหน (0 = เลือกให้ตามสถานะ)
+let R3D = null;        // ค่าตั้งแผนรอบ 3 ที่กำลังแก้ {rid, opts}
+let PN3 = null;        // แผนรอบ 3 ที่คิดไว้
+let AN3 = null;        // ผลวิเคราะห์รอบ 3 (เฉพาะโลในแผนรอบ 3)
+let SC = null;         // โลของวันนี้ที่คิดไว้ {head, set}
 let EDITS = null;      // ตัวเลขที่หัวหน้าแก้ในแท็บปิดรอบ {rid, map} เก็บในเครื่องจนกว่าจะอนุมัติ
 let XLSX_LOAD = null;
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -454,7 +469,7 @@ async function get(api, params, quiet) {
     onProgress: (sec) => { if (sec > 3) { S.busy = S.busy.replace(/ \d+ วิ$/, '') + ` ${sec} วิ`; paintSrc(); } },
   });
   if (res && res.error) throw new Error(res.error);
-  if (api === 'st-rounds' || api === 'st-head') S.old = ST.oldScript(res);
+  if (api === 'st-rounds' || api === 'st-head') { S.old = ST.oldScript(res); S.ver = +res.v || 0; }
   /* รอบเช็คความเสี่ยง MFG (หน้า mfg/) อยู่ในชีตเดียวกัน แต่เปิดดูที่หน้านั้น ไม่ขึ้นในรายการรอบนับใหญ่ */
   if (api === 'st-rounds' && res.rounds) res.rounds = res.rounds.filter(r => !(r.settings && r.settings.kind === 'mfg'));
   return res;
@@ -552,7 +567,7 @@ function paintTabs() {
     n.progress = `${p.pct}%`;
     n.teams = ST.teamsOf(S.head.teams, 1).length || '';
     if (R().pass) { const a = analysis(); n.analyze = a.lines.filter(l => l.group !== ST.G.OK).length + a.audit.length || ''; }
-    n.round2 = (S.head.plan || []).length || '';
+    n.round2 = todayPlan(planSaved()).length + todayPlan(plan3Saved()).length || '';
     n.close = R().status === 'ปิดแล้ว' ? '✓' : '';
     n.opening = OPCHK && OPCHK.res.ok ? '✓' : '';
   }
@@ -572,7 +587,7 @@ function paintBody() {
   if (TAB === 'teams') box.innerHTML = teamsView();
   else if (TAB === 'progress') box.innerHTML = progressView();
   else if (TAB === 'analyze') box.innerHTML = analyzeView();
-  else if (TAB === 'round2') box.innerHTML = round2View();
+  else if (TAB === 'round2') box.innerHTML = round23View();
   else if (TAB === 'close') box.innerHTML = closeView();
   else if (TAB === 'report') box.innerHTML = reportView();
   else if (TAB === 'opening') box.innerHTML = openingView();
@@ -650,16 +665,23 @@ function setupView() {
   const after1 = r.pass > 0 && r.status !== 'ตั้งค่า' && !c1;
   const go = r.status === 'ตั้งค่า'
     ? `<button class="st-btn p" data-act="start" ${r.set && teamOk ? '' : 'disabled'}>เริ่มนับรอบ 1</button>`
-    : c1 ? `<button class="st-btn" data-act="pause">กลับไปตั้งค่า</button>` : '';
+    : c1 && r.pass < 2 && !(d2 && d2.on) ? `<button class="st-btn" data-act="pause">กลับไปตั้งค่า</button>` : '';
   const goDetail = r.status === 'ตั้งค่า'
     ? (r.set && teamOk ? 'พร้อมแล้ว กดเริ่มเมื่อหยุดรับ-จ่ายของ คนนับจะส่งผลได้หลังจากนี้' : 'ต้องมียอดตั้งต้น และทุกโลมีทีม Inventory ก่อน')
     : c1 ? `กำลังนับ${d2 ? (d2.on ? 'วันที่ 2' : 'วันแรก') : ''} · นับแล้ว <b>${f(p.done)}/${f(p.total)}</b> โล (${p.pct}%) · <button class="st-btn" data-go="progress">ดูความคืบหน้า</button>`
     : `ปิดรับแล้ว · นับได้ <b>${f(p.done)}/${f(p.total)}</b> โล`;
-  const plan = planSaved();
+  /* รอบ 2/3 ของวันนี้ (นับ 2 วัน: วันแรกเคลียร์โลวันแรก วันที่ 2 ทำเฉพาะโลวันที่ 2) */
+  const tp = passTop(), dw = d2 ? (d2.on ? 'วันที่ 2 · ' : 'วันแรก · ') : '';
+  const plan = todayPlan(planSaved()), plan3 = todayPlan(plan3Saved());
   const p2 = plan.length ? ST.progress2(plan, S.log) : null;
+  const p3 = plan3.length ? ST.progressN(plan3, S.log, 3) : null;
+  const skipTo = d2 && !d2.on ? 'เปิดนับวันที่ 2' : 'ปิดรอบ';
   const r2Detail = !after1 ? 'ปิดรับนับรอบ 1 แล้วระบบเลือกโลที่ต้องนับซ้ำให้ ทีมอื่นเป็นคนนับ'
-    : !plan.length ? 'ยังไม่ได้บันทึกแผน — ไม่ต้องนับซ้ำก็ข้ามไปปิดรอบได้'
-    : `แผน <b>${f(plan.length)}</b> โล · ${r.pass >= 2 ? `นับแล้ว <b>${f(p2.done)}/${f(p2.total)}</b> (${p2.pct}%)` : 'ยังไม่เปิดนับ'}${r.status === 'นับรอบ 2' ? ' · <b>กำลังนับ</b>' : ''}`;
+    : !plan.length ? dw + `ยังไม่ได้บันทึกแผน — ไม่ต้องนับซ้ำก็ข้ามไป${skipTo}ได้`
+    : dw + `แผน <b>${f(plan.length)}</b> โล · ${tp >= 2 ? `นับแล้ว <b>${f(p2.done)}/${f(p2.total)}</b> (${p2.pct}%)` : 'ยังไม่เปิดนับ'}${r.status === 'นับรอบ 2' ? ' · <b>กำลังนับ</b>' : ''}`;
+  const r3Detail = !after1 || tp < 2 ? 'ไม่บังคับ · หลังนับรอบ 2 ระบบเลือกโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน ให้คนที่ยังไม่เคยนับโลนั้นนับ'
+    : !plan3.length ? dw + `ยังไม่ได้บันทึกแผน — ไม่ต้องนับรอบ 3 ก็ข้ามไป${skipTo}ได้`
+    : dw + `แผน <b>${f(plan3.length)}</b> โล · ${tp >= 3 ? `นับแล้ว <b>${f(p3.done)}/${f(p3.total)}</b> (${p3.pct}%)` : 'ยังไม่เปิดนับ'}${r.status === 'นับรอบ 3' ? ' · <b>กำลังนับ</b>' : ''}`;
   const closed = r.status === 'ปิดแล้ว';
   let d2Row = '';
   if (d2) {
@@ -667,21 +689,29 @@ function setupView() {
     const n2 = all.filter(l => is2(l.loc)).length;
     const detail = d2.on
       ? `เปิดเมื่อ ${esc(r.settings.day2.when || '')} · โลวันแรกที่ขยับ <b>${f(d2.moved.length)}</b> โล${d2.moved.length ? ` ให้นับใหม่วันที่ 2 <span class="st-sub">${esc(d2.moved.slice(0, 8).join(', '))}${d2.moved.length > 8 ? ' …' : ''}</span>` : ''}`
-      : `วันแรก <b>${f(all.length - n2)}</b> โล · วันที่ 2 อีก <b>${f(n2)}</b> โล (โซน ${esc(d2.zones.join(', ') || '—')}${d2.locs.length ? ` + โลเปิด ${f(d2.locs.length)}` : ''}) — กดเมื่อรายการของวันแรกลงสมุดครบ และหยุดส่งของแล้ว`;
-    const btn = d2.on ? '' : `<button class="st-btn ${c1 ? 'p' : ''}" data-act="day2-open" ${c1 && !S.busy ? '' : 'disabled'}>เปิดนับวันที่ 2</button>`;
+      : `วันแรก <b>${f(all.length - n2)}</b> โล · วันที่ 2 อีก <b>${f(n2)}</b> โล (โซน ${esc(d2.zones.join(', ') || '—')}${d2.locs.length ? ` + โลเปิด ${f(d2.locs.length)}` : ''}) — นับรอบ 1 → 2 → 3 ของโลวันแรกให้จบก่อน แล้วกดเมื่อรายการของวันแรกลงสมุดครบ และหยุดส่งของแล้ว · วันที่ 2 เริ่มรอบ 1 ใหม่${r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3' ? ` · <span class="no">ปิดรับ${esc(r.status)}ก่อน</span>` : ''}`;
+    const can = c1 || r.status === 'วิเคราะห์';
+    const btn = d2.on ? '' : `<button class="st-btn ${can ? 'p' : ''}" data-act="day2-open" ${can && !S.busy ? '' : 'disabled'}>เปิดนับวันที่ 2</button>`;
     d2Row = step('', 'นับวันที่ 2', d2.on, detail, btn);
   }
+  const rdy = RDY && RDY.rid === r.id ? RDY : null;
+  /* ก่อนนับ และระหว่างนับวันแรก (นับ 2 วัน: แก้สมุดของโลวันที่ 2 ก่อนเปิดวันที่ 2) */
+  const rdyRow = r.status === 'ตั้งค่า' || r.status === 'นับรอบ 1' || rdy
+    ? step('', 'เช็คสมุดก่อนนับ', rdy && !rdy.res.bad && !rdy.chk.stop.length, readyDetail(rdy),
+      `<button class="st-btn" data-act="ready" ${S.busy || !WmsSettings.txUrl() ? 'disabled' : ''}>${rdy ? 'เช็คใหม่' : 'เช็คสมุด'}</button>`) : '';
   return `<div class="st-h">ขั้นตอน</div>
     <div class="st-wrap"><table class="st-xl st-steps"><tbody>
-      ${step(1, 'ยอดตั้งต้น', r.set > 0, baseDetail, `<button class="st-btn ${r.set ? '' : 'p'}" data-act="base" ${S.busy ? 'disabled' : ''}>${r.set ? 'ดึงใหม่' : 'ดึงยอดตั้งต้น'}</button>`)}
+      ${rdyRow}${step(1, 'ยอดตั้งต้น', r.set > 0, baseDetail, `<button class="st-btn ${r.set ? '' : 'p'}" data-act="base" ${S.busy ? 'disabled' : ''}>${r.set ? 'ดึงใหม่' : 'ดึงยอดตั้งต้น'}</button>`)}
       ${step(2, 'ทีม/โซน', teamOk, teamDetail, `<button class="st-btn" data-go="teams">แบ่งทีม</button>`)}
       ${step(3, 'ลิงก์คนนับ', true, linkRow, `<button class="st-btn" data-act="copy">คัดลอก</button>${navigator.share ? '<button class="st-btn" data-act="share">แชร์</button>' : ''}`)}
-      ${step(4, 'นับรอบ 1', r.status !== 'ตั้งค่า', goDetail, go)}${d2Row}
+      ${step(4, 'นับรอบ 1', r.status !== 'ตั้งค่า', goDetail, go)}
       ${step(5, 'วิเคราะห์', after1, r.settings.summaryAt ? `บันทึกผลสรุปลงชีตล่าสุด ${esc(r.settings.summaryAt)} · ${f(r.settings.summaryRows)} แถว` : 'ดูขาด/เกิน/วางผิดโล ระหว่างนับได้เลย ปิดรับนับรอบ 1 เมื่อทุกทีมเสร็จ', r.pass ? '<button class="st-btn" data-go="analyze">ดูผล</button>' : '')}
-      ${step(6, 'นับรอบ 2', r.pass >= 2, r2Detail, after1 ? '<button class="st-btn" data-go="round2">แผนรอบ 2</button>' : '')}
-      ${step(7, 'ปิดรอบ', closed, closed ? `อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}` : 'ตรวจยอดสุดท้าย หัวหน้าอนุมัติ แล้วได้ไฟล์ Excel ปรับยอด (แอปไม่แก้สมุด)', after1 ? '<button class="st-btn" data-go="close">ยอดสุดท้าย</button>' : '')}
+      ${step(6, 'นับรอบ 2', tp >= 2, r2Detail, after1 ? '<button class="st-btn" data-go="round2" data-r23="2">แผนรอบ 2</button>' : '')}
+      ${step(7, 'นับรอบ 3', tp >= 3, r3Detail, after1 && tp >= 2 ? '<button class="st-btn" data-go="round2" data-r23="3">แผนรอบ 3</button>' : '')}${d2Row}
+      ${step(8, 'ปิดรอบ', closed, closed ? `อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}` : 'ตรวจยอดสุดท้าย หัวหน้าอนุมัติ แล้วได้ไฟล์ Excel ปรับยอด (แอปไม่แก้สมุด)', after1 ? '<button class="st-btn" data-go="close">ยอดสุดท้าย</button>' : '')}
     </tbody></table></div>
     ${WmsSettings.txUrl() ? '' : '<div class="st-warn" style="margin-top:10px">ยังไม่มี URL Transaction ในหน้าตั้งค่า — ต้องมีก่อนดึงยอดตั้งต้น</div>'}
+    ${readyHtml(rdy)}
     <div class="st-h">รอบนี้</div>` + roundForm(r) + delArea(r) + cfgMore();
 }
 
@@ -719,6 +749,8 @@ async function pullCore(r) {
   const chk = ST.ledgerCheck(fifo, { cutoff: r.cutoff, prevRow: r.set ? r.lastRow : 0 });
   if (chk.stop.length) throw new Error('ยังไม่ดึงยอด สมุดดูไม่ครบ: ' + chk.stop.join(' · ') + ' — แก้สูตรในไฟล์สำเนาแล้วกดดึงใหม่');
   if (chk.ask.length && !confirm('สมุดอาจไม่ครบ\n\n• ' + chk.ask.join('\n• ') + '\n\nเช็คแล้วว่าสมุดถูกต้อง ดึงยอดต่อเลยไหม?')) throw new Error('ยกเลิกการดึงยอด: ' + chk.ask[0]);
+  FIFO = { data: fifo, at: Date.now() };
+  readySet(r, fifo, chk);
   const sm = WmsSup.map(fifo.sup);
   const b = ST.baseline(fifo, (po) => WmsSup.of(sm, po));
   S.busy = 'กำลังบันทึกยอดตั้งต้น…'; paintSrc();
@@ -739,7 +771,14 @@ async function openDay2() {
   const r = R(), d = day2();
   if (!r || !d || d.on) return;
   if (!WmsSettings.txUrl()) { S.err = 'ใส่ URL Transaction ในหน้าตั้งค่าก่อน'; paint(); return; }
-  if (!confirm('เปิดนับวันที่ 2?\n\n• รายการขายของวันแรกต้องลงสมุดครบแล้ว และหยุดส่งของแล้ว\n• ระบบจะดึงยอดสมุดใหม่ แล้วเช็คว่าโลวันแรกโลไหนขยับ (โลนั้นนับใหม่วันนี้)\n\nเปิดแล้วย้อนกลับไม่ได้')) return;
+  if (r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3') { alert(`ปิดรับ${r.status}ของวันแรกก่อน แล้วค่อยเปิดนับวันที่ 2`); return; }
+  if (r.status === 'วิเคราะห์' && (S.ver || 0) < ST.R3_V) { S.err = r3Deploy(); paint(); return; }
+  /* แผนรอบ 2/3 ของวันแรกที่ยังนับไม่ครบ บอกก่อน (วันที่ 2 ทำเฉพาะโลวันที่ 2 ของพวกนี้จะค้าง) */
+  const tp = passTop(), left = [];
+  if (tp >= 2) { const n = ST.progress2(todayPlan(planSaved()), S.log).left.length; if (n) left.push(`รอบ 2 ยังไม่นับ ${f(n)} โล`); }
+  if (tp >= 3) { const n = ST.progressN(todayPlan(plan3Saved()), S.log, 3).left.length; if (n) left.push(`รอบ 3 ยังไม่นับ ${f(n)} โล`); }
+  if (!confirm('เปิดนับวันที่ 2?\n\n• รายการขายของวันแรกต้องลงสมุดครบแล้ว และหยุดส่งของแล้ว\n• ระบบจะดึงยอดสมุดใหม่ แล้วเช็คว่าโลวันแรกโลไหนขยับ (โลนั้นนับใหม่วันนี้)\n• วันที่ 2 เริ่มนับรอบ 1 ของโลวันที่ 2 · ผลรอบ 2/3 ของวันแรกเก็บไว้ครบ' +
+    (left.length ? '\n\n⚠ วันแรก' + left.join(' · ') + ' (จะค้างไว้ ใช้ผลรอบก่อนหน้า)' : '') + '\n\nเปิดแล้วย้อนกลับไม่ได้')) return;
   await job('กำลังอ่านสมุด Transaction…', async () => {
     const { fifo, locs } = await pullCore(r);
     const sk = skipSet();
@@ -747,6 +786,7 @@ async function openDay2() {
     S.busy = 'กำลังเปิดนับวันที่ 2…'; paintSrc();
     await post({ op: 'st-day2-open', round: r.id, moved: moved.map(m => m.loc) });
     await loadHead();
+    R23 = 0;
     S.ok = `✓ เปิดนับวันที่ 2 แล้ว · ยอดตั้งต้นชุดที่ ${R().set} · ` + (!d.row1 ? 'เช็คโลที่ขยับไม่ได้ (ไม่รู้แถวสมุดตอนเริ่มวันแรก)'
       : moved.length ? `โลวันแรกที่ขยับ ${f(moved.length)} โล ให้นับใหม่วันนี้` : 'โลวันแรกไม่มีโลไหนขยับ');
   });
@@ -767,7 +807,87 @@ async function pullBase() {
     if (fresh) await post({ op: 'st-day2', round: r.id, day2: fresh });
     await loadHead();
     S.ok = `✓ ดึงยอดตั้งต้นชุดที่ ${R().set} แล้ว ${f(b.piles.length)} กอง · Location ${f(locs.length)} โล${fresh ? ` · โลเปิดที่นับวันที่ 2 ${f(fresh.locs.length)} โล` : ''}` +
-      ` · สมุด ${f(chk.info.rows)} แถว ถึงแถว ${f(chk.info.lastRow)}${chk.info.lastDate ? ` · ขายล่าสุด ${chk.info.lastDate.slice(8, 10)}/${chk.info.lastDate.slice(5, 7)}` : ''}`;
+      ` · สมุด ${f(chk.info.rows)} แถว ถึงแถว ${f(chk.info.lastRow)}${chk.info.lastDate ? ` · ขายล่าสุด ${chk.info.lastDate.slice(8, 10)}/${chk.info.lastDate.slice(5, 7)}` : ''}` +
+      (RDY && RDY.res.bad ? ` · สมุดยังมีเรื่องต้องแก้ ${f(RDY.res.bad)} รายการ (ตารางเช็คสมุดด้านล่าง)` : '');
+  });
+}
+
+/* ── เช็คสมุดก่อนนับ ──────────────────────────────────────────────────
+ * ของเพี้ยนในสมุดตั้งแต่ก่อนนับ (ติดลบ ชื่อโลผิด แถวไม่เข้ายอด LOT/PO ว่าง ของค้าง IQA) จะกลายเป็นขาด / เกินปลอมตอนวิเคราะห์
+ * อ่านสมุดสดแล้วบอกว่าต้องแก้อะไร แถวไหน ให้ทีมแก้ในสมุดก่อนดึงยอดตั้งต้น · ไม่บันทึกอะไรลงชีต
+ */
+function readySet(r, fifo, chk) {
+  RDY = { rid: r.id, at: Date.now(), sheet: fifo.sheet, chk: chk || ST.ledgerCheck(fifo, {}), res: ST.readyCheck(fifo, { skip: [...skipSet()] }) };
+  RDY_F = '';
+}
+
+function readyCount(res) {
+  return [res.bad ? `<span class="no">ต้องแก้ ${f(res.bad)}</span>` : '',
+    res.warn ? `<span class="warn">ควรแก้ ${f(res.warn)}</span>` : '', res.info ? `ดูด้วย ${f(res.info)}` : ''].filter(Boolean).join(' · ');
+}
+
+function readyDetail(rdy) {
+  if (!rdy) return 'ยังไม่ได้เช็ค — กดก่อนวันนับ 2–3 วัน ทีมจะมีเวลาแก้สมุด (อ่านอย่างเดียว ไม่บันทึกอะไร)';
+  const t = ST.thaiTime(rdy.at);
+  const n = readyCount(rdy.res);
+  return `เช็คเมื่อ ${esc(t.s || '')} · สมุด <b>${f(rdy.res.rows)}</b> แถว · ${n || '<b>ไม่มีอะไรต้องแก้</b>'}` +
+    (rdy.chk.stop.length ? ' · <span class="no">สำเนาสมุดไม่ครบ</span>' : '');
+}
+
+function readyHtml(rdy) {
+  if (!rdy) return '';
+  const res = rdy.res, sh = rdy.sheet;
+  const warn = rdy.chk.stop.concat(rdy.chk.ask);
+  const top = warn.length ? `<div class="st-warn" style="margin-top:10px">สำเนาสมุดอาจไม่ครบ ผลเช็คอาจขาดไป: ${warn.map(esc).join(' · ')}</div>` : '';
+  const old = res.qty ? '' : '<div class="st-note">ยังเช็คแถวที่ช่อง QTY ว่าง / พิมพ์เป็นข้อความไม่ได้ — วาง tx-api.gs รุ่นใหม่แล้ว Deploy ก่อน</div>';
+  if (!res.bad && !res.warn && !res.info) return top + old;
+  const link = (row) => sh && sh.url
+    ? `<a href="${esc(String(sh.url).split('#')[0] + '#gid=' + sh.gid + '&range=A' + row)}" target="_blank" rel="noopener">${row}</a>` : `<span>${row}</span>`;
+  const cls = { bad: 'red', warn: 'amber', info: '' };
+  const chip = (key, label, n, c) => `<button class="st-chip ${c} ${RDY_F === key ? 'on' : ''}" data-rdy="${esc(key)}" ${n ? '' : 'disabled'}>${esc(label)} <b>${f(n)}</b></button>`;
+  const chips = chip('', 'ทั้งหมด', res.bad + res.warn + res.info, '') + res.groups.map(g => chip(g.key, g.label, g.items.length, g.items.length ? cls[g.level] : 'green')).join('');
+  const MAX = 300;
+  const body = res.groups.filter(g => g.items.length && (!RDY_F || RDY_F === g.key)).map(g => {
+    const rows = g.items.slice(0, MAX).map(i => `<tr><td class="k">${esc(i.loc || '—')}</td><td>${esc(i.sku)}</td><td class="mu" title="${esc(i.name)}">${esc(i.name)}</td>
+      <td>${esc(i.lot || '-')}</td><td>${esc(i.po || '-')}</td>${i.qty === null ? `<td class="why">${esc(i.why)}</td>` : `<td class="num">${f(i.qty)}</td>`}
+      <td class="rw">${i.rows.map(link).join('')}${i.more ? `<span class="mu">+${f(i.more)}</span>` : ''}</td></tr>`).join('');
+    const more = g.items.length > MAX ? `<tr class="info"><td colspan="7">อีก ${f(g.items.length - MAX)} รายการ อยู่ในไฟล์ Excel</td></tr>` : '';
+    return `<tr class="z ${g.level}"><td colspan="7">${esc(g.label)} ${f(g.items.length)}<span class="st-sub">${esc(g.fix)}</span></td></tr>` + rows + more;
+  }).join('');
+  return `${top}<div class="st-h">เช็คสมุดก่อนนับ <span class="st-sub">${readyCount(res)} · แก้ในสมุดแล้วกดเช็คใหม่ ให้หมดก่อนดึงยอดตั้งต้น</span></div>
+    <div class="st-bar">${chips}<button class="st-btn" data-act="ready-xlsx">Excel</button></div>
+    <div class="st-wrap" style="max-height:60vh"><table class="st-xl st-rdy"><thead><tr><th>Location</th><th>SKU</th><th>ชื่อสินค้า</th><th>LOT</th><th>PO</th><th class="num">ยอดสมุด</th><th>แถวในสมุด</th></tr></thead>
+    <tbody>${body}</tbody></table></div>
+    <div class="st-note">ยอดติดลบ = แถวที่ทำให้ยอดติดลบ · เรื่องอื่น = แถวที่ของเข้ากองนั้น · แถวที่ไม่มีรหัสสินค้า ระบบอ่านไม่ได้ ดูได้ในหน้า Stock by Location แท็บข้อมูลผิด</div>${old}`;
+}
+
+async function readyRun() {
+  const r = R(), tx = WmsSettings.txUrl();
+  if (!tx) { S.err = 'ใส่ URL Transaction ในหน้าตั้งค่าก่อน'; paint(); return; }
+  await job('กำลังอ่านสมุด Transaction…', async () => {
+    const fifo = await WmsGas.json(tx, 'tx-fifo', { onProgress: (sec) => { S.busy = `กำลังอ่านสมุด Transaction… ${sec} วิ`; paintSrc(); } });
+    if (fifo.error) throw new Error('สมุด Transaction: ' + fifo.error);
+    if (!fifo.rows) throw new Error('URL Transaction ไม่ได้ตอบสมุดมา ตรวจในหน้าตั้งค่า');
+    FIFO = { data: fifo, at: Date.now() };
+    readySet(r, fifo);
+    const n = readyCount(RDY.res).replace(/<[^>]+>/g, '');
+    S.ok = n ? `เช็คสมุดแล้ว · ${n} รายการ — ดูตารางด้านล่าง` : '✓ เช็คสมุดแล้ว ไม่มีอะไรต้องแก้';
+  });
+}
+
+async function readyXlsx() {
+  const r = R();
+  if (!RDY || RDY.rid !== r.id) return;
+  const sh = ST.readySheet(RDY.res);
+  await job('กำลังสร้างไฟล์ Excel…', async () => {
+    const X = await xlsxLib();
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet(sh.aoa);
+    ws['!cols'] = sh.cols.map(w => ({ wch: w }));
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.aoa.length - 1, c: sh.aoa[0].length - 1 } }) };
+    X.utils.book_append_sheet(wb, ws, sh.name);
+    X.writeFile(wb, `เช็คสมุดก่อนนับ-${r.id}.xlsx`);
+    S.ok = `✓ โหลดผลเช็คสมุดแล้ว ${f(sh.aoa.length - 1)} รายการ`;
   });
 }
 
@@ -954,11 +1074,12 @@ function setTarget(v) {
 /** รอบ 2 กำลังเปิด = ดูโลในแผนรอบ 2 · นอกนั้นดูรอบ 1: โลที่นับได้ตอนนี้ กับโลที่รอวันที่ 2 */
 function controlModel() {
   const r = R(), d = day2();
-  if (r.status === 'นับรอบ 2') {
-    const a2 = analysis2();
-    const locs = planSaved().map(p => { const x = ST.parseLoc(p.loc); return { loc: p.loc, group: p.row || x.group, zone: x.zone }; });
-    const lines = a2 ? a2.lines : [];
-    return { pass: 2, label: 'รอบ 2', d: null, lines, m: ST.control({ locs, teams: S.head.teams, pass: 2, entries: S.log, lines, now: Date.now(), counting: true }) };
+  if (r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3') {
+    const n = r.status === 'นับรอบ 3' ? 3 : 2;
+    const an = n === 3 ? analysis3() : analysis2();
+    const locs = todayPlan(n === 3 ? plan3Saved() : planSaved()).map(p => { const x = ST.parseLoc(p.loc); return { loc: p.loc, group: p.row || x.group, zone: x.zone }; });
+    const lines = an ? an.lines : [];
+    return { pass: n, label: 'รอบ ' + n + (d ? (d.on ? ' วันที่ 2' : ' วันแรก') : ''), d: null, lines, m: ST.control({ locs, teams: S.head.teams, pass: n, entries: S.log, lines, now: Date.now(), counting: true }) };
   }
   const w = ST.day2Wait(d);
   const lines = analysis().lines;
@@ -1367,7 +1488,7 @@ function analyzeView() {
   const band = r.status === 'นับรอบ 1'
     ? `<div class="st-warn">ยังรับผลนับอยู่ ตัวเลขเปลี่ยนได้ · <button class="st-btn p" data-act="close1">ปิดรับนับรอบ 1 → วิเคราะห์</button></div>`
     : r.status === 'ตั้งค่า' ? ''
-    : `<div class="st-note" style="margin:0 0 8px">ผลรอบ 1${r.status === 'วิเคราะห์' && r.pass < 2 ? ' · ปิดรับแล้ว (เครื่องที่ค้างส่งยังส่งเข้ามาได้) <button class="st-btn" data-act="reopen">กลับไปนับต่อ</button>' : ''}
+    : `<div class="st-note" style="margin:0 0 8px">ผลรอบ 1${r.status === 'วิเคราะห์' && passTop() < 2 ? ' · ปิดรับแล้ว (เครื่องที่ค้างส่งยังส่งเข้ามาได้) <button class="st-btn" data-act="reopen">กลับไปนับต่อ</button>' : ''}
         ${closed ? '' : ' · <button class="st-btn p" data-go="round2">ทำแผนรอบ 2 →</button>'}</div>`;
   const hot = a.hot.slice(0, 5).map(h => chip(`h:${h.row}|${h.level}`, h.row + (h.level ? ' ชั้น ' + h.level : ''), h.n)).join('');
   const ppl = a.people.filter(p => p.bad).slice(0, 5).map(p => chip(`p:${p.team}|${p.who}`, `${p.who} · ${p.teamName}`, `${p.bad}/${p.checked}`, 'amber')).join('');
@@ -1422,6 +1543,45 @@ async function saveSummary() {
 function planSaved() {
   return ((S.head && S.head.plan) || []).map(p => ({ loc: p[0], row: p[1], why: p[2], team: p[3], forbid: p[4] || [], r1team: p[5] }));
 }
+function plan3Saved() {
+  return ((S.head && S.head.plan3) || []).map(p => ({ loc: p[0], row: p[1], why: p[2], team: p[3], forbid: p[4] || [], r1team: p[5] }));
+}
+
+/*
+ * รอบนับของวันนี้ (สคริปต์รุ่น 9, ผู้ใช้สั่ง 2026-12-03): นับ 2 วัน = แต่ละวันมีรอบ 1 → 2 → 3 ของตัวเอง
+ *   วันแรกเคลียร์โลวันแรกให้จบ · วันที่ 2 ทำเฉพาะโลวันที่ 2 + โลวันแรกที่ขยับ · แผนวันแรกเก็บไว้ บันทึกแผนวันที่ 2 ส่งแถวเดิมกลับไปด้วย
+ * passNow = รอบที่เปิดนับล่าสุด · passTop = รอบสูงสุดที่เปิดในวันนี้ (ตั้งชื่อไม่ชน window.top)
+ */
+function passNow() { return ST.curPass(R()); }
+function passTop() { return ST.topPass(R()); }
+/** โลของวันนี้ ไม่แบ่งวัน = null (ทุกโล) · วันแรก = โลวันแรก · วันที่ 2 = โลวันที่ 2 + โลวันแรกที่ขยับ */
+function scopeSet() {
+  if (SC && SC.head === S.head) return SC.set;
+  const d = day2();
+  let set = null;
+  if (d && !d.on) set = new Set(countLocs().map(l => ST.up(l.loc)));
+  else if (d) {
+    const is2 = ST.day2Test(d);
+    set = new Set(countLocsAll().filter(l => is2(l.loc)).map(l => ST.up(l.loc)).concat((d.moved || []).map(ST.up)));
+  }
+  SC = { head: S.head, set };
+  return set;
+}
+function todayPlan(list) { const sc = scopeSet(); return sc ? list.filter(p => sc.has(ST.up(p.loc))) : list; }
+/** แถวแผนที่บันทึกไว้ของอีกวัน (นอกโลวันนี้) ส่งกลับไปตามเดิมตอนบันทึกแผนวันนี้ ไม่งั้นแผนวันแรกหาย */
+function keepRows(raw, mine) {
+  const sc = scopeSet();
+  if (!sc) return [];
+  return (raw || []).filter(x => !sc.has(ST.up(x[0])) && !mine.has(x[0])).map(x => [x[0], x[1], x[2], x[3], x[4] || [], x[5] || '', '']);
+}
+function r3Deploy() { return `รอบ 3 / ปิดรับรอบ 1 ของวันแรก ต้องใช้สคริปต์นับสต๊อกรุ่น ${ST.R3_V} · วาง stocktake-api.gs ล่าสุดแล้ว Deploy เป็น New version`; }
+const r3Old = () => (S.ver || 0) < ST.R3_V;
+/** ปุ่มขั้นต่อไปหลังรอบ 2/3 ของวันนี้: วันแรก = เปิดนับวันที่ 2 · ไม่งั้น = ปิดรอบ */
+function nextBtn(skip) {
+  const d = day2();
+  return d && !d.on ? `<button class="st-btn ${skip ? '' : 'p'}" data-go="setup">${skip ? 'ข้ามไป' : ''}เปิดนับวันที่ 2${skip ? '' : ' →'}</button>`
+    : `<button class="st-btn ${skip ? '' : 'p'}" data-go="close">${skip ? 'ข้ามไปปิดรอบ' : 'ไปปิดรอบ →'}</button>`;
+}
 function r2Draft() {
   if (!R2D || R2D.rid !== S.rid) R2D = { rid: S.rid, opts: ST.r2Opts(R().settings.r2) };
   return R2D;
@@ -1429,18 +1589,41 @@ function r2Draft() {
 function planNow() {
   const a = analysis(), key = JSON.stringify(r2Draft().opts);
   if (PN && PN.a === a && PN.key === key && PN.head === S.head) return PN.p;
-  const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts: r2Draft().opts });
+  const sc = scopeSet(), o = r2Draft().opts;
+  /* วันที่ 2: โลที่หัวหน้าเพิ่มในแผนวันแรก (บันทึกไปแล้ว) ไม่คิดใหม่ แถวเดิมส่งกลับไปตอนบันทึก */
+  const had = new Set(planSaved().map(x => ST.up(x.loc)));
+  const opts = sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o;
+  const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts, scope: sc ? [...sc] : null });
   PN = { a, key, head: S.head, p };
   return p;
 }
 /** แผนที่คิดตอนนี้ต่างจากที่บันทึกไหม (โลหรือทีมเปลี่ยน) */
 function planDiff(p) {
+  return diffOf(p, planSaved());
+}
+function diffOf(p, all) {
   const now = new Map(ST.planRows(p).map(r => [r[0], r[3]]));
-  const saved = planSaved();
-  return now.size !== saved.length || saved.some(s => now.get(s.loc) !== s.team);
+  const sc = scopeSet();
+  const saved = all.filter(x => !sc || sc.has(ST.up(x.loc)) || now.has(x.loc));
+  return now.size !== saved.length || saved.some(x => now.get(x.loc) !== x.team);
 }
 function tName(id) { const t = S.head.teams.find(x => x.id === id && x.pass === 1); return t ? t.name : id || '—'; }
 function after1() { const r = R(); return r.pass > 0 && r.status !== 'ตั้งค่า' && r.status !== 'นับรอบ 1'; }
+
+/** แท็บรอบ 2/3: สลับดูแผนรอบ 2 กับรอบ 3 ของวันนี้ */
+function r23Sub() {
+  if (R23) return R23;
+  const r = R();
+  return r.status === 'นับรอบ 3' || (r.status === 'วิเคราะห์' && passTop() >= 2) ? 3 : 2;
+}
+function round23View() {
+  if (!after1()) return round2View();
+  const sub = r23Sub(), d = day2();
+  const other = d && d.on ? planSaved().length - todayPlan(planSaved()).length + plan3Saved().length - todayPlan(plan3Saved()).length : 0;
+  return `<div class="st-bar">${[2, 3].map(n => `<button class="st-chip ${sub === n ? 'on' : ''}" data-r23="${n}">รอบ ${n}</button>`).join('')}
+      ${d ? `<span class="st-chip plain ${d.on ? '' : 'amber'}">${d.on ? 'วันที่ 2 · โลวันที่ 2 + โลวันแรกที่ขยับ' : 'วันแรก · เฉพาะโลวันแรก'}</span>` : ''}
+      ${other ? `<span class="st-sub">แผนวันแรก ${f(other)} โลเก็บไว้แล้ว</span>` : ''}</div>` + (sub === 3 ? round3View() : round2View());
+}
 
 function round2View() {
   const r = R();
@@ -1448,9 +1631,10 @@ function round2View() {
   const closed = r.status === 'ปิดแล้ว';
   const d = r2Draft(), o = d.opts;
   const p = planNow();
-  const saved = planSaved();
+  const saved = todayPlan(planSaved());
   const savedMap = new Map(saved.map(x => [x.loc, x.team]));
   const pr = ST.progress2(saved, S.log);
+  const on2 = passTop() >= 2;   // เปิดนับรอบ 2 ของวันนี้แล้ว
   const changed = planDiff(p) || JSON.stringify(o) !== JSON.stringify(ST.r2Opts(r.settings.r2));
   const inv = ST.teamsOf(S.head.teams, 1).filter(t => t.kind === 'Inventory');
   const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
@@ -1460,12 +1644,13 @@ function round2View() {
   if (closed) band = `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}</div>`;
   else if (r.status === 'นับรอบ 2') band = `<div class="st-warn"><b>กำลังนับรอบ 2</b> · นับแล้ว ${f(pr.done)}/${f(pr.total)} โล (${pr.pct}%) · คนนับเปิดลิงก์เดิม เลือกทีมใหม่
       <button class="st-btn p" data-act="stop2">ปิดรับนับรอบ 2</button></div>`;
-  else if (r.pass >= 2) band = `<div class="st-note" style="margin:0 0 8px">ปิดรับนับรอบ 2 แล้ว · นับได้ ${f(pr.done)}/${f(pr.total)} โล
-      <button class="st-btn" data-act="start2">เปิดนับรอบ 2 ต่อ</button> <button class="st-btn p" data-go="close">ไปปิดรอบ →</button></div>`;
+  else if (r.status === 'นับรอบ 3') band = `<div class="st-note" style="margin:0 0 8px">กำลังนับรอบ 3 · <button class="st-btn" data-r23="3">ดูรอบ 3</button></div>`;
+  else if (on2) band = `<div class="st-note" style="margin:0 0 8px">ปิดรับนับรอบ 2 แล้ว · นับได้ ${f(pr.done)}/${f(pr.total)} โล
+      <button class="st-btn" data-act="start2">เปิดนับรอบ 2 ต่อ</button> <button class="st-btn p" data-r23="3">ทำแผนรอบ 3 →</button> ${nextBtn(true)}</div>`;
   else if (saved.length && !changed) band = `<div class="st-warn">บันทึกแผนแล้ว ${f(saved.length)} โล · ส่งลิงก์คนนับเดิมได้เลย
       <button class="st-btn p" data-act="start2">เปิดนับรอบ 2</button></div>`;
   else band = `<div class="st-note" style="margin:0 0 8px">ระบบเลือกโลจากผลรอบ 1 ตามเกณฑ์ข้างล่าง · ทีมที่นับรอบ 2 ไม่ใช่ทีมเดิม และคนที่นับโลนั้นในรอบ 1 นับซ้ำไม่ได้
-      · ไม่ต้องนับซ้ำ <button class="st-btn" data-go="close">ข้ามไปปิดรอบ</button></div>`;
+      · ไม่ต้องนับซ้ำ ${nextBtn(true)}</div>`;
 
   const multiN = (analysis().multi || []).filter(m => m.kind !== 'Audit').length;
   const gchips = ST.GROUPS.map(g => `<button class="st-chip ${o.groups.includes(g) ? 'on' : ''}" data-r2g="${esc(g)}" ${closed ? 'disabled' : ''}>${esc(g)} <b>${f(p.counts.tags[g] || 0)}</b></button>`).join('') +
@@ -1475,10 +1660,10 @@ function round2View() {
   const teamChips = inv.map(t => {
     const n = picked.filter(l => l.team === t.id).length;
     const tp = pr.teams.find(x => x.id === t.id);
-    return n || tp ? chip('t:' + t.id, t.name, r.pass >= 2 && tp ? `${tp.done}/${tp.n}` : f(n)) : '';
+    return n || tp ? chip('t:' + t.id, t.name, on2 && tp ? `${tp.done}/${tp.n}` : f(n)) : '';
   }).join('');
   const dropN = p.counts.dropped;
-  const leftN = r.pass >= 2 ? pr.left.length : 0;
+  const leftN = on2 ? pr.left.length : 0;
 
   const show = p.locs.filter(l => {
     if (FILTER === 'drop') return l.drop;
@@ -1493,7 +1678,7 @@ function round2View() {
   const rows = show.slice(0, AN_LIMIT).map(l => {
     const st = !savedMap.has(l.loc) ? '<td class="mu">ยังไม่บันทึก</td>'
       : savedMap.get(l.loc) !== l.team ? '<td class="mu">ทีมเปลี่ยน</td>'
-      : r.pass < 2 ? '<td class="mu">รอเปิด</td>'
+      : !on2 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
     return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r2drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับซ้ำ ${esc(l.loc)}"></td>
       <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${esc(l.why)}</td><td class="mu">${esc(tName(l.r1team))}</td>
@@ -1550,11 +1735,140 @@ async function savePlan() {
   if (!rows.length) { S.err = 'ไม่มีโลในแผน'; paintSrc(); return; }
   const noTeam = p.locs.filter(l => !l.drop && !l.team).length;
   if (noTeam && !confirm(`มี ${noTeam} โลที่ยังไม่มีทีม จะไม่อยู่ในแผน บันทึกต่อไหม?`)) return;
+  const keep = keepRows(S.head.plan, new Set(rows.map(x => x[0])));
   await job('กำลังบันทึกแผนรอบ 2…', async () => {
-    const res = await post({ op: 'st-plan', round: S.rid, plan: rows, opts: r2Draft().opts });
+    const res = await post({ op: 'st-plan', round: S.rid, plan: rows.concat(keep), opts: r2Draft().opts });
     S.head = await get('st-head', { round: S.rid });
     R2D = null;
-    S.ok = `✓ บันทึกแผนรอบ 2 แล้ว ${f(res.plan.length)} โล${res.added ? ` · เพิ่มโลใหม่ในรายการ ${res.added}` : ''}`;
+    S.ok = `✓ บันทึกแผนรอบ 2 แล้ว ${f(res.plan.length - keep.length)} โล${keep.length ? ` (แผนวันแรก ${f(keep.length)} โลอยู่ครบ)` : ''}${res.added ? ` · เพิ่มโลใหม่ในรายการ ${res.added}` : ''}`;
+  });
+}
+
+/* ── รอบ 3: โลในแผนรอบ 2 ที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน · คนที่เคยนับโลนั้นห้ามนับ ── */
+
+function r3Draft() {
+  if (!R3D || R3D.rid !== S.rid) R3D = { rid: S.rid, opts: ST.r3Opts(R().settings.r3) };
+  return R3D;
+}
+function plan3Now() {
+  const a1 = analysis(), a2 = analysis2(), key = JSON.stringify(r3Draft().opts);
+  if (PN3 && PN3.a1 === a1 && PN3.a2 === a2 && PN3.key === key && PN3.head === S.head) return PN3.p;
+  const sc = scopeSet(), o = r3Draft().opts;
+  const had = new Set(plan3Saved().map(x => ST.up(x.loc)));
+  const opts = sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o;
+  const p = ST.plan3(a1, a2, { teams: S.head.teams, plan2: S.head.plan || [], scope: sc ? [...sc] : null, opts });
+  PN3 = { a1, a2, key, head: S.head, p };
+  return p;
+}
+function plan3Diff(p) { return diffOf(p, plan3Saved()); }
+function r3Set(fn) {
+  const d = r3Draft();
+  fn(d.opts);
+  d.opts = ST.r3Opts(d.opts);
+  paintBody();
+}
+function addR3(list) {
+  if (!list.length) return;
+  r3Set(o => {
+    list.forEach(l => {
+      if (!o.add.includes(l)) o.add.push(l);
+      o.drop = o.drop.filter(x => x !== l);
+    });
+  });
+  TOAST = '';
+}
+
+function round3View() {
+  const r = R();
+  const closed = r.status === 'ปิดแล้ว';
+  const tp = passTop(), d2 = day2();
+  const saved = todayPlan(plan3Saved());
+  const dayW = d2 ? (d2.on ? 'ของวันที่ 2 ' : 'ของวันแรก ') : '';
+  if (tp < 2 && !saved.length) return `<div class="st-empty">นับรอบ 2 ${dayW}ก่อน แล้วระบบจะเลือกโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกันให้<br><button class="st-btn" data-r23="2">ไปรอบ 2</button></div>`;
+  if (r.status === 'นับรอบ 2') return `<div class="st-empty">กำลังนับรอบ 2 อยู่ ปิดรับนับรอบ 2 ก่อน แล้วค่อยทำแผนรอบ 3<br><button class="st-btn" data-r23="2">ไปรอบ 2</button></div>`;
+  const o = r3Draft().opts;
+  const p = plan3Now();
+  const savedMap = new Map(saved.map(x => [x.loc, x.team]));
+  const pr = ST.progressN(saved, S.log, 3);
+  const on3 = tp >= 3;
+  const changed = plan3Diff(p) || JSON.stringify(o) !== JSON.stringify(ST.r3Opts(r.settings.r3));
+  const inv = ST.teamsOf(S.head.teams, 1).filter(t => t.kind === 'Inventory');
+  const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
+  const picked = p.locs.filter(l => !l.drop);
+  const old = r3Old();
+
+  let band = '';
+  if (closed) band = `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}</div>`;
+  else if (r.status === 'นับรอบ 3') band = `<div class="st-warn"><b>กำลังนับรอบ 3</b> · นับแล้ว ${f(pr.done)}/${f(pr.total)} โล (${pr.pct}%) · คนนับเปิดลิงก์เดิม เลือกทีมใหม่
+      <button class="st-btn p" data-act="stop3">ปิดรับนับรอบ 3</button></div>`;
+  else if (on3) band = `<div class="st-note" style="margin:0 0 8px">ปิดรับนับรอบ 3 แล้ว · นับได้ ${f(pr.done)}/${f(pr.total)} โล
+      <button class="st-btn" data-act="start3">เปิดนับรอบ 3 ต่อ</button> ${nextBtn(false)}</div>`;
+  else if (saved.length && !changed) band = `<div class="st-warn">บันทึกแผนแล้ว ${f(saved.length)} โล · ส่งลิงก์คนนับเดิมได้เลย
+      <button class="st-btn p" data-act="start3" ${old ? 'disabled' : ''}>เปิดนับรอบ 3</button></div>`;
+  else band = `<div class="st-note" style="margin:0 0 8px">ระบบเลือกโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน · รอบ 1 = รอบ 2 แต่ไม่ตรงสมุด = ต่างจริง ไปเช็คสมุด ไม่ต้องนับซ้ำ
+      · คนที่นับโลนั้นในรอบ 1 หรือ 2 นับรอบ 3 ไม่ได้ · ไม่ต้องนับรอบ 3 ${nextBtn(true)}</div>`;
+  if (old && !closed) band += `<div class="st-msg err">${esc(r3Deploy())}</div>`;
+
+  const gchips = ST.R3.groups.map(g => `<button class="st-chip ${o.groups.includes(g) ? 'on' : ''}" data-r3g="${esc(g)}" ${closed ? 'disabled' : ''}>${esc(g)} <b>${f(p.counts.tags[g] || 0)}</b></button>`).join('');
+  const teamChips = inv.map(t => {
+    const n = picked.filter(l => l.team === t.id).length;
+    const tq = pr.teams.find(x => x.id === t.id);
+    return n || tq ? chip('t:' + t.id, t.name, on3 && tq ? `${tq.done}/${tq.n}` : f(n)) : '';
+  }).join('');
+  const leftN = on3 ? pr.left.length : 0;
+  const show = p.locs.filter(l => {
+    if (FILTER === 'drop') return l.drop;
+    if (l.drop) return false;
+    if (FILTER.startsWith('t:')) return l.team === FILTER.slice(2);
+    if (FILTER === 'left') return savedMap.has(l.loc) && !pr.isDone[l.loc];
+    return true;
+  });
+  const gone = saved.filter(x => !p.locs.some(l => l.loc === x.loc));
+  const opt = (v) => inv.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  const rows = show.slice(0, AN_LIMIT).map(l => {
+    const st = !savedMap.has(l.loc) ? '<td class="mu">ยังไม่บันทึก</td>'
+      : savedMap.get(l.loc) !== l.team ? '<td class="mu">ทีมเปลี่ยน</td>'
+      : !on3 ? '<td class="mu">รอเปิด</td>'
+      : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
+    return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r3drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับรอบ 3 ${esc(l.loc)}"></td>
+      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${esc(l.why)}</td><td class="mu">${esc(tName(l.r1team))}</td><td class="mu">${esc(tName(l.r2team))}</td>
+      <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r3team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 3 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
+      <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
+  }).join('') + (FILTER ? '' : gone.map(x => `<tr class="off"><td></td><td class="k">${esc(x.loc)}</td><td>${esc(x.why)}</td><td class="mu">${esc(tName(x.r1team))}</td><td class="mu"></td>
+      <td class="mu">${esc(tName(x.team))}</td><td class="mu">${esc(x.forbid.join(', ') || '—')}</td><td class="mu">หลุดเกณฑ์ (บันทึกใหม่จะเอาออก)</td></tr>`).join(''));
+
+  return `${band}
+    <div class="st-bar"><span class="st-lbl">นับรอบ 3</span>${gchips}</div>
+    ${p.warn.length ? `<div class="st-warn">${p.warn.slice(0, 5).map(esc).join('<br>')}${p.warn.length > 5 ? `<br>และอีก ${p.warn.length - 5} ข้อ` : ''}</div>` : ''}
+    <div class="st-bar">
+      ${chip('', 'นับรอบ 3', f(picked.length))}${teamChips}
+      ${leftN ? chip('left', 'ยังไม่นับ', f(leftN), 'red') : ''}
+      ${p.counts.dropped ? chip('drop', 'ตัดออก', f(p.counts.dropped)) : ''}
+      <span class="sp"></span>
+      ${closed ? '' : '<input class="st-add" id="r3Add" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่มโลที่ต้องนับรอบ 3">'}
+    </div>
+    <div class="st-wrap"><table class="st-xl"><thead><tr><th></th><th>Location</th><th>เหตุผล</th><th>ทีมรอบ 1</th><th>ทีมรอบ 2</th><th>ไปนับรอบ 3</th><th>ห้ามนับ</th><th>รอบ 3</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="8" class="mu">${p.locs.length ? 'ไม่มีโลตามที่กรอง' : 'ไม่มีโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน'}</td></tr>`}</tbody></table></div>
+    ${show.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(show.length)} โล — กดชิปเพื่อกรอง</div>` : ''}
+    ${pr.extra.length ? `<div class="st-note">นับรอบ 3 นอกแผน (ไม่เอามาคิด): ${pr.extra.map(esc).join(', ')}</div>` : ''}
+    ${closed ? '' : `<div class="st-save"><span>${changed ? '<b>แผนเปลี่ยน ยังไม่บันทึก</b>' : saved.length ? `บันทึกแล้ว ${esc(r.settings.plan3At || '')}` : 'ยังไม่ได้บันทึกแผน'}</span><span class="sp"></span>
+      ${changed && saved.length ? '<button class="st-btn" data-act="r3-undo">กลับไปแผนที่บันทึก</button>' : ''}
+      <button class="st-btn p" data-act="plan3-save" ${S.busy || !picked.length || old ? 'disabled' : ''}>บันทึกแผน ${f(picked.filter(l => l.team).length)} โล</button></div>`}`;
+}
+
+async function savePlan3() {
+  if (r3Old()) { S.err = r3Deploy(); paintSrc(); return; }
+  const p = plan3Now();
+  const rows = ST.planRows(p);
+  if (!rows.length) { S.err = 'ไม่มีโลในแผน'; paintSrc(); return; }
+  const noTeam = p.locs.filter(l => !l.drop && !l.team).length;
+  if (noTeam && !confirm(`มี ${noTeam} โลที่ยังไม่มีทีม จะไม่อยู่ในแผน บันทึกต่อไหม?`)) return;
+  const keep = keepRows(S.head.plan3, new Set(rows.map(x => x[0])));
+  await job('กำลังบันทึกแผนรอบ 3…', async () => {
+    const res = await post({ op: 'st-plan', pass: 3, round: S.rid, plan: rows.concat(keep), opts: r3Draft().opts });
+    S.head = await get('st-head', { round: S.rid });
+    R3D = null;
+    S.ok = `✓ บันทึกแผนรอบ 3 แล้ว ${f(res.plan.length - keep.length)} โล${keep.length ? ` (แผนวันแรก ${f(keep.length)} โลอยู่ครบ)` : ''}${res.added ? ` · เพิ่มโลใหม่ในรายการ ${res.added}` : ''}`;
   });
 }
 
@@ -1567,6 +1881,15 @@ function analysis2() {
   const locs = plan.map(x => x.loc);
   const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc })), skus: S.head.skus, pass: 2, only: locs });
   AN2 = { head: S.head, n: S.log.length, since: S.since, res };
+  return res;
+}
+function analysis3() {
+  const plan = plan3Saved();
+  if (!plan.length) return null;
+  if (AN3 && AN3.head === S.head && AN3.n === S.log.length && AN3.since === S.since) return AN3.res;
+  const locs = plan.map(x => x.loc);
+  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc })), skus: S.head.skus, pass: 3, only: locs });
+  AN3 = { head: S.head, n: S.log.length, since: S.since, res };
   return res;
 }
 function editKey() { return 'wms:st:edit:' + S.rid; }
@@ -1583,9 +1906,9 @@ function setEdit(id, v) {
   if (v === null) delete m[id]; else m[id] = v;
   save(editKey(), JSON.stringify(m));
 }
-function finals() { return ST.finalLines(analysis(), analysis2(), planSaved(), edits()); }
+function finals() { return ST.finalLines(analysis(), analysis2(), planSaved(), edits(), analysis3(), plan3Saved()); }
 /** โลจริงที่มีของแต่ไม่มีใครนับ (ห้ามปิดรอบ) และโลว่างที่ไม่มีใครไปดู */
-function closeChk(fin) { return ST.closeCheck(fin, analysis(), analysis2()); }
+function closeChk(fin) { return ST.closeCheck(fin, analysis(), analysis2(), analysis3()); }
 const locsText = (list, n) => list.slice(0, n).map(esc).join(', ') + (list.length > n ? ` และอีก ${f(list.length - n)} โล` : '');
 
 /** แถวผลสรุปที่เก็บตอนปิดรอบ → หน้าตาเดียวกับ finalLines ไว้วาดตาราง (อ่านอย่างเดียว) */
@@ -1606,7 +1929,10 @@ function closeView() {
   const ed = closed ? {} : edits();
   const T = analysis().teamName;
   const chk = closed ? { block: [], empty: [] } : closeChk(fin);
-  const blocked = chk.block.length > 0;
+  const d2c = day2(), noDay2 = !closed && !!d2c && !d2c.on;   // นับ 2 วัน: ยังไม่เปิดวันที่ 2 ปิดรอบไม่ได้ (โลวันที่ 2 ยังไม่นับ)
+  const blocked = chk.block.length > 0 || noDay2;
+  const has3 = plan3Saved().length > 0 || fin.some(l => l.r3 !== null && l.r3 !== undefined);
+  const cols = 14 + (has3 ? 1 : 0);
   const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
   const q = ST.up(AQ);
   const list = fin.filter(l => {
@@ -1624,23 +1950,24 @@ function closeView() {
     const fcell = closed ? `<td class="num k">${f(l.final)}</td>`
       : `<td><input class="st-in num ${edited ? 'ed' : ''}" data-edit="${esc(l.id)}" value="${esc(l.final)}" inputmode="decimal" aria-label="ยอดสุดท้าย ${esc(l.loc)} ${esc(l.sku)}"></td>`;
     const who = closed ? `${esc(l.teamText || '—')} · ${esc(l.whoText || '—')}`
-      : `${l.who2 && l.who2.length ? `รอบ 2: ${esc(T[l.team2] || l.team2)} · ${esc(l.who2.join(', '))} · ` : ''}รอบ 1: ${esc(T[l.team] || l.team || '—')} · ${esc((l.who || []).join(', ') || '—')}`;
+      : `${l.who3 && l.who3.length ? `รอบ 3: ${esc(T[l.team3] || l.team3)} · ${esc(l.who3.join(', '))} · ` : ''}${l.who2 && l.who2.length ? `รอบ 2: ${esc(T[l.team2] || l.team2)} · ${esc(l.who2.join(', '))} · ` : ''}รอบ 1: ${esc(T[l.team] || l.team || '—')} · ${esc((l.who || []).join(', ') || '—')}`;
     return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span>${l.flag ? `<span class="st-flag">${esc(l.flag)}</span>` : ''}</td>
       <td class="k">${esc(l.loc)}</td><td>${esc(l.sku)}</td><td class="mu">${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.po)}</td>
-      <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>
+      <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>${has3 ? `<td class="num">${cell(l.r3)}</td>` : ''}
       ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
-      (open ? `<tr class="info"><td colspan="14">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
+      (open ? `<tr class="info"><td colspan="${cols}">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
         <br>${who}${histHtml(l.loc, l.k)}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   const sc = (s) => (t.src[s] ? chip('s:' + s, s, f(t.src[s]), s === ST.SRC.EDIT ? 'amber' : '') : '');
   const fc = (x, cls) => (t.flag[x] ? chip('f:' + x, x, f(t.flag[x]), cls) : '');
   const band = closed
     ? `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)} · ${f(t.lines)} รายการ ต้องปรับ ${f(t.adjLines)} · แอปไม่ได้แก้สมุด ลงปรับยอดตามไฟล์ Excel</div>`
-    : r.status === 'นับรอบ 2' ? `<div class="st-warn">ยังเปิดนับรอบ 2 อยู่ ตัวเลขยังเปลี่ยนได้ · <button class="st-btn" data-go="round2">ดูรอบ 2</button></div>`
+    : noDay2 ? `<div class="st-block" role="alert"><b>ยังไม่ได้เปิดนับวันที่ 2</b> · ยอดสุดท้ายตอนนี้มีแค่โลวันแรก ปิดรอบได้หลังนับวันที่ 2 <button class="st-btn" data-go="setup">ไปเปิดนับวันที่ 2</button></div>`
+    : r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3' ? `<div class="st-warn">ยังเปิด${esc(r.status)}อยู่ ตัวเลขยังเปลี่ยนได้ · <button class="st-btn" data-go="round2" data-r23="${r.status === 'นับรอบ 3' ? 3 : 2}">ดู${esc(r.status.slice(3))}</button></div>`
     : !planSaved().length ? '<div class="st-note" style="margin:0 0 8px">ไม่มีแผนรอบ 2 — ยอดสุดท้ายใช้ผลรอบ 1 · ⓘ ดูคนนับ แก้ตัวเลขในช่องยอดสุดท้ายได้</div>' : '';
   /* ยอดสมุดของโลที่ไม่มีใครนับไม่ใช่ของจริง ยกไปสมุดใหม่ไม่ได้ ต้องนับก่อน (หรือหัวหน้ายืนยันเองทีละรายการ) */
-  const block = blocked ? `<div class="st-block" role="alert"><b>ยังปิดรอบไม่ได้ · ${f(chk.block.length)} โลมีของในสมุดแต่ไม่มีใครนับ</b>
+  const block = chk.block.length ? `<div class="st-block" role="alert"><b>ยังปิดรอบไม่ได้ · ${f(chk.block.length)} โลมีของในสมุดแต่ไม่มีใครนับ</b>
       ยอดสมุดของโลพวกนี้ไม่ใช่ของที่นับจริง ส่งนับรอบ 2 ก่อน (หรือหัวหน้าใส่ยอดเองในช่องยอดสุดท้าย)<br>${locsText(chk.block.map(b => b.loc), 12)}
       <br><button class="st-btn p" data-act="r2-left">เพิ่ม ${f(chk.block.length)} โลเข้าแผนรอบ 2</button> ${chip('f:' + ST.FLAG.NONE, 'ดูรายการ', f(t.flag[ST.FLAG.NONE] || 0), 'red')}</div>` : '';
   return `${band}${block}<div class="st-tot">
@@ -1651,16 +1978,16 @@ function closeView() {
     <div class="st-bar">
       ${chip('', 'ต้องดู', f(fin.filter(l => l.adj || l.flag || l.src === ST.SRC.EDIT).length), 'red')}
       ${chip('all', 'ทั้งหมด', f(t.lines))}${chip('ok', 'ตรง', f(t.lines - t.adjLines), 'green')}
-      ${closed ? '' : sc(ST.SRC.R2) + sc(ST.SRC.R1) + sc(ST.SRC.EDIT) + sc(ST.SRC.GHOST) + sc(ST.SRC.SKIP) + fc(ST.FLAG.WAIT, 'amber') + fc(ST.FLAG.ODD, 'amber') + fc(ST.FLAG.HAND, 'amber') + fc(ST.FLAG.NONE, 'red')}
+      ${closed ? '' : sc(ST.SRC.R3) + sc(ST.SRC.R2) + sc(ST.SRC.R1) + sc(ST.SRC.EDIT) + sc(ST.SRC.GHOST) + sc(ST.SRC.SKIP) + fc(ST.FLAG.WAIT, 'amber') + fc(ST.FLAG.WAIT3, 'amber') + fc(ST.FLAG.ODD, 'amber') + fc(ST.FLAG.HAND, 'amber') + fc(ST.FLAG.NONE, 'red')}
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / ชื่อ" value="${esc(AQ)}" aria-label="ค้นหาในยอดสุดท้าย">
     </div>
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>Location</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
-      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th><th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="14" class="mu">${fin.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่มีผลนับ'}</td></tr>`}</tbody></table></div>
+      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th>${has3 ? '<th class="num">รอบ 3</th>' : ''}<th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="${cols}" class="mu">${fin.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่มีผลนับ'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
-    ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> (เก็บในเครื่องนี้จนกว่าจะอนุมัติ)` : 'ยอดจากรอบ 2 ถ้านับซ้ำ ไม่งั้นรอบ 1 · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
+    ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> (เก็บในเครื่องนี้จนกว่าจะอนุมัติ)` : 'ยอดจากรอบล่าสุดที่นับโลนั้น (รอบ 3 → 2 → 1) · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
       <input class="st-ap" id="apName" maxlength="60" placeholder="ชื่อคนอนุมัติ" value="${esc(who())}" aria-label="ชื่อคนอนุมัติ">
-      <button class="st-btn p" data-act="close" ${S.busy || !fin.length || blocked ? 'disabled' : ''} ${blocked ? 'title="ยังมีโลที่ไม่มีใครนับ ส่งนับรอบ 2 ก่อน"' : ''}>อนุมัติและปิดรอบ</button></div>`}`;
+      <button class="st-btn p" data-act="close" ${S.busy || !fin.length || blocked ? 'disabled' : ''} ${blocked ? `title="${noDay2 ? 'ยังไม่ได้เปิดนับวันที่ 2' : 'ยังมีโลที่ไม่มีใครนับ ส่งนับรอบ 2 ก่อน'}"` : ''}>อนุมัติและปิดรอบ</button></div>`}`;
 }
 
 async function closeRound() {
@@ -1669,12 +1996,15 @@ async function closeRound() {
   const fin = finals();
   const t = ST.finalTotals(fin);
   const chk = closeChk(fin);
+  const d2c = day2();
+  if (d2c && !d2c.on) { alert('ยังปิดรอบไม่ได้\nยังไม่ได้เปิดนับวันที่ 2 — โลวันที่ 2 ยังไม่ได้นับ'); return; }
   if (chk.block.length) {
     alert(`ยังปิดรอบไม่ได้\n${chk.block.length} โลมีของในสมุดแต่ไม่มีใครนับ: ${chk.block.slice(0, 8).map(b => b.loc).join(', ')}${chk.block.length > 8 ? ' …' : ''}\n\nส่งนับรอบ 2 ก่อน หรือหัวหน้าใส่ยอดเองในช่องยอดสุดท้าย`);
     return;
   }
   const warn = [];
-  if (R().status === 'นับรอบ 2') warn.push('ยังเปิดนับรอบ 2 อยู่ ปิดแล้วเครื่องที่ค้างส่งจะส่งไม่ได้');
+  if (R().status === 'นับรอบ 2' || R().status === 'นับรอบ 3') warn.push(`ยังเปิด${R().status}อยู่ ปิดแล้วเครื่องที่ค้างส่งจะส่งไม่ได้`);
+  if (t.flag[ST.FLAG.WAIT3]) warn.push(`ค้างรอบ 3 ${f(t.flag[ST.FLAG.WAIT3])} รายการ (ใช้ยอดรอบ 2)`);
   if (t.flag[ST.FLAG.WAIT]) warn.push(`ค้างรอบ 2 ${f(t.flag[ST.FLAG.WAIT])} รายการ (ใช้ยอดรอบ 1)`);
   if (t.flag[ST.FLAG.HAND]) warn.push(`ไม่ได้นับ หัวหน้าใส่ยอดเอง ${f(t.flag[ST.FLAG.HAND])} รายการ`);
   if (t.src[ST.SRC.GHOST]) warn.push(`ชื่อโลไม่มีจริง ${f(t.src[ST.SRC.GHOST])} รายการ ยอดเป็น 0`);
@@ -2513,13 +2843,17 @@ async function delRound() {
 
 async function setStatus(status) {
   const was = R() && R().status;
+  R23 = 0;
   await job('กำลังเปลี่ยนสถานะ…', async () => {
     await post({ op: 'st-status', round: S.rid, status });
     S.head = await get('st-head', { round: S.rid });
     S.rounds = (await get('st-rounds')).rounds;
     S.ok = status === 'ตั้งค่า' ? 'กลับไปตั้งค่าแล้ว ผลนับที่ส่งมาแล้วยังอยู่ครบ'
-      : status === 'วิเคราะห์' ? (was === 'นับรอบ 2' ? '✓ ปิดรับนับรอบ 2 แล้ว ตรวจยอดสุดท้ายในแท็บปิดรอบ' : '✓ ปิดรับนับรอบ 1 แล้ว ดูผลในแท็บวิเคราะห์')
+      : status === 'วิเคราะห์' ? (was === 'นับรอบ 3' ? `✓ ปิดรับนับรอบ 3 แล้ว · ${day2() && !day2().on ? 'เปิดนับวันที่ 2 ในแท็บตั้งรอบได้' : 'ตรวจยอดสุดท้ายในแท็บปิดรอบ'}`
+        : was === 'นับรอบ 2' ? `✓ ปิดรับนับรอบ 2 แล้ว · ดูโลที่ต้องนับรอบ 3 ในแท็บรอบ 2/3 หรือ${day2() && !day2().on ? 'เปิดนับวันที่ 2' : 'ไปปิดรอบ'}`
+        : '✓ ปิดรับนับรอบ 1 แล้ว ดูผลในแท็บวิเคราะห์')
       : status === 'นับรอบ 2' ? '✓ เปิดนับรอบ 2 แล้ว คนนับเปิดลิงก์เดิมแล้วเลือกทีมใหม่'
+      : status === 'นับรอบ 3' ? '✓ เปิดนับรอบ 3 แล้ว คนนับเปิดลิงก์เดิมแล้วเลือกทีมใหม่ (คนที่เคยนับโลนั้นนับไม่ได้)'
       : was === 'วิเคราะห์' ? '✓ เปิดนับรอบ 1 ต่อแล้ว' : '✓ เริ่มนับรอบ 1 แล้ว ส่งลิงก์ให้คนนับได้เลย';
   });
 }
@@ -2550,8 +2884,11 @@ document.addEventListener('click', (e) => {
     if ((TAB === 'progress' || TAB === 'control') && S.head && !MOVES) checkMoves(false);
     return;
   }
-  if (d.go) { TAB = d.go; FILTER = ''; AQ = ''; history.replaceState(null, '', '?tab=' + TAB); paint(); return; }
+  if (d.go) { if (d.r23) R23 = +d.r23; TAB = d.go; FILTER = ''; AQ = ''; history.replaceState(null, '', '?tab=' + TAB); paint(); return; }
+  if (d.r23) { R23 = +d.r23; FILTER = ''; paintBody(); return; }
+  if (d.r3g) { r3Set(o => { o.groups = o.groups.includes(d.r3g) ? o.groups.filter(g => g !== d.r3g) : o.groups.concat([d.r3g]); }); return; }
   if (d.filter !== undefined) { FILTER = FILTER === d.filter ? '' : d.filter; paintBody(); return; }
+  if (d.rdy !== undefined) { RDY_F = RDY_F === d.rdy ? '' : d.rdy; paintBody(); return; }
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
   if (d.r2g) { r2Set(o => { o.groups = o.groups.includes(d.r2g) ? o.groups.filter(g => g !== d.r2g) : o.groups.concat([d.r2g]); }); return; }
   if (d.r2m) { r2Set(o => { o.multi = !o.multi; }); return; }
@@ -2610,6 +2947,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'looknew') copyLook(true);
   else if (act === 'share') navigator.share({ title: 'ลิงก์นับสต๊อก ' + (R() ? R().name : ''), url: link() }).catch(() => {});
   else if (act === 'base') pullBase();
+  else if (act === 'ready') readyRun();
+  else if (act === 'ready-xlsx') readyXlsx();
   else if (act === 'start') setStatus('นับรอบ 1');
   else if (act === 'pause') { if (confirm('กลับไปตั้งค่า? คนนับจะยังส่งผลที่ค้างในเครื่องได้ แต่หน้ากรอกจะขึ้นว่ายังไม่เปิดนับ')) setStatus('ตั้งค่า'); }
   else if (act === 'round-save') saveRound();
@@ -2619,9 +2958,11 @@ document.addEventListener('click', (e) => {
   else if (act === 'moves') checkMoves(true);
   else if (act === 'summary') saveSummary();
   else if (act === 'close1') {
-    const d2 = day2();
-    if (d2 && !d2.on) { alert('ยังไม่ได้เปิดนับวันที่ 2\nโลที่รอวันที่ 2 ยังไม่ได้นับ — กด "เปิดนับวันที่ 2" ในแท็บตั้งรอบก่อน'); return; }
-    if (confirm('ปิดรับนับรอบ 1?\nเครื่องที่ยังค้างส่งจะยังส่งเข้ามาได้ ย้อนกลับไปนับต่อได้' + unsentText(1))) setStatus('วิเคราะห์');
+    const d2 = day2(), day1 = d2 && !d2.on;
+    /* นับ 2 วัน: ปิดรับรอบ 1 ของวันแรกได้ (ทำรอบ 2/3 ของโลวันแรกต่อ) ต้องใช้สคริปต์รุ่น 9 */
+    if (day1 && r3Old()) { alert(r3Deploy() + '\n\nหรือกด "เปิดนับวันที่ 2" ในแท็บตั้งรอบ'); return; }
+    if (confirm((day1 ? 'ปิดรับนับรอบ 1 ของวันแรก?\nแล้วทำแผนรอบ 2 / 3 ของโลวันแรกต่อ · โลวันที่ 2 ยังรอ (เปิดนับวันที่ 2 ทีหลัง)\n' : 'ปิดรับนับรอบ 1?\n') +
+      'เครื่องที่ยังค้างส่งจะยังส่งเข้ามาได้ ย้อนกลับไปนับต่อได้' + unsentText(1))) setStatus('วิเคราะห์');
   }
   else if (act === 'day2-open') openDay2();
   else if (act === 'tv') setTv(true);
@@ -2638,10 +2979,19 @@ document.addEventListener('click', (e) => {
   else if (act === 'reopen') setStatus('นับรอบ 1');
   else if (act === 'plan-save') savePlan();
   else if (act === 'r2-undo') { R2D = null; paintBody(); }
+  else if (act === 'plan3-save') savePlan3();
+  else if (act === 'r3-undo') { R3D = null; paintBody(); }
+  else if (act === 'start3') {
+    if (r3Old()) { S.err = r3Deploy(); paintSrc(); return; }
+    const n = todayPlan(plan3Saved()).length;
+    if (plan3Diff(plan3Now()) && !confirm('แผนที่แสดงอยู่ยังไม่ได้บันทึก คนนับจะเห็นแผนที่บันทึกล่าสุด เปิดนับต่อไหม?')) return;
+    if (confirm(`เปิดนับรอบ 3 (${n} โล)?\nคนนับเปิดลิงก์เดิม เลือกทีมใหม่ ระบบห้ามคนที่นับโลนั้นในรอบ 1 หรือ 2 นับ`)) setStatus('นับรอบ 3');
+  }
+  else if (act === 'stop3') { if (confirm('ปิดรับนับรอบ 3?\nเครื่องที่ค้างส่งยังส่งเข้ามาได้ เปิดนับต่อได้' + unsentText(3))) setStatus('วิเคราะห์'); }
   else if (act === 'r2-left') {
     const locs = closeChk(finals()).block.map(b => b.loc);
     addR2(locs);
-    TAB = 'round2'; FILTER = ''; AQ = '';
+    TAB = 'round2'; FILTER = ''; AQ = ''; R23 = 2;
     history.replaceState(null, '', '?tab=round2');
     S.err = '';
     S.ok = `เพิ่ม ${f(locs.length)} โลที่ยังไม่มีใครนับเข้าแผนรอบ 2 แล้ว — เลือกทีม กดบันทึกแผน แล้วเปิดนับรอบ 2`;
@@ -2650,7 +3000,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'start2') {
     const n = planSaved().length;
     if (planDiff(planNow()) && !confirm('แผนที่แสดงอยู่ยังไม่ได้บันทึก คนนับจะเห็นแผนที่บันทึกล่าสุด เปิดนับต่อไหม?')) return;
-    if (confirm(`เปิดนับรอบ 2 (${n} โล)?\nคนนับเปิดลิงก์เดิม เลือกทีมใหม่ ระบบห้ามคนที่นับโลนั้นในรอบ 1 นับซ้ำ\nเปิดแล้วกลับไปนับรอบ 1 ไม่ได้`)) setStatus('นับรอบ 2');
+    if (confirm(`เปิดนับรอบ 2 (${n} โล)?\nคนนับเปิดลิงก์เดิม เลือกทีมใหม่ ระบบห้ามคนที่นับโลนั้นในรอบ 1 นับซ้ำ\nเปิดแล้วกลับไปนับรอบ 1 ${day2() ? 'ของวันนี้' : ''}ไม่ได้`)) setStatus('นับรอบ 2');
   }
   else if (act === 'stop2') { if (confirm('ปิดรับนับรอบ 2?\nเครื่องที่ค้างส่งยังส่งเข้ามาได้ เปิดนับต่อได้' + unsentText(2))) setStatus('วิเคราะห์'); }
   else if (act === 'xlsx') downloadXlsx();
@@ -2699,6 +3049,12 @@ document.addEventListener('change', (e) => {
   if (d.day2open !== undefined) {
     const dd = D();
     if (dd.day2 && !dd.day2.on) { dd.day2.open = t.checked; touch(); }
+    return;
+  }
+  if (d.r3drop !== undefined) { r3Set(o => { o.drop = t.checked ? o.drop.filter(l => l !== d.r3drop) : o.drop.concat([d.r3drop]); }); return; }
+  if (d.r3team !== undefined) {
+    const l = plan3Now().locs.find(x => x.loc === d.r3team);
+    r3Set(o => { if (!t.value || (l && t.value === l.auto)) delete o.set[d.r3team]; else o.set[d.r3team] = t.value; });
     return;
   }
   if (d.r2drop !== undefined) { r2Set(o => { o.drop = t.checked ? o.drop.filter(l => l !== d.r2drop) : o.drop.concat([d.r2drop]); }); return; }
@@ -2761,6 +3117,11 @@ document.addEventListener('keydown', (e) => {
     addLocs(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('addLoc'); if (el) el.focus(); }, 0);
   }
+  if (e.key === 'Enter' && e.target.id === 'r3Add') {
+    addR3(ST.parseLocList(e.target.value));
+    setTimeout(() => { const el = $('r3Add'); if (el) el.focus(); }, 0);
+    return;
+  }
   if (e.key === 'Enter' && e.target.id === 'r2Add') {
     addR2(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('r2Add'); if (el) el.focus(); }, 0);
@@ -2779,14 +3140,14 @@ document.addEventListener('keydown', (e) => {
 /* วางรายการ Location ที่ไหนก็ได้บนแท็บทีม/โซน หรือแท็บรอบ 2 (นอกช่องพิมพ์) เหมือนวางลงชีต */
 document.addEventListener('paste', (e) => {
   if ((TAB !== 'teams' && TAB !== 'round2') || !S.head) return;
-  const box = TAB === 'teams' ? 'addLoc' : 'r2Add';
+  const box = TAB === 'teams' ? 'addLoc' : r23Sub() === 3 ? 'r3Add' : 'r2Add';
   const tag = (e.target.tagName || '').toLowerCase();
   if ((tag === 'input' && e.target.id !== box) || tag === 'textarea' || tag === 'select') return;
   if (TAB === 'round2' && (!after1() || R().status === 'ปิดแล้ว')) return;
   const list = ST.parseLocList((e.clipboardData || window.clipboardData).getData('text'));
   if (!list.length) return;
   e.preventDefault();
-  if (TAB === 'teams') addLocs(list); else addR2(list);
+  if (TAB === 'teams') addLocs(list); else if (r23Sub() === 3) addR3(list); else addR2(list);
   if (e.target.id === box) e.target.value = '';
 });
 

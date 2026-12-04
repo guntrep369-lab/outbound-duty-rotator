@@ -35,9 +35,9 @@
  * POST {op:'st-round-save'}  สร้าง / แก้รอบ (หัวหน้า)
  * POST {op:'st-baseline'}    เก็บยอดตั้งต้นชุดใหม่ (หัวหน้า)
  * POST {op:'st-teams'}       บันทึกทีม / โซน / Location ของรอบ (หัวหน้า)
- * POST {op:'st-status'}      เปลี่ยนสถานะรอบ: ตั้งค่า ↔ นับรอบ 1 ↔ วิเคราะห์ ↔ นับรอบ 2 (หัวหน้า)
+ * POST {op:'st-status'}      เปลี่ยนสถานะรอบ: ตั้งค่า ↔ นับรอบ 1 ↔ วิเคราะห์ ↔ นับรอบ 2 / นับรอบ 3 (หัวหน้า)
  * POST {op:'st-summary'}     เขียนผลวิเคราะห์ลงแท็บผลสรุป แทนชุดเดิมของรอบ (หัวหน้า)
- * POST {op:'st-plan'}        บันทึกแผนนับรอบ 2 และทีมของรอบนับ 2 (หัวหน้า)
+ * POST {op:'st-plan'}        บันทึกแผนนับรอบ 2 หรือ 3 (pass) และทีมของรอบนับนั้น (หัวหน้า)
  * POST {op:'st-close'}       อนุมัติยอดสุดท้ายและปิดรอบ เก็บชื่อคนอนุมัติกับเวลา ปิดแล้วแก้อะไรไม่ได้อีก (หัวหน้า)
  * POST {op:'st-round-del'}   ลบรอบ (รอบทดลอง / ตั้งผิด) ต้องพิมพ์ชื่อรอบยืนยัน ลบแถวของรอบออกจากทุกแท็บ (หัวหน้า)
  * POST {op:'st-day2'}        ตั้ง / ยกเลิกการแบ่งนับ 2 วัน: โซนกับโลเปิดที่นับวันที่ 2 (หัวหน้า)
@@ -54,8 +54,9 @@
 
 /* เพิ่มทีละ 1 ทุกครั้งที่หน้าเว็บต้องใช้ของใหม่จากสคริปต์ (ต้องตรงกับ API_V ใน public/wms-stocktake.js)
    คำใบ้ SKU ของรอบ MFG (hint ใน st-round) ไม่เพิ่มรุ่น: หน้าคนนับดูว่ามีช่อง hint ไหมเอง นับสต๊อกใหญ่จะได้ไม่ขึ้นแถบให้ Deploy
-   ลิงก์ Audit (st-look รุ่น 8) ไม่เพิ่ม API_V ในหน้าเว็บ: ปุ่มลิงก์ Audit บอกให้ Deploy เองตอนกด งานนับอย่างอื่นไม่ต้องรอ */
-var VERSION = 8;
+   ลิงก์ Audit (st-look รุ่น 8) ไม่เพิ่ม API_V ในหน้าเว็บ: ปุ่มลิงก์ Audit บอกให้ Deploy เองตอนกด งานนับอย่างอื่นไม่ต้องรอ
+   รุ่น 9 นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน: ไม่เพิ่ม API_V ปุ่มรอบ 3 / ปิดรับรอบ 1 วันแรก บอกให้ Deploy เอง */
+var VERSION = 9;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -70,6 +71,7 @@ var T_MASTER = 'รายการสินค้า';
 var T_LOG = 'บันทึกนับ';
 var T_SUM = 'ผลสรุป';
 var T_PLAN = 'แผนนับรอบ 2';
+var T_PLAN3 = 'แผนนับรอบ 3';   // หน้าตาเดียวกับแผนรอบ 2 (โลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน)
 
 /* หัวตาราง และคอลัมน์ที่ต้องเก็บเป็นข้อความ (เลขเริ่ม 1) ไม่งั้นชีตแปลงเอง: LOT 08 กลายเป็น 8 วันที่กลายเป็นอย่างอื่น */
 var TABS = {};
@@ -109,13 +111,15 @@ TABS[T_PLAN] = {
   head: ['รหัสรอบ', 'Location', 'แถว', 'เหตุผล', 'ทีมที่ไปนับ', 'ห้ามคนนับ', 'ทีมรอบ 1', 'บันทึกเมื่อ'],
   text: [1, 2, 3, 4, 5, 6, 7, 8],
 };
+TABS[T_PLAN3] = TABS[T_PLAN];
 
 var STATUS_SETUP = 'ตั้งค่า';
 var STATUS_COUNT1 = 'นับรอบ 1';
 var STATUS_ANALYZE = 'วิเคราะห์';
 var STATUS_COUNT2 = 'นับรอบ 2';
+var STATUS_COUNT3 = 'นับรอบ 3';
 var STATUS_CLOSED = 'ปิดแล้ว';
-var STATUSES = [STATUS_SETUP, STATUS_COUNT1, STATUS_ANALYZE, STATUS_COUNT2, STATUS_CLOSED];
+var STATUSES = [STATUS_SETUP, STATUS_COUNT1, STATUS_ANALYZE, STATUS_COUNT2, STATUS_COUNT3, STATUS_CLOSED];
 /* รอบที่หัวหน้าลบแล้ว (st-round-del) ไม่อยู่ใน STATUSES ตั้งผ่าน st-status ไม่ได้ · แถวรอบยังอยู่ รหัสรอบจะได้ไม่ถูกใช้ซ้ำ */
 var STATUS_DELETED = 'ลบแล้ว';
 var KINDS = ['Inventory', 'Audit'];
@@ -218,7 +222,7 @@ function tab_(name) {
 }
 
 function setup_() {
-  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN].forEach(tab_);
+  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3].forEach(tab_);
 }
 
 /** แถวข้อมูลทั้งแท็บ (ไม่รวมหัว) ไม่มีแถวได้ [] */
@@ -369,7 +373,7 @@ function roundDel_(req) {
     var r = round_(id);
     if (text_(req.confirm) !== r.name) return { error: 'ชื่อรอบที่พิมพ์ไม่ตรง ต้องพิมพ์ "' + r.name + '" ให้ตรงทุกตัว' };
     var rows = {};
-    [T_TEAM, T_LOC, T_BASE, T_MASTER, T_SUM, T_PLAN].forEach(function (name) {
+    [T_TEAM, T_LOC, T_BASE, T_MASTER, T_SUM, T_PLAN, T_PLAN3].forEach(function (name) {
       var n = rows_(name).filter(function (x) { return text_(x[0]) === r.id; }).length;
       if (n) replace_(name, r.id, []);
       rows[name] = n;
@@ -456,6 +460,8 @@ function roundSave_(req) {
       /* Remark ทีมแก้ผ่าน st-decide เท่านั้น (รวมใต้ล็อก) หน้าที่เปิดค้างส่งชุดเก่ามาก็ไม่ทับ */
       var remark = r.settings && r.settings.remark;
       if (remark) settings.remark = remark; else delete settings.remark;
+      /* รอบนับที่กำลังนับ (cur) กับรอบสูงสุดของวันนี้ (top) สคริปต์ตั้งเองตอนเปลี่ยนสถานะ / เปิดวันที่ 2 */
+      ['cur', 'top'].forEach(function (k) { if (r.settings && r.settings[k]) settings[k] = r.settings[k]; else delete settings[k]; });
       r.name = name; r.date = date; r.cutoff = cutoff; r.settings = settings;
       r.editBy = who; r.editAt = now;
       writeRound_(r);
@@ -635,8 +641,19 @@ function teams_(req) {
 var NEXT_ = {};
 NEXT_[STATUS_SETUP] = [STATUS_COUNT1];
 NEXT_[STATUS_COUNT1] = [STATUS_SETUP, STATUS_ANALYZE];
-NEXT_[STATUS_ANALYZE] = [STATUS_COUNT1, STATUS_COUNT2];
+NEXT_[STATUS_ANALYZE] = [STATUS_COUNT1, STATUS_COUNT2, STATUS_COUNT3];
 NEXT_[STATUS_COUNT2] = [STATUS_ANALYZE];
+NEXT_[STATUS_COUNT3] = [STATUS_ANALYZE];
+
+/*
+ * รอบนับ (ผู้ใช้สั่ง 2026-12-03): นับได้ถึงรอบ 3 · นับ 2 วัน = วันแรกรอบ 1 → 2 → 3 ของโลวันแรก แล้วเปิดวันที่ 2 เริ่มรอบ 1 ของโลวันที่ 2 ใหม่
+ *   r.pass        = รอบนับสูงสุดที่เคยเปิด (ไม่ลด) แถวนับของรอบที่ไม่เกินนี้ยังส่งเข้ามาได้ (เครื่องที่ค้างส่ง)
+ *   settings.cur  = รอบที่เปิดนับล่าสุด มือถือเลือกทีมของรอบนี้
+ *   settings.top  = รอบสูงสุดที่เปิดในวันนี้ (เปิดวันที่ 2 เริ่มที่ 1 ใหม่) เปิดรอบ 2 ของวันนี้แล้วกลับไปนับรอบ 1 ไม่ได้
+ * รอบเก่าที่ไม่มี cur / top = r.pass แบบเดิม
+ */
+function curPass_(r) { return +(r.settings && r.settings.cur) || r.pass; }
+function topPass_(r) { return +(r.settings && r.settings.top) || r.pass; }
 
 function status_(req) {
   var to = text_(req.status);
@@ -646,11 +663,16 @@ function status_(req) {
     var r = round_(text_(req.round));
     if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว' };
     if (r.status !== to && (NEXT_[r.status] || []).indexOf(to) < 0) return { error: 'จาก ' + r.status + ' เปลี่ยนเป็น ' + to + ' ไม่ได้' };
-    if (to === STATUS_COUNT1 && r.pass >= 2) return { error: 'เปิดนับรอบ 2 ไปแล้ว กลับไปนับรอบ 1 ไม่ได้' };
-    if (to === STATUS_COUNT2) {
-      var t2 = teamsOf_(r.id).filter(function (t) { return t.pass === 2 && t.zones.length; });
-      if (!t2.length) return { error: 'ยังไม่ได้บันทึกแผนนับรอบ 2' };
-      r.pass = 2;
+    if (to === STATUS_COUNT1 && topPass_(r) >= 2) return { error: 'เปิดนับรอบ 2 ของวันนี้ไปแล้ว กลับไปนับรอบ 1 ไม่ได้' };
+    if (to === STATUS_COUNT2 || to === STATUS_COUNT3) {
+      var n = to === STATUS_COUNT3 ? 3 : 2;
+      var tn = teamsOf_(r.id).filter(function (t) { return t.pass === n && t.zones.length; });
+      if (!tn.length) return { error: 'ยังไม่ได้บันทึกแผนนับรอบ ' + n };
+      if (n === 3 && topPass_(r) < 2) return { error: 'ต้องนับรอบ 2 ของวันนี้ก่อน ถึงเปิดนับรอบ 3 ได้' };
+      r.pass = Math.max(r.pass, n);
+      r.settings = r.settings || {};
+      r.settings.cur = n;
+      r.settings.top = Math.max(topPass_(r), n);
     }
     if (to === STATUS_COUNT1) {
       if (!r.set) return { error: 'ยังไม่ได้ดึงยอดตั้งต้น' };
@@ -658,13 +680,13 @@ function status_(req) {
       if (!inv.length) return { error: 'ยังไม่มีทีม Inventory ของรอบ 1' };
       if (!locsOf_(r.id).length) return { error: 'ยังไม่ได้บันทึกรายการ Location' };
       r.pass = Math.max(r.pass, 1);
+      r.settings = r.settings || {};
+      r.settings.cur = 1;
+      r.settings.top = Math.max(+r.settings.top || 0, 1);
       /* นับ 2 วัน: จำแถวสุดท้ายในสมุดตอนเริ่มวันแรก แถวหลังจากนี้ที่แตะโลวันแรก = โลนั้นขยับ ต้องนับใหม่ */
       if (r.settings && r.settings.day2 && !r.settings.day2.row1) r.settings.day2.row1 = r.lastRow;
     }
-    if (to === STATUS_ANALYZE && r.status === STATUS_COUNT1) {
-      var d2 = day2_(r);
-      if (d2 && !d2.on) return { error: 'ยังไม่ได้เปิดนับวันที่ 2 (โลที่รอวันที่ 2 ยังไม่ได้นับ) เปิดก่อน หรือยกเลิกการแบ่ง 2 วันในแท็บทีม/โซน' };
-    }
+    /* นับ 2 วัน: ปิดรับรอบ 1 วันแรกได้ (ทำรอบ 2/3 ของโลวันแรกต่อ) แต่ปิดรอบ (st-close) ต้องเปิดวันที่ 2 ก่อน */
     r.status = to;
     r.editBy = who; r.editAt = stamp_();
     writeRound_(r);
@@ -721,7 +743,7 @@ function day2Wait_(r, d, locs) {
 /** สิ่งที่หน้ากรอกต้องรู้ทุกครั้งที่คุยกับสคริปต์: สถานะ รอบนับ และวันนับ (0 = นับวันเดียว) วันเปลี่ยน = โหลดรายการโลใหม่ */
 function lite_(r) {
   var d = day2_(r);
-  return { id: r.id, status: r.status, pass: r.pass, day: d ? (d.on ? 2 : 1) : 0 };
+  return { id: r.id, status: r.status, pass: r.pass, cur: curPass_(r), day: d ? (d.on ? 2 : 1) : 0 };
 }
 
 /** ตั้ง / ยกเลิก (day2 ว่าง) การแบ่งนับ 2 วัน ได้ตอนตั้งค่าหรือระหว่างนับรอบ 1 ก่อนเปิดวันที่ 2 */
@@ -764,9 +786,15 @@ function day2Open_(req) {
     var d = day2_(r);
     if (!d) return { error: 'รอบนี้ไม่ได้แบ่งนับ 2 วัน' };
     if (d.on) return { error: 'เปิดนับวันที่ 2 ไปแล้ว' };
-    if (r.status !== STATUS_COUNT1) return { error: 'เปิดนับวันที่ 2 ได้ระหว่างนับรอบ 1 เท่านั้น' };
+    if (r.status === STATUS_SETUP) return { error: 'เปิดนับวันที่ 2 ได้หลังเริ่มนับรอบ 1 ของวันแรกแล้ว' };
+    if (r.status !== STATUS_COUNT1 && r.status !== STATUS_ANALYZE) return { error: 'ปิดรับ' + r.status + 'ของวันแรกก่อน แล้วค่อยเปิดนับวันที่ 2' };
     var now = stamp_();
     r.settings.day2 = { zones: d.zones, locs: d.locs, openToo: d.openToo, row1: d.row1, on: 1, at: now_(), moved: moved, by: who, when: now };
+    /* วันที่ 2 เริ่มรอบ 1 ใหม่ของโลวันที่ 2 (และโลวันแรกที่ขยับ) · ผลรอบ 2/3 ของวันแรกอยู่ครบ */
+    r.status = STATUS_COUNT1;
+    r.pass = Math.max(r.pass, 1);
+    r.settings.cur = 1;
+    r.settings.top = 1;
     if (JSON.stringify(r.settings).length > SETTINGS_MAX) return { error: 'โลที่ขยับเยอะเกินจะเก็บได้ (' + moved.length + ' โล)' };
     r.editBy = who; r.editAt = now;
     writeRound_(r);
@@ -815,9 +843,9 @@ function summary_(req) {
 
 /* ── นับรอบ 2 และปิดรอบ ────────────────────────────────────────────────── */
 
-/** แผนรอบ 2 ของรอบนี้ → [[Location, แถว, เหตุผล, ทีม, [ห้ามคนนับ], ทีมรอบ 1]] */
-function planOf_(id) {
-  return rows_(T_PLAN).filter(function (p) { return text_(p[0]) === id && text_(p[1]); }).map(function (p) {
+/** แผนรอบ 2 (pass 3 = แผนรอบ 3) ของรอบนี้ → [[Location, แถว, เหตุผล, ทีม, [ห้ามคนนับ], ทีมรอบ 1]] */
+function planOf_(id, pass) {
+  return rows_(+pass === 3 ? T_PLAN3 : T_PLAN).filter(function (p) { return text_(p[0]) === id && text_(p[1]); }).map(function (p) {
     return [text_(p[1]), text_(p[2]), text_(p[3]), text_(p[4]), split_(p[5]), text_(p[6])];
   });
 }
@@ -830,17 +858,19 @@ function planOf_(id) {
  * แก้แผนระหว่างนับรอบ 2 ได้ แถวที่นับไปแล้วยังผูกกับรหัสทีมเดิม
  */
 function plan_(req) {
+  var pass = +req.pass === 3 ? 3 : 2;
   var list = Array.isArray(req.plan) ? req.plan : null;
-  if (!list) return { error: 'ไม่มีแผนนับรอบ 2' };
-  if (list.length > PLAN_MAX) return { error: 'แผนรอบ 2 เกิน ' + PLAN_MAX + ' โล' };
+  if (!list) return { error: 'ไม่มีแผนนับรอบ ' + pass };
+  if (list.length > PLAN_MAX) return { error: 'แผนรอบ ' + pass + ' เกิน ' + PLAN_MAX + ' โล' };
   var opts = req.opts && typeof req.opts === 'object' ? req.opts : {};
-  if (JSON.stringify(opts).length > SETTINGS_MAX / 2) return { error: 'ค่าตั้งรอบ 2 ยาวเกินไป ตัดโลที่เพิ่ม/ตัดออกเองให้น้อยลง' };
+  if (JSON.stringify(opts).length > SETTINGS_MAX / 2) return { error: 'ค่าตั้งรอบ ' + pass + ' ยาวเกินไป ตัดโลที่เพิ่ม/ตัดออกเองให้น้อยลง' };
   var who = plain_(req.by, 60);
 
   return withLock_(function () {
     var r = round_(text_(req.round));
     if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว' };
-    if (r.status !== STATUS_ANALYZE && r.status !== STATUS_COUNT2) return { error: 'ทำแผนรอบ 2 ได้หลังปิดรับนับรอบ 1 แล้วเท่านั้น' };
+    if (pass === 2 && r.status !== STATUS_ANALYZE && r.status !== STATUS_COUNT2) return { error: 'ทำแผนรอบ 2 ได้หลังปิดรับนับรอบ 1 แล้วเท่านั้น' };
+    if (pass === 3 && (r.status !== STATUS_ANALYZE && r.status !== STATUS_COUNT3 || topPass_(r) < 2)) return { error: 'ทำแผนรอบ 3 ได้หลังปิดรับนับรอบ 2 ของวันนี้แล้วเท่านั้น' };
     var inv = {};
     teamsOf_(r.id).forEach(function (t) { if (t.pass === 1 && t.kind === 'Inventory') inv[t.id] = t; });
     var now = stamp_();
@@ -860,23 +890,24 @@ function plan_(req) {
       zones[team].push(loc);
       newLocs.push([loc, code_(p[6], 20), code_(p[1], 30)]);
     }
-    replace_(T_PLAN, r.id, rows);
+    replace_(pass === 3 ? T_PLAN3 : T_PLAN, r.id, rows);
     replace_(T_TEAM, r.id, order.map(function (id) {
       var t = inv[id];
-      return [r.id, 2, t.id, 'Inventory', t.name, t.members.join(', '), zones[id].join(', '), zones[id].length, who, now];
-    }), function (row) { return +row[1] !== 2; });
+      return [r.id, pass, t.id, 'Inventory', t.name, t.members.join(', '), zones[id].join(', '), zones[id].length, who, now];
+    }), function (row) { return +row[1] !== pass; });
     var have = {};
     locsOf_(r.id).forEach(function (l) { have[l[0]] = 1; });
-    var add = newLocs.filter(function (l) { return !have[l[0]]; }).map(function (l) { return [r.id, l[0], l[1], l[2], 'รอบ 2']; });
+    var add = newLocs.filter(function (l) { return !have[l[0]]; }).map(function (l) { return [r.id, l[0], l[1], l[2], 'รอบ ' + pass]; });
     append_(T_LOC, add);
     r.settings = r.settings || {};
-    r.settings.r2 = opts;
-    r.settings.planAt = now;
-    r.settings.planBy = who;
-    r.settings.planRows = rows.length;
+    var k = pass === 3 ? 'plan3' : 'plan';
+    r.settings[pass === 3 ? 'r3' : 'r2'] = opts;
+    r.settings[k + 'At'] = now;
+    r.settings[k + 'By'] = who;
+    r.settings[k + 'Rows'] = rows.length;
     r.editBy = who; r.editAt = now;
     writeRound_(r);
-    return { app: 'stocktake', round: public_(r), plan: planOf_(r.id), teams: teamsOf_(r.id), added: add.length };
+    return { app: 'stocktake', round: public_(r), plan: planOf_(r.id, pass), teams: teamsOf_(r.id), added: add.length };
   });
 }
 
@@ -901,7 +932,9 @@ function close_(req) {
   return withLock_(function () {
     var r = round_(id);
     if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว อนุมัติโดย ' + r.approvedBy + ' เมื่อ ' + r.approvedAt };
-    if (r.status !== STATUS_ANALYZE && r.status !== STATUS_COUNT2) return { error: 'ปิดรอบได้หลังปิดรับนับรอบ 1 แล้วเท่านั้น' };
+    if (r.status !== STATUS_ANALYZE && r.status !== STATUS_COUNT2 && r.status !== STATUS_COUNT3) return { error: 'ปิดรอบได้หลังปิดรับนับรอบ 1 แล้วเท่านั้น' };
+    var d2 = day2_(r);
+    if (d2 && !d2.on) return { error: 'ยังไม่ได้เปิดนับวันที่ 2 (โลวันที่ 2 ยังไม่ได้นับ) ปิดรอบไม่ได้' };
     replace_(T_SUM, r.id, c.rows);
     var now = stamp_();
     r.status = STATUS_CLOSED;
@@ -936,7 +969,7 @@ function headView_(id) {
   return {
     app: 'stocktake', round: public_(r), countKey: COUNT_TOKEN,
     teams: teamsOf_(r.id), locs: locsOf_(r.id), piles: baseRows_(r), skus: m.skus, pos: m.pos,
-    plan: planOf_(r.id), sum: r.status === STATUS_CLOSED ? sumOf_(r.id) : null,
+    plan: planOf_(r.id), plan3: planOf_(r.id, 3), sum: r.status === STATUS_CLOSED ? sumOf_(r.id) : null,
   };
 }
 
@@ -951,14 +984,14 @@ function countView_(id) {
   var wait = day2Wait_(r, d, all);
   return {
     app: 'stocktake',
-    round: { id: r.id, name: r.name, date: r.date, status: r.status, pass: r.pass, auditMin: +(r.settings && r.settings.auditMin) || 0, day: d ? (d.on ? 2 : 1) : 0 },
+    round: { id: r.id, name: r.name, date: r.date, status: r.status, pass: r.pass, cur: curPass_(r), auditMin: +(r.settings && r.settings.auditMin) || 0, day: d ? (d.on ? 2 : 1) : 0 },
     teams: teamsOf_(r.id).map(function (t) { return { pass: t.pass, id: t.id, kind: t.kind, name: t.name, members: t.members, zones: t.zones }; }),
     locs: all.filter(function (l) { return !wait[l[0]]; }).map(function (l) { return [l[0], l[2]]; }),
     wait: all.filter(function (l) { return wait[l[0]]; }).map(function (l) { return [l[0], l[2]]; }),
     day2: d ? { zones: d.zones, on: d.on, at: d.at, moved: d.moved } : null,
     skus: m.skus, pos: m.pos,
     /* รอบ 2: โล + คนที่ห้ามนับซ้ำ (ไม่มีเหตุผล ไม่มีตัวเลข คนนับไม่รู้ว่าโลนี้ผิดอะไร) */
-    plan: planOf_(r.id).map(function (p) { return [p[0], p[4]]; }),
+    plan: planOf_(r.id).map(function (p) { return [p[0], p[4], 2]; }).concat(planOf_(r.id, 3).map(function (p) { return [p[0], p[4], 3]; })),
     /* รอบ MFG เท่านั้น: โลไหนควรมี SKU อะไร (ไม่มียอด ไม่มี LOT) · นับสต๊อกใหญ่ = null ยังนับแบบไม่รู้อะไรเลย */
     hint: r.settings && r.settings.kind === 'mfg' ? hint_(r) : null,
   };
@@ -1061,6 +1094,7 @@ function lookView_(id, a, since) {
   out.skip = (r.settings && r.settings.skip) || [];
   out.day2 = d ? { zones: d.zones, locs: d.locs, on: d.on, at: d.at, moved: d.moved } : null;
   out.plan = planOf_(r.id).map(function (p) { return p[0]; });
+  out.plan3 = planOf_(r.id, 3).map(function (p) { return p[0]; });
   return out;
 }
 
@@ -1205,14 +1239,14 @@ function count_(req) {
     if (!r.pass) return { error: 'รอบนี้ยังไม่เปิดนับ' };
     var teams = {};
     teamsOf_(r.id).forEach(function (t) { teams[t.pass + '|' + t.id] = t; });
-    /* รอบ 2: คนที่นับโลนั้นในรอบ 1 ห้ามนับซ้ำ อ่านแผนครั้งเดียวต่อชุดเมื่อมีแถวรอบ 2 */
-    var forbid = null;
-    function banned(loc, who) {
-      if (!forbid) {
-        forbid = {};
-        planOf_(r.id).forEach(function (p) { forbid[p[0]] = p[4].map(function (w) { return w.toUpperCase(); }); });
+    /* รอบ 2: คนที่นับโลนั้นในรอบ 1 ห้ามนับซ้ำ · รอบ 3: คนที่นับโลนั้นในรอบ 1 หรือ 2 ห้ามนับ · อ่านแผนของรอบนั้นครั้งเดียวต่อชุด */
+    var forbid = {};
+    function banned(loc, who, pass) {
+      if (!forbid[pass]) {
+        forbid[pass] = {};
+        planOf_(r.id, pass).forEach(function (p) { forbid[pass][p[0]] = p[4].map(function (w) { return w.toUpperCase(); }); });
       }
-      return (forbid[loc] || []).indexOf(String(who).toUpperCase()) >= 0;
+      return (forbid[pass][loc] || []).indexOf(String(who).toUpperCase()) >= 0;
     }
 
     /* นับ 2 วัน: โลที่รอวันที่ 2 ยังขายของออกอยู่ ผลนับวันแรกของโลพวกนี้ใช้ไม่ได้ ไม่รับ (อ่านรายการโลเมื่อเจอแถวแรกที่ต้องเช็คเท่านั้น) */
@@ -1245,7 +1279,7 @@ function count_(req) {
       var loc = code_(i.loc, 40);
       if (!loc) return no('ไม่มี Location');
       var who = plain_(i.who, 40).replace(/,/g, ' ');
-      if (pass >= 2 && type !== 'ยกเลิก' && banned(loc, who)) return no(who + ' นับโล ' + loc + ' ในรอบ 1 แล้ว ให้คนอื่นนับ');
+      if (pass >= 2 && type !== 'ยกเลิก' && banned(loc, who, pass)) return no(who + ' นับโล ' + loc + (pass === 2 ? ' ในรอบ 1' : ' ในรอบ 1 หรือ 2') + ' แล้ว ให้คนอื่นนับ');
       if (pass === 1 && type !== 'ยกเลิก' && waiting(loc)) return no('โล ' + loc + ' นับวันที่ 2 ยังไม่เปิดให้นับ');
       var ref = plain_(i.ref, 60);
       var qty = '';
