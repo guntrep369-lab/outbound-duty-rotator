@@ -93,7 +93,7 @@
 .ot-x:hover{color:#991b1b}
 .ot-note{width:200px!important;text-align:left!important;font-weight:400!important;font-size:13px!important}
 
-/* ═══ 🏁 งานเสร็จ — กะที่ 2 กดตอนงานชิ้นสุดท้ายเสร็จ · สรุปเดือนให้เจ้านายดูว่าคนกับงานพอดีกันไหม ═══ */
+/* ═══ 🏁 งานเสร็จ — หัวหน้าทุกกะกดตอนงานชิ้นสุดท้ายของกะเสร็จ · สรุปเดือนให้เจ้านายดูว่าคนกับงานพอดีกันไหม ═══ */
 .dn-go{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;min-height:44px}
 .dn-go:hover{filter:brightness(.92)}
 .dn-sum{font-size:13px;color:var(--txt2);margin-bottom:10px;line-height:1.7}
@@ -101,6 +101,8 @@
 .dn-msg{font-size:12px;color:var(--txt2)}
 .mtbl td.dn-over{background:#fef2f2;color:#991b1b}
 .mtbl td.dn-miss{color:var(--txt3);font-weight:400}
+.mtbl tr.dn-day td{border-top:2px solid var(--border)}
+.dn-sh{display:block}
 .mtbl tr.dn-foot td{background:#f8fafc;font-weight:700;border-top:2px solid var(--border)}
 @media(max-width:560px){.btn-ack{width:100%}}
 
@@ -380,7 +382,7 @@ body.sheet-open{overflow:hidden}
   </div>
   <div class="tiles" id="m-tiles"></div>
   <div class="card">
-    <div class="card-title">🏁 <span id="dn-title">กะที่ 2 งานเสร็จกี่โมง</span> <span class="hint">คนกับงานพอดีกันไหม</span>
+    <div class="card-title">🏁 <span id="dn-title">งานเสร็จกี่โมง · ทุกกะ</span> <span class="hint">คนกับงานพอดีกันไหม</span>
       <span class="sp"></span>
       <span class="dn-msg no-print" id="dn-msg"></span>
       <button type="button" class="btn-s no-print" onclick="doneXlsx()">⬇️ Excel</button>
@@ -842,8 +844,8 @@ el('ot-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.tar
 // Tab ไปช่องถัดไประหว่างกรอก ตัวเลขรวมยังไม่วาดใหม่ — ออกจากแถบแล้วค่อยวาด
 el('ot-bar').addEventListener('focusout',function(){setTimeout(function(){if(!el('ot-bar').contains(document.activeElement))renderOt();},0);});
 
-/* 🏁 งานเสร็จ — หัวหน้ากะที่ 2 (กะบ่าย / กะสาย) กดตอนงานชิ้นสุดท้ายเสร็จ ระบบจดเวลาให้
-   คนทำงานนับจากตารางกะตอนดูสรุป (แก้ลา / OS เสริมทีหลังก็ตามไปเอง) · ออเดอร์ของวันกะเช้ากรอกในแถบ 📦 */
+/* 🏁 งานเสร็จ — หัวหน้าแต่ละกะกดตอนงานชิ้นสุดท้ายของกะตัวเองเสร็จ ระบบจดเวลาให้ (กะสายที่ทับกะเช้าก็เห็นทั้งคู่)
+   กะเลยเวลาเลิกแล้วยังไม่กด ใส่เวลาที่เสร็จจริงเองได้ · คนทำงานนับจากตารางกะตอนดูสรุป (แก้ลา / OS เสริมทีหลังก็ตามไปเอง) · ออเดอร์ของวันกะเช้ากรอกในแถบ 📦 */
 function hhmm(t){return pad2(t.getHours())+':'+pad2(t.getMinutes());}
 function pad2(n){return (n<10?'0':'')+n;}
 /* 25 → "25 นาที" · 509 → "8 ชม. 29 นาที" */
@@ -865,7 +867,7 @@ function renderDone(){
   var bar=el('done-bar'),a=document.activeElement;
   if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&bar.contains(a))return;   // กำลังกรอกอยู่ — ไม่วาดทับ
   if(!Array.isArray(data.employees)){bar.innerHTML='';return;}
-  var now=new Date(),worked=function(d){var h=headOf(d,L.DONE_SHIFT);return !h||h.total>0;};
+  var now=new Date(),worked=function(d,sh){var h=headOf(d,sh);return !h||h.total>0;};
   bar.innerHTML=L.doneSlots(log(),now,defs(),2,worked).map(function(s){
     var sh=WmsShifts.shift(defs(),s.date,s.shift),nm='<b>'+shName(s)+'</b>',k=jsAttr(s.date)+','+jsAttr(s.shift),r=s.rec,at=dnAttr(s);
     if(s.missing)return '<div class="oxr need"><span class="oxr-t">⚠ ลืมกด งานเสร็จ · '+nm+' '+shortDay(s.date)+' · เลิกตามกะ '+esc(sh.end)+'</span>'+
@@ -875,7 +877,9 @@ function renderDone(){
     if(!r){
       var late=L.overMin(hhmm(now),sh)>0;
       return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">🏁 '+nm+' วันนี้ · เลิกตามกะ '+esc(sh.end)+(late?' · <b>เลยเวลาเลิกกะแล้ว</b>':'')+' · กดตอนงานชิ้นสุดท้ายเสร็จ</span>'+
-        '<button type="button" class="dn-go" onclick="doneNow('+k+')">🏁 งานเสร็จ</button></div>';
+        '<button type="button" class="dn-go" onclick="doneNow('+k+')">🏁 งานเสร็จ</button>'+
+        // เลยเวลาเลิกแล้ว อาจเสร็จไปนานแล้วแต่ลืมกด — ใส่เวลาจริงเองได้
+        (late?'<label class="oxr-in">หรือเสร็จตอน <input type="time" data-f="time"'+at+'></label><button type="button" class="btn-s" onclick="doneLate('+k+',this)">บันทึก</button>':'')+'</div>';
     }
     var ov=L.overMin(r.time,sh),h=headOf(s.date,s.shift);
     return '<div class="oxr ok"><span class="oxr-t">✓ <b>งานเสร็จ</b> · '+nm+' วันนี้ · '+
@@ -894,7 +898,7 @@ function doneNow(d,sh){
 }
 /* ลืมกด — ใส่เวลาที่เสร็จจริงย้อนหลัง */
 function doneLate(d,sh,btn){
-  var row=btn.closest('.oxr'),v=function(f){return row.querySelector('[data-f="'+f+'"]').value.trim();},t=v('time');
+  var row=btn.closest('.oxr'),v=function(f){var q=row.querySelector('[data-f="'+f+'"]');return q?q.value.trim():'';},t=v('time');
   if(!/^\d{1,2}:\d{2}$/.test(t)){alert('ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
   var who=doneWho();if(!who)return;
   var rec={kind:'done',date:d,shift:sh,time:t,by:who,at:Date.now()};
@@ -918,37 +922,42 @@ el('done-bar').addEventListener('change',function(ev){
 el('done-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-f]')&&log()[L.doneId(ev.target.dataset.d,ev.target.dataset.s)])ev.target.blur();});
 function renderDoneNow(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();renderDone();}
 
-// ── สรุปเดือน: กะที่ 2 งานเสร็จกี่โมง ──
+// ── สรุปเดือน: งานเสร็จกี่โมง ทุกกะ (วันละหนึ่งแถวต่อกะ — วันที่ / ออเดอร์ / ชิ้น / ออเดอร์ต่อคนรวมช่องของวัน) ──
 function otOfDay(d,sh){return window.RosterCalc&&Array.isArray(data.employees)?RosterCalc.otOf(data,d,sh):null;}
 function otCellTip(r){return r.ot?'พนักงาน / OS ประจำ '+r.otStaff+' ชม.'+(r.otOs?' · OS เสริม '+r.otOs+' ชม.':''):'';}
 function doneData(ym){return L.doneMonth(log(),ym,defs(),{head:headOf,ot:otOfDay,today:nowShift().date});}
 function overText(r){return r.over===null?'':r.over>0?'+'+r.over:String(r.over);}
+/* สรุปของกะหนึ่ง — ข้อความเดียวกันทั้งบนหน้า กับในรูป */
+function shSumText(x){
+  return x.names.join(' / ')+' · กดแล้ว '+x.done+'/'+x.rows+' · เลิกเกินเวลา '+x.over+' วัน'+(x.over?' (เฉลี่ยเกิน '+x.overAvg+' นาที)':'')+
+    (x.finishAvg!==null?' · เสร็จเฉลี่ย '+L.clock(x.finishAvg):'')+(x.otHours?' · OT '+x.otHours+' ชม. ('+x.otDays+' วัน)':'');
+}
 function renderDoneMonth(ym){
   var dm=doneData(ym),s=dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7);
-  var names=dm.rows.map(function(r){return r.name;}).filter(function(n,i,a){return a.indexOf(n)===i;});
-  el('dn-title').textContent=(names.length?names.join(' / '):'กะที่ 2')+' งานเสร็จกี่โมง';
   el('dn-sum').innerHTML=!dm.rows.length?'':
-    MON_F[m-1]+' '+(y+543)+' · วันทำงาน <b>'+s.days+'</b> วัน · กดงานเสร็จแล้ว <b>'+s.done+'</b>'+(s.missing?' · ไม่ได้กด <b>'+s.missing+'</b>':'')+
-    ' · เลิกเกินเวลา <b>'+s.over+'</b> วัน'+(s.over?' (เฉลี่ยเกิน '+s.overAvg+' นาที)':'')+
-    (s.finishAvg!==null?' · เสร็จเฉลี่ย <b>'+L.clock(s.finishAvg)+'</b>':'')+(s.otHours?' · OT รวม <b>'+s.otHours+'</b> ชม. ('+s.otDays+' วัน)':'')+
-    (s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย <b>'+s.perHeadAvg+'</b>':'');
+    MON_F[m-1]+' '+(y+543)+' · วันทำงาน <b>'+s.days+'</b> วัน'+(s.missing?' · ไม่ได้กด <b>'+s.missing+'</b> กะ':'')+
+    (s.otHours?' · OT รวม <b>'+s.otHours+'</b> ชม.':'')+(s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย <b>'+s.perHeadAvg+'</b> (คนทุกกะ)':'')+
+    s.shifts.map(function(x){return '<span class="dn-sh">'+esc(shSumText(x)).replace(/^([^·]+)/,'<b>$1</b>')+'</span>';}).join('');
   el('dn-rows').innerHTML=dm.rows.length?dm.rows.map(function(r){
-    var miss=!r.rec;
-    return '<tr><td class="nw">'+L.dayText(r.date)+'</td><td class="nw">'+esc(r.name)+'</td><td class="n">'+esc(r.end)+'</td>'+
+    var miss=!r.rec,sp=r.span>1?' rowspan="'+r.span+'"':'';
+    var day=function(h){return r.first?h.replace('<td','<td'+sp):'';};
+    return '<tr'+(r.first?' class="dn-day"':'')+'>'+day('<td class="nw">'+L.dayText(r.date)+'</td>')+'<td class="nw">'+esc(r.name)+'</td><td class="n">'+esc(r.end)+'</td>'+
       '<td class="n'+(miss?' dn-miss':'')+'">'+(miss?'ไม่ได้กด':esc(r.time))+'</td>'+
       '<td class="n'+(r.over>0?' dn-over':'')+'">'+overText(r)+'</td>'+
       '<td class="n" title="'+esc(headTip(r.head))+'">'+(r.people===null?'—':r.people)+'</td>'+
       '<td class="n" title="'+esc(otCellTip(r))+'">'+(r.ot?r.ot:'')+'</td>'+
-      '<td class="n"'+(r.ordersBy?' title="กะเช้ากรอก โดย '+esc(r.ordersBy)+'"':'')+'>'+(r.orders===null?'':r.orders)+'</td><td class="n">'+(r.pieces===null?'':r.pieces)+'</td>'+
-      '<td class="n">'+(r.perHead===null?'':r.perHead)+'</td><td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
-  }).join(''):'<tr><td colspan="12" class="empty">เดือนนี้ยังไม่มีข้อมูล — หัวหน้ากะที่ 2 กด 🏁 งานเสร็จ ในแท็บต่องาน</td></tr>';
+      day('<td class="n"'+(r.ordersBy?' title="กะเช้ากรอก โดย '+esc(r.ordersBy)+'"':'')+'>'+(r.orders===null?'':r.orders)+'</td>')+
+      day('<td class="n">'+(r.pieces===null?'':r.pieces)+'</td>')+
+      day('<td class="n"'+(r.perHead!==null?' title="ออเดอร์ ÷ คนทำงานทุกกะ '+r.dayPeople+' คน"':'')+'>'+(r.perHead===null?'':r.perHead)+'</td>')+
+      '<td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
+  }).join(''):'<tr><td colspan="12" class="empty">เดือนนี้ยังไม่มีข้อมูล — หัวหน้ากะกด 🏁 งานเสร็จ ในแท็บต่องาน</td></tr>';
 }
-/* ตารางเดียวกันเป็นแถว ๆ ไว้ทำ Excel กับรูป */
+/* ตารางเดียวกันเป็นแถว ๆ ไว้ทำ Excel กับรูป — ออเดอร์ / ชิ้น / ออเดอร์ต่อคนอยู่แถวแรกของวัน ไม่ซ้ำ จะได้รวมใน Excel ไม่เบิ้ล */
 function doneTable(ym){
-  var dm=doneData(ym);
+  var dm=doneData(ym),v=function(r,x){return r.first&&x!==null?x:'';};
   return {dm:dm,head:['วันที่','กะ','เลิกตามกะ','เสร็จจริง','เกิน (นาที)','คนทำงาน','OT (ชม.)','ออเดอร์','ชิ้น','ออเดอร์/คน','เพราะ','คนกด'],
     rows:dm.rows.map(function(r){return [L.dayText(r.date),r.name,r.end,r.rec?r.time:'ไม่ได้กด',r.over===null?'':r.over,r.people===null?'':r.people,r.ot?r.ot:'',
-      r.orders===null?'':r.orders,r.pieces===null?'':r.pieces,r.perHead===null?'':r.perHead,r.reason,r.by];})};
+      v(r,r.orders),v(r,r.pieces),v(r,r.perHead),r.reason,r.by];})};
 }
 function dnMsg(t){el('dn-msg').textContent=t;}
 var XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',_xlsxLoad=null;
@@ -963,8 +972,9 @@ function doneXlsx(){
   if(!t.rows.length){dnMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
   dnMsg('⏳ กำลังสร้างไฟล์…');
   xlsxLib().then(function(X){
-    var aoa=[t.head].concat(t.rows,[[],['วันทำงาน',s.days],['กดงานเสร็จแล้ว',s.done],['เลิกเกินเวลา (วัน)',s.over],['เกินเฉลี่ย (นาที)',s.overAvg],
-      ['เสร็จเฉลี่ย',s.finishAvg===null?'':L.clock(s.finishAvg)],['OT รวม (ชม.)',s.otHours],['ออเดอร์ต่อคนเฉลี่ย',s.perHeadAvg===null?'':s.perHeadAvg]]);
+    var aoa=[t.head].concat(t.rows,[[],['กะ','วันทำงาน','กดแล้ว','ไม่ได้กด','เลิกเกินเวลา (วัน)','เกินเฉลี่ย (นาที)','เสร็จเฉลี่ย','OT (ชม.)']],
+      s.shifts.map(function(x){return [x.names.join(' / '),x.rows,x.done,x.missing,x.over,x.overAvg,x.finishAvg===null?'':L.clock(x.finishAvg),x.otHours];}),
+      [[],['วันทำงาน',s.days],['OT รวม (ชม.)',s.otHours],['ออเดอร์ต่อคนเฉลี่ย (คนทุกกะ)',s.perHeadAvg===null?'':s.perHeadAvg]]);
     var ws=X.utils.aoa_to_sheet(aoa);
     ws['!cols']=[18,10,10,10,10,10,9,9,9,11,16,14].map(function(w){return {wch:w};});
     var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'เลิกงาน '+ym);
@@ -979,28 +989,34 @@ async function doneImage(){
   var F="'Inter','Noto Sans Thai',sans-serif";
   try{await Promise.all([400,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
   var W=[120,70,72,80,76,72,64,66,60,82,110,96],P=20,RH=28,HH=34,TW=W.reduce(function(a,b){return a+b;},0),Wd=TW+P*2;
-  var Hd=P+30+22+12+HH+t.rows.length*RH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
+  var SL=s.shifts.length*18,Hd=P+30+22+SL+12+HH+t.rows.length*RH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
   var c=cv.getContext('2d');c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
   var tx=function(v,x,yy,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(v),x,yy);};
   var y0=P+14;
   tx(el('dn-title').textContent+' · '+MON_F[m-1]+' '+(y+543),P,y0,18,700);
-  tx('วันทำงาน '+s.days+' · เลิกเกินเวลา '+s.over+' วัน'+(s.over?' (เฉลี่ยเกิน '+s.overAvg+' นาที)':'')+(s.finishAvg!==null?' · เสร็จเฉลี่ย '+L.clock(s.finishAvg):'')+
-    (s.otHours?' · OT รวม '+s.otHours+' ชม.':'')+(s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย '+s.perHeadAvg:''),P,y0+26,12,400,'#475569');
-  var yy=y0+48,x=P;
+  tx('วันทำงาน '+s.days+(s.missing?' · ไม่ได้กด '+s.missing+' กะ':'')+(s.otHours?' · OT รวม '+s.otHours+' ชม.':'')+
+    (s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย '+s.perHeadAvg+' (คนทุกกะ)':''),P,y0+26,12,400,'#475569');
+  s.shifts.forEach(function(x,i){tx(shSumText(x),P,y0+44+i*18,12,400,'#475569');});
+  var yy=y0+48+SL,x=P,DAY=[0,7,8,9],di=-1;
   c.fillStyle='#f1f5f9';c.fillRect(P,yy,TW,HH);
   t.head.forEach(function(h,i){tx(h,x+W[i]/2,yy+HH/2,11,700,'#475569','center');x+=W[i];});
   yy+=HH;
   t.dm.rows.forEach(function(r,j){
-    var row=t.rows[j];x=P;
-    if(j%2){c.fillStyle='#f8fafc';c.fillRect(P,yy,TW,RH);}
+    var row=t.rows[j],end=j+1===t.dm.rows.length||t.dm.rows[j+1].first;x=P;
+    if(r.first){di++;if(di%2){c.fillStyle='#f8fafc';c.fillRect(P,yy,TW,RH*r.span);}}
     row.forEach(function(v,i){
+      var dc=DAY.indexOf(i)>=0;
       if(i===4&&r.over>0){c.fillStyle='#fee2e2';c.fillRect(x,yy,W[i],RH);}
       var col=i===4&&r.over>0?'#991b1b':i===3&&!r.rec?'#94a3b8':'#0f172a';
-      tx(i===4&&r.over>0?'+'+v:v,x+W[i]/2,yy+RH/2,12,i===3||i===4?700:400,col,'center');x+=W[i];
+      // วันที่กับยอดของวันเขียนครั้งเดียวกลางแถวของวัน
+      if(!dc)tx(i===4&&r.over>0?'+'+v:v,x+W[i]/2,yy+RH/2,12,i===3||i===4?700:400,col,'center');
+      else if(r.first)tx(v,x+W[i]/2,yy+RH*r.span/2,12,i===0?700:400,col,'center');
+      if(end||!dc){c.fillStyle=end?'#cbd5e1':'#e2e8f0';c.fillRect(x,yy+RH-1,W[i],1);}
+      x+=W[i];
     });
-    c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,TW,1);yy+=RH;
+    yy+=RH;
   });
-  tx('WMS · สมุดกะ · คนทำงานนับจากตารางกะ (พนักงาน + OS ประจำ + OS เสริม)',P,yy+20,11,400,'#94a3b8');
+  tx('WMS · สมุดกะ · คนทำงานนับจากตารางกะ (พนักงาน + OS ประจำ + OS เสริม) · ออเดอร์ต่อคน = ออเดอร์ ÷ คนทุกกะ',P,yy+20,11,400,'#94a3b8');
   tx('ทำรูปเมื่อ '+new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),Wd-P,yy+20,11,400,'#94a3b8','right');
   cv.toBlob(async function(b){
     if(!b){dnMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง');return;}

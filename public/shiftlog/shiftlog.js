@@ -24,12 +24,12 @@
  * แก้หน้าตารางกะ — ไม่ใช่งาน จึงไม่ขึ้นในรายการค้าง รายวัน หรือสรุปเดือน (rows() ข้ามไว้)
  *
  * งานเสร็จ: { kind: 'done', date, shift, time: 'HH:MM', by, at, reason?, editedBy?, editedAt? }
- * รหัส done-<วันที่>-<กะ> — หัวหน้ากะที่ 2 กดตอนงานชิ้นสุดท้ายเสร็จ ไว้ดูว่าคนกับงานพอดีกันไหม
+ * รหัส done-<วันที่>-<กะ> — หัวหน้าแต่ละกะกดตอนงานชิ้นสุดท้ายของกะเสร็จ ไว้ดูว่าคนกับงานพอดีกันไหม
  * (เจ้านายขอ 2026-12-04) ไม่ใช่งานค้างเหมือน ack · สรุปรายวันด้วย doneMonth()
  *
  * ออเดอร์ของวัน: { kind: 'orders', date, shift, orders, pieces?, by, at, editedBy?, editedAt? }
  * รหัส orders-<วันที่> วันละหนึ่งรายการ — กะแรกของวัน (กะเช้า) กรอก เพราะเป็นคนจัดงานรอบ cutoff
- * รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร · doneMonth() เอาไปหารคนทำงานกะที่ 2
+ * รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร · doneMonth() เอาไปหารคนทำงานทุกกะของวันนั้น
  *
  * OT (ไม่ได้อยู่ใน shiftLog): หัวหน้ากะกรอกในแถบ ⏱ OT — พนักงาน / OS ประจำลง ot['วัน|ชื่อ'] ช่องเดียวกับ
  * หน้าตารางกะ · OS เสริมลง osExtra['วัน|กะ'].ot = [{n, h}] (ไม่มีชื่อ จึงเก็บเป็นกลุ่มคน × ชั่วโมง)
@@ -197,8 +197,7 @@
     return out;
   }
 
-  /* ── งานเสร็จกี่โมง — กะที่ 2 (กะบ่าย / กะสาย) ปิดงานของวัน ── */
-  var DONE_SHIFT = 'evening';
+  /* ── งานเสร็จกี่โมง — ทุกกะกด (หัวหน้ากะกดตอนงานชิ้นสุดท้ายของกะตัวเองเสร็จ) ── */
   var DONE_REASONS = [
     { id: 'orders', label: 'ออเดอร์เยอะ' },
     { id: 'stock', label: 'รอของ / รอเติม' },
@@ -226,20 +225,23 @@
   }
 
   /**
-   * แถบ "งานเสร็จ" ในหน้าต่องาน — กะที่ 2 ตอนนี้ (กำลังทำงาน กดแล้วยังแก้ได้) กับกะที่ 2 ที่ผ่านไปแล้ว
-   * ไม่มีใครกด ย้อน back วัน (ลืมกด) · worked(date) = วันนั้นกะที่ 2 มีคนทำงานไหม ไม่มีคน (วันหยุดบริษัท) ไม่ถามหา
-   * คืน [{date, shift, rec, cur, missing}] ลืมกดเก่าสุดขึ้นก่อน
+   * แถบ "งานเสร็จ" ในหน้าต่องาน — ทุกกะของวันทำงานตอนนี้ที่เข้างานแล้ว (cur: กดได้ กดแล้วยังแก้ได้)
+   * กับกะของวันก่อน ๆ ที่ไม่มีใครกด ย้อน back วัน (ลืมกด) · worked(date, shift) = กะนั้นวันนั้นมีคนทำงานไหม
+   * ไม่มีคน (วันหยุดบริษัท) ไม่ถามหา · หลังเที่ยงคืนก่อนกะแรกเข้ายังเป็นวันทำงานของเมื่อวาน
+   * คืน [{date, shift, rec, cur, missing}] ลืมกดเก่าสุดขึ้นก่อน แล้วกะของวันนี้ตามเวลาเข้า
    */
   function doneSlots(log, now, defs, back, worked) {
     var D = use(defs), cur = W().now(D, now);
     if (!cur) return [];
     var n = back === undefined ? 2 : back, c = pd(cur.date), out = [];
     for (var i = n; i >= 0; i--) {
-      var d = ymd(new Date(c.getFullYear(), c.getMonth(), c.getDate() - i)), s = { date: d, shift: DONE_SHIFT };
-      if (W().before(D, cur, s)) continue;   // ยังไม่ถึงเวลาเข้า
-      var rec = doneOf(log, d, DONE_SHIFT);
-      if (d === cur.date && cur.shift === DONE_SHIFT) out.push({ date: d, shift: DONE_SHIFT, rec: rec, cur: true, missing: false });
-      else if (!rec && (!worked || worked(d))) out.push({ date: d, shift: DONE_SHIFT, rec: null, cur: false, missing: true });
+      var d = ymd(new Date(c.getFullYear(), c.getMonth(), c.getDate() - i));
+      W().order(D, d).forEach(function (id) {
+        if (W().before(D, cur, { date: d, shift: id })) return;   // ยังไม่ถึงเวลาเข้า
+        var rec = doneOf(log, d, id);
+        if (d === cur.date) out.push({ date: d, shift: id, rec: rec, cur: true, missing: false });
+        else if (!rec && (!worked || worked(d, id))) out.push({ date: d, shift: id, rec: null, cur: false, missing: true });
+      });
     }
     return out;
   }
@@ -282,45 +284,63 @@
   }
 
   /**
-   * ตารางเลิกงานของเดือน ym สำหรับเจ้านาย — ทุกวันที่กะที่ 2 มีคนทำงาน ถึงวันทำงานของตอนนี้
+   * ตารางเลิกงานของเดือน ym สำหรับเจ้านาย — วันละหนึ่งแถวต่อกะ (กะที่มีคนทำงาน กดแล้ว หรือมี OT) ถึงวันทำงานตอนนี้
    * opt.head(date, shift) = คนมาทำงาน {total, ...} หรือ null (RosterCalc.headcount) · opt.today = วันทำงานตอนนี้
    * opt.ot(date, shift) = OT ของกะ {total, staffH, os:{hours}} (RosterCalc.otOf) — ot = ชั่วโมงรวม (0 = ไม่มี OT)
-   * วันที่ไม่มีคนทำงาน ไม่ได้กด และไม่มีออเดอร์ข้าม · วันที่มีคนแต่ไม่ได้กดแสดงเป็นไม่ได้กด
-   * ออเดอร์ / ชิ้นมาจากที่กะเช้ากรอก (ordersOf) · ordersBy = คนกรอก · ออเดอร์ต่อคน = ออเดอร์ ÷ คนทำงานกะที่ 2
-   * คืน {rows:[{date, name, end, time, finish, over, head, people, ot, otStaff, otOs, orders, pieces, ordersBy, perHead, reason, by, rec}],
-   *      sum:{days, done, missing, over, overAvg, finishAvg, perHeadAvg, otHours, otDays}}
+   * กะที่มีคนแต่ไม่ได้กดแสดงเป็นไม่ได้กด · วันที่ไม่มีแถวของกะไหนเลยข้าม
+   * ออเดอร์ / ชิ้นเป็นของทั้งวัน (กะเช้ากรอก ordersOf) — อยู่ในทุกแถวของวัน first = แถวแรกของวัน span = กี่แถว
+   * ออเดอร์ต่อคน = ออเดอร์ ÷ คนทำงานทุกกะของวันนั้น
+   * คืน {rows:[{date, shift, name, end, time, finish, over, head, people, ot, otStaff, otOs, reason, by, rec,
+   *             orders, pieces, ordersBy, dayPeople, perHead, first, span}],
+   *      sum:{days, done, missing, perHeadAvg, otHours,
+   *           shifts:[{id, names:[ชื่อกะ], rows, done, missing, over, overAvg, finishAvg, otHours, otDays}]}}
    */
   function doneMonth(log, ym, defs, opt) {
     opt = opt || {};
-    var D = use(defs), today = opt.today || '9999-12-31', rows = [];
+    var D = use(defs), today = opt.today || '9999-12-31', rows = [], days = 0;
     var y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate();
+    var r1 = function (v) { return Math.round(v * 10) / 10; }, r2 = function (v) { return Math.round(v * 100) / 100; };
     for (var k = 1; k <= last; k++) {
       var d = ym + '-' + pad(k);
       if (d > today) break;
-      var sh = W().shift(D, d, DONE_SHIFT), rec = doneOf(log, d, DONE_SHIFT), head = opt.head ? opt.head(d, DONE_SHIFT) : null;
-      var people = head ? head.total : null, od = ordersOf(log, d), ot = opt.ot ? opt.ot(d, DONE_SHIFT) : null;
-      if (!rec && !people && !od && !(ot && ot.total)) continue;
-      var r = { date: d, name: sh.name, end: sh.end, rec: rec, head: head, people: people, time: '', finish: null, over: null,
-        orders: od ? od.orders : null, pieces: od && typeof od.pieces === 'number' ? od.pieces : null, ordersBy: od ? od.by || '' : '',
-        perHead: null, reason: '', by: '',
-        ot: ot ? ot.total : null, otStaff: ot ? ot.staffH : null, otOs: ot ? ot.os.hours : null };
-      r.perHead = r.orders !== null && people ? Math.round(r.orders / people * 10) / 10 : null;
-      if (rec) {
-        r.time = rec.time; r.finish = finishMin(rec.time, sh); r.over = overMin(rec.time, sh);
-        r.reason = doneReason(rec.reason); r.by = rec.by || '';
-      }
-      rows.push(r);
+      var od = ordersOf(log, d), day = [];
+      W().order(D, d).forEach(function (id) {
+        var sh = W().shift(D, d, id), rec = doneOf(log, d, id), head = opt.head ? opt.head(d, id) : null;
+        var people = head ? head.total : null, ot = opt.ot ? opt.ot(d, id) : null;
+        if (!rec && !people && !(ot && ot.total)) return;
+        var r = { date: d, shift: id, name: sh.name, end: sh.end, rec: rec, head: head, people: people, time: '', finish: null, over: null,
+          reason: '', by: '', ot: ot ? ot.total : null, otStaff: ot ? ot.staffH : null, otOs: ot ? ot.os.hours : null };
+        if (rec) {
+          r.time = rec.time; r.finish = finishMin(rec.time, sh); r.over = overMin(rec.time, sh);
+          r.reason = doneReason(rec.reason); r.by = rec.by || '';
+        }
+        day.push(r);
+      });
+      if (!day.length) continue;
+      days++;
+      var dp = day.reduce(function (a, r) { return a + (r.people || 0); }, 0);
+      var o = od ? od.orders : null, ph = o !== null && dp ? r1(o / dp) : null;
+      day.forEach(function (r, i) {
+        r.orders = o; r.pieces = od && typeof od.pieces === 'number' ? od.pieces : null; r.ordersBy = od ? od.by || '' : '';
+        r.dayPeople = dp || null; r.perHead = ph; r.first = i === 0; r.span = day.length;
+        rows.push(r);
+      });
     }
-    var dn = rows.filter(function (r) { return r.rec; }), ov = dn.filter(function (r) { return r.over > 0; });
     var avg = function (a) { return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; };
-    var ph = rows.filter(function (r) { return r.perHead !== null; }).map(function (r) { return r.perHead; });
+    var ids = W().IDS.filter(function (id) { return rows.some(function (r) { return r.shift === id; }); });
+    var shifts = ids.map(function (id) {
+      var rs = rows.filter(function (r) { return r.shift === id; }), dn = rs.filter(function (r) { return r.rec; }), ov = dn.filter(function (r) { return r.over > 0; });
+      return { id: id, names: rs.map(function (r) { return r.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }),
+        rows: rs.length, done: dn.length, missing: rs.length - dn.length, over: ov.length,
+        overAvg: ov.length ? Math.round(avg(ov.map(function (r) { return r.over; }))) : 0,
+        finishAvg: dn.length ? Math.round(avg(dn.map(function (r) { return r.finish; }))) : null,
+        otHours: r2(rs.reduce(function (a, r) { return a + (r.ot || 0); }, 0)), otDays: rs.filter(function (r) { return r.ot > 0; }).length };
+    });
+    var ph = rows.filter(function (r) { return r.first && r.perHead !== null; }).map(function (r) { return r.perHead; });
+    var done = rows.filter(function (r) { return r.rec; }).length;
     return { rows: rows, sum: {
-      days: rows.length, done: dn.length, missing: rows.length - dn.length, over: ov.length,
-      overAvg: ov.length ? Math.round(avg(ov.map(function (r) { return r.over; }))) : 0,
-      finishAvg: dn.length ? Math.round(avg(dn.map(function (r) { return r.finish; }))) : null,
-      perHeadAvg: ph.length ? Math.round(avg(ph) * 10) / 10 : null,
-      otHours: Math.round(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0) * 100) / 100,
-      otDays: rows.filter(function (r) { return r.ot > 0; }).length,
+      days: days, done: done, missing: rows.length - done, perHeadAvg: ph.length ? r1(avg(ph)) : null,
+      otHours: r2(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0)), shifts: shifts,
     } };
   }
 
@@ -425,7 +445,7 @@
     ITEM_FIELDS: ITEM_FIELDS, itemsOf: itemsOf,
     openItems: openItems, day: day, month: month, orderLines: orderLines,
     ackId: ackId, ackOf: ackOf, handover: handover, oxSlots: oxSlots,
-    DONE_SHIFT: DONE_SHIFT, DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
+    DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
     finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };

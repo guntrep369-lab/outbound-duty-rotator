@@ -363,7 +363,7 @@ describe('หน้าสมุดกะ — แถบ OS เสริมมา�
   });
 });
 
-describe('🏁 งานเสร็จ — กะที่ 2 เสร็จกี่โมง', () => {
+describe('🏁 งานเสร็จ — ทุกกะกดว่าเสร็จกี่โมง', () => {
   const EVE = { name: 'กะบ่าย', start: '16:00', end: '24:00' };
   const LATE_EVE = { name: 'กะสาย', start: '10:00', end: '19:00' };
 
@@ -384,46 +384,66 @@ describe('🏁 งานเสร็จ — กะที่ 2 เสร็จก
     expect(L.doneOf({ 'done-2026-12-04-evening': { kind: 'done', time: '' } }, '2026-12-04', 'evening')).toBe(null);
   });
 
-  it('แถบในต่องาน — กะบ่ายตอนนี้ / หลังเที่ยงคืนยังเป็นของเมื่อวาน / เช้าวันถัดไปถามหาที่ลืมกด', () => {
-    const slot = (s) => [s.date, s.cur, s.missing, !!s.rec];
-    expect(L.doneSlots({}, new Date(2026, 11, 4, 9), [], 0)).toEqual([]);   // กะเช้า — ยังไม่ใช่กะบ่าย
-    expect(L.doneSlots({}, new Date(2026, 11, 4, 20), [], 0).map(slot)).toEqual([['2026-12-04', true, false, false]]);
-    expect(L.doneSlots({}, new Date(2026, 11, 5, 0, 30), [], 0).map(slot)).toEqual([['2026-12-04', true, false, false]]);
-    const done = { 'done-2026-12-03-evening': { kind: 'done', time: '23:50' } };
-    // เช้า 5 ธ.ค.: กะบ่าย 4 ธ.ค. ไม่ได้กด · 3 ธ.ค. กดแล้ว · 2 ธ.ค. วันหยุดไม่มีคนทำงาน
-    const s = L.doneSlots(done, new Date(2026, 11, 5, 8), [], 3, (d) => d !== '2026-12-02');
-    expect(s.map(slot)).toEqual([['2026-12-04', false, true, false]]);
+  it('แถบในต่องาน — ทุกกะที่เข้างานแล้ววันนี้ / หลังเที่ยงคืนยังเป็นของเมื่อวาน / เช้าวันถัดไปถามหาที่ลืมกด', () => {
+    const slot = (s) => [s.date, s.shift, s.cur, s.missing, !!s.rec];
+    expect(L.doneSlots({}, new Date(2026, 11, 4, 9), [], 0).map(slot)).toEqual([['2026-12-04', 'morning', true, false, false]]);
+    expect(L.doneSlots({}, new Date(2026, 11, 4, 20), [], 0).map(slot)).toEqual([
+      ['2026-12-04', 'morning', true, false, false], ['2026-12-04', 'evening', true, false, false]]);
+    const m = { 'done-2026-12-04-morning': { kind: 'done', time: '16:20' } };
+    expect(L.doneSlots(m, new Date(2026, 11, 5, 0, 30), [], 0).map(slot)).toEqual([
+      ['2026-12-04', 'morning', true, false, true], ['2026-12-04', 'evening', true, false, false]]);
+    const done = { 'done-2026-12-03-evening': { kind: 'done', time: '23:50' }, 'done-2026-12-04-morning': { kind: 'done', time: '16:00' } };
+    // เช้า 5 ธ.ค.: กะบ่าย 4 ธ.ค. ไม่ได้กด · กะเช้า 3 ธ.ค. ไม่ได้กด · 2 ธ.ค. วันหยุดไม่มีคนทำงาน · กะบ่าย 3 ธ.ค. ไม่มีคน
+    const s = L.doneSlots(done, new Date(2026, 11, 5, 8), [], 3, (d, sh) => d !== '2026-12-02' && !(d === '2026-12-03' && sh === 'evening'));
+    expect(s.map(slot)).toEqual([
+      ['2026-12-03', 'morning', false, true, false], ['2026-12-04', 'evening', false, true, false], ['2026-12-05', 'morning', true, false, false]]);
   });
 
-  it('กะสาย 10–19 — 11 โมงก็กดได้แล้ว (เข้างานแล้ว)', () => {
-    expect(L.doneSlots({}, new Date(2026, 11, 14, 11), LATE, 0).map((s) => s.shift)).toEqual(['evening']);
+  it('กะสาย 10–19 — 11 โมงกดได้ทั้งกะเช้ากับกะสาย (เข้างานแล้วทั้งคู่)', () => {
+    expect(L.doneSlots({}, new Date(2026, 11, 14, 11), LATE, 0).map((s) => s.shift)).toEqual(['morning', 'evening']);
   });
 
-  it('ตารางของเดือน — วันที่ไม่ได้กดแสดง วันที่ไม่มีคนข้าม · ออเดอร์มาจากที่กะเช้ากรอก', () => {
+  it('ตารางของเดือน — วันละแถวต่อกะ · ไม่ได้กดแสดง ไม่มีคนข้าม · ออเดอร์ของวันหารคนทุกกะ', () => {
     const log = {
+      'done-2026-12-01-morning': { kind: 'done', date: '2026-12-01', shift: 'morning', time: '16:30', by: 'แดง', at: 1 },
       'done-2026-12-01-evening': { kind: 'done', date: '2026-12-01', shift: 'evening', time: '23:30', by: 'นี', at: 1 },
       // ออเดอร์ในรายการงานเสร็จไม่ใช้ — กะเช้าเป็นคนกรอก
       'done-2026-12-02-evening': { kind: 'done', date: '2026-12-02', shift: 'evening', time: '00:40', orders: 999, reason: 'orders', by: 'นะ', at: 2 },
-      'orders-2026-12-01': { kind: 'orders', date: '2026-12-01', shift: 'morning', orders: 100, pieces: 130, by: 'มด', at: 1 },
+      'orders-2026-12-01': { kind: 'orders', date: '2026-12-01', shift: 'morning', orders: 200, pieces: 260, by: 'มด', at: 1 },
       'orders-2026-12-02': { kind: 'orders', date: '2026-12-02', shift: 'morning', orders: 160, by: 'มด', at: 2 },
-      'orders-2026-12-03': { kind: 'orders', date: '2026-12-03', shift: 'morning', orders: 90, by: 'แดง', at: 3 },
     };
-    const heads = { '2026-12-01': 10, '2026-12-02': 8, '2026-12-03': 9, '2026-12-04': 0 };
-    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-04', head: (d) => (d in heads ? { total: heads[d] } : null) });
-    expect(dm.rows.map((r) => [r.date, r.time, r.over, r.people, r.orders, r.perHead, r.reason])).toEqual([
-      ['2026-12-01', '23:30', -30, 10, 100, 10, ''],
-      ['2026-12-02', '00:40', 40, 8, 160, 20, 'ออเดอร์เยอะ'],
-      ['2026-12-03', '', null, 9, 90, 10, ''],   // กะบ่ายลืมกด แต่ออเดอร์ต่อคนยังคิดได้
+    const heads = { '2026-12-01|morning': 10, '2026-12-01|evening': 10, '2026-12-02|morning': 0, '2026-12-02|evening': 8, '2026-12-03|morning': 9 };
+    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-03', head: (d, sh) => (d + '|' + sh in heads ? { total: heads[d + '|' + sh] } : null) });
+    expect(dm.rows.map((r) => [r.date, r.shift, r.time, r.over, r.people, r.orders, r.perHead, r.first, r.span, r.reason])).toEqual([
+      ['2026-12-01', 'morning', '16:30', 30, 10, 200, 10, true, 2, ''],
+      ['2026-12-01', 'evening', '23:30', -30, 10, 200, 10, false, 2, ''],
+      ['2026-12-02', 'evening', '00:40', 40, 8, 160, 20, true, 1, 'ออเดอร์เยอะ'],   // กะเช้าไม่มีคน — ไม่มีแถว
+      ['2026-12-03', 'morning', '', null, 9, null, null, true, 1, ''],
     ]);
-    expect([dm.rows[0].pieces, dm.rows[0].ordersBy, dm.rows[1].pieces]).toEqual([130, 'มด', null]);
-    expect(dm.sum).toEqual({ days: 3, done: 2, missing: 1, over: 1, overAvg: 40, finishAvg: 1445, perHeadAvg: 13.3, otHours: 0, otDays: 0 });
-    expect(L.clock(dm.sum.finishAvg)).toBe('00:05 (+1)');
+    expect([dm.rows[0].pieces, dm.rows[0].ordersBy, dm.rows[0].dayPeople]).toEqual([260, 'มด', 20]);
+    expect(dm.sum).toMatchObject({ days: 3, done: 3, missing: 1, perHeadAvg: 15, otHours: 0 });
+    expect(dm.sum.shifts).toEqual([
+      { id: 'morning', names: ['กะเช้า'], rows: 2, done: 1, missing: 1, over: 1, overAvg: 30, finishAvg: 990, otHours: 0, otDays: 0 },
+      { id: 'evening', names: ['กะบ่าย'], rows: 2, done: 2, missing: 0, over: 1, overAvg: 40, finishAvg: 1445, otHours: 0, otDays: 0 },
+    ]);
+    expect(L.clock(dm.sum.shifts[1].finishAvg)).toBe('00:05 (+1)');
   });
 
   it('ชื่อกะกับเวลาเลิกตามค่าตั้งกะของวันนั้น — หลังเปลี่ยนเป็นกะสายเทียบกับ 19:00', () => {
     const log = { 'done-2026-12-14-evening': { kind: 'done', date: '2026-12-14', shift: 'evening', time: '19:20', by: 'x', at: 1 } };
     const r = L.doneMonth(log, '2026-12', LATE, { today: '2026-12-14' }).rows;
     expect(r.map((x) => [x.date, x.name, x.end, x.over])).toEqual([['2026-12-14', 'กะสาย', '19:00', 20]]);
+  });
+});
+
+describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
+  const html = read('shiftlog/index.html');
+  it('ไม่ผูกกะที่ 2 · กะที่เลยเวลาเลิกใส่เวลาจริงได้ · ตารางเดือนรวมช่องวันที่ / ยอดของวัน', () => {
+    expect(html).not.toContain('DONE_SHIFT');
+    expect(html).toContain('worked=function(d,sh){var h=headOf(d,sh);return !h||h.total>0;}');
+    expect(html).toContain('หรือเสร็จตอน <input type="time" data-f="time"');
+    expect(html).toContain("return q?q.value.trim():'';");   // แถวที่ไม่มีช่องเพราะก็บันทึกได้
+    expect(html).toContain("sp=r.span>1?' rowspan=\"'+r.span+'\"':''");
   });
 });
 
@@ -479,12 +499,16 @@ describe('⏱ OT — แถบในสมุดกะกับตาราง�
     expect(L.otDays(new Date(2026, 11, 14, 11), LATE).today.shifts).toEqual(['morning', 'evening']);   // กะสายเข้า 10:00
   });
 
-  it('ตารางเลิกงานมี OT ของกะที่ 2 — รวมทั้งเดือนกับจำนวนวันที่มี OT', () => {
+  it('ตารางเลิกงานมี OT ของแต่ละกะ — รวมทั้งเดือนกับจำนวนวันที่มี OT แยกกะ', () => {
     const log = { 'done-2026-12-01-evening': { kind: 'done', date: '2026-12-01', shift: 'evening', time: '00:30', by: 'นี', at: 1 } };
-    const ots = { '2026-12-01': { total: 9, staffH: 3, os: { hours: 6 } }, '2026-12-02': { total: 1.5, staffH: 1.5, os: { hours: 0 } } };
-    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-03', head: () => null, ot: (d) => ots[d] || { total: 0, staffH: 0, os: { hours: 0 } } });
-    expect(dm.rows.map((r) => [r.date, r.ot, r.otStaff, r.otOs])).toEqual([['2026-12-01', 9, 3, 6], ['2026-12-02', 1.5, 1.5, 0]]);
-    expect([dm.sum.otHours, dm.sum.otDays]).toEqual([10.5, 2]);
+    const none = { total: 0, staffH: 0, os: { hours: 0 } };
+    const ots = { '2026-12-01|evening': { total: 9, staffH: 3, os: { hours: 6 } }, '2026-12-02|evening': { total: 1.5, staffH: 1.5, os: { hours: 0 } },
+      '2026-12-02|morning': { total: 2, staffH: 2, os: { hours: 0 } } };
+    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-03', head: () => null, ot: (d, sh) => ots[d + '|' + sh] || none });
+    expect(dm.rows.map((r) => [r.date, r.shift, r.ot, r.otStaff, r.otOs])).toEqual([
+      ['2026-12-01', 'evening', 9, 3, 6], ['2026-12-02', 'morning', 2, 2, 0], ['2026-12-02', 'evening', 1.5, 1.5, 0]]);
+    expect(dm.sum.otHours).toBe(12.5);
+    expect(dm.sum.shifts.map((x) => [x.id, x.otHours, x.otDays])).toEqual([['morning', 2, 1], ['evening', 10.5, 2]]);
   });
 });
 
