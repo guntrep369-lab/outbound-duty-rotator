@@ -1,0 +1,219 @@
+// แอป Outbound Team — โหมดซ้อม (TeamDB.mem) ต้องทำตามกฎชุดเดียวกับ supabase/team.sql
+// เดินเรื่องเดียวกันกับสองที่: โหมดซ้อม กับ SQL จริงบน PGlite แล้วผลต้องเหมือนกันทุกขั้น
+import { describe, it, expect, beforeAll } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+
+await import('../../public/team/team-db.js');
+const T = globalThis.TeamDB;
+
+const SQL = readFileSync(new URL('../../supabase/team.sql', import.meta.url), 'utf8');
+const STUB = `
+create role anon nologin; create role authenticated nologin;
+create schema auth;
+create table auth.users (id uuid primary key, email text);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+grant usage on schema auth to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
+grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+create publication supabase_realtime;
+`;
+
+/** TeamDB แบบเดียวกับ supa() แต่คุยกับ PGlite ตรง ๆ ในฐานะคนที่ล็อกอินอยู่ — บัญชี / รหัสผ่านจำลองในเทสต์ */
+function pgApi(db) {
+  const users = {}; let me = null, n = 0;
+  async function as() {
+    await db.exec('reset role');
+    await db.query('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)",
+      [me ? me.uid : '', me ? JSON.stringify({ sub: me.uid, email: me.email }) : '']);
+  }
+  async function run(sql, args) {
+    if (!me) throw new Error('ยังไม่ได้ล็อกอิน');
+    await as();
+    try { return (await db.query(sql, args)).rows; } catch (e) { throw new Error(T.thai(e)); }
+  }
+  const rpc1 = async (sql, args) => (await run(sql, args))[0].r;
+  const act = async (sql, args) => { await run(sql, args); };   // ฟังก์ชัน void — supa() คืน null เหมือนกัน
+  return {
+    mode: 'pg',
+    async signUp(email, pw) {
+      if (users[email]) throw new Error('อีเมลนี้สมัครแล้ว — กด "เข้าสู่ระบบ" แทน');
+      const uid = '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
+      await db.exec('reset role'); await db.query('insert into auth.users values ($1, $2)', [uid, email]);
+      users[email] = { uid, pw }; me = { uid, email }; return { ...me };
+    },
+    async signIn(email, pw) { const u = users[email]; if (!u || u.pw !== pw) throw new Error('อีเมลหรือรหัสผ่านไม่ถูก'); me = { uid: u.uid, email }; return { ...me }; },
+    async signOut() { me = null; },
+    async session() { return me && { ...me }; },
+    me: () => rpc1('select public.team_me() r'),
+    claimHead: (nm) => act('select public.team_claim_first_head($1)', [nm]),
+    request: (nm) => act('select public.team_request($1)', [nm]),
+    members: () => run('select * from public.team_members order by at'),
+    requests: () => run('select * from public.team_requests order by at'),
+    approve: (u, r) => act('select public.team_approve($1, $2)', [u, r]),
+    reject: (u) => act('select public.team_reject($1)', [u]),
+    setMember: (u, r, a, nm) => act('select public.team_set_member($1, $2, $3, $4)', [u, r, a, nm]),
+    kvSince: (rev) => run('select * from public.team_kv where rev > $1 order by rev', [rev || 0]),
+    kvSave: (items, by) => rpc1('select public.kv_save($1::jsonb, $2) r', [JSON.stringify(items), by || '']),
+  };
+}
+
+/** เรื่องเดียวกันทุกขั้น — คืนบันทึกผล (ค่า หรือข้อความผิดพลาด) ไม่เอา id / เวลา / rev ตัวจริงมาเทียบ */
+async function story(api) {
+  const out = [], uid = {};
+  const step = async (label, fn) => {
+    try { out.push([label, norm(await fn())]); } catch (e) { out.push([label, 'ERR ' + e.message]); }
+  };
+  const norm = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v, (k, x) => {
+    if (k === 'user_id' || k === 'at' || k === 'uid') return undefined;
+    if (k === 'rev' || k === 'revs') return typeof x === 'number' ? 'n' : x && typeof x === 'object' ? Object.keys(x) : x;
+    return x;
+  }));
+  const login = async (email) => { const s = await api.signIn(email, 'pass123'); uid[email] = s.uid; };
+  for (const e of ['a@t.test', 'b@t.test', 'c@t.test']) { const s = await api.signUp(e, 'pass123'); uid[e] = s.uid; }
+
+  await login('a@t.test');
+  await step('A me ทีมว่าง', () => api.me());
+  await step('A เป็นหัวหน้า', () => api.claimHead('หัวหน้า ก'));
+  await login('b@t.test');
+  await step('B แย่งหัวหน้า', () => api.claimHead('บี'));
+  await step('B อ่านคน', () => api.members());
+  await step('B อ่านข้อมูล', () => api.kvSince(0));
+  await step('B ขอแบบไม่มีชื่อ', () => api.request(' '));
+  await step('B ขอเข้าทีม', () => api.request('หัวหน้ากะ บี'));
+  await step('B เห็นคำขอตัวเอง', () => api.requests());
+  await step('B บันทึกก่อนอนุมัติ', () => api.kvSave([{ k: 'roster/a', v: 1, base: 0 }]));
+  await step('B อนุมัติตัวเอง', () => api.approve(uid['b@t.test'], 'head'));
+  await login('c@t.test');
+  await step('C ขอเข้าทีม', () => api.request('คนดู ซี'));
+  await login('a@t.test');
+  await step('A เห็นคำขอ', () => api.requests());
+  await step('A สิทธิ์มั่ว', () => api.approve(uid['b@t.test'], 'boss'));
+  await step('A อนุมัติ B', () => api.approve(uid['b@t.test'], 'lead'));
+  await step('A อนุมัติ C', () => api.approve(uid['c@t.test'], 'viewer'));
+  await step('A อนุมัติซ้ำ', () => api.approve(uid['c@t.test'], 'viewer'));
+  await step('A รายชื่อทีม', () => api.members());
+  await login('b@t.test');
+  await step('B บันทึกสองก้อน', () => api.kvSave([{ k: 'roster/employees', v: [{ name: 'สมชาย' }], base: 0 }, { k: 'roster/ot/2026-12', v: { x: 2 }, base: 0 }], 'บี'));
+  await login('a@t.test');
+  await step('A บันทึกทับ rev เก่า', () => api.kvSave([{ k: 'roster/employees', v: [], base: 0 }, { k: 'roster/late/2026-12', v: {}, base: 0 }]));
+  const rows = await api.kvSince(0);
+  const e1 = rows.find((r) => r.k === 'roster/employees').rev;
+  await step('A บันทึกต่อจาก rev ล่าสุด', () => api.kvSave([{ k: 'roster/employees', v: [{ name: 'สมชาย' }, { name: 'สมหญิง' }], base: e1 }]));
+  await step('A ก้อนไม่มีแต่บอก rev', () => api.kvSave([{ k: 'roster/none', v: 1, base: 7 }]));
+  await step('A ชื่อก้อนผิด', () => api.kvSave([{ k: 'Bad/../k', v: 1, base: 0 }]));
+  await step('A ส่งว่าง', () => api.kvSave([]));
+  await step('A ข้อมูลใหม่กว่า rev', async () => (await api.kvSince(e1)).map((r) => [r.k, r.v, r.by]));
+  await login('c@t.test');
+  await step('C อ่านได้', async () => (await api.kvSince(0)).map((r) => r.k));
+  await step('C บันทึกไม่ได้', () => api.kvSave([{ k: 'roster/x', v: 1, base: 0 }]));
+  await login('a@t.test');
+  await step('A ลดตัวเอง (หัวหน้าคนเดียว)', () => api.setMember(uid['a@t.test'], 'lead', true, ''));
+  await step('A ปิด B', () => api.setMember(uid['b@t.test'], 'lead', false, 'บี (พัก)'));
+  await login('b@t.test');
+  await step('B ถูกปิด อ่านไม่ได้', () => api.kvSince(0));
+  await step('B me', () => api.me());
+  await step('B บันทึกไม่ได้', () => api.kvSave([{ k: 'roster/x', v: 1, base: 0 }]));
+  await step('B แก้คนไม่ได้', () => api.setMember(uid['c@t.test'], 'head', true, ''));
+  return out;
+}
+
+let db;
+beforeAll(async () => { db = new PGlite(); await db.exec(STUB); await db.exec(SQL); }, 60000);
+
+describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริงทุกขั้น', () => {
+  it('เรื่องเดียวกัน ผลเดียวกัน', async () => {
+    const real = await story(pgApi(db));
+    const demo = await story(T.mem(null));
+    expect(demo).toEqual(real);
+    // จุดสำคัญของเรื่อง (กันทั้งสองฝั่งผิดเหมือนกัน)
+    const at = (l) => real.find((x) => x[0] === l)[1];
+    expect(at('A me ทีมว่าง')).toEqual({ empty: true, member: null, request: null });
+    expect(at('B แย่งหัวหน้า')).toBe('ERR ทีมนี้มีหัวหน้าแล้ว — ขอเข้าทีมแทน');
+    expect(at('B อ่านข้อมูล')).toEqual([]);
+    expect(at('B บันทึกก่อนอนุมัติ')).toBe('ERR ไม่มีสิทธิ์บันทึก');
+    expect(at('B อนุมัติตัวเอง')).toBe('ERR เฉพาะหัวหน้า');
+    expect(at('A รายชื่อทีม').map((m) => [m.email, m.role, m.by])).toEqual([
+      ['a@t.test', 'head', 'คนแรก'], ['b@t.test', 'lead', 'หัวหน้า ก'], ['c@t.test', 'viewer', 'หัวหน้า ก']]);
+    expect(at('A บันทึกทับ rev เก่า')).toEqual({ conflict: [{ k: 'roster/employees', v: [{ name: 'สมชาย' }], rev: 'n', by: 'บี' }] });
+    expect(at('A ก้อนไม่มีแต่บอก rev')).toEqual({ conflict: [{ k: 'roster/none', v: null, rev: 'n' }] });
+    expect(at('A ชื่อก้อนผิด')).toMatch(/^ERR ชื่อก้อนข้อมูลไม่ถูกต้อง/);
+    // ก้อน OT บันทึกชุดเดียวกับ employees ได้ rev ถัดไป จึงใหม่กว่า e1 ด้วย · by ว่าง = ใช้ชื่อสมาชิก
+    expect(at('A ข้อมูลใหม่กว่า rev')).toEqual([
+      ['roster/ot/2026-12', { x: 2 }, 'บี'],
+      ['roster/employees', [{ name: 'สมชาย' }, { name: 'สมหญิง' }], 'หัวหน้า ก'],
+    ]);
+    expect(at('C บันทึกไม่ได้')).toBe('ERR ไม่มีสิทธิ์บันทึก');
+    expect(at('A ลดตัวเอง (หัวหน้าคนเดียว)')).toBe('ERR ต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คน');
+    expect(at('B me').member).toMatchObject({ active: false, name: 'บี (พัก)' });
+  }, 30000);
+});
+
+describe('TeamDB — ล็อกอิน / โหมด / ข้อความ', () => {
+  it('โหมดซ้อม: สมัคร ล็อกอิน ออก · จำไว้ในเครื่อง · แจ้งเมื่อมีคนบันทึก', async () => {
+    const box = {}, store = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
+    const a = T.mem(store);
+    await expect(a.signUp('bad', 'pass123')).rejects.toThrow('รูปแบบอีเมลไม่ถูก');
+    await expect(a.signUp('x@t.test', '123')).rejects.toThrow('อย่างน้อย 6 ตัว');
+    await a.signUp('X@T.test', 'pass123');
+    await expect(a.signUp('x@t.test', 'pass123')).rejects.toThrow('สมัครแล้ว');
+    await a.claimHead('หัวหน้า');
+    const seen = []; const stop = a.onChange((r) => seen.push(r.k));
+    await a.kvSave([{ k: 'roster/a', v: 1, base: 0 }]);
+    stop(); await a.kvSave([{ k: 'roster/b', v: 1, base: 0 }]);
+    expect(seen).toEqual(['roster/a']);
+    const b = T.mem(store);   // เปิดหน้าใหม่ — ยังล็อกอินอยู่ ข้อมูลอยู่ครบ
+    expect((await b.session()).email).toBe('x@t.test');
+    expect((await b.kvSince(0)).map((r) => r.k)).toEqual(['roster/a', 'roster/b']);
+    await b.signOut();
+    await expect(b.me()).rejects.toThrow('ยังไม่ได้ล็อกอิน');
+    await expect(b.signIn('x@t.test', 'nope')).rejects.toThrow('อีเมลหรือรหัสผ่านไม่ถูก');
+    await b.signIn('x@t.test', 'pass123');
+    expect((await b.me()).member.role).toBe('head');
+  });
+
+  it('ตั้งค่าครบถึงใช้ของจริง · ?team=demo บังคับซ้อม', () => {
+    const cfg = { url: 'https://abcdefghij.supabase.co', anonKey: 'eyJhbGciOi.x.y' };
+    expect(T.configured(cfg)).toBe(true);
+    expect(T.configured({ url: '', anonKey: '' })).toBe(false);
+    expect(T.configured({ url: 'https://evil.example.com', anonKey: 'eyJx' })).toBe(false);
+    expect(T.configured({ url: 'https://abc.supabase.co', anonKey: 'sb_publishable_xyz' })).toBe(true);
+    expect(T.pickMode(cfg, '')).toBe('live');
+    expect(T.pickMode(cfg, '?team=demo')).toBe('demo');
+    expect(T.pickMode({ url: '', anonKey: '' }, '')).toBe('demo');
+  });
+
+  it('ข้อความ Supabase เป็นภาษาไทย · ข้อความจาก SQL ผ่านตรง', () => {
+    expect(T.thai({ message: 'Invalid login credentials' })).toBe('อีเมลหรือรหัสผ่านไม่ถูก');
+    expect(T.thai({ message: 'User already registered' })).toMatch('สมัครแล้ว');
+    expect(T.thai({ message: 'Password should be at least 6 characters.' })).toMatch('6 ตัว');
+    expect(T.thai({ message: 'Email not confirmed' })).toMatch('Confirm email');
+    expect(T.thai({ message: 'TypeError: Failed to fetch' })).toMatch('ต่อเน็ตไม่ได้');
+    expect(T.thai({ message: 'เฉพาะหัวหน้า' })).toBe('เฉพาะหัวหน้า');
+  });
+
+  it('ไฟล์ตั้งค่าในเว็บ — ว่าง หรือเป็นค่าที่ใส่หน้าเว็บได้เท่านั้น (ห้าม service_role / secret key)', () => {
+    const src = readFileSync(new URL('../../public/team/team-config.js', import.meta.url), 'utf8');
+    const url = (src.match(/url:\s*'([^']*)'/) || [])[1], key = (src.match(/anonKey:\s*'([^']*)'/) || [])[1];
+    expect(url).not.toBeUndefined(); expect(key).not.toBeUndefined();
+    expect(key).not.toMatch(/^sb_secret_/);
+    if (url || key) {
+      expect(T.configured({ url, anonKey: key })).toBe(true);
+      if (key.startsWith('eyJ')) expect(JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role).toBe('anon');
+    }
+  });
+
+  it('ตัวปลุกรายวันอ่านค่าจากไฟล์ตั้งค่าเว็บ ไม่ใช้ secret ใด ๆ และเรียก team_ping ที่ anon เรียกได้', () => {
+    const yml = readFileSync(new URL('../../.github/workflows/team-ping.yml', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../../supabase/team.sql', import.meta.url), 'utf8');
+    expect(yml).toMatch(/cron:/);
+    expect(yml).toContain('public/team/team-config.js');
+    expect(yml).toContain("url: *'([^']*)'");
+    expect(yml).toContain("anonKey: *'([^']*)'");
+    expect(yml).toContain('/rest/v1/rpc/team_ping');
+    expect(yml).not.toMatch(/secrets\.|service_role|sb_secret_/);
+    expect(sql).toMatch(/grant execute on function public\.team_ping\(\) to anon;/);
+  });
+});

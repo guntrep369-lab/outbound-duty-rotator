@@ -455,6 +455,62 @@ passcode.
 
 ---
 
+## 👥 Outbound Team app (`/team`)
+
+[`public/team/`](public/team/) is the Outbound team's own app, apart from the WMS. It isn't in the
+WMS menu and doesn't use `wms-gate.js`. The data lives in the team's own free
+[Supabase](https://supabase.com) project instead of a Google Sheet. Other teams can open the link,
+but they can't read anything: the database rules block anyone who isn't on the member list.
+
+**Setup (once, about 15 minutes):** follow the Thai click-by-click guide
+[`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
+paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
+**Confirm email**, then put the Project URL and the publishable (or anon) key into
+[`public/team/team-config.js`](public/team/team-config.js). Never put the service_role key, a
+secret key (`sb_secret_…`), or the database password there. A test fails if one shows up.
+
+**Who gets in:**
+
+- Everyone signs up with an email and a password of their own. There's no confirm email.
+- The first person to press **ฉันเป็นหัวหน้า** becomes head. This works once per team.
+- Everyone else sends a join request. A head approves it and picks a role: หัวหน้า (approve people,
+  edit roles), หัวหน้ากะ (save data), or ดูอย่างเดียว (read only).
+- Heads edit names, roles and the ใช้งาน tick in the ทีม tab. Each change saves at once. The team
+  always keeps at least one active head; the database refuses the last one's demotion.
+- A switched-off account reads nothing.
+
+**How the data is kept** (for stage 2, when ตารางกะ and สมุดกะ move here):
+
+- Data sits in `team_kv` buckets. Each bucket has a key, for example `roster/employees`, and a
+  revision number.
+- Writes go only through the `kv_save` function. It is all-or-nothing and compare-and-swap. If
+  someone saved first, it returns `{conflict}` instead of overwriting them.
+- Every save is logged in `team_kv_log`, kept 180 days.
+
+**Practice mode:** while `team-config.js` is empty, or with `?team=demo` on the link, the page runs
+on this device only. [`team-db.js`](public/team/team-db.js) applies the same rules there. Two
+tests make sure it stays honest:
+
+- [`team-sql.test.js`](src/data/team-sql.test.js) runs the real SQL file on real Postgres (PGlite)
+  and checks every rule.
+- [`team-db.test.js`](src/data/team-db.test.js) runs one story of about 30 steps against both
+  practice mode and the SQL, and requires identical results.
+
+**Keep-alive:** free Supabase projects pause after 7 days with no use.
+[`.github/workflows/team-ping.yml`](.github/workflows/team-ping.yml) calls `team_ping` every
+morning. It reads the same public values from `team-config.js`, needs no repo secrets, and skips
+while the file is empty.
+
+**Stages:**
+
+1. Login and member admin. **(Done.)**
+2. ตารางกะ and สมุดกะ read and write Supabase instead of the Sheet, with a one-time import.
+3. Run beside the Sheet for 1–2 weeks with a daily backup and the HR link moved over, then switch
+   the Sheet off.
+4. The file-only tools move into the team menu.
+
+---
+
 ## 🚀 Getting started (local)
 
 ```bash
@@ -1409,11 +1465,15 @@ public/
 ├─ dashboard/              # ภาพรวมสต๊อก, stock health now + monthly summary from the shared copies (+ wms-dash.js)
 ├─ summary/ history/ order-compare/ order-lookup/ stock/ picking/ order-sheet/
 ├─ shiftlog/               # สมุดกะ (+ logis.html: the read-only page for Logis)
+├─ team/                   # Outbound Team app on Supabase, outside the WMS menu (team-db.js: login, members,
+│                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only)
 ├─ warehouse-forms/ jobs/ loadplan/ transport-docs/ transport-forms/ settings/
 apps-script/
 ├─ roster-api.gs           # the shared schedule sheet's script (pasted into Apps Script, not served)
 ├─ tx-api.gs               # balances from the Transaction sheet, stock count, nightly backup, shared copy
 └─ cut-api.gs              # compares stock cuts with the order reports, keeps the fix log and the shared result
+supabase/
+└─ team.sql                # the team app's tables + rules, pasted into Supabase's SQL Editor (docs/supabase-team.md)
 src/
 ├─ data/                   # tests for the shared helpers + page-wide checks
 └─ transport/              # tests for the transport helpers

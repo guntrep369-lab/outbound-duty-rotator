@@ -1,0 +1,40 @@
+name: Team app keep-alive
+
+# Supabase free projects pause after 7 days with no use. Call team_ping once a day so the
+# Outbound team app (public/team/) never falls asleep during a long holiday.
+# Reads the Project URL + publishable/anon key from public/team/team-config.js — the same
+# public values the web page already ships. No repo secrets; does nothing while the file is empty.
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 08:17 Bangkok
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout config only
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            public/team/team-config.js
+          sparse-checkout-cone-mode: false
+      - name: Ping Supabase
+        run: |
+          f=public/team/team-config.js
+          url=$(sed -nE "s/.*url: *'([^']*)'.*/\1/p" "$f" | head -1)
+          key=$(sed -nE "s/.*anonKey: *'([^']*)'.*/\1/p" "$f" | head -1)
+          if [ -z "$url" ] || [ -z "$key" ]; then echo "team-config.js is empty — nothing to ping"; exit 0; fi
+          url=${url%/}
+          # Legacy anon keys are JWTs and also go in Authorization; new sb_publishable_ keys use apikey only.
+          auth=()
+          case "$key" in eyJ*) auth=(-H "Authorization: Bearer $key");; esac
+          code=$(curl -sS -o out.txt -w '%{http_code}' -X POST "$url/rest/v1/rpc/team_ping" \
+            -H "apikey: $key" "${auth[@]}" -H 'Content-Type: application/json' -d '{}')
+          echo "HTTP $code $(cat out.txt)"
+          [ "$code" = 200 ]

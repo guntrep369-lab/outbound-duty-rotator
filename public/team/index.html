@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Outbound Team — แอปของทีม</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../wms-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
+<link rel="apple-touch-icon" href="../wms-icon-180.png">
+<link rel="stylesheet" href="../wms-theme.css">
+<!--
+  แอปของทีม Outbound เท่านั้น — แยกจาก WMS (ไม่มีหน้าเข้าระบบ wms-gate และไม่อยู่ในเมนู WMS)
+  ข้อมูลอยู่บน Supabase ของทีมเอง (supabase/team.sql) ล็อกอินด้วยอีเมล + รหัสผ่าน
+  คนที่ไม่อยู่ในรายชื่อทีมอ่านอะไรไม่ได้เลย — กันด้วยกฎในฐานข้อมูล ไม่ใช่ด้วยการซ่อนปุ่มในหน้านี้
+  ยังไม่ได้ตั้ง Supabase (team-config.js ว่าง) หรือเปิดด้วย ?team=demo = โหมดซ้อม เก็บในเครื่องนี้
+  ขั้น 1: ล็อกอิน หัวหน้าคนแรก ขอเข้าทีม อนุมัติ จัดการสมาชิก · ขั้น 2 ย้ายตารางกะ / สมุดกะ มาอ่านเขียนที่นี่
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--wms-bg);min-height:100vh}
+[hidden]{display:none!important}
+.tm-head{background:#0F172A;color:#E2E8F0;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.tm-brand{display:flex;align-items:center;gap:9px;flex:1;min-width:180px}
+.tm-brand img{width:30px;height:30px;display:block}
+.tm-brand b{font-size:15px;color:#fff}
+.tm-mode{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#334155;color:#CBD5E1}
+.tm-mode.live{background:#065F46;color:#D1FAE5}
+.tm-who{font-size:12px;color:#CBD5E1;display:flex;align-items:center;gap:8px}
+.tm-who .btn{background:transparent;border-color:#475569;color:#E2E8F0;padding:4px 10px;font-size:12px}
+.tm-who .btn:hover{border-color:#A5B4FC;color:#fff}
+.tm-demo{background:#FEF3C7;color:#92400E;border-bottom:1px solid #FCD34D;font-size:12px;padding:6px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tm-demo span{flex:1;min-width:200px}
+.tm-demo .btn{padding:3px 10px;font-size:12px;background:#fff}
+.tm-main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius-sm);padding:16px 18px;box-shadow:var(--wms-shadow);max-width:420px;margin:24px auto}
+.card h2{font-size:16px;margin-bottom:4px}
+.hint{font-size:12px;color:var(--wms-muted);line-height:1.6;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.fg label{font-size:12px;font-weight:600;color:var(--wms-muted)}
+.tm-main input,.tm-main select{border:1px solid var(--wms-border2);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;background:var(--wms-surface);color:var(--wms-text)}
+.tm-main input:focus,.tm-main select:focus{outline:2px solid var(--wms-primary);border-color:transparent}
+.card input{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--wms-surface);border:1px solid var(--wms-border2);color:var(--wms-text);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+.btn.pri:hover{background:var(--wms-primary-dark);color:#fff}
+.btn.link{border:0;background:none;color:var(--wms-primary);padding:6px 2px;text-decoration:underline}
+.tm-msg{font-size:12px;min-height:18px;margin-top:8px;color:var(--wms-danger);font-weight:600;line-height:1.5}
+.tm-msg.ok{color:var(--wms-success)}
+.tm-big{font-size:28px;text-align:center;margin:4px 0 8px}
+.tm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--wms-border);margin-bottom:12px}
+.tm-tab{border:0;background:none;padding:8px 12px;font-size:14px;font-family:inherit;color:var(--wms-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tm-tab.on{color:var(--wms-primary-dark);border-bottom-color:var(--wms-primary);font-weight:600}
+.tm-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--wms-danger);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+.tm-sum{font-size:13px;color:var(--wms-muted);margin-bottom:12px}
+.tm-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tm-tool{display:flex;gap:10px;align-items:center;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius-sm);padding:12px;text-decoration:none;color:var(--wms-text)}
+.tm-tool:hover{border-color:var(--wms-primary)}
+.tm-tool img{width:34px;height:34px;flex-shrink:0}
+.tm-tool b{display:block;font-size:14px}
+.tm-tool small{display:block;font-size:11px;color:var(--wms-faint);margin-top:2px}
+.tm-bar{display:flex;align-items:center;gap:8px;margin:4px 0 6px;flex-wrap:wrap}
+.tm-bar h3{font-size:14px;flex:1}
+.tm-scroll{overflow-x:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:8px;margin-bottom:14px}
+.tm-t{border-collapse:collapse;width:100%;font-size:13px}
+.tm-t th{background:var(--wms-surface2);font-weight:600;font-size:12px;color:var(--wms-muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.tm-t td{padding:4px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.tm-t tr:last-child td{border-bottom:0}
+.tm-t input,.tm-t select{padding:4px 6px;font-size:13px;border-radius:6px}
+.tm-t input[type=text]{width:150px}
+.tm-t .btn{padding:4px 10px;font-size:12px}
+.tm-t .off td{color:var(--wms-faint)}
+.tm-t .me td:first-child{font-weight:600}
+.tm-faint{color:var(--wms-faint);font-size:12px}
+.tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7}
+</style>
+</head>
+<body>
+<header class="tm-head">
+  <div class="tm-brand"><img src="../wms-logo.png" alt=""><b>Outbound Team</b><span class="tm-mode" id="mode">…</span></div>
+  <div class="tm-who" id="who" hidden><span id="who-name"></span><button type="button" class="btn" id="out">ออกจากระบบ</button></div>
+</header>
+<div class="tm-demo" id="demo" hidden>
+  <span>โหมดซ้อม — ข้อมูลอยู่ในเครื่องนี้เท่านั้น ยังไม่ได้ต่อ Supabase (ดูคู่มือ docs/supabase-team.md)</span>
+  <button type="button" class="btn" id="demo-reset">ล้างข้อมูลซ้อม</button>
+</div>
+
+<main class="tm-main">
+  <section id="v-load" class="card">
+    <p class="hint" id="load-msg">กำลังเปิด…</p>
+    <button type="button" class="btn" id="load-re" hidden>ลองใหม่</button>
+  </section>
+
+  <form id="v-auth" class="card" hidden autocomplete="on">
+    <h2>เข้าสู่ระบบทีม</h2>
+    <p class="hint">ครั้งแรกกด "สมัครใหม่" ด้วยอีเมลที่ใช้อยู่ + ตั้งรหัสผ่านเอง (6 ตัวขึ้นไป) ไม่ต้องยืนยันอีเมล<br>สมัครแล้วยังเข้าไม่ได้จนกว่าหัวหน้าจะอนุมัติ</p>
+    <div class="fg"><label for="a-email">อีเมล</label><input id="a-email" type="email" autocomplete="username" required></div>
+    <div class="fg"><label for="a-pw">รหัสผ่าน</label><input id="a-pw" type="password" autocomplete="current-password" minlength="6" required></div>
+    <div class="row"><button type="submit" class="btn pri" id="a-in">เข้าสู่ระบบ</button><button type="button" class="btn" id="a-up">สมัครใหม่</button></div>
+    <p class="tm-msg" id="auth-msg"></p>
+    <p class="tm-faint">ลืมรหัสผ่าน — บอกหัวหน้าให้ลบบัญชีใน Supabase แล้วสมัครใหม่ (คู่มือข้อ 8)</p>
+  </form>
+
+  <form id="v-first" class="card" hidden>
+    <div class="tm-big">👑</div>
+    <h2>ยังไม่มีใครในทีม</h2>
+    <p class="hint">คนแรกที่กดปุ่มนี้จะเป็นหัวหน้าทีม (อนุมัติคนอื่นเข้าทีมได้) — กดได้ครั้งเดียว</p>
+    <div class="fg"><label for="first-name">ชื่อที่ทีมเห็น</label><input id="first-name" maxlength="60" required></div>
+    <div class="row"><button type="submit" class="btn pri" id="first-go">ฉันเป็นหัวหน้า</button><button type="button" class="btn link" id="first-join">ไม่ใช่หัวหน้า — ขอเข้าทีม</button></div>
+    <p class="tm-msg" id="first-msg"></p>
+  </form>
+
+  <form id="v-join" class="card" hidden>
+    <h2>ขอเข้าทีม</h2>
+    <p class="hint">ส่งคำขอแล้วรอหัวหน้ากดอนุมัติ — หัวหน้าจะเห็นชื่อกับอีเมลนี้</p>
+    <div class="fg"><label for="join-name">ชื่อที่ทีมเห็น</label><input id="join-name" maxlength="60" required></div>
+    <button type="submit" class="btn pri" id="join-go">ส่งคำขอ</button>
+    <p class="tm-msg" id="join-msg"></p>
+  </form>
+
+  <section id="v-wait" class="card" hidden>
+    <div class="tm-big">⏳</div>
+    <h2>รอหัวหน้าอนุมัติ</h2>
+    <p class="hint">ชื่อ <b id="wait-name"></b> · <span id="wait-email"></span><br>หน้านี้เช็คให้เองทุก 20 วินาที อนุมัติแล้วเข้าได้เลย</p>
+    <div class="row"><button type="button" class="btn pri" id="wait-re">เช็คอีกครั้ง</button><button type="button" class="btn link" id="wait-edit">แก้ชื่อ</button></div>
+  </section>
+
+  <section id="v-off" class="card" hidden>
+    <div class="tm-big">🔒</div>
+    <h2>บัญชีนี้ถูกปิดใช้งาน</h2>
+    <p class="hint"><span id="off-email"></span> อยู่ในรายชื่อทีมแต่หัวหน้าปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง</p>
+  </section>
+
+  <section id="v-app" hidden>
+    <nav class="tm-tabs" id="tabs">
+      <button type="button" class="tm-tab on" data-tab="home">หน้าแรก</button>
+      <button type="button" class="tm-tab" data-tab="team">ทีม<span class="tm-badge" id="req-n" hidden></span></button>
+    </nav>
+
+    <div id="t-home">
+      <p class="tm-sum" id="home-sum"></p>
+      <div class="tm-tools">
+        <a class="tm-tool" href="../roster/"><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b><small>ยังใช้ Google Sheet — ย้ายมาที่นี่ในขั้น 2</small></span></a>
+        <a class="tm-tool" href="../shiftlog/"><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b><small>ยังใช้ Google Sheet — ย้ายมาที่นี่ในขั้น 2</small></span></a>
+      </div>
+    </div>
+
+    <div id="t-team" hidden>
+      <div id="req-box" hidden>
+        <div class="tm-bar"><h3>คำขอเข้าทีม</h3></div>
+        <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>ขอเมื่อ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
+      </div>
+      <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3><button type="button" class="btn" id="team-re">↻ โหลดใหม่</button></div>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th>แก้ล่าสุด</th></tr></thead><tbody id="mem-tb"></tbody></table></div>
+      <p class="tm-msg" id="team-msg"></p>
+      <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
+    </div>
+  </section>
+</main>
+
+<script src="team-config.js"></script>
+<script src="team-db.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.TeamDB, db = null, sess = null, me = null, tab = 'home', waitTimer = 0, lists = { members: [], requests: [] };
+  var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function errText(e) { return e && e.team ? e.message : T.thai(e); }
+  function say(id, text, ok) { var el = $(id); el.textContent = text || ''; el.className = 'tm-msg' + (ok ? ' ok' : ''); }
+  function show(v) { VIEWS.forEach(function (k) { $('v-' + k).hidden = k !== v; }); }
+  var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function when(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function myMember() { return me && me.member && me.member.active ? me.member : null; }
+  function isHead() { var m = myMember(); return !!(m && m.role === 'head'); }
+
+  /** ปุ่มกดแล้วรอ — กันกดซ้ำระหว่างรอเน็ต */
+  async function busy(btn, fn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { return await fn(); } finally { btn.disabled = false; }
+  }
+
+  function renderWho() {
+    $('who').hidden = !sess;
+    var m = me && me.member;
+    $('who-name').textContent = sess ? (m ? (m.name || sess.email) + ' · ' + (m.active ? T.ROLE_LABEL[m.role] : 'ปิดใช้งาน') : sess.email) : '';
+  }
+
+  /** ตัดสินว่าคนนี้ต้องเห็นหน้าไหน — ทุกครั้งที่สถานะอาจเปลี่ยน */
+  async function route() {
+    clearTimeout(waitTimer);
+    sess = await db.session();
+    me = null;
+    if (sess) {
+      try { me = await db.me(); }
+      catch (e) {
+        var t = errText(e);
+        if (!/ล็อกอิน/.test(t)) { renderWho(); return showLoadErr(t); }   // เน็ตหลุด — ไม่ต้องล็อกอินใหม่ แค่ลองอีกครั้ง
+        say('auth-msg', t); sess = null; try { await db.signOut(); } catch (x) {}
+      }
+    }
+    renderWho();
+    if (!sess) return show('auth');
+    if (me.member && me.member.active) { show('app'); return openTab(tab); }
+    if (me.member) { $('off-email').textContent = sess.email; return show('off'); }
+    if (me.request) {
+      $('wait-name').textContent = me.request.name; $('wait-email').textContent = sess.email;
+      waitTimer = setTimeout(route, 20000);
+      return show('wait');
+    }
+    show(me.empty ? 'first' : 'join');
+  }
+
+  /* ── ล็อกอิน / สมัคร ── */
+  function creds() { return [$('a-email').value.trim(), $('a-pw').value]; }
+  $('v-auth').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy($('a-in'), async function () {
+      say('auth-msg', '');
+      try { var c = creds(); await db.signIn(c[0], c[1]); $('a-pw').value = ''; await route(); }
+      catch (e) { say('auth-msg', errText(e)); }
+    });
+  });
+  $('a-up').addEventListener('click', function () {
+    var c = creds();
+    if (!c[0] || !c[1]) { say('auth-msg', 'ใส่อีเมลกับรหัสผ่านที่จะใช้ก่อน แล้วกด "สมัครใหม่"'); return; }
+    busy($('a-up'), async function () {
+      say('auth-msg', '');
+      try { await db.signUp(c[0], c[1]); $('a-pw').value = ''; await route(); }
+      catch (e) { say('auth-msg', errText(e)); }
+    });
+  });
+  $('out').addEventListener('click', function () {
+    busy($('out'), async function () { await db.signOut(); tab = 'home'; await route(); });
+  });
+
+  /* ── หัวหน้าคนแรก / ขอเข้าทีม / รอ ── */
+  $('v-first').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy($('first-go'), async function () {
+      try { await db.claimHead($('first-name').value.trim()); await route(); }
+      catch (e) { say('first-msg', errText(e)); }
+    });
+  });
+  $('first-join').addEventListener('click', function () { $('join-name').value = $('first-name').value; show('join'); });
+  $('v-join').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy($('join-go'), async function () {
+      try { await db.request($('join-name').value.trim()); await route(); }
+      catch (e) { say('join-msg', errText(e)); }
+    });
+  });
+  $('wait-re').addEventListener('click', function () { busy($('wait-re'), route); });
+  $('wait-edit').addEventListener('click', function () {
+    clearTimeout(waitTimer);
+    $('join-name').value = (me && me.request && me.request.name) || '';
+    show('join');
+  });
+
+  /* ── ในแอป ── */
+  $('tabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-tab]'); if (b) openTab(b.getAttribute('data-tab'));
+  });
+  async function openTab(t) {
+    tab = t;
+    [].forEach.call(document.querySelectorAll('.tm-tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
+    $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team';
+    await loadLists();
+  }
+  async function loadLists() {
+    try {
+      var r = await Promise.all([db.members(), isHead() ? db.requests() : Promise.resolve([])]);
+      lists.members = r[0]; lists.requests = r[1];
+    } catch (e) {
+      say('team-msg', errText(e));
+      if (/ล็อกอินใหม่/.test(errText(e))) return route();
+    }
+    renderHome(); renderTeam();
+  }
+  function renderHome() {
+    var n = { head: 0, lead: 0, viewer: 0 }, on = 0;
+    lists.members.forEach(function (m) { if (m.active) { on++; n[m.role]++; } });
+    var s = 'ทีม ' + on + ' คน · หัวหน้า ' + n.head + ' · หัวหน้ากะ ' + n.lead + ' · ดูอย่างเดียว ' + n.viewer;
+    if (lists.requests.length) s += ' · รออนุมัติ ' + lists.requests.length + ' คน (แท็บทีม)';
+    $('home-sum').textContent = s;
+    $('req-n').hidden = !lists.requests.length; $('req-n').textContent = lists.requests.length;
+  }
+  function roleSelect(cur, attr) {
+    return '<select ' + attr + '>' + T.ROLES.map(function (r) {
+      return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
+    }).join('') + '</select>';
+  }
+  function renderTeam() {
+    var head = isHead(), mine = sess && sess.uid;
+    $('req-box').hidden = !head || !lists.requests.length;
+    $('req-tb').innerHTML = lists.requests.map(function (q) {
+      return '<tr data-u="' + esc(q.user_id) + '"><td>' + esc(q.name) + '</td><td>' + esc(q.email) + '</td><td class="tm-faint">' + when(q.at) + '</td>' +
+        '<td>' + roleSelect('lead', 'data-f="role"') + '</td>' +
+        '<td><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
+    }).join('');
+    var ms = lists.members.slice().sort(function (a, b) { return (b.active - a.active) || T.ROLES.indexOf(a.role) - T.ROLES.indexOf(b.role) || String(a.name).localeCompare(String(b.name), 'th'); });
+    $('mem-n').textContent = ms.length + ' คน';
+    $('mem-tb').innerHTML = ms.map(function (m) {
+      var cls = (m.active ? '' : 'off') + (m.user_id === mine ? ' me' : '');
+      var by = '<td class="tm-faint">' + when(m.at) + (m.by ? ' · ' + esc(m.by) : '') + '</td>';
+      if (!head) {
+        return '<tr class="' + cls + '"><td>' + esc(m.name) + '</td><td>' + esc(m.email) + '</td><td>' + T.ROLE_LABEL[m.role] + '</td><td>' + (m.active ? '✓' : 'ปิด') + '</td>' + by + '</tr>';
+      }
+      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '"><td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '"></td><td>' + esc(m.email) + '</td>' +
+        '<td>' + roleSelect(m.role, 'data-f="role"') + '</td><td><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + by + '</tr>';
+    }).join('');
+  }
+
+  /* คำขอ: อนุมัติ / ไม่รับ */
+  $('req-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]'); if (!b) return;
+    var tr = b.closest('tr'), u = tr.getAttribute('data-u');
+    busy(b, async function () {
+      try {
+        if (b.getAttribute('data-act') === 'ok') { await db.approve(u, tr.querySelector('[data-f=role]').value); say('team-msg', 'อนุมัติแล้ว', true); }
+        else { await db.reject(u); say('team-msg', 'ไม่รับคำขอนี้แล้ว', true); }
+      } catch (e) { say('team-msg', errText(e)); }
+      await loadLists();
+    });
+  });
+
+  /* สมาชิก: แก้ช่องไหนบันทึกทันที · ผิดกฎ = เด้งกลับค่าจริงจากฐาน */
+  $('mem-tb').addEventListener('change', async function (ev) {
+    var tr = ev.target.closest('tr[data-u]'); if (!tr) return;
+    var u = tr.getAttribute('data-u');
+    var role = tr.querySelector('[data-f=role]').value, active = tr.querySelector('[data-f=active]').checked, name = tr.querySelector('[data-f=name]').value.trim();
+    say('team-msg', 'กำลังบันทึก…', true);
+    try {
+      await db.setMember(u, role, active, name);
+      say('team-msg', 'บันทึกแล้ว', true);
+      if (u === sess.uid) return route();      // แก้ตัวเอง → สิทธิ์ในหน้านี้อาจเปลี่ยน
+    } catch (e) { say('team-msg', errText(e)); }
+    await loadLists();
+  });
+  $('team-re').addEventListener('click', function () { busy($('team-re'), loadLists); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('v-app').hidden) loadLists(); });
+
+  /* โหมดซ้อม: กดสองครั้งถึงล้าง */
+  var resetArm = 0;
+  $('demo-reset').addEventListener('click', function () {
+    var b = $('demo-reset');
+    if (!resetArm) { b.textContent = 'กดอีกครั้งเพื่อล้างทั้งหมด'; resetArm = setTimeout(function () { resetArm = 0; b.textContent = 'ล้างข้อมูลซ้อม'; }, 3000); return; }
+    clearTimeout(resetArm); resetArm = 0; b.textContent = 'ล้างข้อมูลซ้อม';
+    db.reset(); tab = 'home'; route();
+  });
+
+  function showLoadErr(text) { show('load'); $('load-msg').textContent = text; $('load-re').hidden = false; }
+  async function start() {
+    show('load'); $('load-re').hidden = true; $('load-msg').textContent = 'กำลังเปิด…';
+    try { db = await T.open(window.TEAM_CONFIG); }
+    catch (e) { db = null; return showLoadErr(errText(e)); }
+    var live = db.mode === 'live';
+    $('mode').textContent = live ? 'ออนไลน์' : 'ซ้อม';
+    $('mode').classList.toggle('live', live);
+    $('demo').hidden = live;
+    await route();
+  }
+  $('load-re').addEventListener('click', function () { busy($('load-re'), db ? route : start); });
+  start();
+})();
+</script>
+</body>
+</html>
