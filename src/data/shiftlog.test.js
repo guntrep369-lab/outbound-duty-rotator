@@ -447,6 +447,52 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
     expect(dm.rows[1].first).toBe(false);   // ตัวเดิมไม่ถูกแก้
   });
 
+  describe('ออเดอร์ต่อคนต่อชั่วโมง + ออเดอร์เท่านี้ใช้คนเท่าไร', () => {
+    const log = {};
+    const put = (d, sh, t) => { log['done-2026-12-' + d + '-' + sh] = { kind: 'done', time: t, by: 'x', at: 1 }; };
+    [['01', 170], ['02', 204], ['03', 255], ['04', 221], ['05', 340], ['06', 300]].forEach(([d, n]) => {
+      log['orders-2026-12-' + d] = { kind: 'orders', shift: 'morning', orders: n, by: 'x', at: 1 }; });
+    ['01', '02', '03', '04'].forEach((d) => { put(d, 'morning', '15:50'); put(d, 'evening', '23:40'); });   // เลิกทัน
+    put('05', 'morning', '16:00'); put('05', 'evening', '00:30');   // เลิกช้า + OT 2 ชม.
+    put('06', 'morning', '15:30');   // กะบ่ายไม่ได้กด — ไม่นับ
+    put('07', 'morning', '15:30'); put('07', 'evening', '23:30');   // ไม่มีออเดอร์ — ไม่นับ
+    const none = { total: 0, staffH: 0, os: { hours: 0 } };
+    const dm = L.doneMonth(log, '2026-12', [], { today: '2026-12-07', head: (d, sh) => ({ total: sh === 'morning' ? 3 : 2 }),
+      ot: (d, sh) => (d === '2026-12-05' && sh === 'evening' ? { total: 2, staffH: 2, os: { hours: 0 } } : none) });
+
+    it('ชั่วโมงคน = คน × ชั่วโมงกะ + OT · ออเดอร์ ÷ ชั่วโมงคน · วันเลิกทัน / เลิกช้า', () => {
+      expect(dm.rows.slice(0, 2).map((r) => [r.shift, r.hours])).toEqual([['morning', 9], ['evening', 8]]);
+      expect(dm.rows.filter((r) => r.first).map((r) => [r.date.slice(8), r.manHours, r.perHour, r.dayDone, r.dayLate])).toEqual([
+        ['01', 43, 4, true, false], ['02', 43, 4.7, true, false], ['03', 43, 5.9, true, false], ['04', 43, 5.1, true, false],
+        ['05', 45, 7.6, true, true], ['06', 43, 7, false, false], ['07', 43, null, true, false]]);
+      expect(dm.rows[1].perHour).toBe(4);   // ทุกแถวของวันมีค่าของวัน
+      expect(dm.sum.perHourAvg).toBe(5.7);
+      expect(L.doneFilter(dm, 'evening').sum.perHourAvg).toBe(5.7);
+    });
+
+    it('อัตราจากวันที่เลิกทัน (ค่ากลาง / หนักสุด) · คนต้องใช้ ขั้นต่ำ–สบาย แบ่งกะตามสัดส่วนคน', () => {
+      const p = L.donePlan(dm);
+      expect(p).toMatchObject({ ready: true, okDays: 4, lateDays: 1, mid: 4.9, max: 5.9, maxDate: '2026-12-03', late: 7.6,
+        hours: 8.6, people: 5, lo: 170, hi: 340 });
+      expect(p.shifts.map((x) => [x.id, x.share])).toEqual([['morning', 0.6], ['evening', 0.4]]);
+      // 300 ÷ (4.94 × 8.6) = 7.06 → 8 คน · 300 ÷ (5.93 × 8.6) = 5.88 → 6 คน
+      expect(L.planNeed(p, 300)).toEqual({ min: 6, ok: 8, shifts: [
+        { id: 'morning', names: ['กะเช้า'], min: 4, ok: 5 }, { id: 'evening', names: ['กะบ่าย'], min: 2, ok: 3 }] });
+      expect(L.planNeed(p, 0)).toBe(null);
+      expect(L.planLevels(p)).toEqual([150, 200, 250, 300, 350]);
+      expect(L.planLevels({ ready: true, lo: 20, hi: 2900 })).toEqual([400, 800, 1200, 1600, 2000, 2400, 2800, 3200]);   // ไม่เกิน 8 แถว
+    });
+
+    it('วันที่เลิกทันไม่ถึง 3 วัน — ยังไม่บอก', () => {
+      const few = L.doneMonth(log, '2026-12', [], { today: '2026-12-02', head: () => ({ total: 4 }) });
+      const p = L.donePlan(few);
+      expect([p.ready, p.okDays, p.min]).toEqual([false, 2, 3]);
+      expect(L.planNeed(p, 300)).toBe(null);
+      expect(L.planLevels(p)).toEqual([]);
+      expect(L.donePlan(L.doneMonth(log, '2026-12', [], { today: '2026-12-07' })).ready).toBe(false);   // ไม่มีคนทำงาน
+    });
+  });
+
   it('ชื่อกะกับเวลาเลิกตามค่าตั้งกะของวันนั้น — หลังเปลี่ยนเป็นกะสายเทียบกับ 19:00', () => {
     const log = { 'done-2026-12-14-evening': { kind: 'done', date: '2026-12-14', shift: 'evening', time: '19:20', by: 'x', at: 1 } };
     const r = L.doneMonth(log, '2026-12', LATE, { today: '2026-12-14' }).rows;
@@ -466,6 +512,16 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
     expect(html).toContain('<div class="dn-chips no-print" id="dn-chips"');
     expect(html).toContain("var v=L.doneFilter(dm,_dnShift);");
     expect(html.match(/doneView\(ym\)/g).length).toBe(3);   // ตัวฟังก์ชัน + renderDoneMonth + doneTable (Excel / รูป)
+  });
+  it('ออเดอร์ต่อคนต่อชม. ในตาราง / Excel / รูป · ช่องวางแผนคนคิดจากทั้งเดือนไม่ขึ้นกับปุ่มเลือกกะ', () => {
+    expect(html).toContain('<th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th>');
+    expect(html).toContain('colspan="13" class="empty">เดือนนี้ยังไม่มีข้อมูล');
+    expect(html).toContain("v(r,r.perHead),v(r,r.perHour),r.reason,r.by]");
+    expect(html).toContain('DAY=[0,7,8,9,10]');
+    expect(html).toContain("var box=el('dn-plan'),p=_dnPlan=L.donePlan(dm.all);");
+    expect(html).toContain("X.utils.book_append_sheet(wb,ws2,'วางแผนคน');");
+    expect(html).toContain("el('dn-ask').addEventListener('input',planAsk);");   // พิมพ์ยอดแล้วไม่วาดทั้งการ์ดใหม่
+    expect(html).toContain('<input id="dn-ask" type="number"');
   });
 });
 

@@ -289,10 +289,11 @@
    * opt.ot(date, shift) = OT ของกะ {total, staffH, os:{hours}} (RosterCalc.otOf) — ot = ชั่วโมงรวม (0 = ไม่มี OT)
    * กะที่มีคนแต่ไม่ได้กดแสดงเป็นไม่ได้กด · วันที่ไม่มีแถวของกะไหนเลยข้าม
    * ออเดอร์ / ชิ้นเป็นของทั้งวัน (กะเช้ากรอก ordersOf) — อยู่ในทุกแถวของวัน first = แถวแรกของวัน span = กี่แถว
-   * ออเดอร์ต่อคน = ออเดอร์ ÷ คนทำงานทุกกะของวันนั้น
-   * คืน {rows:[{date, shift, name, end, time, finish, over, head, people, ot, otStaff, otOs, reason, by, rec,
-   *             orders, pieces, ordersBy, dayPeople, perHead, first, span}],
-   *      sum:{days, done, missing, perHeadAvg, otHours,
+   * ออเดอร์ต่อคน = ออเดอร์ ÷ คนทำงานทุกกะของวันนั้น · ออเดอร์ต่อคนต่อชั่วโมง = ออเดอร์ ÷ ชั่วโมงคน (คน × ชั่วโมงกะ + OT)
+   * hours = ชั่วโมงของกะ · dayDone = ทุกกะของวันกดแล้ว · dayLate = มีกะของวันเลิกเกินเวลา
+   * คืน {rows:[{date, shift, name, end, hours, time, finish, over, head, people, ot, otStaff, otOs, reason, by, rec,
+   *             orders, pieces, ordersBy, dayPeople, perHead, manHours, perHour, dayDone, dayLate, first, span}],
+   *      sum:{days, done, missing, perHeadAvg, perHourAvg, otHours,
    *           shifts:[{id, names:[ชื่อกะ], rows, done, missing, over, overAvg, finishAvg, otHours, otDays}]}}
    */
   function doneMonth(log, ym, defs, opt) {
@@ -309,7 +310,8 @@
         var people = head ? head.total : null, ot = opt.ot ? opt.ot(d, id) : null;
         if (!rec && !people && !(ot && ot.total)) return;
         var r = { date: d, shift: id, name: sh.name, end: sh.end, rec: rec, head: head, people: people, time: '', finish: null, over: null,
-          reason: '', by: '', ot: ot ? ot.total : null, otStaff: ot ? ot.staffH : null, otOs: ot ? ot.os.hours : null };
+          reason: '', by: '', ot: ot ? ot.total : null, otStaff: ot ? ot.staffH : null, otOs: ot ? ot.os.hours : null,
+          hours: r2((endMin(sh) - mins(sh.start)) / 60) };
         if (rec) {
           r.time = rec.time; r.finish = finishMin(rec.time, sh); r.over = overMin(rec.time, sh);
           r.reason = doneReason(rec.reason); r.by = rec.by || '';
@@ -319,10 +321,14 @@
       if (!day.length) continue;
       days++;
       var dp = day.reduce(function (a, r) { return a + (r.people || 0); }, 0);
-      var o = od ? od.orders : null, ph = o !== null && dp ? r1(o / dp) : null;
+      // ชั่วโมงคนของวัน = คน × ชั่วโมงกะ ทุกกะ + OT — วันที่มีคนทำ OT ทำงานนานกว่าปกติ หารด้วยชั่วโมงจริงถึงเทียบกันได้
+      var mh = dp ? day.reduce(function (a, r) { return a + (r.people || 0) * r.hours + (r.ot || 0); }, 0) : 0;
+      var o = od ? od.orders : null, ph = o !== null && dp ? r1(o / dp) : null, pr = o !== null && mh ? r1(o / mh) : null;
+      var dDone = day.every(function (r) { return r.rec; }), dLate = day.some(function (r) { return r.over > 0; });
       day.forEach(function (r, i) {
         r.orders = o; r.pieces = od && typeof od.pieces === 'number' ? od.pieces : null; r.ordersBy = od ? od.by || '' : '';
-        r.dayPeople = dp || null; r.perHead = ph; r.first = i === 0; r.span = day.length;
+        r.dayPeople = dp || null; r.perHead = ph; r.manHours = mh ? r1(mh) : null; r.perHour = pr;
+        r.dayDone = dDone; r.dayLate = dLate; r.first = i === 0; r.span = day.length;
         rows.push(r);
       });
     }
@@ -337,11 +343,80 @@
         otHours: r2(rs.reduce(function (a, r) { return a + (r.ot || 0); }, 0)), otDays: rs.filter(function (r) { return r.ot > 0; }).length };
     });
     var ph = rows.filter(function (r) { return r.first && r.perHead !== null; }).map(function (r) { return r.perHead; });
+    var pr = rows.filter(function (r) { return r.first && r.perHour !== null; }).map(function (r) { return r.perHour; });
     var done = rows.filter(function (r) { return r.rec; }).length;
     return { rows: rows, sum: {
       days: days, done: done, missing: rows.length - done, perHeadAvg: ph.length ? r1(avg(ph)) : null,
+      perHourAvg: pr.length ? r1(avg(pr)) : null,
       otHours: r2(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0)), shifts: shifts,
     } };
+  }
+
+  /**
+   * ออเดอร์เท่านี้ใช้คนเท่าไร — คิดจากทั้งเดือน ทั้งวันทุกกะรวม (ส่ง doneMonth ตัวเต็ม ไม่ใช่ตัวที่กรองกะ)
+   * ใช้วันที่มีออเดอร์ (> 0) กับคนทำงาน · อัตรา = ออเดอร์ ÷ ชั่วโมงคน (คน × ชั่วโมงกะ + OT)
+   * วันที่เลิกทัน = ทุกกะกดแล้ว ไม่มีกะไหนเลิกเกินเวลา · วันที่เลิกช้า = มีกะเลิกเกินเวลา
+   * mid = ค่ากลางของวันที่เลิกทัน (คนแบบสบาย) · max = วันหนักสุดที่ยังเลิกทัน (คนขั้นต่ำ) · late = เฉลี่ยวันที่เลิกช้า
+   * hours = ชั่วโมงกะเฉลี่ยต่อคน · people = คนทำงานเฉลี่ยต่อวัน · shifts[].share = สัดส่วนคนของกะในเดือน
+   * วันที่เลิกทันไม่ถึง PLAN_MIN วัน → ready:false (ยังไม่พอจะบอก)
+   */
+  var PLAN_MIN = 3;
+  function donePlan(dm) {
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var days = dm.rows.filter(function (r) { return r.first && r.orders > 0 && r.manHours; });
+    var rate = function (r) { return r.orders / r.manHours; };
+    var ok = days.filter(function (r) { return r.dayDone && !r.dayLate; }), late = days.filter(function (r) { return r.dayLate; });
+    var withP = dm.rows.filter(function (r) { return r.people > 0; });
+    var pSum = withP.reduce(function (a, r) { return a + r.people; }, 0);
+    var hours = pSum ? withP.reduce(function (a, r) { return a + r.people * r.hours; }, 0) / pSum : 0;
+    var dayP = dm.rows.filter(function (r) { return r.first && r.dayPeople; });
+    var seen = days.map(function (r) { return r.orders; });
+    var p = { ready: false, min: PLAN_MIN, okDays: ok.length, lateDays: late.length, hours: r1(hours), hoursR: hours,
+      people: dayP.length ? r1(dayP.reduce(function (a, r) { return a + r.dayPeople; }, 0) / dayP.length) : null,
+      mid: null, max: null, maxDate: null, late: null, midR: 0, maxR: 0,
+      lo: seen.length ? Math.min.apply(null, seen) : null, hi: seen.length ? Math.max.apply(null, seen) : null,
+      shifts: dm.sum.shifts.map(function (x) {
+        var n = withP.filter(function (r) { return r.shift === x.id; }).reduce(function (a, r) { return a + r.people; }, 0);
+        return { id: x.id, names: x.names, share: pSum ? n / pSum : 0 };
+      }) };
+    if (late.length) p.late = r1(late.reduce(function (a, r) { return a + rate(r); }, 0) / late.length);
+    if (ok.length) {
+      var s = ok.map(rate).sort(function (a, b) { return a - b; }), h = s.length >> 1;
+      p.midR = s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+      var top = ok.reduce(function (a, r) { return rate(r) > rate(a) ? r : a; });
+      p.maxR = rate(top); p.maxDate = top.date; p.mid = r1(p.midR); p.max = r1(p.maxR);
+    }
+    p.ready = ok.length >= PLAN_MIN && hours > 0 && p.midR > 0;
+    return p;
+  }
+  /** แบ่ง total คนตามสัดส่วนกะ ให้รวมกันได้ total พอดี (ปัดเศษที่เหลือให้กะที่เศษมากสุด) */
+  function splitBy(total, shares) {
+    var raw = shares.map(function (s) { return total * s; }), out = raw.map(Math.floor);
+    var left = total - out.reduce(function (a, v) { return a + v; }, 0);
+    raw.map(function (v, i) { return { i: i, f: v - Math.floor(v) }; }).sort(function (a, b) { return b.f - a.f || a.i - b.i; })
+      .slice(0, left).forEach(function (x) { out[x.i]++; });
+    return out;
+  }
+  /** ออเดอร์ n ต้องใช้คนกี่คน — {min (เท่าวันหนักสุดที่ยังเลิกทัน), ok (เท่าวันปกติที่เลิกทัน), shifts:[{id, names, min, ok}]} */
+  function planNeed(p, n) {
+    if (!p || !p.ready || !(n > 0)) return null;
+    var up = function (v) { return Math.max(1, Math.ceil(v - 1e-9)); };
+    var ok = up(n / (p.midR * p.hoursR)), min = Math.min(ok, up(n / (p.maxR * p.hoursR)));
+    var sh = p.shifts.map(function (x) { return x.share; }), a = splitBy(min, sh), b = splitBy(ok, sh);
+    return { min: min, ok: ok, shifts: p.shifts.map(function (x, i) { return { id: x.id, names: x.names, min: a[i], ok: b[i] }; }) };
+  }
+  /** ยอดออเดอร์ที่ใส่ในตารางวางแผน — ครอบยอดต่ำสุดถึงสูงกว่ายอดสูงสุดของเดือนหนึ่งขั้น ไม่เกิน 8 แถว */
+  function planLevels(p) {
+    if (!p || !p.ready || p.hi === null) return [];
+    var step = p.hi > 1500 ? 200 : p.hi > 600 ? 100 : 50, a, b;
+    for (;;) {
+      a = Math.max(step, Math.floor(p.lo / step) * step); b = (Math.floor(p.hi / step) + 1) * step;
+      if ((b - a) / step + 1 <= 8) break;
+      step *= 2;
+    }
+    var out = [];
+    for (var v = a; v <= b; v += step) out.push(v);
+    return out;
   }
 
   /**
@@ -358,9 +433,11 @@
     });
     var done = rows.filter(function (r) { return r.rec; }).length;
     var ph = rows.filter(function (r) { return r.perHead !== null; }).map(function (r) { return r.perHead; });
+    var pr = rows.filter(function (r) { return r.perHour !== null; }).map(function (r) { return r.perHour; });
+    var av = function (a) { return a.length ? Math.round(a.reduce(function (s, v) { return s + v; }, 0) / a.length * 10) / 10 : null; };
     return { rows: rows, sum: {
       days: rows.length, done: done, missing: rows.length - done,
-      perHeadAvg: ph.length ? Math.round(ph.reduce(function (a, v) { return a + v; }, 0) / ph.length * 10) / 10 : null,
+      perHeadAvg: av(ph), perHourAvg: av(pr),
       otHours: Math.round(rows.reduce(function (a, r) { return a + (r.ot || 0); }, 0) * 100) / 100,
       shifts: dm.sum.shifts.filter(function (x) { return x.id === id; }),
     } };
@@ -469,6 +546,7 @@
     ackId: ackId, ackOf: ackOf, handover: handover, oxSlots: oxSlots,
     DONE_REASONS: DONE_REASONS, doneReason: doneReason, doneId: doneId, doneOf: doneOf,
     finishMin: finishMin, overMin: overMin, clock: clock, doneSlots: doneSlots, doneMonth: doneMonth, doneFilter: doneFilter,
+    PLAN_MIN: PLAN_MIN, donePlan: donePlan, planNeed: planNeed, planLevels: planLevels,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
   };
 })();

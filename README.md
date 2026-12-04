@@ -327,6 +327,20 @@ a leader who finished earlier but forgot to press.
   a shift. The table, the summary, the Excel file and the LINE picture then show only that shift, one
   row per day, and the title and file names carry the shift's name (`เวลาเลิกงาน-2026-12-กะบ่าย.png`).
   Orders per person stays the day's orders over the people of every shift.
+- **ออเดอร์ / คน / ชม.** (orders per person-hour): the day's orders ÷ person-hours, where person-hours
+  = people × shift hours for every shift + the day's OT hours. Orders per person alone looks too good
+  on OT days, because people worked longer; this column puts days on the same footing. It is in the
+  table, the summary (month average), the Excel file and the LINE picture.
+- **👥 ออเดอร์เท่านี้ ใช้คนเท่าไร** under the table, for the whole day, all shifts together. It uses
+  the month's days with orders and people. A day **finished on time** when every shift pressed 🏁 and
+  none finished past its end. From those days it takes the usual rate (the median) and the busiest
+  rate that still finished on time (the day is named, so a typo is easy to spot), plus the average of
+  late days for comparison. Then: people needed = orders ÷ (rate × shift hours per person), as a range
+  **ขั้นต่ำ–สบาย** (busiest rate – usual rate), split per shift by the month's share of people. A
+  table covers the month's order range in steps (at most 8 rows), and a **ถ้าออเดอร์** box answers any
+  number as you type. With fewer than 3 on-time days it says it can't tell yet. The shift chips only
+  hide the other shifts' columns; the numbers always come from the whole month. ⓘ explains the method.
+  The Excel file gets a second sheet **วางแผนคน**, and the LINE picture gets the table under the main one.
 
 **⏱ OT (who worked overtime, how many hours):** a bar in ต่องาน with one button per shift that has
 started today, showing the shift's total hours. Pressing one opens it:
