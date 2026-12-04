@@ -99,9 +99,60 @@
     var u = up(g);
     if (u === OTHER || SPECIAL.indexOf(u) !== -1) return u;
     var m = /^R(\d+)$/.exec(u);
-    if (m) return 'R';
+    if (m || isHiGroup(u)) return 'R';
     m = /^([A-Z]+\d*)-\d+$/.exec(u);
     return m ? m[1] : OTHER;
+  }
+
+  /* ── แร็คแยกชั้นบน ───────────────────────────────────────────────────
+   * ทีมที่ไม่มีรถยกขึ้นชั้นสูงไม่ได้ หัวหน้าเลือกแยกชั้นบนของทุกแร็คเป็นอีกแถว ให้ทีมรถยกนับ
+   * แถวชั้นบนชื่อ "R1 บน" ชั้นล่างยังเป็น "R1" ทีมยังได้งานเป็นแถวแบบเดิม (ให้ทีมเดียวทั้งสองแถวก็ได้)
+   * ชื่อแถวของแต่ละโลบันทึกในแท็บ Location ของรอบ หน้ากรอกกับสคริปต์ใช้ตามนั้น ไม่ต้องรู้ว่าตัดที่ชั้นไหน
+   * ทีมรถยก = ทีม Inventory รอบ 1 ที่ได้แถวชั้นบน (ไม่เก็บแยก) รอบ 2/3 ส่งโลชั้นบนให้ทีมพวกนี้เท่านั้น */
+  var HI_TAG = ' บน';
+  var HI_DEF = 3;            // ค่าเริ่มต้น: ชั้น 3 ขึ้นไปเป็นชั้นบน (แร็ค 4 ชั้น ทีมเดินนับชั้น 1–2)
+  var HI_RE = /^R\d+ บน$/;
+
+  function isHiGroup(g) { return HI_RE.test(up(g)); }
+
+  /** แถวชั้นบน → แถวเดิมของแร็ค (R1 บน → R1) แถวอื่นคืนตามเดิม */
+  function baseGroup(g) { var u = up(g); return HI_RE.test(u) ? u.slice(0, -HI_TAG.length) : u; }
+
+  /** แถวของโล เมื่อแยกชั้นบนตั้งแต่ชั้น hi (0 = ไม่แยก ได้แถวตาม parseLoc) */
+  function groupOf(loc, hi) {
+    var p = parseLoc(loc);
+    return hi > 1 && p.zone === 'R' && p.level >= hi ? p.group + HI_TAG : p.group;
+  }
+
+  /* โลในรายการ: {loc, group} · [loc, group] (หน้ากรอก) · [loc, zone, group, ที่มา] (แท็บ Location) */
+  function locItem(l) { return Array.isArray(l) ? { loc: l[0], group: l.length >= 4 ? l[2] : l[1] } : (l || {}); }
+
+  /** ชั้นแรกของชั้นบนที่รายการโลใช้อยู่ (ชั้นต่ำสุดของโลที่อยู่แถวชั้นบน) 0 = ไม่ได้แยก · locList = [{loc, group}] หรือ [[loc, group]] */
+  function hiOf(locList) {
+    var hi = 0;
+    (locList || []).forEach(function (x) {
+      var l = locItem(x);
+      if (!isHiGroup(l.group)) return;
+      var lv = parseLoc(l.loc).level;
+      if (lv > 1 && (!hi || lv < hi)) hi = lv;
+    });
+    return hi;
+  }
+
+  /** หาแถวของโล: แถวที่บันทึกไว้ในรายการโลก่อน โลนอกรายการคิดจากชื่อ แยกชั้นบนแบบเดียวกับรายการ */
+  function grouper(locList) {
+    var map = {}, list = (locList || []).map(locItem), hi = hiOf(list);
+    list.forEach(function (l) { var u = up(l.loc); if (u && l.group) map[u] = up(l.group); });
+    return function (loc) { var u = up(loc); return map[u] || groupOf(u, hi); };
+  }
+
+  /** ทีมรถยก {รหัสทีม: 1} = ทีม Inventory รอบ 1 ที่ได้แถวชั้นบน · ไม่ได้แยกชั้นบน = {} (ทุกทีมนับได้ทุกชั้น) */
+  function liftTeams(teams) {
+    var out = {};
+    teamsOf(teams, 1).forEach(function (t) {
+      if (t.kind !== 'Audit' && (t.zones || []).some(isHiGroup)) out[t.id] = 1;
+    });
+    return out;
   }
 
   /* ── ยอดตั้งต้นจากสมุด ───────────────────────────────────────────────── */
@@ -350,16 +401,17 @@
    *   - โลที่เคยใช้ในสมุดแต่ตอนนี้ว่าง ถ้าชื่อเป็นที่เก็บจริง (ไปดูว่าว่างจริงไหม)
    *   - โลที่หัวหน้าวางเพิ่มเอง (extra) เช่น ช่องแร็คที่ไม่เคยลงสมุดเลย
    * ชื่อแปลกที่ว่างอยู่ (พิมพ์ผิดในสมุด) ไม่เอา ไม่งั้นคนนับต้องเดินหาโลที่ไม่มีจริง
+   * opts.hi = แยกแร็คชั้นบนตั้งแต่ชั้นนี้ (groupOf) ไม่ใส่ = ไม่แยก
    * @returns {Array<{loc, zone, group, piles, src}>} เรียงตามทางเดิน
    */
-  function locations(base, extra) {
-    var seen = {}, out = [];
+  function locations(base, extra, opts) {
+    var seen = {}, out = [], hi = (opts && +opts.hi) || 0;
     function add(loc, piles, src) {
       var u = up(loc);
       if (!u || seen[u]) return;
       seen[u] = 1;
       var p = parseLoc(u);
-      out.push({ loc: u, zone: p.zone, group: p.group, piles: piles, src: src });
+      out.push({ loc: u, zone: p.zone, group: groupOf(u, hi), piles: piles, src: src });
     }
     ((base && base.locs) || []).forEach(function (l) {
       if (l.piles > 0) add(l.loc, l.piles, 'สมุด');
@@ -567,9 +619,10 @@
   function teamLocs(team, locList) {
     var zones = {};
     ((team && team.zones) || []).forEach(function (z) { zones[up(z)] = 1; });
+    /* เรียงทีละแถว แล้วตามทางเดิน: ทีมที่ได้ทั้ง R1 กับ R1 บน เดินนับชั้นล่างจบก่อน แล้วค่อยขึ้นรถยกนับชั้นบน */
     return (locList || []).map(function (l) { return Array.isArray(l) ? { loc: l[0], group: l[1] } : l; })
       .filter(function (l) { return zones[up(l.group)] || zones[up(l.loc)]; })
-      .sort(function (a, b) { return locCmp(a.loc, b.loc); });
+      .sort(function (a, b) { return (a.group && b.group ? groupCmp(a.group, b.group) : 0) || locCmp(a.loc, b.loc); });
   }
 
   /**
@@ -1570,17 +1623,19 @@
     });
 
     var listed = {}, universe = {}, meta = {};
+    /* แถวของโลตามรายการโลของรอบ (แร็คแยกชั้นบน = R1 บน) ทีมได้งานเป็นแถวพวกนี้ */
+    var gOf = grouper(o.locs);
     /* แถวที่ตั้งไม่นับ: ไม่เอามาวิเคราะห์ แต่เก็บยอดสมุดไว้ ยอดสุดท้ายยกยอดนี้ไปสมุดใหม่ (ไม่งั้นของทั้งแถวหายจากสมุดใหม่) */
     function skipped(loc) {
       var u = up(loc);
-      return !!u && !only && !!skip[up(parseLoc(u).group)];
+      return !!u && !only && !!skip[gOf(u)];
     }
     function touch(loc) {
       var u = up(loc);
       if (!u) return null;
-      var p = parseLoc(u);
-      if (skip[up(p.group)] || (only && !only[u]) || later(u)) return null;
-      if (!universe[u]) { universe[u] = 1; meta[u] = p; }
+      var p = parseLoc(u), g = gOf(u);
+      if (skip[g] || (only && !only[u]) || later(u)) return null;
+      if (!universe[u]) { universe[u] = 1; meta[u] = { zone: p.zone, group: g, level: p.level }; }
       return u;
     }
     (o.locs || []).forEach(function (l) { var u = touch(l.loc); if (u) listed[u] = 1; });
@@ -1748,8 +1803,9 @@
     });
 
     /* 3. วางผิดโล: แถวเดียวกันก่อน แล้วโซนเดียวกัน แล้วที่ไหนก็ได้ LOT/PO ตรงกันมาก่อน */
-    [function (s, x) { return x.row === s.row && x.lot === s.lot && x.pk === s.pk; },
-      function (s, x) { return x.row === s.row; },
+    /* แถวเดียวกัน = แร็คเดียวกัน (R1 กับ R1 บน ติดกัน ของตกชั้นก็นับเป็นแถวเดียวกัน) */
+    [function (s, x) { return baseGroup(x.row) === baseGroup(s.row) && x.lot === s.lot && x.pk === s.pk; },
+      function (s, x) { return baseGroup(x.row) === baseGroup(s.row); },
       function (s, x) { return x.zone === s.zone && x.lot === s.lot && x.pk === s.pk; },
       function (s, x) { return x.zone === s.zone; },
       function (s, x) { return x.lot === s.lot && x.pk === s.pk; },
@@ -1852,7 +1908,7 @@
       Object.keys(skipBook[u]).forEach(function (id) {
         var b = skipBook[u][id], nfo = infoOf(b.k, b.sku, b.long);
         if (!b.qty) return;
-        skipLines.push({ id: u + '|' + id, loc: u, zone: p.zone, row: p.group, level: p.level, k: b.k, sku: nfo.sku, long: nfo.long, name: nfo.name || b.name || '', lot: b.lot, po: b.po, book: b.qty, old: b.old ? u + '|' + b.old : '', note: b.split || '' });
+        skipLines.push({ id: u + '|' + id, loc: u, zone: p.zone, row: gOf(u), level: p.level, k: b.k, sku: nfo.sku, long: nfo.long, name: nfo.name || b.name || '', lot: b.lot, po: b.po, book: b.qty, old: b.old ? u + '|' + b.old : '', note: b.split || '' });
       });
     });
 
@@ -2003,6 +2059,7 @@
     var inv = teamsOf(o.teams, 1).filter(function (t) { return t.kind !== 'Audit'; });
     var owner = {}, invById = {};
     inv.forEach(function (t) { invById[t.id] = t; (t.zones || []).forEach(function (z) { owner[up(z)] = t.id; }); });
+    var gOf = grouper(o.locs), lift = liftTeams(o.teams), canDo = liftCheck(lift);
 
     /* ทีมกับคนที่นับแต่ละโลในรอบ 1 */
     var r1 = {};
@@ -2017,7 +2074,7 @@
       var u = up(loc);
       if (!meta[u]) {
         var p = parseLoc(u);
-        meta[u] = { loc: u, row: p.group, zone: p.zone, by: {}, tags: [] };
+        meta[u] = { loc: u, row: gOf(u), zone: p.zone, by: {}, tags: [] };
         order.push(u);
       }
       return meta[u];
@@ -2054,7 +2111,7 @@
       hot.push({ row: row, checked: s.checked, bad: s.bad, pct: pct, on: on });
       if (!on) return;
       (o.locs || []).forEach(function (l) {
-        if (up(l.group || parseLoc(l.loc).group) === up(row)) add(l.loc, R2_ROW, 'บัญชีไม่ตรง ' + s.bad + '/' + s.checked + ' โล');
+        if (up(l.group || gOf(l.loc)) === up(row)) add(l.loc, R2_ROW, 'บัญชีไม่ตรง ' + s.bad + '/' + s.checked + ' โล');
       });
     });
     hot.sort(function (a, b) { return b.pct - a.pct || b.bad - a.bad || groupCmp(a.row, b.row); });
@@ -2064,12 +2121,15 @@
     }
     opt.add.forEach(function (l) { add(l, R2_ADD, ''); });
 
-    /* แบ่งทีม ทีละแถวตามทางเดิน */
+    /* แบ่งทีม ทีละแถวตามทางเดิน · แถวชั้นบนให้เฉพาะทีมรถยก */
     var load = {};
     inv.forEach(function (t) { load[t.id] = 0; });
-    function lightest(not) {
+    function lightest(not, hiRow) {
       var best = null;
-      inv.forEach(function (t) { if (t.id !== not && (!best || load[t.id] < load[best.id])) best = t; });
+      inv.forEach(function (t) {
+        if (t.id === not || !canDo(t.id, hiRow)) return;
+        if (!best || load[t.id] < load[best.id]) best = t;
+      });
       return best;
     }
     order.sort(locCmp);
@@ -2087,15 +2147,15 @@
       byRow[m.row].push(m);
     });
     rows.forEach(function (row) {
-      var list = byRow[row];
+      var list = byRow[row], hiRow = isHiGroup(row);
       var cnt = {}, top = '', topN = 0;
       list.forEach(function (m) {
         cnt[m.r1team] = (cnt[m.r1team] || 0) + 1;
         if (cnt[m.r1team] > topN) { top = m.r1team; topN = cnt[m.r1team]; }
       });
-      var pick = lightest(top) || lightest('');
+      var pick = lightest(top, hiRow) || lightest('', hiRow);
       list.forEach(function (m) {
-        var t = pick && pick.id !== m.r1team ? pick : (lightest(m.r1team) || pick);
+        var t = pick && pick.id !== m.r1team ? pick : (lightest(m.r1team, hiRow) || pick);
         m.auto = t ? t.id : '';
         m.team = opt.set[m.loc] && invById[opt.set[m.loc]] ? opt.set[m.loc] : m.auto;
         if (m.team) load[m.team]++;
@@ -2105,12 +2165,14 @@
     var warn = [];
     if (!inv.length) warn.push('ยังไม่มีทีม Inventory ของรอบ 1');
     else if (inv.length === 1) warn.push('มีทีม Inventory ทีมเดียว ใช้ทีมเดิมนับซ้ำ แต่คนที่นับโลนั้นในรอบ 1 นับซ้ำไม่ได้');
+    liftWarn(warn, order.map(function (u) { return meta[u]; }), lift, invById, 'ในรอบ 1');
     var locs = order.map(function (u) {
       var m = meta[u];
       var t = invById[m.team];
       if (!m.drop && t && t.members && t.members.length && t.members.every(function (w) { return m.forbid.indexOf(w) !== -1; })) {
         warn.push(u + ': ทุกคนใน ' + (t.name || t.id) + ' นับโลนี้ในรอบ 1 แล้ว เลือกทีมอื่น');
       }
+      if (!m.drop && t && !canDo(t.id, isHiGroup(m.row))) warn.push(u + ': อยู่ชั้นบน แต่ ' + (t.name || t.id) + ' ไม่ใช่ทีมรถยก');
       return {
         loc: u, row: m.row, zone: m.zone, why: whyText(m), tags: m.tags.slice(), r1team: m.r1team, forbid: m.forbid,
         team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
@@ -2127,6 +2189,20 @@
       l.tags.forEach(function (g) { counts.tags[g] = (counts.tags[g] || 0) + 1; });
     });
     return { opts: opt, locs: locs, teams: teams, hot: hot, warn: warn, counts: counts };
+  }
+
+  /** ทีมนี้นับแถวนี้ได้ไหม: แถวชั้นบนต้องเป็นทีมรถยก · ไม่ได้แยกชั้นบน (ไม่มีทีมรถยก) = ทุกทีมนับได้ */
+  function liftCheck(lift) {
+    var any = Object.keys(lift || {}).length > 0;
+    return function (id, hiRow) { return !hiRow || !any || !!lift[id]; };
+  }
+
+  /** เตือนตอนโลชั้นบนต้องนับซ้ำ แต่มีทีมรถยกทีมเดียว (ใช้ทีมเดิม คนเดิมห้ามนับ) */
+  function liftWarn(warn, metas, lift, byId, when) {
+    var ids = Object.keys(lift || {});
+    if (ids.length !== 1 || !metas.some(function (m) { return !m.drop && isHiGroup(m.row); })) return;
+    var t = byId[ids[0]] || {};
+    warn.push('ชั้นบนมีทีมรถยกทีมเดียว (' + (t.name || ids[0]) + ') ใช้ทีมเดิมนับซ้ำ แต่คนที่นับโลนั้น' + when + ' นับซ้ำไม่ได้');
   }
 
   /* วางผิดโลที่มีโลคู่ด้วยรวมเป็นข้อความเดียว: "วางผิดโล 5 คู่ A-01-01" */
@@ -2222,7 +2298,7 @@
   /**
    * แผนนับรอบ 3 จากผลรอบ 1 กับรอบ 2
    * res1 = analyze รอบ 1 · res2 = analyze รอบ 2 (only = โลในแผนรอบ 2)
-   * in = { teams (ทุกรอบ), plan2 = แผนรอบ 2 ที่บันทึกแล้ว, scope = โลของวันนี้ (ไม่ใส่ = ทุกโล), opts }
+   * in = { teams (ทุกรอบ), plan2 = แผนรอบ 2 ที่บันทึกแล้ว, scope = โลของวันนี้ (ไม่ใส่ = ทุกโล), opts, locs = รายการโล [{loc, group}] (หาแถวของโลที่หัวหน้าเพิ่ม) }
    * เลือกโล: โลในแผนรอบ 2 ที่รอบ 1 กับรอบ 2 ได้ไม่เท่ากันอย่างน้อยหนึ่งกอง · โลในแผนรอบ 2 ที่ยังไม่ได้นับ · หัวหน้าเพิ่ม
    * ห้ามนับ: ทุกคนที่นับโลนั้นในรอบ 1 หรือรอบ 2
    * ทีม: ทีละแถวตามทางเดิน ให้ทีม Inventory ที่ไม่ใช่ทีมรอบ 1 และรอบ 2 ของโลนั้น งานน้อยสุด (ทีมไม่พอ = ใช้ทีมเดิม แต่คนเดิมห้ามนับ)
@@ -2239,6 +2315,7 @@
     var inv = teamsOf(o.teams, 1).filter(function (t) { return t.kind !== 'Audit'; });
     var invById = {};
     inv.forEach(function (t) { invById[t.id] = t; });
+    var gOf = grouper(o.locs), lift = liftTeams(o.teams), canDo = liftCheck(lift);
 
     var p2 = {};
     (o.plan2 || []).forEach(function (p) { var it = planItem(p); if (it.loc) p2[it.loc] = it; });
@@ -2270,7 +2347,7 @@
       var it = p2[u] || {};
       if (!meta[u]) {
         var pl = parseLoc(u);
-        meta[u] = { loc: u, row: it.row || pl.group, zone: pl.zone, tags: [], why: [] };
+        meta[u] = { loc: u, row: it.row || gOf(u), zone: pl.zone, tags: [], why: [] };
         order.push(u);
       }
       var m = meta[u];
@@ -2292,9 +2369,12 @@
 
     var load = {};
     inv.forEach(function (t) { load[t.id] = 0; });
-    function lightest(not) {
+    function lightest(not, hiRow) {
       var best = null;
-      inv.forEach(function (t) { if (not.indexOf(t.id) === -1 && (!best || load[t.id] < load[best.id])) best = t; });
+      inv.forEach(function (t) {
+        if (not.indexOf(t.id) !== -1 || !canDo(t.id, hiRow)) return;
+        if (!best || load[t.id] < load[best.id]) best = t;
+      });
       return best;
     }
     order.sort(locCmp);
@@ -2316,12 +2396,12 @@
       byRow[m.row].push(m);
     });
     rows.forEach(function (row) {
-      var used = [];
+      var used = [], hiRow = isHiGroup(row);
       byRow[row].forEach(function (m) { [m.r1team, m.r2team].forEach(function (t) { if (t && used.indexOf(t) === -1) used.push(t); }); });
-      var pick = lightest(used);
+      var pick = lightest(used, hiRow);
       byRow[row].forEach(function (m) {
         var t = pick && pick.id !== m.r1team && pick.id !== m.r2team ? pick
-          : lightest([m.r1team, m.r2team]) || lightest([m.r2team]) || lightest([]);
+          : lightest([m.r1team, m.r2team], hiRow) || lightest([m.r2team], hiRow) || lightest([], hiRow);
         m.auto = t ? t.id : '';
         m.team = opt.set[m.loc] && invById[opt.set[m.loc]] ? opt.set[m.loc] : m.auto;
         if (m.team) load[m.team]++;
@@ -2331,12 +2411,14 @@
     var warn = [];
     if (!inv.length) warn.push('ยังไม่มีทีม Inventory ของรอบ 1');
     else if (inv.length < 3) warn.push('มีทีม Inventory ' + inv.length + ' ทีม บางโลใช้ทีมที่เคยนับ แต่คนที่นับโลนั้นในรอบ 1 หรือ 2 นับไม่ได้');
+    liftWarn(warn, order.map(function (u) { return meta[u]; }), lift, invById, 'ในรอบ 1 หรือ 2');
     var locs = order.map(function (u) {
       var m = meta[u];
       var t = invById[m.team];
       if (!m.drop && t && t.members && t.members.length && t.members.every(function (w) { return m.forbid.indexOf(w) !== -1; })) {
         warn.push(u + ': ทุกคนใน ' + (t.name || t.id) + ' เคยนับโลนี้แล้ว เลือกทีมอื่น');
       }
+      if (!m.drop && t && !canDo(t.id, isHiGroup(m.row))) warn.push(u + ': อยู่ชั้นบน แต่ ' + (t.name || t.id) + ' ไม่ใช่ทีมรถยก');
       return {
         loc: u, row: m.row, zone: m.zone, why: m.why.join(' · '), tags: m.tags.slice(), r1team: m.r1team, r2team: m.r2team, forbid: m.forbid,
         team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
@@ -3315,6 +3397,7 @@
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
     up: up, norm: norm, poKey: poKey, poBase: poBase, poMerge: poMerge, poFind: poFind,
     parseLoc: parseLoc, isRealLoc: isRealLoc, natCmp: natCmp, locCmp: locCmp, groupCmp: groupCmp, zoneOfGroup: zoneOfGroup,
+    HI_TAG: HI_TAG, HI_DEF: HI_DEF, isHiGroup: isHiGroup, baseGroup: baseGroup, groupOf: groupOf, hiOf: hiOf, grouper: grouper, liftTeams: liftTeams,
     baseline: baseline, ledgerCheck: ledgerCheck, LEDGER: LEDGER, deviceWatch: deviceWatch, locations: locations, parseLocList: parseLocList, groups: groups, autoSplit: autoSplit,
     fromRow: fromRow, effective: effective, atLoc: atLoc, history: history, historyText: historyText, historySheet: historySheet, thaiTime: thaiTime, uid: uid, deviceId: deviceId,
     batch: batch, ack: ack, merge: merge,

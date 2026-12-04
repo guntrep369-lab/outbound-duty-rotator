@@ -3124,3 +3124,169 @@ describe('รอบ 3 — สายไฟหน้าหัวหน้าแล
     expect(CNT).toMatch(/const pass = curPass\(\) \|\| 1;/);
   });
 });
+
+describe('แร็คแยกชั้นบน — ทีมรถยกนับชั้น 3 ขึ้นไป', () => {
+  const HI_PILES = [
+    ['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 0],
+    ['R1-01-03', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 6, 0],
+    ['R1-01-04', 'BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', '9', '9900000002', 4, 0],
+    ['A-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 3, 0],
+  ];
+  const BASE = { locs: [{ loc: 'R1-01-01', piles: 1 }, { loc: 'R1-01-02', piles: 0 }, { loc: 'R1-01-03', piles: 1 }, { loc: 'R1-01-04', piles: 1 }, { loc: 'A-01-01', piles: 1 }, { loc: 'R2-01-03', piles: 0 }] };
+  const SKUS = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ']];
+  /* ทีม 1 เดินนับ R1 ชั้นล่าง · ทีม 2 พื้น A · ทีม 3 กับทีม 4 มีรถยก ได้ชั้นบน */
+  const TH = [
+    { pass: 1, id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย'], zones: ['R1'] },
+    { pass: 1, id: 'INV2', kind: 'Inventory', name: 'ทีม 2', members: ['มานะ'], zones: ['A-01'] },
+    { pass: 1, id: 'INV3', kind: 'Inventory', name: 'ทีม 3', members: ['ดวงใจ'], zones: ['R1 บน'] },
+    { pass: 1, id: 'INV4', kind: 'Inventory', name: 'ทีม 4', members: ['ปิติ'], zones: ['R2 บน'] },
+  ];
+  const e = (o) => ({ uid: o.uid, kind: 'Inventory', type: 'นับ', at: 1000, pass: 1, sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', ...o });
+  const locsHi = () => S.locations(BASE, [], { hi: 3 });
+
+  it('groupOf / locations: ชั้น 3 ขึ้นไปของแร็คเป็นแถว "R1 บน" · พื้นกับไม่แยกไม่เปลี่ยน', () => {
+    expect(S.groupOf('R1-01-03', 3)).toBe('R1 บน');
+    expect(S.groupOf('R12-05-04', 3)).toBe('R12 บน');
+    expect(S.groupOf('R1-01-02', 3)).toBe('R1');
+    expect(S.groupOf('A-01-03', 3), 'พื้นไม่แยก').toBe('A-01');
+    expect(S.groupOf('R1-01-04', 0), 'ไม่แยก').toBe('R1');
+    expect(S.locations(BASE).map((l) => l.group), 'ไม่ใส่ hi = แบบเดิม').toEqual(['R1', 'R1', 'R1', 'R1', 'R2', 'A-01']);
+    const g = S.groups(locsHi());
+    expect(g.map((x) => x.group), 'ชั้นบนต่อท้ายแร็คของตัวเอง').toEqual(['R1', 'R1 บน', 'R2 บน', 'A-01']);
+    expect(g.find((x) => x.group === 'R1 บน')).toMatchObject({ zone: 'R', locs: ['R1-01-03', 'R1-01-04'], n: 2 });
+    expect(S.zoneOfGroup('R1 บน')).toBe('R');
+    expect(S.isHiGroup('R1 บน') && !S.isHiGroup('R1') && !S.isHiGroup('A-01')).toBe(true);
+    expect(S.baseGroup('R1 บน')).toBe('R1');
+    expect(S.baseGroup('A-01')).toBe('A-01');
+  });
+
+  it('hiOf / grouper: รู้ชั้นที่แยกจากรายการโลที่บันทึก · โลนอกรายการได้แถวแบบเดียวกัน', () => {
+    const L = locsHi();
+    expect(S.hiOf(L)).toBe(3);
+    expect(S.hiOf(L.map((l) => [l.loc, l.group])), 'แบบหน้ากรอก [loc, group]').toBe(3);
+    expect(S.hiOf(L.map((l) => [l.loc, l.zone, l.group, l.src])), 'แบบแท็บ Location').toBe(3);
+    expect(S.hiOf(S.locations(BASE))).toBe(0);
+    const G = S.grouper(L);
+    expect(G('r1-01-04')).toBe('R1 บน');
+    expect(G('R5-02-03'), 'โลที่ไม่อยู่ในรายการ').toBe('R5 บน');
+    expect(G('R5-02-02')).toBe('R5');
+    expect(S.grouper(S.locations(BASE))('R5-02-03'), 'ไม่ได้แยก').toBe('R5');
+  });
+
+  it('teamLocs / locCheck / liftTeams: ทีมรถยกได้แต่ชั้นบน · ทีมเดียวได้ทั้งสองแถว = เดินชั้นล่างจบก่อนขึ้นชั้นบน', () => {
+    const L = locsHi().map((l) => [l.loc, l.group]);
+    expect(S.teamLocs(TH[2], L).map((l) => l.loc)).toEqual(['R1-01-03', 'R1-01-04']);
+    expect(S.teamLocs(TH[0], L).map((l) => l.loc)).toEqual(['R1-01-01', 'R1-01-02']);
+    const L2 = L.concat([['R1-02-01', 'R1'], ['R1-02-03', 'R1 บน']]);
+    expect(S.teamLocs({ zones: ['R1', 'R1 บน'] }, L2).map((l) => l.loc)).toEqual(['R1-01-01', 'R1-01-02', 'R1-02-01', 'R1-01-03', 'R1-01-04', 'R1-02-03']);
+    expect(S.locCheck('R1-01-04', L, TH, 'INV1', 1)).toMatchObject({ kind: 'other', team: 'ทีม 3' });
+    expect(S.locCheck('R1-01-04', L, TH, 'INV3', 1).kind).toBe('mine');
+    expect(S.liftTeams(TH)).toEqual({ INV3: 1, INV4: 1 });
+    expect(S.liftTeams(TEAMS), 'ไม่ได้แยก = ไม่มีทีมรถยก').toEqual({});
+  });
+
+  it('progress / analyze: ชั้นบนเป็นงานของทีมรถยก ยอดของโลมาจากทีมที่ได้แถวนั้น', () => {
+    const L = locsHi();
+    const E = [
+      e({ uid: 'a', team: 'INV1', who: 'สมชาย', loc: 'R1-01-01', qty: 10 }),
+      e({ uid: 'b', team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-03', qty: 5 }),
+      e({ uid: 'c', team: 'INV1', who: 'สมชาย', loc: 'R1-01-03', qty: 99 }),
+    ];
+    const p = S.progress(L, TH, E, { pass: 1 });
+    expect(p.groups.find((g) => g.group === 'R1 บน')).toMatchObject({ team: 'INV3', n: 2, done: 1 });
+    expect(p.groups.find((g) => g.group === 'R1')).toMatchObject({ team: 'INV1', n: 2, done: 1 });
+    expect(p.teams.find((t) => t.id === 'INV3')).toMatchObject({ n: 2, done: 1 });
+    const res = S.analyze({ piles: HI_PILES, entries: E, teams: TH, locs: L, skus: SKUS, pass: 1 });
+    const l3 = res.lines.find((x) => x.loc === 'R1-01-03');
+    expect(l3).toMatchObject({ row: 'R1 บน', team: 'INV3', inv: 5, book: 6 });
+    expect(res.multi.find((m) => m.loc === 'R1-01-03'), 'ทีมเจ้าของแถวนับแล้ว ใช้ยอดทีมนั้น ไม่รวมคนนอกแถว').toBeUndefined();
+    const skip = S.analyze({ piles: HI_PILES, entries: E, teams: TH, locs: L, skus: SKUS, pass: 1, skip: ['R1 บน'] });
+    expect(skip.lines.some((x) => x.loc === 'R1-01-03')).toBe(false);
+    expect(skip.lines.some((x) => x.loc === 'R1-01-01')).toBe(true);
+  });
+
+  it('plan2: โลชั้นบนนับซ้ำได้แต่ทีมรถยก แม้ทีมอื่นงานน้อยกว่า · ชั้นล่างไปทีมไหนก็ได้', () => {
+    const L = locsHi();
+    const E = [
+      e({ uid: 'a', team: 'INV1', who: 'สมชาย', loc: 'R1-01-01', qty: 7 }),
+      e({ uid: 'b', team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-03', qty: 2 }),
+      e({ uid: 'c', team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-04', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 1 }),
+      e({ uid: 'd', team: 'INV2', who: 'มานะ', loc: 'A-01-01', qty: 3 }),
+    ];
+    const res = S.analyze({ piles: HI_PILES, entries: E, teams: TH, locs: L, skus: SKUS, pass: 1 });
+    const p = S.plan2(res, { teams: TH, locs: L });
+    const at = (loc) => p.locs.find((l) => l.loc === loc);
+    expect(at('R1-01-03')).toMatchObject({ row: 'R1 บน', r1team: 'INV3', team: 'INV4', forbid: ['ดวงใจ'] });
+    expect(at('R1-01-04').team).toBe('INV4');
+    expect(['INV2', 'INV3', 'INV4']).toContain(at('R1-01-01').team);
+    expect(at('R1-01-01').row).toBe('R1');
+    expect(p.warn).toEqual([]);
+    /* เลือกเองให้ทีมเดินนับ = เตือน */
+    const hand = S.plan2(res, { teams: TH, locs: L, opts: { set: { 'R1-01-03': 'INV2' } } });
+    expect(hand.warn.join(' ')).toMatch(/R1-01-03: อยู่ชั้นบน แต่ ทีม 2 ไม่ใช่ทีมรถยก/);
+    /* ทีมรถยกทีมเดียว: ใช้ทีมเดิม คนเดิมห้ามนับ */
+    const one = TH.slice(0, 3);
+    const p1 = S.plan2(S.analyze({ piles: HI_PILES, entries: E, teams: one, locs: L, skus: SKUS, pass: 1 }), { teams: one, locs: L });
+    expect(p1.locs.find((l) => l.loc === 'R1-01-03')).toMatchObject({ team: 'INV3', forbid: ['ดวงใจ'] });
+    expect(p1.warn.join(' ')).toMatch(/ชั้นบนมีทีมรถยกทีมเดียว \(ทีม 3\)/);
+    /* ไม่ได้แยกชั้นบน: แบบเดิม ทุกทีมนับได้ */
+    const flat = S.locations(BASE);
+    const T0 = [TH[0], TH[1], { ...TH[2], zones: [] }];
+    const p0 = S.plan2(S.analyze({ piles: HI_PILES, entries: E, teams: T0, locs: flat, skus: SKUS, pass: 1 }), { teams: T0, locs: flat });
+    expect(p0.locs.find((l) => l.loc === 'R1-01-03').row).toBe('R1');
+  });
+
+  it('plan3: โลชั้นบนที่รอบ 1 ≠ รอบ 2 ให้ทีมรถยกที่ยังไม่ได้นับ ไม่มีแล้ว = ทีมรถยกเดิม คนเดิมห้ามนับ', () => {
+    const L = locsHi();
+    const T = TH.concat([{ pass: 1, id: 'INV5', kind: 'Inventory', name: 'ทีม 5', members: ['ชูใจ'], zones: ['R3 บน'] }]);
+    const E = [
+      e({ uid: 'a', team: 'INV3', who: 'ดวงใจ', loc: 'R1-01-03', qty: 2 }),
+      e({ uid: 'b', pass: 2, team: 'INV4', who: 'ปิติ', loc: 'R1-01-03', qty: 4 }),
+    ];
+    const P2 = [['R1-01-03', 'R1 บน', 'ขาด 4', 'INV4', ['ดวงใจ'], 'INV3']];
+    const res1 = S.analyze({ piles: HI_PILES, entries: E, teams: T, locs: L, skus: SKUS, pass: 1 });
+    const res2 = S.analyze({ piles: HI_PILES, entries: E, teams: T, locs: [{ loc: 'R1-01-03', group: 'R1 บน' }], skus: SKUS, pass: 2, only: ['R1-01-03'] });
+    const p = S.plan3(res1, res2, { teams: T, plan2: P2, locs: L });
+    expect(p.locs[0]).toMatchObject({ loc: 'R1-01-03', row: 'R1 บน', team: 'INV5' });
+    expect(p.locs[0].forbid.slice().sort()).toEqual(['ดวงใจ', 'ปิติ'].sort());
+    const p4 = S.plan3(res1, res2, { teams: TH, plan2: P2, locs: L });
+    expect(['INV3', 'INV4'], 'ทีมรถยกหมดแล้ว ไม่ส่งให้ทีมเดินนับ').toContain(p4.locs[0].team);
+    const added = S.plan3(res1, res2, { teams: T, plan2: P2, locs: L, opts: { add: ['R1-01-04'] } });
+    expect(added.locs.find((l) => l.loc === 'R1-01-04')).toMatchObject({ row: 'R1 บน' });
+    expect(['INV3', 'INV4', 'INV5']).toContain(added.locs.find((l) => l.loc === 'R1-01-04').team);
+  });
+
+  it('สคริปต์เก็บแถว "R1 บน" ในแท็บ Location กับทีม หน้ากรอกได้ตามนั้น', () => {
+    const api = loadStocktake();
+    const id = ready(api, { start: false });
+    const locs = locsHi().map((l) => [l.loc, l.zone, l.group, l.src]);
+    const teams = [
+      { id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย'], zones: ['R1', 'R2'] },
+      { id: 'INV3', kind: 'Inventory', name: 'ทีม 3', members: ['ดวงใจ'], zones: ['R1 บน', 'R2 บน'] },
+    ];
+    expect(api.post({ op: 'st-teams', t: HEAD, round: id, pass: 1, teams, locs }).error).toBeUndefined();
+    const h = api.get({ api: 'st-head', round: id, t: HEAD });
+    expect(h.teams.find((t) => t.id === 'INV3').zones).toEqual(['R1 บน', 'R2 บน']);
+    expect(h.locs.find((l) => l[0] === 'R1-01-04')[2]).toBe('R1 บน');
+    expect(S.hiOf(h.locs)).toBe(3);
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'นับรอบ 1' });
+    const v = api.get({ api: 'st-round', round: id });
+    expect(v.locs.find((l) => l[0] === 'R1-01-03')).toEqual(['R1-01-03', 'R1 บน']);
+    expect(S.teamLocs(v.teams.find((t) => t.id === 'INV3'), v.locs).map((l) => l.loc)).toEqual(['R1-01-03', 'R1-01-04', 'R2-01-03']);
+  });
+
+  it('หน้าหัวหน้า / หน้ากรอก: ปุ่มแยกชั้นบน ติ๊กรถยก โลใหม่เข้าแถวชั้นบน', () => {
+    const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+    const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+    expect(IDX).toMatch(/function setHi\(n\)/);
+    expect(IDX).toMatch(/dd\.locs\.forEach\(l => \{ l\.group = ST\.groupOf\(l\.loc, n\); \}\)/);
+    expect(IDX).toMatch(/inv, aud, locs, hi: ST\.hiOf\(locs\)/);
+    expect(IDX).toMatch(/lift: t\.kind !== 'Audit' && t\.zones\.some\(ST\.isHiGroup\)/);
+    expect(IDX).toMatch(/group: ST\.groupOf\(loc, d\.hi\), src: 'เพิ่มเอง'/);
+    expect(IDX).toMatch(/ST\.locations\(b, null, \{ hi: ST\.hiOf\(locList\(\)\) \}\)/);
+    expect(IDX).toMatch(/opts, locs: countLocs\(\) \}\);/);
+    expect(IDX).toMatch(/data-auto="hi"/);
+    expect(IDX).toMatch(/data-lift="\$\{i\}"/);
+    expect(CNT).toMatch(/const p = \{ group: ST\.grouper\(RD\.locs\)\(LOC\) \};/);
+  });
+});

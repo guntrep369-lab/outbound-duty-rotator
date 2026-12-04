@@ -756,7 +756,8 @@ async function pullCore(r) {
   S.busy = 'กำลังบันทึกยอดตั้งต้น…'; paintSrc();
   await post({ op: 'st-baseline', round: r.id, piles: b.piles, skus: b.skus, pos: b.pos, lastRow: b.lastRow, lastDate: b.lastDate });
   const have = new Map(S.head.locs.map(l => [ST.up(l[0]), l]));
-  ST.locations(b).forEach(l => { if (!have.has(l.loc)) have.set(l.loc, [l.loc, l.zone, l.group, l.src]); });
+  /* โลใหม่ได้แถวแบบเดียวกับรายการเดิม (แร็คแยกชั้นบนอยู่ = โลชั้นบนเข้าแถว "บน") */
+  ST.locations(b, null, { hi: ST.hiOf(locList()) }).forEach(l => { if (!have.has(l.loc)) have.set(l.loc, [l.loc, l.zone, l.group, l.src]); });
   const locs = [...have.values()].sort((a, c) => ST.locCmp(a[0], c[0]));
   const teams = ST.teamsOf(S.head.teams, 1).map(t => ({ ...t, locs: t.locs }));
   await post({ op: 'st-teams', round: r.id, pass: 1, teams, locs });
@@ -898,10 +899,11 @@ function draftFrom(h) {
   const inv = {}, aud = {};
   t1.forEach(t => t.zones.forEach(z => { if (t.kind === 'Audit') aud[z] = t.id; else inv[z] = t.id; }));
   ((h.round.settings && h.round.settings.skip) || []).forEach(z => { inv[z] = ST.SKIP; });
+  const locs = h.locs.map(l => ({ loc: l[0], zone: l[1], group: l[2], src: l[3] }));
+  /* แร็คแยกชั้นบน: ดูจากรายการโลที่บันทึกไว้ · ทีมรถยก = ทีมที่ได้แถวชั้นบน (ไม่ได้เก็บแยก) */
   return {
-    teams: t1.map(t => ({ id: t.id, kind: t.kind, name: t.name, members: t.members.join(', ') })),
-    inv, aud,
-    locs: h.locs.map(l => ({ loc: l[0], zone: l[1], group: l[2], src: l[3] })),
+    teams: t1.map(t => ({ id: t.id, kind: t.kind, name: t.name, members: t.members.join(', '), lift: t.kind !== 'Audit' && t.zones.some(ST.isHiGroup) })),
+    inv, aud, locs, hi: ST.hiOf(locs),
     day2: (d2 => d2 ? { zones: d2.zones.slice(), open: !!d2.openToo, on: d2.on } : null)(ST.day2Of(h.round.settings)),
     dirty: 0,
   };
@@ -930,12 +932,33 @@ function teamsView() {
   const opt = (list, v, blank) => `<option value="" ${!v ? 'selected' : ''}>${blank}</option>` +
     list.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 
+  /* แร็คแยกชั้นบน (d.hi = ชั้นแรกของชั้นบน) · แถวชั้นบนที่ให้ทีมไม่ได้ติ๊ก 🚜 ขึ้นแดง */
+  const hi = d.hi || 0;
+  const hasR = gl.some(g => g.zone === 'R');
+  const lift = new Set(invT.filter(t => t.lift).map(t => t.id));
+  const hiG = gl.filter(g => ST.isHiGroup(g.group) && d.inv[g.group] !== ST.SKIP);
+  const hiN = hiG.reduce((s, g) => s + g.n, 0);
+  const hiBad = (g) => ST.isHiGroup(g.group) && d.inv[g.group] && d.inv[g.group] !== ST.SKIP && !lift.has(d.inv[g.group]);
+  const hiBadN = gl.filter(hiBad).reduce((s, g) => s + g.n, 0);
+  const lvText = (g) => !hi || g.zone !== 'R' ? '' : ST.isHiGroup(g.group) ? `ชั้น ${hi}+` : hi === 2 ? 'ชั้น 1' : `ชั้น 1–${hi - 1}`;
+
   const teamRows = d.teams.map((t, i) => `<tr>
       <td class="k">${esc(t.id)}</td><td class="mu">${esc(ST.kindName(t.kind))}</td>
       <td><input class="st-in" data-team="${i}" data-f="name" value="${esc(t.name)}" maxlength="60"></td>
       <td><input class="st-in" data-team="${i}" data-f="members" value="${esc(t.members)}" placeholder="${t.kind === 'Audit' ? 'ชื่อคนบัญชี' : 'สมชาย, สมหญิง'}"></td>
+      ${hi ? `<td class="c">${t.kind === 'Audit' ? '' : `<input type="checkbox" data-lift="${i}" ${t.lift ? 'checked' : ''} aria-label="${esc(t.name)} มีรถยก">`}</td>` : ''}
       <td class="num">${f(t.kind === 'Audit' ? cnt(d.aud, t.id) : cnt(d.inv, t.id))}</td>
       <td><button class="st-x" data-del-team="${i}" aria-label="ลบทีม ${esc(t.name)}">×</button></td></tr>`).join('');
+  const hiBar = !hasR && !hi ? '' : `<div class="st-bar">
+      <span class="st-sub">แร็ค</span>
+      <button class="st-chip ${hi ? '' : 'on'}" data-hi="0">ทีมเดียวนับทุกชั้น</button>
+      <button class="st-chip ${hi ? 'on' : ''}" data-hi="${hi || ST.HI_DEF}">แยกชั้นบนให้ทีมรถยก</button>
+      ${hi ? `<select class="st-in" id="hiLv" style="width:auto" aria-label="ชั้นบนเริ่มที่ชั้น">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === hi ? 'selected' : ''}>ชั้น ${n} ขึ้นไป</option>`).join('')}</select>
+        <span>ชั้นบน <b>${f(hiN)}</b> โล</span>
+        <select class="st-in" data-hi-all style="width:auto" aria-label="ทีม Inventory ชั้นบนทุกแร็ค"><option value="">ชั้นบนทั้งหมดให้…</option>${invT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.lift ? ' 🚜' : ''}</option>`).join('')}</select>
+        <button class="st-btn" data-auto="hi" ${lift.size ? '' : 'disabled'}>แบ่งชั้นบนให้ทีม 🚜</button>
+        ${lift.size ? '' : '<span class="st-sub" style="color:#B91C1C">ติ๊ก 🚜 ทีมที่มีรถยกในตารางทีม</span>'}` : ''}
+    </div>`;
 
   /* นับ 2 วัน: โซนที่เลือกนับวันที่ 2 ทั้งโซน + โลที่สมุดบอกว่าเปิดขายอยู่ในโซนอื่น */
   const dz = d.day2;
@@ -960,7 +983,7 @@ function teamsView() {
   let rows = '';
   let zone = '';
   const show = (g) => !FILTER || (FILTER === 'none' ? !d.inv[g.group] : FILTER === 'skip' ? d.inv[g.group] === ST.SKIP
-    : FILTER.startsWith('a:') ? d.aud[g.group] === FILTER.slice(2) : d.inv[g.group] === FILTER);
+    : FILTER === 'hibad' ? hiBad(g) : FILTER.startsWith('a:') ? d.aud[g.group] === FILTER.slice(2) : d.inv[g.group] === FILTER);
   gl.filter(show).forEach(g => {
     if (g.zone !== zone) {
       zone = g.zone;
@@ -970,22 +993,25 @@ function teamsView() {
         <td><select class="st-in" data-zone-aud="${esc(zone)}" aria-label="บัญชีทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${audT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่มี</option></select></td></tr>`;
     }
     const iv = d.inv[g.group] || '';
-    rows += `<tr><td class="k">${esc(g.group)}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
-      <td><select class="st-in ${!iv ? 'none' : iv === ST.SKIP ? 'skip' : ''}" data-inv="${esc(g.group)}" aria-label="ทีม Inventory แถว ${esc(g.group)}">${opt(invT, iv === ST.SKIP ? '' : iv, 'ยังไม่มีทีม')}<option value="${ST.SKIP}" ${iv === ST.SKIP ? 'selected' : ''}>ไม่นับ</option></select></td>
+    const lv = lvText(g);
+    rows += `<tr><td class="k">${esc(g.group)}${lv ? ` <small class="mu">${lv}</small>` : ''}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
+      <td><select class="st-in ${!iv || hiBad(g) ? 'none' : iv === ST.SKIP ? 'skip' : ''}" data-inv="${esc(g.group)}" aria-label="ทีม Inventory แถว ${esc(g.group)}">${opt(invT, iv === ST.SKIP ? '' : iv, 'ยังไม่มีทีม')}<option value="${ST.SKIP}" ${iv === ST.SKIP ? 'selected' : ''}>ไม่นับ</option></select></td>
       <td><select class="st-in" data-aud="${esc(g.group)}" aria-label="บัญชีแถว ${esc(g.group)}">${opt(audT, d.aud[g.group] || '', '—')}</select></td></tr>`;
   });
 
   return `<div class="st-h">ทีม <span class="st-sub">Inventory นับทุกโลในแถวที่ได้ · บัญชีหนึ่งแถวต่อหนึ่งคน เลือกโลสุ่มตรวจเอง อย่างน้อย ${auditMin()}% ต่อแถว</span></div>
-    <div class="st-wrap"><table class="st-xl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>ชื่อทีม</th><th>คนนับ (คั่นด้วย ,)</th><th class="num">โล</th><th></th></tr></thead>
-      <tbody>${teamRows || '<tr><td colspan="6" class="mu">ยังไม่มีทีม — กดเพิ่มข้างล่าง</td></tr>'}</tbody></table></div>
+    <div class="st-wrap"><table class="st-xl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>ชื่อทีม</th><th>คนนับ (คั่นด้วย ,)</th>${hi ? '<th class="c" title="ทีมที่มีรถยก นับชั้นบนได้">🚜 รถยก</th>' : ''}<th class="num">โล</th><th></th></tr></thead>
+      <tbody>${teamRows || `<tr><td colspan="${hi ? 7 : 6}" class="mu">ยังไม่มีทีม — กดเพิ่มข้างล่าง</td></tr>`}</tbody></table></div>
     <div class="st-bar" style="margin-top:6px"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button><button class="st-btn" data-add-team="Audit">+ บัญชี</button></div>
 
     ${dayBar}
     <div class="st-h">แบ่งแถว <span class="st-sub">${f(d.locs.length)} โล · วางรายการ Location ด้วย Ctrl+V เพื่อเพิ่มโลที่ไม่มีในสมุด</span></div>
+    ${hiBar}
     <div class="st-bar">
       ${chip('', 'ทั้งหมด', d.locs.length)}
       ${invT.map(t => chip(t.id, t.name, cnt(d.inv, t.id))).join('')}
       ${none ? chip('none', 'ยังไม่มีทีม', none, 'red') : ''}
+      ${hiBadN ? chip('hibad', 'ชั้นบน ไม่ใช่ทีม 🚜', hiBadN, 'red') : ''}
       ${skipN ? chip('skip', 'ไม่นับ', skipN) : ''}
       ${audT.map(t => chip('a:' + t.id, 'บัญชี ' + t.name, cnt(d.aud, t.id), 'amber')).join('')}
       <span class="sp"></span>
@@ -1003,6 +1029,24 @@ function teamsView() {
 
 function touch(msg) { D().dirty++; TOAST = msg || ''; paintBody(); paintTabs(); }
 
+/**
+ * แร็คแยกชั้นบน: n = ชั้นแรกของชั้นบน (0 = ทีมเดียวนับทุกชั้น)
+ * โลชั้นบนย้ายไปแถว "R1 บน" เริ่มแบบยังไม่มีทีม (ให้เลือกทีม 🚜) · แร็คที่ตั้งไม่นับ ชั้นบนไม่นับด้วย
+ * เปลี่ยนชั้นตอนแยกอยู่ ทีมของแถวชั้นบนยังอยู่ · รวมกลับ = แถวชั้นบนหาย ใช้ทีมของชั้นล่างทั้งแร็ค
+ */
+function setHi(n) {
+  const dd = D(), was = dd.hi || 0;
+  if (n === was) return;
+  if (was && !n && !confirm('รวมชั้นบนกลับเป็นแถวเดียว?\nทีมที่เลือกให้แถวชั้นบนจะหาย ทั้งแร็คใช้ทีมของชั้นล่าง')) { paintBody(); return; }
+  dd.hi = n;
+  dd.locs.forEach(l => { l.group = ST.groupOf(l.loc, n); });
+  const have = new Set(dd.locs.map(l => l.group));
+  /* เปลี่ยนชั้นไปมา ทีมของแถวชั้นบนยังจำไว้ (แถวที่ไม่มีโลแล้วไม่ถูกบันทึกอยู่แล้ว) · รวมกลับถึงลบทิ้ง */
+  if (!n) [dd.inv, dd.aud].forEach(m => Object.keys(m).forEach(g => { if (ST.isHiGroup(g)) delete m[g]; }));
+  have.forEach(g => { if (ST.isHiGroup(g) && !dd.inv[g] && dd.inv[ST.baseGroup(g)] === ST.SKIP) dd.inv[g] = ST.SKIP; });
+  touch(!n ? '✓ รวมชั้นบนกลับเป็นแถวเดียวแล้ว' : was ? `✓ ชั้นบน = ชั้น ${n} ขึ้นไป` : `✓ แยกชั้น ${n} ขึ้นไปเป็นแถว "บน" แล้ว · ติ๊ก 🚜 ทีมที่มีรถยก แล้วเลือกทีมให้ชั้นบน`);
+}
+
 function addLocs(list) {
   const d = D();
   const have = new Set(d.locs.map(l => ST.up(l.loc)));
@@ -1011,7 +1055,7 @@ function addLocs(list) {
     if (have.has(loc)) { dup++; return; }
     have.add(loc);
     const p = ST.parseLoc(loc);
-    d.locs.push({ loc, zone: p.zone, group: p.group, src: 'เพิ่มเอง' });
+    d.locs.push({ loc, zone: p.zone, group: ST.groupOf(loc, d.hi), src: 'เพิ่มเอง' });
     added++;
   });
   d.locs.sort((a, b) => ST.locCmp(a.loc, b.loc));
@@ -1024,6 +1068,9 @@ async function saveTeams() {
   const bad = d.teams.find(t => !t.name.trim());
   if (bad) { S.err = `ทีม ${bad.id} ยังไม่มีชื่อ`; paint(); return; }
   const gl = ST.groups(d.locs);
+  const lift = new Set(d.teams.filter(t => t.kind === 'Inventory' && t.lift).map(t => t.id));
+  const hiBad = gl.filter(g => ST.isHiGroup(g.group) && d.inv[g.group] && d.inv[g.group] !== ST.SKIP && !lift.has(d.inv[g.group]));
+  if (hiBad.length && !confirm(`ชั้นบน ${hiBad.map(g => g.group).join(', ')} ให้ทีมที่ไม่ได้ติ๊ก 🚜 รถยก\nทีมนี้ขึ้นชั้นบนได้จริงไหม? บันทึกเลยไหม?`)) return;
   const teams = d.teams.map(t => {
     const map = t.kind === 'Audit' ? d.aud : d.inv;
     /* แถวที่ไม่นับไม่ส่งให้ใคร แม้จะเคยแบ่ง Audit ไว้ก่อนตั้งไม่นับ หน้ากรอกจะได้ไม่มีโลที่ไม่ต้องไป */
@@ -1334,11 +1381,12 @@ function progressView() {
   const time = S.at ? new Date(S.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
   const show = (g) => !FILTER || (FILTER === 'left' ? g.left.length : FILTER === 'low' ? g.auditLow
     : FILTER.startsWith('a:') ? g.audit.includes(FILTER.slice(2)) : g.team === FILTER);
+  const G = ST.grouper(locList());
   const rows = p.groups.filter(show).map(g => {
     const cls = g.left.length === 0 ? 'ok' : g.done === 0 ? 'bad' : 'low';
     const open = OPEN.has(g.group);
     const who = {};
-    g.left.length < g.n && Object.keys(p.people).forEach(l => { if (ST.parseLoc(l).group === g.group) Object.keys(p.people[l]).forEach(n => { who[n] = (who[n] || 0) + 1; }); });
+    g.left.length < g.n && Object.keys(p.people).forEach(l => { if (G(l) === g.group) Object.keys(p.people[l]).forEach(n => { who[n] = (who[n] || 0) + 1; }); });
     return `<tr class="${cls}"><td class="k">${esc(g.group)}</td><td>${esc(g.team ? tName(g.team) : '—')}</td>
       <td class="num">${f(g.n)}</td><td class="num">${f(g.done)}</td><td class="num c">${g.left.length ? f(g.left.length) : '✓'}</td>
       <td>${esc(g.audit.map(tName).join(', ') || '—')}</td><td class="num">${g.audit.length ? f(g.auditDone) : ''}</td>
@@ -1756,7 +1804,7 @@ function plan3Now() {
   const sc = scopeSet(), o = r3Draft().opts;
   const had = new Set(plan3Saved().map(x => ST.up(x.loc)));
   const opts = sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o;
-  const p = ST.plan3(a1, a2, { teams: S.head.teams, plan2: S.head.plan || [], scope: sc ? [...sc] : null, opts });
+  const p = ST.plan3(a1, a2, { teams: S.head.teams, plan2: S.head.plan || [], scope: sc ? [...sc] : null, opts, locs: countLocs() });
   PN3 = { a1, a2, key, head: S.head, p };
   return p;
 }
@@ -1879,7 +1927,8 @@ function analysis2() {
   if (!plan.length) return null;
   if (AN2 && AN2.head === S.head && AN2.n === S.log.length && AN2.since === S.since) return AN2.res;
   const locs = plan.map(x => x.loc);
-  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc })), skus: S.head.skus, pass: 2, only: locs });
+  const G = ST.grouper(locList());
+  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 2, only: locs });
   AN2 = { head: S.head, n: S.log.length, since: S.since, res };
   return res;
 }
@@ -1888,7 +1937,8 @@ function analysis3() {
   if (!plan.length) return null;
   if (AN3 && AN3.head === S.head && AN3.n === S.log.length && AN3.since === S.since) return AN3.res;
   const locs = plan.map(x => x.loc);
-  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc })), skus: S.head.skus, pass: 3, only: locs });
+  const G = ST.grouper(locList());
+  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 3, only: locs });
   AN3 = { head: S.head, n: S.log.length, since: S.since, res };
   return res;
 }
@@ -2917,11 +2967,25 @@ document.addEventListener('click', (e) => {
     const dd = D();
     const gl = ST.groups(dd.locs).filter(g => dd.inv[g.group] !== ST.SKIP);
     const ids = dd.teams.filter(t => t.kind === (d.auto === 'aud' ? 'Audit' : 'Inventory')).map(t => t.id);
-    const split = ST.autoSplit(gl, ids);
-    Object.assign(d.auto === 'aud' ? dd.aud : dd.inv, split);
-    touch(`✓ แบ่ง ${d.auto === 'aud' ? 'บัญชี' : 'Inventory'} ${ids.length} ${d.auto === 'aud' ? 'คน' : 'ทีม'} แล้ว ตรวจแล้วกดบันทึก`);
+    /* แร็คแยกชั้นบน: ชั้นบนแบ่งให้ทีม 🚜 ชั้นอื่นแบ่งให้ทีมที่เหลือ · บัญชีไม่แบ่งชั้นบน (ขึ้นไปสุ่มไม่ได้) */
+    const hiG = dd.hi ? gl.filter(g => ST.isHiGroup(g.group)) : [], loG = gl.filter(g => !hiG.includes(g));
+    const lift = dd.teams.filter(t => t.kind === 'Inventory' && t.lift).map(t => t.id);
+    if (d.auto === 'hi') {
+      Object.assign(dd.inv, ST.autoSplit(hiG, lift));
+      touch(`✓ แบ่งชั้นบน ${f(hiG.reduce((a, g) => a + g.n, 0))} โล ให้ทีม 🚜 ${lift.length} ทีม แล้ว ตรวจแล้วกดบันทึก`);
+      return;
+    }
+    if (d.auto === 'inv' && hiG.length && lift.length) {
+      const rest = ids.filter(id => !lift.includes(id));
+      Object.assign(dd.inv, ST.autoSplit(hiG, lift), ST.autoSplit(loG, rest.length ? rest : ids));
+      touch(`✓ แบ่งแล้ว ชั้นบนให้ทีม 🚜 ${lift.length} ทีม · ที่เหลือ ${rest.length || ids.length} ทีม ตรวจแล้วกดบันทึก`);
+      return;
+    }
+    Object.assign(d.auto === 'aud' ? dd.aud : dd.inv, ST.autoSplit(d.auto === 'aud' ? loG : gl, ids));
+    touch(`✓ แบ่ง ${d.auto === 'aud' ? 'บัญชี' : 'Inventory'} ${ids.length} ${d.auto === 'aud' ? 'คน' : 'ทีม'} แล้ว${d.auto === 'aud' && hiG.length ? ' (ไม่รวมชั้นบน)' : d.auto === 'inv' && hiG.length ? ' (ยังไม่ได้ติ๊กทีม 🚜 ชั้นบนแบ่งรวมทุกทีม)' : ''} ตรวจแล้วกดบันทึก`);
     return;
   }
+  if (d.hi !== undefined) { setHi(+d.hi); return; }
   if (d.day2) {
     const dd = D();
     if (dd.day2 && dd.day2.on) return;
@@ -3078,15 +3142,38 @@ document.addEventListener('change', (e) => {
     paintBody(); paintSrc();
     return;
   }
-  if (d.inv !== undefined) { D().inv[d.inv] = t.value; if (!t.value) delete D().inv[d.inv]; touch(); return; }
+  if (d.inv !== undefined) {
+    const dd = D(), g = d.inv, was = dd.inv[g];
+    if (t.value) dd.inv[g] = t.value; else delete dd.inv[g];
+    /* แร็คแยกชั้นบน: ไม่นับ = ไม่นับทั้งแร็ค (ชั้นล่างกับชั้นบนไปด้วยกัน) */
+    if (dd.hi && ST.zoneOfGroup(g) === 'R' && (t.value === ST.SKIP || was === ST.SKIP)) {
+      const pair = ST.isHiGroup(g) ? ST.baseGroup(g) : g + ST.HI_TAG;
+      if (dd.locs.some(l => l.group === pair)) { if (t.value === ST.SKIP) dd.inv[pair] = ST.SKIP; else if (dd.inv[pair] === ST.SKIP) delete dd.inv[pair]; }
+    }
+    touch();
+    return;
+  }
+  if (t.id === 'hiLv') { setHi(+t.value); return; }
+  if (d.lift !== undefined) { const tm = D().teams[+d.lift]; if (tm) { tm.lift = t.checked; touch(); } return; }
+  if (d.hiAll !== undefined) {
+    if (!t.value) return;
+    const dd = D();
+    ST.groups(dd.locs).forEach(g => { if (ST.isHiGroup(g.group) && dd.inv[g.group] !== ST.SKIP) dd.inv[g.group] = t.value; });
+    touch(`✓ ชั้นบนทุกแร็คให้ ${teamName(t.value)} แล้ว`);
+    return;
+  }
   if (d.aud !== undefined) { D().aud[d.aud] = t.value; if (!t.value) delete D().aud[d.aud]; touch(); return; }
   if (d.zoneInv !== undefined || d.zoneAud !== undefined) {
     if (!t.value) return;
     const dd = D(), zone = d.zoneInv ?? d.zoneAud, map = d.zoneInv !== undefined ? dd.inv : dd.aud;
+    /* แร็คแยกชั้นบน: เลือกทั้งโซนเปลี่ยนแค่ชั้นล่าง (ชั้นบนใช้ "ชั้นบนทั้งหมดให้…") ยกเว้นไม่นับ = ทั้งแร็ค */
+    const keepHi = (g) => ST.isHiGroup(g.group) && t.value !== ST.SKIP;
+    let kept = 0;
     ST.groups(dd.locs).filter(g => g.zone === zone).forEach(g => {
+      if (keepHi(g)) { kept++; return; }
       if (t.value === ST.SKIP && map === dd.aud) delete map[g.group]; else map[g.group] = t.value;
     });
-    touch();
+    touch(kept ? `✓ เปลี่ยนชั้นล่างทั้งโซน ${zone} แล้ว · ชั้นบนไม่เปลี่ยน` : '');
   }
 });
 

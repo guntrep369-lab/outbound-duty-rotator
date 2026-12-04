@@ -968,7 +968,7 @@ function pilesHTML() {
 function locView() {
   const rows = atLoc(LOC);
   const piles = rows.filter(r => r.type === 'นับ');
-  const p = ST.parseLoc(LOC);
+  const p = { group: ST.grouper(RD.locs)(LOC) };   // แถวตามรายการของรอบ (แร็คแยกชั้นบน = R1 บน)
   if (banned(LOC)) {
     return `<div class="ct-lochead"><button class="ct-btn sm" data-act="back" aria-label="กลับไปรายการโล">‹ โล</button>
       <div class="nm">${esc(LOC)}<small>แถว ${esc(p.group)}</small></div></div>
