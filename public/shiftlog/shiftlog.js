@@ -158,6 +158,33 @@
     return { date: cur.date, shift: cur.shift, items: items, ack: ack, needs: needs };
   }
 
+  /**
+   * ช่อง OS เสริม "มาจริง" ที่หัวหน้ากะควรกรอก — osExtra ของข้อมูลตารางกะ คีย์ 'YYYY-MM-DD|กะ' = {req, got}
+   * วันทำงานของตอนนี้ (หลังเที่ยงคืนก่อนกะแรกเข้ายังเป็นเมื่อวาน) — ทุกกะที่เข้างานแล้ว:
+   *   กะตอนนี้แสดงเสมอ (ไม่ได้ขอก็ใส่ได้ ถ้ามีคนเสริมมา) · กะอื่นของวันนี้แสดงเมื่อมีขอหรือกรอกแล้ว
+   * ย้อนหลัง back วันก่อนหน้า: แสดงเฉพาะกะที่ขอไว้แล้วยังไม่มีใครกรอก (ลืมกรอก)
+   * กะสายที่ทับกะเช้า: เข้างานแล้วทั้งคู่ จึงเห็นทั้งสองกะ หัวหน้าแต่ละกะกรอกของกะตัวเอง
+   * คืน [{date, shift, req, got, by, at, cur, today, missing}] ลืมกรอกเก่าสุดขึ้นก่อน แล้วกะของวันนี้ตามเวลาเข้า
+   */
+  function oxSlots(osExtra, now, defs, back) {
+    var D = use(defs), cur = W().now(D, now), map = osExtra && typeof osExtra === 'object' ? osExtra : {};
+    if (!cur) return [];
+    var n = back === undefined ? 2 : back, c = pd(cur.date), out = [];
+    for (var i = n; i >= 0; i--) {
+      var d = ymd(new Date(c.getFullYear(), c.getMonth(), c.getDate() - i));
+      W().order(D, d).forEach(function (id) {
+        var s = { date: d, shift: id };
+        if (W().before(D, cur, s)) return;   // ยังไม่ถึงเวลาเข้า
+        var e = map[d + '|' + id] || {}, req = typeof e.req === 'number' ? e.req : null, got = typeof e.got === 'number' ? e.got : null;
+        var isCur = d === cur.date && id === cur.shift, today = d === cur.date, missing = req > 0 && got === null;
+        if (isCur || (today && (req !== null || got !== null)) || (!today && missing)) {
+          out.push({ date: d, shift: id, req: req, got: got, by: e.gotBy || '', at: e.gotAt || 0, cur: isCur, today: today, missing: missing });
+        }
+      });
+    }
+    return out;
+  }
+
   var ITEM_FIELDS = ['product', 'size', 'qty', 'sku'];
   function hasItem(i) { return !!i && ITEM_FIELDS.some(function (k) { return i[k] != null && i[k] !== ''; }); }
   /** สินค้าที่ติดของรายการนี้ — รายการรุ่นแรกที่มีสินค้าตัวเดียวก็ได้เป็นรายการเดียว */
@@ -258,6 +285,6 @@
     age: age, dayText: dayText, newId: newId,
     ITEM_FIELDS: ITEM_FIELDS, itemsOf: itemsOf,
     openItems: openItems, day: day, month: month, orderLines: orderLines,
-    ackId: ackId, ackOf: ackOf, handover: handover,
+    ackId: ackId, ackOf: ackOf, handover: handover, oxSlots: oxSlots,
   };
 })();

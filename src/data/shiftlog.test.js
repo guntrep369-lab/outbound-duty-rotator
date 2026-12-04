@@ -303,3 +303,62 @@ describe('เปลี่ยนกะที่ 2 เป็นกะสาย 10:
     }
   });
 });
+
+describe('OS เสริมมาจริง — กะที่หัวหน้ากะต้องกรอก', () => {
+  const OX = {
+    '2026-12-04|morning': { req: 3 },
+    '2026-12-03|evening': { req: 2 },                 // ลืมกรอก
+    '2026-12-03|morning': { req: 1, got: 1 },         // กรอกแล้ว — ย้อนหลังไม่ต้องแสดง
+    '2026-12-02|evening': { req: 0 },                 // ขอ 0 = ไม่ได้ขอ
+    '2026-12-01|evening': { req: 5 },                 // เกิน 2 วันย้อนหลัง
+  };
+  const slot = (s) => [s.date, s.shift, s.req, s.got, s.cur, s.missing];
+
+  it('กะเช้าวันนี้ — เห็นกะตัวเอง กับกะที่ลืมกรอกเมื่อวาน (เก่าสุดขึ้นก่อน) · กะบ่ายยังไม่เข้างาน', () => {
+    const s = L.oxSlots(OX, new Date(2026, 11, 4, 9));
+    expect(s.map(slot)).toEqual([
+      ['2026-12-03', 'evening', 2, null, false, true],
+      ['2026-12-04', 'morning', 3, null, true, true],
+    ]);
+  });
+
+  it('กะบ่ายวันนี้ — กะเช้าที่กรอกแล้วยังเห็น (ชื่อคนกรอก) · กะตัวเองแสดงแม้ไม่ได้ขอ', () => {
+    const ox = { ...OX, '2026-12-04|morning': { req: 3, got: 2, gotBy: 'ชาย', gotAt: 5 } };
+    const s = L.oxSlots(ox, new Date(2026, 11, 4, 17));
+    expect(s.map(slot)).toEqual([
+      ['2026-12-03', 'evening', 2, null, false, true],
+      ['2026-12-04', 'morning', 3, 2, false, false],
+      ['2026-12-04', 'evening', null, null, true, false],
+    ]);
+    expect(s[1]).toMatchObject({ by: 'ชาย', at: 5, today: true });
+  });
+
+  it('หลังเที่ยงคืน ยังเป็นกะบ่ายของเมื่อวาน', () => {
+    const s = L.oxSlots({}, new Date(2026, 11, 5, 1));
+    expect(s.map(slot)).toEqual([['2026-12-04', 'evening', null, null, true, false]]);
+  });
+
+  it('กะสายทับกะเช้า — 11 โมงเข้างานแล้วทั้งสองกะ กะเช้าที่ขอไว้ยังเห็น', () => {
+    const s = L.oxSlots({ '2026-12-14|morning': { req: 2 } }, new Date(2026, 11, 14, 11), LATE);
+    expect(s.map(slot)).toEqual([
+      ['2026-12-14', 'morning', 2, null, false, true],
+      ['2026-12-14', 'evening', null, null, true, false],
+    ]);
+    // 8 โมงกะสายยังไม่เข้า
+    expect(L.oxSlots({}, new Date(2026, 11, 14, 8), LATE).map((x) => x.shift)).toEqual(['morning']);
+  });
+
+  it('ข้อมูลเสียหรือไม่มี osExtra ไม่พัง', () => {
+    expect(L.oxSlots(null, new Date(2026, 11, 4, 9)).length).toBe(1);
+    expect(L.oxSlots({ '2026-12-04|morning': { req: '3' } }, new Date(2026, 11, 4, 9))[0].req).toBe(null);
+  });
+});
+
+describe('หน้าสมุดกะ — แถบ OS เสริมมาจริง', () => {
+  const html = read('shiftlog/index.html');
+  it('มีที่วางแถบ และบันทึกลง osExtra ของข้อมูลตารางกะ (รูปแบบเดียวกับหน้าตารางกะ)', () => {
+    expect(html).toContain('<div id="ox-bar" class="ox-bar no-print"></div>');
+    expect(html).toContain('L.oxSlots(data.osExtra,new Date(),defs())');
+    expect(html).toMatch(/if\(e\.req===undefined&&e\.got===undefined\)delete m\[k\];else m\[k\]=e;/);
+  });
+});

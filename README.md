@@ -272,6 +272,23 @@ reads the list and presses it. The bar turns green and shows who took the handov
   back and asks again.
 - The name is the one in ตั้งค่า, or the sign-in name. With neither, it asks.
 
+**OS เสริมมาจริง:** under that bar, the shift leader enters how many extra outsource workers
+actually came. The number goes into the มาจริง row of the schedule (`osExtra`, the same
+`{req, got}` the schedule page writes), so the schedule and the HR page see it.
+
+- The current shift always has a row: ขอ (from the schedule) and a มาจริง box. Type a number and
+  press Enter, or press **✓ มาครบ N** when everyone requested came. Clearing the box means not
+  entered yet. A row with a request and nothing entered is amber; an entered one is green, with
+  **ขาด N** when fewer came than were requested.
+- Other shifts of today show when they have a request or a number. Shifts from the two days
+  before show only when they had a request and nobody entered มาจริง (**⚠ ลืมกรอก**).
+- With กะสาย overlapping กะเช้า, both have started by 10:00, so both leaders see their own shift.
+- It saves who entered it and when (`gotBy`, `gotAt`). The schedule's มาจริง cell says so in its
+  tooltip. Changing the number on the schedule page removes that name. The HR script sends only the
+  numbers.
+- Two devices entering different shifts don't overwrite each other: the shared sheet merges
+  `osExtra` one key at a time. No script change is needed.
+
 **The ค้างอยู่ list:**
 
 - Everything still open, grouped as รอ Logis ดำเนินการ, รอของ / กำลังตาม, and เรื่องอื่น. Oldest

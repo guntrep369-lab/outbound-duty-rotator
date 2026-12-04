@@ -752,8 +752,11 @@ function normOS(){
    s คือชุดข้อมูลที่จะอ่าน/เขียน — หน้าต่างวางแผนแก้ในชุดร่างก่อน กดบันทึกถึงจะใช้จริง */
 function oxK(d,sh){return d+'|'+sh;}
 function oxGet(d,sh,f,s){var e=(s||osExtra)[oxK(d,sh)];return e&&typeof e[f]==='number'?e[f]:null;}
+/* หัวหน้ากะกรอกมาจริงจากสมุดกะ — บอกในคำอธิบายช่องว่าใครกรอก เมื่อไหร่ */
+function oxBy(d,sh){var e=osExtra[oxK(d,sh)];return e&&typeof e.got==='number'&&(e.gotBy||e.gotAt)?' · กรอกในสมุดกะ'+(e.gotBy?' โดย '+esc(e.gotBy):'')+(e.gotAt?' '+stamp(e.gotAt):''):'';}
 function oxSet(d,sh,f,v,s){s=s||osExtra;var k=oxK(d,sh),e=s[k]||{};
   if(v===null)delete e[f];else e[f]=v;
+  if(f==='got'){delete e.gotBy;delete e.gotAt;}   // แก้มาจริงที่หน้านี้ — ชื่อคนกรอกจากสมุดกะไม่ใช่ของค่านี้แล้ว
   if(e.req===undefined&&e.got===undefined)delete s[k];else s[k]=e;}
 var _osMigrated=useData(D);
 
@@ -1148,7 +1151,7 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
     var dt=pd(d).getDate()+' '+MON[pd(d).getMonth()];
     cnt[i].osx=g!==null?g:(q||0);cnt[i].oxReq=g===null&&q!==null;
     rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'req\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' คน">'+(q===null?'·':q)+'</td>';
-    gt+='<td class="'+(g===null?'ox-none':q!==null&&g<q?'ox-short':'ox-ok')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'got\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' · มาจริง '+(g===null?'ยังไม่ใส่':g)+'">'+(g===null?'·':g)+'</td>';
+    gt+='<td class="'+(g===null?'ox-none':q!==null&&g<q?'ox-short':'ox-ok')+wk+'" onclick="oxEdit(event,'+jsAttr(d)+','+jsAttr(shift)+',\'got\')" title="'+dt+' · ขอ '+(q===null?'—':q)+' · มาจริง '+(g===null?'ยังไม่ใส่':g)+oxBy(d,shift)+'">'+(g===null?'·':g)+'</td>';
   }
   h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์ · ตัวเลขนี้ HR ใช้เรียกคนเสริม">📣 ขอ OS เสริม (คน)<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
   h+='<tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';

@@ -53,6 +53,22 @@
 .ack-t b{font-weight:700}
 .btn-ack{background:var(--wms-success);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;min-height:44px}
 .btn-ack:hover{filter:brightness(.92)}
+
+/* ═══ OS เสริมมาจริง — หัวหน้ากะกรอกจำนวนคนเสริมที่มา ไปขึ้นแถว "มาจริง" ในตารางกะ ═══ */
+.ox-bar{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.ox-bar:empty{display:none}
+.oxr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:var(--radius);padding:8px 14px;font-size:13px;border:1px solid var(--wms-border);background:var(--wms-surface);color:var(--txt2)}
+.oxr.need{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.oxr.ok{background:var(--done-bg);border-color:#bbf7d0;color:var(--done)}
+.oxr-t{flex:1;min-width:180px;line-height:1.5}
+.oxr-t b{font-weight:700}
+.oxr-in{display:flex;align-items:center;gap:6px;font-weight:600}
+.oxr-in input{width:64px;padding:6px 8px;font-size:15px;font-weight:700;text-align:center;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:#fff;color:var(--wms-text)}
+.oxr-in input:focus{outline:2px solid var(--wms-primary);border-color:transparent}
+.oxr-full{background:var(--wms-success);color:#fff;border:none;border-radius:var(--radius-sm);padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;min-height:36px}
+.oxr-full:hover{filter:brightness(.92)}
+.oxr-by{font-size:12px;opacity:.85}
+.oxr-short{background:#fecaca;color:#991b1b;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700}
 @media(max-width:560px){.btn-ack{width:100%}}
 
 /* ═══ ฟอร์มแบบป๊อปอัป — มือถือเต็มจอ ปุ่มบันทึกอยู่ล่างเสมอ ═══ */
@@ -290,6 +306,7 @@ body.sheet-open{overflow:hidden}
 <!-- ═══ ต่องาน ═══ -->
 <div id="page-log" class="page active">
   <div id="ack-bar" class="ack-bar no-print" role="status"></div>
+  <div id="ox-bar" class="ox-bar no-print"></div>
   <div class="act-bar no-print">
     <button type="button" class="btn-add" onclick="openForm('order')">＋ ออเดอร์ติดปัญหา</button>
     <button type="button" class="btn-add2" onclick="openForm('handover')">＋ เรื่องอื่น</button>
@@ -575,8 +592,46 @@ function renderOpen(){
   if(g.wait.length)h+=head('รอของ / กำลังตาม',g.wait.length)+orderTable(g.wait,today);
   if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+g.hand.map(function(e){return entHtml(e,today,true);}).join('');
   el('open-list').innerHTML=h||'<div class="empty">ไม่มีงานค้าง 👍</div>';
-  renderAck();
+  renderAck();renderOx();
 }
+
+/* OS เสริมมาจริง — กะที่ขอคนเสริมไว้ หัวหน้ากะใส่ว่ามาจริงกี่คน ตัวเลขไปขึ้นแถว "มาจริง" ในตารางกะ
+   (osExtra ของข้อมูลตารางกะชุดเดียวกัน ชีตรวมทีละช่อง สองเครื่องกรอกคนละกะไม่ทับกัน)
+   ยังไม่มีตารางกะในเครื่องนี้ = ไม่รู้ว่าขอไว้เท่าไร ไม่แสดง */
+function oxMap(){if(!data.osExtra||typeof data.osExtra!=='object'||Array.isArray(data.osExtra))data.osExtra={};return data.osExtra;}
+function renderOx(){
+  var bar=el('ox-bar');
+  var a=document.activeElement;
+  if(a&&a.tagName==='INPUT'&&bar.contains(a))return;   // กำลังพิมพ์ตัวเลขอยู่ — ไม่วาดทับ
+  if(!Array.isArray(data.employees)){bar.innerHTML='';return;}
+  bar.innerHTML=L.oxSlots(data.osExtra,new Date(),defs()).map(function(s){
+    var sh='<b>'+shName(s)+'</b>',k=jsAttr(s.date)+','+jsAttr(s.shift);
+    var t=s.today?'👥 OS เสริม · '+sh+' วันนี้':'⚠ ลืมกรอก · '+sh+' '+shortDay(s.date);
+    var h='<div class="oxr '+(s.missing?'need':s.got!==null?'ok':'')+'">'+
+      '<span class="oxr-t">'+t+' · '+(s.req>0?'ขอ <b>'+s.req+'</b> คน':'ไม่ได้ขอ')+'</span>'+
+      '<label class="oxr-in">มาจริง <input type="number" inputmode="numeric" min="0" max="99" step="1" value="'+(s.got===null?'':s.got)+'"'+
+        ' data-d="'+esc(s.date)+'" data-s="'+esc(s.shift)+'" aria-label="OS เสริมมาจริง '+esc(L.shiftName(s,defs()))+' '+esc(s.date)+'"> คน</label>';
+    if(s.req>0&&s.got!==s.req)h+='<button type="button" class="oxr-full" onclick="oxGot('+k+','+s.req+')">✓ มาครบ '+s.req+'</button>';
+    if(s.got!==null&&s.req>0&&s.got<s.req)h+='<span class="oxr-short">ขาด '+(s.req-s.got)+'</span>';
+    if(s.got!==null&&(s.by||s.at))h+='<span class="oxr-by">✓ '+esc(s.by||'')+(s.at?' '+hm(s.at):'')+'</span>';
+    return h+'</div>';
+  }).join('');
+}
+function oxGot(d,sh,v){
+  var m=oxMap(),k=d+'|'+sh,e=Object.assign({},m[k]||{});
+  if(v===null){delete e.got;delete e.gotBy;delete e.gotAt;}
+  else{e.got=v;e.gotAt=Date.now();var who=author();if(who)e.gotBy=who;else delete e.gotBy;}
+  if(e.req===undefined&&e.got===undefined)delete m[k];else m[k]=e;
+  changed();
+}
+/* พิมพ์เลขแล้วกด Enter หรือแตะที่อื่น = บันทึก · ลบให้ว่าง = ยังไม่ได้กรอก */
+el('ox-bar').addEventListener('change',function(ev){
+  var i=ev.target;if(!i.matches('input[data-d]'))return;
+  var t=i.value.trim();
+  if(t!==''&&!(/^\d{1,2}$/.test(t))){alert('ใส่เป็นจำนวนคน 0–99');i.blur();renderOx();return;}
+  i.blur();oxGot(i.dataset.d,i.dataset.s,t===''?null:+t);
+});
+el('ox-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-d]'))ev.target.blur();});
 
 /* รับทราบงานต่อ — กะก่อนส่งงานค้างมา คนเข้ากะอ่านแล้วกด หัวหน้าย้อนดูได้ว่ากะไหนใครรับ
    ยังไม่มีใครกด เลขบนเมนูข้างจะกะพริบ (wms-badges.js) */
@@ -1037,8 +1092,8 @@ el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!el('sheet').hidden)closeForm();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
-setInterval(function(){if(!document.hidden)renderAck();},60000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)renderAck();});
+setInterval(function(){if(!document.hidden){renderAck();renderOx();}},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();}});
 if(sync)sync.start();
 // ช่องสต๊อกในตารางงานค้างใช้ยอดของวันนี้ — ยังไม่มีในเครื่องก็ดึงให้ครั้งเดียว
 if(window.WmsStock&&!WmsStock.read()&&WmsStock.savedUrl()&&L.openItems(log(),defs()).some(function(e){return L.itemsOf(e).some(function(i){return i.sku;});})&&WmsGas.firstTry('stock:shiftlog')){
