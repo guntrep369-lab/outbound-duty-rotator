@@ -318,20 +318,15 @@ function renderSchedule(){
   if(hols.length)h+='<div class="hr-sub">วันหยุดพิเศษ: '+hols.map(function(x){var d=RC.pd(x.date);return d.getDate()+' '+MON[d.getMonth()]+' '+esc(x.name);}).join(' · ')+'</div>';
   el('sch-out').innerHTML=h;
 }
-/* ช่องของคนหนึ่งตลอดคาบ — กฎเดียวกับหน้าตารางกะ (RC.avOf) แต่ไม่มีปุ่มแก้ */
+/* ช่องของคนหนึ่งตลอดคาบ — กฎเดียวกับหน้าตารางกะ (RC.cell) แต่ไม่มีปุ่มแก้ */
 function cells(p,g,shift,dates,endS,def,isOS){
   var out='',offs=[];
   dates.forEach(function(d){
-    var v=RP.at(p,d),wk=RC.pd(d).getDay()===1?' wk-s':'';
-    if(v.group!==g){out+='<td class="cOut'+wk+'" title="'+thd(d)+' อยู่กลุ่ม '+esc(v.group)+'"></td>';return;}
-    if(offs.indexOf(v.dayOff)===-1)offs.push(v.dayOff);
-    var k=d+'|'+p.name,hol=RC.isHol(D.holidays,d),off=v.dayOff>=0&&RC.pd(d).getDay()===v.dayOff;
-    var eveL=!!RC.lastHrs(v,d,shift,endS,def),av=RC.avOf(D.holidays,v,d,shift,endS,def);
-    var ov=D.overrides.hasOwnProperty(k)?D.overrides[k]:null,dv=ov!==null?ov:av,lv=RP.isLeave(dv);
-    var lt=RP.isWork(dv)?Number(D.late[k])||0:0,o=Number(D.ot[k])||0;
-    var cls=lv?'c'+dv:ov!==null?(ov==='H'?'cOH':'cOW'):(hol||off)?'cH':eveL?'cL':(!isOS&&(RC.isPro(d)||RC.isXP(D.extraPro,d)))?'cP':'cW';
-    var tt=DOW_FULL[RC.pd(d).getDay()]+' '+thd(d)+' · '+(lv?RP.LEAVE[dv].label:dv)+(lt>0?' · มาสาย '+lt+' นาที':'')+(o>0?' · OT '+o+' ชม.':'');
-    out+='<td class="'+cls+(lt>0?' mLate':'')+(o>0?' mOT':'')+wk+'" title="'+esc(tt)+'">'+(lv?RP.LEAVE[dv].short:esc(dv))+'</td>';
+    var c=RC.cell(D,p,d,shift,endS,def,g,isOS),wk=RC.pd(d).getDay()===1?' wk-s':'';
+    if(c.out){out+='<td class="cOut'+wk+'" title="'+thd(d)+' อยู่กลุ่ม '+esc(c.group)+'"></td>';return;}
+    if(offs.indexOf(c.dayOff)===-1)offs.push(c.dayOff);
+    var tt=DOW_FULL[RC.pd(d).getDay()]+' '+thd(d)+' · '+c.text+(c.late>0?' · มาสาย '+c.late+' นาที':'')+(c.ot>0?' · OT '+c.ot+' ชม.':'');
+    out+='<td class="'+c.cls+(c.late>0?' mLate':'')+(c.ot>0?' mOT':'')+wk+'" title="'+esc(tt)+'">'+esc(c.label)+'</td>';
   });
   return {h:out,off:offs.map(function(x){return x>=0?DOW[x]:'-';}).join('→')};
 }

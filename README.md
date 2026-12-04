@@ -78,6 +78,14 @@ because replacing it cuts the transition off halfway.
   Click a number to change it, or use วางแผน OS เสริม to fill in a whole week (Monday to Sunday). It
   can copy the requested numbers from the week before. A day where fewer came than were requested
   turns red.
+- **📷 รูปรายสัปดาห์ (weekly image for LINE).** The button in the period bar makes a PNG of one week
+  of the period on screen, to send HR in LINE. Pick a week chip (7-day chunks from the period start)
+  or set your own dates, e.g. 7–12 ธ.ค. The range stays inside one period, because the groups swap
+  shifts between periods; a range past the last day is cut to it. The image has both shifts with
+  outsource ประจำ, the OS เสริม ขอ row, a legend of the cell types it uses, and the holidays. 📋
+  คัดลอกรูป copies it (then Ctrl+V in the LINE chat), 📤 แชร์ opens the phone's share sheet, ⬇️
+  โหลดรูป downloads it. [`roster-week.js`](public/roster/roster-week.js) builds and draws it from the
+  same cell rules as the table (`RosterCalc.cell`).
 - **Days off.** Each person has one weekly day off. Holidays (วันหยุดพิเศษ) are `H` for everyone.
 - **Moving group or changing a day off from a date.** A move or a new day off applies from the
   date you choose, and the periods before it stay as they were. In the edit window (พนักงาน →
@@ -1276,6 +1284,7 @@ public/
 ├─ roster/                 # ตารางกะ (+ roster-sync.js: sharing through the sheet,
 │                          #   roster-people.js: group / day off by date, leave counts,
 │                          #   roster-calc.js + roster-table.css: cell rules and colours,
+│                          #   roster-week.js: the weekly image for LINE,
 │                          #   hr.html: the read-only page for HR)
 ├─ stock-location/         # สต๊อกราย Location, from the Transaction sheet (+ wms-tx.js: grouping, refill list)
 ├─ cut-check/              # เช็ครายการตัดสต๊อก, cuts compared with the month-end order reports (+ wms-cut.js: per-day match with the ledger)

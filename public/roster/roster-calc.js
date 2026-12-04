@@ -58,9 +58,29 @@
     return lastHrs(v, d, shift, endS, def) || 'W';
   }
 
+  /**
+   * ช่องของคน p วัน d ในกะ shift (กลุ่ม g) — ค่าที่เห็น สีของช่อง มาสาย / OT
+   * data = {holidays, extraPro, overrides, late, ot} · ต้องโหลด roster-people.js ก่อน
+   * วันที่ p อยู่อีกกลุ่ม (ย้ายกลุ่มกลางคาบ) ได้ {out:true}
+   * cls: cSL/cPL/cVL/cAB ลา-ขาด · cOH/cOW แก้เป็นหยุด/ทำงาน · cH หยุด · cL เวลาวันสุดท้าย · cP วันโปรฯ (ไม่ใช่ OS) · cW
+   */
+  function cell(data, p, d, shift, endS, def, g, isOS) {
+    var RP = G.RosterPeople, v = RP.at(p, d);
+    if (v.group !== g) return { out: true, group: v.group, dayOff: v.dayOff };
+    var k = d + '|' + p.name, ovs = data.overrides || {};
+    var hol = isHol(data.holidays, d), off = v.dayOff >= 0 && pd(d).getDay() === v.dayOff;
+    var eveL = !!lastHrs(v, d, shift, endS, def), av = avOf(data.holidays, v, d, shift, endS, def);
+    var ov = Object.prototype.hasOwnProperty.call(ovs, k) ? ovs[k] : null, dv = ov !== null ? ov : av, lv = RP.isLeave(dv);
+    var work = RP.isWork(dv), late = work ? Number((data.late || {})[k]) || 0 : 0, ot = Number((data.ot || {})[k]) || 0;
+    var cls = lv ? 'c' + dv : ov !== null ? (ov === 'H' ? 'cOH' : 'cOW') : (hol || off) ? 'cH' : eveL ? 'cL'
+      : (!isOS && (isPro(d) || isXP(data.extraPro, d))) ? 'cP' : 'cW';
+    return { out: false, v: dv, av: av, ov: ov, leave: lv, work: work, label: lv ? RP.LEAVE[dv].short : dv,
+      text: lv ? RP.LEAVE[dv].label : dv, cls: cls, late: late, ot: ot, dayOff: v.dayOff };
+  }
+
   G.RosterCalc = {
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
-    shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf,
+    shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell,
   };
 })();
