@@ -11,12 +11,15 @@ import path from 'node:path';
 import { htmlPages } from './pages.js';
 
 const ICONS = ['wms-icon-32.png', 'wms-logo.png', 'wms-icon-180.png'];
+// แอปทีม (ติดตั้งบนมือถือได้) ใช้ไอคอนน้องกล่องของตัวเอง — แยกจากโลโก้ WMS ให้รู้ว่าเป็นคนละแอป
+const TEAM_APP = ['team/index.html', 'team/roster/index.html', 'team/shiftlog/index.html'];
+const TEAM_ICONS = ['app-icon-32.png', 'app-icon-192.png', 'app-icon-180.png'];
 
 describe('ไอคอนของทุกหน้า', () => {
   for (const p of htmlPages()) {
     it(p.name, () => {
       const head = fs.readFileSync(p.file, 'utf8').split('</head>')[0];
-      for (const name of ICONS) {
+      for (const name of TEAM_APP.includes(p.name) ? TEAM_ICONS : ICONS) {
         const m = head.match(new RegExp(`<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]*${name.replace('.', '\\.')})"`));
         expect(m, `${p.name} ไม่มีลิงก์ ${name}`).not.toBe(null);
         expect(fs.existsSync(path.resolve(path.dirname(p.file), m[1])), `${p.name} ชี้ไป ${m[1]} ที่ไม่มีอยู่`).toBe(true);

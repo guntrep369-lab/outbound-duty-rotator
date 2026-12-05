@@ -2,7 +2,10 @@
  * @file team-shell.js — เมนูข้างซ้ายของแอปทีม หน้าตาเดียวกับเมนู WMS (.sysbar ใน wms-theme.css)
  *
  * แอปทีมเป็นแอปแยกจาก WMS จึงไม่ใช้ wms-shell.js / wms-modules.js (เมนูนั้นคือหน้าของ WMS)
- * แต่ใช้ CSS ชุดเดียวกัน: จอคอมเป็นแถบน้ำเงินเข้มกว้าง 240px สูงเต็มจอ จอมือถือกลายเป็นแถบบน
+ * แต่ใช้ CSS ชุดเดียวกัน: จอคอมเป็นแถบน้ำเงินเข้มกว้าง 240px สูงเต็มจอ
+ * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 4 ปุ่มใหญ่ (วันนี้ · ตารางกะ · สมุดกะ · ฉัน)
+ *   "ฉัน" เปิดแผ่นจากล่าง: ชื่อ / สิทธิ์ · สมาชิกทีม · ตั้งค่า (หัวหน้า) · ติดตั้งแอปบนมือถือ · ออกจากระบบ
+ *   ติดตั้งแอป: Chrome / Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ (beforeinstallprompt) · iPhone บอกวิธีกดแชร์
  *
  * หน้าในแอปทีมวางโครงแบบเดียวกับหน้า WMS:
  *   <div class="wms-shell"><div data-team-bar></div><div class="wms-main">…</div></div>
@@ -21,6 +24,7 @@
  *     opts.onSignOut  กดปุ่ม "ออก"
  *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #team #setup) ไม่โหลดหน้าใหม่
  *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
+ *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
  *   openCount(raw?)  งานค้างในสมุดกะจากข้อมูลในเครื่อง {n, oldest}
  *   icon(name, cls)  ไอคอนเส้น (lucide) ชุดเดียวกับเมนู ไว้ใช้หัวหน้า
  */
@@ -35,6 +39,9 @@
     notebook: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+    logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
   var ITEMS = [
@@ -52,6 +59,11 @@
     return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[name] || '') + '</svg>';
   }
   function pd(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  /** ลิงก์ของเมนู — หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่ */
+  function hrefOf(o, it) {
+    var base = o.base || './', q = o.q || '';
+    return it.page ? base + it.page + q : o.inPage ? '#' + it.id : base + q + (it.hash || '');
+  }
 
   /** งานค้างในสมุดกะ — นับจากข้อมูลในเครื่อง (หน้าตารางกะ / สมุดกะเก็บไว้ทุกครั้งที่ซิงก์) */
   function openCount(raw) {
@@ -86,7 +98,7 @@
       if (it.sep) return '<div class="tsh-sep" role="separator"></div>';
       if (it.head && !o.head) return '';
       // หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
-      var href = it.page ? base + it.page + q : o.inPage ? '#' + it.id : base + q + (it.hash || '');
+      var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
         it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) : '';
       var on = it.id === o.active;
@@ -105,19 +117,174 @@
         (o.onSignOut ? '<button type="button" class="sysbar-signout" data-tsh="out">ออก</button>' : '') + '</div>' : '');
   }
 
+  /* ── มือถือ: เมนูล่าง 4 ปุ่ม + แผ่น "ฉัน" (จอคอมซ่อนทั้งคู่ ใช้เมนูข้างเหมือนเดิม) ── */
+  var TABS = [ITEMS[0], ITEMS[1], ITEMS[2]];
+  var HOW_IOS = 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) → เลื่อนหา "เพิ่มไปยังหน้าจอโฮม" → กด "เพิ่ม"';
+  var HOW_OTHER = 'กดเมนู ⋮ ของเบราว์เซอร์ (มุมขวาบน) → เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"';
+  var tabsEl = null, sheetEl = null, sheetOpen = false, installEvt = null;
+
+  /** เปิดจากไอคอนบนหน้าจอแล้ว (ติดตั้งแล้ว) — ไม่ต้องชวนติดตั้งอีก */
+  function standalone() {
+    try { return G.matchMedia('(display-mode: standalone)').matches || G.navigator.standalone === true; } catch (e) { return false; }
+  }
+  function canInstall() { return !!installEvt && !standalone(); }
+  function isIOS() { var n = G.navigator || {}; return /iPhone|iPad|iPod/.test(n.userAgent || '') || (n.platform === 'MacIntel' && n.maxTouchPoints > 1); }
+
+  function tbadge(n, old) { return n ? '<b class="tsh-badge' + (old ? ' old' : '') + '">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
+  function tabsHtml(o) {
+    var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0;
+    var meOn = o.active === 'team' || o.active === 'setup';
+    return TABS.map(function (it) {
+      var on = it.id === o.active;
+      return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
+        '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.label) + '</span>' + (it.id === 'shiftlog' ? tbadge(oc.n, age >= 2) : '') + '</a>';
+    }).join('') +
+      '<button type="button" class="tsh-tab' + (meOn ? ' on' : '') + '" data-tsh="me" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
+      '<i class="tsh-pill">' + icon('user', '') + '</i><span>ฉัน</span>' +
+      (req ? tbadge(req) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>';
+  }
+  function sheetHtml(o) {
+    var base = o.base || './', req = o.head ? o.requests || 0 : 0;
+    var chips = (o.demo ? '<span class="tsh-chip">โหมดซ้อม</span>' : '') + (o.offline ? '<span class="tsh-chip off">ออฟไลน์</span>' : '') +
+      (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
+    var rows = ITEMS.filter(function (it) { return it.hash && (!it.head || o.head); }).map(function (it) {
+      return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
+        (it.id === 'team' ? tbadge(req) : '') + '</a>';
+    }).join('');
+    var inst = standalone() ? '' :
+      '<button type="button" class="tsh-row" data-tsh="install">' + icon('phone', '') +
+      '<span>ติดตั้งแอปบนมือถือ<small>ไอคอนน้องกล่องบนหน้าจอ เปิดเต็มจอเหมือนแอป</small></span></button>' +
+      '<p class="tsh-how" data-tsh-how hidden></p>';
+    return '<div class="tsh-sheet-bg" data-tsh="close"></div>' +
+      '<div class="tsh-sheet-card"><div class="tsh-grab" aria-hidden="true"></div>' +
+      '<div class="tsh-me"><img src="' + esc(base + 'art/mascot-hello.webp') + '" alt="" width="52" height="52" onerror="this.remove()">' +
+      '<div><b>' + esc(o.name || 'บัญชีนี้') + '</b><small>' + esc(o.roleLabel || '') + '</small>' + (chips ? '<span class="tsh-chips">' + chips + '</span>' : '') + '</div></div>' +
+      rows + inst +
+      (o.onSignOut ? '<button type="button" class="tsh-row out" data-tsh="out">' + icon('logout', '') + '<span>ออกจากระบบ</span></button>' : '') +
+      '<button type="button" class="tsh-close" data-tsh="close">ปิด</button></div>';
+  }
+
+  function drawTabs() {
+    var o = last;
+    if (!o || !doc.body) return;
+    if (!tabsEl) {
+      tabsEl = doc.createElement('nav');
+      tabsEl.className = 'tsh-tabs no-print';
+      tabsEl.setAttribute('aria-label', 'เมนูหลัก');
+      sheetEl = doc.createElement('div');
+      sheetEl.className = 'tsh-sheet no-print';
+      sheetEl.hidden = true;
+      sheetEl.setAttribute('role', 'dialog'); sheetEl.setAttribute('aria-modal', 'true'); sheetEl.setAttribute('aria-label', 'ฉัน');
+      doc.body.appendChild(tabsEl); doc.body.appendChild(sheetEl);
+      tabsEl.addEventListener('click', function (e) { if (e.target.closest('[data-tsh="me"]')) sheet(!sheetOpen); });
+      sheetEl.addEventListener('click', onSheet);
+    }
+    doc.documentElement.classList.add('tsh-on');
+    tabsEl.innerHTML = tabsHtml(o);
+    sheetEl.innerHTML = sheetHtml(o);
+  }
+  /** เปิด / ปิดแผ่น "ฉัน" — เปิดแล้วโฟกัสแถวแรก ปิดแล้วโฟกัสกลับปุ่ม "ฉัน" */
+  function sheet(open) {
+    if (!sheetEl) return;
+    var was = sheetOpen;
+    sheetOpen = !!open;
+    sheetEl.hidden = !sheetOpen;
+    var me = tabsEl.querySelector('[data-tsh="me"]');
+    if (me) me.setAttribute('aria-expanded', String(sheetOpen));
+    if (sheetOpen) { var f = sheetEl.querySelector('.tsh-row'); if (f) f.focus(); }
+    else if (was && me && doc.activeElement && sheetEl.contains(doc.activeElement)) me.focus();
+  }
+  function onSheet(e) {
+    var t = e.target.closest('[data-tsh]');
+    if (!t) return;
+    var k = t.getAttribute('data-tsh');
+    if (k === 'close' || k === 'go') return sheet(false);   // go = ลิงก์ ปล่อยให้ไปหน้านั้น / สลับแท็บด้วย #
+    if (k === 'out') { sheet(false); if (last && last.onSignOut) last.onSignOut(); return; }
+    if (k === 'install') install();
+  }
+  /** ติดตั้งแอป: มีหน้าต่างติดตั้งของเบราว์เซอร์ก็เปิดเลย · ไม่มี (iPhone / เบราว์เซอร์อื่น) บอกวิธีกดเอง */
+  function install() {
+    if (installEvt) {
+      var ev = installEvt;
+      installEvt = null;
+      ev.prompt();
+      Promise.resolve(ev.userChoice).then(drawTabs, drawTabs);
+      return;
+    }
+    var how = sheetEl.querySelector('[data-tsh-how]');
+    if (how) { how.textContent = isIOS() ? HOW_IOS : HOW_OTHER; how.hidden = false; }
+  }
+  function hide() { doc.documentElement.classList.remove('tsh-on'); sheet(false); }
+
+  // Chrome / Edge / Android: เก็บหน้าต่างติดตั้งไว้ให้ปุ่มในแผ่น "ฉัน" (ไม่ให้แถบเด้งเองกลางงาน) · ติดตั้งแล้วจุดเขียวหาย
+  G.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (last) drawTabs(); });
+  G.addEventListener('appinstalled', function () { installEvt = null; if (last) drawTabs(); });
+  doc.addEventListener('keydown', function (e) { if (sheetOpen && e.key === 'Escape') sheet(false); });
+
   var css = doc.createElement('style');
   css.textContent =
     // ที่ว่างของเมนูก่อนวาด — ขนาดเดียวกับ [data-wms-shell] เนื้อหาจะได้ไม่กระตุกตอนเมนูขึ้น
     // วาดแล้ว (.sysbar) ใช้ขนาดของเมนูเอง — มือถือเมนูสูงกว่า 52px (ชื่อ + แถบเมนูสองแถว) ถ้าล็อกไว้จะทับเนื้อหา
     '[data-team-bar]{view-transition-name:wms-menu}' +
-    '[data-team-bar]:not(.sysbar){background:#0F172A;flex-shrink:0;height:52px}' +
+    '[data-team-bar]:not(.sysbar){background:#0F172A;flex-shrink:0;height:44px}' +
     // เส้นคั่น: มือถือเป็นเส้นตั้งในแถบเมนู จอคอมเป็นเส้นนอนในเมนูข้าง
     '.tsh-sep{flex-shrink:0;width:1px;align-self:stretch;background:#1E293B;margin:4px}' +
     '@media (min-width:1024px){[data-team-bar]:not(.sysbar){width:240px;height:100vh}.tsh-sep{width:auto;height:1px;align-self:auto;margin:8px 10px}}' +
     '.tsh-chip{flex-shrink:0;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:600;background:#FEF3C7;color:#92400E!important}' +
     '.tsh-chip.off{background:#7F1D1D;color:#FEE2E2!important}' +
     '.tsh-chip.ro{background:#334155;color:#E2E8F0!important}' +
-    '@media print{[data-team-bar]{display:none!important}}';
+    // มือถือ: แถบบนเหลือชื่อแอป (+ป้ายซ้อม/ออฟไลน์) เมนูย้ายไปล่าง · เนื้อหาเว้นที่ล่างไม่ให้เมนูบัง · ป้ายรอ/สำเร็จยกขึ้นเหนือเมนู
+    '.tsh-tabs{display:none}' +
+    '@media (max-width:1023px){' +
+      '[data-team-bar].sysbar .sysbar-mods,[data-team-bar].sysbar .sysbar-user-name,[data-team-bar].sysbar .sysbar-signout{display:none}' +
+      'html.tsh-on body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}' +
+      'html.tsh-on .wms-busy,html.tsh-on .wms-cheer{bottom:calc(88px + env(safe-area-inset-bottom))}' +
+      'html.tsh-on .tsh-tabs{display:grid}' +
+    '}' +
+    '.tsh-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:repeat(4,1fr);gap:2px;' +
+      'padding:4px 6px calc(4px + env(safe-area-inset-bottom));background:rgba(15,23,42,.97);border-top:1px solid #1E293B;' +
+      'box-shadow:0 -6px 20px rgba(15,23,42,.18);font-family:var(--wms-font)}' +
+    '.tsh-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:4px 0;' +
+      'border:0;border-radius:14px;background:none;color:#94A3B8;font:500 12px/1.2 var(--wms-font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.tsh-tab:active{background:#172135}' +
+    '.tsh-tab:focus-visible{outline:2px solid #A5B4FC;outline-offset:-2px}' +
+    '.tsh-pill{display:flex;align-items:center;justify-content:center;width:58px;height:32px;border-radius:16px;transition:background .15s}' +
+    '.tsh-pill svg{width:23px;height:23px}' +
+    '.tsh-tab.on{color:#fff;font-weight:600}' +
+    '.tsh-tab.on .tsh-pill{background:#312E81;color:#C7D2FE}' +
+    '.tsh-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#F59E0B;color:#1C1917;font:700 10.5px/18px var(--wms-font);text-align:center;font-variant-numeric:tabular-nums}' +
+    '.tsh-badge.old{background:#EF4444;color:#fff}' +
+    '.tsh-tab .tsh-badge{position:absolute;top:3px;left:calc(50% + 8px);box-shadow:0 0 0 2px #0F172A}' +
+    '.tsh-dot{position:absolute;top:7px;left:calc(50% + 10px);width:10px;height:10px;border-radius:50%;background:#34D399;box-shadow:0 0 0 2px #0F172A}' +
+    // แผ่น "ฉัน" เลื่อนขึ้นจากล่าง
+    '.tsh-sheet{position:fixed;inset:0;z-index:900;display:flex;align-items:flex-end;justify-content:center}' +
+    '.tsh-sheet[hidden]{display:none}' +
+    '.tsh-sheet-bg{position:absolute;inset:0;background:rgba(15,23,42,.5);animation:tsh-fade .2s ease}' +
+    '.tsh-sheet-card{position:relative;width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);' +
+      'border-radius:20px 20px 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(15,23,42,.25);' +
+      'font-family:var(--wms-font);animation:tsh-up .25s cubic-bezier(.2,.9,.3,1)}' +
+    '.tsh-grab{width:40px;height:4px;border-radius:2px;background:var(--wms-border2,#CBD5E1);margin:0 auto 8px}' +
+    '.tsh-me{display:flex;align-items:center;gap:12px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid var(--wms-border,#E2E8F0)}' +
+    '.tsh-me img{width:52px;height:52px;object-fit:contain;flex-shrink:0}' +
+    '.tsh-me b{display:block;font-size:16px;line-height:1.35}' +
+    '.tsh-me small{display:block;font-size:12.5px;color:var(--wms-muted,#64748B)}' +
+    '.tsh-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}' +
+    '.tsh-row{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:8px 10px;border:0;border-radius:12px;background:none;' +
+      'color:var(--wms-text,#0F172A);font:500 15px/1.35 var(--wms-font);text-decoration:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.tsh-row:hover,.tsh-row:active{background:var(--wms-surface2,#F1F5F9)}' +
+    '.tsh-row:focus-visible{outline:2px solid var(--wms-primary,#4F46E5);outline-offset:-2px}' +
+    '.tsh-row svg{width:22px;height:22px;flex-shrink:0;color:var(--wms-primary,#4F46E5)}' +
+    '.tsh-row small{display:block;font-size:12px;font-weight:400;color:var(--wms-muted,#64748B)}' +
+    '.tsh-row .tsh-badge{margin-left:auto}' +
+    '.tsh-row.out,.tsh-row.out svg{color:#B91C1C}' +
+    '.tsh-how{margin:0 6px 8px 46px;padding:8px 12px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#5B21B6;font-size:13px;line-height:1.6}' +
+    '.tsh-close{display:block;width:100%;margin-top:6px;min-height:46px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:var(--wms-surface,#fff);' +
+      'color:var(--wms-text,#0F172A);font:600 14px var(--wms-font);cursor:pointer}' +
+    '@keyframes tsh-up{from{transform:translateY(100%)}to{transform:none}}' +
+    '@keyframes tsh-fade{from{opacity:0}}' +
+    '@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}' +
+    '@media (min-width:1024px){.tsh-tabs,.tsh-sheet{display:none!important}}' +
+    '@media print{[data-team-bar],.tsh-tabs,.tsh-sheet{display:none!important}}';
   (doc.head || doc.documentElement).appendChild(css);
 
   var last = null, drawn = '';
@@ -139,6 +306,7 @@
       var out = slot.querySelector('[data-tsh=out]');
       if (out) out.onclick = function () { out.disabled = true; Promise.resolve(o.onSignOut()).then(function () { out.disabled = false; }, function () { out.disabled = false; }); };
     });
+    drawTabs();
   }
 
   // ⓘ ข้างชื่อหน้า (wms-theme.css) — ใน WMS wms-shell.js เป็นคนเปิด/ปิด แอปทีมไม่ได้โหลดตัวนั้น
@@ -151,5 +319,5 @@
   // หน้าตารางกะ / สมุดกะ บันทึกข้อมูล (งานค้างเปลี่ยน) หรืออีกแท็บบันทึก → เลขบนเมนูตามทัน
   G.addEventListener('storage', function (e) { if (e.key === DATA_KEY) refresh(); });
 
-  G.TeamShell = { mount: mount, refresh: refresh, openCount: openCount, html: html, icon: icon };
+  G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml };
 })(window);

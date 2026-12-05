@@ -483,6 +483,15 @@ gently, jumps when sign-in works, and wobbles on a wrong password; it stays stil
 reduce motion. The card greets by time of day and has a show-password button. It can remember the email
 on this computer (never the password), and the first-time help sits behind the "i" button.
 
+**On a phone:** below 1024px wide the top bar shows only the app name, and four large buttons sit at the
+bottom: วันนี้ · ตารางกะ · สมุดกะ · ฉัน ([`team-shell.js`](public/team/team-shell.js)). "ฉัน" opens a sheet
+from the bottom with your name and role, สมาชิกทีม, ตั้งค่า (heads only), "ติดตั้งแอปบนมือถือ", and
+ออกจากระบบ. The team app can be installed as a phone app
+([`manifest.webmanifest`](public/team/manifest.webmanifest), mascot icons `app-icon-*.png`, opens full
+screen). On Chrome/Android the button opens the browser's install window, and a green dot on "ฉัน" shows
+that the app can be installed. On iPhone the button explains Share → Add to Home Screen. There is no
+service worker, so nothing is cached and every push shows up on the next open.
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off

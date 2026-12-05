@@ -344,4 +344,73 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     listeners.storage({ key: 'wms:team:roster' });
     expect(slot.innerHTML).not.toContain('sysmod-badge');
   });
+
+  it('มือถือ: เมนูล่าง 4 ปุ่ม วันนี้ · ตารางกะ · สมุดกะ · ฉัน — ลิงก์ชุดเดียวกับเมนูข้าง · เลขงานค้างอยู่ที่สมุดกะ', () => {
+    const { S } = shell({ employees: [], shiftLog: { a: { open: true, date: iso(Date.now() - 3 * DAY) } } });
+    const t = S.tabsHtml({ base: BASE, q: '?team=demo', active: 'roster' });
+    expect([...t.matchAll(/class="tsh-tab[^"]*"/g)]).toHaveLength(4);
+    expect(t).toContain('<a class="tsh-tab on" aria-current="page" href="' + BASE + 'roster/?team=demo" data-tab="roster">');
+    expect(t).toContain('href="' + BASE + '?team=demo" data-tab="home"');
+    expect(t).toMatch(/data-tab="shiftlog">.*?<b class="tsh-badge old">1<\/b><\/a>/);
+    expect(t).toContain('data-tsh="me" aria-haspopup="dialog" aria-expanded="false"');
+    // หน้าแรกแอปทีม: วันนี้เป็นแท็บในหน้า · อยู่หน้าทีม / ตั้งค่า = ปุ่ม "ฉัน" ติดไฟ · หัวหน้าเห็นเลขคำขอที่ "ฉัน"
+    const home = S.tabsHtml({ base: BASE, q: '', active: 'team', inPage: true, head: true, requests: 2 });
+    expect(home).toContain('href="#home" data-tab="home"');
+    expect(home).toMatch(/<button type="button" class="tsh-tab on" data-tsh="me"[^>]*>.*<b class="tsh-badge">2<\/b><\/button>/);
+    expect(S.tabsHtml({ base: BASE, active: 'home', head: false, requests: 2 })).not.toContain('tsh-badge">2');
+  });
+
+  it('แผ่น "ฉัน": ชื่อ (กันโค้ดแปลก) · สมาชิกทีม · ตั้งค่าเฉพาะหัวหน้า · ติดตั้งแอป · ออกจากระบบ', () => {
+    const { S } = shell();
+    const s = S.sheetHtml({ base: BASE, q: '', active: 'home', inPage: true, name: 'ก้อง<b>', roleLabel: 'หัวหน้ากะ', role: 'lead', demo: true, onSignOut() {} });
+    expect(s).toContain('<b>ก้อง&lt;b&gt;</b><small>หัวหน้ากะ</small>');
+    expect(s).toContain('href="#team" data-tsh="go"');
+    expect(s).not.toContain('#setup');
+    expect(s).toContain('data-tsh="install"');
+    expect(s).toContain('data-tsh="out"');
+    expect(s).toContain('>โหมดซ้อม</span>');
+    const head = S.sheetHtml({ base: BASE, q: '?team=demo', active: 'roster', head: true, requests: 4 });
+    expect(head).toContain('href="' + BASE + '?team=demo#setup" data-tsh="go"');
+    expect(head).toMatch(/#team" data-tsh="go">.*?<b class="tsh-badge">4<\/b><\/a>/);
+    expect(head).not.toContain('data-tsh="out"');
+  });
+
+  it('ติดตั้งแอป: เก็บหน้าต่างติดตั้งของเบราว์เซอร์ไว้ (ไม่เด้งเอง) แล้วขึ้นจุดเขียวที่ "ฉัน" จนกว่าจะติดตั้ง', () => {
+    const { S, listeners } = shell();
+    expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-dot');
+    let stopped = false;
+    listeners.beforeinstallprompt({ preventDefault() { stopped = true; } });
+    expect(stopped).toBe(true);
+    expect(S.tabsHtml({ base: BASE, active: 'home' })).toContain('class="tsh-dot"');
+    listeners.appinstalled();
+    expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-dot');
+  });
+
+  it('เมนูล่าง / แผ่น "ฉัน" มีแค่บนจอแคบ · จอคอมใช้เมนูข้างเหมือนเดิม · หน้าเข้าสู่ระบบซ่อนเมนูล่าง', () => {
+    const src = read('team/team-shell.js');
+    expect(src).toContain("'@media (min-width:1024px){.tsh-tabs,.tsh-sheet{display:none!important}}'");
+    expect(src).toContain("'html.tsh-on body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}'");
+    expect(src).toContain('@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}');
+    expect(read('team/index.html')).toContain("if (v !== 'app' && window.TeamShell && TeamShell.hide) TeamShell.hide();");
+  });
+
+  it('ติดตั้งเป็นแอปได้: manifest ชี้ไอคอนที่ขนาดตรงจริง · ทุกหน้าของแอปทีมลิงก์ manifest + สีแถบบน + เว้นขอบล่าง iPhone', () => {
+    const man = JSON.parse(read('team/manifest.webmanifest'));
+    expect([man.name, man.short_name, man.start_url, man.scope, man.display]).toEqual(['Outbound Team', 'Outbound', './', './', 'standalone']);
+    const sizes = new Set();
+    for (const ic of man.icons) {
+      const png = fs.readFileSync(path.resolve(__dirname, '../../public/team', ic.src));
+      const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+      expect(`${w}x${h}`, ic.src).toBe(ic.sizes);
+      sizes.add(ic.sizes + ' ' + ic.purpose);
+    }
+    expect([...sizes].sort()).toEqual(['192x192 any', '512x512 any', '512x512 maskable']);
+    for (const [f, up] of [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../']]) {
+      const head = read(f).split('</head>')[0];
+      expect(head).toContain(`<link rel="manifest" href="${up}manifest.webmanifest">`);
+      expect(head).toContain('<meta name="theme-color" content="#0F172A">');
+      expect(head).toContain('viewport-fit=cover');
+      expect(head).toContain(`<link rel="apple-touch-icon" href="${up}app-icon-180.png">`);
+    }
+  });
 });

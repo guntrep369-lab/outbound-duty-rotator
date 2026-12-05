@@ -2,11 +2,18 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Outbound Team — แอปของทีม</title>
-<link rel="icon" type="image/png" sizes="32x32" href="../wms-icon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
-<link rel="apple-touch-icon" href="../wms-icon-180.png">
+<!-- แอปทีมมีไอคอนน้องกล่องของตัวเอง (ไม่ใช่โลโก้ WMS) · ติดตั้งบนมือถือได้ด้วย manifest.webmanifest -->
+<link rel="icon" type="image/png" sizes="32x32" href="app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png">
+<link rel="apple-touch-icon" href="app-icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
 <link rel="stylesheet" href="../wms-theme.css">
 <!--
   แอปของทีม Outbound เท่านั้น — แยกจาก WMS (ไม่มีหน้าเข้าระบบ wms-gate และไม่อยู่ในเมนู WMS)
@@ -422,6 +429,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   /** ล็อกอิน / สมัคร / รอ อยู่ในหน้าแยกสองฝั่ง (#gate) · ในแอป = เมนูข้าง + เนื้อหาเต็มจอ (#v-app) */
   function show(v) {
     VIEWS.forEach(function (k) { $('v-' + k).hidden = k !== v; }); $('gate').hidden = v === 'app';
+    if (v !== 'app' && window.TeamShell && TeamShell.hide) TeamShell.hide();   // หน้าเข้าสู่ระบบ / รออนุมัติ ไม่มีเมนูล่างมือถือ
     // จอคอม: เคอร์เซอร์รอในช่องที่ต้องพิมพ์ (จำอีเมลไว้แล้ว = ช่องรหัส) · มือถือไม่ทำ (แป้นพิมพ์จะเด้งบังจอ)
     if (v === 'auth' && window.matchMedia && matchMedia('(min-width:1024px)').matches) setTimeout(function () { ($('a-email').value ? $('a-pw') : $('a-email')).focus(); }, 0);
   }
