@@ -41,6 +41,12 @@
   function art(start) { var m = mins(start); return m < 660 ? 'morning' : m < 1020 ? 'evening' : 'night'; }
 
   /**
+   * ฉากหน้าเข้าสู่ระบบตามเวลาตอนนี้ (art/login-<ฉาก>.webp) — ให้ตรงกับรูปการ์ดกะ:
+   * ตี 5 – บ่าย 3 โมงกว่า = เช้า (ช่วงกะเช้า) · 4 โมงเย็น – 1 ทุ่มกว่า = เย็น · 1 ทุ่ม – ตี 4 กว่า = กลางคืน
+   */
+  function scene(t) { var h = t.getHours(); return h >= 5 && h < 16 ? 'morning' : h >= 16 && h < 19 ? 'evening' : 'night'; }
+
+  /**
    * งานค้างในสมุดกะ — แบบเดียวกับเลขบนเมนู (team-shell.js openCount) และแยกที่ค้างข้ามวัน
    * ack / done / orders ไม่ใช่งาน (ไม่มี open) จึงไม่ถูกนับอยู่แล้ว
    */
@@ -126,5 +132,5 @@
     return n.split(/\s+/)[0] || p.name;
   }
 
-  G.TeamToday = { build: build, short: short, dateText: dateText, greet: greet, art: art };
+  G.TeamToday = { build: build, short: short, dateText: dateText, greet: greet, art: art, scene: scene };
 })(typeof window !== 'undefined' ? window : globalThis);

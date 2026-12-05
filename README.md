@@ -477,6 +477,12 @@ than today), today's orders, and when yesterday's last shift finished. It reads 
 rules) and pulls changes from the team app every minute while the tab is open. The box mascot (น้องกล่อง)
 and the shift pictures live in [`public/team/art/`](public/team/art/). A missing picture just hides itself.
 
+**Sign-in screen:** the left panel shows the warehouse at sunrise, dusk, or night, depending on the time
+(`TeamToday.scene`, pictures `art/login-*.webp`), with the mascot standing in the yard. The mascot floats
+gently, jumps when sign-in works, and wobbles on a wrong password; it stays still on computers set to
+reduce motion. The card greets by time of day and has a show-password button. It can remember the email
+on this computer (never the password), and the first-time help sits behind the "i" button.
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off

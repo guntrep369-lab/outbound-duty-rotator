@@ -121,6 +121,38 @@ describe('หน้าวันนี้ — กรณีข้อมูลไ�
     expect([4, 8, 13, 19].map((h) => TD.greet(at(8, h)))).toEqual(['ดึกแล้ว ทำงานกะดึกอยู่', 'สวัสดีตอนเช้า', 'สวัสดีตอนบ่าย', 'สวัสดีตอนเย็น']);
     expect(['07:00', '10:00', '16:00', '22:00'].map(TD.art)).toEqual(['morning', 'morning', 'evening', 'night']);
   });
+
+  it('ฉากหน้าเข้าสู่ระบบตามเวลา: ตี 5–บ่าย 3 กว่า เช้า · 4 โมงเย็น–1 ทุ่ม เย็น · นอกนั้นกลางคืน', () => {
+    const at5 = (h, m = 0) => TD.scene(at(5, h, m));
+    expect([0, 4, 5, 9, 15].map((h) => at5(h))).toEqual(['night', 'night', 'morning', 'morning', 'morning']);
+    expect([at5(15, 59), at5(16), at5(18, 59), at5(19), at5(23, 59)]).toEqual(['morning', 'evening', 'evening', 'night', 'night']);
+  });
+});
+
+describe('หน้าเข้าสู่ระบบแอปทีม', () => {
+  const PAGE = read('team/index.html');
+  const art = (n) => path.resolve(__dirname, '../../public/team/art', n);
+
+  it('ฉากโกดังซ้ายมีครบ 3 ช่วงเวลา · ไม่มีไฟล์ = ซ่อนรูป เหลือพื้นกรมท่า', () => {
+    for (const s of ['morning', 'evening', 'night']) expect(fs.existsSync(art(`login-${s}.webp`)), `ไม่มี login-${s}.webp`).toBe(true);
+    expect(PAGE).toContain("src = 'art/login-' + sc + '.webp'");
+    expect(PAGE).toMatch(/<img class="tm-scene" id="scene"[^>]*onerror="this\.classList\.add\('img-gone'\)"/);
+  });
+
+  it('น้องกล่องขยับ แต่หยุดเมื่อเครื่องตั้งลดการเคลื่อนไหว · ซ่อนอยู่ก็ไม่หน่วงการเข้า', () => {
+    expect(PAGE).toContain('@media (prefers-reduced-motion:reduce){ .tm-hero *,.tm-hero::after{animation:none!important} }');
+    expect(PAGE).toContain("if (!h || !h.offsetParent || (REDUCE && REDUCE.matches)) return Promise.resolve();");
+    expect(PAGE).toContain('id="hero" aria-hidden="true"');
+  });
+
+  it('การ์ด: ปุ่มเข้าเด่นปุ่มเดียว สมัครเป็นลิงก์ · 👁 บอกสถานะให้โปรแกรมอ่านจอ · จำแค่อีเมล ไม่จำรหัส', () => {
+    expect(PAGE).toContain('<button type="submit" class="btn pri au-go" id="a-in">');
+    expect(PAGE).toContain('<button type="button" class="btn link" id="a-up">สมัครใหม่</button>');
+    expect(PAGE).toContain("b.setAttribute('aria-pressed', String(open)); b.setAttribute('aria-label', label);");
+    expect(PAGE).toContain("EMAIL_KEY = 'wms:team:email'");
+    expect(PAGE).not.toMatch(/localStorage\.setItem\([^)]*a-pw/);
+    expect(PAGE).toContain('aria-controls="au-help"');
+  });
 });
 
 describe('หน้าแรกแอปทีมใช้หน้าวันนี้', () => {
