@@ -122,6 +122,11 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 .tm-data{font-size:13px;margin:0 0 12px;padding:7px 10px;border-radius:8px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
 .tm-data.warn{background:#FEF3C7;border-color:#FCD34D;color:#92400E}
 .tm-data a{color:inherit;font-weight:600}
+.tm-data.ok{background:#ECFDF5;border-color:#A7F3D0;color:#065F46}
+.tm-warn{color:#B45309;font-weight:600}
+/* 3 บรรทัดให้วางในสคริปต์สำรอง — ขึ้นครั้งเดียวหลังสร้างรหัส */
+.tm-code{background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:10px 12px;margin:-6px 0 12px;font-size:12px;color:#92400E;line-height:1.6}
+.tm-code textarea{display:block;width:100%;margin:6px 0 8px;padding:6px 8px;border:1px solid var(--wms-border2);border-radius:6px;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--wms-text);background:#fff;resize:none;white-space:pre;overflow-x:auto}
 </style>
 </head>
 <body>
@@ -247,10 +252,25 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       <p class="tm-msg" id="imp-msg"></p>
       <p class="tm-legend">ยกแล้ว ตารางกะ / สมุดกะ ทุกเครื่องใช้ชุดนี้ · ชีตเดิมไม่ถูกแก้อีก (เก็บไว้ดูย้อนหลังได้) · ยกซ้ำได้ แต่ของในแอปทีมจะถูกแทนทั้งชุด<br>ชีตเดิม = ใช้ URL กับรหัสตารางกะที่ตั้งไว้ในหน้าตั้งค่า WMS ของเครื่องนี้ · ไม่มี ใช้เครื่องที่เปิดตารางกะประจำ หรือกด "ส่งออกไฟล์" ในหน้าตารางกะเดิมแล้วยกจากไฟล์</p>
 
+      <div class="tm-bar"><h3>สำรองไป Google Drive</h3></div>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>วิธี</th><th>สถานะ</th><th></th></tr></thead><tbody id="bk-tb"></tbody></table></div>
+      <div class="tm-code" id="bk-code" hidden>
+        <b>วางทับ 3 บรรทัดบนสุดของ team-backup.gs</b> แล้วเรียกใช้ installBackup · ขึ้นครั้งเดียว ออกจากหน้านี้แล้วดูอีกไม่ได้
+        <textarea id="bk-lines" rows="3" readonly spellcheck="false" aria-label="3 บรรทัดสำหรับสคริปต์สำรอง"></textarea>
+        <button type="button" class="btn pri" id="bk-copy">คัดลอก 3 บรรทัด</button> <button type="button" class="btn" id="bk-hide">ซ่อน</button>
+      </div>
+      <p class="tm-msg" id="bk-msg"></p>
+      <p class="tm-legend">ตั้งครั้งเดียว: script.google.com → โปรเจกต์ใหม่ → วางไฟล์ team-backup.gs → กด "สร้างรหัส" แล้ววาง 3 บรรทัดทับของเดิม → เลือก installBackup กด ▶ เรียกใช้ → อนุญาตสิทธิ์<br>ได้ไฟล์ทุกคืนตี 2 ในโฟลเดอร์ "Outbound Team สำรอง" ของ Drive คนตั้ง เก็บ 60 วัน · กู้ = ดาวน์โหลดไฟล์จาก Drive แล้วกด "เลือกไฟล์…" ในส่วนยกข้อมูลด้านบน · ไฟล์มีชื่อพนักงาน วันลา OT ทั้งหมด อย่าแชร์โฟลเดอร์</p>
+
       <div class="tm-bar"><h3>หน้าให้คนนอก — เปิดด้วยลิงก์ ไม่ต้องล็อกอิน</h3></div>
       <div class="tm-scroll"><table class="tm-t"><thead><tr><th>หน้า</th><th>เห็นอะไร</th><th>สถานะ</th><th>รหัสใหม่</th><th></th></tr></thead><tbody id="share-tb"></tbody></table></div>
       <p class="tm-msg" id="share-msg"></p>
-      <p class="tm-legend">รหัสยาวอย่างน้อย 8 ตัว · HR กับ Logis ต้องคนละรหัส · ตั้งแล้วคัดลอกลิงก์ให้เอง<br>ใส่รหัสเดิมจาก Apps Script (HR_TOKEN / VIEW_TOKEN) ได้ — ลิงก์ที่ส่งไปแล้วใช้ต่อได้ทันที · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที · ฐานเก็บแค่ค่าแฮช ไม่มีใครดูรหัสย้อนหลังได้ ลืมก็ตั้งใหม่</p>
+      <p class="tm-legend">รหัสยาวอย่างน้อย 8 ตัว · HR กับ Logis ต้องคนละรหัส · ตั้งแล้วคัดลอกลิงก์ให้เอง<br>ใส่รหัสเดิมจาก Apps Script (HR_TOKEN / VIEW_TOKEN) ได้ — ลิงก์ที่ส่งไปแล้วใช้ต่อได้ทันที · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที · ฐานเก็บแค่ค่าแฮช ไม่มีใครดูรหัสย้อนหลังได้ ลืมก็ตั้งใหม่<br>เปิดลิงก์ล่าสุด = มีคนเปิดหน้านั้นจากลิงก์ (ไม่นับปุ่ม 🔗 ของหัวหน้า)</p>
+
+      <div class="tm-bar"><h3>ปิดชีตตารางกะเดิม</h3></div>
+      <p class="tm-data" id="off-state"></p>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ก่อนปิด</th><th>สถานะ</th></tr></thead><tbody id="off-tb"></tbody></table></div>
+      <p class="tm-legend">ครบแล้วปิด: เปิดชีตตารางกะเดิม → ส่วนขยาย → Apps Script → การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → เก็บถาวร (สคริปต์ชีตหยุดตอบ) · แชร์ชีตเหลือสิทธิ์ "ผู้ดู" เก็บไว้ดูย้อนหลัง ไม่ต้องลบ<br>ลิงก์ HR / Logis ที่ส่งไปแล้วเปิดจากแอปทีมอยู่แล้ว ปิดชีตแล้วยังใช้ได้</p>
     </div>
   </div>
 </div><!-- /.wms-main -->
@@ -283,7 +303,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
   var HEAD = {
     home: ['gauge', 'ภาพรวม', 'คนในทีม · หน้าในแอปทีม · ข้อมูลตารางกะ / สมุดกะ อยู่ที่ไหน · ทุกหน้าเปิดได้จากเมนูข้าง'],
     team: ['users', 'สมาชิกทีม', 'อนุมัติคนขอเข้าทีม · ตั้งสิทธิ์ · ปิดใช้งาน — หัวหน้าแก้ช่องไหนบันทึกทันที'],
-    setup: ['settings', 'ตั้งค่า', 'ยกข้อมูลตารางกะ + สมุดกะ เดิมขึ้นแอปทีม · รหัสหน้า HR / Logis ที่เปิดด้วยลิงก์'],
+    setup: ['settings', 'ตั้งค่า', 'ยกข้อมูลเดิม / กู้จากไฟล์สำรอง · สำรองไป Drive ทุกคืน · รหัสหน้า HR / Logis · เช็คก่อนปิดชีตเดิม'],
   };
   /** แท็บจาก # ในที่อยู่ — เมนูข้างเป็นลิงก์ #home #team #setup (#import = ปุ่มยกข้อมูลจากหน้าตารางกะ) */
   function tabFromHash() { var h = location.hash; return h === '#team' ? 'team' : (h === '#setup' || h === '#import') ? 'setup' : 'home'; }
@@ -370,7 +390,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     });
   });
   async function signOutNow() {
-    await db.signOut(); tab = 'home'; syncer = null; meta = null; shares = null; lists = { members: [], requests: [] };
+    await db.signOut(); tab = 'home'; syncer = null; meta = null; shares = null; lists = { members: [], requests: [] }; hideCode();
     try { localStorage.removeItem('wms:team:me'); } catch (e) {}
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     await route();
@@ -405,6 +425,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
   async function openTab(t) {
     tab = t;
     if (t === 'setup' && !isHead()) t = tab = 'home';
+    if (t !== 'setup') hideCode();      // รหัสสำรองขึ้นครั้งเดียว ออกจากแท็บแล้วไม่ค้างบนจอ
     $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team'; $('t-setup').hidden = t !== 'setup';
     var h = HEAD[t];
     $('head-ic').innerHTML = SH ? SH.icon(h[0], '') : '';
@@ -446,23 +467,25 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       : '<span class="tm-faint">ยังไม่มี — เปิดหน้าแล้วโหลดจากแอปทีมเอง</span>';
     renderData(); renderHomeShare(); shell();
   }
-  /** หัวหน้า: หน้า HR / Logis เปิดอยู่ไหม (ตั้งรหัสในเมนูตั้งค่า) */
+  /** หัวหน้า: หน้า HR / Logis เปิดอยู่ไหม · สำรองไป Drive ล่าสุดเมื่อไร (ตั้งในเมนูตั้งค่า) */
   function renderHomeShare() {
     $('home-share').innerHTML = !isHead() ? '' : SHARE.map(function (x) {
       var st = shares && shares[x.kind];
       return '<tr><td><b>หน้า ' + x.label + '</b> <span class="tm-faint">ลิงก์</span></td><td class="wrap">' + x.what + '</td>' +
         '<td>' + (!shares ? '<span class="tm-faint">…</span>' : st ? '✓ เปิดอยู่' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
         '<td class="end"><a class="btn" href="#setup">ตั้งรหัส</a></td></tr>';
-    }).join('');
+    }).join('') +
+      '<tr><td><b>สำรองไป Drive</b></td><td class="wrap">ข้อมูลทั้งชุด ทุกคืนตี 2</td><td>' + bkText(shares && shares.backup) + '</td>' +
+      '<td class="end"><a class="btn" href="#setup">ตั้งค่า</a></td></tr>';
   }
 
   /* ── ข้อมูลตารางกะ / สมุดกะ ในแอปทีม: ยกแล้วหรือยัง ── */
-  var FROM = { sheet: 'ชีตเดิม', device: 'เครื่องของหัวหน้า', file: 'ไฟล์' };
-  var FROM_HERE = { sheet: 'ชีตเดิม', device: 'เครื่องนี้', file: 'ไฟล์' };
+  var FROM = { sheet: 'ชีตเดิม', device: 'เครื่องของหัวหน้า', file: 'ไฟล์', backup: 'ไฟล์สำรอง' };
+  var FROM_HERE = { sheet: 'ชีตเดิม', device: 'เครื่องนี้', file: 'ไฟล์', backup: 'ไฟล์สำรอง' };
   async function loadMeta() {
     try { var r = await db.kvGet([TS.META]); meta = r[0] && r[0].v ? r[0].v : null; }
     catch (e) { return; }
-    renderData(); renderImport();
+    renderData(); renderImport(); renderOff();
   }
   function metaText() {
     if (!meta) return '';
@@ -494,7 +517,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     $('imp-tb').innerHTML =
       row('sheet', 'ชีตเดิม', sh ? 'ดึงฉบับล่าสุดจากชีตตอนกด (แนะนำ — ทุกเครื่องเคยส่งขึ้นชีตนี้)' : 'เครื่องนี้ยังไม่ได้ตั้ง URL / รหัสตารางกะ ในหน้าตั้งค่า WMS', 'ยกจากชีต', !sh) +
       row('device', 'เครื่องนี้', dev ? esc(TS.describe(dev)) : 'ไม่มีข้อมูลตารางกะในเครื่องนี้', 'ยกจากเครื่องนี้', !dev) +
-      row('file', 'ไฟล์', 'ไฟล์ที่กด "ส่งออกไฟล์" จากหน้าตารางกะ · ไฟล์สำรองหน้าตั้งค่า WMS · shift-program.html', 'เลือกไฟล์…', false);
+      row('file', 'ไฟล์', 'ไฟล์สำรองแอปทีม (Drive / ⬇ ดาวน์โหลด) = กู้คืน · ไฟล์ "ส่งออกไฟล์" จากหน้าตารางกะ · ไฟล์สำรอง WMS · shift-program.html', 'เลือกไฟล์…', false);
   }
   var syncer = null;
   function teamSync() {
@@ -515,14 +538,17 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     });
     return syncer;
   }
-  async function doImport(data, from, rev) {
-    var msg = 'ยกข้อมูลจาก' + FROM_HERE[from] + ' ขึ้นแอปทีม?\n\nในนั้น: ' + TS.describe(data) +
-      (meta ? '\n\n⚠ ของในแอปทีมตอนนี้จะถูกแทนทั้งชุด (' + metaText() + ')\nที่ทีมบันทึกหลังจากนั้นจะหายถ้าไม่มีในชุดนี้' : '\n\nยกแล้วทุกเครื่องในทีมใช้ชุดนี้ ชีตเดิมไม่ถูกแก้อีก');
+  /** bk = ไฟล์สำรองของแอปทีม {made, from, rows} (กู้คืน) */
+  async function doImport(data, from, rev, bk) {
+    var ask = bk ? 'กู้จากไฟล์สำรอง' + (bk.made ? ' (สำรองเมื่อ ' + when(bk.made) + ')' : '') + ' ขึ้นแอปทีม?' : 'ยกข้อมูลจาก' + FROM_HERE[from] + ' ขึ้นแอปทีม?';
+    var msg = ask + '\n\nในนั้น: ' + TS.describe(data) +
+      (bk ? '\n\n⚠ ของในแอปทีมตอนนี้จะถูกแทนทั้งชุดด้วยไฟล์นี้\nที่ทีมบันทึกหลังเวลาสำรองจะหาย — ใช้ตอนข้อมูลเสียเท่านั้น'
+        : meta ? '\n\n⚠ ของในแอปทีมตอนนี้จะถูกแทนทั้งชุด (' + metaText() + ')\nที่ทีมบันทึกหลังจากนั้นจะหายถ้าไม่มีในชุดนี้' : '\n\nยกแล้วทุกเครื่องในทีมใช้ชุดนี้ ชีตเดิมไม่ถูกแก้อีก');
     if (!confirm(msg)) { say('imp-msg', ''); return; }
-    say('imp-msg', '⏳ กำลังยกข้อมูล…', true);
+    say('imp-msg', bk ? '⏳ กำลังกู้ข้อมูล…' : '⏳ กำลังยกข้อมูล…', true);
     try {
       var r = await teamSync().importData(data, { from: from, rev: rev || null });
-      say('imp-msg', '✓ ยกแล้ว ' + r.buckets + ' ก้อน — เปิดตารางกะ / สมุดกะ ได้เลย ทุกเครื่องจะได้ชุดนี้', true);
+      say('imp-msg', (bk ? '✓ กู้แล้ว ' : '✓ ยกแล้ว ') + r.buckets + ' ก้อน — เปิดตารางกะ / สมุดกะ ได้เลย ทุกเครื่องจะได้ชุดนี้', true);
     } catch (e) { say('imp-msg', errText(e)); }
     await loadMeta();
   }
@@ -551,7 +577,8 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     rd.onload = function () {
       var res = TS.readFile(String(rd.result || ''));
       if (res.error) return say('imp-msg', res.error + ' (' + f.name + ')');
-      doImport(res.data, 'file', null);
+      if (res.backup) doImport(res.data, 'backup', null, res.backup);
+      else doImport(res.data, 'file', null);
     };
     rd.onerror = function () { say('imp-msg', 'เปิดไฟล์ไม่ได้'); };
     rd.readAsText(f);
@@ -565,13 +592,14 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
   async function loadShares() {
     if (!isHead()) return;
     try { shares = await db.shareState(); } catch (e) { say('share-msg', errText(e)); }
-    renderShares(); renderHomeShare();
+    renderShares(); renderBackup(); renderOff(); renderHomeShare();
   }
   function renderShares() {
     $('share-tb').innerHTML = SHARE.map(function (x) {
       var st = shares && shares[x.kind];
       return '<tr data-k="' + x.kind + '"><td><b>' + x.label + '</b></td><td class="wrap">' + x.what + '</td>' +
-        '<td>' + (st ? '✓ เปิดอยู่ <span class="tm-faint">ตั้ง ' + when(st.at) + (st.by ? ' · ' + esc(st.by) : '') + '</span>' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
+        '<td>' + (st ? '✓ เปิดอยู่ <span class="tm-faint">ตั้ง ' + when(st.at) + (st.by ? ' · ' + esc(st.by) : '') +
+          ' · ' + (st.used ? 'เปิดลิงก์ล่าสุด ' + when(st.used) : 'ยังไม่มีใครเปิดลิงก์') + '</span>' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
         '<td><input class="code" type="text" data-f="code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="อย่างน้อย 8 ตัว" aria-label="รหัสหน้า ' + x.label + '"></td>' +
         '<td><button type="button" class="btn pri" data-sh="set">ตั้ง + คัดลอกลิงก์</button>' + (st ? ' <button type="button" class="btn" data-sh="off">ปิดหน้า</button>' : '') + '</td></tr>';
     }).join('');
@@ -603,6 +631,111 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       await loadShares();
     });
   });
+
+  /* ── สำรองไป Google Drive (หัวหน้า) — apps-script/team-backup.gs เรียก team_backup ด้วยรหัสที่สร้างที่นี่ ── */
+  var BK_STALE = 36 * 3600000;    // สำรองทุกคืนตี 2 — เกิน 36 ชม. = คืนล่าสุดไม่ได้สำรอง
+  function bkOk(st) { return !!(st && st.used && Date.now() - Date.parse(st.used) < BK_STALE); }
+  /** สถานะการสำรองสั้น ๆ (html) — ใช้ในแท็บตั้งค่า หน้าภาพรวม และเช็คก่อนปิดชีต */
+  function bkText(st) {
+    if (!shares) return '<span class="tm-faint">…</span>';
+    if (!st) return '<span class="tm-warn">⚠ ยังไม่ได้ตั้ง</span>';
+    if (!st.used) return '<span class="tm-warn">⚠ สร้างรหัสแล้ว ' + when(st.at) + ' · สคริปต์ยังไม่เคยสำรอง</span>';
+    if (!bkOk(st)) return '<span class="tm-warn">⚠ สำรองล่าสุด ' + when(st.used) + ' — เกิน 1 วัน เช็คสคริปต์</span>';
+    return '✓ สำรองล่าสุด ' + when(st.used) + ' <span class="tm-faint">· ' + (st.n || 0) + ' ก้อน</span>';
+  }
+  function renderBackup() {
+    var st = shares && shares.backup;
+    $('bk-tb').innerHTML =
+      '<tr><td><b>Drive ทุกคืน</b> <span class="tm-faint">team-backup.gs</span></td><td>' + bkText(st) + '</td>' +
+      '<td class="end"><button type="button" class="btn' + (st ? '' : ' pri') + '" data-bk="new">' + (st ? 'สร้างรหัสใหม่' : 'สร้างรหัส') + '</button>' +
+      (st ? ' <button type="button" class="btn" data-bk="off">ปิด</button>' : '') + '</td></tr>' +
+      '<tr><td><b>ไฟล์ลงเครื่องนี้</b></td><td class="wrap">ข้อมูลทั้งชุดตอนนี้ รูปเดียวกับไฟล์ใน Drive</td>' +
+      '<td class="end"><button type="button" class="btn" data-bk="down">⬇ ดาวน์โหลด</button></td></tr>';
+  }
+  /** รหัสสำรอง 32 ตัว (ไม่มีตัวที่อ่านสับสน O 0 I l 1) — ฐานรับ 24 ตัวขึ้นไป */
+  function newCode() {
+    var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a = new Uint8Array(32);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (x) { return abc.charAt(x % abc.length); }).join('');
+  }
+  /** 3 บรรทัดบนสุดของ team-backup.gs — URL กับ key เป็นค่าหน้าเว็บ (team-config.js) รหัสเป็นความลับ */
+  function gsLines(code) {
+    var c = db.mode === 'live' ? (window.TEAM_CONFIG || {}) : {};
+    return "var TEAM_URL = '" + (c.url || '') + "';\nvar TEAM_KEY = '" + (c.anonKey || '') + "';\nvar BACKUP_CODE = '" + code + "';";
+  }
+  function hideCode() { $('bk-code').hidden = true; $('bk-lines').value = ''; }
+  function fileStamp(d) {
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function download(name, text) {
+    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  $('bk-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-bk]'); if (!b) return;
+    var act = b.getAttribute('data-bk'), st = shares && shares.backup;
+    busy(b, async function () {
+      say('bk-msg', '');
+      try {
+        if (act === 'down') {
+          var rows = await db.kvSince(0);
+          if (!rows.length) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
+          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows, 'browser')));
+          return say('bk-msg', '✓ ดาวน์โหลดแล้ว ' + rows.length + ' ก้อน · กู้ได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล', true);
+        }
+        if (act === 'off') {
+          if (!confirm('ปิดการสำรองไป Drive?\n\nสคริปต์จะสำรองไม่ได้ทันที (ไฟล์เดิมใน Drive ยังอยู่)\nเลิกตั้งเวลาในสคริปต์ด้วย stopBackup')) return;
+          await db.shareSet('backup', ''); hideCode();
+          say('bk-msg', 'ปิดการสำรองแล้ว', true);
+        } else {
+          if (st && !confirm('สร้างรหัสสำรองใหม่?\n\nรหัสเดิมในสคริปต์ใช้ไม่ได้ทันที ต้องวาง 3 บรรทัดใหม่ในสคริปต์')) return;
+          var code = newCode();
+          await db.shareSet('backup', code);
+          $('bk-lines').value = gsLines(code); $('bk-code').hidden = false;
+          say('bk-msg', '✓ สร้างรหัสแล้ว — คัดลอก 3 บรรทัดไปวางในสคริปต์' + (db.mode === 'live' ? '' : ' (โหมดซ้อม: URL / key ว่าง ใช้กับสคริปต์จริงไม่ได้)'), true);
+        }
+      } catch (e) { say('bk-msg', errText(e)); }
+      await loadShares();
+    });
+  });
+  $('bk-copy').addEventListener('click', function () {
+    var ta = $('bk-lines'), done = function () { say('bk-msg', '✓ คัดลอก 3 บรรทัดแล้ว — วางทับ 3 บรรทัดบนสุดของ team-backup.gs', true); };
+    function manual() {
+      ta.focus(); ta.select();
+      try { if (document.execCommand('copy')) return done(); } catch (e) {}
+      say('bk-msg', 'คัดลอกเอง: ข้อความถูกเลือกอยู่ กด Ctrl+C');
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(ta.value).then(done, manual);
+    else manual();
+  });
+  $('bk-hide').addEventListener('click', hideCode);
+
+  /* ── ปิดชีตตารางกะเดิม: ครบ 4 ข้อแล้วปิดได้ (ขั้น 3) ── */
+  var PARALLEL_DAYS = 7;   // ใช้คู่ชีตเดิมอย่างน้อย 1 สัปดาห์หลังยกข้อมูล
+  function day(ms) { var d = new Date(ms); return d.getDate() + ' ' + MON[d.getMonth()]; }
+  function renderOff() {
+    if (!isHead()) return;
+    var hr = shares && shares.hr, lg = shares && shares.logis, bk = shares && shares.backup;
+    var t0 = meta && (meta.first || meta.at), at = typeof t0 === 'number' ? t0 : Date.parse(t0);   // นับจากยกครั้งแรก
+    var days = isFinite(at) ? Math.floor((Date.now() - at) / 86400000) : -1;
+    function warn(t) { return '<span class="tm-warn">⚠ ' + t + '</span>'; }
+    var items = [
+      ['ยกข้อมูลขึ้นแอปทีม', !!meta, meta ? '✓ ' + when(meta.at) + ' · จาก' + esc(FROM[meta.from] || meta.from || '?') : warn('ยังไม่ได้ยก — ส่วนบนสุดของหน้านี้')],
+      ['สำรองไป Drive ทุกคืน', bkOk(bk), bkText(bk)],
+      ['ลิงก์ HR เปิดจากแอปทีม', !!(hr && hr.used), (!shares ? '<span class="tm-faint">…</span>' : !hr ? warn('ยังไม่ได้ตั้งรหัส HR')
+        : hr.used ? '✓ เปิดลิงก์ล่าสุด ' + when(hr.used) : warn('ตั้งรหัสแล้ว ยังไม่มีใครเปิดลิงก์ — ส่งลิงก์ให้ HR')) +
+        (lg ? ' <span class="tm-faint">· Logis ' + (lg.used ? 'เปิดล่าสุด ' + when(lg.used) : 'ยังไม่มีใครเปิด') + '</span>' : '')],
+      ['ใช้คู่ชีตเดิม ' + PARALLEL_DAYS + ' วัน', days >= PARALLEL_DAYS, days < 0 ? '<span class="tm-faint">เริ่มนับวันที่ยกข้อมูล</span>'
+        : days >= PARALLEL_DAYS ? '✓ ครบแล้ว (' + days + ' วัน)' : '◷ วันที่ ' + (days + 1) + ' จาก ' + PARALLEL_DAYS + ' <span class="tm-faint">· ครบ ' + day(at + PARALLEL_DAYS * 86400000) + '</span>'],
+    ];
+    $('off-tb').innerHTML = items.map(function (x) { return '<tr><td><b>' + x[0] + '</b></td><td>' + x[2] + '</td></tr>'; }).join('');
+    var left = items.filter(function (x) { return !x[1]; }).length, box = $('off-state');
+    box.className = 'tm-data' + (shares && !left ? ' ok' : '');
+    box.textContent = !shares ? '…' : left ? '◷ ยังเหลือ ' + left + ' ข้อก่อนปิดชีตเดิม — ระหว่างนี้ชีตเดิมไม่ถูกแก้ เก็บไว้ดูย้อนหลัง' : '✓ ครบ 4 ข้อ — ปิดชีตเดิมได้แล้ว (วิธีอยู่ใต้ตาราง)';
+  }
+
   function roleSelect(cur, attr) {
     return '<select ' + attr + '>' + T.ROLES.map(function (r) {
       return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
@@ -675,7 +808,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       var mm = JSON.parse(localStorage.getItem('wms:team:me') || 'null');
       if (mm && mm.mode === 'demo') localStorage.removeItem('wms:team:me');
     } catch (e) {}
-    syncer = null; meta = null; shares = null;
+    syncer = null; meta = null; shares = null; hideCode();
     route();
   });
 

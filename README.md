@@ -532,6 +532,26 @@ tests make sure it stays honest:
 - [`team-db.test.js`](src/data/team-db.test.js) runs one story of about 30 steps against both
   practice mode and the SQL, and requires identical results.
 
+**Backup to Google Drive (stage 3):** the free plan has no downloadable backups, so
+[`apps-script/team-backup.gs`](apps-script/team-backup.gs) runs in the head's own Google account every night at
+2:00 (Bangkok time) and saves the whole data set as `outbound-team-YYYY-MM-DD-HHmm.json` in the Drive folder
+**Outbound Team สำรอง**. It keeps 60 days and moves older files to the trash, but always keeps the latest 14.
+
+- It calls `team_backup(p_token)` with the publishable key only. The backup code is made in the team app (ตั้งค่า →
+  สร้างรหัส): 32 random characters, shown once, together with the project URL and key as the 3 lines to paste over
+  the top of the script. The database stores only its sha256 and refuses codes shorter than 24 characters.
+  A new code stops the old one at once.
+- The file holds every `team_kv` row (`{kind: 'outbound-team-backup', v, made, from, rows}`), no member list,
+  e-mail or passcodes. The ⬇ ดาวน์โหลด button builds the same shape in the browser (`TeamSync.backupFile`).
+- Restore = ยกข้อมูล → เลือกไฟล์… with a backup file. `TeamSync.readFile` joins the rows back, the page asks first
+  and shows when the backup was made, and the team data is replaced as a whole (`roster/meta` says `from: 'backup'`).
+- The database remembers the last backup time and row count, and the last time someone opened the HR / Logis link
+  without signing in (at most one write per 10 minutes; the head's 🔗 check doesn't count). The ตั้งค่า tab shows them
+  and a 4-point check before switching the old Sheet off: data imported, backup ran within 36 hours, the HR link was
+  opened from the team app, and 7 days since the import.
+- [`team-backup.test.js`](src/data/team-backup.test.js) runs the real script against the real SQL (PGlite) with fake
+  Google services, then restores the file.
+
 **Keep-alive:** free Supabase projects pause after 7 days with no use.
 [`.github/workflows/team-ping.yml`](.github/workflows/team-ping.yml) calls `team_ping` every
 morning. It reads the same public values from `team-config.js`, needs no repo secrets, and skips
@@ -540,9 +560,10 @@ while the file is empty.
 **Stages:**
 
 1. Login and member admin. **(Done.)**
-2. ตารางกะ and สมุดกะ read and write Supabase instead of the Sheet, with a one-time import.
+2. ตารางกะ and สมุดกะ read and write Supabase instead of the Sheet, with a one-time import. **(Done.)**
 3. Run beside the Sheet for 1–2 weeks with a daily backup and the HR link moved over, then switch
-   the Sheet off.
+   the Sheet off. **(Backup, restore and the switch-off check are built; the Sheet is switched off by hand once
+   the check is green.)**
 4. The file-only tools move into the team menu.
 
 ---
@@ -1505,6 +1526,7 @@ public/
 ├─ warehouse-forms/ jobs/ loadplan/ transport-docs/ transport-forms/ settings/
 apps-script/
 ├─ roster-api.gs           # the shared schedule sheet's script (pasted into Apps Script, not served)
+├─ team-backup.gs          # nightly backup of the team app (Supabase) to the head's Google Drive
 ├─ tx-api.gs               # balances from the Transaction sheet, stock count, nightly backup, shared copy
 └─ cut-api.gs              # compares stock cuts with the order reports, keeps the fix log and the shared result
 supabase/

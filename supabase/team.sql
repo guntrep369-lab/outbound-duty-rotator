@@ -237,11 +237,18 @@ revoke execute on function public.team_need_head(), public.team_keep_head() from
 --   Logis — ออเดอร์ที่ค้างในสมุดกะ กับที่เพิ่งปิดไม่เกิน 3 วัน · ไม่มีรายชื่อ วันลา หรือเรื่องภายในทีม
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.team_share (
-  kind text primary key check (kind in ('hr', 'logis')),
+  kind text primary key check (kind in ('hr', 'logis', 'backup')),
   hash text not null,
   at   timestamptz not null default now(),
-  by   text not null default ''
+  by   text not null default '',
+  used_at timestamptz,          -- hr / logis: คนนอกเปิดลิงก์ล่าสุด · backup: สคริปต์สำรองล่าสุด
+  used_n  integer               -- backup: ครั้งล่าสุดได้กี่ก้อน
 );
+-- ฐานที่สร้างก่อนมีการสำรอง (team_v1 / team_v2) — เพิ่มช่องและชนิด backup ทีหลัง
+alter table public.team_share add column if not exists used_at timestamptz;
+alter table public.team_share add column if not exists used_n integer;
+alter table public.team_share drop constraint if exists team_share_kind_check;
+alter table public.team_share add constraint team_share_kind_check check (kind in ('hr', 'logis', 'backup'));
 alter table public.team_share enable row level security;
 revoke all on public.team_share from anon, authenticated;
 
@@ -251,29 +258,43 @@ language sql immutable set search_path = public as $$
 $$;
 
 -- หัวหน้าตั้ง / เปลี่ยน / ปิด รหัส (ว่าง = ปิดหน้านั้น) · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที
+-- backup = รหัสของสคริปต์สำรอง (apps-script/team-backup.gs) แอปทีมสุ่มให้ 32 ตัว อ่านข้อมูลได้ทั้งชุดจึงต้องยาว
 create or replace function public.team_set_share(p_kind text, p_token text) returns void
 language plpgsql security definer set search_path = public as $$
-declare who text := public.team_need_head(); tok text := trim(coalesce(p_token, ''));
+declare who text := public.team_need_head(); tok text := trim(coalesce(p_token, '')); other text;
 begin
-  if p_kind not in ('hr', 'logis') then raise exception 'ไม่รู้จักหน้านี้' using errcode = 'P0001'; end if;
+  if p_kind not in ('hr', 'logis', 'backup') then raise exception 'ไม่รู้จักหน้านี้' using errcode = 'P0001'; end if;
   if tok = '' then delete from public.team_share where kind = p_kind; return; end if;
+  if p_kind = 'backup' and length(tok) < 24 then raise exception 'รหัสสำรองต้องยาวอย่างน้อย 24 ตัว — กดสร้างรหัสในแอปทีม' using errcode = 'P0001'; end if;
   if length(tok) < 8 then raise exception 'รหัสต้องยาวอย่างน้อย 8 ตัว' using errcode = 'P0001'; end if;
-  if exists (select 1 from public.team_share where kind <> p_kind and hash = public.team_hash(tok)) then
-    raise exception 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน' using errcode = 'P0001';
+  select kind into other from public.team_share where kind <> p_kind and hash = public.team_hash(tok) limit 1;
+  if other is not null then
+    raise exception '%', case when 'backup' in (p_kind, other) then 'รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis'
+      else 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน' end using errcode = 'P0001';
   end if;
+  -- รหัสใหม่ = ยังไม่มีใครใช้ ลืมเวลาใช้ล่าสุดของรหัสเดิม
   insert into public.team_share (kind, hash, by) values (p_kind, public.team_hash(tok), who)
-  on conflict (kind) do update set hash = excluded.hash, at = now(), by = excluded.by;
+  on conflict (kind) do update set hash = excluded.hash, at = now(), by = excluded.by, used_at = null, used_n = null;
 end $$;
 
--- หัวหน้าดูว่าเปิดหน้าไหนอยู่ (ไม่เห็นรหัส)
+-- หัวหน้าดูว่าเปิดหน้าไหนอยู่ ใช้ล่าสุดเมื่อไร (ไม่เห็นรหัส)
 create or replace function public.team_share_state() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.team_need_head();
   return jsonb_build_object(
-    'hr',    (select jsonb_build_object('at', at, 'by', by) from public.team_share where kind = 'hr'),
-    'logis', (select jsonb_build_object('at', at, 'by', by) from public.team_share where kind = 'logis'));
+    'hr',     (select jsonb_build_object('at', at, 'by', by, 'used', used_at) from public.team_share where kind = 'hr'),
+    'logis',  (select jsonb_build_object('at', at, 'by', by, 'used', used_at) from public.team_share where kind = 'logis'),
+    'backup', (select jsonb_build_object('at', at, 'by', by, 'used', used_at, 'n', used_n) from public.team_share where kind = 'backup'));
 end $$;
+
+-- คนนอกเปิดลิงก์ (ไม่ได้ล็อกอิน) — จำเวลาให้หัวหน้าเห็นว่าลิงก์ใช้อยู่ · หน้าโหลดซ้ำทุก 2 นาที จึงเขียนห่างกัน 10 นาทีขึ้นไป
+-- หัวหน้ากด 🔗 เช็ครหัสในแอปทีม (ล็อกอินอยู่) ไม่นับ — ใช้ภายในเท่านั้น
+create or replace function public.team_share_used(p_kind text) returns void
+language sql security definer set search_path = public as $$
+  update public.team_share set used_at = now()
+  where kind = p_kind and auth.uid() is null and (used_at is null or used_at < now() - interval '10 minutes')
+$$;
 
 -- ── ตัวช่วยอ่านก้อนของตารางกะ (public/team/team-sync.js แบ่งไว้) — ใช้ภายในเท่านั้น ──
 create or replace function public.team_roster_list(p_name text) returns jsonb
@@ -385,12 +406,13 @@ language sql immutable set search_path = public as $$
 $$;
 
 create or replace function public.team_share_hr(p_token text) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare h text; emp jsonb; os jsonb; names text[];
 begin
   select hash into h from public.team_share where kind = 'hr';
   if h is null then raise exception 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม' using errcode = 'P0001'; end if;
   if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัส HR ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  perform public.team_share_used('hr');
   emp := public.team_hr_people(public.team_roster_list('employees'));
   os := public.team_hr_people(public.team_roster_list('outsource'));
   select coalesce(array_agg(p ->> 'name'), '{}') into names from jsonb_array_elements(emp || os) p;
@@ -407,12 +429,13 @@ begin
 end $$;
 
 create or replace function public.team_share_logis(p_token text) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare h text; cut numeric := extract(epoch from now()) * 1000 - 3 * 86400000;
 begin
   select hash into h from public.team_share where kind = 'logis';
   if h is null then raise exception 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม' using errcode = 'P0001'; end if;
   if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัสดูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  perform public.team_share_used('logis');
   return jsonb_build_object('app', 'roster', 'view', true, 'at', public.team_roster_at(),
     'shiftDefs', public.team_shift_defs(public.team_roster_list('shiftDefs')),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', e.key) || (
@@ -425,13 +448,35 @@ begin
           or (coalesce(e.value ->> 'closedAt', '') ~ '^-?\d+(\.\d+)?$' and (e.value ->> 'closedAt')::numeric > cut))));
 end $$;
 
-revoke execute on function public.team_hash(text), public.team_set_share(text, text), public.team_share_state(),
+-- ════════════════════════════════════════════════════════════════════════════
+--  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
+--  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv
+--  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
+--  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
+-- ════════════════════════════════════════════════════════════════════════════
+create or replace function public.team_backup(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare h text; items jsonb;
+begin
+  select hash into h from public.team_share where kind = 'backup';
+  if h is null then raise exception 'ยังไม่ได้เปิดการสำรอง — หัวหน้ากด "สร้างรหัส" ในแอปทีม (ตั้งค่า)' using errcode = 'P0001'; end if;
+  if public.team_hash(trim(coalesce(p_token, ''))) <> h then
+    raise exception 'รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์' using errcode = 'P0001';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('k', k, 'v', v, 'rev', rev, 'at', at, 'by', by) order by k collate "C"), '[]'::jsonb)
+    into items from public.team_kv;
+  update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
+  return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
+end $$;
+
+revoke execute on function public.team_hash(text), public.team_set_share(text, text), public.team_share_state(), public.team_share_used(text),
   public.team_roster_list(text), public.team_roster_map(text), public.team_roster_at(), public.team_pick(jsonb, text[]),
   public.team_truthy(jsonb), public.team_str(jsonb), public.team_shift_defs(jsonb), public.team_hr_people(jsonb),
-  public.team_by_name(jsonb, text[]), public.team_hr_osextra(jsonb), public.team_share_hr(text), public.team_share_logis(text)
+  public.team_by_name(jsonb, text[]), public.team_hr_osextra(jsonb), public.team_share_hr(text), public.team_share_logis(text),
+  public.team_backup(text)
   from public, anon, authenticated;
 grant execute on function public.team_set_share(text, text), public.team_share_state() to authenticated;
-grant execute on function public.team_share_hr(text), public.team_share_logis(text) to anon, authenticated;
+grant execute on function public.team_share_hr(text), public.team_share_logis(text), public.team_backup(text) to anon, authenticated;
 
 -- ── เครื่องอื่นเห็นทันทีที่มีคนบันทึก (Realtime ตามสิทธิ์อ่านด้านบน) ───────────────
 do $$

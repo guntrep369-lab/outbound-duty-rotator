@@ -11,8 +11,10 @@
  *   members() requests() · approve(uid, role) reject(uid) setMember(uid, role, active, name)
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
- *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis ('hr' | 'logis', ว่าง = ปิดหน้า) · shareState() → {hr, logis} ใคร ตั้งเมื่อไร
- *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์)
+ *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis / สคริปต์สำรอง ('hr' | 'logis' | 'backup', ว่าง = ปิด)
+ *   shareState() → {hr, logis, backup} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
+ *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์ · ไม่นับเป็นการเปิดลิงก์)
+ *   backup(token) → {kind:'outbound-team-backup', v, made, rows:[{k, v, rev, at, by}]} ทุกก้อน — ที่สคริปต์สำรองเรียก (team-backup.gs)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamDB
  */
@@ -30,6 +32,10 @@
   function trim60(s) { return String(s == null ? '' : s).trim().slice(0, 60); }
   var SHARE_OFF = { hr: 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม', logis: 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม' };
   var SHARE_BAD = { hr: 'รหัส HR ไม่ถูกต้อง', logis: 'รหัสดูไม่ถูกต้อง' };
+  var SHARE_KINDS = ['hr', 'logis', 'backup'];
+  var BACKUP_OFF = 'ยังไม่ได้เปิดการสำรอง — หัวหน้ากด "สร้างรหัส" ในแอปทีม (ตั้งค่า)';
+  var BACKUP_BAD = 'รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์';
+  var BACKUP_KIND = 'outbound-team-backup';
   /** sha256 เป็นเลขฐาน 16 — แบบเดียวกับ team_hash ใน SQL */
   async function sha(s) {
     var c = G.crypto && G.crypto.subtle;
@@ -173,19 +179,31 @@
       onChange: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
       shareSet: async function (kind, token) {
         var who = needHead();
-        if (kind !== 'hr' && kind !== 'logis') throw fail('ไม่รู้จักหน้านี้');
+        if (SHARE_KINDS.indexOf(kind) < 0) throw fail('ไม่รู้จักหน้านี้');
         var tok = String(token == null ? '' : token).trim(), sh = S.share = S.share || {};
         if (!tok) { delete sh[kind]; keep(); return; }
+        if (kind === 'backup' && tok.length < 24) throw fail('รหัสสำรองต้องยาวอย่างน้อย 24 ตัว — กดสร้างรหัสในแอปทีม');
         if (tok.length < 8) throw fail('รหัสต้องยาวอย่างน้อย 8 ตัว');
-        var h = await sha(tok), other = sh[kind === 'hr' ? 'logis' : 'hr'];
-        if (other && other.hash === h) throw fail('รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
-        sh[kind] = { hash: h, at: now(), by: who }; keep();
+        var h = await sha(tok);
+        var other = SHARE_KINDS.filter(function (k) { return k !== kind && sh[k] && sh[k].hash === h; })[0];
+        if (other) throw fail(kind === 'backup' || other === 'backup' ? 'รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis' : 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
+        sh[kind] = { hash: h, at: now(), by: who }; keep();      // รหัสใหม่ = ยังไม่มีใครใช้
       },
       shareState: async function () {
         needHead();
         var sh = S.share || {};
-        function o(x) { return x ? { at: x.at, by: x.by } : null; }
-        return { hr: o(sh.hr), logis: o(sh.logis) };
+        function o(x) { return x ? { at: x.at, by: x.by, used: x.used || null } : null; }
+        var b = o(sh.backup);
+        if (b) b.n = sh.backup.n == null ? null : sh.backup.n;
+        return { hr: o(sh.hr), logis: o(sh.logis), backup: b };
+      },
+      backup: async function (token) {
+        var x = (S.share || {}).backup;
+        if (!x) throw fail(BACKUP_OFF);
+        if ((await sha(String(token == null ? '' : token).trim())) !== x.hash) throw fail(BACKUP_BAD);
+        var rows = Object.keys(S.kv).sort().map(function (k) { var r = S.kv[k]; return { k: r.k, v: clone(r.v), rev: r.rev, at: r.at, by: r.by }; });
+        x.used = now(); x.n = rows.length; keep();
+        return { kind: BACKUP_KIND, v: 1, made: x.used, rows: rows };
       },
       shareCheck: async function (kind, token) {
         var x = (S.share || {})[kind];
@@ -247,6 +265,7 @@
         await rpc(kind === 'hr' ? 'team_share_hr' : 'team_share_logis', { p_token: token == null ? '' : String(token) });
         return true;
       },
+      backup: function (token) { return rpc('team_backup', { p_token: token == null ? '' : String(token) }); },
     };
   }
 
@@ -281,5 +300,5 @@
   }
 
   G.TeamDB = { open: open, mem: mem, supa: supa, thai: thai, configured: configured, pickMode: pickMode,
-    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK };
+    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -65,6 +65,7 @@ function pgApi(db) {
       await run(`select public.team_share_${kind}($1) r`, [tok]);
       return true;
     },
+    backup: (tok) => rpc1('select public.team_backup($1) r', [tok]),
   };
 }
 
@@ -75,7 +76,8 @@ async function story(api) {
     try { out.push([label, norm(await fn())]); } catch (e) { out.push([label, 'ERR ' + e.message]); }
   };
   const norm = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v, (k, x) => {
-    if (k === 'user_id' || k === 'at' || k === 'uid') return undefined;
+    if (k === 'user_id' || k === 'at' || k === 'uid' || k === 'made') return undefined;
+    if (k === 'used') return x ? 'ใช้แล้ว' : x;
     if (k === 'rev' || k === 'revs') return typeof x === 'number' ? 'n' : x && typeof x === 'object' ? Object.keys(x) : x;
     return x;
   }));
@@ -135,6 +137,19 @@ async function story(api) {
   await step('A ปิด Logis', () => api.shareSet('logis', ''));
   await step('A สถานะหลังปิด', () => api.shareState());
   await step('A เช็ค Logis หลังปิด', () => api.shareCheck('logis', 'รหัสโลจิส'));
+  const CODE = 'Abcd2345Efgh6789Jkmn2345Pqrs6789';
+  await step('สำรองก่อนสร้างรหัส', () => api.backup(CODE));
+  await step('A รหัสสำรองสั้น', () => api.shareSet('backup', 'abcdefgh12345678'));
+  await step('A รหัสสำรองซ้ำ HR', () => api.shareSet('hr', 'hr-pass-1-ยาวพอเป็นรหัสสำรองได้'));
+  await step('A รหัสสำรองซ้ำรหัส HR', () => api.shareSet('backup', 'hr-pass-1-ยาวพอเป็นรหัสสำรองได้'));
+  await step('A ตั้ง HR กลับ', () => api.shareSet('hr', 'hr-pass-1'));
+  await step('A สร้างรหัสสำรอง', () => api.shareSet('backup', CODE));
+  await step('A สถานะก่อนสำรอง', async () => (await api.shareState()).backup);
+  await step('สำรองรหัสผิด', () => api.backup(CODE.slice(1) + 'x'));
+  await step('สำรองได้ทุกก้อน', () => api.backup(' ' + CODE + ' '));
+  await step('A สถานะหลังสำรอง', async () => (await api.shareState()).backup);
+  await step('A สร้างรหัสสำรองใหม่ = ลืมเวลาสำรอง', async () => { await api.shareSet('backup', CODE.split('').reverse().join('')); return (await api.shareState()).backup; });
+  await step('สำรองด้วยรหัสเดิม', () => api.backup(CODE));
   await step('A ลดตัวเอง (หัวหน้าคนเดียว)', () => api.setMember(uid['a@t.test'], 'lead', true, ''));
   await step('A ปิด B', () => api.setMember(uid['b@t.test'], 'lead', false, 'บี (พัก)'));
   await login('b@t.test');
@@ -179,11 +194,26 @@ describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริ
     expect(at('A เช็คก่อนตั้ง')).toBe('ERR ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม');
     expect(at('A รหัสสั้น')).toBe('ERR รหัสต้องยาวอย่างน้อย 8 ตัว');
     expect(at('A ตั้ง Logis ซ้ำ HR')).toBe('ERR รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
-    expect(at('A สถานะรหัส')).toEqual({ hr: { by: 'หัวหน้า ก' }, logis: { by: 'หัวหน้า ก' } });
+    expect(at('A สถานะรหัส')).toEqual({ hr: { by: 'หัวหน้า ก', used: null }, logis: { by: 'หัวหน้า ก', used: null }, backup: null });
     expect(at('A เช็ค HR ผิด')).toBe('ERR รหัส HR ไม่ถูกต้อง');
     expect(at('A เช็ค HR ถูก (มีช่องว่าง)')).toBe(true);
-    expect(at('A สถานะหลังปิด')).toEqual({ hr: { by: 'หัวหน้า ก' }, logis: null });
+    expect(at('A สถานะหลังปิด')).toEqual({ hr: { by: 'หัวหน้า ก', used: null }, logis: null, backup: null });
     expect(at('A เช็ค Logis หลังปิด')).toBe('ERR ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม');
+    // สำรอง: รหัสสุ่มยาว 24 ตัวขึ้นไป ไม่ซ้ำรหัสหน้าอื่น · ได้ทุกก้อน · ฐานจำเวลา + จำนวนก้อน · รหัสใหม่ = รหัสเดิมใช้ไม่ได้
+    expect(at('สำรองก่อนสร้างรหัส')).toBe('ERR ยังไม่ได้เปิดการสำรอง — หัวหน้ากด "สร้างรหัส" ในแอปทีม (ตั้งค่า)');
+    expect(at('A รหัสสำรองสั้น')).toBe('ERR รหัสสำรองต้องยาวอย่างน้อย 24 ตัว — กดสร้างรหัสในแอปทีม');
+    expect(at('A รหัสสำรองซ้ำรหัส HR')).toBe('ERR รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis');
+    expect(at('A สถานะก่อนสำรอง')).toEqual({ by: 'หัวหน้า ก', used: null, n: null });
+    expect(at('สำรองรหัสผิด')).toBe('ERR รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์');
+    const bk = at('สำรองได้ทุกก้อน');
+    expect(bk).toMatchObject({ kind: 'outbound-team-backup', v: 1 });
+    expect(bk.rows.map((r) => [r.k, r.v, r.by, r.rev])).toEqual([
+      ['roster/employees', [{ name: 'สมชาย' }, { name: 'สมหญิง' }], 'หัวหน้า ก', 'n'],
+      ['roster/ot/2026-12', { x: 2 }, 'บี', 'n'],
+    ]);
+    expect(at('A สถานะหลังสำรอง')).toEqual({ by: 'หัวหน้า ก', used: 'ใช้แล้ว', n: 2 });
+    expect(at('A สร้างรหัสสำรองใหม่ = ลืมเวลาสำรอง')).toEqual({ by: 'หัวหน้า ก', used: null, n: null });
+    expect(at('สำรองด้วยรหัสเดิม')).toBe('ERR รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์');
   }, 30000);
 });
 

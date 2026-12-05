@@ -26,6 +26,7 @@
   var LOCAL = 'wms:team:roster';   // ตารางกะของแอปทีมในเครื่องนี้ (แยกจาก wms:roster ของ WMS เดิม)
   var STATE = 'wms:team:sync';     // ซิงก์กับแอปทีมถึงฉบับไหน
   var OLD = 'wms:roster';          // ที่เก็บเดิม: ขั้น 2 รุ่นแรก (d4a44e8) แอปทีมเก็บใต้คีย์นี้ร่วมกับ WMS
+  var BACKUP = 'outbound-team-backup';   // ไฟล์สำรอง — team_backup ใน SQL (สคริปต์ Drive) กับปุ่ม ⬇ ดาวน์โหลด ทำรูปเดียวกัน
 
   function RS() { return G.RosterSync; }
   function asObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
@@ -111,12 +112,39 @@
   }
 
   /**
-   * ไฟล์ที่หัวหน้าเลือกยกขึ้นแอปทีม — รับสามแบบเหมือนปุ่มนำเข้าไฟล์ของหน้าตารางกะ
+   * ไฟล์สำรองของแอปทีม จากก้อนที่อ่านมา (db.kvSince(0)) — รูปเดียวกับที่สคริปต์ Drive ได้จาก team_backup
+   * @param {Array<{k, v, rev, at, by}>} rows · from 'browser' (ปุ่ม ⬇) | 'drive' (team-backup.gs)
+   */
+  function backupFile(rows, from, made) {
+    return { kind: BACKUP, v: 1, made: made || new Date().toISOString(), from: from || 'browser',
+      rows: (Array.isArray(rows) ? rows : []).map(function (r) { return { k: r.k, v: clone(r.v), rev: r.rev, at: r.at, by: r.by }; })
+        .sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; }) };
+  }
+
+  /** ไฟล์สำรอง → ข้อมูลทั้งชุด · ก้อนที่ไม่ใช่ของตารางกะ / meta / ค่าว่าง ไม่เอา · savedAt = บันทึกล่าสุดในไฟล์ */
+  function fromBackup(f) {
+    if (!Array.isArray(f.rows)) return { error: 'ไฟล์สำรองนี้เสีย — ไม่มีรายการก้อนข้อมูล' };
+    var b = {}, last = 0;
+    f.rows.forEach(function (r) {
+      var t = r && kind(r.k);
+      if (!t || t === 'meta' || r.v === null || r.v === undefined) return;
+      b[r.k] = r.v;
+      var at = Date.parse(r.at);
+      if (at > last) last = at;
+    });
+    var d = join(b);
+    d.savedAt = last || Date.parse(f.made) || null;
+    return { data: d, backup: { made: f.made || null, from: f.from || '', rows: f.rows.length } };
+  }
+
+  /**
+   * ไฟล์ที่หัวหน้าเลือกยกขึ้นแอปทีม — รับแบบเดียวกับปุ่มนำเข้าไฟล์ของหน้าตารางกะ และไฟล์สำรองของแอปทีม
    * ไฟล์ส่งออกจากหน้าตารางกะ · ไฟล์สำรองจากหน้าตั้งค่า WMS · shift-program.html ที่บันทึกจากโปรแกรมเดิม
-   * @returns {{data:object}|{error:string}}
+   * · ไฟล์สำรองแอปทีม (Drive ทุกคืน / ปุ่ม ⬇) = กู้คืน ได้ backup: {made, from, rows} มาด้วย
+   * @returns {{data:object, backup?:object}|{error:string}}
    */
   function readFile(text) {
-    var t = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim(), f, d = null;
+    var t = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim(), f, d = null, bk = null;
     if (t.charAt(0) === '<') {
       var m = t.match(/^var SAVED_DATA = (.*);$/m);
       if (!m) return { error: 'ไม่พบข้อมูลตารางกะในไฟล์ HTML นี้' };
@@ -124,7 +152,12 @@
       try { d = JSON.parse(m[1]); } catch (e) { return { error: 'อ่านข้อมูลในไฟล์ไม่ได้' }; }
     } else {
       try { f = JSON.parse(t); } catch (e) { return { error: 'ไฟล์นี้ไม่ใช่ไฟล์ตารางกะ' }; }
-      if (f && f.kind === 'roster' && f.data) d = f.data;
+      if (f && f.kind === BACKUP) {
+        var r = fromBackup(f);
+        if (r.error) return r;
+        d = r.data; bk = r.backup;
+        if (!Array.isArray(d.employees)) return { error: 'ไฟล์สำรองนี้ไม่มีรายชื่อพนักงาน — แอปทีมตอนสำรองยังไม่มีข้อมูล' };
+      } else if (f && f.kind === 'roster' && f.data) d = f.data;
       else if (f && f.kind === 'settings-backup') {
         if (!f.data || !f.data['wms:roster']) return { error: 'ไฟล์สำรองนี้ไม่มีข้อมูลตารางกะ' };
         try { d = JSON.parse(f.data['wms:roster']); } catch (e) { return { error: 'อ่านข้อมูลตารางกะในไฟล์สำรองไม่ได้' }; }
@@ -132,7 +165,7 @@
       else return { error: 'ไฟล์นี้ไม่ใช่ไฟล์ตารางกะ' };
     }
     if (!d || !Array.isArray(d.employees)) return { error: 'ไฟล์นี้ไม่มีรายชื่อพนักงาน' };
-    return { data: d };
+    return bk ? { data: d, backup: bk } : { data: d };
   }
 
   /**
@@ -311,7 +344,10 @@
       var cur = {};
       (await db.kvSince(0)).forEach(function (r) { if (kind(r.k)) cur[r.k] = r; });
       var buckets = split(data);
-      buckets[META] = { at: Date.now(), by: o.me(), from: (info && info.from) || 'file', rev: (info && info.rev) || null, savedAt: data.savedAt || null };
+      // first = ยกครั้งแรกเมื่อไร (ยกซ้ำ / กู้จากไฟล์สำรอง ไม่เริ่มนับวันใช้คู่ชีตเดิมใหม่)
+      var was = cur[META] && cur[META].v, at = Date.now();
+      buckets[META] = { at: at, first: (was && (was.first || was.at)) || at, by: o.me(), from: (info && info.from) || 'file',
+        rev: (info && info.rev) || null, savedAt: data.savedAt || null };
       var items = [];
       Object.keys(buckets).concat(Object.keys(cur)).forEach(function (k) {
         if (items.some(function (x) { return x.k === k; })) return;
@@ -370,6 +406,6 @@
   }
 
   G.TeamSync = { create: create, split: split, join: join, kind: kind, partOf: partOf, mergeBucket: mergeBucket,
-    describe: describe, readFile: readFile, adopt: adopt,
-    PREFIX: PREFIX, META: META, LISTS: LISTS, MAPS: MAPS, LOCAL: LOCAL, STATE: STATE, OLD: OLD };
+    describe: describe, readFile: readFile, backupFile: backupFile, adopt: adopt,
+    PREFIX: PREFIX, META: META, LISTS: LISTS, MAPS: MAPS, LOCAL: LOCAL, STATE: STATE, OLD: OLD, BACKUP: BACKUP };
 })(typeof window !== 'undefined' ? window : globalThis);
