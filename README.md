@@ -492,6 +492,16 @@ screen). On Chrome/Android the button opens the browser's install window, and a 
 that the app can be installed. On iPhone the button explains Share → Add to Home Screen. There is no
 service worker, so nothing is cached and every push shows up on the next open.
 
+**Dark mode:** each person picks อัตโนมัติ / สว่าง / มืด for the screen colour. On a phone the picker is
+in the "ฉัน" sheet; on a computer it is three small buttons at the bottom of the sidebar. อัตโนมัติ
+follows the device, so a phone that turns dark at night takes the app with it. The choice is kept
+on that device only (`wms:team:theme`, never backed up). One line of script in each page's `<head>`
+sets the `tm-dark` class before the page draws, so the screen does not flash white first. The
+colours are in [`team-dark.css`](public/team/team-dark.css), loaded only by the three team-app pages
+(home, ตารางกะ, สมุดกะ). It swaps the colour variables and then overrides the fixed colours one by one.
+Table cells use solid mixed colours, not see-through ones, so the frozen name columns stay readable
+while the table scrolls under them. The weekly picture and the LINE summary picture stay white.
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off

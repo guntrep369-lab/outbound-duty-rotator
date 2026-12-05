@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
 <title>Outbound Team — แอปของทีม</title>
 <!-- แอปทีมมีไอคอนน้องกล่องของตัวเอง (ไม่ใช่โลโก้ WMS) · ติดตั้งบนมือถือได้ด้วย manifest.webmanifest -->
 <link rel="icon" type="image/png" sizes="32x32" href="app-icon-32.png">
@@ -237,6 +239,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .tm-code{background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:10px 12px;margin:-6px 0 12px;font-size:12px;color:#92400E;line-height:1.6}
 .tm-code textarea{display:block;width:100%;margin:6px 0 8px;padding:6px 8px;border:1px solid var(--wms-border2);border-radius:6px;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--wms-text);background:#fff;resize:none;white-space:pre;overflow-x:auto}
 </style>
+<link rel="stylesheet" href="team-dark.css">
 </head>
 <body>
 

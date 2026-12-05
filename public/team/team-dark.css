@@ -1,0 +1,161 @@
+/**
+ * team-dark.css — โหมดมืดของแอปทีม (หน้าแรก / ตารางกะ / สมุดกะ)
+ *
+ * เปิดเมื่อ <html> มีคลาส tm-dark — ตั้งก่อนหน้าขึ้นด้วยสคริปต์บรรทัดเดียวใน <head> ของทุกหน้า (ไม่กระพริบขาว)
+ * แล้ว team-shell.js คอยสลับตามปุ่ม อัตโนมัติ / สว่าง / มืด (เก็บใน wms:team:theme ของเครื่องนี้ ไม่ขึ้นสำรอง)
+ *
+ * ทำงานสองชั้น:
+ *   1. เปลี่ยนตัวแปรสี (--wms-* ของ wms-theme.css + ตัวแปรของหน้าตารางกะ / สมุดกะ) ส่วนที่ใช้ตัวแปรอยู่แล้วมืดตามเอง
+ *   2. สีที่เขียนตายตัวในแต่ละหน้า (พื้นเหลือง / แดง / ม่วงอ่อน ฯลฯ) ไล่ทับทีละตัวด้านล่าง
+ * สีพื้นของช่องในตาราง = สีสถานะผสมพื้นการ์ด (#131C2E) แบบทึบ ไม่ใช้โปร่งใส — ช่องที่ล็อกไว้ซ้าย (ชื่อคน) เลื่อนทับกันจะได้ไม่เห็นทะลุ
+ * รูปรายสัปดาห์ / รูปสรุปส่ง LINE วาดบนพื้นขาวเหมือนเดิม (คนรับเปิดดูในมือถือตัวเอง)
+ */
+
+html.tm-dark{
+  color-scheme:dark;
+  --wms-bg:#0B1220; --wms-surface:#131C2E; --wms-surface2:#1A2438;
+  --wms-border:#26324A; --wms-border2:#364560;
+  --wms-primary:#818CF8; --wms-primary-dark:#A5B4FC; --wms-primary-light:#25235A;
+  --wms-text:#E2E8F0; --wms-muted:#94A3B8; --wms-faint:#7B8AA3;
+  --wms-success:#34D399; --wms-danger:#FB7185;
+  --wms-shadow:0 1px 2px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.25);
+}
+/* ตัวแปรของหน้าตารางกะ (roster-table.css) / สมุดกะ — ตั้งไว้ที่ :root จึงต้องตั้งซ้ำที่ html.tm-dark */
+html.tm-dark{
+  --txt2:#B4C0D0;
+  --morning:#FBBF24; --morning-bg:#332E29; --morning-border:#7C5A1C;
+  --evening:#C4B5FD; --evening-bg:#292852; --evening-border:#5B4BA8;
+  --os:#6EE7B7; --os-bg:#13323A; --os-border:#1F6F5C;
+  --hol:#FCA5A5; --hol-bg:#3B2332; --hol-border:#7F2F3A;
+  --pro:#FDBA74; --pro-bg:#33282B; --pro-border:#7C4420;
+  --last:#C4B5FD; --last-bg:#24254A; --last-border:#4C3F94;
+  --open:#FBBF24; --open-bg:#332E29; --open-border:#7C5A1C;
+  --done:#4ADE80; --done-bg:#153435;
+  --void:#94A3B8; --void-bg:#252F41;
+  --logis:#93C5FD; --logis-bg:#192A4A; --logis-border:#2C4F86;
+  --shadow-md:0 4px 12px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.25);
+}
+
+/* ── ปุ่มทึบสีหลัก: สีหลักโหมดมืดเป็นม่วงอ่อน (อ่านง่ายบนพื้นเข้ม) แต่ตัวหนังสือขาวบนม่วงอ่อนอ่านไม่ออก → ปุ่มทึบใช้ม่วงเข้มแทน ── */
+html.tm-dark .btn.pri,html.tm-dark .td-badge,html.tm-dark .btn-add,html.tm-dark .btn-ok,html.tm-dark .per-num,
+html.tm-dark .dn-go,html.tm-dark .dn-chip.on,html.tm-dark .rw-chip.on,html.tm-dark .rw-btn.ok{background:#4F46E5;border-color:#4F46E5;color:#fff}
+html.tm-dark .btn.pri:hover,html.tm-dark .btn-add:hover,html.tm-dark .btn-ok:hover,html.tm-dark .dn-go:hover,
+html.tm-dark .btn-edit:hover{background:#4338CA;border-color:#4338CA;color:#fff}
+html.tm-dark .btn-ack,html.tm-dark .oxr-full{background:#059669;color:#fff}
+html.tm-dark .btn-clear:hover,html.tm-dark .btn-del:hover{background:#DC2626;border-color:#DC2626;color:#fff}
+html.tm-dark .btn-plan:hover{background:#059669;color:#fff}
+html.tm-dark .btn-warn:hover{background:#B45309;color:#fff}
+html.tm-dark .lchip{background:#2563EB}
+
+/* ── เข้าสู่ระบบ / สมัคร (แผงซ้ายเป็นกรมท่าอยู่แล้ว เปลี่ยนแค่ฝั่งฟอร์ม) ── */
+html.tm-dark .tm-pane{background:radial-gradient(900px 520px at 100% 0%,rgba(99,102,241,.18) 0%,rgba(99,102,241,0) 62%),radial-gradient(760px 480px at 0% 100%,rgba(139,92,246,.12) 0%,rgba(139,92,246,0) 60%),var(--wms-bg)}
+html.tm-dark .tm-pane .card{border-color:#2A3350;box-shadow:0 1px 2px rgba(0,0,0,.4),0 18px 40px -18px rgba(0,0,0,.7)}
+html.tm-dark .au-help,html.tm-dark .tsh-how{background:#24254A;border-color:#4C3F94;color:#DDD6FE}
+html.tm-dark .tm-demo{background:#332E29;border-color:#7C5A1C;color:#FCD34D}
+html.tm-dark .tm-demo .btn{background:var(--wms-surface)}
+html.tm-dark .tm-pane .tm-demo{border-color:#7C5A1C}
+
+/* ── วันนี้ / สมาชิกทีม / ตั้งค่า ── */
+html.tm-dark .tm-tile.warn,html.tm-dark .td-tile.warn{background:#332E29;border-color:#7C5A1C}
+html.tm-dark .tm-tile.warn b,html.tm-dark .td-tile.warn b{color:#FBBF24}
+html.tm-dark .tm-tile.bad{background:#3B2332;border-color:#7F2F3A}
+html.tm-dark .tm-tile.bad b{color:#FCA5A5}
+html.tm-dark .td-hol{background:#3C3328;color:#FCD34D}
+html.tm-dark .td-sync.bad,html.tm-dark .td-done.miss,html.tm-dark .tm-warn{color:#FBBF24}
+html.tm-dark .td-band{background:#1E2649}
+html.tm-dark .td-band.morning{background:#3C3328}
+html.tm-dark .td-band.evening{background:#3B2332}
+html.tm-dark .td-band img{filter:brightness(.82) saturate(.95)}
+html.tm-dark .td-ppl span.os{background:#13323A;border-color:#1F6F5C}
+html.tm-dark .tm-t tbody tr:hover td{background:var(--wms-surface2)}
+html.tm-dark .tm-data.warn,html.tm-dark .tm-code{background:#332E29;border-color:#7C5A1C;color:#FCD34D}
+html.tm-dark .tm-data.ok{background:#153435;border-color:#1F6F5C;color:#6EE7B7}
+html.tm-dark .tm-code textarea{background:var(--wms-bg)}
+
+/* ── แผ่น "ฉัน" + กล่องรอเข้าหน้า (team-gate.js) ── */
+html.tm-dark .tsh-row.out,html.tm-dark .tsh-row.out svg{color:#FCA5A5}
+html.tm-dark .tsh-sheet-bg{background:rgba(2,6,23,.65)}
+html.tm-dark .tsh-theme-row .tsh-seg button[aria-checked=true]{background:#334155;color:#fff;box-shadow:none}
+html.tm-dark .tg-card button,html.tm-dark .tg-card a{background:var(--wms-surface2)}
+
+/* ── ตารางกะ: ตาราง (roster-table.css) ── */
+html.tm-dark td.sc0,html.tm-dark td.sc1,html.tm-dark td.sc2,html.tm-dark td.sc3{background:var(--wms-surface)}
+html.tm-dark .cW{background:var(--wms-surface);color:#CBD5E1}
+html.tm-dark .cH{background:#3B2332;color:#FCA5A5}
+html.tm-dark .cP{background:#332E29;color:#FCD34D}
+html.tm-dark .cL{background:#292852;color:#C4B5FD}
+html.tm-dark .cOH{background:#482633;color:#FECACA;box-shadow:inset 0 0 0 2px #EF4444}
+html.tm-dark .cOW{background:#17453A;color:#BBF7D0;box-shadow:inset 0 0 0 2px #22C55E}
+html.tm-dark .cSL{background:#4A3128;color:#FDBA74;box-shadow:inset 0 0 0 2px #F97316}
+html.tm-dark .cPL{background:#1D345E;color:#BFDBFE;box-shadow:inset 0 0 0 2px #3B82F6}
+html.tm-dark .cVL{background:#13414B;color:#99F6E4;box-shadow:inset 0 0 0 2px #14B8A6}
+html.tm-dark .cAB{background:#472748;color:#FBCFE8;box-shadow:inset 0 0 0 2px #EC4899}
+html.tm-dark .cOut{background:repeating-linear-gradient(135deg,#1A2438 0 4px,#2A3447 4px 6px)}
+html.tm-dark .leg-dot.mLate,html.tm-dark .leg-dot.mOT{background-color:var(--wms-surface);border-color:#475569}
+html.tm-dark .leg-dot.cW{border-color:#475569}
+html.tm-dark td.clickable:hover{filter:brightness(1.3)}
+html.tm-dark .ec:hover{background:#3C3328!important;color:#FCD34D!important}
+html.tm-dark .os-sep-row td,html.tm-dark .os-sep-row td.sc0,html.tm-dark .os-sep-row td.sc1,html.tm-dark .os-sep-row td.sc2,html.tm-dark .os-sep-row td.sc3{background:#12383D;border-top-color:#1F6F5C!important}
+html.tm-dark .os-row td,html.tm-dark .osx-row td{background:#132C36}
+html.tm-dark .os-row td.sc0,html.tm-dark .os-row td.sc1,html.tm-dark .os-row td.sc2,html.tm-dark .os-row td.sc3,html.tm-dark .osx-row td.sc0{background:#13323A}
+html.tm-dark .osx-row td.ox-short,html.tm-dark .cnt-row td.cnt-low,html.tm-dark .leg-dot.low{background:#592935;color:#FECACA}
+html.tm-dark .osx-row.osx-req td{background:#3C3328;color:#FCD34D;border-top-color:#D97706!important;border-bottom-color:#D97706!important}
+html.tm-dark .osx-row.osx-req td.sc0{background:#B45309;color:#fff}
+html.tm-dark .osx-row.osx-req td.ox-req{background:#F59E0B;color:#1C1917}
+html.tm-dark .osx-row.osx-req td.ox-none{color:#A16207}
+html.tm-dark .osx-row.osx-ot td{background:#2E2652;color:#D8B4FE}
+html.tm-dark .osx-row.osx-ot td.sc0{background:#372A5E}
+html.tm-dark .osx-row.osx-ot td.ox-ot{background:#432E6E}
+html.tm-dark .osx-row.osx-ot td.ox-none{color:#7C6BB0}
+html.tm-dark .cnt-row td,html.tm-dark .cnt-row td.sc0,html.tm-dark .lv-tbl .lv-sum td{background:var(--wms-surface2)}
+html.tm-dark .ga{background:#3A3727;color:#FDE047;border-color:#7A6414}
+html.tm-dark .gb{background:#123550;color:#7DD3FC;border-color:#1D5F86}
+html.tm-dark .kpi-stat-tile.good .kpi-stat-val{color:#4ADE80}
+html.tm-dark .kpi-stat-tile.warn .kpi-stat-val{color:#FBBF24}
+
+/* ── ตารางกะ: ส่วนอื่นของหน้า ── */
+html.tm-dark [data-wms-module=roster] .info-box{border-color:#3F3D8F;color:#C7D2FE}
+html.tm-dark [data-wms-module=roster] :is(.warn-box,.btn-warn:not(:hover),.per-gap){background:#332E29;color:#FCD34D}
+html.tm-dark [data-wms-module=roster] .btn-edit:not(:hover){border-color:#3F3D8F}
+html.tm-dark [data-wms-module=roster] :is(.mtbl th,.mtbl tr:hover td,.mtbl .grp-hdr td,.per-item:hover,.hol-item:hover,.sh-tbl tr.sh-lock td){background:var(--wms-surface2)}
+html.tm-dark [data-wms-module=roster] :is(.sh-i,.sh-sel,.kpi-inp-box,.kpi-tbl td.kpi-name){background:var(--wms-surface)}
+html.tm-dark [data-wms-module=roster] .rs-main .sh-tbl input.sh-in{background:var(--wms-surface)}
+html.tm-dark [data-wms-module=roster] .rs-main .sh-tbl input.sh-in:disabled{background:transparent}
+html.tm-dark [data-wms-module=roster] .sh-i[aria-expanded="true"]{border-color:#6366F1}
+html.tm-dark [data-wms-module=roster] .kpi-chip.pass,html.tm-dark [data-wms-module=roster] .kpi-pass{background:#17453A;color:#86EFAC;border-color:#1F7A4A}
+html.tm-dark [data-wms-module=roster] .kpi-chip.fail,html.tm-dark [data-wms-module=roster] .kpi-fail{background:#482633;color:#FCA5A5;border-color:#7F2F3A}
+html.tm-dark [data-wms-module=roster] .kpi-chip.na,html.tm-dark [data-wms-module=roster] .kpi-na{background:#252F41;color:#7B8AA3;border-color:#334155}
+html.tm-dark [data-wms-module=roster] .kpi-chip.auto{border-color:#475569}
+html.tm-dark [data-wms-module=roster] .kpi-bar-track{background:#252F41}
+html.tm-dark [data-wms-module=roster] .kpi-tbl tr:hover td{background:var(--wms-surface2)}
+html.tm-dark [data-wms-module=roster] .kpi-tbl td[onclick]:hover{background:#262E5D!important}
+html.tm-dark .rw-prev{background:var(--wms-bg)}
+
+/* ── สมุดกะ ── */
+html.tm-dark [data-wms-module=shiftlog] :is(.ack-bar.ok,.oxr.ok){border-color:#1F6F5C}
+html.tm-dark [data-wms-module=shiftlog] .oxr.need{background:#3C3328;border-color:#D97706;color:#FCD34D}
+html.tm-dark [data-wms-module=shiftlog] :is(.oxr-in input,.oxr-in select,.ot-ed input[type=number],.ot-add,.dn-i){background:var(--wms-surface)}
+/* ชิปที่ยังไม่เลือก — แยกจากกลุ่มบน (:is นับน้ำหนักเท่าตัวที่หนักสุดในวงเล็บ ถ้ารวมไว้จะชนะสีของชิปที่เลือกแล้ว) */
+html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip:not(.has),.ot-p:not(.has),.dn-chip:not(.on)){background:var(--wms-surface)}
+html.tm-dark [data-wms-module=shiftlog] .oxr-short{background:#592935;color:#FECACA}
+html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip.has,.ot-p.has){background:#372A5E;border-color:#A855F7;color:#E9D5FF}
+html.tm-dark [data-wms-module=shiftlog] .ot-ed{background:#222242;border-color:#7E22CE}
+html.tm-dark [data-wms-module=shiftlog] .ot-p i{background:#13414B;color:#99F6E4}
+html.tm-dark [data-wms-module=shiftlog] .ot-os{border-top-color:#4C3F94}
+html.tm-dark [data-wms-module=shiftlog] .ot-x:hover{color:#FCA5A5}
+html.tm-dark [data-wms-module=shiftlog] .mtbl td.dn-over{background:#3B2332;color:#FCA5A5}
+html.tm-dark [data-wms-module=shiftlog] :is(.mtbl th,.otbl th,.mtbl tr.dn-ot-x td,.mtbl tr.dn-foot td,.dn-plan-note,.kchip,.stk,.g-other){background:var(--wms-surface2)}
+html.tm-dark [data-wms-module=shiftlog] :is(.dn-plan-r .dn-bad-t,.mtbl td.dn-bad){color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .mtbl td.dn-good{color:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=stock]{background:#3B2332;color:#FCA5A5;border-color:#EF4444}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=fetch]{background:#292852;color:#C4B5FD;border-color:#8B5CF6}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=logis]{border-color:#3B82F6}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=other]{background:#2A3447;border-color:#64748B}
+html.tm-dark [data-wms-module=shiftlog] .btn-del:not(:hover){border-color:#7F2F3A}
+html.tm-dark [data-wms-module=shiftlog] .btn-s.done{border-color:#1F7A4A}
+html.tm-dark [data-wms-module=shiftlog] .sup{background:#482633;color:#FCA5A5}
+html.tm-dark [data-wms-module=shiftlog] .g-stock{background:#3B2332;color:#FCA5A5;border-color:#7F2F3A}
+html.tm-dark [data-wms-module=shiftlog] .g-fetch{background:#292852;color:#C4B5FD;border-color:#4C3F94}
+html.tm-dark [data-wms-module=shiftlog] .sh-morning{background:#3C3328;color:#FCD34D}
+html.tm-dark [data-wms-module=shiftlog] .sh-evening{background:#292852;color:#C4B5FD}
+html.tm-dark [data-wms-module=shiftlog] .bar-t{background:#252F41}

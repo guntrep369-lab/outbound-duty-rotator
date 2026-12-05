@@ -226,27 +226,40 @@ describe('ตารางกะ / สมุดกะ แยกเป็นแอ
   });
 });
 
+/** โหลด team-shell.js ในหน้าจำลอง — opt.theme = สีที่เลือกไว้ · opt.sysDark = เครื่องตั้งมืด */
+function shell(data, opt = {}) {
+  const store = new Map(data ? [['wms:team:roster', JSON.stringify(data)]] : []);
+  if (opt.theme) store.set('wms:team:theme', opt.theme);
+  const slot = { setAttribute() {}, querySelector: () => null };
+  const listeners = {}, docListeners = {};
+  const cls = new Set();
+  const mq = { matches: !!opt.sysDark, addEventListener: (t, f) => { mq.onchange = f; } };
+  const btns = ['auto', 'light', 'dark'].map((id) => ({ id, checked: null, getAttribute: () => id, setAttribute(k, v) { if (k === 'aria-checked') this.checked = v; } }));
+  const win = {
+    location: { pathname: '/app/team/', search: '' },
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+    matchMedia: (q) => { expect(q).toBe('(prefers-color-scheme: dark)'); return mq; },
+    // หลายตัวฟังเหตุการณ์เดียวกันได้ (storage: เลขงานค้าง + สีหน้าจอ) — เรียกครบทุกตัว
+    addEventListener: (t, f) => { const prev = listeners[t]; listeners[t] = prev ? (e) => { prev(e); f(e); } : f; },
+    document: {
+      head: { appendChild() {} },
+      documentElement: { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), add: (c) => cls.add(c), remove: (c) => cls.delete(c) } },
+      createElement: () => ({}),
+      querySelectorAll: (sel) => (sel === '[data-team-bar]' ? [slot] : sel === '[data-tsh-theme]' ? btns : []),
+      addEventListener: (t, f) => { (docListeners[t] = docListeners[t] || []).push(f); },
+    },
+  };
+  new Function('window', read('team/team-shell.js'))(win);
+  return { S: win.TeamShell, slot, store, listeners, docListeners, cls, mq, btns };
+}
+
 describe('หน้าตาแบบโปรแกรมบนคอม เหมือน WMS — เมนูข้างซ้าย (team-shell.js) เนื้อหาเต็มจอ', () => {
   const DAY = 86400000;
   const iso = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  function shell(data) {
-    const store = new Map(data ? [['wms:team:roster', JSON.stringify(data)]] : []);
-    const slot = { setAttribute() {}, querySelector: () => null };
-    const listeners = {};
-    const win = {
-      location: { pathname: '/app/team/', search: '' },
-      localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null) },
-      addEventListener: (t, f) => { listeners[t] = f; },
-      document: {
-        head: { appendChild() {} },
-        createElement: () => ({}),
-        querySelectorAll: () => [slot],
-        addEventListener() {},
-      },
-    };
-    new Function('window', read('team/team-shell.js'))(win);
-    return { S: win.TeamShell, slot, store, listeners };
-  }
   const BASE = 'https://x.github.io/app/team/';
 
   it('ตารางกะ / สมุดกะ อยู่ในโครงเดียวกับหน้า WMS: .wms-shell > เมนู + .wms-main', () => {
@@ -412,5 +425,111 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
       expect(head).toContain('viewport-fit=cover');
       expect(head).toContain(`<link rel="apple-touch-icon" href="${up}app-icon-180.png">`);
     }
+  });
+});
+
+describe('โหมดมืด — อัตโนมัติ / สว่าง / มืด (team-dark.css + team-shell.js)', () => {
+  const PAGES = [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../']];
+  const BASE = 'https://x.github.io/app/team/';
+  /** แยกตัวเลือกด้วยจุลภาคชั้นนอก (ไม่แยกจุลภาคใน :is(…) / :not(…)) */
+  function splitTop(sel) {
+    const out = []; let depth = 0, cur = '';
+    for (const ch of sel) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && !depth) { out.push(cur); cur = ''; } else cur += ch;
+    }
+    return out.concat(cur);
+  }
+  /** รันสคริปต์บรรทัดเดียวใน <head> ของหน้า — คืนว่าใส่คลาส tm-dark ไหม */
+  function headScript(file, stored, sysDark, broken) {
+    const m = read(file).split('</head>')[0].match(/<script>(\(function\(\)\{try\{var t=localStorage[\s\S]*?)<\/script>/);
+    expect(m, file + ' ไม่มีสคริปต์ตั้งโหมดมืดใน <head>').not.toBe(null);
+    const cls = new Set();
+    const localStorage = { getItem: (k) => { if (broken) throw new Error('blocked'); return k === 'wms:team:theme' ? stored : null; } };
+    const matchMedia = (q) => ({ matches: q === '(prefers-color-scheme: dark)' && sysDark });
+    const document = { documentElement: { classList: { add: (c) => cls.add(c) } } };
+    new Function('localStorage', 'matchMedia', 'document', m[1])(localStorage, matchMedia, document);
+    return cls.has('tm-dark');
+  }
+
+  it('ทุกหน้าตั้งคลาสก่อนหน้าขึ้น (ก่อน CSS ตัวแรก ไม่กระพริบขาว) และลิงก์ team-dark.css หลังสไตล์ของหน้า', () => {
+    for (const [f, up] of PAGES) {
+      const html = read(f), head = html.split('</head>')[0];
+      const at = head.indexOf("localStorage.getItem('wms:team:theme')");
+      expect(at, f).toBeGreaterThan(0);
+      expect(at, f + ' สคริปต์ต้องมาก่อนสไตล์ตัวแรก').toBeLessThan(head.indexOf('<link rel="stylesheet"'));
+      const link = head.indexOf(`<link rel="stylesheet" href="${up}team-dark.css">`);
+      expect(link, f).toBeGreaterThan(head.lastIndexOf('</style>'));
+    }
+  });
+
+  it('สคริปต์ใน <head>: เลือกมืด = มืด · เลือกสว่าง = สว่างแม้เครื่องตั้งมืด · ไม่ได้เลือก = ตามเครื่อง · เครื่องกันที่เก็บข้อมูล = ไม่พัง', () => {
+    for (const [f] of PAGES) {
+      expect(headScript(f, 'dark', false)).toBe(true);
+      expect(headScript(f, 'light', true)).toBe(false);
+      expect(headScript(f, null, true)).toBe(true);
+      expect(headScript(f, null, false)).toBe(false);
+      expect(headScript(f, null, true, true)).toBe(false);
+    }
+  });
+
+  it('team-shell.js: ปุ่ม 3 ทางในเมนูข้าง (รูป) + แผ่น "ฉัน" (มีตัวหนังสือ) ติ๊กตามที่เลือกไว้', () => {
+    const { S } = shell(null, { theme: 'dark' });
+    const side = S.html({ base: BASE, active: 'home' });
+    expect(side).toContain('<div class="tsh-theme"><span>สีหน้าจอ</span><div class="tsh-seg" role="radiogroup" aria-label="สีหน้าจอ">');
+    expect(side).toMatch(/aria-checked="true" data-tsh-theme="dark"[^>]*aria-label="มืด"/);
+    expect(side).toMatch(/aria-checked="false" data-tsh-theme="auto"/);
+    const sheet = S.sheetHtml({ base: BASE, active: 'home', name: 'ก้อง' });
+    expect(sheet).toContain('<div class="tsh-theme-row">');
+    for (const w of ['อัตโนมัติ', 'สว่าง', 'มืด']) expect(sheet).toContain('<span>' + w + '</span></button>');
+    // ไม่เคยเลือก = อัตโนมัติ
+    expect(shell().S.sheetHtml({ base: BASE, active: 'home' })).toMatch(/aria-checked="true" data-tsh-theme="auto"/);
+  });
+
+  it('กดปุ่ม → เก็บในเครื่อง + สลับคลาสทันที · อัตโนมัติ = ลบค่าทิ้ง แล้วตามเครื่อง (เครื่องสลับเองก็ตาม) · อีกแท็บเปลี่ยนก็ตาม', () => {
+    const { S, store, cls, mq, btns, docListeners, listeners } = shell(null, { sysDark: false });
+    expect(cls.has('tm-dark')).toBe(false);
+    const click = (id) => docListeners.click.forEach((f) => f({ target: { closest: (q) => (q === '[data-tsh-theme]' ? btns.find((b) => b.id === id) : null) } }));
+    click('dark');
+    expect(store.get('wms:team:theme')).toBe('dark');
+    expect(cls.has('tm-dark')).toBe(true);
+    expect(btns.map((b) => b.checked)).toEqual(['false', 'false', 'true']);
+    click('auto');
+    expect(store.has('wms:team:theme')).toBe(false);
+    expect(cls.has('tm-dark')).toBe(false);
+    mq.matches = true; mq.onchange();                        // มือถือเข้าโหมดกลางคืนเอง
+    expect(cls.has('tm-dark')).toBe(true);
+    S.setTheme('light');
+    expect(cls.has('tm-dark')).toBe(false);
+    mq.onchange();                                           // เลือกสว่างไว้ — เครื่องมืดก็ไม่ตาม
+    expect(cls.has('tm-dark')).toBe(false);
+    store.set('wms:team:theme', 'dark');
+    listeners.storage({ key: 'wms:team:theme' });            // อีกแท็บเลือกมืด
+    expect(cls.has('tm-dark')).toBe(true);
+    expect(S.theme()).toBe('dark');
+  });
+
+  it('team-dark.css: ทุกกฎขึ้นต้นด้วย html.tm-dark (โหมดสว่างไม่โดนเลย) · ช่องในตารางกะใช้สีทึบ (ชื่อที่ล็อกซ้ายเลื่อนทับไม่เห็นทะลุ)', () => {
+    const css = read('team/team-dark.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    expect(rules.length).toBeGreaterThan(80);
+    for (const [, sel, body] of rules) {
+      for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
+      if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
+    }
+    // ใช้แค่ 3 หน้าของแอปทีม — หน้า WMS / HR / Logis ไม่โหลด
+    const used = [];
+    for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
+      if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
+    }
+    expect(used.sort()).toEqual(['index.html', 'roster/index.html', 'shiftlog/index.html']);
+  });
+
+  it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {
+    const legend = read('team/roster/index.html').match(/<div class="legend">[\s\S]*?<\/div>/)[0];
+    expect(legend).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    expect(legend).toContain('<span class="leg-dot cW"></span>W ทำงาน');
+    expect(legend).toContain('<span class="leg-dot low"></span>');
   });
 });

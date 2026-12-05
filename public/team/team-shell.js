@@ -6,6 +6,9 @@
  * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 4 ปุ่มใหญ่ (วันนี้ · ตารางกะ · สมุดกะ · ฉัน)
  *   "ฉัน" เปิดแผ่นจากล่าง: ชื่อ / สิทธิ์ · สมาชิกทีม · ตั้งค่า (หัวหน้า) · ติดตั้งแอปบนมือถือ · ออกจากระบบ
  *   ติดตั้งแอป: Chrome / Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ (beforeinstallprompt) · iPhone บอกวิธีกดแชร์
+ * สีหน้าจอ อัตโนมัติ / สว่าง / มืด: มือถืออยู่ในแผ่น "ฉัน" · จอคอมอยู่ท้ายเมนูข้าง (ปุ่มรูปเล็ก 3 ปุ่ม)
+ *   เก็บใน wms:team:theme ของเครื่องนี้ (ไม่มี = อัตโนมัติ ตามที่ตั้งในเครื่อง) · สีอยู่ใน team-dark.css
+ *   แต่ละหน้ามีสคริปต์บรรทัดเดียวใน <head> ตั้งคลาส tm-dark ก่อนหน้าขึ้น ตัวนี้คอยสลับตอนกดปุ่ม / เครื่องเปลี่ยนเอง (เช่นตั้งมืดตอนกลางคืน)
  *
  * หน้าในแอปทีมวางโครงแบบเดียวกับหน้า WMS:
  *   <div class="wms-shell"><div data-team-bar></div><div class="wms-main">…</div></div>
@@ -27,6 +30,7 @@
  *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
  *   openCount(raw?)  งานค้างในสมุดกะจากข้อมูลในเครื่อง {n, oldest}
  *   icon(name, cls)  ไอคอนเส้น (lucide) ชุดเดียวกับเมนู ไว้ใช้หัวหน้า
+ *   theme() / setTheme('auto'|'light'|'dark') / dark()   สีหน้าจอที่เลือก · เปลี่ยน · ตอนนี้มืดอยู่ไหม
  */
 (function (G) {
   'use strict';
@@ -42,6 +46,8 @@
     user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
   var ITEMS = [
@@ -53,6 +59,38 @@
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
   var DATA_KEY = 'wms:team:roster';
+
+  /* ── สีหน้าจอ ── */
+  var THEME_KEY = 'wms:team:theme';
+  var THEMES = [
+    { id: 'auto', label: 'อัตโนมัติ', icon: 'contrast', tip: 'ตามที่ตั้งในเครื่อง (มือถือตั้งมืดตอนกลางคืน แอปก็มืดตาม)' },
+    { id: 'light', label: 'สว่าง', icon: 'sun', tip: 'สว่างตลอด' },
+    { id: 'dark', label: 'มืด', icon: 'moon', tip: 'มืดตลอด — สบายตากะดึก' },
+  ];
+  var darkMQ = null;
+  try { darkMQ = G.matchMedia('(prefers-color-scheme: dark)'); } catch (e) {}
+  function theme() {
+    try { var t = G.localStorage.getItem(THEME_KEY); return t === 'dark' || t === 'light' ? t : 'auto'; } catch (e) { return 'auto'; }
+  }
+  function dark(t) { t = t || theme(); return t === 'dark' || (t === 'auto' && !!(darkMQ && darkMQ.matches)); }
+  /** ใส่ / เอาคลาส tm-dark ตามที่เลือก แล้วติ๊กปุ่มที่ตรงกันทุกที่ (เมนูข้าง + แผ่น "ฉัน") */
+  function applyTheme() {
+    var t = theme(), root = doc.documentElement;
+    if (root && root.classList) root.classList.toggle('tm-dark', dark(t));
+    [].forEach.call(doc.querySelectorAll('[data-tsh-theme]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-tsh-theme') === t)); });
+  }
+  function setTheme(t) {
+    try { if (t === 'dark' || t === 'light') G.localStorage.setItem(THEME_KEY, t); else G.localStorage.removeItem(THEME_KEY); } catch (e) {}
+    applyTheme();
+  }
+  /** ปุ่ม 3 ทาง — full = มีตัวหนังสือ (แผ่น "ฉัน") · ไม่ full = รูปอย่างเดียว ชื่ออยู่ใน title (เมนูข้างแคบ) */
+  function themeSeg(full) {
+    var t = theme();
+    return '<div class="tsh-seg" role="radiogroup" aria-label="สีหน้าจอ">' + THEMES.map(function (m) {
+      return '<button type="button" role="radio" aria-checked="' + (m.id === t) + '" data-tsh-theme="' + m.id + '" title="' + esc(m.label + ' — ' + m.tip) + '"' +
+        (full ? '' : ' aria-label="' + esc(m.label) + '"') + '>' + icon(m.icon, '') + (full ? '<span>' + esc(m.label) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(name, cls) {
@@ -113,6 +151,7 @@
         '<img class="sysbar-logo" src="' + esc(logo) + '" alt="" width="26" height="26">' +
         '<div class="sysbar-title">Outbound <span class="sysbar-by">Team</span></div></div>' +
       '<nav class="sysbar-mods">' + rows + '</nav>' +
+      '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg(false) + '</div>' +
       (who || chips ? '<div class="sysbar-user"><span class="sysbar-user-name" title="' + esc(who) + '">' + esc(who) + '</span>' + chips +
         (o.onSignOut ? '<button type="button" class="sysbar-signout" data-tsh="out">ออก</button>' : '') + '</div>' : '');
   }
@@ -159,7 +198,9 @@
       '<div class="tsh-sheet-card"><div class="tsh-grab" aria-hidden="true"></div>' +
       '<div class="tsh-me"><img src="' + esc(base + 'art/mascot-hello.webp') + '" alt="" width="52" height="52" onerror="this.remove()">' +
       '<div><b>' + esc(o.name || 'บัญชีนี้') + '</b><small>' + esc(o.roleLabel || '') + '</small>' + (chips ? '<span class="tsh-chips">' + chips + '</span>' : '') + '</div></div>' +
-      rows + inst +
+      rows +
+      '<div class="tsh-theme-row">' + icon('moon', '') + '<span>สีหน้าจอ</span>' + themeSeg(true) + '</div>' +
+      inst +
       (o.onSignOut ? '<button type="button" class="tsh-row out" data-tsh="out">' + icon('logout', '') + '<span>ออกจากระบบ</span></button>' : '') +
       '<button type="button" class="tsh-close" data-tsh="close">ปิด</button></div>';
   }
@@ -220,6 +261,14 @@
   G.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (last) drawTabs(); });
   G.addEventListener('appinstalled', function () { installEvt = null; if (last) drawTabs(); });
   doc.addEventListener('keydown', function (e) { if (sheetOpen && e.key === 'Escape') sheet(false); });
+  // ปุ่มสีหน้าจอ (เมนูข้าง + แผ่น "ฉัน") · เครื่องสลับมืด/สว่างเอง (ตอนเลือกอัตโนมัติ) · อีกแท็บเปลี่ยน → ตามทันทุกแท็บ
+  doc.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tsh-theme]');
+    if (b) setTheme(b.getAttribute('data-tsh-theme'));
+  });
+  if (darkMQ) { if (darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme); else if (darkMQ.addListener) darkMQ.addListener(applyTheme); }
+  G.addEventListener('storage', function (e) { if (e.key === THEME_KEY) applyTheme(); });
+  applyTheme();
 
   var css = doc.createElement('style');
   css.textContent =
@@ -280,6 +329,25 @@
     '.tsh-how{margin:0 6px 8px 46px;padding:8px 12px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#5B21B6;font-size:13px;line-height:1.6}' +
     '.tsh-close{display:block;width:100%;margin-top:6px;min-height:46px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:var(--wms-surface,#fff);' +
       'color:var(--wms-text,#0F172A);font:600 14px var(--wms-font);cursor:pointer}' +
+    // สีหน้าจอ: จอคอม = แถวเล็กท้ายเมนูข้าง (มือถือซ่อน ไปอยู่ในแผ่น "ฉัน") · ปุ่มที่เลือกอยู่พื้นเข้มขึ้น
+    '.tsh-theme{display:none}' +
+    '@media (min-width:1024px){.tsh-theme{display:flex;align-items:center;gap:8px;padding:6px 14px 8px 20px;font-size:12px;color:#94A3B8}}' +
+    '.tsh-theme>span{flex:1}' +
+    '.tsh-seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:#1E293B}' +
+    '.tsh-seg button{display:flex;align-items:center;justify-content:center;gap:6px;width:30px;height:26px;padding:0;border:0;border-radius:7px;background:none;color:#94A3B8;cursor:pointer;font-family:var(--wms-font)}' +
+    '.tsh-seg button svg{width:15px;height:15px;flex-shrink:0}' +
+    '.tsh-seg button:hover{color:#fff}' +
+    '.tsh-seg button[aria-checked=true]{background:#334155;color:#fff}' +
+    '.tsh-seg button:focus-visible{outline:2px solid #A5B4FC;outline-offset:-2px}' +
+    '.tsh-theme-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:54px;padding:8px 10px;font:500 15px/1.35 var(--wms-font)}' +
+    '.tsh-theme-row>svg{width:22px;height:22px;flex-shrink:0;color:var(--wms-primary,#4F46E5)}' +
+    '.tsh-theme-row>span{flex:1;min-width:max-content}' +
+    '.tsh-theme-row .tsh-seg{background:var(--wms-surface2,#F1F5F9);border:1px solid var(--wms-border,#E2E8F0);border-radius:11px}' +
+    '.tsh-theme-row .tsh-seg button{width:auto;height:36px;padding:0 10px;border-radius:8px;color:var(--wms-muted,#64748B);font-size:13px;font-weight:500}' +
+    '.tsh-theme-row .tsh-seg button svg{width:16px;height:16px}' +
+    '.tsh-theme-row .tsh-seg button:hover{color:var(--wms-text,#0F172A)}' +
+    '.tsh-theme-row .tsh-seg button[aria-checked=true]{background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.15)}' +
+    '.tsh-theme-row .tsh-seg button:focus-visible{outline-color:var(--wms-primary,#4F46E5)}' +
     '@keyframes tsh-up{from{transform:translateY(100%)}to{transform:none}}' +
     '@keyframes tsh-fade{from{opacity:0}}' +
     '@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}' +
@@ -319,5 +387,6 @@
   // หน้าตารางกะ / สมุดกะ บันทึกข้อมูล (งานค้างเปลี่ยน) หรืออีกแท็บบันทึก → เลขบนเมนูตามทัน
   G.addEventListener('storage', function (e) { if (e.key === DATA_KEY) refresh(); });
 
-  G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml };
+  G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml,
+    theme: theme, setTheme: setTheme, dark: dark };
 })(window);

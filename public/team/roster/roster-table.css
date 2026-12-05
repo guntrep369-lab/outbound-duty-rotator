@@ -24,6 +24,9 @@
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:11px;align-items:center;color:var(--txt2)}
 .leg-item{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px}
 .leg-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+/* จุดสีที่ใช้คลาสเดียวกับช่องในตาราง (โหมดมืดเปลี่ยนตามช่องเอง) — W พื้นขาวต้องมีขอบ · low = ช่องคนไม่ถึงขั้นต่ำ */
+.leg-dot.cW{border:1px solid #ccc}
+.leg-dot.low{background:#fecaca}
 .leg-hint{font-size:11px;color:var(--txt3);padding:4px 0}
 
 /* ═══ SCHEDULE TABLE ═══ */
