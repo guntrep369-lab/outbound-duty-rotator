@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../wms-theme.css">
 <link rel="stylesheet" href="roster-table.css">
 <!-- หน้าของแอปทีม Outbound — เข้าด้วยบัญชีทีม ข้อมูลอยู่บน Supabase ของทีม (ไม่ใช่ WMS gate / ชีต) -->
+<script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
 <script src="../team-gate.js" data-page="roster"></script>
@@ -268,6 +269,7 @@ button.sh-lk{cursor:pointer}
 </head>
 <body data-wms-module="roster">
 
+<div class="wms-shell">
 <div data-team-bar></div>
 <div class="wms-main">
 
@@ -643,6 +645,7 @@ button.sh-lk{cursor:pointer}
 
   </div><!-- /.rs-main -->
 </div><!-- /.wms-main -->
+</div><!-- /.wms-shell -->
 
 <script type="module">import { mountMotion } from '../../wms-motion.js'; mountMotion(document, '../../');</script>
 <script src="../../wms-settings.js"></script>
@@ -780,8 +783,8 @@ function setSaveState(cls,txt,done){var el=document.getElementById('save-state')
   if(!window.WmsMotion)return;
   if(done)WmsMotion.saved(el);else if(cls==='err'&&!was)WmsMotion.shake(el);}
 function saveLocal(){
-  // ดึงฉบับใหม่จากชีตมาแล้วสมุดกะอาจเปลี่ยน — เลขงานค้างบนเมนูข้าง (wms-badges.js) วาดใหม่
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(_data()));return true;}
+  // ดึงฉบับใหม่จากแอปทีมมาแล้วสมุดกะอาจเปลี่ยน — เลขงานค้างบนเมนูข้าง (team-shell.js) วาดใหม่
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(_data()));if(window.TeamShell)TeamShell.refresh();return true;}
   catch(e){setSaveState('err','บันทึกไม่ได้ — กดส่งออกไฟล์เก็บไว้ก่อน');return false;}
 }
 function changed(){

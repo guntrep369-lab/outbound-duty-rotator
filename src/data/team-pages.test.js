@@ -215,9 +215,133 @@ describe('ตารางกะ / สมุดกะ แยกเป็นแอ
       addEventListener() {},
       TEAM_CONFIG: {},
       TeamDB: { pickMode: () => 'demo', thai: String, ROLE_LABEL: {}, open: async () => ({ session: async () => null }) },
+      TeamShell: { mount: (o) => mounts.push(o) },
     };
+    const mounts = [];
     new Function('window', src)(win);
     await new Promise((r) => setTimeout(r, 0));
     expect(replaced).toEqual(['https://x.github.io/app/team/?team=demo&next=shiftlog']);
+    // เมนูข้างขึ้นก่อนเช็คบัญชีเสร็จ — ยังไม่รู้ว่าใคร ไม่มีชื่อ ไม่มีปุ่มออก
+    expect(mounts[0]).toMatchObject({ base: 'https://x.github.io/app/team/', q: '?team=demo', active: 'shiftlog', name: '', head: false, demo: true, onSignOut: null });
+  });
+});
+
+describe('หน้าตาแบบโปรแกรมบนคอม เหมือน WMS — เมนูข้างซ้าย (team-shell.js) เนื้อหาเต็มจอ', () => {
+  const DAY = 86400000;
+  const iso = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  function shell(data) {
+    const store = new Map(data ? [['wms:team:roster', JSON.stringify(data)]] : []);
+    const slot = { setAttribute() {}, querySelector: () => null };
+    const listeners = {};
+    const win = {
+      location: { pathname: '/app/team/', search: '' },
+      localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null) },
+      addEventListener: (t, f) => { listeners[t] = f; },
+      document: {
+        head: { appendChild() {} },
+        createElement: () => ({}),
+        querySelectorAll: () => [slot],
+        addEventListener() {},
+      },
+    };
+    new Function('window', read('team/team-shell.js'))(win);
+    return { S: win.TeamShell, slot, store, listeners };
+  }
+  const BASE = 'https://x.github.io/app/team/';
+
+  it('ตารางกะ / สมุดกะ อยู่ในโครงเดียวกับหน้า WMS: .wms-shell > เมนู + .wms-main', () => {
+    for (const [f, page] of [['team/roster/index.html', 'roster'], ['team/shiftlog/index.html', 'shiftlog']]) {
+      const html = read(f);
+      const head = html.slice(0, html.indexOf('</head>'));
+      expect(head).toMatch(new RegExp('<script src="\\.\\./team-shell\\.js"></script>[\\s\\S]*<script src="\\.\\./team-gate\\.js" data-page="' + page + '">'));
+      expect(html).toContain('<div class="wms-shell">\n<div data-team-bar></div>\n<div class="wms-main">');
+      expect(html).toContain('</div><!-- /.wms-main -->\n</div><!-- /.wms-shell -->');
+      // เก็บข้อมูลในเครื่องแล้วเลขงานค้างบนเมนูตาม
+      expect(html).toContain('TeamShell.refresh()');
+    }
+  });
+
+  it('หน้าแรกแอปทีม: ไม่มีแถบบนแบบแอปมือถือแล้ว · ในแอป = เมนูข้าง + หัวหน้าแบบ WMS · แท็บสลับด้วย #', () => {
+    const html = read('team/index.html');
+    expect(html).not.toMatch(/class="tm-head"|class="tm-tabs"|max-width:980px/);
+    expect(html).toMatch(/<div class="wms-shell" id="v-app" hidden>\s*<div data-team-bar><\/div>\s*<div class="wms-main">/);
+    expect(html).toContain('<div class="mod-head">');
+    expect(html).toContain('<script src="team-shell.js"></script>');
+    expect(html).toContain('inPage: true');
+    expect(html).toContain("window.addEventListener('hashchange'");
+    expect(html).toContain("h === '#setup' || h === '#import'");
+    expect(html).toContain('<div class="tm-gate" id="gate">');
+  });
+
+  it('เมนู: หน้าที่เปิดอยู่ไม่ใช่ลิงก์ · ลิงก์คิดจากโฟลเดอร์แอปทีม · ตั้งค่าเฉพาะหัวหน้า', () => {
+    const { S } = shell();
+    const h = S.html({ base: BASE, q: '?team=demo', active: 'roster' });
+    expect(h).toContain('<a class="sysmod active" aria-current="page" data-mod="roster"');
+    expect(h).not.toContain('href="' + BASE + 'roster/');
+    expect(h).toContain('href="' + BASE + 'shiftlog/?team=demo"');
+    expect(h).toContain('href="' + BASE + '?team=demo" data-mod="home"');
+    expect(h).toContain('href="' + BASE + '?team=demo#team" data-mod="team"');
+    expect(h).not.toContain('data-mod="setup"');
+    expect(h).not.toContain('sysbar-user');
+    const head = S.html({ base: BASE, q: '', active: 'shiftlog', head: true });
+    expect(head).toContain('href="' + BASE + '#setup" data-mod="setup"');
+  });
+
+  it('หน้าแรกแอปทีม: ภาพรวม / ทีม / ตั้งค่า เป็นแท็บในหน้า (#) ตารางกะ / สมุดกะ เป็นหน้าใหม่', () => {
+    const { S } = shell();
+    const h = S.html({ base: BASE, q: '?team=demo', active: 'team', inPage: true, head: true });
+    expect(h).toContain('href="#home" data-mod="home"');
+    expect(h).toContain('href="#setup" data-mod="setup"');
+    expect(h).toContain('<a class="sysmod active" aria-current="page" data-mod="team"');
+    expect(h).toContain('href="' + BASE + 'roster/?team=demo"');
+  });
+
+  it('ชื่อ · สิทธิ์ · ป้าย · ปุ่มออก อยู่ล่างเมนู — ชื่อแปลก ๆ ไม่กลายเป็น HTML', () => {
+    const { S } = shell();
+    const h = S.html({ base: BASE, active: 'roster', name: 'ก้อง<b>', roleLabel: 'ดูอย่างเดียว', role: 'viewer', demo: true, offline: true, onSignOut() {} });
+    expect(h).toContain('ก้อง&lt;b&gt; · ดูอย่างเดียว');
+    expect(h).not.toContain('ก้อง<b>');
+    expect(h).toContain('>ซ้อม</span>');
+    expect(h).toContain('>ออฟไลน์</span>');
+    expect(h).toContain('class="tsh-chip ro"');
+    expect(h).toContain('data-tsh="out"');
+  });
+
+  it('เลขบนเมนู: คำขอเข้าทีม (หัวหน้าเห็น) · งานค้างในสมุดกะจากข้อมูลในเครื่อง ค้าง 2 วันขึ้นไปเป็นสีแดง', () => {
+    const now = Date.now();
+    const log = {
+      a: { open: true, date: iso(now - 3 * DAY) },
+      b: { open: true, date: iso(now) },
+      c: { open: false, date: iso(now - 9 * DAY) },
+      'ack-x': { open: true, kind: 'ack', date: iso(now - 9 * DAY) },
+    };
+    const { S } = shell({ employees: [], shiftLog: log });
+    expect(S.openCount()).toEqual({ n: 2, oldest: iso(now - 3 * DAY) });
+    const h = S.html({ base: BASE, active: 'home', head: true, requests: 3 });
+    expect(h).toMatch(/data-mod="team"[^>]*>.*?<b class="sysmod-badge" title="รออนุมัติเข้าทีม">3<\/b>/);
+    expect(h).toMatch(/data-mod="shiftlog"[^>]*>.*?<b class="sysmod-badge old"[^>]*>2<\/b>/);
+    // ไม่ใช่หัวหน้า ไม่เห็นเลขคำขอ · ไม่มีงานค้าง ไม่มีเลข
+    expect(S.html({ base: BASE, active: 'home', head: false, requests: 3 })).not.toContain('รออนุมัติเข้าทีม">');
+    expect(shell({ employees: [], shiftLog: {} }).S.html({ base: BASE, active: 'home' })).not.toContain('sysmod-badge');
+    expect(shell().S.openCount()).toEqual({ n: 0, oldest: '' });
+  });
+
+  it('วาดใหม่เฉพาะตอนเลขงานค้างเปลี่ยน (หน้าตารางกะ / สมุดกะ เรียก refresh ทุกครั้งที่เก็บข้อมูล)', () => {
+    const { S, slot, store, listeners } = shell({ employees: [], shiftLog: {} });
+    S.refresh();
+    expect(slot.innerHTML).toBeUndefined();               // ยังไม่เคย mount — ไม่วาดเอง
+    S.mount({ base: BASE, active: 'shiftlog' });
+    expect(slot.className).toBe('sysbar no-print');
+    slot.innerHTML = 'เดิม';
+    S.refresh();
+    expect(slot.innerHTML).toBe('เดิม');                   // เลขเท่าเดิม ไม่วาดซ้ำ
+    store.set('wms:team:roster', JSON.stringify({ employees: [], shiftLog: { a: { open: true, date: iso(Date.now()) } } }));
+    S.refresh();
+    expect(slot.innerHTML).toMatch(/data-mod="shiftlog"[^>]*>.*?<b class="sysmod-badge"[^>]*>1<\/b>/);
+    // อีกแท็บบันทึก (storage event) ก็ตามทัน
+    slot.innerHTML = 'เดิม';
+    store.set('wms:team:roster', JSON.stringify({ employees: [], shiftLog: {} }));
+    listeners.storage({ key: 'wms:team:roster' });
+    expect(slot.innerHTML).not.toContain('sysmod-badge');
   });
 });

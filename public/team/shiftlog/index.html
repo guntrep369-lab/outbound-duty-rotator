@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="../../wms-icon-180.png">
 <link rel="stylesheet" href="../../wms-theme.css">
 <!-- หน้าของแอปทีม Outbound — เข้าด้วยบัญชีทีม ข้อมูลอยู่บน Supabase ของทีม (ไม่ใช่ WMS gate / ชีต) -->
+<script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
 <script src="../team-gate.js" data-page="shiftlog"></script>
@@ -337,6 +338,7 @@ body.sheet-open{overflow:hidden}
 </head>
 <body data-wms-module="shiftlog">
 
+<div class="wms-shell">
 <div data-team-bar></div>
 <div class="wms-main">
 
@@ -465,6 +467,7 @@ body.sheet-open{overflow:hidden}
 
   </div><!-- /.sl-main -->
 </div><!-- /.wms-main -->
+</div><!-- /.wms-shell -->
 
 <!-- ═══ ฟอร์มบันทึก — เปิดจากปุ่ม ＋ หรือ แก้ไข ═══
      โชว์แค่ช่องที่ต้องใช้ทุกครั้ง (เลขออเดอร์ สินค้าที่ติด ติดเพราะ หมายเหตุ)
@@ -571,8 +574,8 @@ function setSaveState(cls,txt,done){var s=el('save-state');var was=s.classList.c
   if(done)WmsMotion.saved(s);else if(cls==='err'&&!was)WmsMotion.shake(s);}
 function saveLocal(){
   data.savedAt=Date.now();
-  // เลขงานค้างบนเมนูข้าง (wms-badges.js) วาดใหม่ทันที ไม่ต้องรอเปลี่ยนหน้า
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(data));return true;}
+  // เลขงานค้างบนเมนูข้าง (team-shell.js) วาดใหม่ทันที ไม่ต้องรอเปลี่ยนหน้า
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(data));if(window.TeamShell)TeamShell.refresh();return true;}
   catch(e){setSaveState('err','บันทึกไม่ได้ — พื้นที่ในเบราว์เซอร์เต็ม');return false;}
 }
 function changed(){
