@@ -20,6 +20,51 @@ beforeAll(async () => {
 
 const mods = (html) => [...html.matchAll(/data-mod="([^"]+)"/g)].map((m) => m[1]);
 
+describe('ไม่มีหน้าเข้าระบบ — เปิดลิงก์แล้วใช้ได้เลย ชื่อ "บันทึกโดย" มาจากหน้าตั้งค่า', () => {
+  const pub = join(__dirname, '../../public');
+  const pages = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? pages(join(dir, e.name)) : e.name.endsWith('.html') ? [join(dir, e.name)] : []);
+
+  it('ไม่มีหน้าไหนโหลดหน้าเข้าระบบเดิม และไฟล์ของมันไม่อยู่แล้ว', () => {
+    const all = pages(pub);
+    expect(all.length).toBeGreaterThan(40);
+    for (const p of all) expect(readFileSync(p, 'utf8'), p).not.toMatch(/wms-gate\.(js|css)|wmsGate|WMS_GATE_OFF/);
+    expect(readdirSync(pub).filter((f) => f.startsWith('wms-gate'))).toEqual([]);
+  });
+
+  it('หน้าที่บันทึกชื่อคนทำ ใช้ชื่อในหน้าตั้งค่า ไม่อ่านชื่อจากหน้าเข้าระบบ (wms:session) แล้ว', () => {
+    for (const f of ['wms-shared.js', 'wms-tx.js', 'cut-check/index.html', 'mfg/index.html', 'stocktake/index.html']) {
+      const s = readFileSync(join(pub, f), 'utf8');
+      expect(s, f).not.toContain("getItem('wms:session')");
+      expect(s, f).toContain('WmsSettings.me()');
+    }
+  });
+
+  it('ล่างเมนูเป็นชื่อในหน้าตั้งค่า กดแล้วไปแก้ · ยังไม่ตั้งก็ชวนให้ตั้ง · ไม่มีปุ่มออกจากระบบ', () => {
+    const names = { 'wms:me': 'ก้อง <b>' };
+    globalThis.localStorage = { getItem: (k) => names[k] ?? null, setItem: () => {} };
+    try {
+      const html = sidebarHTML('stock', '../');
+      expect(html).toContain('<a class="sysbar-user-name" href="../settings/"');
+      expect(html).toContain('👤 ก้อง &lt;b&gt;');
+      expect(html).not.toMatch(/sysbar-signout|data-wms-signout|ออกจากระบบ/);
+      delete names['wms:me'];
+      expect(sidebarHTML('stock', '../')).toContain('<a class="sysbar-user-name none" href="../settings/"');
+      expect(sidebarHTML('stock', '../')).toContain('ยังไม่ได้ตั้งชื่อ');
+    } finally {
+      globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+    }
+  });
+
+  it('หน้าตั้งค่า: ไม่มีการ์ดผู้ใช้ / รหัสเข้าระบบ มีการ์ดชื่อคุณที่บันทึกได้เอง', () => {
+    const s = readFileSync(join(pub, 'settings/index.html'), 'utf8');
+    expect(s).not.toMatch(/ผู้ใช้และรหัสเข้าระบบ|addUser|removeUser|id="userList"/);
+    expect(s).toContain('<h3>👤 ชื่อคุณบนเครื่องนี้</h3>');
+    expect(s).toContain('onclick="saveMe()"');
+    expect(s.match(/id="meName"/g)).toHaveLength(1);
+  });
+});
+
 describe('เมนูข้าง', () => {
   it('สรุปเช้ากับย้อนหลังไม่ขึ้นในเมนู · สมุดกะกับตารางกะย้ายไปแอปทีม ไม่อยู่ในเมนู WMS', () => {
     const ids = mods(sidebarHTML('stock', '../'));

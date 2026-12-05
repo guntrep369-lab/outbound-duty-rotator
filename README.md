@@ -2,8 +2,12 @@
 
 Web tools for an outbound warehouse team, hosted free on GitHub Pages: the shift schedule,
 order checks, picking sheets, warehouse forms, and transport documents. Every module is a plain
-HTML/CSS/JS page in [`public/`](public/) with no framework, and they share one sidebar, theme, and
-sign-in screen.
+HTML/CSS/JS page in [`public/`](public/) with no framework, and they share one sidebar and theme.
+There is no sign-in: open the link and use it. The name set on ตั้งค่า (ชื่อคุณ) goes on records as
+"บันทึกโดย" and shows at the bottom of the sidebar. (The old per-device sign-in screen was only a
+doorplate, never access control, so it was removed in Dec 2026. A device that had signed in but never
+filled in ชื่อคุณ gets its sign-in name copied there once, and old backup files no longer restore the
+sign-in user list.)
 
 ระบบบริหารคลังสินค้าขาออก — ตารางกะ เทียบออเดอร์ สรุปหยิบของ เอกสารคลัง และเอกสารขนส่ง
 
@@ -462,7 +466,7 @@ passcode.
 ## 👥 Outbound Team app (`/team`)
 
 [`public/team/`](public/team/) is the Outbound team's own app, apart from the WMS. It isn't in the
-WMS menu and doesn't use `wms-gate.js`. The data lives in the team's own free
+WMS menu and has its own sign-in. The data lives in the team's own free
 [Supabase](https://supabase.com) project instead of a Google Sheet. Other teams can open the link,
 but they can't read anything: the database rules block anyone who isn't on the member list.
 
@@ -932,8 +936,8 @@ Finding pairs from past แปลงสินค้า rows needs a `tx-api.gs` 
 says the script is out of date.
 
 **บันทึกการแก้ (fix log):** once an item is fixed in its system, press **✓ แก้แล้ว** on that row. The press
-goes into tab `บันทึกการแก้` of the cut workbook, with the time, who pressed it (the name signed in on
-the device), and the amount that needed fixing. The script makes the tab the first time. Every device
+goes into tab `บันทึกการแก้` of the cut workbook, with the time, who pressed it (the name set on
+ตั้งค่า → ชื่อคุณ), and the amount that needed fixing. The script makes the tab the first time. Every device
 reads the same tab, so two people don't fix the same item twice (returning stock twice, say). The tab only
 grows: ยกเลิก adds a row that cancels the last แก้แล้ว, rather than deleting it.
 
@@ -1470,10 +1474,7 @@ public/
 ├─ wms-modules.js          # the module list + brand + sidebar icons
 ├─ wms-shell.js            # renders the sidebar from that list
 ├─ wms-theme.css           # shared look
-├─ wms-gate.js / .css      # opening animation + per-device sign-in (not access control)
-│                          #   intro: the logo springs in over a parcel belt, then glides into the card's header
-│                          #   (wms-gate-bg.jpg: the photo behind the sign-in card)
-├─ wms-logo.png            # app logo (sidebar, sign-in, intro); wms-icon-32 / -180.png are the tab and home-screen icons
+├─ wms-logo.png            # app logo (sidebar); wms-icon-32 / -180.png are the tab and home-screen icons
 │                          # every page links all three in its <head>, checked by src/data/icons.test.js
 ├─ icons/                  # module header icons (same style as the logo); hidden modules still use emoji
 │                          #   tab-*.png: the section tabs of stock-location and cut-check
@@ -1494,7 +1495,8 @@ public/
 ├─ summary/ history/ order-compare/ order-lookup/ stock/ picking/ order-sheet/
 ├─ team/                   # Outbound Team app on Supabase, outside the WMS menu (team-db.js: login, members,
 │                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only
-│                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-sync.js: their data
+│                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-shell.js: the
+│                          #   WMS-style sidebar of the team app · team-sync.js: their data
 │                          #   in buckets · team-share.js: hr.html / logis.html read by passcode)
 │  ├─ roster/              # ตารางกะ (+ roster-sync.js: merge rules, roster-people.js: group / day off by date,
 │  │                       #   leave counts, roster-calc.js + roster-table.css: cell rules and colours,

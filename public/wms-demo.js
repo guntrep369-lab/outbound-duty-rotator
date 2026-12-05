@@ -8,7 +8,7 @@
  *     เปิดลิงก์ทดลองในมือถือคนนับหรือคอมหัวหน้าที่ใช้งานจริง ผลนับที่ยังค้างส่งก็ไม่หาย
  *   - ข้อมูลสมมติทั้งหมด (repo นี้เป็นสาธารณะ) อยู่ในเบราว์เซอร์นี้เครื่องเดียว ปิดแท็บแล้วเปิดใหม่ยังอยู่ กด "เริ่มใหม่" ได้รอบตัวอย่างชุดเดิม
  *
- * ต้องโหลดเป็นสคริปต์แรกใน <head> (ก่อน wms-gate.js และก่อนสคริปต์ของหน้า) เพราะต้องสลับที่เก็บข้อมูลก่อนหน้าอ่านค่า
+ * ต้องโหลดเป็นสคริปต์แรกใน <head> (ก่อนสคริปต์ของหน้า) เพราะต้องสลับที่เก็บข้อมูลก่อนหน้าอ่านค่า
  * ไม่ได้อยู่ในโหมดทดลอง = ไม่ทำอะไรเลย
  */
 (function () {
@@ -63,7 +63,6 @@
   try { Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return store; } }); } catch (e) { /* เช็คข้างล่าง */ }
   if (window.localStorage !== store) {
     /* สลับที่เก็บไม่ได้ = ห้ามเปิดหน้าต่อ ไม่งั้นหน้าเว็บจะเขียนทับค่าจริงในเครื่องนี้ */
-    window.WMS_GATE_OFF = 1;
     document.addEventListener('DOMContentLoaded', function () {
       document.body.innerHTML = '<p style="font:16px sans-serif;padding:40px;text-align:center">เบราว์เซอร์นี้เปิดโหมดทดลองไม่ได้<br>ลองเปิดด้วย Chrome หรือ Safari รุ่นใหม่</p>';
     });
@@ -71,7 +70,6 @@
     return;
   }
   try { sessionStorage.setItem(FLAG, '1'); } catch (e) {}
-  window.WMS_GATE_OFF = 1;        // ไม่มีหน้าเข้าระบบในโหมดทดลอง
 
   /* ค่าตั้งของหน้าหัวหน้า: ชี้ไปสคริปต์จำลอง */
   function preset(k, v) { if (!store.getItem(k)) store.setItem(k, v); }

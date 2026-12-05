@@ -24,9 +24,9 @@
   /** คำตอบของสคริปต์รุ่นก่อนเมื่อส่ง op ที่ไม่รู้จัก */
   var OLD = 'ไม่รู้จักคำสั่งนี้';
 
-  /** ชื่อที่ลงชื่อเข้าระบบไว้บนเครื่องนี้ ไปขึ้นเป็น "โดย …" บนทุกเครื่อง */
+  /** ชื่อที่ตั้งไว้ในหน้าตั้งค่าของเครื่องนี้ (ช่อง "ชื่อคุณ") ไปขึ้นเป็น "โดย …" บนทุกเครื่อง */
   function me() {
-    try { return JSON.parse(localStorage.getItem('wms:session') || '{}').name || ''; }
+    try { return (window.WmsSettings ? WmsSettings.me() : localStorage.getItem('wms:me')) || ''; }
     catch (e) { return ''; }
   }
 

@@ -8,8 +8,6 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
 <link rel="apple-touch-icon" href="../wms-icon-180.png">
 <link rel="stylesheet" href="../wms-theme.css">
-<link rel="stylesheet" href="../wms-gate.css">
-<script src="../wms-gate.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -58,20 +56,6 @@
 .logo-box img{max-width:100%;max-height:100%;object-fit:contain}
 .logo-box .none{font-size:11px;color:var(--wms-faint)}
 
-/* ผู้ใช้ */
-.users{display:flex;flex-direction:column;gap:0;border:1px solid var(--wms-border);
-  border-radius:var(--wms-radius-sm);overflow:hidden}
-.urow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--wms-border);
-  font-size:13px}
-.urow:last-child{border-bottom:0}
-.urow .nm{font-weight:600;color:var(--wms-text)}
-.urow .me{padding:2px 8px;border-radius:999px;background:var(--wms-primary-light);
-  color:var(--wms-primary-dark);font-size:10.5px;font-weight:700}
-.urow .when{margin-left:auto;font-size:11.5px;color:var(--wms-faint)}
-.urow .x{padding:3px 9px;border-radius:6px;border:1px solid var(--wms-border2);background:var(--wms-surface);
-  font-family:var(--wms-font);font-size:11.5px;color:#334155;cursor:pointer}
-.urow .x:hover{background:#FEE2E2;border-color:#FCA5A5;color:#B91C1C}
-.empty{padding:16px;text-align:center;font-size:12.5px;color:var(--wms-muted)}
 .bk-cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 12px;align-items:center;
   padding:11px 13px;border-radius:var(--wms-radius-sm);background:var(--wms-surface2);
   border:1px solid var(--wms-border);font-size:12.5px}
@@ -156,11 +140,6 @@
           <label>รหัสสำหรับบันทึกไฟล์ <span class="sub-inline">(ถ้าตั้ง TRANSPORT_TOKEN ไว้ใน Apps Script)</span></label>
           <div class="row">
             <input id="transportToken" type="text" spellcheck="false" autocomplete="off" placeholder="เว้นว่างได้">
-            <input id="meName" type="text" spellcheck="false" autocomplete="off" placeholder="ชื่อคุณ — ติดไปกับไฟล์ที่บันทึก">
-          </div>
-          <div class="hint">
-            ช่องขวาไม่ใช่การล็อกอิน แค่ให้คนที่มาเลือกไฟล์รู้ว่าใครอัปมา
-            เวลามีไฟล์สองไฟล์ของวันเดียวกันจะได้ไม่ต้องเดา — ตารางกะส่วนกลางก็ใช้ชื่อนี้บอกว่าใครแก้ล่าสุด
           </div>
         </div>
 
@@ -240,24 +219,20 @@
       </div>
     </div>
 
-    <!-- ══════ ผู้ใช้ ══════ -->
+    <!-- ══════ ชื่อคุณ ══════ -->
     <div class="card">
-      <h3>👥 ผู้ใช้และรหัสเข้าระบบ <span class="sub" id="whoami"></span></h3>
+      <h3>👤 ชื่อคุณบนเครื่องนี้</h3>
       <div class="in">
-        <div class="users" id="userList"></div>
         <div class="fld">
-          <label>เพิ่มผู้ใช้</label>
           <div class="row">
-            <input id="newName" type="text" placeholder="ชื่อที่จะใช้ในระบบ" autocomplete="off">
-            <input id="newCode" type="password" placeholder="รหัส 4 ตัวขึ้นไป" autocomplete="new-password">
-            <button class="btn2 p" onclick="addUser()">+ สร้างรหัส</button>
+            <input id="meName" type="text" spellcheck="false" autocomplete="off" maxlength="60" placeholder="ชื่อที่จะขึ้นเป็น “บันทึกโดย”">
+            <button class="btn2 p" onclick="saveMe()">บันทึกชื่อ</button>
           </div>
-          <div class="msg" id="msg-user"></div>
+          <div class="msg" id="msg-me"></div>
         </div>
         <div class="hint">
-          รหัสถูกเก็บเป็นค่า hash พร้อม salt ต่อคน ไม่ได้เก็บตัวรหัสเอง — แต่ด่านนี้เป็น
-          <b>ป้ายหน้าประตู ไม่ใช่กุญแจ</b> มันกันคนเดินผ่านหยิบเครื่องไปกด ไม่ได้กันคนที่ตั้งใจ
-          และข้อมูลทั้งหมดอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น
+          WMS ไม่มีหน้าเข้าระบบ — เปิดลิงก์แล้วใช้ได้เลย ชื่อนี้ใช้บอกว่าใครทำ: บันทึกการแก้ในเช็คตัดสต๊อก
+          ผลนับ ไฟล์ขนส่งที่อัป และขึ้นที่ล่างเมนูข้าง · ไม่ใช่รหัส ใครนั่งเครื่องนี้ก็แก้ได้
         </div>
       </div>
     </div>
@@ -277,7 +252,7 @@
         <div class="hint">
           ทุกอย่างในหน้านี้เก็บอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่มีเซิร์ฟเวอร์เก็บให้ —
           ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้ว<b>กู้เองไม่ได้</b><br>
-            <b>🔑 ไฟล์กุญแจ</b> มี Apps Script URL รหัส และรายชื่อผู้ใช้พร้อมรหัสเข้าระบบ —
+            <b>🔑 ไฟล์กุญแจ</b> มี Apps Script URL และรหัส —
             ใครได้ไฟล์นี้ไป<b>อ่านออเดอร์ได้ทั้งหมด รวมชื่อ ที่อยู่ เบอร์โทรลูกค้า</b> เก็บไว้ที่ปลอดภัย อย่าส่งในแชท<br>
             <b>📦 ไฟล์ข้อมูลสินค้า</b> มีรายชื่อสินค้า คู่รหัสขาย↔แถม และโลโก้ —
             ส่งให้เพื่อนร่วมทีมตั้งเครื่องใหม่ได้โดยไม่ต้องยื่นกุญแจไปด้วย<br>
@@ -472,57 +447,17 @@ function removeLogo() {
   say('msg-logo', 'ลบแล้ว', '');
 }
 
-// ── ผู้ใช้ ─────────────────────────────────────────────────────────────
-function paintUsers() {
-  const me = wmsGate.user();
-  $('whoami').textContent = me ? 'เข้าใช้อยู่: ' + me : '';
-  const users = wmsGate.users();
-  if (!users.length) {
-    $('userList').innerHTML = '<div class="empty">ยังไม่มีผู้ใช้ — คนแรกที่เปิดระบบจะถูกให้สร้างรหัสเอง</div>';
-    return;
-  }
-  $('userList').innerHTML = users.map(u => {
-    const mine = me && u.name.trim().toLowerCase() === me.trim().toLowerCase();
-    const when = u.createdAt
-      ? new Date(u.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' })
-      : '';
-    return `<div class="urow">
-      <span class="nm">${esc(u.name)}</span>
-      ${mine ? '<span class="me">คุณ</span>' : ''}
-      <span class="when">${esc(when)}</span>
-      <button class="x" onclick="removeUser(${JSON.stringify(u.name).replace(/"/g,'&quot;')})">ลบ</button>
-    </div>`;
-  }).join('');
+// ── ชื่อคุณ ─────────────────────────────────────────────────────────────
+function saveMe() {
+  const ok = WmsSettings.setMe($('meName').value);
+  say('msg-me', ok ? '✅ บันทึกชื่อแล้ว — ' + (WmsSettings.me() || 'ว่าง') : '❌ บันทึกไม่ได้ (พื้นที่ในเบราว์เซอร์เต็ม?)', ok ? 'ok' : 'bad');
 }
-
-async function addUser() {
-  const name = $('newName').value, code = $('newCode').value;
-  say('msg-user', '', '');
-  const r = await wmsGate.addUser(name, code);
-  if (!r.ok) { say('msg-user', '❌ ' + r.error, 'bad'); return; }
-  $('newName').value = ''; $('newCode').value = '';
-  paintUsers();
-  say('msg-user', '✅ สร้างรหัสให้ ' + name + ' แล้ว', 'ok');
-}
-
-function removeUser(name) {
-  const me = wmsGate.user();
-  const mine = me && name.trim().toLowerCase() === me.trim().toLowerCase();
-  // ลบตัวเองได้ แต่ต้องรู้ตัว — รอบหน้าที่เปิดระบบจะเข้าด้วยรหัสนี้ไม่ได้แล้ว
-  const warn = mine
-    ? 'ลบ "' + name + '" ซึ่งเป็นรหัสที่คุณใช้อยู่ตอนนี้?\nรอบหน้าจะเข้าด้วยรหัสนี้ไม่ได้'
-    : 'ลบผู้ใช้ "' + name + '"?';
-  if (!confirm(warn)) return;
-  const r = wmsGate.removeUser(name);
-  if (!r.ok) { say('msg-user', '❌ ' + r.error, 'bad'); return; }
-  paintUsers();
-  say('msg-user', 'ลบ ' + name + ' แล้ว', '');
-}
+$('meName').addEventListener('keydown', e => { if (e.key === 'Enter') saveMe(); });
 
 // ── สำรอง / กู้คืน ─────────────────────────────────────────────────────
 function paintBackup() {
   const d = WmsSettings.describe(WmsSettings.exportAll().data);
-  $('bkStat').textContent = `เครื่องนี้: ${d.keys} รายการ · ผู้ใช้ ${d.users} · สินค้า ${d.skus.toLocaleString()}`;
+  $('bkStat').textContent = `เครื่องนี้: ${d.keys} รายการ · สินค้า ${d.skus.toLocaleString()}`;
 }
 
 /**
@@ -554,7 +489,6 @@ const line = (d) =>
     ` · URL ไฟล์รถบริษัท <b>${d.transportUrl ? 'มี' : '—'}</b> · URL ตารางกะ <b>${d.rosterUrl ? 'มี' : '—'}</b>` +
     ` · URL Transaction <b>${d.txUrl ? 'มี' : '—'}</b> · URL เช็คตัดสต๊อก <b>${d.cutUrl ? 'มี' : '—'}</b><br>` +
   `🖼️ โลโก้ <b>${d.logo ? 'มี' : '—'}</b><br>` +
-  `👥 ผู้ใช้ <b>${d.users}</b> คน<br>` +
   `📚 สินค้า <b>${d.skus.toLocaleString()}</b> รายการ<br>` +
   `⚙️ อื่น ๆ <b>${d.others}</b> รายการ</div>`;
 
@@ -605,7 +539,7 @@ document.getElementById('bkFile').addEventListener('change', function () {
       $('txUrl').value = WmsSettings.txUrl();
       $('cutUrl').value = WmsSettings.cutUrl();
       $('meName').value = WmsSettings.me();
-      paintDots(); paintLogo(); paintUsers(); paintBackup();
+      paintDots(); paintLogo(); paintBackup();
     });
   };
   rd.readAsText(f);
@@ -621,7 +555,7 @@ $('rosterToken').value = WmsSettings.rosterToken();
 $('txUrl').value = WmsSettings.txUrl();
 $('cutUrl').value = WmsSettings.cutUrl();
 $('meName').value = WmsSettings.me();
-paintDots(); paintLogo(); paintUsers(); paintBackup();
+paintDots(); paintLogo(); paintBackup();
 </script>
 </body>
 </html>

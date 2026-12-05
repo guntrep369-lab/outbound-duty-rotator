@@ -51,6 +51,26 @@
     }
   }
 
+  /*
+   * หน้าเข้าระบบเดิม (wms-gate) เอาออกแล้วเมื่อ ธ.ค. 2026 — "บันทึกโดย" มาจากช่อง ชื่อคุณ แทน
+   * เครื่องที่เคยเข้าระบบแต่ไม่เคยกรอกชื่อคุณ ยกชื่อที่เข้าระบบไว้ (wms:session) มาใส่ให้ครั้งเดียว
+   * ชื่อจะได้ไม่ว่าง · มีชื่อคุณอยู่แล้วไม่ทับ · ทำแล้วลบ wms:session ทิ้ง
+   * ไม่งั้นคนที่ตั้งใจลบชื่อคุณจะได้ชื่อเก่ากลับมาทุกครั้งที่เปิดหน้า
+   */
+  (function carryOldSignInName() {
+    try {
+      var raw = localStorage.getItem('wms:session');
+      if (raw == null) return;
+      if (!read(KEYS.me)) {
+        var s = null;
+        try { s = JSON.parse(raw); } catch (e) { /* ค่าเสีย = ไม่มีชื่อให้ยก */ }
+        var name = s && typeof s.name === 'string' ? s.name.trim().slice(0, 60) : '';
+        if (name) write(KEYS.me, name);
+      }
+      localStorage.removeItem('wms:session');
+    } catch (e) { /* เบราว์เซอร์ไม่ให้แตะที่เก็บ — หน้าตั้งค่าให้กรอกชื่อเอง */ }
+  })();
+
   window.WmsSettings = {
     KEYS: KEYS,
 
@@ -142,14 +162,13 @@
     //
     // ทุกอย่างที่ตั้งไว้อยู่ในเบราว์เซอร์เครื่องเดียว ไม่มีเซิร์ฟเวอร์เก็บให้
     // เปิดเครื่องใหม่ = ตั้งใหม่ทั้งหมดด้วยมือ ล้าง cache = หายเหมือนกัน
-    // และที่หนักคือรายชื่อสินค้า 1,500 กว่ารายการกับรายชื่อผู้ใช้ ซึ่งกู้เองไม่ได้
+    // และที่หนักคือรายชื่อสินค้า 1,500 กว่ารายการ ซึ่งกู้เองไม่ได้
     // ══════════════════════════════════════════════════════════════════
 
     /**
      * คีย์ที่ห้ามใส่ในไฟล์สำรอง
      *
-     * session คือการล็อกอินของคนที่กดสำรอง ไม่ใช่การตั้งค่า — ใส่ไปแล้วใครเอาไฟล์
-     * ไปกู้ก็จะกลายเป็นล็อกอินเป็นคนนั้นทันที
+     * session / users เป็นของหน้าเข้าระบบเดิมที่เอาออกแล้ว (ดูข้างล่าง)
      * ส่วน orders/stock/transport:file เป็นข้อมูลของวัน กู้ข้ามวันมาแล้วอันตราย
      *
      * wms:me คือชื่อคนที่นั่งเครื่องนี้ ไม่ใช่การตั้งค่าของระบบ — เอาไฟล์ไปกู้อีกเครื่อง
@@ -175,14 +194,15 @@
      * ในนั้นมีบัญชีที่จำไว้ (wms:team:me) กับฉบับที่ซิงก์ถึง (wms:team:sync) กู้ไปอีกเครื่องแล้ว
      * เครื่องนั้นจะเปิดออฟไลน์ด้วยสิทธิ์ของคนอื่น หรือเข้าใจว่ามีฉบับที่ไม่เคยเห็น
      */
-    SKIP: ['wms:session', 'wms:orders', 'wms:stock', 'wms:transport:file', 'wms:me', 'wms:roster:sync', 'wms:tx:count:draft', 'wms:cut:result', 'wms:cut:ledger', 'wms:lotpo:ledger',
+    SKIP: ['wms:session', 'wms:users' /* สองตัวนี้ของหน้าเข้าระบบเดิม (เอาออกแล้ว): ชื่อที่เข้าอยู่ กับรายชื่อผู้ใช้พร้อมรหัส hash
+                                         เครื่องเก่ายังมีค้าง ไม่สำรองและไม่กู้จากไฟล์เก่า */, 'wms:orders', 'wms:stock', 'wms:transport:file', 'wms:me', 'wms:roster:sync', 'wms:tx:count:draft', 'wms:cut:result', 'wms:cut:ledger', 'wms:lotpo:ledger',
       'wms:st:out', 'wms:st:dev', 'wms:st:me', 'wms:st:mine', 'wms:st:cfg', 'wms:st:rd', 'wms:book:draft', 'wms:team:'],
 
     /**
      * ไฟล์สำรองแยกเป็นสองชนิด ตามสิ่งที่ "หลุดแล้วเสียหายต่างกัน"
      *
-     * KEY  — กุญแจ: Apps Script URL ทุกตัว, รหัสเขียนไฟล์รถ, รหัสตารางกะ, และรายชื่อผู้ใช้
-     *   พร้อมรหัสเข้าระบบ ใครได้ไฟล์นี้ไปอ่านออเดอร์ได้ทั้งหมด รวมชื่อ ที่อยู่
+     * KEY  — กุญแจ: Apps Script URL ทุกตัว, รหัสเขียนไฟล์รถ, รหัสตารางกะ
+     *   ใครได้ไฟล์นี้ไปอ่านออเดอร์ได้ทั้งหมด รวมชื่อ ที่อยู่
      *   เบอร์โทรลูกค้าทุกคน และเขียนทับรายการจัดส่งที่เด็กคลังจะทำตามได้ด้วย
      *   ไฟล์นี้เท่ากับสิทธิ์เข้าถึงระบบ ไม่ใช่แค่การตั้งค่า
      *
@@ -230,8 +250,7 @@
     /** สรุปว่าในไฟล์/ในเครื่องมีอะไรบ้าง ใช้ให้คนดูก่อนกดทับ */
     describe: function (data) {
       var d = data || {};
-      var users = 0, skus = 0;
-      try { users = (JSON.parse(d['wms:users'] || '[]') || []).length; } catch (e) {}
+      var skus = 0;
       try { skus = ((JSON.parse(d['wms:wh:sku'] || 'null') || {}).items || []).length; } catch (e) {}
       var names = 0;
       try { names = Object.keys((JSON.parse(d['wms:sku:names'] || 'null') || {}).names || {}).length; } catch (e) {}
@@ -239,7 +258,7 @@
         orderUrl: !!d[KEYS.orderUrl], stockUrl: !!d[KEYS.stockUrl],
         transportUrl: !!d[KEYS.transportUrl], rosterUrl: !!d[KEYS.rosterUrl], txUrl: !!d[KEYS.txUrl], cutUrl: !!d[KEYS.cutUrl], logo: !!d[KEYS.logo],
         token: !!d[KEYS.transportToken],
-        users: users, skus: skus, names: names,
+        skus: skus, names: names,
         /* มีกุญแจอยู่ในไฟล์ไหม — ใช้เตือนตอนคนกำลังจะส่งไฟล์ต่อ */
         hasKeys: Object.keys(d).some(function (k) { return window.WmsSettings.kindOf(k) === 'key'; }),
         others: Object.keys(d).filter(function (k) {
@@ -258,7 +277,7 @@
     /**
      * เขียนทับเฉพาะคีย์ที่มีอยู่ในไฟล์ คีย์อื่นในเครื่องไม่ถูกแตะ
      *
-     * สำคัญตอนแยกสองไฟล์: กู้ไฟล์ข้อมูลสินค้าแล้ว URL กับรายชื่อผู้ใช้ในเครื่อง
+     * สำคัญตอนแยกสองไฟล์: กู้ไฟล์ข้อมูลสินค้าแล้ว URL กับรหัสในเครื่อง
      * ต้องอยู่ครบเหมือนเดิม ไม่ใช่หายไปเพราะไฟล์นั้นไม่มีมันอยู่
      */
     importAll: function (file) {

@@ -8,10 +8,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
 <link rel="apple-touch-icon" href="../wms-icon-180.png">
 <link rel="stylesheet" href="../wms-theme.css">
-<link rel="stylesheet" href="../wms-gate.css">
 <!-- โหมดทดลอง (demo.html / ?demo=1) ต้องมาก่อนทุกสคริปต์: สลับที่เก็บข้อมูลไปชุดทดลองก่อนหน้าอ่านค่า · ปกติไม่ทำอะไร -->
 <script src="../wms-demo.js"></script>
-<script src="../wms-gate.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -452,8 +450,9 @@ const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.m
 
 function cfg() { return { url: WmsSettings.stUrl(), t: WmsSettings.stToken() }; }
 function who() {
-  try { return JSON.parse(localStorage.getItem('wms:session') || '{}').name || WmsSettings.me() || 'หัวหน้า'; }
-  catch (e) { return WmsSettings.me() || 'หัวหน้า'; }
+  // ชื่อที่ตั้งในหน้าตั้งค่า (ช่อง "ชื่อคุณ") — WMS ไม่มีหน้าเข้าระบบแล้ว
+  try { return WmsSettings.me() || 'หัวหน้า'; }
+  catch (e) { return 'หัวหน้า'; }
 }
 
 /* ── คุยกับสคริปต์ ───────────────────────────────────────────────────── */

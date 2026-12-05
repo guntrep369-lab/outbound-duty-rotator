@@ -670,9 +670,9 @@
     return countReply(r);
   }
 
-  /** ชื่อที่ลงชื่อเข้าระบบไว้บนเครื่องนี้ ตัวจับเวลาหมดอายุเป็นเรื่องของ wms-gate */
+  /** ชื่อที่ตั้งไว้ในหน้าตั้งค่าของเครื่องนี้ (ช่อง "ชื่อคุณ") — WMS ไม่มีหน้าเข้าระบบแล้ว */
   function counterName() {
-    try { return JSON.parse(localStorage.getItem('wms:session') || '{}').name || ''; }
+    try { return (window.WmsSettings ? WmsSettings.me() : localStorage.getItem('wms:me')) || ''; }
     catch (e) { return ''; }
   }
 

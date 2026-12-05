@@ -2382,8 +2382,8 @@ describe('wms-tx.js — นับสต๊อก', () => {
     await expect(WmsTx.saveCount('https://x/exec', TODAY, [])).rejects.toThrow('ไม่รู้จักคำสั่งนี้');
   });
 
-  it('ส่งผลนับพร้อมชื่อคนที่ลงชื่อเข้าระบบ', async () => {
-    store.set('wms:session', JSON.stringify({ name: 'สมมติ', at: 1 }));
+  it('ส่งผลนับพร้อมชื่อที่ตั้งในหน้าตั้งค่า (ช่อง ชื่อคุณ)', async () => {
+    store.set('wms:me', 'สมมติ');
     const sent = [];
     win.WmsGas = { post: async (url, body) => { sent.push(body); return { lines: [] }; } };
     await WmsTx.saveCount('https://x/exec', TODAY, [{ k: 'K1', qty: 5 }]);

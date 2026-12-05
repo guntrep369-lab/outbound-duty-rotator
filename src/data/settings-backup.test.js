@@ -44,10 +44,10 @@ beforeEach(() => {
 });
 
 describe('แยกไฟล์ตามสิ่งที่หลุดแล้วเสียหายต่างกัน', () => {
-  it('ไฟล์กุญแจมี URL รหัส และผู้ใช้', () => {
+  it('ไฟล์กุญแจมี URL กับรหัส · รายชื่อผู้ใช้ของหน้าเข้าระบบเดิม (wms:users) ไม่ติดไปแล้ว', () => {
     expect(Object.keys(S.exportAll('key').data).sort()).toEqual([
       'orderapp_gas_url', 'orderapp_order_gas_url',
-      'wms:transport:token', 'wms:transport:url', 'wms:users',
+      'wms:transport:token', 'wms:transport:url',
     ]);
   });
 
@@ -97,7 +97,7 @@ describe('แยกไฟล์ตามสิ่งที่หลุดแล�
     expect(S.exportAll('key').part).toBe('key');
     expect(S.exportAll('data').part).toBe('data');
     expect(S.exportAll().part).toBe('all');
-    expect(Object.keys(S.exportAll().data)).toHaveLength(8);
+    expect(Object.keys(S.exportAll().data)).toHaveLength(7);
   });
 });
 
@@ -125,8 +125,70 @@ describe('กู้คืน', () => {
     expect(store.get('orderapp_gas_url')).toBe('https://old/exec');
   });
 
+  it('ไฟล์กุญแจเก่าที่มีรายชื่อผู้ใช้ / ชื่อที่เข้าระบบ กู้ได้ แต่สองอย่างนั้นไม่ถูกเขียนกลับ', () => {
+    store.delete('wms:users');
+    const old = { app: 'WMS Management by gun', kind: 'settings-backup', part: 'key', at: 1,
+                  data: { 'orderapp_gas_url': 'https://old/exec', 'wms:users': '[{"name":"คนเอ","hash":"x"}]',
+                          'wms:session': '{"name":"คนเอ"}' } };
+    expect(S.importAll(old)).toEqual({ ok: true, written: 1 });
+    expect(store.get('orderapp_gas_url')).toBe('https://old/exec');
+    expect(store.has('wms:users')).toBe(false);
+    expect(store.has('wms:session')).toBe(false);
+  });
+
   it('ไฟล์อื่นที่ไม่ใช่ของระบบ ต้องปฏิเสธ', () => {
     expect(S.importAll({ kind: 'อะไรก็ไม่รู้', data: {} }).ok).toBe(false);
     expect(S.importAll(null).ok).toBe(false);
+  });
+});
+
+describe('ชื่อจากหน้าเข้าระบบเดิม → ชื่อคุณ (ยกให้ครั้งเดียว)', () => {
+  /** เปิดหน้าใหม่บนเครื่องที่มีค่าตามนี้ */
+  function boot(entries) {
+    const m = new Map(Object.entries(entries));
+    const local = {
+      get length() { return m.size; },
+      key: (i) => [...m.keys()][i],
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+    };
+    const win = {};
+    new Function('window', 'localStorage', 'console', SRC)(win, local, { warn: () => {} });
+    return { m, S: win.WmsSettings };
+  }
+
+  it('เคยเข้าระบบ ไม่เคยกรอกชื่อคุณ → ได้ชื่อที่เข้าระบบ และ wms:session ถูกลบ', () => {
+    const { m, S: s } = boot({ 'wms:session': JSON.stringify({ name: '  สมมติ  ', at: 1 }) });
+    expect(s.me()).toBe('สมมติ');
+    expect(m.has('wms:session')).toBe(false);
+  });
+
+  it('มีชื่อคุณอยู่แล้ว → ไม่ทับ แต่ลบ wms:session ทิ้ง', () => {
+    const { m, S: s } = boot({ 'wms:me': 'คนบี', 'wms:session': JSON.stringify({ name: 'คนเอ' }) });
+    expect(s.me()).toBe('คนบี');
+    expect(m.has('wms:session')).toBe(false);
+  });
+
+  it('ยกแค่ครั้งเดียว: ลบชื่อคุณเองแล้วเปิดหน้าใหม่ ชื่อเก่าไม่กลับมา', () => {
+    const first = boot({ 'wms:session': JSON.stringify({ name: 'คนเอ' }) });
+    first.S.setMe('');
+    const again = boot(Object.fromEntries(first.m));
+    expect(again.S.me()).toBe('');
+  });
+
+  it('ค่าเสียหรือไม่มีชื่อ → ชื่อคุณว่างไว้ให้กรอกเอง ไม่ล้ม · ชื่อยาวตัดที่ 60 ตัว', () => {
+    for (const raw of ['{เสีย', 'null', '{"at":1}', '{"name":""}']) {
+      const { m, S: s } = boot({ 'wms:session': raw });
+      expect(s.me(), raw).toBe('');
+      expect(m.has('wms:session'), raw).toBe(false);
+    }
+    expect(boot({ 'wms:session': JSON.stringify({ name: 'ก'.repeat(80) }) }).S.me()).toHaveLength(60);
+  });
+
+  it('เครื่องที่ไม่เคยมีหน้าเข้าระบบ ไม่มีอะไรเปลี่ยน', () => {
+    const { m, S: s } = boot({ 'wms:me': 'คนซี' });
+    expect(s.me()).toBe('คนซี');
+    expect([...m.keys()]).toEqual(['wms:me']);
   });
 });

@@ -104,12 +104,15 @@ body {
   .sysmod-badge.ask { animation:none; box-shadow:0 0 0 2px #FBBF24; }
 }
 
-/* Who is signed in (from wms-gate.js), with the way back out. */
+/* Whose name goes on records (ตั้งค่า → ชื่อคุณ). A link to ตั้งค่า; WMS has no sign-in. */
 .sysbar-user { grid-column:2; grid-row:1; display:flex; align-items:center; gap:6px; padding:8px 12px 6px; min-width:0; }
 .sysbar-user-name {
   flex:1; min-width:0; max-width:40vw; font-size:12px; color:#94A3B8;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
+a.sysbar-user-name { text-decoration:none; }
+a.sysbar-user-name:hover { color:#fff; }
+a.sysbar-user-name.none { color:#64748B; font-style:italic; }
 .sysbar-signout {
   flex-shrink:0; padding:3px 8px; border-radius:6px; cursor:pointer;
   border:0; background:transparent; color:#94A3B8;
@@ -173,8 +176,7 @@ body {
 /* Old and new fade on the same timing and are added together (plus-lighter),
    so between them they always make one whole page. The browser's own fade
    does the adding, but setting `animation` here replaces it, and without it
-   the blank canvas shows through mid-way — a grey flash on the dark sign-in
-   screen, whose intro → card switch uses these too (wms-gate.js). */
+   the blank canvas shows through mid-way — a grey flash between pages. */
 ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode:plus-lighter; }
 ::view-transition-old(root) { animation:wms-page-out .3s cubic-bezier(.2,.8,.2,1) both; }
 ::view-transition-new(root) { animation:wms-page-in .3s cubic-bezier(.2,.8,.2,1) both; }
@@ -182,8 +184,8 @@ body {
 @keyframes wms-page-in  { from { opacity:0; transform:translateY(12px); } }
 
 /* ── Motion: the conveyor and the box mascot (wms-motion.js) ───────────────
-   The gate's conveyor belt (wms-gate.css) carried into the working pages, so
-   the whole system moves the same way. Everything is short and stops for
+   The system's conveyor belt (it began on the old sign-in screen, now gone)
+   runs through the working pages, so the whole system moves the same way. Everything is short and stops for
    people whose device asks for reduced motion.                              */
 
 /* Loading belt, bottom centre, while someone waits on Apps Script. */

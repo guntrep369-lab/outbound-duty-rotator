@@ -2035,23 +2035,17 @@ describe('แอปสมุดสต๊อก: หน้าเว็บ เม�
   const html = () => read('book/index.html');
   const head = () => html().split('</head>')[0];
 
-  it('ระบบใหม่ข้ามป้ายรหัสเครื่อง (เข้าด้วย Google แทน) · ระบบเดิมยังมีป้ายเหมือนเดิม', () => {
+  it('ระบบใหม่ตั้ง class ของแอปก่อนสคริปต์อื่น (เข้าด้วย Google) · WMS ไม่มีหน้าเข้าระบบแล้ว', () => {
     const h = head();
     const at = (s) => h.indexOf(s);
     expect(at('<script src="../wms-fire-config.js"></script>')).toBeGreaterThan(0);
     expect(at('<script src="../wms-fire-config.js"></script>')).toBeLessThan(at('<script src="book-fire.js"></script>'));
-    expect(at('<script src="book-fire.js"></script>')).toBeLessThan(at('window.WMS_GATE_OFF = 1'));
-    expect(at('window.WMS_GATE_OFF = 1')).toBeLessThan(at('<script src="../wms-gate.js"></script>'));
-    expect(h).toContain("<script>if (window.BookFire) { window.WMS_GATE_OFF = 1; document.documentElement.classList.add('bk-app'); }</script>");
+    const line = "<script>if (window.BookFire) { document.documentElement.classList.add('bk-app'); }</script>";
+    expect(at('<script src="book-fire.js"></script>')).toBeLessThan(at(line));
+    expect(h).not.toMatch(/wms-gate|WMS_GATE_OFF/);
     /* โหลดครั้งเดียว ไม่ซ้ำในท้ายหน้า */
     expect(html().match(/book-fire\.js/g)).toHaveLength(1);
     expect(html().match(/wms-fire-config\.js/g)).toHaveLength(1);
-    /* ป้ายรหัสเครื่องหยุดก่อนล็อกหน้า เฉพาะหน้าที่ตั้ง WMS_GATE_OFF */
-    const gate = read('wms-gate.js');
-    expect(gate.indexOf('if (window.WMS_GATE_OFF) return;')).toBeGreaterThan(0);
-    expect(gate.indexOf('if (window.WMS_GATE_OFF) return;')).toBeLessThan(gate.indexOf("classList.add('wms-locked')"));
-    const others = ['stock-location/index.html', 'fifo/index.html', 'cut-check/index.html'];
-    for (const p of others) expect(read(p), p).not.toContain('WMS_GATE_OFF');
   });
 
   it('สคริปต์ของแอปโหลดหลังแท็บ TRcloud ก่อนสคริปต์ในหน้า · เมนูของแอปมีที่วาง · หน้าเดิมใช้แท็บเดิมเมื่อไม่ใช่ระบบใหม่', () => {
@@ -2713,7 +2707,7 @@ describe('หน้ารายงานอ่านจากระบบให�
       expect(at('<script src="../book/book-fire.js"></script>'), f).toBeGreaterThan(at('<script src="../wms-fire-config.js"></script>'));
       expect(at('<script src="../wms-fire-src.js"></script>'), f).toBeGreaterThan(at('<script src="../book/book-fire.js"></script>'));
       expect(s.match(/wms-fire-src\.js/g), f).toHaveLength(1);
-      expect(s, f).not.toContain('WMS_GATE_OFF');            // ป้ายรหัสเครื่องยังอยู่
+      expect(s, f).not.toContain('WMS_GATE_OFF');            // ไม่มีหน้าเข้าระบบให้ข้ามแล้ว
     }
     /* นับสต๊อกใหญ่ 19–20 ธ.ค. และไฟล์ตั้งต้นสมุดยังอ่านสมุดเดิม · ลิงก์ไม่ต้องเข้าระบบอ่านชุดแชร์ของ fire-backup.gs (ไม่ใช้ wms-fire-src) */
     for (const f of ['stocktake/index.html', 'fifo/share.html', 'mfg/boss.html', 'book/index.html']) expect(read(f), f).not.toContain('wms-fire-src.js');

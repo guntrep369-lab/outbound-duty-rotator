@@ -76,14 +76,13 @@ export function sidebarHTML(activeId, root, lastGroup = '') {
   }
   const mods = parts.join('\n    ');
 
-  // Who is signed in, from wms-gate.js. Absent if the gate isn't loaded.
-  const user = typeof window !== 'undefined' && window.wmsGate ? window.wmsGate.user() : null;
-  const userRow = user
-    ? `<div class="sysbar-user">
-    <span class="sysbar-user-name" title="${esc(user)}">${esc(user)}</span>
-    <button type="button" class="sysbar-signout" data-wms-signout>ออก</button>
-  </div>`
-    : '';
+  // No sign-in any more: the bottom row is the name set on ตั้งค่า (wms:me), used as
+  // "บันทึกโดย" on several pages. It links there so a blank name is easy to fill in.
+  let me = '';
+  try { me = (typeof localStorage !== 'undefined' && localStorage.getItem('wms:me')) || ''; } catch {}
+  const userRow = `<div class="sysbar-user">
+    <a class="sysbar-user-name${me ? '' : ' none'}" href="${root}settings/" title="${me ? 'ชื่อที่ใช้เป็น “บันทึกโดย” — แก้ในหน้าตั้งค่า' : 'ตั้งชื่อคุณในหน้าตั้งค่า — ใช้เป็น “บันทึกโดย”'}">${me ? '👤 ' + esc(me) : 'ยังไม่ได้ตั้งชื่อ'}</a>
+  </div>`;
 
   return `<aside class="sysbar">
   <div class="sysbar-brand" title="${esc(`${BRAND.full} — ${BRAND.sub}`)}">
@@ -209,9 +208,6 @@ export function mountShell(doc = document) {
     slot.className = bar.className;
     slot.setAttribute('role', 'complementary'); // what the <aside> would have been
     slot.replaceChildren(...bar.childNodes);
-  }
-  for (const btn of doc.querySelectorAll('[data-wms-signout]')) {
-    btn.addEventListener('click', () => window.wmsGate?.signOut());
   }
   foldGroups(doc);
   keepMenuScroll(doc);

@@ -12,7 +12,7 @@ import path from 'node:path';
 const JS = fs.readFileSync(path.resolve(__dirname, '../../public/wms-shared.js'), 'utf8');
 const TX = fs.readFileSync(path.resolve(__dirname, '../../public/wms-tx.js'), 'utf8');
 
-function load({ gas = {}, session = { name: 'คนเอ' } } = {}) {
+function load({ gas = {}, me = 'คนเอ' } = {}) {
   const listeners = [];
   const doc = {
     hidden: false,
@@ -20,7 +20,7 @@ function load({ gas = {}, session = { name: 'คนเอ' } } = {}) {
     activeElement: null,
     addEventListener: (type, fn) => { if (type === 'visibilitychange') listeners.push(fn); },
   };
-  const store = { 'wms:session': JSON.stringify(session) };
+  const store = { 'wms:me': me };   // ชื่อที่ตั้งในหน้าตั้งค่า — WMS ไม่มีหน้าเข้าระบบแล้ว
   const win = { WmsGas: gas };
   new Function('window', 'document', 'localStorage', 'console', JS)(win, doc, {
     getItem: (k) => (k in store ? store[k] : null),
@@ -101,9 +101,9 @@ describe('wms-shared.js — คำขอไปสคริปต์', () => {
     expect(json).toHaveBeenCalledWith('U', 'tx-daily&from=2026-03-01&to=2026-03-31&shared=1', { retries: 1 });
   });
 
-  it('กดดึงใหม่ส่งเป็น POST พร้อมชื่อคนที่ลงชื่อเข้าระบบ ไม่ใส่ชื่อใน URL', async () => {
+  it('กดดึงใหม่ส่งเป็น POST พร้อมชื่อที่ตั้งในหน้าตั้งค่า ไม่ใส่ชื่อใน URL', async () => {
     const post = vi.fn(async () => ({ ok: 1 }));
-    const { S } = load({ gas: { post }, session: { name: 'คนเอ' } });
+    const { S } = load({ gas: { post }, me: 'คนเอ' });
     await S.press('U', 'tx-daily', { from: '2026-03-01', to: '2026-03-31' }, { timeoutMs: 5 });
     expect(post).toHaveBeenCalledWith('U', { op: 'shared-fresh', api: 'tx-daily', by: 'คนเอ', from: '2026-03-01', to: '2026-03-31' }, { timeoutMs: 5 });
   });

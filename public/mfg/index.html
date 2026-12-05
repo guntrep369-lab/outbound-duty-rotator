@@ -8,8 +8,6 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
 <link rel="apple-touch-icon" href="../wms-icon-180.png">
 <link rel="stylesheet" href="../wms-theme.css">
-<link rel="stylesheet" href="../wms-gate.css">
-<script src="../wms-gate.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -244,8 +242,9 @@ let XLSX_LOAD = null;
 
 function cfg() { return { url: WmsSettings.stUrl(), t: WmsSettings.stToken() }; }
 function who() {
-  try { return JSON.parse(localStorage.getItem('wms:session') || '{}').name || WmsSettings.me() || 'หัวหน้า'; }
-  catch (e) { return WmsSettings.me() || 'หัวหน้า'; }
+  // ชื่อที่ตั้งในหน้าตั้งค่า (ช่อง "ชื่อคุณ") — WMS ไม่มีหน้าเข้าระบบแล้ว
+  try { return WmsSettings.me() || 'หัวหน้า'; }
+  catch (e) { return 'หัวหน้า'; }
 }
 function pad(n) { return String(n).padStart(2, '0'); }
 function today() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
