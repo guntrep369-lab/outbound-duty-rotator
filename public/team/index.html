@@ -14,7 +14,10 @@
   คนที่ไม่อยู่ในรายชื่อทีมอ่านอะไรไม่ได้เลย — กันด้วยกฎในฐานข้อมูล ไม่ใช่ด้วยการซ่อนปุ่มในหน้านี้
   ยังไม่ได้ตั้ง Supabase (team-config.js ว่าง) หรือเปิดด้วย ?team=demo = โหมดซ้อม เก็บในเครื่องนี้
   ขั้น 1: ล็อกอิน หัวหน้าคนแรก ขอเข้าทีม อนุมัติ จัดการสมาชิก
-  ขั้น 2: ตารางกะ (../roster/) กับสมุดกะ (../shiftlog/) เป็นหน้าของแอปนี้ — เข้าด้วยบัญชีทีม (team-gate.js)
+  ขั้น 2: ตารางกะ (team/roster/) กับสมุดกะ (team/shiftlog/) เป็นหน้าของแอปนี้ — เข้าด้วยบัญชีทีม (team-gate.js)
+          เป็นแอปใหม่แยกจาก WMS: ตารางกะ / สมุดกะเดิมใน WMS เอาออกแล้ว ที่อยู่เดิม /roster/ /shiftlog/ เหลือแค่ส่งต่อมาที่นี่
+          ข้อมูลในเครื่องของแอปนี้อยู่ใต้ wms:team:* (TeamSync.adopt ย้ายของเครื่องที่เคยเก็บใน wms:roster)
+          ยกจาก "เครื่องนี้" = อ่าน wms:roster (ตารางกะที่ WMS เดิมเก็บไว้ในเครื่อง)
           ข้อมูลอยู่ใน team_kv แบ่งเป็นก้อน (team-sync.js) · หัวหน้ายกข้อมูลเดิมจากชีตครั้งเดียวในแท็บตั้งค่า
           หน้า HR / Logis เปิดด้วยรหัสที่หัวหน้าตั้งในแท็บตั้งค่า (ฐานเก็บแค่ค่าแฮช)
 -->
@@ -152,8 +155,8 @@ body{background:var(--wms-bg);min-height:100vh}
       <p class="tm-sum" id="home-sum"></p>
       <p class="tm-data" id="home-data" hidden></p>
       <div class="tm-tools">
-        <a class="tm-tool" data-go="roster" href="../roster/"><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b><small>กะ · คาบ · วันลา · OS เสริม · KPI</small></span></a>
-        <a class="tm-tool" data-go="shiftlog" href="../shiftlog/"><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b><small>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</small></span></a>
+        <a class="tm-tool" data-go="roster" href="roster/"><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b><small>กะ · คาบ · วันลา · OS เสริม · KPI</small></span></a>
+        <a class="tm-tool" data-go="shiftlog" href="shiftlog/"><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b><small>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</small></span></a>
       </div>
     </div>
 
@@ -188,15 +191,17 @@ body{background:var(--wms-bg);min-height:100vh}
 <script src="team-db.js"></script>
 <script src="../wms-settings.js"></script>
 <script src="../wms-gas.js"></script>
-<script src="../roster/roster-sync.js"></script>
+<script src="roster/roster-sync.js"></script>
 <script src="team-sync.js"></script>
 <script>
 (function () {
   'use strict';
   var T = window.TeamDB, db = null, sess = null, me = null, tab = 'home', waitTimer = 0, lists = { members: [], requests: [] };
   var TS = window.TeamSync, Q = /[?&]team=demo\b/.test(location.search) ? '?team=demo' : '';
-  var STORE_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, shares = null;
-  var CODE_KEY = { hr: 'wms:roster:hrCode', logis: 'wms:shiftlog:viewCode' };
+  // แอปทีมเก็บตารางกะในเครื่องใต้ wms:team:roster · wms:roster = ตารางกะที่ WMS เดิมเก็บในเครื่อง ใช้แค่เป็นที่มาตอนยกข้อมูล
+  var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, shares = null;
+  var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode' };
+  if (TS) TS.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์ (ข้อมูลอยู่ใน wms:roster) ย้ายมาก่อนอ่าน
   var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -243,7 +248,7 @@ body{background:var(--wms-bg);min-height:100vh}
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
       var nx = /[?&]next=(roster|shiftlog)(?:&|$)/.exec(location.search);
-      if (nx) { location.replace('../' + nx[1] + '/' + Q); return; }
+      if (nx) { location.replace(nx[1] + '/' + Q); return; }
       if (location.hash === '#import' && me.member.role === 'head') { tab = 'setup'; history.replaceState(null, '', location.pathname + location.search); }
       show('app'); return openTab(tab);
     }
@@ -335,7 +340,7 @@ body{background:var(--wms-bg);min-height:100vh}
     if (lists.requests.length) s += ' · รออนุมัติ ' + lists.requests.length + ' คน (แท็บทีม)';
     $('home-sum').textContent = s;
     $('req-n').hidden = !lists.requests.length; $('req-n').textContent = lists.requests.length;
-    [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = '../' + a.getAttribute('data-go') + '/' + Q; });
+    [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q; });
     renderData();
   }
 
@@ -366,7 +371,9 @@ body{background:var(--wms-bg);min-height:100vh}
   });
 
   /* ── ยกข้อมูลเดิม (หัวหน้า) — แทนของในแอปทีมทั้งชุด ── */
-  function localData() { try { var d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); return d && Array.isArray(d.employees) ? d : null; } catch (e) { return null; } }
+  function readKey(k) { try { var d = JSON.parse(localStorage.getItem(k) || 'null'); return d && Array.isArray(d.employees) ? d : null; } catch (e) { return null; } }
+  /** ตารางกะของแอปเดิมในเครื่องนี้ — ที่มา "เครื่องนี้" ตอนยกข้อมูล */
+  function localData() { return readKey(OLD_KEY); }
   function sheetSet() { var S = window.WmsSettings; return S && S.rosterUrl() && S.rosterToken() ? { url: S.rosterUrl(), token: S.rosterToken() } : null; }
   function renderImport() {
     if ($('t-setup').hidden && tab !== 'setup') return;
@@ -391,7 +398,7 @@ body{background:var(--wms-bg);min-height:100vh}
       store: { getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                setItem: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } },
       me: function () { var m = myMember(); return (m && m.name) || (sess && sess.email) || ''; },
-      get: function () { return localData() || {}; },
+      get: function () { return readKey(STORE_KEY) || {}; },
       // ยกเสร็จ = ข้อมูลในเครื่องนี้เป็นชุดเดียวกับแอปทีม หน้าตารางกะ / สมุดกะ ในเครื่องนี้เปิดแล้วไม่ต้องโหลดใหม่ทั้งชุด
       put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch (e) {} return {}; },
       ask: function (m) { return confirm(m); },
@@ -444,8 +451,8 @@ body{background:var(--wms-bg);min-height:100vh}
 
   /* ── รหัสหน้าให้คนนอก (หัวหน้า) ── */
   var SHARE = [
-    { kind: 'hr', label: 'HR', page: '../roster/hr.html', what: 'ตารางกะ วันลา สาย OT · ไม่เห็น KPI กับสมุดกะ' },
-    { kind: 'logis', label: 'Logis', page: '../shiftlog/logis.html', what: 'ออเดอร์ติดปัญหาที่ยังเปิด + ปิดใน 3 วัน · ไม่เห็นตารางกะ' },
+    { kind: 'hr', label: 'HR', page: 'roster/hr.html', what: 'ตารางกะ วันลา สาย OT · ไม่เห็น KPI กับสมุดกะ' },
+    { kind: 'logis', label: 'Logis', page: 'shiftlog/logis.html', what: 'ออเดอร์ติดปัญหาที่ยังเปิด + ปิดใน 3 วัน · ไม่เห็นตารางกะ' },
   ];
   async function loadShares() {
     if (!isHead()) return;

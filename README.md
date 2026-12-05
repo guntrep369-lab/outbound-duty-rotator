@@ -22,10 +22,13 @@ The list lives in [`public/wms-modules.js`](public/wms-modules.js) (the one plac
 | ขนส่ง | ทำใบงานขนส่ง · เอกสารขนส่ง | `transport-docs/` · `transport-forms/` |
 | ขนส่ง (hidden) | ประเภทงานรถ · ผังงานรถวันนี้ | `jobs/` · `loadplan/` |
 | ทีมและระบบ | ตั้งค่า | `settings/` |
-| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log | `roster/` · `shiftlog/` (team login, see below) |
+| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log | `team/roster/` · `team/shiftlog/` (team login, see below) |
 
-The site root redirects to `roster/`, so the main link opens the shift schedule. Since stage 2 of the
-team app that page asks for a team sign-in first.
+ตารางกะ and สมุดกะ are a separate app now (the Outbound Team app, `team/`), removed from WMS. The site
+root redirects to the first WMS page in the menu (`stocktake/` today), so every other team still lands in
+WMS as before; the Outbound team opens the team app by its own link. The old addresses (`roster/`,
+`roster/hr.html`, `shiftlog/`, `shiftlog/logis.html`) are small pages that forward to the team app with the
+query and `#k=` kept, so saved links and the HR / Logis links still open.
 
 สรุปเช้า, ย้อนหลัง, ประเภทงานรถ, and ผังงานรถวันนี้ are marked `hidden: true`. They're left out of the sidebar, but the pages still
 work by their links, and the sidebar shows them while you're on them. Remove `hidden` to put them
@@ -49,7 +52,7 @@ because replacing it cuts the transition off halfway.
 
 ## 📅 Shift schedule (`/roster`)
 
-[`public/roster/index.html`](public/roster/index.html) has seven tabs: ตารางกะ, พนักงาน, การลา,
+[`public/team/roster/index.html`](public/team/roster/index.html) has seven tabs: ตารางกะ, พนักงาน, การลา,
 คาบเปลี่ยนกะ, กะ, วันหยุด, KPI.
 
 - **Two groups, two shifts.** Permanent staff are in group A or B. Each period (คาบ, normally
@@ -64,7 +67,7 @@ because replacing it cuts the transition off halfway.
   and times. Rows already in use are locked (🔒, click to unlock). The settings live in
   `shiftDefs` of the roster data, so they travel through the shared sheet with everything else.
   [`public/wms-shifts.js`](public/wms-shifts.js) is the only place that knows shift names and times;
-  the schedule, the shift log, the Logis viewer, สรุปเช้า, and the sidebar badge all ask it.
+  the schedule, the shift log, and the Logis viewer all ask it.
   Internally the shifts keep the ids `morning` / `evening` (shift 1 / shift 2) because stored data
   is keyed on them.
 - **Last day of a period (built-in settings only):** the afternoon shift works 10:00–19:00
@@ -85,7 +88,7 @@ because replacing it cuts the transition off halfway.
   shifts between periods; a range past the last day is cut to it. The image has both shifts with
   outsource ประจำ, the OS เสริม ขอ row, a legend of the cell types it uses, and the holidays. 📋
   คัดลอกรูป copies it (then Ctrl+V in the LINE chat), 📤 แชร์ opens the phone's share sheet, ⬇️
-  โหลดรูป downloads it. [`roster-week.js`](public/roster/roster-week.js) builds and draws it from the
+  โหลดรูป downloads it. [`roster-week.js`](public/team/roster/roster-week.js) builds and draws it from the
   same cell rules as the table (`RosterCalc.cell`), and holds the window too (`RosterWeek.open`),
   so the HR page has the same button.
 - **The ขอ OS เสริม row stands out** in amber (`.osx-req` in `roster-table.css`) on the schedule, the
@@ -187,9 +190,9 @@ first, so the page keeps working without a connection and sends the changes when
 > 🔒 The built-in team list is in the page source, and this repo is public. Anyone can read it
 > on GitHub.
 
-### HR view (`/roster/hr.html`)
+### HR view (`/team/roster/hr.html`)
 
-[`public/roster/hr.html`](public/roster/hr.html) is a read-only page for HR. It needs no WMS login
+[`public/team/roster/hr.html`](public/team/roster/hr.html) is a read-only page for HR. It needs no WMS login
 and no copy of the app: HR opens a link.
 
 - **ตารางกะ**: every period, both shifts, with the shift names and hours set in the ⏰ กะ tab. Cells
@@ -205,8 +208,8 @@ HR sees no KPI, no สมุดกะ, and no minimums. The script removes these
 comes with name, nick, group, day off and group-change dates only. Leave, late and OT come only
 for people still on the staff lists.
 
-The cell rules are in [`roster-calc.js`](public/roster/roster-calc.js) and the colours in
-[`roster-table.css`](public/roster/roster-table.css). The schedule page uses the same two files,
+The cell rules are in [`roster-calc.js`](public/team/roster/roster-calc.js) and the colours in
+[`roster-table.css`](public/team/roster/roster-table.css). The schedule page uses the same two files,
 so both pages show the same cells.
 
 **One-time setup:**
@@ -228,7 +231,7 @@ passcode.
 
 ## 📓 Shift log (`/shiftlog`)
 
-[`public/shiftlog/index.html`](public/shiftlog/index.html) is where one shift hands unfinished
+[`public/team/shiftlog/index.html`](public/team/shiftlog/index.html) is where one shift hands unfinished
 work to the next: mostly orders that couldn't ship yet. It replaces the team's Google Sheet of
 stuck orders. It has three tabs: ต่องาน (what's still open), ย้อนดูรายวัน (each shift's entries for
 a day), and สรุปเดือน.
@@ -403,8 +406,8 @@ started today, showing the shift's total hours. Pressing one opens it:
 that got stuck most, how many orders shipped or were cancelled, how many are still waiting, and
 how many days an order takes to close on average. It prints.
 
-**สรุปเช้า** shows a งานค้างในสมุดกะ card with the open count, how many wait on Logis, and the
-oldest item's age. When the schedule sheet is set up, it reads the sheet's copy (read-only).
+**สรุปเช้า** (WMS) no longer shows a งานค้างในสมุดกะ card: the shift log moved to the team app, and the
+old sheet stopped updating after the import.
 
 **Sidebar count:** สมุดกะ sits near the top of the sidebar on every page, with the open count next
 to it (amber; red once the oldest item has waited two days or more). It pulses while nobody on the
@@ -429,9 +432,9 @@ real data first.
 > After updating the site, reload ตารางกะ on every device. A schedule page still open from before
 > the log existed doesn't know about it, and its next save would remove the log entries.
 
-### Logis view (`/shiftlog/logis.html`)
+### Logis view (`/team/shiftlog/logis.html`)
 
-[`public/shiftlog/logis.html`](public/shiftlog/logis.html) is a read-only page for the Logis team.
+[`public/team/shiftlog/logis.html`](public/team/shiftlog/logis.html) is a read-only page for the Logis team.
 It shows three lists: what Logis has to act on, other open orders (for their information), and
 orders closed in the last 3 days. It has a search box and refreshes every 2 minutes.
 
@@ -480,8 +483,14 @@ secret key (`sb_secret_…`), or the database password there. A test fails if on
   always keeps at least one active head; the database refuses the last one's demotion.
 - A switched-off account reads nothing.
 
-**ตารางกะ and สมุดกะ are team-app pages (stage 2):** [`roster/`](public/roster/) and
-[`shiftlog/`](public/shiftlog/) left the WMS menu. [`team-gate.js`](public/team/team-gate.js) covers each
+**ตารางกะ and สมุดกะ are team-app pages (stage 2):** [`team/roster/`](public/team/roster/) and
+[`team/shiftlog/`](public/team/shiftlog/) left the WMS menu and the WMS folders. `team-gate.js` builds its
+links from its own address, so the bar works from any page under `team/`. On the device the team app keeps
+its data under `wms:team:roster` (not WMS's `wms:roster`), so a WMS settings backup / restore never touches
+it (`wms:team:` is in `WmsSettings.SKIP`). `TeamSync.adopt()` runs before a page reads: a device that synced
+before the split gets its data moved over; a device that remembers a sync but has no data forgets the sync
+and pulls the whole set, so an empty copy is never pushed over the team's data.
+[`team-gate.js`](public/team/team-gate.js) covers each
 page until the account is an active member. With no sign-in it sends the person to `team/?next=roster`,
 which brings them back after login. Offline, a device that signed in before opens with the role it
 remembers. [`team-sync.js`](public/team/team-sync.js) replaces the Sheet transport of `roster-sync.js`:
@@ -495,7 +504,7 @@ remembers. [`team-sync.js`](public/team/team-sync.js) replaces the Sheet transpo
 - Until a head imports, every device shows "empty" and pushes nothing. The head imports once in
   the team app's ตั้งค่า tab: from the old sheet (`op: 'load'`), this device, or an exported file.
   After that the Sheet is no longer written.
-- [`hr.html`](public/roster/hr.html) and [`logis.html`](public/shiftlog/logis.html) call
+- [`hr.html`](public/team/roster/hr.html) and [`logis.html`](public/team/shiftlog/logis.html) call
   `team_share_hr` / `team_share_logis` with the passcode from the link (`#k=`), through
   [`team-share.js`](public/team/team-share.js). Heads set the passcodes in ตั้งค่า. Only a sha256 hash is
   stored. Old `#u=…&k=…` links keep working when the head sets the old token as the passcode.
@@ -538,7 +547,7 @@ while the file is empty.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 → redirects to /roster/
+npm run dev      # http://localhost:5173 → redirects to the first WMS page (/stocktake/)
 npm test         # vitest — includes checks that run over every page in public/
 npm run build    # production build → dist/
 ```
@@ -1456,7 +1465,7 @@ script the page still plans if you drop the capacity file, and says the script n
 ## 🗂️ Project structure
 
 ```
-index.html                 # redirects to roster/
+index.html                 # redirects to the first WMS page in the menu (stocktake/)
 public/
 ├─ wms-modules.js          # the module list + brand + sidebar icons
 ├─ wms-shell.js            # renders the sidebar from that list
@@ -1473,11 +1482,7 @@ public/
 ├─ wms-shared.js           # ข้อมูลกลาง: read the shared copy, refresh it, ask every minute for a newer one
 ├─ wms-sup.js              # PO → Supplier from the PO. Truck tab (stock-location, fifo, balance, lot-po)
 ├─ wms-*.js                # shared helpers (dates, stock, picking, trucks, search…)
-├─ roster/                 # ตารางกะ (+ roster-sync.js: sharing through the sheet,
-│                          #   roster-people.js: group / day off by date, leave counts,
-│                          #   roster-calc.js + roster-table.css: cell rules and colours,
-│                          #   roster-week.js: the weekly image for LINE,
-│                          #   hr.html: the read-only page for HR)
+├─ roster/ shiftlog/       # old addresses: forward to team/roster/ + team/shiftlog/ (query and #k= kept)
 ├─ stock-location/         # สต๊อกราย Location, from the Transaction sheet (+ wms-tx.js: grouping, refill list)
 ├─ cut-check/              # เช็ครายการตัดสต๊อก, cuts compared with the month-end order reports (+ wms-cut.js: per-day match with the ledger)
 ├─ lot-po/                 # LOT / PO ที่ขายออก, the daily SKU × LOT × PO report for accounting (+ wms-lotpo.js, wms-lot0.js)
@@ -1487,11 +1492,14 @@ public/
 ├─ putaway/                # จัดที่เก็บ, proposes a Location for each incoming pallet from free space + capacity (+ wms-putaway.js)
 ├─ dashboard/              # ภาพรวมสต๊อก, stock health now + monthly summary from the shared copies (+ wms-dash.js)
 ├─ summary/ history/ order-compare/ order-lookup/ stock/ picking/ order-sheet/
-├─ shiftlog/               # สมุดกะ (+ logis.html: the read-only page for Logis)
 ├─ team/                   # Outbound Team app on Supabase, outside the WMS menu (team-db.js: login, members,
 │                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only
 │                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-sync.js: their data
 │                          #   in buckets · team-share.js: hr.html / logis.html read by passcode)
+│  ├─ roster/              # ตารางกะ (+ roster-sync.js: merge rules, roster-people.js: group / day off by date,
+│  │                       #   leave counts, roster-calc.js + roster-table.css: cell rules and colours,
+│  │                       #   roster-week.js: the weekly image for LINE, hr.html: the read-only page for HR)
+│  └─ shiftlog/            # สมุดกะ (+ logis.html: the read-only page for Logis)
 ├─ warehouse-forms/ jobs/ loadplan/ transport-docs/ transport-forms/ settings/
 apps-script/
 ├─ roster-api.gs           # the shared schedule sheet's script (pasted into Apps Script, not served)

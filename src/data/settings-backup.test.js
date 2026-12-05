@@ -79,6 +79,20 @@ describe('แยกไฟล์ตามสิ่งที่หลุดแล�
     }
   });
 
+  it('ของแอปทีม (wms:team:*) ไม่ติดไปในไฟล์สำรอง WMS และไม่ถูกกู้ทับ — เป็นแอปแยก ข้อมูลอยู่บน Supabase', () => {
+    store.set('wms:team:me', '{"uid":"u1","role":"head"}');
+    store.set('wms:team:sync', '{"rev":3}');
+    store.set('wms:team:roster', '{"employees":[]}');
+    for (const kind of ['key', 'data', undefined]) {
+      expect(Object.keys(S.exportAll(kind).data).filter((k) => k.startsWith('wms:team:'))).toEqual([]);
+    }
+    const file = S.exportAll();
+    file.data['wms:team:me'] = '{"uid":"someone-else","role":"head"}';
+    S.importAll(file);
+    expect(store.get('wms:team:me')).toBe('{"uid":"u1","role":"head"}');
+    for (const k of ['wms:team:me', 'wms:team:sync', 'wms:team:roster']) store.delete(k);
+  });
+
   it('ไฟล์บอกชนิดตัวเอง และไม่ระบุชนิด = ไฟล์รวมแบบเดิม', () => {
     expect(S.exportAll('key').part).toBe('key');
     expect(S.exportAll('data').part).toBe('data');

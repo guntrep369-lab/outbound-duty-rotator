@@ -1,5 +1,5 @@
 /**
- * public/roster/roster-week.js — ข้อมูลของรูปตารางกะรายสัปดาห์ (ส่ง HR ใน LINE)
+ * public/team/roster/roster-week.js — ข้อมูลของรูปตารางกะรายสัปดาห์ (ส่ง HR ใน LINE)
  * เทสต์แค่ model() กับ weeks() — draw() ต้องใช้ canvas ของเบราว์เซอร์
  */
 import { describe, it, expect } from 'vitest';
@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const win = {};
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
-for (const f of ['wms-shifts.js', 'roster/roster-people.js', 'roster/roster-calc.js', 'roster/roster-week.js']) new Function('window', read(f))(win);
+for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js', 'team/roster/roster-week.js']) new Function('window', read(f))(win);
 const W = win.RosterWeek;
 
 // ข้อมูลสมมติ — คาบ 1 เริ่มอาทิตย์ 15 พ.ย. จบ 12 ธ.ค. · คาบ 2 เปลี่ยนกะที่ 2 เป็นกะสาย
@@ -93,13 +93,13 @@ describe('ข้อมูลของรูป', () => {
 });
 
 describe('สองหน้าใช้หน้าต่างทำรูปตัวเดียวกัน', () => {
-  it.each(['roster/index.html', 'roster/hr.html'])('%s โหลด roster-week.js แล้วเรียก RosterWeek.open · แถวขอ OS เสริมมีคลาส osx-req', (f) => {
+  it.each(['team/roster/index.html', 'team/roster/hr.html'])('%s โหลด roster-week.js แล้วเรียก RosterWeek.open · แถวขอ OS เสริมมีคลาส osx-req', (f) => {
     const html = read(f);
     expect(html).toMatch(/<script src="roster-calc\.js"><\/script>\s*<script src="roster-week\.js"><\/script>/);
     expect(html).toContain('RosterWeek.open({data:');
     expect(html).toContain('class="osx-row osx-req"');
   });
   it('มีสีของแถวขอ OS เสริมใน roster-table.css', () => {
-    expect(read('roster/roster-table.css')).toMatch(/\.osx-row\.osx-req td\.ox-req\{/);
+    expect(read('team/roster/roster-table.css')).toMatch(/\.osx-row\.osx-req td\.ox-req\{/);
   });
 });

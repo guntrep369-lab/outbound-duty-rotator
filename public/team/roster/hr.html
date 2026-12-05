@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ตารางกะ — สำหรับ HR</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../../wms-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../../wms-logo.png">
+<link rel="apple-touch-icon" href="../../wms-icon-180.png">
+<link rel="stylesheet" href="../../wms-theme.css">
+<link rel="stylesheet" href="roster-table.css">
+<!--
+  หน้าดูอย่างเดียวสำหรับ HR — ไม่มีหน้าเข้าระบบและเมนูของ WMS เพราะคนเปิดไม่ใช่ทีมคลัง
+  ข้อมูลมาจาก op 'hr' ของ apps-script/roster-api.gs ด้วยรหัส HR (HR_TOKEN) ซึ่งคัดในสคริปต์แล้ว
+  เหลือแค่ตารางกะกับวันลา / ขาด / สาย / OT — หน้านี้ไม่เคยได้ KPI หรือสมุดกะ และแก้อะไรไม่ได้
+  ค่าช่องคิดด้วย roster-calc.js ไฟล์เดียวกับหน้าตารางกะ สองหน้าจึงเห็นตรงกันทุกช่อง
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--wms-bg)}
+.hr-head{background:var(--wms-surface);border-bottom:1px solid var(--wms-border);padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hr-title{display:flex;align-items:center;gap:12px;flex:1;min-width:220px}
+.hr-title .ic{width:40px;height:40px;flex-shrink:0}
+.hr-title .ic>img{width:100%;height:100%;display:block}
+.hr-title h1{font-size:17px;font-weight:700;color:var(--wms-text)}
+.hr-title p{font-size:12px;color:var(--wms-muted);margin-top:2px}
+.hr-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hr-state{font-size:12px;color:var(--wms-muted)}
+.hr-state.err{color:var(--wms-danger);font-weight:600}
+.hr-main{padding:14px 20px 40px}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius);padding:16px 18px;margin-bottom:16px;box-shadow:var(--wms-shadow);max-width:560px}
+.card h2{font-size:15px;margin-bottom:6px;color:var(--wms-text)}
+.hint{font-size:12px;color:var(--wms-faint);line-height:1.6;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.fg label{font-size:12px;font-weight:600;color:var(--txt2)}
+.hr-main input{border:1px solid var(--wms-border2);border-radius:var(--wms-radius-sm);padding:7px 10px;font-size:14px;font-family:inherit;background:var(--wms-surface);color:var(--wms-text)}
+.hr-main input:focus,.hr-main select:focus{outline:2px solid var(--wms-primary);border-color:transparent}
+.card input{width:100%;padding:9px 10px}
+.btn{background:var(--wms-surface);border:1px solid var(--wms-border2);color:var(--txt2);border-radius:var(--wms-radius-sm);padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn-ok{background:var(--wms-primary);color:#fff;border:none;border-radius:var(--wms-radius-sm);padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn-link{background:none;border:none;color:var(--wms-primary);text-decoration:underline;cursor:pointer;font-size:inherit;font-family:inherit}
+.hr-foot{font-size:12px;color:var(--wms-faint);margin-top:8px}
+.empty{color:var(--wms-faint);font-size:13px;padding:8px 0}
+
+/* แท็บ + แถบเครื่องมือ — แถวเดียว ข้อความน้อย */
+.hr-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.hr-tabs{display:flex;gap:4px;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius-sm);padding:3px}
+.hr-tab{border:none;background:none;border-radius:6px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--txt2);cursor:pointer;font-family:inherit}
+.hr-tab.on{background:var(--wms-primary);color:#fff}
+.hr-sp{flex:1}
+.hr-nav{display:flex;align-items:center;gap:4px;max-width:100%}
+.hr-nav select{border:1px solid var(--wms-border2);border-radius:var(--wms-radius-sm);padding:7px 8px;font-size:13px;font-family:inherit;background:var(--wms-surface);color:var(--wms-text);min-width:0;max-width:260px}
+#q{width:180px}
+.hr-sub{font-size:12px;color:var(--txt2);margin-bottom:8px}
+.hr-sub b{color:var(--wms-text)}
+.hr-pg[hidden],.hr-nav[hidden]{display:none}
+.hr-wk{font-size:13px;font-weight:700;color:var(--wms-text);min-width:150px;text-align:center}
+
+/* แผน OS เสริม — ตารางสัปดาห์ละก้อน แถวละกะ ขอ / มาจริง */
+.osx-row td{cursor:default}
+.ox-wrap{margin-bottom:12px}
+.ox-tbl{border-collapse:collapse;width:100%;font-size:13px}
+.ox-tbl th,.ox-tbl td{border:1px solid var(--wms-border);padding:6px 8px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ox-tbl thead th{background:#f8fafc;color:var(--txt2);font-size:11.5px;font-weight:600}
+.ox-tbl thead th.ox-hol{color:var(--hol)}
+.ox-tbl thead th.ox-today{background:var(--wms-primary);color:#fff}
+.ox-tbl tbody th{text-align:left;font-weight:600;color:var(--txt2);font-size:12px;background:#fff}
+.ox-tbl .ox-nm{color:var(--os);font-weight:700}
+.ox-tbl td{font-weight:700;color:var(--os);background:#f7fffe;font-size:15px}
+.ox-tbl td.ox-none{color:var(--txt3);font-weight:400;background:#fff;font-size:13px}
+.ox-tbl tr.ox-req-row th{background:#fef3c7;color:#92400e;box-shadow:inset 4px 0 0 #f59e0b}
+.ox-tbl tr.ox-req-row td{background:#fffbeb;color:#92400e}
+.ox-tbl tr.ox-req-row td.ox-req{background:#fbbf24;color:#451a03}
+.ox-tbl tr.ox-req-row td.ox-none{background:#fffbeb;color:var(--txt3)}
+.ox-tbl tr.ox-got td{font-size:13px;color:var(--txt2)}
+.ox-tbl tr.ox-got td.ox-short{background:#fecaca;color:#991b1b}
+.ox-tbl tr.ox-ot-row th{color:#6b21a8}
+.ox-tbl tr.ox-ot-row td{font-size:13px;color:#6b21a8;background:#faf5ff}
+.ox-tbl tr.ox-ot-row td.ox-none{background:#fff;color:var(--txt3)}
+.ox-tbl tr.ox-sum th,.ox-tbl tr.ox-sum td{background:#f8fafc;border-top:2px solid var(--wms-border2);color:var(--wms-text)}
+.ox-tbl .ox-past{opacity:.5}
+/* ชื่อแถวตรึงไว้ซ้าย มือถือเลื่อนดูวันแล้วยังรู้ว่าเป็นกะไหน */
+.ox-tbl tr>th:first-child{position:sticky;left:0;z-index:1}
+
+/* ตารางการลา */
+.hr-wrap{overflow-x:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius-sm)}
+.hr-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.hr-tbl th{background:#f8fafc;color:var(--txt2);font-size:11px;font-weight:600;padding:8px 10px;border-bottom:2px solid var(--wms-border);text-align:left;white-space:nowrap}
+.hr-tbl td{padding:7px 10px;border-bottom:1px solid var(--wms-border);color:var(--wms-text);white-space:nowrap}
+.hr-tbl .grp-hdr td{background:#f8fafc;font-weight:700;color:var(--wms-primary);font-size:12px;border-top:2px solid var(--wms-border)}
+.hr-tbl .num{color:var(--txt3)}
+.kpi-stat-row{margin-bottom:10px}
+.kpi-stat-tile{padding:10px 12px;min-width:100px}
+.kpi-stat-val{font-size:22px}
+
+/* มือถือ: ตรึงแค่คอลัมน์ชื่อ — ตรึงครบ 4 คอลัมน์แล้วเหลือที่ให้วันแค่ 2 ช่อง */
+@media(max-width:760px){
+  .hr-head,.hr-main{padding-left:12px;padding-right:12px}
+  #q{width:100%}
+  .sc1,.sc2,.sc3,.sc-hdr{position:static}
+  .sc0{min-width:110px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+}
+@media print{
+  .hr-bar,.hr-tools,.legend,.hr-foot{display:none!important}
+  .hr-head{padding:0 0 8px;border:none}
+  .hr-main{padding:0}
+  .tbl-wrap{box-shadow:none;border:1px solid #ccc;border-radius:0}
+  .tbl-scroll,.hr-wrap{overflow:visible}
+  .sc0,.sc1,.sc2,.sc3,.sc-hdr{position:static}
+}
+</style>
+</head>
+<body>
+
+<header class="hr-head">
+  <div class="hr-title">
+    <div class="ic"><img src="../../icons/calendar.png" alt="" width="40" height="40"></div>
+    <div>
+      <h1>ตารางกะ · สำหรับ HR</h1>
+      <p>จากทีม Outbound · หน้านี้ดูได้อย่างเดียว</p>
+    </div>
+  </div>
+  <div class="hr-bar">
+    <span class="hr-state" id="state"></span>
+    <button type="button" class="btn" onclick="window.print()">🖨 พิมพ์</button>
+    <button type="button" class="btn" id="reload" onclick="load()">🔄 โหลดใหม่</button>
+  </div>
+</header>
+
+<main class="hr-main">
+  <section class="card" id="setup" style="display:none">
+    <h2>ตั้งค่าครั้งแรก</h2>
+    <p class="hint">ขอลิงก์จากทีม Outbound (ปุ่ม 🔗 ลิงก์ HR ในหน้าตารางกะ) แล้วเปิดลิงก์นั้นในเครื่องนี้ หรือใส่รหัส HR เอง</p>
+    <div class="fg"><label for="s-code">รหัส HR</label><input id="s-code" type="password" autocomplete="off"></div>
+    <button type="button" class="btn-ok" onclick="saveSetup()">บันทึกแล้วเปิดดู</button>
+  </section>
+
+  <div id="view" style="display:none">
+    <div class="hr-tools">
+      <div class="hr-tabs" role="tablist">
+        <button type="button" class="hr-tab on" role="tab" aria-selected="true" id="t-sch" onclick="showTab('sch')">ตารางกะ</button>
+        <button type="button" class="hr-tab" role="tab" aria-selected="false" id="t-ox" onclick="showTab('ox')">OS เสริม</button>
+        <button type="button" class="hr-tab" role="tab" aria-selected="false" id="t-lv" onclick="showTab('lv')">ลา · ขาด · สาย · OT</button>
+      </div>
+      <span class="hr-sp"></span>
+      <div class="hr-nav" id="nav-sch">
+        <button type="button" class="btn" onclick="stepPer(-1)" aria-label="คาบก่อนหน้า">‹</button>
+        <select id="sel-per" onchange="CUR=+this.value;render()" aria-label="คาบ"></select>
+        <button type="button" class="btn" onclick="stepPer(1)" aria-label="คาบถัดไป">›</button>
+        <button type="button" class="btn" onclick="weekShot()" title="รูปตารางกะทีละสัปดาห์ ส่งใน LINE">📷 รูปรายสัปดาห์</button>
+      </div>
+      <div class="hr-nav" id="nav-ox" hidden>
+        <button type="button" class="btn" onclick="stepWeek(-1)" aria-label="สัปดาห์ก่อน">‹</button>
+        <span class="hr-wk" id="ox-range"></span>
+        <button type="button" class="btn" onclick="stepWeek(1)" aria-label="สัปดาห์ถัดไป">›</button>
+        <button type="button" class="btn" onclick="stepWeek(0)">สัปดาห์นี้</button>
+      </div>
+      <div class="hr-nav" id="nav-lv" hidden>
+        <input id="lv-month" type="month" onchange="render()" aria-label="เดือน">
+      </div>
+      <input id="q" type="text" autocomplete="off" placeholder="ค้นหาชื่อ" oninput="render()">
+    </div>
+
+    <section class="hr-pg" id="pg-sch">
+      <div class="hr-sub" id="sch-sub"></div>
+      <div class="legend">
+        <span class="leg-item"><span class="leg-dot" style="background:#fff;border:1px solid #ccc"></span>W ทำงาน</span>
+        <span class="leg-item"><span class="leg-dot" style="background:var(--hol-bg);border:1px solid var(--hol-border)"></span>H หยุด</span>
+        <span class="leg-item" id="leg-last"><span class="leg-dot" style="background:var(--last-bg);border:1px solid var(--last-border)"></span>วันสุดท้ายคาบ <span id="leg-last-t"></span></span>
+        <span class="leg-item"><span class="leg-dot" style="background:#fee2e2;box-shadow:inset 0 0 0 2px #f87171"></span>เปลี่ยนเป็นหยุด</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#f0fdf4;box-shadow:inset 0 0 0 2px #4ade80"></span>เปลี่ยนเป็นทำงาน</span>
+        <span class="leg-item"><span class="leg-dot cSL"></span>ลป ลาป่วย</span>
+        <span class="leg-item"><span class="leg-dot cPL"></span>ลก ลากิจ</span>
+        <span class="leg-item"><span class="leg-dot cVL"></span>ลพ พักร้อน</span>
+        <span class="leg-item"><span class="leg-dot cAB"></span>ขาด ขาดงาน</span>
+        <span class="leg-item"><span class="leg-dot mLate"></span>มาสาย</span>
+        <span class="leg-item"><span class="leg-dot mOT"></span>OT</span>
+        <span class="leg-item"><span class="leg-dot cOut"></span>อยู่อีกกลุ่ม</span>
+      </div>
+      <div id="sch-out"></div>
+    </section>
+
+    <section class="hr-pg" id="pg-ox" hidden>
+      <div class="hr-sub" id="ox-sub"></div>
+      <div id="ox-out"></div>
+    </section>
+
+    <section class="hr-pg" id="pg-lv" hidden>
+      <div class="hr-sub" id="lv-title"></div>
+      <div id="lv-stat" class="kpi-stat-row"></div>
+      <div class="hr-wrap">
+        <table class="hr-tbl lv-tbl">
+          <thead id="lv-thead"></thead>
+          <tbody id="lv-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="hr-foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="btn-link" onclick="resetSetup()">เปลี่ยนรหัส HR</button></p>
+  </div>
+</main>
+
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-share.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="roster-people.js"></script>
+<script src="roster-calc.js"></script>
+<script src="roster-week.js"></script>
+<script>
+var RP=window.RosterPeople,RC=window.RosterCalc,SH=window.WmsShifts;
+var CFG_KEY='wms:team:hrView';window.WMS_ROSTER_KEY='wms:team:roster';   // ของแอปทีม ไม่ใช้ wms:hrView ของหน้า HR รุ่นเก่า (อ่านจากชีต)
+var D=null,LOADING=false,CUR=-1,TAB='sch',OX_MON=null;
+var DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];
+var DOW_FULL=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'];
+var MON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+var MON_F=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
+// เก็บแค่รหัส HR · ของเดิมที่มี url ของชีตติดมา ใช้รหัสต่อได้เลย (หัวหน้าตั้งรหัสเดิมในแอปทีมได้)
+function readCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.code?{code:c.code}:null;}catch(e){return null;}}
+function writeCfg(c){try{if(c)localStorage.setItem(CFG_KEY,JSON.stringify(c));else localStorage.removeItem(CFG_KEY);}catch(e){}}
+function setState(txt,err){var s=el('state');s.textContent=txt;s.className='hr-state'+(err?' err':'');}
+function today(){return RC.fd(new Date());}
+function thd(s){var d=RC.pd(s);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();}
+
+/* ลิงก์จากหน้าตารางกะมีรหัส HR มาหลัง # (#k=…) — เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
+   คนกดแชร์หน้าจอหรือบุ๊กมาร์กต่อจะได้ไม่ติดรหัสไปด้วย
+   ลิงก์รุ่นชีต (#u=URL ชีต&k=รหัส) ยังใช้ได้ — ไม่สน u แล้ว ข้อมูลมาจากแอปทีม */
+(function takeHash(){
+  if(!location.hash)return;
+  var k=new URLSearchParams(location.hash.slice(1)).get('k');
+  if(k)writeCfg({code:k});
+  history.replaceState(null,'',location.pathname+location.search);
+})();
+
+function showSetup(msg){
+  var c=readCfg()||{};
+  el('setup').style.display='';el('view').style.display='none';
+  el('s-code').value='';
+  if(!msg&&window.TeamShare&&!TeamShare.ready())msg='โหมดซ้อม — หน้า HR เปิดได้เฉพาะตอนต่อแอปทีมจริง';
+  setState(msg||'',!!msg);
+}
+function saveSetup(){
+  var code=el('s-code').value.trim();
+  if(!code){alert('ใส่รหัส HR');return;}
+  writeCfg({code:code});load();
+}
+function resetSetup(){writeCfg(null);D=null;showSetup('');}
+
+/* ข้อมูลที่ขาดเป็นรายการว่าง — ไม่ใส่รายชื่อตั้งต้นแบบหน้าตารางกะ HR ต้องเห็นของจริงเท่านั้น
+   OS รุ่นก่อนที่ยังไม่มีกลุ่ม: เดากลุ่มจากกะที่อยู่ในคาบปัจจุบัน แบบเดียวกับหน้าตารางกะ */
+function norm(d){
+  var a=function(v){return Array.isArray(v)?v:[];},o=function(v){return v&&typeof v==='object'&&!Array.isArray(v)?v:{};};
+  var r={employees:a(d.employees),outsource:a(d.outsource),periods:a(d.periods),holidays:a(d.holidays),extraPro:a(d.extraPro),
+    overrides:o(d.overrides),late:o(d.late),ot:o(d.ot),osExtra:o(d.osExtra),shiftDefs:a(d.shiftDefs)};
+  var sp=RC.sorted(r.periods),p=sp[RC.currentIdx(sp,today())],gA=p?p.groupA:'morning';
+  r.outsource.forEach(function(x){if(x.group!=='A'&&x.group!=='B')x.group=(x.shift||'morning')===gA?'A':'B';});
+  return r;
+}
+
+function load(quiet){
+  var c=readCfg();
+  if(!c){showSetup('');return;}
+  if(LOADING)return;
+  LOADING=true;el('reload').disabled=true;
+  if(!quiet||!D)setState('⏳ กำลังโหลด…');
+  TeamShare.call('hr',c.code,{timeoutMs:60000}).then(function(r){
+    if(!r||r.app!=='roster'||!r.hr||!r.data)throw new Error('แอปทีมตอบมาไม่ใช่ตารางกะ');
+    D=norm(r.data);
+    el('setup').style.display='none';el('view').style.display='';
+    setState('อัปเดต '+stamp(Date.now())+(r.at?' · ทีม Outbound แก้ล่าสุด '+stamp(r.at):''));
+    render();
+  }).catch(function(err){
+    // รหัสผิด / หัวหน้ายังไม่เปิดหน้า HR / โหมดซ้อม — กลับไปหน้าใส่รหัส
+    if(/รหัส HR|หน้า HR|โหมดซ้อม/.test(err.message)){showSetup('⚠ '+err.message+(/ไม่ถูกต้อง/.test(err.message)?' — ขอลิงก์ใหม่จากทีม Outbound':''));return;}
+    setState('⚠ โหลดไม่สำเร็จ: '+err.message+(D?' · แสดงข้อมูลชุดก่อน':''),true);
+    if(!D){
+      el('setup').style.display='none';el('view').style.display='';
+      el('sch-out').innerHTML='<div class="empty">ยังโหลดไม่ได้ — กด 🔄 โหลดใหม่ ถ้ายังไม่ได้ให้ขอลิงก์ใหม่จากทีม Outbound</div>';
+    }
+  }).then(function(){LOADING=false;el('reload').disabled=false;});
+}
+
+function showTab(t){
+  TAB=t;
+  ['sch','ox','lv'].forEach(function(k){
+    el('t-'+k).classList.toggle('on',k===t);el('t-'+k).setAttribute('aria-selected',String(k===t));
+    el('pg-'+k).hidden=k!==t;el('nav-'+k).hidden=k!==t;
+  });
+  el('q').hidden=t==='ox';
+  render();
+}
+function render(){if(!D)return;if(TAB==='lv')renderLeave();else if(TAB==='ox')renderOx();else renderSchedule();}
+/* แผน OS เสริม ของวัน d กะ sh — f = 'req' ขอกี่คน / 'got' มาจริงกี่คน · null = ไม่ได้ใส่ */
+function oxVal(d,sh,f){var e=D.osExtra[d+'|'+sh];return e&&typeof e[f]==='number'?e[f]:null;}
+/* OT OS เสริมของกะ (คน × ชม.) — ทีม Outbound กรอกในสมุดกะ · ต้องใช้ roster-api.gs ที่ส่ง ot มาด้วย */
+function oxOt(d,sh){var e=D.osExtra[d+'|'+sh]||{},o=RC.osOt(e);
+  o.tip=o.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'');return o;}
+/* ค้นหาชื่อ / ชื่อเล่น — ว่าง = ทุกคน */
+function match(p){var q=el('q').value.trim().toLowerCase();return !q||(p.name+' '+(p.nick||'')).toLowerCase().indexOf(q)>=0;}
+
+// ── ตารางกะ ──
+/* รูปทีละสัปดาห์ของคาบที่ดูอยู่ — หน้าต่างเดียวกับหน้าตารางกะ (roster-week.js) · ไม่ตามช่องค้นหาชื่อ */
+function weekShot(){var sp=RC.sorted(D?D.periods:[]),p=sp[CUR];if(p)RosterWeek.open({data:D,period:p,periods:sp,today:today()});}
+function stepPer(n){var sp=RC.sorted(D.periods),i=CUR+n;if(i>=0&&i<sp.length){CUR=i;render();}}
+function renderSchedule(){
+  var sp=RC.sorted(D.periods);
+  if(!sp.length){el('sel-per').innerHTML='';el('sch-sub').textContent='';el('sch-out').innerHTML='<div class="empty">ทีม Outbound ยังไม่ได้ตั้งคาบ</div>';return;}
+  if(CUR<0||CUR>=sp.length)CUR=RC.currentIdx(sp,today());
+  el('sel-per').innerHTML=sp.map(function(p,i){var s=RC.pd(p.start),e=RC.pd(RC.perEnd(p,sp));
+    return '<option value="'+i+'">คาบ '+(i+1)+' · '+s.getDate()+' '+MON[s.getMonth()]+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+String(e.getFullYear()+543).slice(2)+'</option>';}).join('');
+  el('sel-per').value=CUR;
+  var p=sp[CUR],endS=RC.perEnd(p,sp),dates=RC.datesOf(p,sp),def=SH.at(D.shiftDefs,p.start),lastT=RC.lastOf(def);
+  var names=D.employees.concat(D.outsource).map(function(x){return x.name;}),lv=0,ab=0;
+  for(var k in D.overrides){var b=k.indexOf('|'),dk=k.slice(0,b),v=D.overrides[k];
+    if(dk>=p.start&&dk<=endS&&names.indexOf(k.slice(b+1))>=0&&RP.isLeave(v)){if(v==='AB')ab++;else lv++;}}
+  var sd=RC.pd(p.start),ed=RC.pd(endS);
+  el('sch-sub').innerHTML='<b>คาบที่ '+(CUR+1)+'</b> · '+sd.getDate()+' '+MON_F[sd.getMonth()]+' – '+ed.getDate()+' '+MON_F[ed.getMonth()]+' '+(ed.getFullYear()+543)+
+    ' · '+dates.length+' วัน'+(lv?' · ลา '+lv+' วัน':'')+(ab?' · ขาด '+ab+' วัน':'');
+  el('leg-last').style.display=lastT?'':'none';el('leg-last-t').textContent=lastT;
+  var h='<div class="tbl-wrap"><div class="tbl-scroll"><table>';
+  SH.IDS.forEach(function(id,i){
+    if(i)h+='<tr class="sep-row"><td colspan="'+(4+dates.length)+'"></td></tr>';
+    h+=section(def,id,RC.groupOf(p,id),dates,endS);
+  });
+  h+='</table></div></div>';
+  var hols=D.holidays.filter(function(x){return x.date>=p.start&&x.date<=endS;});
+  if(hols.length)h+='<div class="hr-sub">วันหยุดพิเศษ: '+hols.map(function(x){var d=RC.pd(x.date);return d.getDate()+' '+MON[d.getMonth()]+' '+esc(x.name);}).join(' · ')+'</div>';
+  el('sch-out').innerHTML=h;
+}
+/* ช่องของคนหนึ่งตลอดคาบ — กฎเดียวกับหน้าตารางกะ (RC.cell) แต่ไม่มีปุ่มแก้ */
+function cells(p,g,shift,dates,endS,def,isOS){
+  var out='',offs=[];
+  dates.forEach(function(d){
+    var c=RC.cell(D,p,d,shift,endS,def,g,isOS),wk=RC.pd(d).getDay()===1?' wk-s':'';
+    if(c.out){out+='<td class="cOut'+wk+'" title="'+thd(d)+' อยู่กลุ่ม '+esc(c.group)+'"></td>';return;}
+    if(offs.indexOf(c.dayOff)===-1)offs.push(c.dayOff);
+    var tt=DOW_FULL[RC.pd(d).getDay()]+' '+thd(d)+' · '+c.text+(c.late>0?' · มาสาย '+c.late+' นาที':'')+(c.ot>0?' · OT '+c.ot+' ชม.':'');
+    out+='<td class="'+c.cls+(c.late>0?' mLate':'')+(c.ot>0?' mOT':'')+wk+'" title="'+esc(tt)+'">'+esc(c.label)+'</td>';
+  });
+  return {h:out,off:offs.map(function(x){return x>=0?DOW[x]:'-';}).join('→')};
+}
+function section(def,shift,g,dates,endS){
+  var sh=def.shifts[shift],lastT=RC.lastOf(def);
+  var inG=function(list){return list.filter(function(x){return match(x)&&dates.some(function(d){return RP.at(x,d).group===g;});});};
+  var emps=inG(D.employees),oss=inG(D.outsource);
+  var title=esc(sh.name)+' '+SH.timeText(sh)+' — กลุ่ม '+g+(sh.last?' | วันสุดท้ายคาบ: '+SH.timeText(sh.last)+(sh.last.skipOff===6?' (ยกเว้นหยุดเสาร์)':''):'');
+  var h='<thead><tr><th colspan="'+(4+dates.length)+'" class="'+(shift==='morning'?'sh-morning':'sh-evening')+'">'+title+' · '+(emps.length+oss.length)+' คน</th></tr>';
+  var ms=[];dates.forEach(function(d){var x=RC.pd(d),m=x.getMonth(),y=x.getFullYear(),l=ms[ms.length-1];if(l&&l.m===m&&l.y===y)l.n++;else ms.push({m:m,y:y,n:1});});
+  h+='<tr><th colspan="4" class="mh-label sc-hdr">เดือน</th>'+ms.map(function(x,i){return '<th colspan="'+x.n+'" class="mh" style="background:'+(i%2?'#1d4ed8':'#1e3a8a')+'">'+MON[x.m]+' '+(x.y+543)+'</th>';}).join('')+'</tr>';
+  h+='<tr><th colspan="4" class="mh-label sc-hdr">วันที่</th>'+dates.map(function(d){
+    var x=RC.pd(d),ld=!!lastT&&d===endS,hol=RC.isHol(D.holidays,d),pro=RC.isPro(d)||RC.isXP(D.extraPro,d);
+    var tt=hol?RC.holName(D.holidays,d):ld?'วันสุดท้าย '+lastT:pro?'วันโปรฯ':'';
+    return '<th class="date-hdr'+(hol?' is-hol':ld?' is-last':pro?' is-pro':'')+(x.getDay()===1?' wk-s':'')+'"'+(tt?' title="'+esc(tt)+'"':'')+'>'+x.getDate()+'</th>';}).join('')+'</tr>';
+  h+='<tr class="dh-row"><th class="sc0">ชื่อ-สกุล</th><th class="sc1">เล่น</th><th class="sc2">หยุด</th><th class="sc3">กะ</th>'+dates.map(function(d){
+    var w=RC.pd(d).getDay();return '<th class="'+(w===1?'wk-s dow-mon':w===0||w===6?'dow-we':'')+'">'+DOW[w]+'</th>';}).join('')+'</tr></thead><tbody>';
+  var row=function(p,isOS){var c=cells(p,g,shift,dates,endS,def,isOS);
+    return '<tr'+(isOS?' class="os-row"':'')+'><td class="sc0">'+esc(p.name)+'</td><td class="sc1">'+esc(p.nick)+'</td><td class="sc2">'+c.off+'</td>'+
+      '<td class="sc3"><span class="'+(isOS?'bo':shift==='morning'?'bm':'be')+'">'+(isOS?'OS ':'')+esc(sh.short)+'</span></td>'+c.h+'</tr>';};
+  emps.forEach(function(p){h+=row(p,false);});
+  if(oss.length){
+    h+='<tr class="os-sep-row"><td class="sc0">Outsource ประจำ ('+oss.length+' คน)</td><td class="sc1"></td><td class="sc2"></td><td class="sc3"></td><td colspan="'+dates.length+'"></td></tr>';
+    oss.forEach(function(p){h+=row(p,true);});
+  }
+  // OS เสริม — แถวขอกับแถวมาจริงแบบเดียวกับหน้าตารางกะ (ดูอย่างเดียว)
+  var rq='',gt='',otr='',anyOt=false;
+  dates.forEach(function(d){
+    var q=oxVal(d,shift,'req'),got=oxVal(d,shift,'got'),wk=RC.pd(d).getDay()===1?' wk-s':'',oo=oxOt(d,shift);
+    rq+='<td class="'+(q?'ox-req':'ox-none')+wk+'">'+(q===null?'·':q)+'</td>';
+    gt+='<td class="'+(got===null?'ox-none':q!==null&&got<q?'ox-short':'')+wk+'">'+(got===null?'·':got)+'</td>';
+    if(oo.hours)anyOt=true;
+    otr+='<td class="'+(oo.hours?'ox-ot':'ox-none')+wk+'"'+(oo.hours?' title="'+esc(oo.tip)+'"':'')+'>'+(oo.hours||'·')+'</td>';
+  });
+  h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0">📣 ขอ OS เสริม (คน)</td>'+rq+'</tr><tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
+  if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="4" class="sc0">⏱ OT OS เสริม (ชม.)</td>'+otr+'</tr>';
+  if(!emps.length&&!oss.length)h+='<tr><td colspan="4" class="sc0">'+(el('q').value.trim()?'ไม่เจอชื่อนี้ในกะนี้':'ไม่มีคน')+'</td><td colspan="'+dates.length+'"></td></tr>';
+  return h+'</tbody>';
+}
+
+// ── แผน OS เสริม — สัปดาห์นี้กับสัปดาห์หน้า (จันทร์–อาทิตย์ เหมือนหน้าวางแผนของทีม) ──
+function monOf(s){return RC.addD(s,-((RC.pd(s).getDay()+6)%7));}
+function stepWeek(n){OX_MON=n?RC.addD(OX_MON||monOf(today()),7*n):monOf(today());render();}
+function renderOx(){
+  if(!OX_MON)OX_MON=monOf(today());
+  var a=RC.pd(OX_MON),b=RC.pd(RC.addD(OX_MON,13)),any=false,h='';
+  el('ox-range').textContent=a.getDate()+' '+MON[a.getMonth()]+' – '+b.getDate()+' '+MON[b.getMonth()]+' '+String(b.getFullYear()+543).slice(2);
+  [0,7].forEach(function(off){
+    var days=[];for(var i=0;i<7;i++)days.push(RC.addD(OX_MON,off+i));
+    var w=oxWeek(days);h+=w.h;if(w.any)any=true;
+  });
+  el('ox-sub').innerHTML='จำนวนคนเสริมที่ทีม Outbound ขอ ต่อวันต่อกะ · <b>มาจริง</b> ทีมใส่หลังวันนั้น'+(any?'':' · <b>2 สัปดาห์นี้ยังไม่มีแผน</b>');
+  el('ox-out').innerHTML=h;
+}
+function oxWeek(days){
+  var t=today(),a=SH.at(D.shiftDefs,days[0]),b=SH.at(D.shiftDefs,days[6]),any=false,sum=days.map(function(){return null;});
+  var cls=function(d,c){return (c||'')+(d<t?' ox-past':'');};
+  var h='<div class="hr-wrap ox-wrap"><table class="ox-tbl"><thead><tr><th></th>'+days.map(function(d){
+    var x=RC.pd(d),hol=RC.isHol(D.holidays,d);
+    return '<th class="'+cls(d,(d===t?'ox-today':'')+(hol?' ox-hol':''))+'"'+(hol?' title="'+esc(RC.holName(D.holidays,d))+'"':'')+'>'+DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]+'</th>';}).join('')+'</tr></thead><tbody>';
+  SH.IDS.forEach(function(id){
+    var x=a.shifts[id],y=b.shifts[id],nm=x.name===y.name&&SH.timeText(x)===SH.timeText(y)?x.name+' '+SH.timeShort(x):x.name+' / '+y.name;
+    var rq='',gt='',otr='',anyOt=false;
+    days.forEach(function(d,i){
+      var q=oxVal(d,id,'req'),got=oxVal(d,id,'got'),oo=oxOt(d,id);
+      if(oo.hours)anyOt=true;
+      otr+='<td class="'+cls(d,oo.hours?'':'ox-none')+'"'+(oo.hours?' title="'+esc(oo.tip)+'"':'')+'>'+(oo.hours||'·')+'</td>';
+      if(q!==null){any=true;sum[i]=(sum[i]||0)+q;}
+      rq+='<td class="'+cls(d,q?'ox-req':'ox-none')+'">'+(q===null?'·':q)+'</td>';
+      gt+='<td class="'+cls(d,got===null?'ox-none':q!==null&&got<q?'ox-short':'')+'">'+(got===null?'·':got)+'</td>';
+    });
+    h+='<tr class="ox-req-row"><th><span class="ox-nm">'+esc(nm)+'</span> · 📣 ขอ</th>'+rq+'</tr><tr class="ox-got"><th>มาจริง</th>'+gt+'</tr>'+
+      (anyOt?'<tr class="ox-ot-row"><th>⏱ OT (ชม.)</th>'+otr+'</tr>':'');
+  });
+  h+='<tr class="ox-sum"><th>รวมขอทั้งวัน</th>'+sum.map(function(v,i){return '<td class="'+cls(days[i],v===null?'ox-none':'')+'">'+(v===null?'·':v)+'</td>';}).join('')+'</tr>';
+  return {h:h+'</tbody></table></div>',any:any};
+}
+
+// ── ลา · ขาด · สาย · OT — นับแบบเดียวกับหน้าตารางกะ (RP.tally / RP.sum) ──
+function lvNum(v,sub){return '<td class="lv-n'+(v?'':' lv-0')+'">'+(v||'·')+(v&&sub?'<small>'+sub+'</small>':'')+'</td>';}
+function hrs(v){return Math.round(v*100)/100;}
+function renderLeave(){
+  var inp=el('lv-month');if(!inp.value)inp.value=today().slice(0,7);
+  var mon=inp.value,y=+mon.slice(0,4),m=+mon.slice(5,7),K=['SL','PL','VL'],from=mon+'-01',to=RC.fd(new Date(y,m,0));
+  var t=RP.tally(D.overrides,from,to),ty=RP.tally(D.overrides,y+'-01-01',y+'-12-31'),lt=RP.sum(D.late,from,to),o=RP.sum(D.ot,from,to);
+  var sum={SL:0,PL:0,VL:0,AB:0,late:0,lateMin:0,ot:0},ppl={SL:0,PL:0,VL:0,AB:0,late:0,ot:0},who=0;
+  el('lv-title').innerHTML='<b>'+MON_F[m-1]+' '+(y+543)+'</b> · นับจากช่องในตารางกะ · ลาทั้งปี = ม.ค.–ธ.ค. '+(y+543);
+  el('lv-thead').innerHTML='<tr><th>#</th><th>ชื่อ-สกุล</th><th>ชื่อเล่น</th>'+K.map(function(k){return '<th class="lv-n">'+RP.LEAVE[k].label+'</th>';}).join('')+
+    '<th class="lv-n">รวมลา</th><th class="lv-n">ลาทั้งปี</th><th class="lv-n">ขาดงาน</th><th class="lv-n">มาสาย</th><th class="lv-n">OT</th><th>วันที่ลา / ขาด</th></tr>';
+  var h='',n=0,none={SL:0,PL:0,VL:0,AB:0,days:[]},zero={days:0,total:0};
+  [['พนักงานประจำ',D.employees],['Outsource ประจำ',D.outsource]].forEach(function(sec){
+    var list=sec[1].filter(match);
+    if(!list.length)return;
+    h+='<tr class="grp-hdr"><td colspan="12">'+sec[0]+' — '+list.length+' คน</td></tr>';
+    list.forEach(function(p){
+      var r=t[p.name]||none,yr=ty[p.name]||none,tot=r.SL+r.PL+r.VL,yt=yr.SL+yr.PL+yr.VL,pl=lt[p.name]||zero,po=o[p.name]||zero;
+      if(tot)who++;
+      h+='<tr><td class="num">'+(++n)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.nick)+'</td>';
+      K.forEach(function(k){sum[k]+=r[k];if(r[k])ppl[k]++;h+=lvNum(r[k]);});
+      h+=lvNum(tot)+'<td class="lv-n lv-yr'+(yt?'':' lv-0')+'">'+(yt||'·')+(yt?'<small>'+K.filter(function(k){return yr[k];}).map(function(k){return RP.LEAVE[k].short+' '+yr[k];}).join(' · ')+'</small>':'')+'</td>';
+      sum.AB+=r.AB;if(r.AB)ppl.AB++;sum.late+=pl.days;sum.lateMin+=pl.total;if(pl.days)ppl.late++;sum.ot+=po.total;if(po.days)ppl.ot++;
+      h+=lvNum(r.AB,yr.AB>r.AB?'ทั้งปี '+yr.AB:'')+lvNum(pl.days,pl.total+' นาที')+lvNum(hrs(po.total),'ชม. · '+po.days+' วัน');
+      h+='<td class="lv-days">'+r.days.map(function(x){var d=RC.pd(x[0]);
+        return '<span class="lv-day c'+x[1]+'" title="'+RP.LEAVE[x[1]].label+' '+DOW_FULL[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]+'">'+d.getDate()+'</span>';}).join('')+'</td></tr>';
+    });
+  });
+  if(!n)h='<tr><td colspan="12" class="empty">'+(el('q').value.trim()?'ไม่เจอชื่อนี้':'ยังไม่มีรายชื่อ')+'</td></tr>';
+  else{var all=sum.SL+sum.PL+sum.VL;
+    h+='<tr class="lv-sum"><td></td><td colspan="2">รวม</td>'+K.map(function(k){return lvNum(sum[k]);}).join('')+lvNum(all)+'<td></td>'+
+      lvNum(sum.AB)+lvNum(sum.late,sum.lateMin+' นาที')+lvNum(hrs(sum.ot),'ชม.')+'<td></td></tr>';}
+  el('lv-body').innerHTML=h;
+  var tile=function(label,val,sub){return '<div class="kpi-stat-tile"><div class="kpi-stat-label">'+label+'</div><div class="kpi-stat-val">'+val+'</div><div class="kpi-stat-sub">'+sub+'</div></div>';};
+  el('lv-stat').innerHTML=tile('ลารวม',sum.SL+sum.PL+sum.VL,'วัน · '+who+' คน')+K.map(function(k){return tile(RP.LEAVE[k].label,sum[k],'วัน · '+ppl[k]+' คน');}).join('')+
+    tile('ขาดงาน',sum.AB,'วัน · '+ppl.AB+' คน')+tile('มาสาย',sum.late,'ครั้ง · '+ppl.late+' คน')+tile('OT',hrs(sum.ot),'ชม. · '+ppl.ot+' คน');
+}
+
+load();
+setInterval(function(){if(!document.hidden&&readCfg())load(true);},120000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&readCfg()&&D)load(true);});
+</script>
+</body>
+</html>

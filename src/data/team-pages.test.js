@@ -53,29 +53,33 @@ describe('team-share.js — หน้าคนนอกอ่านจากแ�
 });
 
 describe('หน้าในแอปทีม', () => {
-  it.each([['roster/index.html', 'roster'], ['shiftlog/index.html', 'shiftlog']])('%s เข้าด้วยบัญชีทีม ไม่ใช่ประตู WMS / ชีต', (f, page) => {
+  it.each([['team/roster/index.html', 'roster'], ['team/shiftlog/index.html', 'shiftlog']])('%s เข้าด้วยบัญชีทีม ไม่ใช่ประตู WMS / ชีต', (f, page) => {
     const html = read(f);
     const head = html.slice(0, html.indexOf('</head>'));
     // ตัวกั้นอยู่ใน <head> ต่อจากค่าตั้ง + ตัวเชื่อมฐาน ปิดหน้าก่อนวาด
-    expect(head).toMatch(new RegExp('team-config\\.js"></script>\\s*<script src="\\.\\./team/team-db\\.js"></script>\\s*<script src="\\.\\./team/team-gate\\.js" data-page="' + page + '">'));
+    expect(head).toMatch(new RegExp('<script src="\\.\\./team-config\\.js"></script>\\s*<script src="\\.\\./team-db\\.js"></script>\\s*<script src="\\.\\./team-gate\\.js" data-page="' + page + '">'));
     expect(html).not.toMatch(/wms-gate\.(js|css)|wms-shell\.js|data-wms-shell/);
     expect(html).toContain('<div data-team-bar></div>');
     expect(html).toContain('TeamSync.create({');
     expect(html).not.toMatch(/RosterSync\.create|rosterUrl|rosterToken/);
     expect(html).toContain("key:'wms:team:sync'");
-    expect(html).toMatch(/<script src="(\.\.\/roster\/)?roster-sync\.js"><\/script>\s*<script src="\.\.\/team\/team-sync\.js">/);
+    expect(html).toMatch(/<script src="(\.\.\/roster\/)?roster-sync\.js"><\/script>\s*<script src="\.\.\/team-sync\.js">/);
+    // หน้าอยู่ใน team/<หน้า>/ — ไฟล์กลางของเว็บอยู่สองชั้นขึ้นไป ไม่เหลือที่อยู่แบบหน้าเดิม (../team/ ../wms-…)
+    expect(html).not.toMatch(/(src|href)="\.\.\/(team\/|wms-|icons\/)|'\.\.\/team\/'/);
+    expect(html).toContain("mountMotion(document, '../../')");
   });
 
-  it.each([['roster/hr.html', 'hr'], ['shiftlog/logis.html', 'logis']])('%s อ่านจากแอปทีมด้วยรหัส · ลิงก์เดิม #u=&k= ยังใช้ได้', (f, kind) => {
+  it.each([['team/roster/hr.html', 'hr'], ['team/shiftlog/logis.html', 'logis']])('%s อ่านจากแอปทีมด้วยรหัส · ลิงก์เดิม #u=&k= ยังใช้ได้', (f, kind) => {
     const html = read(f);
-    expect(html).toContain('<script src="../team/team-share.js"></script>');
+    expect(html).toContain('<script src="../team-share.js"></script>');
+    expect(html).not.toMatch(/(src|href)="\.\.\/(team\/|wms-|icons\/)/);
     expect(html).toContain(`TeamShare.call('${kind}',c.code`);
     expect(html).not.toMatch(/wms-gas\.js|WmsGas|s-url|script\.google\.com\/\//);
     expect(html).toContain("new URLSearchParams(location.hash.slice(1)).get('k')");
   });
 
   it('ปุ่ม 🔗 เช็ครหัสกับฐานก่อนคัดลอกลิงก์ แบบ #k= (ไม่มี URL ชีตแล้ว)', () => {
-    const roster = read('roster/index.html'), log = read('shiftlog/index.html');
+    const roster = read('team/roster/index.html'), log = read('team/shiftlog/index.html');
     expect(roster).toContain("r.db.shareCheck('hr',code)");
     expect(roster).toContain("'hr.html')+TeamGate.q()+'#k='");
     expect(log).toContain("r.db.shareCheck('logis',code)");
@@ -89,8 +93,131 @@ describe('หน้าในแอปทีม', () => {
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
     expect(html).toContain('db.shareSet(x.kind, code)');
-    for (const f of ['team-config.js', 'team-db.js', '../wms-settings.js', '../wms-gas.js', '../roster/roster-sync.js', 'team-sync.js']) {
+    for (const f of ['team-config.js', 'team-db.js', '../wms-settings.js', '../wms-gas.js', 'roster/roster-sync.js', 'team-sync.js']) {
       expect(html).toContain(`<script src="${f}"></script>`);
     }
+    // ตารางกะ / สมุดกะ / HR / Logis อยู่ในโฟลเดอร์ของแอปนี้ ไม่ออกไปหน้าเดิมของ WMS
+    expect(html).toContain('data-go="roster" href="roster/"');
+    expect(html).toContain('data-go="shiftlog" href="shiftlog/"');
+    expect(html).toContain("location.replace(nx[1] + '/' + Q)");
+    expect(html).toContain("page: 'roster/hr.html'");
+    expect(html).toContain("page: 'shiftlog/logis.html'");
+    expect(html).not.toMatch(/['"]\.\.\/(roster|shiftlog)\//);
+  });
+});
+
+describe('ตารางกะ / สมุดกะ แยกเป็นแอปใหม่ — เอาออกจาก WMS หน้าอื่นของ WMS ใช้เหมือนเดิม', () => {
+  /** รันสคริปต์ของหน้าส่งต่อ แล้วดูว่าพาไปไหน */
+  function forward(f, search, hash) {
+    const js = [...read(f).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const to = [];
+    const link = { href: '' };
+    const location = { search, hash, replace: (u) => to.push(u) };
+    const document = { getElementById: () => link };
+    for (const code of js) new Function('location', 'document', code)(location, document);
+    return { to, link: link.href };
+  }
+
+  it.each([
+    ['roster/index.html', '../team/roster/'],
+    ['roster/hr.html', '../team/roster/hr.html'],
+    ['shiftlog/index.html', '../team/shiftlog/'],
+    ['shiftlog/logis.html', '../team/shiftlog/logis.html'],
+  ])('ที่อยู่เดิม %s เหลือแค่ส่งต่อ → %s', (f, dest) => {
+    expect(forward(f, '', '')).toEqual({ to: [dest], link: dest });
+    // ลิงก์ HR / Logis รุ่นเก่า (#u=&k=) และโหมดซ้อม ไปถึงหน้าใหม่พร้อมรหัส
+    const old = forward(f, '?team=demo', '#u=https%3A%2F%2Fx&k=abc');
+    expect(old.to).toEqual([dest + '?team=demo#u=https%3A%2F%2Fx&k=abc']);
+    expect(old.link).toBe(old.to[0]);
+    // ไม่มีอะไรของหน้าเดิมเหลือ
+    expect(read(f)).not.toMatch(/team-gate|team-db|wms-gate|wms-shell|RosterSync|roster-|shiftlog\.js|WmsGas/);
+  });
+
+  it('โฟลเดอร์เดิมไม่มีไฟล์ของแอปเหลือ (ตัวแปร / สคริปต์อยู่ใน team/ อย่างเดียว)', () => {
+    const pub = path.resolve(__dirname, '../../public');
+    expect(fs.readdirSync(path.join(pub, 'roster')).sort()).toEqual(['hr.html', 'index.html']);
+    expect(fs.readdirSync(path.join(pub, 'shiftlog')).sort()).toEqual(['index.html', 'logis.html']);
+  });
+
+  it('หน้าแรกของเว็บพาเข้า WMS (โมดูลแรกในเมนูที่ไม่ซ่อน) ไม่ใช่ตารางกะ · เมนู WMS ไม่มีตารางกะ / สมุดกะ', async () => {
+    const { MODULES } = await import('../../public/wms-modules.js');
+    const first = MODULES.find((m) => !m.hidden);
+    const root = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    expect(root).toContain(`location.replace('./${first.path}')`);
+    expect(root).toContain(`url=./${first.path}"`);
+    expect(root).not.toMatch(/\.\/(roster|shiftlog)\//);
+    const paths = MODULES.map((m) => m.path);
+    for (const p of ['roster/', 'shiftlog/', 'team/']) expect(paths).not.toContain(p);
+  });
+
+  it.each(['team/roster/index.html', 'team/shiftlog/index.html'])('แอปทีม %s เก็บในเครื่องใต้ wms:team:* ไม่แตะ wms:roster ของ WMS', (f) => {
+    const html = read(f);
+    expect(html).toContain("var STORE_KEY='wms:team:roster';window.WMS_ROSTER_KEY=STORE_KEY;");
+    // ย้ายของเครื่องที่ใช้แอปทีมก่อนแยกคีย์ ก่อนหน้าอ่านข้อมูลในเครื่อง
+    const at = html.indexOf('TeamSync.adopt(localStorage)');
+    expect(at).toBeGreaterThan(html.indexOf("var STORE_KEY='wms:team:roster'"));
+    expect(at).toBeLessThan(html.indexOf('localStorage.getItem(STORE_KEY)'));
+    expect(html).toContain("key:'wms:team:sync'");
+    // ใช้ชื่อคีย์ของ WMS ได้ที่เดียว: อ่านไฟล์สำรอง WMS ตอนนำเข้า
+    const code = html.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    const old = code.match(/'wms:(roster|shiftlog|hrView|logisView)[^']*'/g) || [];
+    expect(old.every((k) => k === "'wms:roster'")).toBe(true);
+    expect(old.length).toBeLessThanOrEqual(2);
+  });
+
+  it('แอปทีม: รหัสในเครื่องของหน้า HR / Logis และปุ่ม 🔗 ใช้คีย์ของแอปทีมเอง', () => {
+    expect(read('team/roster/hr.html')).toContain("var CFG_KEY='wms:team:hrView';window.WMS_ROSTER_KEY='wms:team:roster';");
+    expect(read('team/shiftlog/logis.html')).toContain("var CFG_KEY='wms:team:logisView';window.WMS_ROSTER_KEY='wms:team:roster';");
+    expect(read('team/roster/index.html')).toContain("var HR_KEY='wms:team:hrCode';");
+    expect(read('team/shiftlog/index.html')).toContain("var VIEW_KEY='wms:team:logisCode';");
+    const app = read('team/index.html');
+    expect(app).toContain("var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode' };");
+    // ยกจาก "เครื่องนี้" = ตารางกะที่ WMS เดิมเก็บในเครื่อง · ยกเสร็จเก็บลงที่ของแอปทีม
+    expect(app).toContain("var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster'");
+    expect(app).toContain('function localData() { return readKey(OLD_KEY); }');
+    expect(app).toContain('get: function () { return readKey(STORE_KEY) || {}; }');
+    expect(app).toContain('localStorage.setItem(STORE_KEY, JSON.stringify(o))');
+  });
+
+  it('wms-shifts.js อ่านค่าตั้งกะจากที่ของแอปที่เปิดอยู่ (WMS_ROSTER_KEY) — ไม่ตั้ง = ของ WMS', () => {
+    const store = new Map([
+      ['wms:roster', JSON.stringify({ shiftDefs: [{ from: '2026-01-01', shifts: { old: 1 } }] })],
+      ['wms:team:roster', JSON.stringify({ shiftDefs: [{ from: '2026-02-01', shifts: { team: 1 } }] })],
+    ]);
+    const ls = { getItem: (k) => (store.has(k) ? store.get(k) : null) };
+    const oldWin = { localStorage: ls };
+    new Function('window', read('wms-shifts.js'))(oldWin);
+    expect(oldWin.WmsShifts.local()[0].from).toBe('2026-01-01');
+    const teamWin = { localStorage: ls, WMS_ROSTER_KEY: 'wms:team:roster' };
+    new Function('window', read('wms-shifts.js'))(teamWin);
+    expect(teamWin.WmsShifts.local()[0].from).toBe('2026-02-01');
+  });
+
+  it('team-gate.js คิดลิงก์จากที่อยู่ของไฟล์ตัวเอง — ยังไม่ล็อกอินก็ไปหน้าแรกแอปทีม (team/) แล้วกลับมา', async () => {
+    const src = read('team/team-gate.js');
+    expect(src).not.toMatch(/'\.\.\/team\/|"\.\.\/wms-logo|'\.\.\/' \+ p\[0\]/);
+    const replaced = [];
+    const doc = {
+      currentScript: { src: 'https://x.github.io/app/team/team-gate.js', getAttribute: () => 'shiftlog' },
+      documentElement: { classList: { add() {}, remove() {}, contains: () => false } },
+      head: { appendChild() {} },
+      readyState: 'complete',
+      createElement: () => ({}),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      body: { appendChild() {} },
+    };
+    const win = {
+      document: doc,
+      location: { search: '?team=demo', href: 'https://x.github.io/app/team/shiftlog/?team=demo', replace: (u) => replaced.push(u) },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      addEventListener() {},
+      TEAM_CONFIG: {},
+      TeamDB: { pickMode: () => 'demo', thai: String, ROLE_LABEL: {}, open: async () => ({ session: async () => null }) },
+    };
+    new Function('window', src)(win);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(replaced).toEqual(['https://x.github.io/app/team/?team=demo&next=shiftlog']);
   });
 });

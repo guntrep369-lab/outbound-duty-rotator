@@ -1,11 +1,11 @@
 /**
- * public/roster/roster-people.js — กลุ่ม/วันหยุดที่มีวันเริ่ม และการนับวันลา
+ * public/team/roster/roster-people.js — กลุ่ม/วันหยุดที่มีวันเริ่ม และการนับวันลา
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SRC = fs.readFileSync(path.resolve(__dirname, '../../public/roster/roster-people.js'), 'utf8');
+const SRC = fs.readFileSync(path.resolve(__dirname, '../../public/team/roster/roster-people.js'), 'utf8');
 const win = {};
 new Function('window', SRC)(win);
 const P = win.RosterPeople;

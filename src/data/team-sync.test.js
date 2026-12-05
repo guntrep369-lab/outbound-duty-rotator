@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '../../public', p), 'utf8');
 const win = {};
-new Function('window', read('roster/roster-sync.js'))(win);
+new Function('window', read('team/roster/roster-sync.js'))(win);
 new Function('window', read('team/team-db.js'))(win);
 new Function('window', read('team/team-sync.js'))(win);
 const S = win.TeamSync, TeamDB = win.TeamDB;
@@ -363,5 +363,82 @@ describe('สิทธิ์และเน็ต', () => {
     await s.importData(DATA, { from: 'file' });
     expect(JSON.parse(store.get('wms:team:sync')).project).toBe('p1');
     expect(s.state().synced).toBe(true);
+  });
+});
+
+describe('ที่เก็บในเครื่องของแอปทีม (wms:team:roster) — ย้ายจากคีย์เดิมโดยไม่ทำข้อมูลทีมหาย', () => {
+  const mapStore = (init = {}) => {
+    const m = new Map(Object.entries(init));
+    return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  };
+  /** หน้าแอปทีมจำลอง: adopt ก่อน → อ่าน wms:team:roster (ไม่มีก็เติมตัวอย่างแบบหน้าตารางกะ) → ซิงก์ */
+  function page(db, store, { key = S.LOCAL, adopt = true } = {}) {
+    const res = adopt ? S.adopt(store) : null;
+    const dev = { data: JSON.parse(store.getItem(key) || 'null') || { employees: [{ name: 'ตัวอย่าง' }] }, log: [], res };
+    dev.sync = S.create({
+      ready: Promise.resolve({ db, role: 'head' }), project: () => 'p1', key: S.STATE, store,
+      get: () => clone(dev.data),
+      put: (d) => { dev.data = clone(d); store.setItem(key, JSON.stringify(d)); return {}; },
+      me: () => 'เครื่อง', ask: () => true, canApply: () => true, status: (s) => dev.log.push(s), later: () => 0,
+    });
+    return dev;
+  }
+
+  it('คีย์ที่ใช้', () => {
+    expect([S.LOCAL, S.STATE, S.OLD]).toEqual(['wms:team:roster', 'wms:team:sync', 'wms:roster']);
+  });
+
+  it('ไม่เคยซิงก์ หรือมีของในที่ใหม่แล้ว = ไม่ทำอะไร', () => {
+    const fresh = mapStore({ 'wms:roster': JSON.stringify({ employees: [] }) });
+    expect(S.adopt(fresh)).toBe(false);
+    expect(fresh.m.has('wms:team:roster')).toBe(false);
+    const done = mapStore({ 'wms:team:roster': '{"employees":[]}', 'wms:team:sync': '{}', 'wms:roster': '{"employees":[1]}' });
+    expect(S.adopt(done)).toBe(false);
+    expect(done.m.get('wms:team:roster')).toBe('{"employees":[]}');
+  });
+
+  it('เครื่องที่ใช้แอปทีมก่อนแยกคีย์ → ย้ายมา ซิงก์ต่อได้เลย ไม่ส่งอะไรขึ้นไป · งานที่ยังไม่ได้ส่งไม่หาย', async () => {
+    const db = await backend();
+    const store = mapStore();
+    const before = page(db, store, { key: S.OLD, adopt: false });   // ขั้น 2 รุ่นแรก: แอปทีมเก็บใน wms:roster
+    before.data = clone(DATA);
+    await before.sync.importData(DATA, { from: 'sheet' });
+    store.setItem(S.OLD, JSON.stringify(DATA));
+    const saved = db.saves.length;
+    // แก้ค้างไว้ยังไม่ได้ส่ง แล้วอัปเดตหน้าเว็บ
+    const edited = clone(DATA); edited.overrides['2026-12-09|สมชาย'] = 'W';
+    store.setItem(S.OLD, JSON.stringify(edited));
+    const after = page(db, store);
+    expect(after.res).toBe('moved');
+    expect(after.data.overrides['2026-12-09|สมชาย']).toBe('W');
+    await after.sync.sync();
+    expect(db.saves.slice(saved)).toEqual([['roster/overrides/2026-12']]);   // ส่งแค่ช่องที่แก้ ไม่ลบอะไร
+    const other = page(db, mapStore());
+    await other.sync.sync();
+    expect(other.data.employees).toEqual(DATA.employees);
+    expect(other.data.overrides['2026-12-09|สมชาย']).toBe('W');
+  });
+
+  it('จำว่าซิงก์แล้วแต่ไม่มีข้อมูลในเครื่องเลย → ลืมสถานะ ดึงของทีมลงมาทั้งชุด ไม่ส่งของว่าง / ตัวอย่างขึ้นไปทับ', async () => {
+    const db = await backend();
+    const a = page(db, mapStore());
+    a.data = clone(DATA);
+    await a.sync.importData(DATA, { from: 'sheet' });
+    const saved = db.saves.length;
+    const lost = mapStore({ 'wms:team:sync': JSON.stringify({ project: 'p1', rev: 99, base: { 'roster/employees': { rev: 1, v: DATA.employees } }, dirty: false, synced: true }) });
+    const b = page(db, lost);
+    expect(b.res).toBe('reset');
+    expect(b.data.employees).toEqual([{ name: 'ตัวอย่าง' }]);
+    await b.sync.sync();
+    expect(db.saves.length).toBe(saved);
+    expect(b.data.employees).toEqual(DATA.employees);
+    expect(b.log).toContain('pulled');
+  });
+
+  it('ที่เก็บเดิมมีของที่ไม่ใช่ตารางกะ → ไม่ย้าย ดึงใหม่แทน', () => {
+    const s = mapStore({ 'wms:team:sync': '{"base":{},"synced":true}', 'wms:roster': '{"x":1}' });
+    expect(S.adopt(s)).toBe('reset');
+    expect(s.m.has('wms:team:roster')).toBe(false);
+    expect(s.m.has('wms:team:sync')).toBe(false);
   });
 });

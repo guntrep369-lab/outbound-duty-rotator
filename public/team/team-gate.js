@@ -1,10 +1,11 @@
 /**
  * @file team-gate.js — หน้าในแอปทีม (ตารางกะ สมุดกะ) เปิดได้เฉพาะสมาชิกทีมที่ใช้งานอยู่
  *
- * โหลดใน <head> ต่อจาก team-config.js + team-db.js:
- *   <script src="../team/team-gate.js" data-page="roster"></script>
+ * หน้าอยู่ในโฟลเดอร์ของแอปทีม (team/roster/ team/shiftlog/) โหลดใน <head> ต่อจาก team-config.js + team-db.js:
+ *   <script src="../team-gate.js" data-page="roster"></script>
+ * ลิงก์ทุกตัว (หน้าแรกแอปทีม แท็บ โลโก้) คิดจากที่อยู่ของไฟล์นี้เอง หน้าอยู่ลึกแค่ไหนก็ถูก
  * ปิดหน้าไว้จนรู้ว่าเป็นใคร แล้ววาดแถบบนของทีมลงใน <div data-team-bar>
- *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน → ไปหน้าแอปทีม (../team/?next=roster) ล็อกอินแล้วกลับมาเอง
+ *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน → ไปหน้าแอปทีม (team/?next=roster) ล็อกอินแล้วกลับมาเอง
  *   เน็ตหลุด แต่เครื่องนี้เคยเข้าด้วยบัญชีนี้ → เปิดได้ด้วยสิทธิ์ที่จำไว้ แก้แล้วเก็บในเครื่อง ส่งขึ้นทีหลัง
  * การกันจริงอยู่ที่ฐานข้อมูล (RLS ใน supabase/team.sql) — ตัวนี้แค่ไม่เปิดหน้าให้คนที่ยังไม่ได้ล็อกอิน
  *
@@ -18,7 +19,11 @@
 
   var CACHE = 'wms:team:me';
   var doc = G.document, html = doc.documentElement;
-  var page = (doc.currentScript && doc.currentScript.getAttribute('data-page')) || '';
+  var script = doc.currentScript;
+  var page = (script && script.getAttribute('data-page')) || '';
+  // โฟลเดอร์แอปทีม (…/team/) จากที่อยู่ของไฟล์นี้ — ไม่ผูกกับว่าหน้าอยู่ชั้นไหน
+  var TEAM = script && script.src ? new URL('./', script.src).href : '../';
+  var LOGO = new URL('../wms-logo.png', new URL(TEAM, G.location.href)).href;
   var Q = /[?&]team=demo\b/.test(G.location.search) ? '?team=demo' : '';
   var PAGES = [['roster', 'ตารางกะ'], ['shiftlog', 'สมุดกะ']];
   var T = G.TeamDB;
@@ -61,7 +66,7 @@
 
   /** ไปหน้าแอปทีม — ล็อกอิน / ขอเข้าทีม / รออนุมัติอยู่ที่นั่น แล้วพากลับมาหน้านี้ */
   function toTeam() {
-    G.location.replace('../team/' + (Q ? Q + '&' : '?') + 'next=' + encodeURIComponent(page));
+    G.location.replace(TEAM + (Q ? Q + '&' : '?') + 'next=' + encodeURIComponent(page));
   }
 
   function cover(msg, again) {
@@ -69,8 +74,8 @@
       if (!html.classList.contains('tg-lock')) return;
       var c = doc.querySelector('.tg-cover');
       if (!c) { c = doc.createElement('div'); c.className = 'tg-cover'; doc.body.appendChild(c); }
-      c.innerHTML = '<div class="tg-card"><img src="../wms-logo.png" alt=""><p>' + esc(msg) + '</p>' +
-        (again ? '<div class="tg-row"><button type="button" data-tg="again">ลองใหม่</button><a href="../team/' + Q + '">ไปหน้าแอปทีม</a></div>' : '') + '</div>';
+      c.innerHTML = '<div class="tg-card"><img src="' + LOGO + '" alt=""><p>' + esc(msg) + '</p>' +
+        (again ? '<div class="tg-row"><button type="button" data-tg="again">ลองใหม่</button><a href="' + TEAM + Q + '">ไปหน้าแอปทีม</a></div>' : '') + '</div>';
       var b = c.querySelector('[data-tg=again]');
       if (b) b.onclick = function () { cover('กำลังเช็คบัญชีทีม…'); check(); };
     });
@@ -89,9 +94,9 @@
       slot.className = 'tg-bar no-print';
       var role = who && who.role, label = role && T ? T.ROLE_LABEL[role] : '';
       slot.innerHTML =
-        '<a class="tg-brand" href="../team/' + Q + '"><img src="../wms-logo.png" alt="">Outbound Team</a>' +
+        '<a class="tg-brand" href="' + TEAM + Q + '"><img src="' + LOGO + '" alt="">Outbound Team</a>' +
         '<nav class="tg-nav">' + PAGES.map(function (p) {
-          return '<a href="../' + p[0] + '/' + Q + '"' + (p[0] === page ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '</a>';
+          return '<a href="' + TEAM + p[0] + '/' + Q + '"' + (p[0] === page ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '</a>';
         }).join('') + '</nav>' +
         '<span class="tg-who">' +
           (mode === 'demo' ? '<span class="tg-chip" title="ข้อมูลอยู่ในเครื่องนี้เท่านั้น">โหมดซ้อม</span>' : '') +

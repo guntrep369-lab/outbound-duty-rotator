@@ -1,5 +1,5 @@
 /**
- * public/roster/roster-sync.js — ตารางกะชุดเดียวกันทุกเครื่อง
+ * public/team/roster/roster-sync.js — ตารางกะชุดเดียวกันทุกเครื่อง
  *
  * ชีตปลอมข้างล่างทำตามกติกาเดียวกับ apps-script/roster-api.gs: นับฉบับทุกครั้งที่บันทึก
  * และไม่รับการบันทึกที่แก้ต่อจากฉบับเก่า แต่ส่งฉบับล่าสุดกลับไปแทน
@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SRC = fs.readFileSync(path.resolve(__dirname, '../../public/roster/roster-sync.js'), 'utf8');
+const SRC = fs.readFileSync(path.resolve(__dirname, '../../public/team/roster/roster-sync.js'), 'utf8');
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function lib() {

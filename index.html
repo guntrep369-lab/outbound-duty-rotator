@@ -4,11 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WMS Management</title>
-    <!-- หน้าแรกของเว็บคือตารางกะ — ลิงก์หลักที่ทุกคนบันทึกไว้จึงยังเปิดเจอหน้าเดิม -->
-    <meta http-equiv="refresh" content="0; url=./roster/" />
-    <script>location.replace('./roster/');</script>
+    <!-- หน้าแรกของเว็บ = WMS (หน้าแรกในเมนู) ให้ทุกทีมเข้าใช้ได้เหมือนเดิม
+         ตารางกะ / สมุดกะ แยกเป็นแอปทีม Outbound มีลิงก์ของตัวเอง (team/) · ลิงก์เดิม roster/ shiftlog/ ส่งต่อไปที่นั่น
+         หน้าที่พามา = โมดูลแรกที่ไม่ซ่อนใน wms-modules.js (src/data/team-pages.test.js เช็คให้ตรงกัน) -->
+    <meta http-equiv="refresh" content="0; url=./stocktake/" />
+    <script>location.replace('./stocktake/');</script>
   </head>
   <body>
-    <a href="./roster/">ไปที่ตารางกะ</a>
+    <a href="./stocktake/">ไปที่ WMS</a>
   </body>
 </html>

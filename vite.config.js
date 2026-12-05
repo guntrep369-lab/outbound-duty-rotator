@@ -6,8 +6,8 @@ import { loadStocktake, fakeFifo, stocktakeMtime, loadStockApi, stockMtime, load
 /**
  * GitHub Pages serves public/summary/index.html at /summary/, but Vite's dev
  * server answers any folder URL with the root index.html instead. The root
- * redirects to roster/, so in dev every sidebar link landed on the shift
- * schedule — and roster/ itself redirected to roster/roster/… forever.
+ * redirects to the first WMS page, so in dev every sidebar link landed there
+ * — and that page itself redirected to itself/itself/… forever.
  * Serve the folder's own index.html, the way Pages does.
  */
 function folderIndex() {

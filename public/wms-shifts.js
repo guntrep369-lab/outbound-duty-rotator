@@ -215,7 +215,8 @@
   /** ค่าตั้งกะที่เครื่องนี้มี (จากข้อมูลตารางกะในเบราว์เซอร์) */
   function local(store) {
     try {
-      var d = JSON.parse((store || root.localStorage).getItem(STORE_KEY) || 'null');
+      // แอปทีม (team/roster/ team/shiftlog/) เก็บตารางกะของตัวเองใต้คีย์อื่น ตั้ง window.WMS_ROSTER_KEY ไว้
+      var d = JSON.parse((store || root.localStorage).getItem(root.WMS_ROSTER_KEY || STORE_KEY) || 'null');
       return (d && Array.isArray(d.shiftDefs) && d.shiftDefs) || [];
     } catch (e) { return []; }
   }

@@ -12,7 +12,7 @@ import { teamPg } from './team-pg.js';
 
 const pub = (p) => fs.readFileSync(path.resolve(__dirname, '../../public', p), 'utf8');
 const win = {};
-new Function('window', pub('roster/roster-sync.js'))(win);
+new Function('window', pub('team/roster/roster-sync.js'))(win);
 new Function('window', pub('team/team-sync.js'))(win);
 const TeamSync = win.TeamSync;
 

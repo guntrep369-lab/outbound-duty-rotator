@@ -170,9 +170,13 @@
      * กู้ไปอีกเครื่องแล้วเครื่องนั้นจะส่งผลนับของคนอื่นซ้ำ หรือสองเครื่องใช้รหัสเดียวกันจนแยกไม่ออก
      *
      * wms:book:draft คือไฟล์ออเดอร์ที่วางค้างในหน้าตัดขายกับชุดที่ส่งค้าง กู้ไปอีกเครื่องแล้วอาจส่งชุดเดิมซ้ำจากสองเครื่อง
+     *
+     * wms:team: ทั้งหมดเป็นของแอปทีม (team/) ซึ่งเป็นแอปแยก ข้อมูลจริงอยู่บน Supabase ของทีม
+     * ในนั้นมีบัญชีที่จำไว้ (wms:team:me) กับฉบับที่ซิงก์ถึง (wms:team:sync) กู้ไปอีกเครื่องแล้ว
+     * เครื่องนั้นจะเปิดออฟไลน์ด้วยสิทธิ์ของคนอื่น หรือเข้าใจว่ามีฉบับที่ไม่เคยเห็น
      */
     SKIP: ['wms:session', 'wms:orders', 'wms:stock', 'wms:transport:file', 'wms:me', 'wms:roster:sync', 'wms:tx:count:draft', 'wms:cut:result', 'wms:cut:ledger', 'wms:lotpo:ledger',
-      'wms:st:out', 'wms:st:dev', 'wms:st:me', 'wms:st:mine', 'wms:st:cfg', 'wms:st:rd', 'wms:book:draft'],
+      'wms:st:out', 'wms:st:dev', 'wms:st:me', 'wms:st:mine', 'wms:st:cfg', 'wms:st:rd', 'wms:book:draft', 'wms:team:'],
 
     /**
      * ไฟล์สำรองแยกเป็นสองชนิด ตามสิ่งที่ "หลุดแล้วเสียหายต่างกัน"

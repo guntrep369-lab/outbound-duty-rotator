@@ -1,5 +1,5 @@
 /**
- * public/shiftlog/shiftlog.js — สมุดกะ
+ * public/team/shiftlog/shiftlog.js — สมุดกะ
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 
 const win = {};
 new Function('window', read('wms-pick.js'))(win);
 new Function('window', read('wms-shifts.js'))(win);
-new Function('window', read('shiftlog/shiftlog.js'))(win);
+new Function('window', read('team/shiftlog/shiftlog.js'))(win);
 const L = win.ShiftLog;
 
 // คาบที่เริ่ม 13 ธ.ค. กะที่ 2 เปลี่ยนจากกะบ่ายเป็นกะสาย 10:00-19:00 (ทำงานทับกับกะเช้า 10:00–16:00)
@@ -355,7 +355,7 @@ describe('OS เสริมมาจริง — กะที่หัวห�
 });
 
 describe('หน้าสมุดกะ — แถบ OS เสริมมาจริง', () => {
-  const html = read('shiftlog/index.html');
+  const html = read('team/shiftlog/index.html');
   it('มีที่วางแถบ และบันทึกลง osExtra ของข้อมูลตารางกะ (รูปแบบเดียวกับหน้าตารางกะ)', () => {
     expect(html).toContain('<div id="ox-bar" class="ox-bar no-print"></div>');
     expect(html).toContain('L.oxSlots(data.osExtra,new Date(),defs())');
@@ -561,7 +561,7 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
 });
 
 describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
-  const html = read('shiftlog/index.html');
+  const html = read('team/shiftlog/index.html');
   it('ไม่ผูกกะที่ 2 · กะที่เลยเวลาเลิกใส่เวลาจริงได้ · ตารางเดือนรวมช่องวันที่ / ยอดของวัน', () => {
     expect(html).not.toContain('DONE_SHIFT');
     expect(html).toContain('worked=function(d,sh){var h=headOf(d,sh);return !h||h.total>0;}');
@@ -635,7 +635,7 @@ describe('📦 ออเดอร์ของวัน — กะเช้าก
 });
 
 describe('หน้าสมุดกะ — ออเดอร์กะเช้ากรอก แถบงานเสร็จไม่มีช่องออเดอร์', () => {
-  const html = read('shiftlog/index.html');
+  const html = read('team/shiftlog/index.html');
   it('มีแถบออเดอร์ก่อนแถบงานเสร็จ · บันทึกเป็นรายการ orders-<วันที่>', () => {
     expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n  <div id="ot-bar" class="ox-bar no-print"></div>\n  <div id="done-bar"');
     expect(html).toContain("e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};");
@@ -669,7 +669,7 @@ describe('⏱ OT — แถบในสมุดกะกับตาราง�
 });
 
 describe('หน้าสมุดกะ — แถบ ⏱ OT', () => {
-  const html = read('shiftlog/index.html');
+  const html = read('team/shiftlog/index.html');
   it('OT รายคนลงช่องเดียวกับหน้าตารางกะ · คนเดียววันเดียวเป็นของกะที่กรอกล่าสุด · OS เสริมเป็นกลุ่ม', () => {
     expect(html).toContain("if(v===null)delete data.ot[ok];else data.ot[ok]=v;");
     expect(html).toContain("e.otWho[i.dataset.p]=who;");
@@ -679,7 +679,7 @@ describe('หน้าสมุดกะ — แถบ ⏱ OT', () => {
 });
 
 describe('หน้าตารางกะ / HR — แถว OT OS เสริม', () => {
-  const roster = read('roster/index.html').replace(/\r\n/g, '\n'), hr = read('roster/hr.html');
+  const roster = read('team/roster/index.html').replace(/\r\n/g, '\n'), hr = read('team/roster/hr.html');
   it('แถวขึ้นเฉพาะเมื่อมี OT · แก้ OT ในหน้าตารางกะแล้วคนกรอกเปลี่ยนตาม · บันทึกแผนไม่ลบชื่อคนกรอกมาจริง', () => {
     expect(roster).toContain("if(anyOt)h+='<tr class=\"osx-row osx-ot\">");
     expect(roster).toContain("if(f==='ot')oxOtEdited(_cDate,_cName,v);");
@@ -692,7 +692,7 @@ describe('หน้าตารางกะ / HR — แถว OT OS เสร�
 
 describe('คนมาทำงาน (RosterCalc.headcount) — นับแบบแถวมาทำงานในตารางกะ', () => {
   const w = {};
-  for (const f of ['wms-shifts.js', 'roster/roster-people.js', 'roster/roster-calc.js']) new Function('window', read(f))(w);
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
   const D = {
     employees: [{ name: 'ก', group: 'B', dayOff: 1 }, { name: 'ข', group: 'B', dayOff: 2 }, { name: 'ค', group: 'A', dayOff: 3 }],
     outsource: [{ name: 'โอ', group: 'B', dayOff: 0 }],

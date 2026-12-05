@@ -23,6 +23,9 @@
   var MAPS = ['overrides', 'kpiData', 'minStaff', 'osExtra', 'shiftLog', 'late', 'ot'];
   var MONTH = /^(\d{4}-\d\d)(?:-\d\d)?(?:\||$)/;
   var CHUNK = 50;            // kv_save รับทีละไม่เกิน 50 ก้อน
+  var LOCAL = 'wms:team:roster';   // ตารางกะของแอปทีมในเครื่องนี้ (แยกจาก wms:roster ของ WMS เดิม)
+  var STATE = 'wms:team:sync';     // ซิงก์กับแอปทีมถึงฉบับไหน
+  var OLD = 'wms:roster';          // ที่เก็บเดิม: ขั้น 2 รุ่นแรก (d4a44e8) แอปทีมเก็บใต้คีย์นี้ร่วมกับ WMS
 
   function RS() { return G.RosterSync; }
   function asObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
@@ -345,6 +348,28 @@
     };
   }
 
+  function hasRoster(text) { try { var d = JSON.parse(text); return !!(d && Array.isArray(d.employees)); } catch (e) { return false; } }
+
+  /**
+   * เตรียมที่เก็บในเครื่องก่อนหน้าแอปทีมอ่านข้อมูล — เรียกก่อน getItem(LOCAL) ทุกหน้า
+   *
+   * จำว่าซิงก์แล้ว (STATE) แต่ไม่มีข้อมูลในเครื่อง (LOCAL) = ถ้าปล่อยไว้ ตัวซิงก์จะเห็นว่า "ในเครื่องลบไปหมด"
+   * หรือหน้าเติมตัวอย่างให้ แล้วส่งของนั้นขึ้นไปทับข้อมูลทั้งทีม จึง:
+   *   ที่เก็บเดิม (OLD) มีตารางกะ → ย้ายมา (เครื่องที่ใช้แอปทีมก่อนแยกคีย์ งานที่ยังไม่ได้ส่งไม่หาย)
+   *   ไม่มี → ลืมสถานะซิงก์ เครื่องนี้ดึงของแอปทีมลงมาทั้งชุดเหมือนเครื่องใหม่ ไม่ส่งอะไรขึ้นไป
+   * @returns {'moved'|'reset'|false}
+   */
+  function adopt(store) {
+    try {
+      if (store.getItem(LOCAL) != null || store.getItem(STATE) == null) return false;
+      var old = store.getItem(OLD);
+      if (old != null && hasRoster(old)) { store.setItem(LOCAL, old); return 'moved'; }
+      store.removeItem(STATE);
+      return 'reset';
+    } catch (e) { return false; }
+  }
+
   G.TeamSync = { create: create, split: split, join: join, kind: kind, partOf: partOf, mergeBucket: mergeBucket,
-    describe: describe, readFile: readFile, PREFIX: PREFIX, META: META, LISTS: LISTS, MAPS: MAPS };
+    describe: describe, readFile: readFile, adopt: adopt,
+    PREFIX: PREFIX, META: META, LISTS: LISTS, MAPS: MAPS, LOCAL: LOCAL, STATE: STATE, OLD: OLD };
 })(typeof window !== 'undefined' ? window : globalThis);

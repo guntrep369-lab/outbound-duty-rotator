@@ -1,5 +1,5 @@
 /**
- * public/roster/roster-calc.js — ค่าช่องในตารางกะ ที่หน้าตารางกะกับหน้า HR ใช้ร่วมกัน
+ * public/team/roster/roster-calc.js — ค่าช่องในตารางกะ ที่หน้าตารางกะกับหน้า HR ใช้ร่วมกัน
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import path from 'node:path';
 const win = {};
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
 new Function('window', read('wms-shifts.js'))(win);
-new Function('window', read('roster/roster-calc.js'))(win);
+new Function('window', read('team/roster/roster-calc.js'))(win);
 const C = win.RosterCalc;
 const BASE = win.WmsShifts.at([], '2026-11-15');
 const LATE = win.WmsShifts.at([{ from: '2026-12-13', shifts: {
