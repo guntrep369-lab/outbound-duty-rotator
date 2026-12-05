@@ -172,6 +172,8 @@ export async function refreshFromSheet(force) {
  * หน้าสมุดกะบันทึกแล้วส่ง 'wms:shiftlog' มาให้วาดใหม่ แท็บอื่นบันทึกก็รู้จาก storage event
  */
 export function mountBadges(activeId) {
+  // สมุดกะย้ายไปแอปทีมแล้ว (ไม่อยู่ในเมนู WMS) — ไม่มีลิงก์ให้ติดเลข ก็ไม่ต้องเช็คชีตเดิมทุก 3 นาที
+  if (!document.querySelectorAll('.sysmod[data-mod="shiftlog"]').length) return;
   renderBadge();
   window.addEventListener('wms:shiftlog', () => renderBadge());
   window.addEventListener('storage', (e) => {

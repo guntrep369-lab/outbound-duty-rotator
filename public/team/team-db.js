@@ -9,8 +9,10 @@
  *   signUp(email, pw) signIn(email, pw) signOut() session() → {uid, email} | null
  *   me() → {empty, member, request} · claimHead(name) · request(name)
  *   members() requests() · approve(uid, role) reject(uid) setMember(uid, role, active, name)
- *   kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
+ *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
+ *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis ('hr' | 'logis', ว่าง = ปิดหน้า) · shareState() → {hr, logis} ใคร ตั้งเมื่อไร
+ *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamDB
  */
@@ -26,6 +28,15 @@
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function now() { return new Date().toISOString(); }
   function trim60(s) { return String(s == null ? '' : s).trim().slice(0, 60); }
+  var SHARE_OFF = { hr: 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม', logis: 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม' };
+  var SHARE_BAD = { hr: 'รหัส HR ไม่ถูกต้อง', logis: 'รหัสดูไม่ถูกต้อง' };
+  /** sha256 เป็นเลขฐาน 16 — แบบเดียวกับ team_hash ใน SQL */
+  async function sha(s) {
+    var c = G.crypto && G.crypto.subtle;
+    if (!c) throw fail('เบราว์เซอร์นี้ทำรหัสไม่ได้ — เปิดหน้านี้ผ่าน https');
+    var b = new Uint8Array(await c.digest('SHA-256', new TextEncoder().encode(s)));
+    return Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+  }
 
   /** ข้อความจาก Supabase (อังกฤษ) → ภาษาไทยที่คนในทีมอ่านแล้วรู้ว่าต้องทำอะไร */
   function thai(e) {
@@ -49,7 +60,7 @@
     var S = load(), me = null, subs = [];
     function load() {
       try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && s.users) return s; } catch (e) {}
-      return { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null };
+      return { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null, share: {} };
     }
     function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
     me = S.session;
@@ -127,6 +138,11 @@
         keepHead(next);
         S.members = next; keep();
       },
+      kvGet: async function (keys) {
+        uid();
+        if (!role()) return [];
+        return (Array.isArray(keys) ? keys : []).filter(function (k) { return S.kv[k]; }).sort().map(function (k) { return clone(S.kv[k]); });
+      },
       kvSince: async function (rev) {
         uid();
         if (!role()) return [];
@@ -155,8 +171,31 @@
         return { revs: revs, rev: S.rev };
       },
       onChange: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
+      shareSet: async function (kind, token) {
+        var who = needHead();
+        if (kind !== 'hr' && kind !== 'logis') throw fail('ไม่รู้จักหน้านี้');
+        var tok = String(token == null ? '' : token).trim(), sh = S.share = S.share || {};
+        if (!tok) { delete sh[kind]; keep(); return; }
+        if (tok.length < 8) throw fail('รหัสต้องยาวอย่างน้อย 8 ตัว');
+        var h = await sha(tok), other = sh[kind === 'hr' ? 'logis' : 'hr'];
+        if (other && other.hash === h) throw fail('รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
+        sh[kind] = { hash: h, at: now(), by: who }; keep();
+      },
+      shareState: async function () {
+        needHead();
+        var sh = S.share || {};
+        function o(x) { return x ? { at: x.at, by: x.by } : null; }
+        return { hr: o(sh.hr), logis: o(sh.logis) };
+      },
+      shareCheck: async function (kind, token) {
+        var x = (S.share || {})[kind];
+        if (!SHARE_OFF[kind]) throw fail('ไม่รู้จักหน้านี้');
+        if (!x) throw fail(SHARE_OFF[kind]);
+        if ((await sha(String(token == null ? '' : token).trim())) !== x.hash) throw fail(SHARE_BAD[kind]);
+        return true;
+      },
       /** เทสต์ / โหมดซ้อม: ล้างทั้งหมด */
-      reset: function () { S = { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null }; me = null; keep(); },
+      reset: function () { S = { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null, share: {} }; me = null; keep(); },
     };
     return api;
   }
@@ -193,12 +232,20 @@
       approve: function (u, r) { return rpc('team_approve', { p_user: u, p_role: r }); },
       reject: function (u) { return rpc('team_reject', { p_user: u }); },
       setMember: function (u, r, a, n) { return rpc('team_set_member', { p_user: u, p_role: r, p_active: !!a, p_name: n || '' }); },
+      kvGet: function (keys) { return rows(c.from('team_kv').select('*').in('k', Array.isArray(keys) ? keys : []).order('k')); },
       kvSince: function (rev) { return rows(c.from('team_kv').select('*').gt('rev', rev || 0).order('rev')); },
       kvSave: function (items, by) { return rpc('kv_save', { p_items: items, p_by: by || '' }); },
       onChange: function (fn) {
         var ch = c.channel('team-kv').on('postgres_changes', { event: '*', schema: 'public', table: 'team_kv' },
           function (p) { if (p && p.new && p.new.k) fn(p.new); }).subscribe();
         return function () { c.removeChannel(ch); };
+      },
+      shareSet: function (kind, token) { return rpc('team_set_share', { p_kind: kind, p_token: token == null ? '' : String(token) }); },
+      shareState: function () { return rpc('team_share_state'); },
+      shareCheck: async function (kind, token) {
+        if (!SHARE_OFF[kind]) throw fail('ไม่รู้จักหน้านี้');
+        await rpc(kind === 'hr' ? 'team_share_hr' : 'team_share_logis', { p_token: token == null ? '' : String(token) });
+        return true;
       },
     };
   }

@@ -123,8 +123,7 @@ body{background:var(--wms-bg)}
 <main class="lg-main">
   <section class="card" id="setup" style="display:none">
     <h2>ตั้งค่าครั้งแรก</h2>
-    <p class="hint">ขอลิงก์จากทีม Outbound (ปุ่ม 🔗 หน้าสำหรับ Logis ในสมุดกะ) แล้วเปิดลิงก์นั้นในเครื่องนี้ หรือใส่สองช่องนี้เอง</p>
-    <div class="fg"><label for="s-url">Apps Script URL</label><input id="s-url" type="text" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <p class="hint">ขอลิงก์จากทีม Outbound (ปุ่ม 🔗 หน้าสำหรับ Logis ในสมุดกะ) แล้วเปิดลิงก์นั้นในเครื่องนี้ หรือใส่รหัสดูเอง</p>
     <div class="fg"><label for="s-code">รหัสดู</label><input id="s-code" type="password" autocomplete="off"></div>
     <button type="button" class="btn-ok" onclick="saveSetup()">บันทึกแล้วเปิดดู</button>
   </section>
@@ -132,11 +131,13 @@ body{background:var(--wms-bg)}
   <div id="view" style="display:none">
     <div class="lg-tools"><input id="q" type="text" autocomplete="off" placeholder="ค้นหา Order ID · เลข consign · สินค้า · ขนส่ง" oninput="render()"></div>
     <div id="out"></div>
-    <p class="lg-foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="btn-link" onclick="resetSetup()">เปลี่ยน URL / รหัสดู</button></p>
+    <p class="lg-foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="btn-link" onclick="resetSetup()">เปลี่ยนรหัสดู</button></p>
   </div>
 </main>
 
-<script src="../wms-gas.js"></script>
+<script src="../team/team-config.js"></script>
+<script src="../team/team-db.js"></script>
+<script src="../team/team-share.js"></script>
 <script src="../wms-shifts.js"></script>
 <script src="shiftlog.js"></script>
 <script>
@@ -149,30 +150,32 @@ var DEFS=[];
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
-function readCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.url&&c.code?c:null;}catch(e){return null;}}
+// เก็บแค่รหัสดู · ของเดิมที่มี url ของชีตติดมา ใช้รหัสต่อได้เลย (หัวหน้าตั้งรหัสเดิมในแอปทีมได้)
+function readCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.code?{code:c.code}:null;}catch(e){return null;}}
 function writeCfg(c){try{if(c)localStorage.setItem(CFG_KEY,JSON.stringify(c));else localStorage.removeItem(CFG_KEY);}catch(e){}}
 function setState(txt,err){var s=el('state');s.textContent=txt;s.className='lg-state'+(err?' err':'');}
 
-/* ลิงก์จากสมุดกะมี URL กับรหัสดูมาหลัง # — เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
-   คนกดแชร์หน้าจอหรือบุ๊กมาร์กต่อจะได้ไม่ติดรหัสไปด้วย */
+/* ลิงก์จากสมุดกะมีรหัสดูมาหลัง # (#k=…) — เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
+   คนกดแชร์หน้าจอหรือบุ๊กมาร์กต่อจะได้ไม่ติดรหัสไปด้วย
+   ลิงก์รุ่นชีต (#u=URL ชีต&k=รหัส) ยังใช้ได้ — ไม่สน u แล้ว ข้อมูลมาจากแอปทีม */
 (function takeHash(){
   if(!location.hash)return;
-  var p=new URLSearchParams(location.hash.slice(1)),u=p.get('u'),k=p.get('k');
-  if(u&&k)writeCfg({url:u,code:k});
+  var k=new URLSearchParams(location.hash.slice(1)).get('k');
+  if(k)writeCfg({code:k});
   history.replaceState(null,'',location.pathname+location.search);
 })();
 
 function showSetup(msg){
   var c=readCfg()||{};
   el('setup').style.display='';el('view').style.display='none';
-  el('s-url').value=c.url||'';el('s-code').value='';
+  el('s-code').value='';
+  if(!msg&&window.TeamShare&&!TeamShare.ready())msg='โหมดซ้อม — หน้านี้เปิดได้เฉพาะตอนต่อแอปทีมจริง';
   setState(msg||'',!!msg);
 }
 function saveSetup(){
-  var url=el('s-url').value.trim(),code=el('s-code').value.trim();
-  if(!/^https:\/\/script\.google\.com\//.test(url)){alert('URL ต้องขึ้นต้นด้วย https://script.google.com/');return;}
+  var code=el('s-code').value.trim();
   if(!code){alert('ใส่รหัสดู');return;}
-  writeCfg({url:url,code:code});load();
+  writeCfg({code:code});load();
 }
 function resetSetup(){writeCfg(null);ITEMS=null;showSetup('');}
 
@@ -182,17 +185,15 @@ function load(quiet){
   if(LOADING)return;
   LOADING=true;el('reload').disabled=true;
   if(!quiet||!ITEMS)setState('⏳ กำลังโหลด…');
-  WmsGas.post(c.url,{op:'view',token:c.code},{timeoutMs:60000}).then(function(r){
-    if(r&&r.error){
-      if(/รหัสดู|VIEW_TOKEN/.test(r.error)){showSetup('⚠ '+r.error+' — ขอลิงก์ใหม่จากทีม Outbound');return;}
-      throw new Error(r.error);
-    }
-    if(!r||r.app!=='roster'||!Array.isArray(r.items))throw new Error('URL นี้ไม่ใช่สคริปต์ของสมุดกะ');
+  TeamShare.call('logis',c.code,{timeoutMs:60000}).then(function(r){
+    if(!r||r.app!=='roster'||!Array.isArray(r.items))throw new Error('แอปทีมตอบมาไม่ใช่สมุดกะ');
     ITEMS=r.items;DEFS=Array.isArray(r.shiftDefs)?r.shiftDefs:[];
     el('setup').style.display='none';el('view').style.display='';
     setState('อัปเดต '+stamp(Date.now())+(r.at?' · ทีม Outbound แก้ล่าสุด '+stamp(r.at):''));
     render();
   }).catch(function(err){
+    // รหัสผิด / หัวหน้ายังไม่เปิดหน้านี้ / โหมดซ้อม — กลับไปหน้าใส่รหัส
+    if(/รหัสดู|ของ Logis|โหมดซ้อม/.test(err.message)){showSetup('⚠ '+err.message+(/ไม่ถูกต้อง/.test(err.message)?' — ขอลิงก์ใหม่จากทีม Outbound':''));return;}
     setState('⚠ โหลดไม่สำเร็จ: '+err.message+(ITEMS?' · แสดงข้อมูลชุดก่อน':''),true);
     if(!ITEMS){
       el('setup').style.display='none';el('view').style.display='';

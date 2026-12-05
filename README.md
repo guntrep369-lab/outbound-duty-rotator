@@ -15,16 +15,17 @@ The list lives in [`public/wms-modules.js`](public/wms-modules.js) (the one plac
 
 | Group | Module | Path |
 | --- | --- | --- |
-| — | สมุดกะ · Shift Log | `shiftlog/` |
 | — (hidden) | สรุปเช้า · Morning Brief · ย้อนหลัง · History | `summary/` · `history/` |
 | ออเดอร์ | เทียบ Order · ค้นหาออเดอร์ | `order-compare/` · `order-lookup/` |
 | คลังสินค้า | สต๊อกคงเหลือ · สรุปหยิบของ · เบิกตามออเดอร์ · เอกสารคลังสินค้า · จัดที่เก็บ | `stock/` · `picking/` · `order-sheet/` · `warehouse-forms/` · `putaway/` |
 | สินค้าคงคลัง | ภาพรวมสต๊อก · สต๊อกราย Location · เช็ครายการตัดสต๊อก · LOT / PO ที่ขายออก · จับคู่ Invoice · FIFO สต๊อก · สินค้าคงเหลือ ณ วันที่ | `dashboard/` · `stock-location/` · `cut-check/` · `lot-po/` · `invoice-match/` · `fifo/` · `balance/` |
 | ขนส่ง | ทำใบงานขนส่ง · เอกสารขนส่ง | `transport-docs/` · `transport-forms/` |
 | ขนส่ง (hidden) | ประเภทงานรถ · ผังงานรถวันนี้ | `jobs/` · `loadplan/` |
-| ทีมและระบบ | **ตารางกะ · Shift Schedule** · ตั้งค่า | `roster/` · `settings/` |
+| ทีมและระบบ | ตั้งค่า | `settings/` |
+| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log | `roster/` · `shiftlog/` (team login, see below) |
 
-The site root redirects to `roster/`, so the main link opens the shift schedule.
+The site root redirects to `roster/`, so the main link opens the shift schedule. Since stage 2 of the
+team app that page asks for a team sign-in first.
 
 สรุปเช้า, ย้อนหลัง, ประเภทงานรถ, and ผังงานรถวันนี้ are marked `hidden: true`. They're left out of the sidebar, but the pages still
 work by their links, and the sidebar shows them while you're on them. Remove `hidden` to put them
@@ -479,7 +480,29 @@ secret key (`sb_secret_…`), or the database password there. A test fails if on
   always keeps at least one active head; the database refuses the last one's demotion.
 - A switched-off account reads nothing.
 
-**How the data is kept** (for stage 2, when ตารางกะ and สมุดกะ move here):
+**ตารางกะ and สมุดกะ are team-app pages (stage 2):** [`roster/`](public/roster/) and
+[`shiftlog/`](public/shiftlog/) left the WMS menu. [`team-gate.js`](public/team/team-gate.js) covers each
+page until the account is an active member. With no sign-in it sends the person to `team/?next=roster`,
+which brings them back after login. Offline, a device that signed in before opens with the role it
+remembers. [`team-sync.js`](public/team/team-sync.js) replaces the Sheet transport of `roster-sync.js`:
+
+- The old `wms:roster` data is split into buckets. Lists are one bucket each (`roster/employees`).
+  Maps are one bucket per month (`roster/overrides/2026-12`; shiftLog by the entry's date) or `/_`.
+- A save sends only buckets that differ from the last known version. A conflict merges with
+  `RosterSync.merge3` (same rules as the Sheet) and retries. Pages share one sync state
+  (`wms:team:sync`) and compare local data with that version, so an unsent edit from the other page
+  is merged, not overwritten.
+- Until a head imports, every device shows "empty" and pushes nothing. The head imports once in
+  the team app's ตั้งค่า tab: from the old sheet (`op: 'load'`), this device, or an exported file.
+  After that the Sheet is no longer written.
+- [`hr.html`](public/roster/hr.html) and [`logis.html`](public/shiftlog/logis.html) call
+  `team_share_hr` / `team_share_logis` with the passcode from the link (`#k=`), through
+  [`team-share.js`](public/team/team-share.js). Heads set the passcodes in ตั้งค่า. Only a sha256 hash is
+  stored. Old `#u=…&k=…` links keep working when the head sets the old token as the passcode.
+  [`team-share.test.js`](src/data/team-share.test.js) checks that the SQL filtering matches
+  `roster-api.gs`.
+
+**How the data is kept:**
 
 - Data sits in `team_kv` buckets. Each bucket has a key, for example `roster/employees`, and a
   revision number.
@@ -1466,7 +1489,9 @@ public/
 ├─ summary/ history/ order-compare/ order-lookup/ stock/ picking/ order-sheet/
 ├─ shiftlog/               # สมุดกะ (+ logis.html: the read-only page for Logis)
 ├─ team/                   # Outbound Team app on Supabase, outside the WMS menu (team-db.js: login, members,
-│                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only)
+│                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only
+│                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-sync.js: their data
+│                          #   in buckets · team-share.js: hr.html / logis.html read by passcode)
 ├─ warehouse-forms/ jobs/ loadplan/ transport-docs/ transport-forms/ settings/
 apps-script/
 ├─ roster-api.gs           # the shared schedule sheet's script (pasted into Apps Script, not served)

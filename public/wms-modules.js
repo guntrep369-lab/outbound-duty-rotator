@@ -46,7 +46,8 @@ export const MODULES = [
      ระบบควรรับไปเอง */
   /* สรุปเช้ากับย้อนหลังยังไม่ได้ใช้ในงานจริง ซ่อนไว้ก่อนให้เมนูสั้นลง */
   { id: 'summary', label: 'สรุปเช้า', labelEn: 'Morning Brief', path: 'summary/', icon: 'sunrise', hidden: true },
-  { id: 'shiftlog', label: 'สมุดกะ', labelEn: 'Shift Log', path: 'shiftlog/', icon: 'notebook' },
+  /* สมุดกะกับตารางกะย้ายไปอยู่แอปทีม Outbound (team/) 5 ธ.ค. 2569 — เข้าด้วยบัญชีทีม เก็บบน Supabase ของทีม
+     จึงไม่อยู่ในเมนู WMS แล้ว (หน้าแอปทีมมีแถบบนของตัวเองลิงก์ถึงกัน) */
   /* นับสต๊อกใหญ่อยู่นอกหมวด (ผู้ใช้ขอ พ.ย. 2026) — เป็นงานใหญ่ทั้งคลังที่ทุกทีมเข้ามาช่วงนับ
      ไม่ใช่หน้าที่เปิดดูประจำแบบหน้าอื่นในสินค้าคงคลัง ให้กดเข้าได้ทันทีไม่ต้องกางหมวดก่อน */
   { id: 'stocktake', label: 'นับสต๊อกใหญ่', labelEn: 'Stocktake', path: 'stocktake/', icon: 'listChecks' },
@@ -79,7 +80,6 @@ export const MODULES = [
   { id: 'loadplan', label: 'ผังงานรถวันนี้', labelEn: 'Load Plan', path: 'loadplan/', icon: 'map', group: 'transport', hidden: true },
   { id: 'transport', label: 'ทำใบงานขนส่ง', labelEn: 'Transport Docs', path: 'transport-docs/', icon: 'truck', group: 'transport' },
   { id: 'forms', label: 'เอกสารขนส่ง', labelEn: 'Transport Forms', path: 'transport-forms/', icon: 'file', group: 'transport' },
-  { id: 'roster', label: 'ตารางกะ', labelEn: 'Shift Schedule', path: 'roster/', icon: 'calendar', group: 'system' },
   { id: 'settings', label: 'ตั้งค่า', labelEn: 'Settings', path: 'settings/', icon: 'settings', group: 'system' },
 ];
 

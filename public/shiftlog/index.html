@@ -3,13 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>สมุดกะ — WMS</title>
+<title>สมุดกะ — Outbound Team</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../wms-icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
 <link rel="apple-touch-icon" href="../wms-icon-180.png">
 <link rel="stylesheet" href="../wms-theme.css">
-<link rel="stylesheet" href="../wms-gate.css">
-<script src="../wms-gate.js"></script>
+<!-- หน้าของแอปทีม Outbound — เข้าด้วยบัญชีทีม ข้อมูลอยู่บน Supabase ของทีม (ไม่ใช่ WMS gate / ชีต) -->
+<script src="../team/team-config.js"></script>
+<script src="../team/team-db.js"></script>
+<script src="../team/team-gate.js" data-page="shiftlog"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -335,8 +337,7 @@ body.sheet-open{overflow:hidden}
 </head>
 <body data-wms-module="shiftlog">
 
-<div class="wms-shell">
-<div data-wms-shell="shiftlog" data-root="../"></div>
+<div data-team-bar></div>
 <div class="wms-main">
 
   <div class="mod-head">
@@ -464,7 +465,6 @@ body.sheet-open{overflow:hidden}
 
   </div><!-- /.sl-main -->
 </div><!-- /.wms-main -->
-</div><!-- /.wms-shell -->
 
 <!-- ═══ ฟอร์มบันทึก — เปิดจากปุ่ม ＋ หรือ แก้ไข ═══
      โชว์แค่ช่องที่ต้องใช้ทุกครั้ง (เลขออเดอร์ สินค้าที่ติด ติดเพราะ หมายเหตุ)
@@ -530,7 +530,7 @@ body.sheet-open{overflow:hidden}
   </div>
 </div>
 
-<script type="module" src="../wms-shell.js"></script>
+<script type="module">import { mountMotion } from '../wms-motion.js'; mountMotion(document, '../');</script>
 <script src="../wms-settings.js"></script>
 <script src="../wms-gas.js"></script>
 <script src="../wms-phone.js"></script>
@@ -538,6 +538,7 @@ body.sheet-open{overflow:hidden}
 <script src="../wms-pick.js"></script>
 <script src="../wms-stock.js"></script>
 <script src="../roster/roster-sync.js"></script>
+<script src="../team/team-sync.js"></script>
 <script src="../wms-shifts.js"></script>
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
@@ -556,8 +557,8 @@ function obj(v){return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}
 function readLocal(){try{return obj(JSON.parse(localStorage.getItem(STORE_KEY)||'null'));}catch(e){return {};}}
 var data=readLocal();
 function log(){if(!data.shiftLog||typeof data.shiftLog!=='object'||Array.isArray(data.shiftLog))data.shiftLog={};return data.shiftLog;}
-// คนที่บันทึก — ชื่อในหน้าตั้งค่า ไม่มีก็ใช้ชื่อที่เข้าระบบ
-function author(){return (window.WmsSettings&&WmsSettings.me())||(window.wmsGate&&wmsGate.user())||'';}
+// คนที่บันทึก — ชื่อในทีมของบัญชีที่ล็อกอิน (แอปทีม)
+function author(){return (window.TeamGate&&TeamGate.name())||'';}
 
 function el(id){return document.getElementById(id);}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -1312,20 +1313,21 @@ function copyOld(t){
   document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(a);
 }
 
-/* ลิงก์หน้าดูของทีม Logis — มี URL ชีตกับรหัสดู (VIEW_TOKEN) ติดไปด้วย เขากดเปิดได้เลย
-   รหัสดูเห็นได้แค่ออเดอร์ติดปัญหา จึงต้องไม่ใช่รหัสเดียวกับตารางกะ */
+/* ลิงก์หน้าดูของทีม Logis — รหัสดูติดไปหลัง # เขากดเปิดได้เลย เห็นได้แค่ออเดอร์ติดปัญหา
+   หัวหน้าตั้งรหัส Logis ในแอปทีม (ต้องไม่ซ้ำรหัส HR) · ปุ่มนี้เช็คกับฐานก่อนว่ารหัสเปิดหน้าได้จริง */
 var VIEW_KEY='wms:shiftlog:viewCode';
 function logisLink(){
-  var url=window.WmsSettings?WmsSettings.rosterUrl():'';
-  if(!url){alert('ต้องเชื่อมชีตส่วนกลางของตารางกะก่อน\n\nตั้งค่า → Apps Script URL — ตารางกะ');return;}
+  if(!window.TeamGate)return;
   var code='';try{code=localStorage.getItem(VIEW_KEY)||'';}catch(e){}
-  code=prompt('รหัสดูของ Logis — ค่า VIEW_TOKEN ที่ตั้งไว้ใน Apps Script ของตารางกะ',code);
+  code=prompt('รหัสหน้า Logis — หัวหน้าตั้งในแอปทีม (แท็บ "ตั้งค่า")',code);
   if(code===null)return;
   code=code.trim();if(!code)return;
-  if(code===WmsSettings.rosterToken()){alert('รหัสนี้คือรหัสตารางกะ (ROSTER_TOKEN)\n\nตั้ง VIEW_TOKEN เป็นอีกรหัสหนึ่ง ไม่งั้นทีม Logis จะเปิดตารางกะทั้งหมดได้');return;}
-  try{localStorage.setItem(VIEW_KEY,code);}catch(e){}
-  var link=new URL('logis.html',location.href).href.split('#')[0]+'#u='+encodeURIComponent(url)+'&k='+encodeURIComponent(code);
-  copyText(link,'🔗 คัดลอกลิงก์หน้าสำหรับ Logis แล้ว — ส่งในแชทของทีม Logis ได้เลย');
+  setSaveState('','⏳ กำลังเช็ครหัส Logis…');
+  TeamGate.ready.then(function(r){return r.db.shareCheck('logis',code);}).then(function(){
+    try{localStorage.setItem(VIEW_KEY,code);}catch(e){}
+    var link=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'logis.html')+TeamGate.q()+'#k='+encodeURIComponent(code);
+    copyText(link,'🔗 คัดลอกลิงก์หน้าสำหรับ Logis แล้ว — ส่งในแชทของทีม Logis ได้เลย');
+  },function(e){setSaveState('err','⚠ '+((e&&e.message)||e));});
 }
 
 // ── ฟอร์ม ──
@@ -1644,43 +1646,41 @@ function showPage(id,btn){
   if(id==='month')renderMonth();else render();
 }
 
-// ── ชีตส่วนกลาง: ใช้ชีตของตารางกะ (ตั้งในหน้าตั้งค่า → Apps Script URL — ตารางกะ) ──
-var sync=window.RosterSync&&window.WmsSettings&&window.WmsGas?RosterSync.create({
-  key:'wms:roster:sync',
+// ── เก็บบนแอปทีม (Supabase ของทีม) ชุดเดียวกับตารางกะ — ทุกกะทุกเครื่องเห็นสมุดเดียวกัน ──
+// แก้แล้วเก็บในเครื่องก่อนเสมอ ส่งขึ้นเฉพาะก้อนเดือนที่แก้ (team-sync.js) · เน็ตหลุดก็ใช้ต่อได้ ส่งทีหลัง
+var sync=window.TeamSync&&window.TeamGate?TeamSync.create({
+  ready:TeamGate.ready,
+  project:function(){return TeamGate.demo()?'demo':((window.TEAM_CONFIG&&TEAM_CONFIG.url)||'');},
+  key:'wms:team:sync',
   store:{getItem:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
          setItem:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}},
-  url:function(){return WmsSettings.rosterUrl();},
-  token:function(){return WmsSettings.rosterToken();},
   me:author,
-  identify:function(u){return WmsGas.json(u,'roster',{retries:1,timeoutMs:60000}).then(function(r){return !!r&&r.app==='roster';});},
-  post:function(u,b){return WmsGas.post(u,b,{timeoutMs:60000});},
   get:function(){return data;},
   put:function(d){data=obj(JSON.parse(JSON.stringify(d||{})));saveLocal();render();return {migrated:false};},
-  hasLocal:function(){return Array.isArray(data.employees)||Object.keys(obj(data.shiftLog)).length>0;},
-  // เครื่องที่ยังไม่เคยเปิดตารางกะมีแต่สมุดกะ — ห้ามส่งขึ้นไปเป็นชุดหลัก ตารางกะทุกเครื่องจะไม่มีรายชื่อ
-  seed:function(d){return Array.isArray(d.employees);},
-  describe:function(d){return 'พนักงาน '+(Array.isArray(d.employees)?d.employees.length:0)+' คน · สมุดกะ '+Object.keys(obj(d.shiftLog)).length+' รายการ';},
   ask:function(m){return confirm(m);},
   // กำลังแก้รายการอยู่ — ดึงฉบับใหม่ทีหลัง ไม่งั้นกดบันทึกแล้วทับของที่เครื่องอื่นเพิ่งแก้
   canApply:function(){return !_editId;},
   status:syncStatus
 }):null;
 function syncStatus(state,info){
-  var txt,cls='',act=false;
-  if(state==='pending')txt='บันทึกในเครื่องแล้ว · รอส่งขึ้นชีต';
-  else if(state==='saving')txt='⏳ กำลังส่งขึ้นชีต…';
-  else if(state==='saved'){cls='ok';txt='☁ บันทึกขึ้นชีตแล้ว '+stamp(info.at||Date.now());}
-  else if(state==='synced'){cls='ok';txt='☁ ตรงกับชีต'+(info.at?' · แก้ล่าสุด '+stamp(info.at)+(info.by?' โดย '+info.by:''):'');}
-  else if(state==='pulled'){cls='ok';txt='☁ ดึงฉบับล่าสุดจากชีตแล้ว'+(info.by?' · แก้โดย '+info.by:'')+(info.at?' '+stamp(info.at):'');}
-  else if(state==='declined'){act=true;txt='บันทึกในเครื่องนี้เท่านั้น · กดเพื่อใช้ชีตส่วนกลาง';}
-  else if(state==='offline'){cls='err';act=true;txt='⚠ ต่อชีตไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';}
-  else if(state==='error'){cls='err';act=true;txt='⚠ '+(info.error||'ส่งขึ้นชีตไม่สำเร็จ')+' · กดเพื่อลองใหม่';}
-  else if(state==='local')txt='เก็บในเครื่องนี้ · ตั้งชีตส่วนกลางในหน้าตั้งค่า แล้วอีกกะจะเห็นด้วย';
+  var txt,cls='',act=null;
+  if(state==='pending')txt='บันทึกในเครื่องแล้ว · รอส่งขึ้นแอปทีม';
+  else if(state==='saving')txt='⏳ กำลังบันทึกขึ้นแอปทีม…';
+  else if(state==='saved'){cls='ok';txt='☁ บันทึกแล้ว '+stamp(info.at||Date.now());}
+  else if(state==='synced'){cls='ok';txt='☁ ตรงกับทีม'+(info.at?' · แก้ล่าสุด '+stamp(info.at)+(info.by?' โดย '+info.by:''):'');}
+  else if(state==='pulled'){cls='ok';txt='☁ ได้ฉบับล่าสุดของทีมแล้ว'+(info.by?' · แก้โดย '+info.by:'')+(info.at?' '+stamp(info.at):'');}
+  else if(state==='empty'){cls='err';
+    if(info.head){txt='⚠ แอปทีมยังไม่มีข้อมูล · กดเพื่อยกข้อมูลเดิมขึ้น';act=function(){location.href='../team/'+TeamGate.q()+'#import';};}
+    else txt='แอปทีมยังไม่มีข้อมูล — รอหัวหน้ายกข้อมูลเดิมขึ้น (ที่บันทึกตอนนี้อยู่แค่เครื่องนี้)';}
+  else if(state==='readonly')txt='ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
+  else if(state==='login'){cls='err';txt='⚠ หมดเวลาล็อกอิน · กดเพื่อล็อกอินใหม่';act=function(){TeamGate.signOut();};}
+  else if(state==='offline'){cls='err';txt='⚠ ต่อแอปทีมไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';act=function(){sync.retry();};}
+  else if(state==='error'){cls='err';txt='⚠ '+(info.error||'บันทึกขึ้นแอปทีมไม่สำเร็จ')+' · กดเพื่อลองใหม่';act=function(){sync.retry();};}
   else return;
   setSaveState(cls,txt,state==='saved');
   var s=el('save-state');
-  s.classList.toggle('act',act);
-  s.onclick=act?function(){sync.retry();}:null;
+  s.classList.toggle('act',!!act);
+  s.onclick=act;
 }
 if(sync){
   // อีกกะบันทึกจากเครื่องอื่น — เช็คทุกนาทีตอนเปิดดูอยู่ และทันทีที่กลับมาที่แท็บนี้

@@ -1,0 +1,350 @@
+/**
+ * @file team-sync.js — ตารางกะ + สมุดกะ เก็บบน Supabase ของแอปทีม (แทนการส่งผ่านชีตของ roster-sync.js)
+ *
+ * ข้อมูลชุดเดิม (wms:roster) แบ่งเป็นก้อนในตาราง team_kv แต่ละก้อนมีเลขฉบับของตัวเอง
+ *   roster/employees roster/outsource roster/periods roster/holidays roster/extraPro roster/shiftDefs  (รายการทั้งก้อน)
+ *   roster/<ส่วน>/<ปี-เดือน>  ช่องของเดือนนั้น เช่น roster/overrides/2026-12 roster/shiftLog/2026-12
+ *   roster/<ส่วน>/_           ช่องที่ไม่มีเดือน เช่น kpiData (ตามชื่อคน) minStaff (ตามกะ)
+ *   roster/meta               ยกข้อมูลเดิมมาเมื่อไร จากไหน (ไม่ใช่ข้อมูลตารางกะ)
+ * บันทึกส่งเฉพาะก้อนที่แก้ เครื่องอื่นดึงเฉพาะก้อนที่เปลี่ยน — ข้อมูลทั้งปีไม่ต้องวิ่งไปมาทุกครั้งที่แก้ช่องเดียว
+ *
+ * สองเครื่องแก้พร้อมกัน: kv_save ไม่รับก้อนที่มีคนบันทึกไปก่อน เครื่องนี้รวมสองฝั่งด้วย RosterSync.merge3
+ * กติกาเดียวกับตอนใช้ชีต (ช่องแก้คนละช่องรวมเอง · รายการทั้งก้อนแก้ทั้งสองฝั่ง = ถามคน) แล้วส่งใหม่
+ * ทุกเครื่องยังเก็บข้อมูลไว้ในเบราว์เซอร์ก่อนเสมอ เน็ตหลุดก็ใช้ได้ ส่งขึ้นทีหลัง
+ *
+ * ต้องโหลด roster-sync.js ก่อน · เปิดเป็น window.TeamSync
+ */
+(function (G) {
+  'use strict';
+
+  var PREFIX = 'roster/';
+  var META = PREFIX + 'meta';
+  var LISTS = ['employees', 'outsource', 'periods', 'holidays', 'extraPro', 'shiftDefs'];
+  var MAPS = ['overrides', 'kpiData', 'minStaff', 'osExtra', 'shiftLog', 'late', 'ot'];
+  var MONTH = /^(\d{4}-\d\d)(?:-\d\d)?(?:\||$)/;
+  var CHUNK = 50;            // kv_save รับทีละไม่เกิน 50 ก้อน
+
+  function RS() { return G.RosterSync; }
+  function asObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function json(v) { return JSON.stringify(v === undefined ? null : v); }
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function fail(msg) { var e = new Error(msg); e.team = true; return e; }
+
+  /** ช่องนี้อยู่ก้อนเดือนไหน — สมุดกะดูวันที่ของรายการ ส่วนอื่นดูวันที่ขึ้นต้น key ("2026-12-05|ชื่อ") */
+  function partOf(name, key, val) {
+    var src = name === 'shiftLog' ? (val && typeof val.date === 'string' ? val.date : '') : key;
+    var m = MONTH.exec(src);
+    return m ? m[1] : '_';
+  }
+
+  /** ชนิดของก้อน: list (รายการทั้งก้อน) · map (ช่องของส่วนหนึ่ง) · meta · null = ไม่ใช่ของตารางกะ */
+  function kind(k) {
+    if (typeof k !== 'string' || k.indexOf(PREFIX) !== 0) return null;
+    if (k === META) return 'meta';
+    var rest = k.slice(PREFIX.length).split('/');
+    if (rest.length === 1 && LISTS.indexOf(rest[0]) >= 0) return 'list';
+    if (rest.length === 2 && MAPS.indexOf(rest[0]) >= 0 && rest[1]) return 'map';
+    return null;
+  }
+  function nameOf(k) { return k.slice(PREFIX.length).split('/')[0]; }
+
+  /** ข้อมูลทั้งชุด → ก้อน {k: ค่า} · ส่วนที่เป็นช่องไม่มีช่องเลยในเดือนนั้น = ไม่มีก้อน */
+  function split(d) {
+    d = asObj(d);
+    var out = {};
+    LISTS.forEach(function (n) { if (d[n] !== undefined) out[PREFIX + n] = clone(d[n]); });
+    MAPS.forEach(function (n) {
+      var m = asObj(d[n]);
+      for (var key in m) {
+        var bk = PREFIX + n + '/' + partOf(n, key, m[key]);
+        (out[bk] = out[bk] || {})[key] = clone(m[key]);
+      }
+    });
+    return out;
+  }
+
+  /**
+   * ก้อน → ข้อมูลทั้งชุด · รายการสมุดกะที่ย้ายเดือน (แก้วันที่) อาจค้างอยู่สองก้อนชั่วคราว
+   * เอาตัวที่อยู่ก้อนถูกเดือนก่อน — บันทึกครั้งถัดไปก้อนเก่าจะถูกเขียนใหม่ไม่มีรายการนั้นเอง
+   */
+  function join(buckets) {
+    var d = {}, late = [];
+    MAPS.forEach(function (n) { d[n] = {}; });
+    Object.keys(buckets || {}).sort().forEach(function (k) {
+      var t = kind(k), v = buckets[k];
+      if (v === null || v === undefined) return;
+      if (t === 'list') d[nameOf(k)] = clone(v);
+      else if (t === 'map') {
+        var n = nameOf(k), part = k.slice(k.lastIndexOf('/') + 1), m = asObj(v);
+        for (var key in m) {
+          if (partOf(n, key, m[key]) === part) d[n][key] = clone(m[key]);
+          else late.push([n, key, m[key]]);
+        }
+      }
+    });
+    late.forEach(function (x) { if (d[x[0]][x[1]] === undefined) d[x[0]][x[1]] = clone(x[2]); });
+    return d;
+  }
+
+  /** รวมก้อนเดียวสามฝั่งด้วยกติกาเดียวกับตอนใช้ชีต @returns {{v, clash:boolean}} v null = ไม่มีก้อนนี้แล้ว */
+  function mergeBucket(k, base, mine, theirs) {
+    var n = nameOf(k), b = {}, m = {}, t = {};
+    if (base !== null && base !== undefined) b[n] = base;
+    if (mine !== null && mine !== undefined) m[n] = mine;
+    if (theirs !== null && theirs !== undefined) t[n] = theirs;
+    var r = RS().merge3(b, m, t), v = r.data[n];
+    if (kind(k) === 'map' && (!v || !Object.keys(v).length)) v = null;
+    return { v: v === undefined ? null : v, clash: r.clash.indexOf(n) >= 0 };
+  }
+
+  /** สรุปสั้น ๆ ให้คนอ่านก่อนยกข้อมูล */
+  function describe(d) {
+    d = asObj(d);
+    var emp = Array.isArray(d.employees) ? d.employees.length : 0, os = Array.isArray(d.outsource) ? d.outsource.length : 0;
+    var log = Object.keys(asObj(d.shiftLog)).length, cells = Object.keys(asObj(d.overrides)).length;
+    var s = 'พนักงาน ' + emp + ' คน · OS ประจำ ' + os + ' คน · ช่องที่แก้ ' + cells + ' ช่อง · สมุดกะ ' + log + ' รายการ';
+    if (d.savedAt) s += ' · บันทึกล่าสุด ' + new Date(d.savedAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return s;
+  }
+
+  /**
+   * ไฟล์ที่หัวหน้าเลือกยกขึ้นแอปทีม — รับสามแบบเหมือนปุ่มนำเข้าไฟล์ของหน้าตารางกะ
+   * ไฟล์ส่งออกจากหน้าตารางกะ · ไฟล์สำรองจากหน้าตั้งค่า WMS · shift-program.html ที่บันทึกจากโปรแกรมเดิม
+   * @returns {{data:object}|{error:string}}
+   */
+  function readFile(text) {
+    var t = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim(), f, d = null;
+    if (t.charAt(0) === '<') {
+      var m = t.match(/^var SAVED_DATA = (.*);$/m);
+      if (!m) return { error: 'ไม่พบข้อมูลตารางกะในไฟล์ HTML นี้' };
+      if (m[1] === 'null') return { error: 'ไฟล์นี้เป็นโปรแกรมเปล่าที่ยังไม่เคยกดบันทึก จึงไม่มีข้อมูลข้างใน' };
+      try { d = JSON.parse(m[1]); } catch (e) { return { error: 'อ่านข้อมูลในไฟล์ไม่ได้' }; }
+    } else {
+      try { f = JSON.parse(t); } catch (e) { return { error: 'ไฟล์นี้ไม่ใช่ไฟล์ตารางกะ' }; }
+      if (f && f.kind === 'roster' && f.data) d = f.data;
+      else if (f && f.kind === 'settings-backup') {
+        if (!f.data || !f.data['wms:roster']) return { error: 'ไฟล์สำรองนี้ไม่มีข้อมูลตารางกะ' };
+        try { d = JSON.parse(f.data['wms:roster']); } catch (e) { return { error: 'อ่านข้อมูลตารางกะในไฟล์สำรองไม่ได้' }; }
+      } else if (f && Array.isArray(f.employees)) d = f;
+      else return { error: 'ไฟล์นี้ไม่ใช่ไฟล์ตารางกะ' };
+    }
+    if (!d || !Array.isArray(d.employees)) return { error: 'ไฟล์นี้ไม่มีรายชื่อพนักงาน' };
+    return { data: d };
+  }
+
+  /**
+   * @param {object} o
+   *   ready: Promise<{db, role}>   db = TeamDB ที่ล็อกอินแล้ว · role ของคนนี้ (head lead viewer)
+   *   project()                    Supabase ไหน (เปลี่ยนโปรเจกต์ = เริ่มนับใหม่)
+   *   store, key                   ที่เก็บสถานะการซิงก์ของเครื่องนี้
+   *   get() put(data) → {migrated} me()   เหมือน RosterSync
+   *   ask(msg) canApply() status(state, info) later(fn, ms)
+   * status: pending saving saved synced pulled empty readonly offline error login
+   */
+  function create(o) {
+    var later = o.later || function (fn, ms) { return setTimeout(fn, ms); };
+    var st = load(), busy = false, again = false, edits = 0, timer = null, db = null, role = null;
+
+    function blank() { return { project: o.project(), rev: 0, base: {}, dirty: false, synced: false, last: null }; }
+    function load() {
+      try {
+        var s = JSON.parse(o.store.getItem(o.key) || 'null');
+        if (s && typeof s === 'object' && s.base && typeof s.base === 'object') {
+          return { project: s.project || '', rev: Number(s.rev) || 0, base: s.base, dirty: !!s.dirty, synced: !!s.synced, last: s.last || null };
+        }
+      } catch (e) {}
+      return blank();
+    }
+    function keep() { try { o.store.setItem(o.key, JSON.stringify(st)); } catch (e) {} }
+    function say(state, info) { if (o.status) o.status(state, info || {}); }
+    function baseBuckets() { var b = {}; for (var k in st.base) if (st.base[k].v !== null) b[k] = st.base[k].v; return b; }
+    function canWrite() { return role === 'head' || role === 'lead'; }
+    /**
+     * ของในเครื่องต่างจากฉบับล่าสุดที่รู้จักไหม — ไม่เชื่อแค่ธง dirty เพราะสองหน้า (ตารางกะ / สมุดกะ)
+     * ใช้ข้อมูลในเครื่องชุดเดียวกัน อีกหน้าอาจแก้ไว้แล้วยังไม่ได้ส่ง ทับด้วยของแอปทีมเฉย ๆ จะหาย
+     */
+    function differs() {
+      var mine = split(o.get()), keys = {};
+      Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
+      for (var k in keys) {
+        var b = st.base[k];
+        if (json(mine[k] === undefined ? null : mine[k]) !== json(b ? b.v : null)) return true;
+      }
+      return false;
+    }
+    function seen(r) { st.last = { at: r.at ? Date.parse(r.at) || null : null, by: r.by || '' }; }
+
+    async function boot() {
+      if (db) return;
+      var r = await o.ready;
+      db = r.db; role = r.role;
+    }
+
+    /** รวมก้อนที่เครื่องอื่นบันทึก (rows) เข้ากับของเครื่องนี้ที่ยังไม่ได้ส่ง */
+    function mergeRows(rows) {
+      var mine = split(o.get());
+      rows.forEach(function (r) {
+        if (kind(r.k) === 'meta') { st.base[r.k] = { rev: r.rev, v: r.v }; return; }
+        var b = st.base[r.k] ? st.base[r.k].v : null, m = mergeBucket(r.k, b, mine[r.k], r.v);
+        if (m.clash) {
+          var label = (RS().LABEL || {})[nameOf(r.k)] || nameOf(r.k);
+          if (!o.ask(label + ' ถูกแก้ทั้งในเครื่องนี้และเครื่องอื่น' + (r.by ? ' โดย ' + r.by : '') + '\n\nกด OK = ใช้ของเครื่องนี้\nกด ยกเลิก = ใช้ของเครื่องอื่น')) m.v = r.v;
+        }
+        if (m.v === null) delete mine[r.k]; else mine[r.k] = m.v;
+        st.base[r.k] = { rev: r.rev, v: r.v };
+        seen(r);
+      });
+      keep();
+      o.put(join(mine));
+    }
+
+    /** @returns {Promise<'wait'|'empty'|boolean>} true = ได้ของใหม่มา */
+    async function pull() {
+      var rows = (await db.kvSince(st.rev)).filter(function (r) { return kind(r.k); });
+      if (!st.synced && !rows.some(function (r) { return kind(r.k) !== 'meta' && r.v !== null; })) return 'empty';
+      var top = st.rev;
+      rows.forEach(function (r) { if (r.rev > top) top = r.rev; });
+      var fresh = rows.filter(function (r) { return !(st.base[r.k] && st.base[r.k].rev >= r.rev); });
+      if (!fresh.length) { if (top !== st.rev) { st.rev = top; keep(); } return false; }
+      if (!o.canApply()) return 'wait';
+      if (!st.synced || !(st.dirty || differs())) {
+        // ยังไม่เคยซิงก์ = ใช้ของแอปทีมทั้งชุด (ของในเครื่องเป็นของจากชีตเดิม ยกขึ้นไปแล้ว)
+        fresh.forEach(function (r) { st.base[r.k] = { rev: r.rev, v: r.v }; seen(r); });
+        var first = !st.synced;
+        st.rev = top; st.synced = true; st.dirty = false; keep();
+        var res = o.put(join(baseBuckets())) || {};
+        if (res.migrated) { st.dirty = true; keep(); }
+        say('pulled', { at: st.last && st.last.at, by: st.last && st.last.by, first: first });
+        return true;
+      }
+      mergeRows(fresh);
+      st.rev = top; keep();
+      say('pulled', { at: st.last && st.last.at, by: st.last && st.last.by });
+      return true;
+    }
+
+    /** ส่งก้อนที่ต่างจากฉบับล่าสุดที่รู้จัก @returns {Promise<'clean'|'saved'|'again'|'wait'>} */
+    async function push() {
+      var mine = split(o.get()), items = [], keys = {};
+      Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
+      Object.keys(keys).sort().forEach(function (k) {
+        var cur = mine[k] === undefined ? null : mine[k], b = st.base[k];
+        if (json(cur) !== json(b ? b.v : null)) items.push({ k: k, v: cur, base: b ? b.rev : 0 });
+      });
+      if (!items.length) { st.dirty = false; keep(); return 'clean'; }
+      var n = edits;
+      say('saving');
+      for (var i = 0; i < items.length; i += CHUNK) {
+        var part = items.slice(i, i + CHUNK);
+        var r = await db.kvSave(part, o.me());
+        if (r && r.conflict) {
+          if (!o.canApply()) return 'wait';
+          // rev 0 = ที่เก็บไม่มีก้อนนี้ (ฉบับที่เครื่องนี้จำไว้ไม่มีแล้ว) — ลืมฉบับเก่า รอบหน้าส่งเป็นก้อนใหม่
+          r.conflict.forEach(function (x) { if (!(x.rev > 0)) delete st.base[x.k]; });
+          mergeRows(r.conflict.filter(function (x) { return x.rev > 0; }));
+          return 'again';
+        }
+        part.forEach(function (it) { st.base[it.k] = { rev: r.revs[it.k], v: it.v }; });
+        st.last = { at: Date.now(), by: o.me() };
+        keep();
+      }
+      st.dirty = edits !== n;      // แก้เพิ่มระหว่างส่ง = ต้องส่งอีกรอบ
+      keep();
+      return 'saved';
+    }
+
+    async function run() {
+      if (st.project !== o.project()) { st = blank(); keep(); }
+      await boot();
+      for (var round = 0; round < 4; round++) {
+        var p = await pull();
+        if (p === 'wait') return;
+        if (p === 'empty') { say('empty', { head: role === 'head' }); return; }
+        if (!st.dirty && differs()) { st.dirty = true; keep(); }
+        if (!st.dirty) { if (!p) say('synced', st.last || {}); return; }
+        if (!canWrite()) {
+          // ดูอย่างเดียว — แก้ในเครื่องแล้วไม่มีทางส่งขึ้น คืนเป็นของแอปทีมทันที
+          st.dirty = false; keep();
+          o.put(join(baseBuckets()));
+          say('readonly');
+          return;
+        }
+        var s = await push();
+        if (s === 'wait') return;
+        if (s === 'again') continue;
+        if (!st.dirty) { say('saved', st.last || {}); return; }
+      }
+      if (st.dirty) say('error', { error: 'เครื่องอื่นกำลังบันทึกถี่มาก ยังส่งไม่สำเร็จ จะลองใหม่' });
+    }
+
+    async function sync() {
+      if (busy) { again = true; return; }
+      busy = true;
+      try { await run(); }
+      catch (err) {
+        var m = (err && err.message) || String(err);
+        if (/ล็อกอิน/.test(m)) say('login', { error: m });
+        else if (/ต่อเน็ตไม่ได้|fetch|network/i.test(m)) say('offline', { error: m });
+        else say('error', { error: m });
+      } finally {
+        busy = false;
+        if (again) { again = false; kick(300); }
+      }
+    }
+
+    function kick(ms) {
+      if (timer) return;
+      timer = later(function () { timer = null; sync(); }, ms);
+    }
+
+    /**
+     * ยกข้อมูลเดิมขึ้นแอปทีม (หัวหน้า) — แทนของที่มีอยู่ทั้งหมดด้วยชุดนี้
+     * info: {from: 'sheet'|'file'|'device', rev?} เก็บไว้ใน roster/meta
+     */
+    async function importData(data, info) {
+      await boot();
+      if (role !== 'head') throw fail('เฉพาะหัวหน้ายกข้อมูลได้');
+      if (!data || !Array.isArray(data.employees)) throw fail('ข้อมูลนี้ไม่ใช่ตารางกะ');
+      var cur = {};
+      (await db.kvSince(0)).forEach(function (r) { if (kind(r.k)) cur[r.k] = r; });
+      var buckets = split(data);
+      buckets[META] = { at: Date.now(), by: o.me(), from: (info && info.from) || 'file', rev: (info && info.rev) || null, savedAt: data.savedAt || null };
+      var items = [];
+      Object.keys(buckets).concat(Object.keys(cur)).forEach(function (k) {
+        if (items.some(function (x) { return x.k === k; })) return;
+        var v = buckets[k] === undefined ? null : buckets[k];
+        if (v === null && (!cur[k] || cur[k].v === null)) return;
+        items.push({ k: k, v: v, base: cur[k] ? cur[k].rev : 0 });
+      });
+      var revs = {};
+      for (var i = 0; i < items.length; i += CHUNK) {
+        var r = await db.kvSave(items.slice(i, i + CHUNK), o.me());
+        if (r && r.conflict) throw fail('มีเครื่องอื่นบันทึกระหว่างยกข้อมูล — กดยกใหม่อีกครั้ง');
+        for (var k in r.revs) revs[k] = r.revs[k];
+      }
+      st = blank();
+      items.forEach(function (it) { st.base[it.k] = { rev: revs[it.k], v: it.v }; });
+      st.synced = true; st.last = { at: Date.now(), by: o.me() };
+      keep();
+      o.put(join(buckets));
+      say('saved', st.last);
+      return { buckets: items.length };
+    }
+
+    return {
+      on: function () { return true; },
+      start: function () { kick(0); },
+      changed: function () { edits++; st.dirty = true; keep(); say('pending'); kick(1500); },
+      poll: function () { kick(0); },
+      retry: function () { kick(0); },
+      sync: sync,
+      importData: importData,
+      /** ของในแอปทีมตอนนี้ (meta) — หน้าแอปใช้บอกว่ายกข้อมูลแล้วหรือยัง */
+      meta: function () { return st.base[META] ? st.base[META].v : null; },
+      state: function () { return { rev: st.rev, dirty: st.dirty, synced: st.synced, role: role }; },
+    };
+  }
+
+  G.TeamSync = { create: create, split: split, join: join, kind: kind, partOf: partOf, mergeBucket: mergeBucket,
+    describe: describe, readFile: readFile, PREFIX: PREFIX, META: META, LISTS: LISTS, MAPS: MAPS };
+})(typeof window !== 'undefined' ? window : globalThis);

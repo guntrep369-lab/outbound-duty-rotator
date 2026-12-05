@@ -4064,8 +4064,9 @@ describe('แบบ WMS Desktop ขั้น ก', () => {
     const links = shell(true).menu().filter((m) => m.id.startsWith('x:')).map((m) => m.id.slice(2));
     expect(links).toEqual(['putaway/', 'mfg/', 'stock-location/', 'cut-check/', 'dashboard/', 'balance/', 'fifo/', 'lot-po/']);
     for (const p of links) expect(read(p + 'index.html'), p).toContain('wms-fire-src.js');
-    const gone = ['shiftlog/', 'stock/', 'warehouse-forms/', 'order-compare/', 'order-lookup/', 'order-sheet/', 'picking/',
-      'transport-docs/', 'transport-forms/', 'stocktake/', 'invoice-match/', 'roster/', 'settings/'];
+    // สมุดกะ / ตารางกะย้ายไปแอปทีม (team/) แล้ว ไม่อยู่ในเมนู WMS
+    const gone = ['stock/', 'warehouse-forms/', 'order-compare/', 'order-lookup/', 'order-sheet/', 'picking/',
+      'transport-docs/', 'transport-forms/', 'stocktake/', 'invoice-match/', 'settings/'];
     const wms = MODULES.filter((m) => !m.hidden).map((m) => m.path);
     for (const p of gone) expect(wms, p).toContain(p);
   });

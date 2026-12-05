@@ -13,7 +13,10 @@
   ข้อมูลอยู่บน Supabase ของทีมเอง (supabase/team.sql) ล็อกอินด้วยอีเมล + รหัสผ่าน
   คนที่ไม่อยู่ในรายชื่อทีมอ่านอะไรไม่ได้เลย — กันด้วยกฎในฐานข้อมูล ไม่ใช่ด้วยการซ่อนปุ่มในหน้านี้
   ยังไม่ได้ตั้ง Supabase (team-config.js ว่าง) หรือเปิดด้วย ?team=demo = โหมดซ้อม เก็บในเครื่องนี้
-  ขั้น 1: ล็อกอิน หัวหน้าคนแรก ขอเข้าทีม อนุมัติ จัดการสมาชิก · ขั้น 2 ย้ายตารางกะ / สมุดกะ มาอ่านเขียนที่นี่
+  ขั้น 1: ล็อกอิน หัวหน้าคนแรก ขอเข้าทีม อนุมัติ จัดการสมาชิก
+  ขั้น 2: ตารางกะ (../roster/) กับสมุดกะ (../shiftlog/) เป็นหน้าของแอปนี้ — เข้าด้วยบัญชีทีม (team-gate.js)
+          ข้อมูลอยู่ใน team_kv แบ่งเป็นก้อน (team-sync.js) · หัวหน้ายกข้อมูลเดิมจากชีตครั้งเดียวในแท็บตั้งค่า
+          หน้า HR / Logis เปิดด้วยรหัสที่หัวหน้าตั้งในแท็บตั้งค่า (ฐานเก็บแค่ค่าแฮช)
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -74,7 +77,12 @@ body{background:var(--wms-bg);min-height:100vh}
 .tm-t .off td{color:var(--wms-faint)}
 .tm-t .me td:first-child{font-weight:600}
 .tm-faint{color:var(--wms-faint);font-size:12px}
-.tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7}
+.tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7;margin-bottom:14px}
+.tm-data{font-size:13px;margin:-4px 0 12px;padding:8px 10px;border-radius:8px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
+.tm-data.warn{background:#FEF3C7;border-color:#FCD34D;color:#92400E}
+.tm-data a{color:inherit;font-weight:600}
+.tm-t td.wrap{white-space:normal;min-width:220px;color:var(--wms-muted);font-size:12px}
+.tm-t input.code{width:170px;font-family:ui-monospace,Consolas,monospace}
 </style>
 </head>
 <body>
@@ -137,13 +145,15 @@ body{background:var(--wms-bg);min-height:100vh}
     <nav class="tm-tabs" id="tabs">
       <button type="button" class="tm-tab on" data-tab="home">หน้าแรก</button>
       <button type="button" class="tm-tab" data-tab="team">ทีม<span class="tm-badge" id="req-n" hidden></span></button>
+      <button type="button" class="tm-tab" data-tab="setup" id="tab-setup" hidden>ตั้งค่า</button>
     </nav>
 
     <div id="t-home">
       <p class="tm-sum" id="home-sum"></p>
+      <p class="tm-data" id="home-data" hidden></p>
       <div class="tm-tools">
-        <a class="tm-tool" href="../roster/"><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b><small>ยังใช้ Google Sheet — ย้ายมาที่นี่ในขั้น 2</small></span></a>
-        <a class="tm-tool" href="../shiftlog/"><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b><small>ยังใช้ Google Sheet — ย้ายมาที่นี่ในขั้น 2</small></span></a>
+        <a class="tm-tool" data-go="roster" href="../roster/"><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b><small>กะ · คาบ · วันลา · OS เสริม · KPI</small></span></a>
+        <a class="tm-tool" data-go="shiftlog" href="../shiftlog/"><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b><small>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</small></span></a>
       </div>
     </div>
 
@@ -157,15 +167,36 @@ body{background:var(--wms-bg);min-height:100vh}
       <p class="tm-msg" id="team-msg"></p>
       <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
     </div>
+
+    <div id="t-setup" hidden>
+      <div class="tm-bar"><h3>ยกข้อมูลตารางกะ + สมุดกะ เดิมขึ้นแอปทีม</h3></div>
+      <p class="tm-data" id="imp-state"></p>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ยกจาก</th><th>ในนั้นมี</th><th></th></tr></thead><tbody id="imp-tb"></tbody></table></div>
+      <input type="file" id="imp-file" accept=".json,.html,.htm" hidden>
+      <p class="tm-msg" id="imp-msg"></p>
+      <p class="tm-legend">ยกแล้ว ตารางกะ / สมุดกะ ทุกเครื่องใช้ชุดนี้ · ชีตเดิมไม่ถูกแก้อีก (เก็บไว้ดูย้อนหลังได้) · ยกซ้ำได้ แต่ของในแอปทีมจะถูกแทนทั้งชุด<br>ชีตเดิม = ใช้ URL กับรหัสตารางกะที่ตั้งไว้ในหน้าตั้งค่า WMS ของเครื่องนี้ · ไม่มี ใช้เครื่องที่เปิดตารางกะประจำ หรือกด "ส่งออกไฟล์" ในหน้าตารางกะเดิมแล้วยกจากไฟล์</p>
+
+      <div class="tm-bar"><h3>หน้าให้คนนอก — เปิดด้วยลิงก์ ไม่ต้องล็อกอิน</h3></div>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>หน้า</th><th>เห็นอะไร</th><th>สถานะ</th><th>รหัสใหม่</th><th></th></tr></thead><tbody id="share-tb"></tbody></table></div>
+      <p class="tm-msg" id="share-msg"></p>
+      <p class="tm-legend">รหัสยาวอย่างน้อย 8 ตัว · HR กับ Logis ต้องคนละรหัส · ตั้งแล้วคัดลอกลิงก์ให้เอง<br>ใส่รหัสเดิมจาก Apps Script (HR_TOKEN / VIEW_TOKEN) ได้ — ลิงก์ที่ส่งไปแล้วใช้ต่อได้ทันที · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที · ฐานเก็บแค่ค่าแฮช ไม่มีใครดูรหัสย้อนหลังได้ ลืมก็ตั้งใหม่</p>
+    </div>
   </section>
 </main>
 
 <script src="team-config.js"></script>
 <script src="team-db.js"></script>
+<script src="../wms-settings.js"></script>
+<script src="../wms-gas.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="team-sync.js"></script>
 <script>
 (function () {
   'use strict';
   var T = window.TeamDB, db = null, sess = null, me = null, tab = 'home', waitTimer = 0, lists = { members: [], requests: [] };
+  var TS = window.TeamSync, Q = /[?&]team=demo\b/.test(location.search) ? '?team=demo' : '';
+  var STORE_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, shares = null;
+  var CODE_KEY = { hr: 'wms:roster:hrCode', logis: 'wms:shiftlog:viewCode' };
   var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -209,7 +240,13 @@ body{background:var(--wms-bg);min-height:100vh}
     }
     renderWho();
     if (!sess) return show('auth');
-    if (me.member && me.member.active) { show('app'); return openTab(tab); }
+    if (me.member && me.member.active) {
+      // มาจากหน้าตารางกะ / สมุดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
+      var nx = /[?&]next=(roster|shiftlog)(?:&|$)/.exec(location.search);
+      if (nx) { location.replace('../' + nx[1] + '/' + Q); return; }
+      if (location.hash === '#import' && me.member.role === 'head') { tab = 'setup'; history.replaceState(null, '', location.pathname + location.search); }
+      show('app'); return openTab(tab);
+    }
     if (me.member) { $('off-email').textContent = sess.email; return show('off'); }
     if (me.request) {
       $('wait-name').textContent = me.request.name; $('wait-email').textContent = sess.email;
@@ -239,7 +276,11 @@ body{background:var(--wms-bg);min-height:100vh}
     });
   });
   $('out').addEventListener('click', function () {
-    busy($('out'), async function () { await db.signOut(); tab = 'home'; await route(); });
+    busy($('out'), async function () {
+      await db.signOut(); tab = 'home'; syncer = null; meta = null; shares = null;
+      try { localStorage.removeItem('wms:team:me'); } catch (e) {}
+      await route();
+    });
   });
 
   /* ── หัวหน้าคนแรก / ขอเข้าทีม / รอ ── */
@@ -271,9 +312,11 @@ body{background:var(--wms-bg);min-height:100vh}
   });
   async function openTab(t) {
     tab = t;
+    if (t === 'setup' && !isHead()) t = tab = 'home';
+    $('tab-setup').hidden = !isHead();
     [].forEach.call(document.querySelectorAll('.tm-tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
-    $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team';
-    await loadLists();
+    $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team'; $('t-setup').hidden = t !== 'setup';
+    await Promise.all([loadLists(), loadMeta(), t === 'setup' ? loadShares() : null]);
   }
   async function loadLists() {
     try {
@@ -292,7 +335,159 @@ body{background:var(--wms-bg);min-height:100vh}
     if (lists.requests.length) s += ' · รออนุมัติ ' + lists.requests.length + ' คน (แท็บทีม)';
     $('home-sum').textContent = s;
     $('req-n').hidden = !lists.requests.length; $('req-n').textContent = lists.requests.length;
+    [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = '../' + a.getAttribute('data-go') + '/' + Q; });
+    renderData();
   }
+
+  /* ── ข้อมูลตารางกะ / สมุดกะ ในแอปทีม: ยกแล้วหรือยัง ── */
+  var FROM = { sheet: 'ชีตเดิม', device: 'เครื่องของหัวหน้า', file: 'ไฟล์' };
+  var FROM_HERE = { sheet: 'ชีตเดิม', device: 'เครื่องนี้', file: 'ไฟล์' };
+  async function loadMeta() {
+    try { var r = await db.kvGet([TS.META]); meta = r[0] && r[0].v ? r[0].v : null; }
+    catch (e) { return; }
+    renderData(); renderImport();
+  }
+  function metaText() {
+    if (!meta) return '';
+    return 'ยกข้อมูลเดิมขึ้นแล้ว ' + when(meta.at) + (meta.by ? ' โดย ' + meta.by : '') + ' · จาก' + (FROM[meta.from] || meta.from || '?') +
+      (meta.savedAt ? ' (ข้อมูลบันทึกล่าสุด ' + when(meta.savedAt) + ')' : '');
+  }
+  function renderData() {
+    var box = $('home-data');
+    box.hidden = false;
+    if (meta) { box.className = 'tm-data'; box.textContent = '☁ ตารางกะ / สมุดกะ เก็บที่แอปทีม · ' + metaText(); return; }
+    box.className = 'tm-data warn';
+    if (isHead()) box.innerHTML = '⚠ ยังไม่ได้ยกข้อมูลตารางกะ / สมุดกะ เดิมขึ้นแอปทีม — <a href="#" data-goto="setup">ไปแท็บตั้งค่า</a>';
+    else box.textContent = '⚠ หัวหน้ายังไม่ได้ยกข้อมูลตารางกะ / สมุดกะ เดิมขึ้นแอปทีม — ตอนนี้ยังใช้ได้แค่ข้อมูลในเครื่องตัวเอง';
+  }
+  $('home-data').addEventListener('click', function (ev) {
+    var a = ev.target.closest('[data-goto]'); if (!a) return;
+    ev.preventDefault(); openTab(a.getAttribute('data-goto'));
+  });
+
+  /* ── ยกข้อมูลเดิม (หัวหน้า) — แทนของในแอปทีมทั้งชุด ── */
+  function localData() { try { var d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); return d && Array.isArray(d.employees) ? d : null; } catch (e) { return null; } }
+  function sheetSet() { var S = window.WmsSettings; return S && S.rosterUrl() && S.rosterToken() ? { url: S.rosterUrl(), token: S.rosterToken() } : null; }
+  function renderImport() {
+    if ($('t-setup').hidden && tab !== 'setup') return;
+    $('imp-state').className = 'tm-data' + (meta ? '' : ' warn');
+    $('imp-state').textContent = meta ? '☁ ' + metaText() : '⚠ ยังไม่ได้ยก — ตารางกะ / สมุดกะ ทุกเครื่องยังว่างจนกว่าหัวหน้าจะยก';
+    var dev = localData(), sh = sheetSet();
+    function row(src, label, info, btn, off) {
+      return '<tr><td><b>' + label + '</b></td><td class="wrap">' + info + '</td><td><button type="button" class="btn' + (off ? '' : ' pri') + '" data-imp="' + src + '"' + (off ? ' disabled' : '') + '>' + btn + '</button></td></tr>';
+    }
+    $('imp-tb').innerHTML =
+      row('sheet', 'ชีตเดิม', sh ? 'ดึงฉบับล่าสุดจากชีตตอนกด (แนะนำ — ทุกเครื่องเคยส่งขึ้นชีตนี้)' : 'เครื่องนี้ยังไม่ได้ตั้ง URL / รหัสตารางกะ ในหน้าตั้งค่า WMS', 'ยกจากชีต', !sh) +
+      row('device', 'เครื่องนี้', dev ? esc(TS.describe(dev)) : 'ไม่มีข้อมูลตารางกะในเครื่องนี้', 'ยกจากเครื่องนี้', !dev) +
+      row('file', 'ไฟล์', 'ไฟล์ที่กด "ส่งออกไฟล์" จากหน้าตารางกะ · ไฟล์สำรองหน้าตั้งค่า WMS · shift-program.html', 'เลือกไฟล์…', false);
+  }
+  var syncer = null;
+  function teamSync() {
+    if (syncer) return syncer;
+    syncer = TS.create({
+      ready: Promise.resolve({ db: db, role: myMember() ? myMember().role : null }),
+      project: function () { return db.mode === 'live' ? (window.TEAM_CONFIG && TEAM_CONFIG.url) || '' : 'demo'; },
+      key: SYNC_KEY,
+      store: { getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+               setItem: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } },
+      me: function () { var m = myMember(); return (m && m.name) || (sess && sess.email) || ''; },
+      get: function () { return localData() || {}; },
+      // ยกเสร็จ = ข้อมูลในเครื่องนี้เป็นชุดเดียวกับแอปทีม หน้าตารางกะ / สมุดกะ ในเครื่องนี้เปิดแล้วไม่ต้องโหลดใหม่ทั้งชุด
+      put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch (e) {} return {}; },
+      ask: function (m) { return confirm(m); },
+      canApply: function () { return true; },
+      status: function () {},
+    });
+    return syncer;
+  }
+  async function doImport(data, from, rev) {
+    var msg = 'ยกข้อมูลจาก' + FROM_HERE[from] + ' ขึ้นแอปทีม?\n\nในนั้น: ' + TS.describe(data) +
+      (meta ? '\n\n⚠ ของในแอปทีมตอนนี้จะถูกแทนทั้งชุด (' + metaText() + ')\nที่ทีมบันทึกหลังจากนั้นจะหายถ้าไม่มีในชุดนี้' : '\n\nยกแล้วทุกเครื่องในทีมใช้ชุดนี้ ชีตเดิมไม่ถูกแก้อีก');
+    if (!confirm(msg)) { say('imp-msg', ''); return; }
+    say('imp-msg', '⏳ กำลังยกข้อมูล…', true);
+    try {
+      var r = await teamSync().importData(data, { from: from, rev: rev || null });
+      say('imp-msg', '✓ ยกแล้ว ' + r.buckets + ' ก้อน — เปิดตารางกะ / สมุดกะ ได้เลย ทุกเครื่องจะได้ชุดนี้', true);
+    } catch (e) { say('imp-msg', errText(e)); }
+    await loadMeta();
+  }
+  $('imp-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-imp]'); if (!b) return;
+    var src = b.getAttribute('data-imp');
+    if (src === 'file') { $('imp-file').click(); return; }
+    busy(b, async function () {
+      say('imp-msg', '');
+      if (src === 'device') { var d = localData(); if (!d) return say('imp-msg', 'ไม่มีข้อมูลตารางกะในเครื่องนี้'); return doImport(d, 'device', null); }
+      var sh = sheetSet(); if (!sh) return say('imp-msg', 'เครื่องนี้ยังไม่ได้ตั้ง URL / รหัสตารางกะ');
+      say('imp-msg', '⏳ กำลังดึงฉบับล่าสุดจากชีต… (อาจนานถึงนาที)', true);
+      try {
+        var r = await WmsGas.post(sh.url, { op: 'load', token: sh.token }, { timeoutMs: 90000 });
+        if (!r || r.error) throw new Error((r && r.error) || 'Apps Script ไม่ตอบ');
+        if (r.app !== 'roster') throw new Error('URL นี้ไม่ใช่สคริปต์ตารางกะ — ตรวจในหน้าตั้งค่า WMS');
+        if (!r.data || !Array.isArray(r.data.employees)) throw new Error('ชีตเดิมยังว่าง / ไม่มีรายชื่อพนักงาน — ยกจากเครื่องนี้หรือไฟล์แทน');
+        return doImport(r.data, 'sheet', r.rev);
+      } catch (e) { say('imp-msg', '⚠ ' + ((e && e.message) || e)); }
+    });
+  });
+  $('imp-file').addEventListener('change', function () {
+    var inp = $('imp-file'), f = inp.files && inp.files[0]; inp.value = '';
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var res = TS.readFile(String(rd.result || ''));
+      if (res.error) return say('imp-msg', res.error + ' (' + f.name + ')');
+      doImport(res.data, 'file', null);
+    };
+    rd.onerror = function () { say('imp-msg', 'เปิดไฟล์ไม่ได้'); };
+    rd.readAsText(f);
+  });
+
+  /* ── รหัสหน้าให้คนนอก (หัวหน้า) ── */
+  var SHARE = [
+    { kind: 'hr', label: 'HR', page: '../roster/hr.html', what: 'ตารางกะ วันลา สาย OT · ไม่เห็น KPI กับสมุดกะ' },
+    { kind: 'logis', label: 'Logis', page: '../shiftlog/logis.html', what: 'ออเดอร์ติดปัญหาที่ยังเปิด + ปิดใน 3 วัน · ไม่เห็นตารางกะ' },
+  ];
+  async function loadShares() {
+    if (!isHead()) return;
+    try { shares = await db.shareState(); } catch (e) { say('share-msg', errText(e)); }
+    renderShares();
+  }
+  function renderShares() {
+    $('share-tb').innerHTML = SHARE.map(function (x) {
+      var st = shares && shares[x.kind];
+      return '<tr data-k="' + x.kind + '"><td><b>' + x.label + '</b></td><td class="wrap">' + x.what + '</td>' +
+        '<td>' + (st ? '✓ เปิดอยู่ <span class="tm-faint">ตั้ง ' + when(st.at) + (st.by ? ' · ' + esc(st.by) : '') + '</span>' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
+        '<td><input class="code" type="text" data-f="code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="อย่างน้อย 8 ตัว" aria-label="รหัสหน้า ' + x.label + '"></td>' +
+        '<td><button type="button" class="btn pri" data-sh="set">ตั้ง + คัดลอกลิงก์</button>' + (st ? ' <button type="button" class="btn" data-sh="off">ปิดหน้า</button>' : '') + '</td></tr>';
+    }).join('');
+  }
+  function shareLink(x, code) { return new URL(x.page, location.href).href.split('#')[0].split('?')[0] + Q + '#k=' + encodeURIComponent(code); }
+  function copy(text, okMsg) {
+    var done = function () { say('share-msg', okMsg, true); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { prompt('คัดลอกลิงก์นี้', text); done(); });
+    else { prompt('คัดลอกลิงก์นี้', text); done(); }
+  }
+  $('share-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-sh]'); if (!b) return;
+    var tr = b.closest('tr'), x = SHARE.filter(function (s) { return s.kind === tr.getAttribute('data-k'); })[0];
+    busy(b, async function () {
+      say('share-msg', '');
+      try {
+        if (b.getAttribute('data-sh') === 'off') {
+          if (!confirm('ปิดหน้า ' + x.label + '?\n\nลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้ทันที จนกว่าจะตั้งรหัสใหม่')) return;
+          await db.shareSet(x.kind, '');
+          say('share-msg', 'ปิดหน้า ' + x.label + ' แล้ว', true);
+        } else {
+          var code = tr.querySelector('[data-f=code]').value.trim();
+          if (!code) return say('share-msg', 'ใส่รหัสใหม่ของหน้า ' + x.label + ' ก่อน');
+          await db.shareSet(x.kind, code);
+          try { localStorage.setItem(CODE_KEY[x.kind], code); } catch (e) {}
+          copy(shareLink(x, code), '✓ ตั้งรหัสหน้า ' + x.label + ' แล้ว · คัดลอกลิงก์แล้ว ส่งให้ ' + x.label + ' ทางแชทได้เลย');
+        }
+      } catch (e) { say('share-msg', errText(e)); }
+      await loadShares();
+    });
+  });
   function roleSelect(cur, attr) {
     return '<select ' + attr + '>' + T.ROLES.map(function (r) {
       return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
@@ -354,7 +549,16 @@ body{background:var(--wms-bg);min-height:100vh}
     var b = $('demo-reset');
     if (!resetArm) { b.textContent = 'กดอีกครั้งเพื่อล้างทั้งหมด'; resetArm = setTimeout(function () { resetArm = 0; b.textContent = 'ล้างข้อมูลซ้อม'; }, 3000); return; }
     clearTimeout(resetArm); resetArm = 0; b.textContent = 'ล้างข้อมูลซ้อม';
-    db.reset(); tab = 'home'; route();
+    db.reset(); tab = 'home';
+    // เลขฉบับของข้อมูลซ้อมเริ่มนับใหม่ — สถานะซิงก์ / บัญชีที่จำไว้ของโหมดซ้อมต้องลืมด้วย
+    try {
+      var st = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (st && st.project === 'demo') localStorage.removeItem(SYNC_KEY);
+      var mm = JSON.parse(localStorage.getItem('wms:team:me') || 'null');
+      if (mm && mm.mode === 'demo') localStorage.removeItem('wms:team:me');
+    } catch (e) {}
+    syncer = null; meta = null; shares = null;
+    route();
   });
 
   function showLoadErr(text) { show('load'); $('load-msg').textContent = text; $('load-re').hidden = false; }

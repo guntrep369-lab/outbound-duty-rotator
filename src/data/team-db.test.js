@@ -55,8 +55,16 @@ function pgApi(db) {
     approve: (u, r) => act('select public.team_approve($1, $2)', [u, r]),
     reject: (u) => act('select public.team_reject($1)', [u]),
     setMember: (u, r, a, nm) => act('select public.team_set_member($1, $2, $3, $4)', [u, r, a, nm]),
+    kvGet: (keys) => run('select * from public.team_kv where k = any($1::text[]) order by k', [keys]),
     kvSince: (rev) => run('select * from public.team_kv where rev > $1 order by rev', [rev || 0]),
     kvSave: (items, by) => rpc1('select public.kv_save($1::jsonb, $2) r', [JSON.stringify(items), by || '']),
+    shareSet: (kind, tok) => act('select public.team_set_share($1, $2)', [kind, tok]),
+    shareState: () => rpc1('select public.team_share_state() r'),
+    async shareCheck(kind, tok) {
+      if (kind !== 'hr' && kind !== 'logis') throw new Error('ไม่รู้จักหน้านี้');
+      await run(`select public.team_share_${kind}($1) r`, [tok]);
+      return true;
+    },
   };
 }
 
@@ -109,7 +117,24 @@ async function story(api) {
   await login('c@t.test');
   await step('C อ่านได้', async () => (await api.kvSince(0)).map((r) => r.k));
   await step('C บันทึกไม่ได้', () => api.kvSave([{ k: 'roster/x', v: 1, base: 0 }]));
+  await step('C อ่านเฉพาะก้อน', async () => (await api.kvGet(['roster/ot/2026-12', 'roster/none', 'roster/employees'])).map((r) => [r.k, r.v]));
+  await login('b@t.test');
+  await step('B ตั้งรหัส HR ไม่ได้', () => api.shareSet('hr', '12345678'));
+  await step('B ดูสถานะรหัสไม่ได้', () => api.shareState());
   await login('a@t.test');
+  await step('A เช็คก่อนตั้ง', () => api.shareCheck('hr', 'อะไรก็ได้'));
+  await step('A รหัสสั้น', () => api.shareSet('hr', '1234567'));
+  await step('A หน้าแปลก', () => api.shareSet('boss', '12345678'));
+  await step('A ตั้ง HR', () => api.shareSet('hr', '  hr-pass-1  '));
+  await step('A ตั้ง Logis ซ้ำ HR', () => api.shareSet('logis', 'hr-pass-1'));
+  await step('A ตั้ง Logis', () => api.shareSet('logis', 'รหัสโลจิส'));
+  await step('A สถานะรหัส', () => api.shareState());
+  await step('A เช็ค HR ผิด', () => api.shareCheck('hr', 'hr-pass-2'));
+  await step('A เช็ค HR ถูก (มีช่องว่าง)', () => api.shareCheck('hr', ' hr-pass-1'));
+  await step('A เช็ค Logis ถูก', () => api.shareCheck('logis', 'รหัสโลจิส'));
+  await step('A ปิด Logis', () => api.shareSet('logis', ''));
+  await step('A สถานะหลังปิด', () => api.shareState());
+  await step('A เช็ค Logis หลังปิด', () => api.shareCheck('logis', 'รหัสโลจิส'));
   await step('A ลดตัวเอง (หัวหน้าคนเดียว)', () => api.setMember(uid['a@t.test'], 'lead', true, ''));
   await step('A ปิด B', () => api.setMember(uid['b@t.test'], 'lead', false, 'บี (พัก)'));
   await login('b@t.test');
@@ -148,6 +173,17 @@ describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริ
     expect(at('C บันทึกไม่ได้')).toBe('ERR ไม่มีสิทธิ์บันทึก');
     expect(at('A ลดตัวเอง (หัวหน้าคนเดียว)')).toBe('ERR ต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คน');
     expect(at('B me').member).toMatchObject({ active: false, name: 'บี (พัก)' });
+    expect(at('C อ่านเฉพาะก้อน')).toEqual([['roster/employees', [{ name: 'สมชาย' }, { name: 'สมหญิง' }]], ['roster/ot/2026-12', { x: 2 }]]);
+    expect(at('B ถูกปิด อ่านไม่ได้')).toEqual([]);
+    expect(at('B ตั้งรหัส HR ไม่ได้')).toBe('ERR เฉพาะหัวหน้า');
+    expect(at('A เช็คก่อนตั้ง')).toBe('ERR ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม');
+    expect(at('A รหัสสั้น')).toBe('ERR รหัสต้องยาวอย่างน้อย 8 ตัว');
+    expect(at('A ตั้ง Logis ซ้ำ HR')).toBe('ERR รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
+    expect(at('A สถานะรหัส')).toEqual({ hr: { by: 'หัวหน้า ก' }, logis: { by: 'หัวหน้า ก' } });
+    expect(at('A เช็ค HR ผิด')).toBe('ERR รหัส HR ไม่ถูกต้อง');
+    expect(at('A เช็ค HR ถูก (มีช่องว่าง)')).toBe(true);
+    expect(at('A สถานะหลังปิด')).toEqual({ hr: { by: 'หัวหน้า ก' }, logis: null });
+    expect(at('A เช็ค Logis หลังปิด')).toBe('ERR ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม');
   }, 30000);
 });
 

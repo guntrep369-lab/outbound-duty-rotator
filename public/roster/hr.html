@@ -132,8 +132,7 @@ body{background:var(--wms-bg)}
 <main class="hr-main">
   <section class="card" id="setup" style="display:none">
     <h2>ตั้งค่าครั้งแรก</h2>
-    <p class="hint">ขอลิงก์จากทีม Outbound (ปุ่ม 🔗 ลิงก์ HR ในหน้าตารางกะ) แล้วเปิดลิงก์นั้นในเครื่องนี้ หรือใส่สองช่องนี้เอง</p>
-    <div class="fg"><label for="s-url">Apps Script URL</label><input id="s-url" type="text" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <p class="hint">ขอลิงก์จากทีม Outbound (ปุ่ม 🔗 ลิงก์ HR ในหน้าตารางกะ) แล้วเปิดลิงก์นั้นในเครื่องนี้ หรือใส่รหัส HR เอง</p>
     <div class="fg"><label for="s-code">รหัส HR</label><input id="s-code" type="password" autocomplete="off"></div>
     <button type="button" class="btn-ok" onclick="saveSetup()">บันทึกแล้วเปิดดู</button>
   </section>
@@ -199,11 +198,13 @@ body{background:var(--wms-bg)}
       </div>
     </section>
 
-    <p class="hr-foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="btn-link" onclick="resetSetup()">เปลี่ยน URL / รหัส HR</button></p>
+    <p class="hr-foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="btn-link" onclick="resetSetup()">เปลี่ยนรหัส HR</button></p>
   </div>
 </main>
 
-<script src="../wms-gas.js"></script>
+<script src="../team/team-config.js"></script>
+<script src="../team/team-db.js"></script>
+<script src="../team/team-share.js"></script>
 <script src="../wms-shifts.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
@@ -220,32 +221,34 @@ var MON_F=['มกราคม','กุมภาพันธ์','มีนา�
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
-function readCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.url&&c.code?c:null;}catch(e){return null;}}
+// เก็บแค่รหัส HR · ของเดิมที่มี url ของชีตติดมา ใช้รหัสต่อได้เลย (หัวหน้าตั้งรหัสเดิมในแอปทีมได้)
+function readCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.code?{code:c.code}:null;}catch(e){return null;}}
 function writeCfg(c){try{if(c)localStorage.setItem(CFG_KEY,JSON.stringify(c));else localStorage.removeItem(CFG_KEY);}catch(e){}}
 function setState(txt,err){var s=el('state');s.textContent=txt;s.className='hr-state'+(err?' err':'');}
 function today(){return RC.fd(new Date());}
 function thd(s){var d=RC.pd(s);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();}
 
-/* ลิงก์จากหน้าตารางกะมี URL กับรหัส HR มาหลัง # — เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
-   คนกดแชร์หน้าจอหรือบุ๊กมาร์กต่อจะได้ไม่ติดรหัสไปด้วย */
+/* ลิงก์จากหน้าตารางกะมีรหัส HR มาหลัง # (#k=…) — เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
+   คนกดแชร์หน้าจอหรือบุ๊กมาร์กต่อจะได้ไม่ติดรหัสไปด้วย
+   ลิงก์รุ่นชีต (#u=URL ชีต&k=รหัส) ยังใช้ได้ — ไม่สน u แล้ว ข้อมูลมาจากแอปทีม */
 (function takeHash(){
   if(!location.hash)return;
-  var p=new URLSearchParams(location.hash.slice(1)),u=p.get('u'),k=p.get('k');
-  if(u&&k)writeCfg({url:u,code:k});
+  var k=new URLSearchParams(location.hash.slice(1)).get('k');
+  if(k)writeCfg({code:k});
   history.replaceState(null,'',location.pathname+location.search);
 })();
 
 function showSetup(msg){
   var c=readCfg()||{};
   el('setup').style.display='';el('view').style.display='none';
-  el('s-url').value=c.url||'';el('s-code').value='';
+  el('s-code').value='';
+  if(!msg&&window.TeamShare&&!TeamShare.ready())msg='โหมดซ้อม — หน้า HR เปิดได้เฉพาะตอนต่อแอปทีมจริง';
   setState(msg||'',!!msg);
 }
 function saveSetup(){
-  var url=el('s-url').value.trim(),code=el('s-code').value.trim();
-  if(!/^https:\/\/script\.google\.com\//.test(url)){alert('URL ต้องขึ้นต้นด้วย https://script.google.com/');return;}
+  var code=el('s-code').value.trim();
   if(!code){alert('ใส่รหัส HR');return;}
-  writeCfg({url:url,code:code});load();
+  writeCfg({code:code});load();
 }
 function resetSetup(){writeCfg(null);D=null;showSetup('');}
 
@@ -266,17 +269,15 @@ function load(quiet){
   if(LOADING)return;
   LOADING=true;el('reload').disabled=true;
   if(!quiet||!D)setState('⏳ กำลังโหลด…');
-  WmsGas.post(c.url,{op:'hr',token:c.code},{timeoutMs:60000}).then(function(r){
-    if(r&&r.error){
-      if(/รหัส HR|HR_TOKEN/.test(r.error)){showSetup('⚠ '+r.error+' — ขอลิงก์ใหม่จากทีม Outbound');return;}
-      throw new Error(r.error);
-    }
-    if(!r||r.app!=='roster'||!r.hr||!r.data)throw new Error('URL นี้ไม่ใช่สคริปต์ของตารางกะ');
+  TeamShare.call('hr',c.code,{timeoutMs:60000}).then(function(r){
+    if(!r||r.app!=='roster'||!r.hr||!r.data)throw new Error('แอปทีมตอบมาไม่ใช่ตารางกะ');
     D=norm(r.data);
     el('setup').style.display='none';el('view').style.display='';
     setState('อัปเดต '+stamp(Date.now())+(r.at?' · ทีม Outbound แก้ล่าสุด '+stamp(r.at):''));
     render();
   }).catch(function(err){
+    // รหัสผิด / หัวหน้ายังไม่เปิดหน้า HR / โหมดซ้อม — กลับไปหน้าใส่รหัส
+    if(/รหัส HR|หน้า HR|โหมดซ้อม/.test(err.message)){showSetup('⚠ '+err.message+(/ไม่ถูกต้อง/.test(err.message)?' — ขอลิงก์ใหม่จากทีม Outbound':''));return;}
     setState('⚠ โหลดไม่สำเร็จ: '+err.message+(D?' · แสดงข้อมูลชุดก่อน':''),true);
     if(!D){
       el('setup').style.display='none';el('view').style.display='';

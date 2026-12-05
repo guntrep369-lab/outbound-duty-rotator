@@ -229,6 +229,210 @@ grant execute on function public.team_ping() to anon;
 -- Supabase ให้สิทธิ์ทุกฟังก์ชันใหม่กับคนล็อกอินโดยตรง — สองตัวนี้ใช้ภายในเท่านั้น
 revoke execute on function public.team_need_head(), public.team_keep_head() from authenticated;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  หน้าดูของ HR (roster/hr.html) และ Logis (shiftlog/logis.html) — เปิดด้วยรหัส ไม่ต้องมีบัญชีทีม
+--  หัวหน้าตั้งรหัสในแอปทีม (ใส่รหัสเดิม HR_TOKEN / VIEW_TOKEN ได้ ลิงก์ที่เคยส่งไปใช้ต่อได้)
+--  เก็บแค่ sha256 ของรหัส · คัดข้อมูลในฐานก่อนส่งเหมือน apps-script/roster-api.gs ทุกข้อ
+--   HR    — ตารางกะ วันลา สาย OT แผน OS เสริม · ไม่มี KPI สมุดกะ คนขั้นต่ำ · คนละคนได้แค่ชื่อ ชื่อเล่น กลุ่ม วันหยุด
+--   Logis — ออเดอร์ที่ค้างในสมุดกะ กับที่เพิ่งปิดไม่เกิน 3 วัน · ไม่มีรายชื่อ วันลา หรือเรื่องภายในทีม
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.team_share (
+  kind text primary key check (kind in ('hr', 'logis')),
+  hash text not null,
+  at   timestamptz not null default now(),
+  by   text not null default ''
+);
+alter table public.team_share enable row level security;
+revoke all on public.team_share from anon, authenticated;
+
+create or replace function public.team_hash(p text) returns text
+language sql immutable set search_path = public as $$
+  select encode(sha256(convert_to(coalesce(p, ''), 'UTF8')), 'hex')
+$$;
+
+-- หัวหน้าตั้ง / เปลี่ยน / ปิด รหัส (ว่าง = ปิดหน้านั้น) · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที
+create or replace function public.team_set_share(p_kind text, p_token text) returns void
+language plpgsql security definer set search_path = public as $$
+declare who text := public.team_need_head(); tok text := trim(coalesce(p_token, ''));
+begin
+  if p_kind not in ('hr', 'logis') then raise exception 'ไม่รู้จักหน้านี้' using errcode = 'P0001'; end if;
+  if tok = '' then delete from public.team_share where kind = p_kind; return; end if;
+  if length(tok) < 8 then raise exception 'รหัสต้องยาวอย่างน้อย 8 ตัว' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.team_share where kind <> p_kind and hash = public.team_hash(tok)) then
+    raise exception 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน' using errcode = 'P0001';
+  end if;
+  insert into public.team_share (kind, hash, by) values (p_kind, public.team_hash(tok), who)
+  on conflict (kind) do update set hash = excluded.hash, at = now(), by = excluded.by;
+end $$;
+
+-- หัวหน้าดูว่าเปิดหน้าไหนอยู่ (ไม่เห็นรหัส)
+create or replace function public.team_share_state() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.team_need_head();
+  return jsonb_build_object(
+    'hr',    (select jsonb_build_object('at', at, 'by', by) from public.team_share where kind = 'hr'),
+    'logis', (select jsonb_build_object('at', at, 'by', by) from public.team_share where kind = 'logis'));
+end $$;
+
+-- ── ตัวช่วยอ่านก้อนของตารางกะ (public/team/team-sync.js แบ่งไว้) — ใช้ภายในเท่านั้น ──
+create or replace function public.team_roster_list(p_name text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce((select case when jsonb_typeof(v) = 'array' then v end from public.team_kv where k = 'roster/' || p_name), '[]'::jsonb)
+$$;
+
+-- ทุกก้อนเดือนของส่วนนั้นรวมเป็นชุดเดียว · ช่องที่ค้างสองก้อน (เพิ่งย้ายเดือน) เอาตัวที่อยู่ก้อนถูกเดือน
+create or replace function public.team_roster_map(p_name text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(e.key, e.value order by
+    (split_part(kv.k, '/', 3) = coalesce(substring(
+      case when p_name = 'shiftLog' then case when jsonb_typeof(e.value -> 'date') = 'string' then e.value ->> 'date' else '' end else e.key end
+      from '^(\d{4}-\d\d)(?:-\d\d)?(?:\||$)'), '_'))::int, kv.k), '{}'::jsonb)
+  from public.team_kv kv, jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
+  where kv.k like 'roster/' || p_name || '/%'
+$$;
+
+-- บันทึกล่าสุดเมื่อไร (มิลลิวินาที เหมือน at ของชีต)
+create or replace function public.team_roster_at() returns bigint
+language sql stable security definer set search_path = public as $$
+  select coalesce((extract(epoch from max(at)) * 1000)::bigint, 0) from public.team_kv where k like 'roster/%'
+$$;
+
+-- เลือกเฉพาะช่องที่อนุญาต จากรายการที่เป็น object
+create or replace function public.team_pick(p_list jsonb, p_keys text[]) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg((select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb)
+    from jsonb_each(x.value) f where f.key = any (p_keys)) order by x.n), '[]'::jsonb)
+  from jsonb_array_elements(case when jsonb_typeof(p_list) = 'array' then p_list else '[]'::jsonb end) with ordinality x(value, n)
+  where jsonb_typeof(x.value) = 'object'
+$$;
+
+-- ค่าจริง/เท็จแบบ JavaScript (ว่าง 0 false null = เท็จ)
+create or replace function public.team_truthy(j jsonb) returns boolean
+language sql immutable set search_path = public as $$
+  select j is not null and j not in ('null'::jsonb, 'false'::jsonb, '0'::jsonb, '""'::jsonb)
+$$;
+
+-- String(x || '') แบบ JavaScript สำหรับชื่อกับเวลากะ
+create or replace function public.team_str(j jsonb) returns text
+language sql immutable set search_path = public as $$
+  select case when not public.team_truthy(j) then ''
+              when jsonb_typeof(j) = 'string' then j #>> '{}'
+              when jsonb_typeof(j) in ('number', 'boolean') then j::text
+              else '' end
+$$;
+
+-- ชื่อกับเวลากะ — ส่งเฉพาะชื่อ เวลา รับงานต่อ และกติกาวันสุดท้าย
+create or replace function public.team_shift_defs(p_defs jsonb) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('from', x.value -> 'from', 'shifts', (
+    select jsonb_object_agg(id, (
+      with s as (select case when jsonb_typeof(x.value -> 'shifts' -> id) = 'object' then x.value -> 'shifts' -> id else '{}'::jsonb end as v)
+      select jsonb_build_object('name', public.team_str(s.v -> 'name'), 'start', public.team_str(s.v -> 'start'), 'end', public.team_str(s.v -> 'end'))
+        || case when jsonb_typeof(s.v -> 'ack') = 'boolean' then jsonb_build_object('ack', s.v -> 'ack') else '{}'::jsonb end
+        || case when jsonb_typeof(s.v -> 'last') = 'object' then jsonb_build_object('last',
+             jsonb_build_object('start', public.team_str(s.v -> 'last' -> 'start'), 'end', public.team_str(s.v -> 'last' -> 'end'))
+             || case when jsonb_typeof(s.v -> 'last' -> 'skipOff') = 'number' then jsonb_build_object('skipOff', s.v -> 'last' -> 'skipOff') else '{}'::jsonb end)
+           else '{}'::jsonb end
+      from s))
+    from unnest(array['morning', 'evening']) id)) order by x.n), '[]'::jsonb)
+  from jsonb_array_elements(case when jsonb_typeof(p_defs) = 'array' then p_defs else '[]'::jsonb end) with ordinality x(value, n)
+  where jsonb_typeof(x.value) = 'object' and jsonb_typeof(x.value -> 'from') = 'string' and public.team_truthy(x.value -> 'shifts')
+$$;
+
+-- คนแต่ละคนสำหรับ HR: ชื่อ ชื่อเล่น กลุ่ม วันหยุด กะ และวันที่ย้ายกลุ่ม
+create or replace function public.team_hr_people(p_list jsonb) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg((select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb)
+      from jsonb_each(x.value) f where f.key in ('name', 'nick', 'group', 'dayOff', 'shift'))
+    || case when jsonb_typeof(x.value -> 'changes') = 'array' then jsonb_build_object('changes', (
+         select coalesce(jsonb_agg(jsonb_build_object('from', c.value -> 'from')
+           || case when c.value ? 'group' then jsonb_build_object('group', c.value -> 'group') else '{}'::jsonb end
+           || case when c.value ? 'dayOff' then jsonb_build_object('dayOff', c.value -> 'dayOff') else '{}'::jsonb end order by c.n), '[]'::jsonb)
+         from jsonb_array_elements(x.value -> 'changes') with ordinality c(value, n)
+         where jsonb_typeof(c.value) = 'object' and jsonb_typeof(c.value -> 'from') = 'string'))
+       else '{}'::jsonb end
+    order by x.n), '[]'::jsonb)
+  from jsonb_array_elements(case when jsonb_typeof(p_list) = 'array' then p_list else '[]'::jsonb end) with ordinality x(value, n)
+  where jsonb_typeof(x.value) = 'object' and jsonb_typeof(x.value -> 'name') = 'string'
+$$;
+
+-- ช่อง "วันที่|ชื่อ" เฉพาะของคนที่ยังอยู่ในรายชื่อ
+create or replace function public.team_by_name(p_map jsonb, p_names text[]) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+  from jsonb_each(case when jsonb_typeof(p_map) = 'object' then p_map else '{}'::jsonb end) e
+  where position('|' in e.key) > 1 and substr(e.key, position('|' in e.key) + 1) = any (p_names)
+$$;
+
+-- แผน OS เสริม: ขอ / มาจริง / OT (คน × ชม.) / หมายเหตุ — ไม่มีชื่อคนกรอก
+create or replace function public.team_hr_osextra(p_map jsonb) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, x), '{}'::jsonb) from (
+    select e.key as k,
+      case when jsonb_typeof(e.value -> 'req') = 'number' then jsonb_build_object('req', e.value -> 'req') else '{}'::jsonb end
+      || case when jsonb_typeof(e.value -> 'got') = 'number' then jsonb_build_object('got', e.value -> 'got') else '{}'::jsonb end
+      || coalesce((select jsonb_build_object('ot', jsonb_agg(jsonb_build_object('n', g.value -> 'n', 'h', g.value -> 'h') order by g.n))
+           from jsonb_array_elements(case when jsonb_typeof(e.value -> 'ot') = 'array' then e.value -> 'ot' else '[]'::jsonb end) with ordinality g(value, n)
+           where jsonb_typeof(g.value -> 'n') = 'number' and jsonb_typeof(g.value -> 'h') = 'number'
+             and (g.value ->> 'n')::numeric > 0 and (g.value ->> 'h')::numeric > 0
+           having count(*) > 0), '{}'::jsonb)
+      || case when jsonb_typeof(e.value -> 'otNote') = 'string' and e.value ->> 'otNote' <> ''
+              then jsonb_build_object('otNote', left(e.value ->> 'otNote', 120)) else '{}'::jsonb end as x
+    from jsonb_each(case when jsonb_typeof(p_map) = 'object' then p_map else '{}'::jsonb end) e
+    where e.key ~ '^\d{4}-\d\d-\d\d\|(morning|evening)$' and jsonb_typeof(e.value) = 'object'
+  ) t where x <> '{}'::jsonb
+$$;
+
+create or replace function public.team_share_hr(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare h text; emp jsonb; os jsonb; names text[];
+begin
+  select hash into h from public.team_share where kind = 'hr';
+  if h is null then raise exception 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม' using errcode = 'P0001'; end if;
+  if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัส HR ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  emp := public.team_hr_people(public.team_roster_list('employees'));
+  os := public.team_hr_people(public.team_roster_list('outsource'));
+  select coalesce(array_agg(p ->> 'name'), '{}') into names from jsonb_array_elements(emp || os) p;
+  return jsonb_build_object('app', 'roster', 'hr', true, 'at', public.team_roster_at(), 'data', jsonb_build_object(
+    'employees', emp, 'outsource', os,
+    'periods', public.team_pick(public.team_roster_list('periods'), array['id', 'start', 'end', 'groupA']),
+    'holidays', public.team_pick(public.team_roster_list('holidays'), array['date', 'name']),
+    'extraPro', public.team_pick(public.team_roster_list('extraPro'), array['date', 'name']),
+    'overrides', public.team_by_name(public.team_roster_map('overrides'), names),
+    'late', public.team_by_name(public.team_roster_map('late'), names),
+    'ot', public.team_by_name(public.team_roster_map('ot'), names),
+    'osExtra', public.team_hr_osextra(public.team_roster_map('osExtra')),
+    'shiftDefs', public.team_shift_defs(public.team_roster_list('shiftDefs'))));
+end $$;
+
+create or replace function public.team_share_logis(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare h text; cut numeric := extract(epoch from now()) * 1000 - 3 * 86400000;
+begin
+  select hash into h from public.team_share where kind = 'logis';
+  if h is null then raise exception 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม' using errcode = 'P0001'; end if;
+  if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัสดูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  return jsonb_build_object('app', 'roster', 'view', true, 'at', public.team_roster_at(),
+    'shiftDefs', public.team_shift_defs(public.team_roster_list('shiftDefs')),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', e.key) || (
+        select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(e.value) f
+        where f.key in ('date', 'shift', 'sup', 'order', 'consign', 'items', 'product', 'size', 'qty', 'sku',
+          'reason', 'logis', 'text', 'updates', 'open', 'result', 'by', 'at', 'closedBy', 'closedAt')) order by e.key), '[]'::jsonb)
+      from jsonb_each(public.team_roster_map('shiftLog')) e
+      where jsonb_typeof(e.value) = 'object' and e.value ->> 'kind' = 'order'
+        and (public.team_truthy(e.value -> 'open')
+          or (coalesce(e.value ->> 'closedAt', '') ~ '^-?\d+(\.\d+)?$' and (e.value ->> 'closedAt')::numeric > cut))));
+end $$;
+
+revoke execute on function public.team_hash(text), public.team_set_share(text, text), public.team_share_state(),
+  public.team_roster_list(text), public.team_roster_map(text), public.team_roster_at(), public.team_pick(jsonb, text[]),
+  public.team_truthy(jsonb), public.team_str(jsonb), public.team_shift_defs(jsonb), public.team_hr_people(jsonb),
+  public.team_by_name(jsonb, text[]), public.team_hr_osextra(jsonb), public.team_share_hr(text), public.team_share_logis(text)
+  from public, anon, authenticated;
+grant execute on function public.team_set_share(text, text), public.team_share_state() to authenticated;
+grant execute on function public.team_share_hr(text), public.team_share_logis(text) to anon, authenticated;
+
 -- ── เครื่องอื่นเห็นทันทีที่มีคนบันทึก (Realtime ตามสิทธิ์อ่านด้านบน) ───────────────
 do $$
 begin

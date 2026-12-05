@@ -3,14 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>ตารางกะ — WMS</title>
+<title>ตารางกะ — Outbound Team</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../wms-icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../wms-logo.png">
 <link rel="apple-touch-icon" href="../wms-icon-180.png">
 <link rel="stylesheet" href="../wms-theme.css">
-<link rel="stylesheet" href="../wms-gate.css">
 <link rel="stylesheet" href="roster-table.css">
-<script src="../wms-gate.js"></script>
+<!-- หน้าของแอปทีม Outbound — เข้าด้วยบัญชีทีม ข้อมูลอยู่บน Supabase ของทีม (ไม่ใช่ WMS gate / ชีต) -->
+<script src="../team/team-config.js"></script>
+<script src="../team/team-db.js"></script>
+<script src="../team/team-gate.js" data-page="roster"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -266,8 +268,7 @@ button.sh-lk{cursor:pointer}
 </head>
 <body data-wms-module="roster">
 
-<div class="wms-shell">
-<div data-wms-shell="roster" data-root="../"></div>
+<div data-team-bar></div>
 <div class="wms-main">
 
   <div class="mod-head">
@@ -642,13 +643,12 @@ button.sh-lk{cursor:pointer}
 
   </div><!-- /.rs-main -->
 </div><!-- /.wms-main -->
-</div><!-- /.wms-shell -->
 
-<script type="module" src="../wms-shell.js"></script>
+<script type="module">import { mountMotion } from '../wms-motion.js'; mountMotion(document, '../');</script>
 <script src="../wms-settings.js"></script>
-<script src="../wms-gas.js"></script>
 <script src="../wms-shifts.js"></script>
 <script src="roster-sync.js"></script>
+<script src="../team/team-sync.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
 <script src="roster-week.js"></script>
@@ -764,7 +764,7 @@ function oxOtWho(d,nm){for(var i=0;i<SH.IDS.length;i++){var e=osExtra[oxK(d,SH.I
 function oxOtEdited(d,nm,v){
   SH.IDS.forEach(function(id){var k=oxK(d,id),e=osExtra[k];if(!e||!e.otWho||e.otWho[nm]===undefined)return;
     if(v===null){delete e.otWho[nm];if(!Object.keys(e.otWho).length)delete e.otWho;if(RC.oxEmpty(e))delete osExtra[k];}
-    else e.otWho[nm]=(window.WmsSettings&&WmsSettings.me())||'หน้าตารางกะ';});
+    else e.otWho[nm]=(window.TeamGate&&TeamGate.name())||'หน้าตารางกะ';});
 }
 /* OT OS เสริมของกะ — คำอธิบายช่อง: กลุ่ม หมายเหตุ คนกรอก */
 function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
@@ -784,29 +784,31 @@ function saveLocal(){
 }
 function changed(){
   var ok=saveLocal();
-  // ใช้ชีตส่วนกลางอยู่ — ข้อความบอกสถานะการส่งขึ้นชีตแทน
+  // ข้อความบอกสถานะการบันทึกขึ้นแอปทีมแทน
   if(sync&&sync.on())sync.changed();
   else if(ok)setSaveState('ok','✓ บันทึกแล้ว '+stamp(Date.now()),true);
 }
 
 // ── ส่งออก / นำเข้า ──
-/* ลิงก์หน้า HR (hr.html) — URL ชีตกับรหัส HR อยู่หลัง # หน้า HR เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
-   รหัสต้องเป็น HR_TOKEN ไม่ใช่ ROSTER_TOKEN ไม่งั้น HR จะได้รหัสที่แก้ตารางกะได้ไปด้วย
-   เปลี่ยน HR_TOKEN ใน Apps Script = ลิงก์เดิมใช้ไม่ได้ทันที */
+/* ลิงก์หน้า HR (hr.html) — รหัส HR อยู่หลัง # หน้า HR เก็บไว้ในเครื่องแล้วลบออกจากแถบที่อยู่
+   หัวหน้าตั้งรหัส HR ในแอปทีม (ฐานเก็บแค่ค่าแฮช) · เปลี่ยนรหัสที่นั่น = ลิงก์เดิมใช้ไม่ได้ทันที
+   ปุ่มนี้เช็คกับฐานก่อนว่ารหัสเปิดหน้าได้จริง แล้วค่อยคัดลอก */
 var HR_KEY='wms:roster:hrCode';
 function hrLink(){
-  var url=window.WmsSettings?WmsSettings.rosterUrl():'';
-  if(!url){alert('ต้องเชื่อมชีตส่วนกลางของตารางกะก่อน\n\nตั้งค่า → Apps Script URL — ตารางกะ');return;}
+  if(!window.TeamGate)return;
   var code='';try{code=localStorage.getItem(HR_KEY)||'';}catch(e){}
-  code=prompt('รหัส HR — ค่า HR_TOKEN ที่ตั้งไว้ใน Apps Script ของตารางกะ',code);
+  code=prompt('รหัสหน้า HR — หัวหน้าตั้งในแอปทีม (แท็บ "ตั้งค่า")',code);
   if(code===null)return;
   code=code.trim();if(!code)return;
-  if(code===WmsSettings.rosterToken()){alert('รหัสนี้คือรหัสตารางกะ (ROSTER_TOKEN)\n\nตั้ง HR_TOKEN เป็นอีกรหัสหนึ่ง ไม่งั้น HR จะแก้ตารางกะได้');return;}
-  try{localStorage.setItem(HR_KEY,code);}catch(e){}
-  var link=new URL('hr.html',location.href).href.split('#')[0]+'#u='+encodeURIComponent(url)+'&k='+encodeURIComponent(code);
-  var done=function(){setSaveState('ok','🔗 คัดลอกลิงก์หน้า HR แล้ว — ส่งให้ HR ทางแชทได้เลย',true);};
-  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(link).then(done,function(){prompt('คัดลอกลิงก์นี้ส่งให้ HR',link);});
-  else prompt('คัดลอกลิงก์นี้ส่งให้ HR',link);
+  setSaveState('','⏳ กำลังเช็ครหัส HR…');
+  TeamGate.ready.then(function(r){return r.db.shareCheck('hr',code);}).then(function(){
+    try{localStorage.setItem(HR_KEY,code);}catch(e){}
+    var link=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'hr.html')+TeamGate.q()+'#k='+encodeURIComponent(code);
+    var done=function(){setSaveState('ok','🔗 คัดลอกลิงก์หน้า HR แล้ว — ส่งให้ HR ทางแชทได้เลย',true);};
+    var ask=function(){prompt('คัดลอกลิงก์นี้ส่งให้ HR',link);setSaveState('ok','🔗 ลิงก์หน้า HR พร้อมแล้ว — ส่งให้ HR ทางแชทได้เลย');};
+    if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(link).then(done,ask);
+    else ask();
+  },function(e){setSaveState('err','⚠ '+((e&&e.message)||e));});
 }
 function exportFile(){
   var file={app:'WMS Management by gun',kind:'roster',at:Date.now(),data:_data()};
@@ -1876,21 +1878,18 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ox-modal');}
 });
 
-// ── ตารางกะส่วนกลาง (Google Sheet) ──
-// ตั้ง URL กับรหัสในหน้าตั้งค่า ไม่ตั้งก็ใช้ได้เหมือนเดิม แค่ข้อมูลอยู่เครื่องเดียว
-var sync=window.RosterSync&&window.WmsSettings&&window.WmsGas?RosterSync.create({
-  key:'wms:roster:sync',
+// ── เก็บบนแอปทีม (Supabase ของทีม) — ทุกเครื่องในทีมเห็นชุดเดียวกัน ──
+// แก้แล้วเก็บในเครื่องก่อนเสมอ แล้วส่งขึ้นเฉพาะก้อนที่แก้ (team-sync.js) · เน็ตหลุดก็ใช้ต่อได้ ส่งทีหลัง
+// ชีตส่วนกลางเดิมไม่ได้ใช้แล้ว — หัวหน้ายกข้อมูลจากชีตขึ้นแอปทีมครั้งเดียว (หน้าแอปทีม)
+var sync=window.TeamSync&&window.TeamGate?TeamSync.create({
+  ready:TeamGate.ready,
+  project:function(){return TeamGate.demo()?'demo':((window.TEAM_CONFIG&&TEAM_CONFIG.url)||'');},
+  key:'wms:team:sync',
   store:{getItem:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
          setItem:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}},
-  url:function(){return WmsSettings.rosterUrl();},
-  token:function(){return WmsSettings.rosterToken();},
-  me:function(){return WmsSettings.me();},
-  identify:function(u){return WmsGas.json(u,'roster',{retries:1,timeoutMs:60000}).then(function(r){return !!r&&r.app==='roster';});},
-  post:function(u,b){return WmsGas.post(u,b,{timeoutMs:60000});},
+  me:function(){return TeamGate.name();},
   get:_data,
-  put:function(d){var m=useData(d);saveLocal();showPage(curPage);return {migrated:m};},
-  hasLocal:function(){try{return !!localStorage.getItem(STORE_KEY);}catch(e){return false;}},
-  describe:describe,
+  put:function(d){var m=useData(d);curPer=currentPer();saveLocal();showPage(curPage);return {migrated:m};},
   ask:function(m){return confirm(m);},
   // ดึงฉบับใหม่ลงมาตอนมีช่องแก้ไขเปิดค้าง ตัวเลขที่กำลังพิมพ์จะไปลงคนละแถวกับที่เห็น
   canApply:function(){return document.getElementById('ipop').style.display!=='block'&&document.getElementById('cpop').style.display!=='block'&&!document.querySelector('.overlay.open')&&
@@ -1898,20 +1897,24 @@ var sync=window.RosterSync&&window.WmsSettings&&window.WmsGas?RosterSync.create(
   status:syncStatus
 }):null;
 function syncStatus(state,info){
-  var txt,cls='',act=false;
-  if(state==='pending')txt='บันทึกในเครื่องแล้ว · รอส่งขึ้นชีต';
-  else if(state==='saving')txt='⏳ กำลังส่งขึ้นชีต…';
-  else if(state==='saved'){cls='ok';txt='☁ บันทึกขึ้นชีตแล้ว '+stamp(info.at||Date.now());}
-  else if(state==='synced'){cls='ok';txt='☁ ตรงกับชีต'+(info.at?' · แก้ล่าสุด '+stamp(info.at)+(info.by?' โดย '+info.by:''):'');}
-  else if(state==='pulled'){cls='ok';txt='☁ ดึงฉบับล่าสุดจากชีตแล้ว'+(info.by?' · แก้โดย '+info.by:'')+(info.at?' '+stamp(info.at):'');}
-  else if(state==='declined'){act=true;txt='บันทึกในเครื่องนี้เท่านั้น · กดเพื่อใช้ชีตส่วนกลาง';}
-  else if(state==='offline'){cls='err';act=true;txt='⚠ ต่อชีตไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';}
-  else if(state==='error'){cls='err';act=true;txt='⚠ '+(info.error||'ส่งขึ้นชีตไม่สำเร็จ')+' · กดเพื่อลองใหม่';}
+  var txt,cls='',act=null;
+  if(state==='pending')txt='บันทึกในเครื่องแล้ว · รอส่งขึ้นแอปทีม';
+  else if(state==='saving')txt='⏳ กำลังบันทึกขึ้นแอปทีม…';
+  else if(state==='saved'){cls='ok';txt='☁ บันทึกแล้ว '+stamp(info.at||Date.now());}
+  else if(state==='synced'){cls='ok';txt='☁ ตรงกับทีม'+(info.at?' · แก้ล่าสุด '+stamp(info.at)+(info.by?' โดย '+info.by:''):'');}
+  else if(state==='pulled'){cls='ok';txt='☁ ได้ฉบับล่าสุดของทีมแล้ว'+(info.by?' · แก้โดย '+info.by:'')+(info.at?' '+stamp(info.at):'');}
+  else if(state==='empty'){cls='err';
+    if(info.head){txt='⚠ แอปทีมยังไม่มีตารางกะ · กดเพื่อยกข้อมูลเดิมขึ้น';act=function(){location.href='../team/'+TeamGate.q()+'#import';};}
+    else txt='แอปทีมยังไม่มีตารางกะ — รอหัวหน้ายกข้อมูลเดิมขึ้น (ที่แก้ตอนนี้อยู่แค่เครื่องนี้)';}
+  else if(state==='readonly')txt='ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
+  else if(state==='login'){cls='err';txt='⚠ หมดเวลาล็อกอิน · กดเพื่อล็อกอินใหม่';act=function(){TeamGate.signOut();};}
+  else if(state==='offline'){cls='err';txt='⚠ ต่อแอปทีมไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';act=function(){sync.retry();};}
+  else if(state==='error'){cls='err';txt='⚠ '+(info.error||'บันทึกขึ้นแอปทีมไม่สำเร็จ')+' · กดเพื่อลองใหม่';act=function(){sync.retry();};}
   else return;
   setSaveState(cls,txt,state==='saved');
   var el=document.getElementById('save-state');
-  el.classList.toggle('act',act);
-  el.onclick=act?function(){sync.retry();}:null;
+  el.classList.toggle('act',!!act);
+  el.onclick=act;
 }
 /* หน้าสมุดกะเปิดอยู่อีกแท็บแล้วเขียนลงเครื่อง — รับสมุดกะของแท็บนั้นมา
    ไม่งั้นครั้งหน้าที่หน้านี้บันทึก จะเขียนสมุดกะชุดเก่าในหน่วยความจำทับของใหม่หายไป */

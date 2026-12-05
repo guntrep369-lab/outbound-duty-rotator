@@ -21,17 +21,21 @@ beforeAll(async () => {
 const mods = (html) => [...html.matchAll(/data-mod="([^"]+)"/g)].map((m) => m[1]);
 
 describe('เมนูข้าง', () => {
-  it('สรุปเช้ากับย้อนหลังไม่ขึ้นในเมนู สมุดกะอยู่บนสุด', () => {
+  it('สรุปเช้ากับย้อนหลังไม่ขึ้นในเมนู · สมุดกะกับตารางกะย้ายไปแอปทีม ไม่อยู่ในเมนู WMS', () => {
     const ids = mods(sidebarHTML('stock', '../'));
     expect(ids).not.toContain('summary');
     expect(ids).not.toContain('history');
-    expect(ids[0]).toBe('shiftlog');
+    expect(ids).not.toContain('shiftlog');
+    expect(ids).not.toContain('roster');
+    expect(MODULES.map((m) => m.path)).not.toContain('shiftlog/');
+    expect(MODULES.map((m) => m.path)).not.toContain('roster/');
+    expect(ids[0]).toBe('stocktake');
     expect(ids).toContain('settings');
   });
 
-  it('นับสต๊อกใหญ่เป็นเมนูเดี่ยวนอกหมวด ต่อจากสมุดกะ มีไอคอนของตัวเอง', () => {
+  it('นับสต๊อกใหญ่เป็นเมนูเดี่ยวนอกหมวด อยู่บนสุด มีไอคอนของตัวเอง', () => {
     const html = sidebarHTML('stock', '../');
-    expect(mods(html).slice(0, 2)).toEqual(['shiftlog', 'stocktake']);
+    expect(mods(html)[0]).toBe('stocktake');
     expect(html).toMatch(/data-mod="stocktake"[^>]*><svg class="sysmod-ic"/);
     const inGroups = [...html.matchAll(/<div class="sysgrp-items"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]).join('');
     expect(inGroups).not.toContain('data-mod="stocktake"');
@@ -40,12 +44,12 @@ describe('เมนูข้าง', () => {
   it('สมุดสต๊อกซ่อนจากเมนู (หยุดระบบใหม่) แต่เปิดหน้าตรง ๆ แล้วเมนูยังโชว์เป็นเมนูเดี่ยว ไอคอนไม่ซ้ำสมุดกะ', () => {
     expect(mods(sidebarHTML('stock', '../'))).not.toContain('book');
     const html = sidebarHTML('book', '../');
-    expect(mods(html).slice(0, 3)).toEqual(['shiftlog', 'stocktake', 'book']);
+    expect(mods(html).slice(0, 2)).toEqual(['stocktake', 'book']);
     expect(html).toMatch(/data-mod="book"[^>]*><svg class="sysmod-ic"/);
     const inGroups = [...html.matchAll(/<div class="sysgrp-items"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]).join('');
     expect(inGroups).not.toContain('data-mod="book"');
-    const book = MODULES.find((m) => m.id === 'book'), log = MODULES.find((m) => m.id === 'shiftlog');
-    expect(book.icon).not.toBe(log.icon);
+    const book = MODULES.find((m) => m.id === 'book');
+    expect(book.icon).not.toBe('notebook');   // ไอคอนของสมุดกะ (แอปทีม)
     expect(book.hidden).toBe(true);
   });
 
@@ -103,11 +107,11 @@ describe('หมวดในเมนูพับเก็บได้', () => {
     expect(g.transport.items[0]).toBe('jobs');
   });
 
-  it('หน้าที่ไม่มีหมวด (สมุดกะ) เปิดหมวดเดิมจากหน้าก่อน ไม่มีก็พับหมด', () => {
-    const kept = groups(sidebarHTML('shiftlog', '../', 'transport'));
+  it('หน้าที่ไม่มีหมวด (นับสต๊อกใหญ่) เปิดหมวดเดิมจากหน้าก่อน ไม่มีก็พับหมด', () => {
+    const kept = groups(sidebarHTML('stocktake', '../', 'transport'));
     expect(kept.transport).toMatchObject({ open: true, here: false });
     expect(Object.values(kept).filter((x) => x.open)).toHaveLength(1);
-    const none = groups(sidebarHTML('shiftlog', '../'));
+    const none = groups(sidebarHTML('stocktake', '../'));
     expect(Object.values(none).some((x) => x.open)).toBe(false);
   });
 
@@ -137,7 +141,7 @@ describe('เมนูเรียบ', () => {
   it('ไอคอนอยู่ที่หัวหมวดกับหน้าที่ไม่มีหมวด หน้าในหมวดเป็นตัวหนังสือล้วน', () => {
     const html = sidebarHTML('fifo', '../');
     expect(html.match(/class="sysgrp-gi"/g)).toHaveLength(5);
-    expect(html).toMatch(/data-mod="shiftlog"[^>]*><svg class="sysmod-ic"/);
+    expect(html).toMatch(/data-mod="stocktake"[^>]*><svg class="sysmod-ic"/);
     const inGroups = [...html.matchAll(/<div class="sysgrp-items"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]).join('');
     expect(inGroups).toContain('data-mod="fifo"');
     expect(inGroups).not.toContain('sysmod-ic');
