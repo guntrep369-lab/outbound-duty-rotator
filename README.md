@@ -470,6 +470,13 @@ WMS menu and has its own sign-in. The data lives in the team's own free
 [Supabase](https://supabase.com) project instead of a Google Sheet. Other teams can open the link,
 but they can't read anything: the database rules block anyone who isn't on the member list.
 
+**Home page "วันนี้" (Today):** opening the app shows today's work at a glance: who is on each shift
+(staff, regular OS, and extra OS), who is on leave or late, open สมุดกะ items (and how many are older
+than today), today's orders, and when yesterday's last shift finished. It reads the same roster data as
+ตารางกะ and สมุดกะ ([`team-today.js`](public/team/team-today.js), using `roster-calc.js` for the cell
+rules) and pulls changes from the team app every minute while the tab is open. The box mascot (น้องกล่อง)
+and the shift pictures live in [`public/team/art/`](public/team/art/). A missing picture just hides itself.
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
@@ -1518,7 +1525,8 @@ public/
 │                          #   data buckets, practice mode · team-config.js: Project URL + publishable key only
 │                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-shell.js: the
 │                          #   WMS-style sidebar of the team app · team-sync.js: their data
-│                          #   in buckets · team-share.js: hr.html / logis.html read by passcode)
+│                          #   in buckets · team-share.js: hr.html / logis.html read by passcode
+│                          #   · team-today.js: the "วันนี้" home page · art/: mascot + shift pictures)
 │  ├─ roster/              # ตารางกะ (+ roster-sync.js: merge rules, roster-people.js: group / day off by date,
 │  │                       #   leave counts, roster-calc.js + roster-table.css: cell rules and colours,
 │  │                       #   roster-week.js: the weekly image for LINE, hr.html: the read-only page for HR)

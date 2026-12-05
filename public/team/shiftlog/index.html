@@ -153,6 +153,7 @@ body.sheet-open{overflow:hidden}
 .cnt{background:var(--open-bg);color:var(--open);border:1px solid var(--open-border);border-radius:20px;padding:1px 9px;font-size:12px}
 .hint{font-size:12px;color:var(--txt3);font-weight:400}
 .empty{color:var(--txt3);font-size:13px;padding:8px 0}
+.empty-art{display:block;width:96px;height:96px;object-fit:contain;margin:4px 0 6px}
 .fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;min-width:0}
 .fg label{font-size:12px;font-weight:600;color:var(--txt2)}
 .f-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -695,7 +696,7 @@ function renderOpen(){
   if(g.logis.length)h+=head('รอ Logis ดำเนินการ',g.logis.length)+orderTable(g.logis,today);
   if(g.wait.length)h+=head('รอของ / กำลังตาม',g.wait.length)+orderTable(g.wait,today);
   if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+g.hand.map(function(e){return entHtml(e,today,true);}).join('');
-  el('open-list').innerHTML=h||'<div class="empty">ไม่มีงานค้าง 👍</div>';
+  el('open-list').innerHTML=h||'<div class="empty"><img class="empty-art" src="../art/mascot-ok.webp" alt="" onerror="this.remove()">ไม่มีงานค้าง 👍</div>';
   renderAck();renderOx();renderOrd();renderOt();renderDone();
 }
 
@@ -1703,6 +1704,8 @@ window.addEventListener('storage',function(e){
 
 // ── เริ่ม ──
 renderReasons();resetForm();fillSups();render();
+// ปุ่ม "＋ ออเดอร์ติดปัญหา" ในหน้าวันนี้ของแอปทีม (shiftlog/#add) — เปิดฟอร์มให้เลย แล้วล้าง # ออก (รีเฟรชไม่เปิดซ้ำ)
+if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});

@@ -20,8 +20,10 @@
           ยกจาก "เครื่องนี้" = อ่าน wms:roster (ตารางกะที่ WMS เดิมเก็บไว้ในเครื่อง)
           ข้อมูลอยู่ใน team_kv แบ่งเป็นก้อน (team-sync.js) · หัวหน้ายกข้อมูลเดิมจากชีตครั้งเดียวในแท็บตั้งค่า
           หน้า HR / Logis เปิดด้วยรหัสที่หัวหน้าตั้งในแท็บตั้งค่า (ฐานเก็บแค่ค่าแฮช)
-  หน้าตาแบบโปรแกรมบนคอม เหมือน WMS: เมนูข้างซ้าย (team-shell.js — ภาพรวม ตารางกะ สมุดกะ สมาชิกทีม ตั้งค่า)
-          เนื้อหาเต็มจอ ตารางแน่น · ภาพรวม / สมาชิกทีม / ตั้งค่า เป็นแท็บในหน้านี้ (#home #team #setup)
+  หน้าตาแบบโปรแกรมบนคอม เหมือน WMS: เมนูข้างซ้าย (team-shell.js — วันนี้ ตารางกะ สมุดกะ สมาชิกทีม ตั้งค่า)
+          เนื้อหาเต็มจอ ตารางแน่น · วันนี้ / สมาชิกทีม / ตั้งค่า เป็นแท็บในหน้านี้ (#home #team #setup)
+  วันนี้ (#home): ใครเข้ากะ ใครลา งานค้าง ออเดอร์ของวันนี้ (team-today.js คิดจากตารางกะชุดเดียวกัน) · ดึงล่าสุดทุกนาที
+          รูปน้องกล่อง / รูปประจำกะ อยู่ใน art/ (.webp) — ไฟล์ไหนไม่มีก็ซ่อนเอง หน้าใช้ได้เหมือนเดิม
           ล็อกอิน / สมัคร / รออนุมัติ = ซ้ายแถบน้ำเงินบอกว่าแอปอะไร ขวาฟอร์ม · มือถือเมนูกลายเป็นแถบบน
 -->
 <style>
@@ -63,6 +65,7 @@ body{background:var(--wms-bg);min-height:100vh}
   .tm-brand b{font-size:15px}
   .tm-brand small,.tm-feat{display:none}
   .tm-side-foot{margin:0 0 0 auto;flex-direction:row;align-items:center;flex-wrap:wrap}
+  .tm-side-art{display:none}
   .tm-pane{justify-content:flex-start;padding:24px 14px}
 }
 
@@ -88,6 +91,58 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 .tm-pg img{width:22px;height:22px;display:block}
 .tm-pg:hover{color:var(--wms-primary)}
 @media (max-width:1023px){ .tm-body{padding:12px} .tm-demo{padding:5px 12px} }
+
+/* ── วันนี้ (หน้าแรกในแอป) — ดูแวบเดียวรู้งานของวัน · รูปน้องกล่อง / รูปประจำกะอยู่ใน art/ ไม่มีไฟล์ก็ซ่อนเอง ── */
+.img-gone{display:none!important}
+.td-hello{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.td-mascot{width:68px;height:68px;object-fit:contain;flex-shrink:0}
+.td-hi{flex:1;min-width:0}
+.td-hi b{display:block;font-size:19px;line-height:1.3}
+.td-hi span{font-size:13px;color:var(--wms-muted)}
+.td-hol{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;vertical-align:1px}
+.td-sync{font-size:12px;color:var(--wms-faint);white-space:nowrap}
+.td-sync.bad{color:#B45309;font-weight:600}
+.td-shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px}
+.td-shift{display:block;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;overflow:hidden;color:var(--wms-text);text-decoration:none}
+.td-shift:hover{border-color:var(--wms-primary)}
+.td-shift.now{border:2px solid var(--wms-primary)}
+.td-band{height:72px;position:relative;background:#E0E7FF}
+.td-band.morning{background:#FEF3C7}
+.td-band.evening{background:#FFE4E6}
+.td-band img{width:100%;height:100%;object-fit:cover;display:block}
+.td-badge{position:absolute;top:8px;right:8px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--wms-primary);color:#fff}
+.td-sb{padding:10px 14px 12px}
+.td-sh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.td-sh b{font-size:15px}
+.td-sh span{font-size:12px;color:var(--wms-muted);white-space:nowrap}
+.td-n{font-size:26px;font-weight:700;line-height:1.2;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.td-n small{font-size:12px;font-weight:500;color:var(--wms-muted)}
+.td-ppl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.td-ppl span{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
+.td-ppl span.os{background:#F0FDFA;border-color:#99F6E4}
+.td-done{font-size:12px;margin-top:8px;color:var(--wms-muted)}
+.td-done.ok{color:var(--wms-success);font-weight:600}
+.td-done.miss{color:#B45309;font-weight:600}
+.td-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px}
+.td-tile{display:flex;gap:10px;align-items:flex-start;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:10px 14px;color:var(--wms-text);text-decoration:none;min-width:0}
+a.td-tile:hover{border-color:var(--wms-primary)}
+.td-tile>div{min-width:0}
+.td-tile small{display:block;font-size:12px;color:var(--wms-muted)}
+.td-tile b{display:block;font-size:22px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.td-sub{font-size:12px;color:var(--wms-muted);line-height:1.5;margin-top:2px}
+.td-tile.warn{background:#FFFBEB;border-color:#FCD34D}
+.td-tile.warn b{color:#B45309}
+.td-tile img{width:46px;height:46px;object-fit:contain;flex-shrink:0;margin-left:auto}
+.td-acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.td-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--wms-muted);border-top:1px dashed var(--wms-border2);padding-top:10px}
+.td-head a{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--wms-border);border-radius:999px;background:var(--wms-surface);color:var(--wms-text);text-decoration:none}
+.td-head a:hover{border-color:var(--wms-primary)}
+.td-empty{display:flex;gap:16px;align-items:center;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:16px 18px;margin-bottom:12px;font-size:13px;color:var(--wms-muted);line-height:1.6}
+.td-empty b{display:block;font-size:15px;color:var(--wms-text)}
+.td-empty img{width:88px;height:88px;object-fit:contain;flex-shrink:0}
+.tm-art{display:block;width:120px;height:120px;object-fit:contain;margin:0 auto 4px}
+.tm-side-art{width:180px;height:180px;object-fit:contain;margin-top:auto;align-self:center}
+@media (max-width:640px){ .td-mascot{width:54px;height:54px} .td-hi b{font-size:17px} .td-n{font-size:22px} .td-band{height:56px} }
 
 /* ── ของใช้ร่วม ── */
 .card input,.tm-t input,.tm-t select{border:1px solid var(--wms-border2);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;background:var(--wms-surface);color:var(--wms-text)}
@@ -139,6 +194,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       <li><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</span></li>
       <li><span class="ic" id="feat-team"></span><span><b>เฉพาะคนในทีม</b>สมัครแล้วรอหัวหน้าอนุมัติก่อนถึงเข้าได้</span></li>
     </ul>
+    <img class="tm-side-art" src="art/mascot-login.webp" alt="" onerror="this.classList.add('img-gone')">
     <div class="tm-side-foot">
       <span class="tm-mode" id="mode">…</span>
       <div class="tm-who" id="who" hidden><span id="who-name"></span><button type="button" class="btn" id="out">ออกจากระบบ</button></div>
@@ -184,7 +240,8 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     </form>
 
     <section id="v-wait" class="card" hidden>
-      <div class="tm-big">⏳</div>
+      <img class="tm-art" src="art/mascot-wait.webp" alt="" onerror="this.classList.add('img-gone');this.nextElementSibling.hidden=false">
+      <div class="tm-big" hidden>⏳</div>
       <h2>รอหัวหน้าอนุมัติ</h2>
       <p class="hint">ชื่อ <b id="wait-name"></b> · <span id="wait-email"></span><br>หน้านี้เช็คให้เองทุก 20 วินาที อนุมัติแล้วเข้าได้เลย</p>
       <div class="row"><button type="button" class="btn pri" id="wait-re">เช็คอีกครั้ง</button><button type="button" class="btn link" id="wait-edit">แก้ชื่อ</button></div>
@@ -221,16 +278,19 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 
   <div class="tm-body">
     <div id="t-home">
-      <div class="tm-tiles" id="home-tiles"></div>
+      <div class="td-hello">
+        <img class="td-mascot" src="art/mascot-hello.webp" alt="" onerror="this.classList.add('img-gone')">
+        <div class="td-hi"><b id="td-greet">สวัสดี</b><span id="td-date"></span></div>
+        <span class="td-sync" id="td-sync"></span>
+      </div>
       <p class="tm-data" id="home-data" hidden></p>
-      <div class="tm-scroll"><table class="tm-t">
-        <thead><tr><th>หน้า</th><th>ใช้ทำอะไร</th><th>ในเครื่องนี้</th><th></th></tr></thead>
-        <tbody>
-          <tr><td><a class="tm-pg" data-go="roster" href="roster/"><img src="../icons/calendar.png" alt="">ตารางกะ</a></td><td class="wrap">กะ · คาบ · วันลา · OS เสริม · KPI · ลิงก์ HR</td><td id="pg-roster"></td><td class="end"><a class="btn" data-go="roster" href="roster/">เปิด</a></td></tr>
-          <tr><td><a class="tm-pg" data-go="shiftlog" href="shiftlog/"><img src="../icons/notebook.png" alt="">สมุดกะ</a></td><td class="wrap">งานค้าง · ส่งต่อกะ · งานเสร็จ · OT · สรุปเดือน</td><td id="pg-shiftlog"></td><td class="end"><a class="btn" data-go="shiftlog" href="shiftlog/">เปิด</a></td></tr>
-        </tbody>
-        <tbody id="home-share"></tbody>
-      </table></div>
+      <div id="td-body"></div>
+      <div class="td-acts">
+        <a class="btn pri" data-go="shiftlog" data-h="#add" href="shiftlog/#add">＋ ออเดอร์ติดปัญหา</a>
+        <a class="btn" data-go="shiftlog" href="shiftlog/">🏁 งานเสร็จ · 📦 ออเดอร์</a>
+        <a class="btn" data-go="roster" href="roster/">📅 ตารางกะ</a>
+      </div>
+      <div class="td-head" id="td-head" hidden></div>
     </div>
 
     <div id="t-team" hidden>
@@ -283,13 +343,18 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 <script src="../wms-gas.js"></script>
 <script src="roster/roster-sync.js"></script>
 <script src="team-sync.js"></script>
+<script>window.WMS_ROSTER_KEY = 'wms:team:roster';</script>
+<script src="../wms-shifts.js"></script>
+<script src="roster/roster-people.js"></script>
+<script src="roster/roster-calc.js"></script>
+<script src="team-today.js"></script>
 <script>
 (function () {
   'use strict';
   var T = window.TeamDB, db = null, sess = null, me = null, tab = 'home', waitTimer = 0, lists = { members: [], requests: [] };
   var TS = window.TeamSync, Q = /[?&]team=demo\b/.test(location.search) ? '?team=demo' : '';
   // แอปทีมเก็บตารางกะในเครื่องใต้ wms:team:roster · wms:roster = ตารางกะที่ WMS เดิมเก็บในเครื่อง ใช้แค่เป็นที่มาตอนยกข้อมูล
-  var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, shares = null;
+  var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, metaKnown = false, shares = null;
   var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode' };
   if (TS) TS.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์ (ข้อมูลอยู่ใน wms:roster) ย้ายมาก่อนอ่าน
   var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
@@ -301,7 +366,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
   function show(v) { VIEWS.forEach(function (k) { $('v-' + k).hidden = k !== v; }); $('gate').hidden = v === 'app'; }
   var SH = window.TeamShell;
   var HEAD = {
-    home: ['gauge', 'ภาพรวม', 'คนในทีม · หน้าในแอปทีม · ข้อมูลตารางกะ / สมุดกะ อยู่ที่ไหน · ทุกหน้าเปิดได้จากเมนูข้าง'],
+    home: ['sun', 'วันนี้', 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้ — ข้อมูลชุดเดียวกับตารางกะ / สมุดกะ ดึงล่าสุดให้เองทุกนาที'],
     team: ['users', 'สมาชิกทีม', 'อนุมัติคนขอเข้าทีม · ตั้งสิทธิ์ · ปิดใช้งาน — หัวหน้าแก้ช่องไหนบันทึกทันที'],
     setup: ['settings', 'ตั้งค่า', 'ยกข้อมูลเดิม / กู้จากไฟล์สำรอง · สำรองไป Drive ทุกคืน · รหัสหน้า HR / Logis · เช็คก่อนปิดชีตเดิม'],
   };
@@ -390,7 +455,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     });
   });
   async function signOutNow() {
-    await db.signOut(); tab = 'home'; syncer = null; meta = null; shares = null; lists = { members: [], requests: [] }; hideCode();
+    await db.signOut(); tab = 'home'; syncer = null; meta = null; metaKnown = false; shares = null; lists = { members: [], requests: [] }; hideCode();
     try { localStorage.removeItem('wms:team:me'); } catch (e) {}
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     await route();
@@ -432,7 +497,8 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     $('head-t').querySelector('h2').textContent = h[1]; $('head-t').querySelector('p').textContent = h[2];
     document.title = h[1] + ' — Outbound Team';
     shell();
-    await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null]);
+    if (t === 'home') renderHome();
+    await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' ? homeSync() : null]);
   }
   async function loadLists() {
     try {
@@ -444,46 +510,92 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     }
     renderHome(); renderTeam();
   }
-  function tile(n, label, cls, href, tip) {
-    var inner = '<b>' + n + '</b><small>' + label + '</small>';
-    return href ? '<a class="tm-tile' + (cls ? ' ' + cls : '') + '" href="' + href + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + inner + '</a>'
-      : '<div class="tm-tile">' + inner + '</div>';
-  }
+  /* ── วันนี้: ใครเข้ากะ ใครลา งานค้าง ออเดอร์ — คิดจากตารางกะชุดเดียวกับหน้าตารางกะ / สมุดกะ (team-today.js) ──
+     เปิดแท็บนี้ / ทุกนาที / กลับมาที่แท็บ = ดึงก้อนที่เปลี่ยนจากแอปทีมลงเครื่อง (TeamSync ตัวเดียวกับสองหน้านั้น) แล้ววาดใหม่ */
+  var TD = window.TeamToday, ART = 'art/';
+  /** รูปใน art/ — ยังไม่มีไฟล์ก็ซ่อนตัวเอง หน้าใช้ได้เหมือนเดิม */
+  function img(name, cls) { return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + ART + name + '.webp" alt="" onerror="this.classList.add(\'img-gone\')">'; }
+  function dshort(s) { var p = String(s).split('-'); return p.length === 3 ? +p[2] + ' ' + MON[+p[1] - 1] : s; }
   function renderHome() {
-    var n = { head: 0, lead: 0, viewer: 0 }, on = 0;
-    lists.members.forEach(function (m) { if (m.active) { on++; n[m.role]++; } });
-    var oc = SH ? SH.openCount() : { n: 0, oldest: '' }, rq = lists.requests.length;
-    $('home-tiles').innerHTML =
-      tile(on, 'คนในทีม (ใช้งานอยู่)', '', '#team', 'ดูรายชื่อสมาชิก') +
-      tile(n.head, 'หัวหน้า') + tile(n.lead, 'หัวหน้ากะ') + tile(n.viewer, 'ดูอย่างเดียว') +
-      (isHead() ? tile(rq, 'รออนุมัติเข้าทีม', rq ? 'warn' : '', '#team', 'อนุมัติในเมนูสมาชิกทีม') : '') +
-      tile(oc.n, 'งานค้างในสมุดกะ', oc.n ? 'warn' : '', 'shiftlog/' + Q, 'นับจากข้อมูลในเครื่องนี้ · เปิดสมุดกะ');
-    [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q; });
-    // ข้อมูลในเครื่องนี้ — หน้าตารางกะ / สมุดกะ เก็บไว้ทุกครั้งที่โหลดจากแอปทีม
-    var d = readKey(STORE_KEY);
-    $('pg-roster').innerHTML = d ? 'พนักงาน ' + d.employees.length + ' คน' + (d.savedAt ? ' <span class="tm-faint">· บันทึก ' + when(d.savedAt) + '</span>' : '')
-      : '<span class="tm-faint">ยังไม่มี — เปิดหน้าแล้วโหลดจากแอปทีมเอง</span>';
-    $('pg-shiftlog').innerHTML = d ? (oc.n ? 'งานค้าง <b>' + oc.n + '</b> รายการ' + (oc.oldest ? ' <span class="tm-faint">· เก่าสุดวันที่ ' + esc(oc.oldest) + '</span>' : '') : 'ไม่มีงานค้าง')
-      : '<span class="tm-faint">ยังไม่มี — เปิดหน้าแล้วโหลดจากแอปทีมเอง</span>';
+    [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q + (a.getAttribute('data-h') || ''); });
+    var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
+    $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
+    $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '');
+    $('td-body').innerHTML = t ? shiftCards(t) + todayTiles(t)
+      : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
+        (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>';
     renderData(); renderHomeShare(); shell();
   }
-  /** หัวหน้า: หน้า HR / Logis เปิดอยู่ไหม · สำรองไป Drive ล่าสุดเมื่อไร (ตั้งในเมนูตั้งค่า) */
-  function renderHomeShare() {
-    $('home-share').innerHTML = !isHead() ? '' : SHARE.map(function (x) {
-      var st = shares && shares[x.kind];
-      return '<tr><td><b>หน้า ' + x.label + '</b> <span class="tm-faint">ลิงก์</span></td><td class="wrap">' + x.what + '</td>' +
-        '<td>' + (!shares ? '<span class="tm-faint">…</span>' : st ? '✓ เปิดอยู่' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
-        '<td class="end"><a class="btn" href="#setup">ตั้งรหัส</a></td></tr>';
-    }).join('') +
-      '<tr><td><b>สำรองไป Drive</b></td><td class="wrap">ข้อมูลทั้งชุด ทุกคืนตี 2</td><td>' + bkText(shares && shares.backup) + '</td>' +
-      '<td class="end"><a class="btn" href="#setup">ตั้งค่า</a></td></tr>';
+  /** การ์ดกะของวันนี้ เรียงตามเวลาเข้า — กะที่ทำงานอยู่ขอบสีม่วง · กะที่เลยเวลาเลิกแล้วยังไม่กด 🏁 เตือน */
+  function shiftCards(t) {
+    return '<div class="td-shifts">' + t.shifts.map(function (s) {
+      var os = s.os + s.extra, max = 10;
+      var done = s.done ? '<div class="td-done ok">🏁 งานเสร็จ ' + esc(s.done.time) + (s.done.by ? ' · ' + esc(s.done.by) : '') + '</div>'
+        : s.ended ? '<div class="td-done miss">เลยเวลาเลิกกะแล้ว · ยังไม่ได้กด 🏁 งานเสร็จ</div>'
+        : s.now ? '<div class="td-done">กำลังทำงาน</div>' : '';
+      var ppl = s.people.length
+        ? '<div class="td-ppl">' + s.people.slice(0, max).map(function (p) { return '<span' + (p.os ? ' class="os" title="OS ประจำ"' : '') + '>' + esc(TD.short(p)) + '</span>'; }).join('') +
+          (s.people.length > max ? '<span>+' + (s.people.length - max) + '</span>' : '') + '</div>'
+        : '<div class="td-sub">' + (t.noPeriod ? 'ยังไม่มีคาบที่มีวันนี้ — ตั้งในตารางกะ แท็บคาบเปลี่ยนกะ' : 'ไม่มีใครเข้ากะนี้วันนี้') + '</div>';
+      return '<a class="td-shift' + (s.now ? ' now' : '') + '" href="roster/' + Q + '">' +
+        '<div class="td-band ' + s.art + '">' + img('shift-' + s.art) + (s.now ? '<span class="td-badge">ตอนนี้</span>' : '') + '</div>' +
+        '<div class="td-sb"><div class="td-sh"><b>' + esc(s.name) + '</b><span>' + esc(s.time) + '</span></div>' +
+        '<div class="td-n">' + s.total + ' <small>คน' + (s.total ? ' · พนักงาน ' + s.staff + (os ? ' · OS ' + os + (s.extraReq ? ' (ตามที่ขอ)' : '') : '') : '') + '</small></div>' +
+        ppl + done + '</div></a>';
+    }).join('') + '</div>';
   }
+  function todayTiles(t) {
+    var lv = t.leave, lt = t.late, o = t.open, od = t.orders.today, yd = t.orders.yDone;
+    var who = lv.map(function (x) { return esc(TD.short(x)) + ' ' + esc(x.label); })
+      .concat(lt.map(function (x) { return esc(TD.short(x)) + ' สาย ' + x.min + ' นาที'; }));
+    function n(v) { return Number(v).toLocaleString('th-TH'); }
+    return '<div class="td-tiles">' +
+      '<a class="td-tile' + (lv.length ? ' warn' : '') + '" href="roster/' + Q + '"><div><small>ลา / ขาด วันนี้</small><b>' + lv.length + '</b>' +
+        '<div class="td-sub">' + (who.length ? who.join(' · ') : 'มาครบตามตาราง') + '</div></div></a>' +
+      '<a class="td-tile' + (o.old ? ' warn' : '') + '" href="shiftlog/' + Q + '"><div><small>งานค้างในสมุดกะ</small><b>' + o.n + '</b>' +
+        '<div class="td-sub">' + (!o.n ? 'ไม่มีงานค้าง' : o.old ? 'ค้างข้ามวัน ' + o.old + ' งาน · เก่าสุด ' + esc(dshort(o.oldest)) : 'เป็นงานของวันนี้ทั้งหมด') + '</div></div>' +
+        (o.n ? '' : img('mascot-ok')) + '</a>' +
+      '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
+        '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
+        (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>' +
+      '</div>';
+  }
+  /** หัวหน้า: แถวเล็กท้ายหน้า — คนในทีม / คำขอ · สำรองไป Drive · ลิงก์ HR (ตั้งในเมนูสมาชิกทีม / ตั้งค่า) */
+  function renderHomeShare() {
+    var box = $('td-head');
+    box.hidden = !isHead();
+    if (!isHead()) { box.innerHTML = ''; return; }
+    var rq = lists.requests.length, on = lists.members.filter(function (m) { return m.active; }).length, hr = shares && shares.hr;
+    box.innerHTML = '<span>หัวหน้า</span>' +
+      '<a href="#team">👥 ทีม ' + on + ' คน' + (rq ? ' · <span class="tm-warn">รออนุมัติ ' + rq + '</span>' : '') + '</a>' +
+      '<a href="#setup">☁ สำรอง · ' + bkText(shares && shares.backup) + '</a>' +
+      '<a href="#setup">ลิงก์ HR · ' + (!shares ? '…' : !hr ? '<span class="tm-faint">ปิดอยู่</span>' : hr.used ? '✓ เปิดล่าสุด ' + when(hr.used) : '<span class="tm-warn">ยังไม่มีใครเปิด</span>') + '</a>';
+  }
+  /* ดึงของล่าสุดจากแอปทีม — เฉพาะตอนแท็บวันนี้เปิดอยู่ */
+  var pulledAt = 0;
+  function syncStatus(state, info) {
+    var el = $('td-sync'), bad = false, txt = '';
+    if (state === 'pulled' || state === 'synced' || state === 'saved' || state === 'readonly') { pulledAt = Date.now(); }
+    if (state === 'offline') { txt = '⚠ ต่อเน็ตไม่ได้ — ใช้ข้อมูลในเครื่อง'; bad = true; }
+    else if (state === 'error' || state === 'login') { txt = '⚠ ' + String((info && info.error) || 'ดึงข้อมูลไม่ได้').slice(0, 80); bad = true; }
+    else if (state === 'saving' || state === 'pending') txt = 'กำลังส่งของเครื่องนี้…';
+    else if (pulledAt) txt = 'ข้อมูลล่าสุด ' + when(new Date(pulledAt).toISOString()).split(' ').pop();
+    el.textContent = txt; el.className = 'td-sync' + (bad ? ' bad' : '');
+  }
+  var homeBusy = false;
+  async function homeSync() {
+    if (homeBusy || !db || $('v-app').hidden || tab !== 'home' || !myMember()) return;
+    homeBusy = true;
+    try { await teamSync().sync(); } catch (e) {} finally { homeBusy = false; }
+    if (tab === 'home' && !$('v-app').hidden) renderHome();
+  }
+  setInterval(function () { if (!document.hidden) homeSync(); }, 60000);
 
   /* ── ข้อมูลตารางกะ / สมุดกะ ในแอปทีม: ยกแล้วหรือยัง ── */
   var FROM = { sheet: 'ชีตเดิม', device: 'เครื่องของหัวหน้า', file: 'ไฟล์', backup: 'ไฟล์สำรอง' };
   var FROM_HERE = { sheet: 'ชีตเดิม', device: 'เครื่องนี้', file: 'ไฟล์', backup: 'ไฟล์สำรอง' };
   async function loadMeta() {
-    try { var r = await db.kvGet([TS.META]); meta = r[0] && r[0].v ? r[0].v : null; }
+    try { var r = await db.kvGet([TS.META]); meta = r[0] && r[0].v ? r[0].v : null; metaKnown = true; }
     catch (e) { return; }
     renderData(); renderImport(); renderOff();
   }
@@ -492,10 +604,11 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     return 'ยกข้อมูลเดิมขึ้นแล้ว ' + when(meta.at) + (meta.by ? ' โดย ' + meta.by : '') + ' · จาก' + (FROM[meta.from] || meta.from || '?') +
       (meta.savedAt ? ' (ข้อมูลบันทึกล่าสุด ' + when(meta.savedAt) + ')' : '');
   }
+  /** หน้าวันนี้: เตือนเฉพาะตอนยังไม่ได้ยกข้อมูล (ยกแล้วไม่ต้องบอกทุกวัน — ดูที่มาได้ในตั้งค่า) */
   function renderData() {
     var box = $('home-data');
-    box.hidden = false;
-    if (meta) { box.className = 'tm-data'; box.textContent = '☁ ตารางกะ / สมุดกะ เก็บที่แอปทีม · ' + metaText(); return; }
+    box.hidden = !metaKnown || !!meta;
+    if (box.hidden) return;
     box.className = 'tm-data warn';
     if (isHead()) box.innerHTML = '⚠ ยังไม่ได้ยกข้อมูลตารางกะ / สมุดกะ เดิมขึ้นแอปทีม — <a href="#setup">ไปที่ตั้งค่า</a>';
     else box.textContent = '⚠ หัวหน้ายังไม่ได้ยกข้อมูลตารางกะ / สมุดกะ เดิมขึ้นแอปทีม — ตอนนี้ยังใช้ได้แค่ข้อมูลในเครื่องตัวเอง';
@@ -534,7 +647,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch (e) {} return {}; },
       ask: function (m) { return confirm(m); },
       canApply: function () { return true; },
-      status: function () {},
+      status: syncStatus,
     });
     return syncer;
   }
@@ -790,7 +903,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
     await loadLists();
   });
   $('team-re').addEventListener('click', function () { busy($('team-re'), function () { return openTab(tab); }); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('v-app').hidden) loadLists(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('v-app').hidden) { loadLists(); homeSync(); } });
 
   /* โหมดซ้อม: กดสองครั้งถึงล้าง */
   var resetArm = 0;
@@ -808,7 +921,7 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
       var mm = JSON.parse(localStorage.getItem('wms:team:me') || 'null');
       if (mm && mm.mode === 'demo') localStorage.removeItem('wms:team:me');
     } catch (e) {}
-    syncer = null; meta = null; shares = null; hideCode();
+    syncer = null; meta = null; metaKnown = false; shares = null; pulledAt = 0; hideCode();
     route();
   });
 

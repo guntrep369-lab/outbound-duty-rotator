@@ -1,0 +1,161 @@
+/**
+ * public/team/team-today.js — หน้า "วันนี้" ของแอปทีม (ใครเข้ากะ ใครลา งานค้าง ออเดอร์)
+ * คิดจากข้อมูลตารางกะชุดเดียวกับหน้าตารางกะ / สมุดกะ — ข้อมูลสมมติทั้งหมด
+ */
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const win = {};
+const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
+new Function('window', read('wms-shifts.js'))(win);
+new Function('window', read('team/roster/roster-people.js'))(win);
+new Function('window', read('team/roster/roster-calc.js'))(win);
+new Function('window', read('team/team-today.js'))(win);
+const TD = win.TeamToday;
+
+// คาบเริ่ม 15 พ.ย. กลุ่ม A กะเช้า · วันที่ใช้ทดสอบ 8 ธ.ค. 2026 (อังคาร)
+const DATA = {
+  periods: [{ id: 'p1', start: '2026-11-15', groupA: 'morning' }],
+  holidays: [{ date: '2026-12-05', name: 'วันพ่อแห่งชาติ' }],
+  employees: [
+    { name: 'นายสมชาย ใจดี', nick: 'ชาย', group: 'A', dayOff: 0 },
+    { name: 'นางสาววิภา สมมติ', group: 'A', dayOff: 0 },
+    { name: 'นายมานพ ทดสอบ', group: 'A', dayOff: 2 },          // หยุดอังคาร — ไม่ขึ้นทั้งคนมาและคนลา
+    { name: 'นายก้อง บ่ายดี', group: 'B', dayOff: 0 },
+  ],
+  outsource: [{ name: 'OS เอ', group: 'A' }],
+  overrides: { '2026-12-08|นางสาววิภา สมมติ': 'SL' },
+  late: { '2026-12-08|นายก้อง บ่ายดี': 15 },
+  osExtra: { '2026-12-08|morning': { req: 3 } },
+  shiftLog: {
+    a: { kind: 'order', open: true, date: '2026-12-06' },
+    b: { kind: 'handover', open: true, date: '2026-12-08' },
+    c: { kind: 'order', open: false, date: '2026-12-01' },
+    'ack-2026-12-08-morning': { kind: 'ack', open: true, date: '2026-12-08' },
+    'orders-2026-12-08': { kind: 'orders', date: '2026-12-08', shift: 'morning', orders: 1240, pieces: 1890, by: 'ชาย' },
+    'done-2026-12-07-morning': { kind: 'done', date: '2026-12-07', shift: 'morning', time: '15:50', by: 'ชาย' },
+    'done-2026-12-07-evening': { kind: 'done', date: '2026-12-07', shift: 'evening', time: '23:40', by: 'ก้อง' },
+  },
+};
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m);
+
+describe('หน้าวันนี้ — คนเข้ากะ / ลา / สาย', () => {
+  const t = TD.build(DATA, at(8, 10, 30));
+
+  it('การ์ดกะเรียงตามเวลาเข้า · 10:30 = กะเช้ากำลังทำงาน', () => {
+    expect(t.date).toBe('2026-12-08');
+    expect(t.shifts.map((s) => [s.id, s.name, s.time, s.now, s.ended])).toEqual([
+      ['morning', 'กะเช้า', '07:00-16:00', true, false],
+      ['evening', 'กะบ่าย', '16:00-24:00', false, false],
+    ]);
+    expect(t.shifts.map((s) => s.art)).toEqual(['morning', 'evening']);
+  });
+
+  it('นับแบบแถว "มาทำงาน" ของตารางกะ: พนักงาน + OS ประจำ + OS เสริม (ยังไม่กรอกมาจริง = ตามที่ขอ)', () => {
+    const m = t.shifts[0];
+    expect(m.people.map((p) => p.name)).toEqual(['นายสมชาย ใจดี', 'OS เอ']);
+    expect(m.people[1].os).toBe(true);
+    expect([m.staff, m.os, m.extra, m.extraReq, m.total]).toEqual([1, 1, 3, true, 5]);
+    expect(t.shifts[1].people.map((p) => p.name)).toEqual(['นายก้อง บ่ายดี']);
+  });
+
+  it('ลา / ขาด แยกออกมา (คนหยุดประจำไม่ขึ้น) · สายบอกนาที', () => {
+    expect(t.leave).toEqual([{ name: 'นางสาววิภา สมมติ', nick: '', label: 'ลาป่วย', shift: 'morning' }]);
+    expect(t.late).toEqual([{ name: 'นายก้อง บ่ายดี', nick: '', min: 15, shift: 'evening' }]);
+    expect(JSON.stringify(t)).not.toContain('มานพ');
+  });
+});
+
+describe('หน้าวันนี้ — สมุดกะ / ออเดอร์', () => {
+  it('งานค้าง: ไม่นับ ack / ที่ปิดแล้ว · ค้างข้ามวันแยกให้เห็น', () => {
+    expect(TD.build(DATA, at(8, 10)).open).toEqual({ n: 2, old: 1, oldest: '2026-12-06' });
+  });
+
+  it('ออเดอร์วันนี้ที่กะเช้ากรอก · เมื่อวานกะสุดท้ายเสร็จกี่โมง', () => {
+    const o = TD.build(DATA, at(8, 10)).orders;
+    expect(o.today).toEqual({ orders: 1240, pieces: 1890, by: 'ชาย' });
+    expect(o.yDone).toEqual({ time: '23:40', name: 'กะบ่าย' });
+    expect(TD.build(DATA, at(9, 10)).orders.today).toBeNull();
+  });
+
+  it('17:00 กะเช้าเลยเวลาเลิกแล้วยังไม่กด 🏁 = เตือน · กดแล้วเห็นเวลา', () => {
+    const t = TD.build(DATA, at(8, 17));
+    expect(t.shifts.map((s) => [s.now, s.ended, s.done])).toEqual([[false, true, null], [true, false, null]]);
+    const d2 = { ...DATA, shiftLog: { ...DATA.shiftLog, 'done-2026-12-08-morning': { kind: 'done', time: '16:20', by: 'ชาย' } } };
+    expect(TD.build(d2, at(8, 17)).shifts[0].done).toEqual({ time: '16:20', by: 'ชาย' });
+  });
+
+  it('ตี 6 ก่อนกะแรกเข้า — ยังไม่มีกะไหนของวันนี้เริ่ม', () => {
+    expect(TD.build(DATA, at(9, 6)).shifts.map((s) => [s.now, s.ended])).toEqual([[false, false], [false, false]]);
+  });
+});
+
+describe('หน้าวันนี้ — กรณีข้อมูลไม่ครบ / ข้อความ', () => {
+  it('วันหยุดพิเศษขึ้นชื่อวัน · ทุกคนหยุด = ไม่มีคนเข้ากะ ไม่มีคนลา', () => {
+    const t = TD.build(DATA, at(5, 9));
+    expect(t.holiday).toBe('วันพ่อแห่งชาติ');
+    expect(t.shifts.every((s) => s.people.length === 0)).toBe(true);
+    expect(t.leave).toEqual([]);
+  });
+
+  it('ยังไม่มีคาบ / ข้อมูลว่าง — ไม่พัง ได้การ์ดกะเปล่า', () => {
+    for (const d of [{}, { employees: [] }, null]) {
+      const t = TD.build(d, at(8, 10));
+      expect(t.noPeriod).toBe(true);
+      expect(t.shifts).toHaveLength(2);
+      expect(t.shifts.every((s) => s.total === 0 && s.people.length === 0)).toBe(true);
+      expect(t.open).toEqual({ n: 0, old: 0, oldest: '' });
+    }
+  });
+
+  it('ชื่อในการ์ด: ชื่อเล่นก่อน ไม่มีใช้ชื่อแรก (ตัดคำนำหน้า)', () => {
+    expect(TD.short({ name: 'นายสมชาย ใจดี', nick: 'ชาย' })).toBe('ชาย');
+    expect(TD.short({ name: 'นางสาววิภา สมมติ' })).toBe('วิภา');
+    expect(TD.short({ name: 'OS เอ' })).toBe('OS');
+    expect(TD.short({ name: 'OS เอ', os: true })).toBe('OS เอ');
+  });
+
+  it('วันที่ไทย · คำทักตามเวลา · รูปประจำกะตามเวลาเข้า', () => {
+    expect(TD.dateText(at(5, 9))).toBe('เสาร์ 5 ธ.ค. 2569');
+    expect([4, 8, 13, 19].map((h) => TD.greet(at(8, h)))).toEqual(['ดึกแล้ว ทำงานกะดึกอยู่', 'สวัสดีตอนเช้า', 'สวัสดีตอนบ่าย', 'สวัสดีตอนเย็น']);
+    expect(['07:00', '10:00', '16:00', '22:00'].map(TD.art)).toEqual(['morning', 'morning', 'evening', 'night']);
+  });
+});
+
+describe('หน้าแรกแอปทีมใช้หน้าวันนี้', () => {
+  const PAGE = read('team/index.html'), LOG = read('team/shiftlog/index.html'), SHELL = read('team/team-shell.js');
+
+  it('โหลดตัวคิดกฎช่องตัวเดียวกับหน้าตารางกะ แล้วค่อย team-today.js', () => {
+    const order = ['../wms-shifts.js', 'roster/roster-people.js', 'roster/roster-calc.js', 'team-today.js'].map((s) => PAGE.indexOf('<script src="' + s + '">'));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const id of ['td-greet', 'td-date', 'td-sync', 'td-body', 'td-head']) expect(PAGE).toContain(`id="${id}"`);
+  });
+
+  it('เมนูแรกชื่อ "วันนี้" · ปุ่มเพิ่มออเดอร์เปิดฟอร์มในสมุดกะ (#add) แล้วล้าง #', () => {
+    expect(SHELL).toContain("{ id: 'home', label: 'วันนี้', icon: 'sun'");
+    expect(PAGE).toContain('data-go="shiftlog" data-h="#add"');
+    expect(LOG).toContain("if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}");
+  });
+
+  it('รูปใน art/ ทุกรูปซ่อนตัวเองถ้าไม่มีไฟล์ (ไม่ขึ้นไอคอนรูปแตก)', () => {
+    for (const src of [PAGE, LOG]) {
+      const tags = src.match(/<img[^>]*art\/[^>]*>/g) || [];
+      expect(tags.length).toBeGreaterThan(0);
+      for (const tag of tags) expect(tag).toMatch(/onerror=/);
+    }
+    expect(PAGE).toContain("onerror=\"this.classList.add(\\'img-gone\\')\"");
+  });
+
+  it('น้องกล่องทุกท่าที่หน้าแอปทีมชี้ไปมีไฟล์ใน team/art/ (รูปประจำกะยังไม่มีได้ — ขึ้นสีพื้นแทน)', () => {
+    const names = new Set([...PAGE.matchAll(/art\/(mascot-[a-z]+)\.webp/g), ...PAGE.matchAll(/img\('(mascot-[a-z]+)'\)/g), ...LOG.matchAll(/art\/(mascot-[a-z]+)\.webp/g)].map((m) => m[1]));
+    expect(names.size).toBeGreaterThan(3);
+    for (const n of names) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', n + '.webp')), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
+  });
+
+  it('ดึงของล่าสุดจากแอปทีมเฉพาะตอนแท็บวันนี้เปิดอยู่ (ตัวซิงก์เดียวกับสองหน้า)', () => {
+    expect(PAGE).toContain("if (homeBusy || !db || $('v-app').hidden || tab !== 'home' || !myMember()) return;");
+    expect(PAGE).toContain('status: syncStatus,');
+  });
+});
