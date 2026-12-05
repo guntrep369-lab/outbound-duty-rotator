@@ -338,6 +338,43 @@ body.sheet-open{overflow:hidden}
 .mtbl td.nw{white-space:nowrap}
 .mtbl td.txt{min-width:180px;white-space:pre-wrap}
 
+/* ═══ 🎯 ส่งผิด / หยิบผิด ═══ */
+.er-line{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px dashed currentColor;padding-top:7px;margin-top:1px}
+.er-q{font-weight:700;color:#92400e;background:#fef3c7;border-radius:20px;padding:3px 10px}
+.er-none{background:var(--wms-success);color:#fff;border:none;border-radius:var(--radius-sm);padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;min-height:34px}
+.er-none:hover{filter:brightness(.92)}
+.er-ans{font-weight:600}
+.er-ans.yes{color:#b91c1c}
+.rc.on[data-g=er]{background:#eef2ff;color:#4338ca;border-color:#818cf8}
+.rc.on[data-g=after]{background:#fef2f2;color:#b91c1c;border-color:#f87171}
+.rc.on[data-g=before]{background:#f0fdf4;color:#15803d;border-color:#4ade80}
+.er-src{font-size:12px;color:var(--txt2);margin:-4px 0 12px}
+.er-gap{margin-bottom:10px}
+.er-slots{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}
+.er-slot{display:inline-flex;align-items:center;gap:4px;border:1px solid #f59e0b;background:#fff;border-radius:20px;padding:2px 3px 2px 10px;font-size:12.5px;color:#92400e;white-space:nowrap}
+.er-slot button{border:none;background:var(--wms-success);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.er-slot button.add{background:transparent;color:inherit;border:1px solid #f59e0b;padding:2px 8px}
+.fchip{border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.fchip.after{background:#fef2f2;color:#b91c1c}
+.fchip.before{background:#f0fdf4;color:#15803d}
+.tile.good .tile-v{color:#15803d}
+.er-star{color:var(--open);font-size:18px;vertical-align:top;margin-left:2px}
+.er-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
+@media(max-width:900px){.er-cols{grid-template-columns:minmax(0,1fr)}}
+.er-sub{font-size:12px;font-weight:700;color:var(--txt2);margin:6px 0 8px}
+.bar-t.er{display:flex}
+.bar-t.er .bar-f{flex:none}
+.bar-f.er-b{background:#fbbf24}
+.er-pct{width:38px;text-align:right;font-size:11.5px;color:var(--txt3);font-variant-numeric:tabular-nums}
+.er-key{display:inline-block;width:10px;height:10px;border-radius:2px;background:#f87171;vertical-align:middle;margin:0 3px 0 8px}
+.er-key.b{background:#fbbf24}
+.er-tbl td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.er-tbl td.txt{min-width:150px}
+.er-by{color:var(--txt2);font-size:12px}
+.btn-s.er-on{border-color:#f87171;color:#b91c1c}
+.er-msg{font-size:12px;color:var(--txt2)}
+.mtbl td.er-bad{color:#b91c1c}
+
 @media(max-width:560px){.sl-main{padding:12px 12px 32px}.card{padding:14px 14px}}
 @media print{
   .no-print,.mod-subnav{display:none!important}
@@ -369,6 +406,7 @@ body.sheet-open{overflow:hidden}
       <button type="button" class="mod-tab active" data-page="log" onclick="showPage('log',this)">📓 ต่องาน</button>
       <button type="button" class="mod-tab" data-page="day" onclick="showPage('day',this)">📅 ย้อนดูรายวัน</button>
       <button type="button" class="mod-tab" data-page="month" onclick="showPage('month',this)">📊 สรุปเดือน</button>
+      <button type="button" class="mod-tab" data-page="err" onclick="showPage('err',this)">🎯 ส่งผิด</button>
     </nav>
   </div>
 
@@ -407,6 +445,41 @@ body.sheet-open{overflow:hidden}
       <span class="day-txt" id="day-txt"></span>
     </div>
     <div id="day-out"></div>
+  </section>
+</div>
+
+<!-- ═══ ส่งผิด / หยิบผิด ═══ -->
+<div id="page-err" class="page">
+  <div class="m-bar no-print">
+    <div class="fg"><label for="e-month">เดือน</label><input id="e-month" type="month" onchange="renderErr()"></div>
+    <button type="button" class="btn-add" onclick="errNew()">＋ บันทึกส่งผิด</button>
+    <span class="sp"></span>
+    <span class="er-msg" id="e-msg"></span>
+    <button type="button" class="btn-s" onclick="errXlsx()">⬇️ Excel</button>
+    <button type="button" class="dn-i" id="e-i" aria-expanded="false" aria-controls="e-note" title="คิดยังไง" onclick="errNote()">ⓘ</button>
+  </div>
+  <div class="dn-plan-note" id="e-note" hidden>บันทึกเฉพาะตอนเกิด ไม่ต้องโหลดรีพอร์ต · ปิดกะกด <b>✓ ไม่มี</b> ทีเดียว (แยก "ไม่มีจริง" กับ "ลืมกรอก" ได้) ·
+    <b>ความแม่นยำ</b> = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ ใช้ออเดอร์ที่กะเช้ากรอกทุกวัน นับเฉพาะวันที่กรอก ·
+    <b>ด่านตรวจ</b> = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ % · <b>ตอบครบ</b> นับตั้งแต่วันแรกที่มีคนกด ✓ ไม่มี · ตัวเลขมี <b>*</b> = ยังไม่ครบ ดูแถบเหลือง ·
+    ไม่ใส่ชื่อคนผิด ดูที่ขั้นตอน — แก้แถวบนสุดของ "ผิดแบบไหน / เพราะ" ก่อน ได้ผลมากสุด</div>
+  <div class="tiles" id="e-tiles"></div>
+  <div id="e-gaps"></div>
+  <section class="card">
+    <div class="card-title">รายการ <span class="cnt" id="e-count">0</span><span class="sp"></span><div class="dn-chips no-print" id="e-chips" role="group" aria-label="กรองรายการ"></div></div>
+    <div class="tbl-x"><table class="mtbl er-tbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เจอ</th><th>ผิดแบบไหน</th><th>เกิดตอน</th><th>เพราะ</th><th>Order ID</th><th>ออเดอร์</th><th>SKU</th><th>เกิดอะไร</th><th>แก้ / กันยังไง</th><th>คนบันทึก</th><th class="no-print"></th></tr></thead><tbody id="e-rows"></tbody></table></div>
+  </section>
+  <section class="card">
+    <div class="card-title">ผิดเพราะอะไรบ่อยสุด <span class="hint"><span class="er-key"></span>หลุดถึงลูกค้า<span class="er-key b"></span>จับได้ก่อนส่ง</span></div>
+    <div class="er-cols">
+      <div><div class="er-sub">ผิดแบบไหน</div><div id="e-type"></div></div>
+      <div><div class="er-sub">เพราะ</div><div id="e-cause"></div></div>
+      <div><div class="er-sub">เกิดตอน</div><div id="e-where"></div></div>
+      <div><div class="er-sub">กะ</div><div id="e-shift"></div></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-title">📈 ย้อนหลัง 6 เดือน</div>
+    <div class="tbl-x"><table class="mtbl" id="e-trend"></table></div>
   </section>
 </div>
 
@@ -483,6 +556,36 @@ body.sheet-open{overflow:hidden}
 <!-- ═══ ฟอร์มบันทึก — เปิดจากปุ่ม ＋ หรือ แก้ไข ═══
      โชว์แค่ช่องที่ต้องใช้ทุกครั้ง (เลขออเดอร์ สินค้าที่ติด ติดเพราะ หมายเหตุ)
      ที่ระบบเติมให้แล้วหรือแทบไม่ต้องแก้ (ขนส่ง consign วันที่ กะ) ซ่อนไว้หลังลิงก์ -->
+<div class="sheet-bg no-print" id="err-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="er-title">
+    <div class="sheet-h"><span id="er-title">🎯 บันทึกส่งผิด / หยิบผิด</span><button type="button" class="sheet-x" onclick="errClose()" aria-label="ปิด">✕</button></div>
+    <div class="sheet-b">
+      <div class="er-src" id="er-src" hidden></div>
+      <div class="fg"><div class="fg-l">เจอตอนไหน</div><div class="rg-c" id="er-found" role="radiogroup" aria-label="เจอตอนไหน"></div></div>
+      <div class="fg"><div class="fg-l">ผิดแบบไหน</div><div class="rg-c" id="er-type" role="radiogroup" aria-label="ผิดแบบไหน"></div></div>
+      <div class="fg"><div class="fg-l">เกิดตอน <span class="hint">ไม่รู้ข้ามได้</span></div><div class="rg-c" id="er-where" role="radiogroup" aria-label="เกิดตอน"></div></div>
+      <div class="fg"><div class="fg-l">เพราะ <span class="hint">ไม่รู้ข้ามได้</span></div><div class="rg-c" id="er-cause" role="radiogroup" aria-label="เพราะ"></div></div>
+      <div class="f-row3">
+        <div class="fg"><label for="er-order">Order ID</label><input id="er-order" type="text" autocomplete="off"></div>
+        <div class="fg"><label for="er-n">กี่ออเดอร์</label><input id="er-n" type="text" inputmode="numeric" autocomplete="off"></div>
+        <div class="fg"><label for="er-sku">SKU</label><input id="er-sku" type="text" autocomplete="off"></div>
+      </div>
+      <div class="fg"><label for="er-text">เกิดอะไร <span class="hint">ถ้ามี</span></label><textarea id="er-text" rows="2" placeholder="เช่น ลูกค้าสั่ง 5FT ได้ 6FT"></textarea></div>
+      <div class="fg"><label for="er-fix">แก้ / กันไม่ให้เกิดอีก <span class="hint">ถ้ามี</span></label><textarea id="er-fix" rows="2" placeholder="เช่น แยกโล 5FT กับ 6FT ติดป้ายสี"></textarea></div>
+      <div class="f-row">
+        <div class="fg"><label for="er-date">วันที่ <span class="hint">วันที่ส่ง ถ้ารู้</span></label><input id="er-date" type="date"></div>
+        <div class="fg"><label for="er-shift">กะ</label><select id="er-shift"></select></div>
+      </div>
+      <div class="hint">ไม่ต้องใส่ชื่อคนผิด — ดูที่ขั้นตอน จะได้กล้าบันทึกกันจริง</div>
+    </div>
+    <div class="sheet-f">
+      <button type="button" class="btn-del" id="er-del" onclick="errDel()" hidden>ลบ</button>
+      <span class="sp"></span>
+      <button type="button" class="btn-cancel" onclick="errClose()">ปิด</button>
+      <button type="button" class="btn-ok" onclick="errSave()">บันทึก</button>
+    </div>
+  </div>
+</div>
 <div class="sheet-bg no-print" id="sheet" hidden>
   <div class="sheet" id="form-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
     <div class="sheet-h"><span id="form-title">ออเดอร์ติดปัญหา</span><button type="button" class="sheet-x" onclick="closeForm()" aria-label="ปิด">✕</button></div>
@@ -644,7 +747,13 @@ function actsHtml(e){
     h+='<button type="button" class="btn-s done" onclick="closeEntry('+id+')">✓ '+(e.kind==='order'?'ส่งออกแล้ว':'เสร็จแล้ว')+'</button>';
     h+='<button type="button" class="btn-s" onclick="addUpdate('+id+')">📝 อัปเดต</button>';
   }else h+='<button type="button" class="btn-s" onclick="reopenEntry('+id+')">↺ ยังไม่เสร็จ</button>';
-  return h+'<button type="button" class="btn-s" onclick="editEntry('+id+')">✎ แก้ไข</button>';
+  h+='<button type="button" class="btn-s" onclick="editEntry('+id+')">✎ แก้ไข</button>';
+  if(e.kind==='order'){
+    var ln=errLinkOf(e.id);
+    h+=ln?'<button type="button" class="btn-s er-on" onclick="errEdit('+jsAttr(ln)+')" title="นับในแท็บ 🎯 ส่งผิดแล้ว — กดดู / แก้">🎯 ส่งผิด</button>':
+      '<button type="button" class="btn-s" onclick="errFromOrder('+id+')" title="ออเดอร์นี้ติดเพราะหยิบผิด / แพ็คผิด — นับในแท็บ 🎯 ส่งผิด">🎯 นับเป็นส่งผิด</button>';
+  }
+  return h;
 }
 
 function shortDay(d){return L.dayText(d).replace(/ \d{4}$/,'');}   // ในตารางไม่ต้องมีปี
@@ -953,7 +1062,7 @@ function renderDone(){
       '<label class="oxr-in">เสร็จ <input type="time" data-f="time" value="'+esc(r.time)+'"'+at+'></label>'+ordText(s.date)+
       (ov>0||r.reason?'<label class="oxr-in">เพราะ <select data-f="reason"'+at+'>'+reasonOpts(r.reason||'')+'</select></label>':'')+
       '<span class="oxr-by">'+esc(r.by||'')+' '+hm(r.at)+'</span>'+
-      '<button type="button" class="btn-s" onclick="doneUndo('+k+')">↺ ยังไม่เสร็จ</button></div>';
+      '<button type="button" class="btn-s" onclick="doneUndo('+k+')">↺ ยังไม่เสร็จ</button>'+errAskHtml(s.date,s.shift)+'</div>';
   }).join('');
 }
 function doneWho(){var who=author();if(!who){who=prompt('ชื่อหัวหน้ากะ');if(who===null||!who.trim())return '';who=who.trim();}return who;}
@@ -1301,7 +1410,7 @@ function renderDay(){
 function dayStep(n){var inp=el('day');inp.value=addD(inp.value||nowShift().date,n);renderDay();}
 function dayToday(){el('day').value='';renderDay();}
 
-function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();}
+function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();}
 
 /* งานค้างทั้งหมดเป็นข้อความ ไว้วางในกลุ่ม LINE ตอนส่งกะ หรือส่งให้ทีม Logis */
 function openText(){
@@ -1652,6 +1761,196 @@ function renderMonth(){
   renderDoneMonth(ym);
 }
 
+// ── 🎯 ส่งผิด / หยิบผิด — บันทึกตอนเกิด · ปิดกะกด ✓ ไม่มี ทีเดียว · ความแม่นยำจากออเดอร์ที่กะเช้ากรอก ──
+/* กะไหนต้องตอบ — มีตารางกะ: กะที่มีคนทำงาน · ไม่มี: กะที่กดงานเสร็จแล้ว */
+function errWorked(d,sh){var h=headOf(d,sh);return h?h.total>0:!!L.doneOf(log(),d,sh);}
+function errOpt(){return {today:nowShift().date,worked:errWorked};}
+function errData(ym){return L.errMonth(log(),ym,defs(),errOpt());}
+function errAskHtml(d,sh){
+  var a=L.errAnswer(log(),d,sh),k=jsAttr(d)+','+jsAttr(sh);
+  if(a==='yes')return '<span class="er-line"><span class="er-ans yes">🎯 ส่งผิด / หยิบผิด '+L.errOf(log(),d,sh).length+' รายการ</span>'+
+    '<button type="button" class="btn-s" onclick="errNew('+k+')">＋ เพิ่ม</button><button type="button" class="btn-link" onclick="showPage(\'err\')">ดูทั้งหมด</button></span>';
+  if(a==='none')return '<span class="er-line"><span class="er-ans">🎯 ไม่มีส่งผิด / หยิบผิด</span><button type="button" class="btn-link" onclick="errNew('+k+')">มี — บันทึก</button></span>';
+  return '<span class="er-line"><span class="er-q">🎯 กะนี้เจอส่งผิด / หยิบผิดไหม?</span>'+
+    '<button type="button" class="er-none" onclick="errNone('+k+')">✓ ไม่มี</button><button type="button" class="btn-s" onclick="errNew('+k+')">＋ มี บันทึก</button></span>';
+}
+function errNone(d,sh){
+  var who=doneWho();if(!who)return;
+  log()[L.errqId(d,sh)]={kind:'errq',date:d,shift:sh,ans:'none',by:who,at:Date.now()};changed();
+}
+function errLinkOf(id){var lg=log();for(var k in lg){var x=lg[k];if(x&&x.kind==='err'&&x.src===id)return k;}return '';}
+
+/* ฟอร์ม — ปุ่มกดเลือก ไม่เลือกไว้ให้ก่อน สิ้นเดือนจะนับตามที่คนเลือกจริง */
+var _errEdit=null,_errSrc='',_errDirty=false;
+function errChips(box,list,g){
+  el(box).innerHTML=list.map(function(x){return '<label class="rc" data-g="'+(g||x.id)+'"><input type="radio" name="'+box+'" value="'+x.id+'">'+esc(x.label)+'</label>';}).join('');
+}
+function errMark(){document.querySelectorAll('#err-sheet .rc').forEach(function(c){c.classList.toggle('on',c.querySelector('input').checked);});}
+function errVal(name){var r=document.querySelector('#err-sheet input[name="'+name+'"]:checked');return r?r.value:'';}
+function errSet(name,v){document.querySelectorAll('#err-sheet input[name="'+name+'"]').forEach(function(i){i.checked=i.value===v;});}
+function errShiftSel(v){
+  var sel=el('er-shift');v=v||sel.value;
+  sel.innerHTML=L.shiftsOn(el('er-date').value||nowShift().date,defs()).map(function(s){
+    return '<option value="'+s.id+'">'+esc(s.name)+' '+WmsShifts.timeShort(s)+'</option>';}).join('');
+  sel.value=v;if(!sel.value&&sel.options.length)sel.selectedIndex=0;
+}
+function errFill(e){
+  ['found','type','where','cause'].forEach(function(f){errSet('er-'+f,e[f]||'');});errMark();
+  el('er-order').value=e.order||'';el('er-n').value=L.errN(e);el('er-sku').value=e.sku||'';
+  el('er-text').value=e.text||'';el('er-fix').value=e.fix||'';
+  el('er-date').value=e.date;errShiftSel(e.shift);
+  var src=_errSrc&&log()[_errSrc];
+  el('er-src').hidden=!_errSrc;
+  el('er-src').textContent=_errSrc?'🔗 จากออเดอร์ติดปัญหา '+(src&&src.order?src.order:'(ลบไปแล้ว)'):'';
+}
+function errShow(){
+  el('err-sheet').hidden=false;document.body.classList.add('sheet-open');_errDirty=false;
+  setTimeout(function(){var f=document.querySelector('#err-sheet input[name="er-found"]');if(f)f.focus();},30);
+}
+/* d, sh = กะของรายการ (ไม่ส่ง = กะตอนนี้) · pre = ค่าที่รู้แล้ว {src, order, sku, found} */
+function errNew(d,sh,pre){
+  var cur=nowShift();pre=pre||{};_errEdit=null;_errSrc=pre.src||'';
+  errFill({date:d||cur.date,shift:sh||cur.shift,found:pre.found||'',order:pre.order||'',sku:pre.sku||''});
+  el('er-title').textContent='🎯 บันทึกส่งผิด / หยิบผิด';el('er-del').hidden=true;errShow();
+}
+function errEdit(id){
+  var e=log()[id];if(!e||e.kind!=='err')return;
+  _errEdit=id;_errSrc=e.src||'';errFill(e);
+  el('er-title').textContent='🎯 แก้รายการส่งผิด';el('er-del').hidden=false;errShow();
+}
+/* ออเดอร์ติดปัญหาที่ติดเพราะหยิบผิด / แพ็คผิด — ยังไม่ได้ส่ง จึงเป็นจับได้ก่อนส่ง (เปลี่ยนได้) */
+function errFromOrder(id){
+  var e=log()[id];if(!e)return;
+  var it=L.itemsOf(e).filter(function(i){return i.sku;})[0];
+  errNew(e.date,e.shift,{src:id,order:e.order||'',sku:it?it.sku:'',found:'before'});
+}
+function errClose(saved){
+  if(!saved&&_errDirty&&!confirm('ปิดโดยไม่บันทึก?'))return;
+  el('err-sheet').hidden=true;document.body.classList.remove('sheet-open');_errEdit=null;_errSrc='';
+}
+function errSave(){
+  var found=errVal('er-found'),type=errVal('er-type'),d=el('er-date').value,n=parseInt(el('er-n').value,10);
+  if(!found){alert('เลือกว่าเจอตอนไหน — จับได้ก่อนส่ง หรือหลุดถึงลูกค้า');return;}
+  if(!type){alert('เลือกว่าผิดแบบไหน');return;}
+  if(!d){alert('ใส่วันที่');return;}
+  if(!(n>0)){alert('กี่ออเดอร์ — ใส่ตัวเลข 1 ขึ้นไป');return;}
+  var e=_errEdit?log()[_errEdit]:null;
+  if(_errEdit&&!e){alert('รายการนี้ถูกลบไปแล้ว');errClose(true);return;}
+  var who=e?author():doneWho();if(!e&&!who)return;
+  var rec=e||{kind:'err',by:who,at:Date.now()};
+  rec.date=d;rec.shift=el('er-shift').value;rec.found=found;rec.type=type;rec.n=n;
+  [['where','er-where'],['cause','er-cause']].forEach(function(p){var v=errVal(p[1]);if(v)rec[p[0]]=v;else delete rec[p[0]];});
+  [['order','er-order'],['sku','er-sku'],['text','er-text'],['fix','er-fix']].forEach(function(p){var v=el(p[1]).value.trim();if(v)rec[p[0]]=v;else delete rec[p[0]];});
+  if(_errSrc)rec.src=_errSrc;
+  if(e){rec.editedAt=Date.now();if(who)rec.editedBy=who;}
+  else log()['err-'+L.newId(new Date())]=rec;
+  errClose(true);changed();
+}
+function errDel(){
+  if(!_errEdit||!confirm('ลบรายการส่งผิดนี้?'))return;
+  delete log()[_errEdit];errClose(true);changed();
+}
+el('err-sheet').addEventListener('change',function(ev){errMark();_errDirty=true;if(ev.target.id==='er-date')errShiftSel();});
+el('err-sheet').addEventListener('input',function(){_errDirty=true;});
+errChips('er-found',L.ERR_FOUND);
+errChips('er-type',L.ERR_TYPES,'er');
+errChips('er-where',L.ERR_WHERE,'er');
+errChips('er-cause',L.ERR_CAUSES,'er');
+
+/* แท็บ 🎯 ส่งผิด */
+var _erFilter='';
+function errNote(){var n=el('e-note'),b=el('e-i');n.hidden=!n.hidden;b.setAttribute('aria-expanded',String(!n.hidden));}
+function erMsg(t){el('e-msg').textContent=t;}
+function accText(v){return v===null?'—':v===100?'100%':v.toFixed(2)+'%';}
+function erFound(e){return e.found==='after'?'after':'before';}
+function erLabel(list,id,none){return L.errLabel(list,id)||none;}
+function erBars(list){
+  if(!list.length)return '<div class="empty">—</div>';
+  var max=list[0].n;
+  return list.map(function(b){
+    var w=Math.round(b.n/max*100),wa=Math.round(b.after/max*100);
+    return '<div class="bar-row"><span class="bar-l">'+esc(b.label)+'</span><span class="bar-t er" title="หลุดถึงลูกค้า '+b.after+' · จับได้ก่อนส่ง '+(b.n-b.after)+'">'+
+      '<span class="bar-f" style="width:'+wa+'%"></span><span class="bar-f er-b" style="width:'+Math.max(0,w-wa)+'%"></span></span>'+
+      '<span class="bar-n">'+b.n+'</span><span class="er-pct">'+b.pct+'%</span></div>';
+  }).join('');
+}
+function erPick(f){_erFilter=f;renderErr();}
+function renderErr(){
+  var inp=el('e-month');
+  if(!inp.value)inp.value=nowShift().date.slice(0,7);
+  var ym=inp.value,s=errData(ym),star=s.partial?'<span class="er-star" title="ยังไม่ครบ — ดูแถบเหลือง">*</span>':'';
+  var tile=function(cls,l,v,sub){return '<div class="tile'+(cls?' '+cls:'')+'"><div class="tile-l">'+l+'</div><div class="tile-v">'+v+'</div><div class="tile-s">'+sub+'</div></div>';};
+  el('e-tiles').innerHTML=
+    tile(s.accuracy===null||s.escaped-s.uncounted?'':'good','ความแม่นยำ (ส่งถูก)',accText(s.accuracy)+(s.accuracy===null?'':star),
+      s.accuracy===null?'ยังไม่มีออเดอร์ (กะเช้ากรอก)':s.oneIn?'ผิด 1 ใน '+s.oneIn.toLocaleString()+' ออเดอร์':'ยังไม่มีหลุดถึงลูกค้า')+
+    tile(s.escaped?'warn':'','หลุดถึงลูกค้า',s.escaped,'จากออเดอร์ '+s.orders.toLocaleString()+(s.uncounted?' · ยังไม่นับ '+s.uncounted:''))+
+    tile('','จับได้ก่อนส่ง',s.caught,s.catchRate===null?'ยังไม่มีรายการ':'ด่านตรวจจับได้ '+s.catchRate+'% ของที่ผิด')+
+    tile(s.unanswered.length?'warn':'','ตอบครบ',s.slots?s.answered+'/'+s.slots:'—',s.unanswered.length?'ยังไม่ตอบ '+s.unanswered.length+' กะ':'กะที่ทำงานตอบว่ามี / ไม่มี');
+  var g='';
+  if(s.unanswered.length)g+='<div class="oxr need er-gap no-print"><span class="oxr-t">⚠ <b>ยังไม่ตอบ '+s.unanswered.length+' กะ</b> ว่ามีส่งผิดไหม — ไม่มีกด ✓ · มีกด ＋</span><div class="er-slots">'+
+    s.unanswered.map(function(u){var k=jsAttr(u.date)+','+jsAttr(u.shift);
+      return '<span class="er-slot">'+esc(shortDay(u.date))+' · '+esc(u.name)+'<button type="button" onclick="errNone('+k+')" title="ไม่มีส่งผิด">✓</button>'+
+        '<button type="button" class="add" onclick="errNew('+k+')" title="มี — บันทึก">＋</button></span>';}).join('')+'</div></div>';
+  if(s.noOrders.length)g+='<div class="oxr need er-gap"><span class="oxr-t">⚠ <b>ยังไม่กรอกออเดอร์ '+s.noOrders.length+' วัน</b> ('+
+    s.noOrders.slice(0,8).map(shortDay).join(', ')+(s.noOrders.length>8?' …':'')+') — ความแม่นยำนับเฉพาะวันที่กรอก · กรอกที่แถบ 📦 ในต่องาน'+
+    (s.uncounted?' · หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอก ยังไม่นับ':'')+'</span></div>';
+  else if(s.uncounted)g+='<div class="oxr need er-gap"><span class="oxr-t">⚠ หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอกออเดอร์ — ยังไม่นับในความแม่นยำ</span></div>';
+  el('e-gaps').innerHTML=g;
+  var cnt=function(f){return s.list.filter(function(e){return erFound(e)===f;}).length;};
+  el('e-count').textContent=s.list.length;
+  el('e-chips').innerHTML=s.list.length?[['','ทั้งหมด',s.list.length],['after','หลุดถึงลูกค้า',cnt('after')],['before','จับได้ก่อนส่ง',cnt('before')]].map(function(c){
+    return '<button type="button" class="dn-chip'+(_erFilter===c[0]?' on':'')+'" aria-pressed="'+(_erFilter===c[0])+'" onclick="erPick('+jsAttr(c[0])+')">'+c[1]+' '+c[2]+'</button>';}).join(''):'';
+  var list=s.list.filter(function(e){return !_erFilter||erFound(e)===_erFilter;});
+  el('e-rows').innerHTML=list.length?list.map(function(e){
+    var f=erFound(e);
+    return '<tr><td class="nw">'+esc(shortDay(e.date))+'</td><td class="nw">'+shName(e)+'</td>'+
+      '<td class="nw"><span class="fchip '+f+'">'+esc(L.errLabel(L.ERR_FOUND,f))+'</span></td>'+
+      '<td class="nw">'+esc(erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'))+'</td><td class="nw">'+esc(erLabel(L.ERR_WHERE,e.where,'—'))+'</td>'+
+      '<td class="nw">'+esc(erLabel(L.ERR_CAUSES,e.cause,'—'))+'</td>'+
+      '<td class="nw">'+esc(e.order||'')+(e.src?' <span title="มาจากออเดอร์ติดปัญหา">🔗</span>':'')+'</td><td class="n">'+L.errN(e)+'</td>'+
+      '<td class="nw mono">'+esc(e.sku||'')+'</td><td class="txt">'+esc(e.text||'')+'</td><td class="txt">'+esc(e.fix||'')+'</td>'+
+      '<td class="nw er-by">'+esc(e.by||'')+'</td><td class="no-print"><button type="button" class="btn-s" onclick="errEdit('+jsAttr(e.id)+')" aria-label="แก้">✎</button></td></tr>';
+  }).join(''):'<tr><td colspan="13" class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':'เดือนนี้ยังไม่มีรายการ')+'</td></tr>';
+  el('e-type').innerHTML=erBars(s.byType);el('e-cause').innerHTML=erBars(s.byCause);
+  el('e-where').innerHTML=erBars(s.byWhere);el('e-shift').innerHTML=erBars(s.byShift);
+  var t=L.errTrend(log(),ym,6,defs(),errOpt());
+  el('e-trend').innerHTML='<thead><tr><th>เดือน</th><th>ออเดอร์</th><th>หลุดถึงลูกค้า</th><th>ความแม่นยำ</th><th>ผิด 1 ใน</th><th>จับได้ก่อนส่ง</th><th>ด่านตรวจ</th><th>ตอบครบ</th></tr></thead><tbody>'+
+    t.map(function(x){
+      return '<tr><td class="nw">'+monS(x.ym)+(x.partial?' <span class="er-star" title="ยังไม่ครบ">*</span>':'')+'</td><td class="n">'+(x.orders?x.orders.toLocaleString():'—')+'</td>'+
+        '<td class="n'+(x.escaped?' er-bad':'')+'">'+x.escaped+'</td><td class="n">'+accText(x.accuracy)+'</td><td class="n">'+(x.oneIn?x.oneIn.toLocaleString():'—')+'</td>'+
+        '<td class="n">'+x.caught+'</td><td class="n">'+(x.catchRate===null?'—':x.catchRate+'%')+'</td><td class="n">'+(x.slots?x.answered+'/'+x.slots:'—')+'</td></tr>';
+    }).join('')+'</tbody>';
+}
+function errXlsx(){
+  var ym=el('e-month').value,s=errData(ym);
+  if(!s.list.length&&!s.orders){erMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
+  erMsg('⏳ กำลังสร้างไฟล์…');
+  xlsxLib().then(function(X){
+    var aoa=[['วันที่','กะ','เจอ','ผิดแบบไหน','เกิดตอน','เพราะ','Order ID','กี่ออเดอร์','SKU','เกิดอะไร','แก้ / กันยังไง','คนบันทึก']].concat(s.list.map(function(e){
+      return [e.date,L.shiftName(e,defs()),L.errLabel(L.ERR_FOUND,erFound(e)),erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,''),
+        e.order||'',L.errN(e),e.sku||'',e.text||'',e.fix||'',e.by||''];}));
+    aoa=aoa.concat([[],['สรุป '+monS(ym)],['ออเดอร์ (กะเช้ากรอก)',s.orders],['วันที่กรอกออเดอร์',s.orderDays],['หลุดถึงลูกค้า (ออเดอร์)',s.escaped],
+      ['จับได้ก่อนส่ง (ออเดอร์)',s.caught],['ความแม่นยำ (%)',s.accuracy===null?'':s.accuracy],['ผิด 1 ในกี่ออเดอร์',s.oneIn||''],
+      ['ด่านตรวจจับได้ (%)',s.catchRate===null?'':s.catchRate],['ตอบครบ (กะ)',s.answered+'/'+s.slots]]);
+    if(s.partial)aoa.push(['* ยังไม่ครบ: ยังไม่ตอบ '+s.unanswered.length+' กะ · ไม่ได้กรอกออเดอร์ '+s.noOrders.length+' วัน · หลุดที่ยังไม่นับ '+s.uncounted+' ออเดอร์']);
+    aoa.push([],['ความแม่นยำ = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ นับเฉพาะวันที่กรอกออเดอร์ · ด่านตรวจ = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ %']);
+    var ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[11,12,13,22,14,26,14,9,14,30,30,12].map(function(w){return {wch:w};});
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'ส่งผิด '+ym);
+    var pa=[['ผิดเพราะอะไรบ่อยสุด · '+monS(ym)]];
+    [['ผิดแบบไหน',s.byType],['เพราะ',s.byCause],['เกิดตอน',s.byWhere],['กะ',s.byShift]].forEach(function(g){
+      pa.push([],[g[0],'ออเดอร์','หลุดถึงลูกค้า','%','% สะสม']);
+      g[1].forEach(function(b){pa.push([b.label,b.n,b.after,b.pct,b.cum]);});
+    });
+    var ws2=X.utils.aoa_to_sheet(pa);ws2['!cols']=[30,10,14,8,10].map(function(w){return {wch:w};});
+    X.utils.book_append_sheet(wb,ws2,'สาเหตุ');
+    var tr=[['เดือน','ออเดอร์','หลุดถึงลูกค้า','ความแม่นยำ (%)','ผิด 1 ใน','จับได้ก่อนส่ง','ด่านตรวจ (%)','ตอบครบ','ครบไหม']].concat(L.errTrend(log(),ym,6,defs(),errOpt()).map(function(x){
+      return [monS(x.ym),x.orders,x.escaped,x.accuracy===null?'':x.accuracy,x.oneIn||'',x.caught,x.catchRate===null?'':x.catchRate,x.slots?x.answered+'/'+x.slots:'',x.partial?'ยังไม่ครบ':'ครบ'];}));
+    var ws3=X.utils.aoa_to_sheet(tr);ws3['!cols']=[12,10,14,14,10,14,12,10,10].map(function(w){return {wch:w};});
+    X.utils.book_append_sheet(wb,ws3,'6 เดือน');
+    X.writeFile(wb,'ส่งผิด-'+ym+'.xlsx');erMsg('✓ โหลด Excel แล้ว');
+  }).catch(function(e){erMsg('⚠ '+e.message);});
+}
+
 // ── แท็บ ──
 var curPage='log';
 function showPage(id,btn){
@@ -1675,7 +1974,7 @@ var sync=window.TeamSync&&window.TeamGate?TeamSync.create({
   put:function(d){data=obj(JSON.parse(JSON.stringify(d||{})));saveLocal();render();return {migrated:false};},
   ask:function(m){return confirm(m);},
   // กำลังแก้รายการอยู่ — ดึงฉบับใหม่ทีหลัง ไม่งั้นกดบันทึกแล้วทับของที่เครื่องอื่นเพิ่งแก้
-  canApply:function(){return !_editId;},
+  canApply:function(){return !_editId&&el('err-sheet').hidden;},
   status:syncStatus
 }):null;
 function syncStatus(state,info){
@@ -1716,10 +2015,12 @@ window.addEventListener('storage',function(e){
 renderReasons();resetForm();fillSups();render();
 // ปุ่ม "＋ ออเดอร์ติดปัญหา" ในหน้าวันนี้ของแอปทีม (shiftlog/#add) — เปิดฟอร์มให้เลย แล้วล้าง # ออก (รีเฟรชไม่เปิดซ้ำ)
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
+// ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
+if(location.hash==='#err'){history.replaceState(null,'',location.pathname+location.search);showPage('err');}
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!el('sheet').hidden)closeForm();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
 setInterval(function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}});

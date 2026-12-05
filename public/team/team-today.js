@@ -115,12 +115,22 @@
     var yDef = SH.at(defs, yday), yDone = null;
     yDef.order.forEach(function (id) { var d = doneOf(log, yday, id); if (d) yDone = { time: d.time, name: yDef.shifts[id].name }; });
 
+    // ส่งผิด / หยิบผิดของเดือนนี้ — มีสมุดกะ (shiftlog.js) โหลดอยู่ถึงคิด · กะที่ต้องตอบ = กะที่มีคนทำงาน
+    var SL = G.ShiftLog, err = null;
+    if (SL && SL.errMonth) {
+      var em = SL.errMonth(log, (cur ? cur.date : today).slice(0, 7), Array.isArray(defs) ? defs : [], {
+        today: cur ? cur.date : today,
+        worked: function (d, id) { var h = RC.headcount(data, d, id); return h ? h.total > 0 : !!doneOf(log, d, id); },
+      });
+      err = { accuracy: em.accuracy, oneIn: em.oneIn, escaped: em.escaped, caught: em.caught, unanswered: em.unanswered.length, partial: em.partial };
+    }
+
     return {
       date: today, dateText: dateText(now), greet: greet(now),
       holiday: RC.holName(data.holidays, today) || '',
       noPeriod: !pa, shifts: shifts, leave: leave, late: late,
       open: openOf(log, today),
-      orders: { today: ordersOf(log, today), yDone: yDone },
+      orders: { today: ordersOf(log, today), yDone: yDone }, err: err,
     };
   }
 

@@ -159,3 +159,13 @@ html.tm-dark [data-wms-module=shiftlog] .g-fetch{background:#292852;color:#C4B5F
 html.tm-dark [data-wms-module=shiftlog] .sh-morning{background:#3C3328;color:#FCD34D}
 html.tm-dark [data-wms-module=shiftlog] .sh-evening{background:#292852;color:#C4B5FD}
 html.tm-dark [data-wms-module=shiftlog] .bar-t{background:#252F41}
+html.tm-dark [data-wms-module=shiftlog] .er-q{background:#3C3328;color:#FCD34D}
+html.tm-dark [data-wms-module=shiftlog] .er-ans.yes{color:#FCA5A5}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=er]{background:#25235A;color:#C7D2FE;border-color:#818CF8}
+html.tm-dark [data-wms-module=shiftlog] :is(.rc.on[data-g=after],.fchip.after){background:#3B2332;color:#FCA5A5;border-color:#EF4444}
+html.tm-dark [data-wms-module=shiftlog] :is(.rc.on[data-g=before],.fchip.before){background:#143A2E;color:#6EE7B7;border-color:#10B981}
+html.tm-dark [data-wms-module=shiftlog] .er-slot{background:var(--wms-surface);color:#FCD34D;border-color:#D97706}
+html.tm-dark [data-wms-module=shiftlog] .er-slot button.add{border-color:#D97706}
+html.tm-dark [data-wms-module=shiftlog] .tile.good .tile-v{color:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] :is(.mtbl td.er-bad,.btn-s.er-on){color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .btn-s.er-on{border-color:#7F2F3A}

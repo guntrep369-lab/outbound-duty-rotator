@@ -414,6 +414,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 <script src="../wms-shifts.js"></script>
 <script src="roster/roster-people.js"></script>
 <script src="roster/roster-calc.js"></script>
+<script src="shiftlog/shiftlog.js"></script>
 <script src="team-today.js"></script>
 <script>
 (function () {
@@ -676,7 +677,16 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
         '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
         (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>' +
-      '</div>';
+      errTile(t.err) + '</div>';
+  }
+  /** ส่งถูกเดือนนี้ — ความแม่นยำจากแท็บ 🎯 ส่งผิดของสมุดกะ · เหลืองเมื่อมีหลุดถึงลูกค้า หรือมีกะยังไม่ตอบ */
+  function errTile(e) {
+    if (!e) return '';
+    var acc = e.accuracy === null ? '–' : e.accuracy === 100 ? '100%' : e.accuracy.toFixed(2) + '%';
+    var sub = e.escaped ? 'หลุดถึงลูกค้า ' + e.escaped + (e.oneIn ? ' · 1 ใน ' + Number(e.oneIn).toLocaleString('th-TH') : '')
+      : e.caught ? 'ยังไม่มีหลุด · จับได้ก่อนส่ง ' + e.caught : e.accuracy === null ? 'ยังไม่มีออเดอร์เดือนนี้' : 'ยังไม่มีส่งผิด';
+    return '<a class="td-tile' + (e.escaped || e.unanswered ? ' warn' : '') + '" href="shiftlog/' + Q + '#err"><div><small>ส่งถูก เดือนนี้</small><b>' + acc + (e.partial && e.accuracy !== null ? '*' : '') + '</b>' +
+      '<div class="td-sub">' + sub + (e.unanswered ? '<br>ยังไม่ตอบว่ามีส่งผิดไหม ' + e.unanswered + ' กะ' : '') + '</div></div></a>';
   }
   /** หัวหน้า: แถวเล็กท้ายหน้า — คนในทีม / คำขอ · สำรองไป Drive · ลิงก์ HR (ตั้งในเมนูสมาชิกทีม / ตั้งค่า) */
   function renderHomeShare() {

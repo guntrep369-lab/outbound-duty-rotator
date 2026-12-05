@@ -31,6 +31,15 @@
  * รหัส orders-<วันที่> วันละหนึ่งรายการ — กะแรกของวัน (กะเช้า) กรอก เพราะเป็นคนจัดงานรอบ cutoff
  * รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร · doneMonth() เอาไปหารคนทำงานทุกกะของวันนั้น
  *
+ * ส่งผิด / หยิบผิด: { kind: 'err', date, shift, found: 'before'|'after', type, where?, cause?, n, order?, sku?,
+ *           text?, fix?, src?, by, at, editedBy?, editedAt? } รหัส err-<สุ่ม>
+ * บันทึกเฉพาะตอนเกิด (ไม่ต้องอัปโหลดรีพอร์ต) — before = จับได้ก่อนส่ง · after = หลุดถึงลูกค้า (ลูกค้า / ขนส่งแจ้ง)
+ * n = กี่ออเดอร์ · src = รหัสออเดอร์ติดปัญหาที่กด "นับเป็นส่งผิด" มา · ไม่มีชื่อคนผิด (ดูที่ขั้นตอน ไม่ใช่โทษคน)
+ * ความแม่นยำ = (ออเดอร์ของเดือน − ที่หลุดถึงลูกค้า) ÷ ออเดอร์ของเดือน ใช้ออเดอร์ที่กะเช้ากรอกอยู่แล้วทุกวัน
+ *
+ * ตอบแล้วว่ากะนี้ไม่มีส่งผิด: { kind: 'errq', date, shift, ans: 'none', by, at } รหัส errq-<วันที่>-<กะ>
+ * กดตอนปิดกะ ทีเดียวจบ — แยก "ไม่มีจริง" ออกจาก "ลืมกรอก" ได้ กะที่มีรายการ err นับว่าตอบแล้ว (errMonth)
+ *
  * OT (ไม่ได้อยู่ใน shiftLog): หัวหน้ากะกรอกในแถบ ⏱ OT — พนักงาน / OS ประจำลง ot['วัน|ชื่อ'] ช่องเดียวกับ
  * หน้าตารางกะ · OS เสริมลง osExtra['วัน|กะ'].ot = [{n, h}] (ไม่มีชื่อ จึงเก็บเป็นกลุ่มคน × ชั่วโมง)
  * คิดรวมด้วย RosterCalc.otOf · otDays() บอกว่ากรอกของวันไหนกะไหนได้
@@ -117,11 +126,13 @@
     return now.getTime().toString(36) + Math.floor((rnd === undefined ? Math.random() : rnd) * 1e6).toString(36);
   }
 
+  // ไม่ใช่งานที่ต้องตาม — ไม่ขึ้นในรายการค้าง รายวัน หรือสรุปเดือนของออเดอร์ติดปัญหา
+  var NOT_ROWS = { ack: 1, done: 1, orders: 1, err: 1, errq: 1 };
   function rows(log) {
     var out = [];
     for (var id in log) {
       var e = log[id];
-      if (!e || typeof e !== 'object' || e.kind === 'ack' || e.kind === 'done' || e.kind === 'orders') continue;
+      if (!e || typeof e !== 'object' || NOT_ROWS[e.kind]) continue;
       var r = { id: id };
       for (var k in e) r[k] = e[k];
       out.push(r);
@@ -647,6 +658,159 @@
     return out;
   }
 
+  /* ── ส่งผิด / หยิบผิด — บันทึกตอนเกิด · ความแม่นยำคิดจากออเดอร์ที่กรอกอยู่แล้วทุกวัน ── */
+  var ERR_FOUND = [
+    { id: 'before', label: 'จับได้ก่อนส่ง' },
+    { id: 'after', label: 'หลุดถึงลูกค้า' },
+  ];
+  var ERR_TYPES = [
+    { id: 'item', label: 'ผิดสินค้า' },
+    { id: 'size', label: 'ผิดขนาด / สี' },
+    { id: 'qty', label: 'จำนวนผิด / ไม่ครบ' },
+    { id: 'label', label: 'สลับใบปะหน้า / สลับกล่อง' },
+    { id: 'pack', label: 'แพ็คไม่ดี / เสียหาย' },
+    { id: 'other', label: 'อื่น ๆ' },
+  ];
+  var ERR_WHERE = [
+    { id: 'pick', label: 'หยิบ' },
+    { id: 'pack', label: 'แพ็ค' },
+    { id: 'label', label: 'ติดใบปะหน้า' },
+    { id: 'load', label: 'โหลดขึ้นรถ' },
+    { id: 'data', label: 'ระบบ / ข้อมูล' },
+    { id: 'unknown', label: 'ยังไม่รู้' },
+  ];
+  var ERR_CAUSES = [
+    { id: 'alike', label: 'สินค้าคล้ายกัน / รหัสใกล้กัน' },
+    { id: 'loc', label: 'ของวางผิดโล / โลไม่ชัด' },
+    { id: 'rush', label: 'รีบ / งานเร่ง' },
+    { id: 'new', label: 'คนใหม่ / ยังไม่คล่อง' },
+    { id: 'doc', label: 'ใบงาน / ข้อมูลผิด' },
+    { id: 'nocheck', label: 'ไม่ได้สแกน / ไม่ได้เช็คซ้ำ' },
+    { id: 'unknown', label: 'อื่น ๆ / ยังไม่รู้' },
+  ];
+  function pick(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+  function errLabel(list, id) { var x = pick(list, id); return x ? x.label : ''; }
+  function errqId(date, shift) { return 'errq-' + date + '-' + shift; }
+  function isErr(e) { return !!e && typeof e === 'object' && e.kind === 'err' && typeof e.date === 'string'; }
+  /** กี่ออเดอร์ — ไม่ใส่ = 1 */
+  function errN(e) { var n = Math.floor(Number(e.n)); return n > 0 ? n : 1; }
+  /** รายการส่งผิดทั้งหมด (มี id) เรียงวันที่ กะ เวลาบันทึก · ym ('YYYY-MM') = เฉพาะเดือนนั้น */
+  function errList(log, ym, defs) {
+    var out = [];
+    for (var id in log) {
+      var e = log[id];
+      if (!isErr(e) || (ym && e.date.slice(0, 7) !== ym)) continue;
+      var r = { id: id };
+      for (var k in e) r[k] = e[k];
+      out.push(r);
+    }
+    return out.sort(byWhen(use(defs)));
+  }
+  /** รายการส่งผิดของกะนั้นวันนั้น */
+  function errOf(log, date, shift) {
+    var out = [];
+    for (var id in log) {
+      var e = log[id];
+      if (isErr(e) && e.date === date && e.shift === shift) out.push(e);
+    }
+    return out.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+  }
+  /** กะนี้ตอบแล้วไหม — 'none' (กดว่าไม่มี) · 'yes' (มีรายการ) · '' (ยังไม่ตอบ) */
+  function errAnswer(log, date, shift) {
+    if (errOf(log, date, shift).length) return 'yes';
+    var q = log && log[errqId(date, shift)];
+    return q && q.kind === 'errq' ? 'none' : '';
+  }
+
+  /** วันแรกที่มีคนกด "ไม่มีส่งผิด" — ก่อนหน้านั้นยังไม่มีปุ่มให้ตอบ ไม่นับว่าลืม · ยังไม่มีใครกด = ยังไม่เริ่มนับ */
+  function errSince(log) {
+    var min = '';
+    for (var id in log) {
+      var q = log[id];
+      if (q && q.kind === 'errq' && typeof q.date === 'string' && (!min || q.date < min)) min = q.date;
+    }
+    return min || '9999-12-31';
+  }
+
+  /**
+   * ส่งผิดของเดือน ym — opt.today = วันทำงานตอนนี้ · opt.worked(date, shift) = กะนั้นมีคนทำงานไหม
+   * (ไม่ส่งมา = กะที่กดงานเสร็จแล้ว) — วันก่อนวันนี้ กะที่ทำงานต้องตอบ · วันนี้นับเฉพาะกะที่ตอบแล้ว
+   * opt.since = เริ่มถามตั้งแต่วันไหน (ไม่ส่ง = errSince) — ก่อนนั้นนับเฉพาะกะที่ตอบแล้ว
+   * ความแม่นยำ = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ นับเฉพาะวันที่มีออเดอร์ (กะเช้ากรอก)
+   *   หลุดในวันที่ไม่มีออเดอร์ = uncounted (ไม่เอามาหาร เพราะตัวหารขาดวันนั้น) · ตัวเลขยังไม่ครบ = partial
+   * oneIn = ผิด 1 ในกี่ออเดอร์ · catchRate = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ % (ด่านตรวจทำงานไหม)
+   * byType / byWhere / byCause / byShift = Pareto [{id, label, n, after, pct, cum}] มากสุดก่อน (นับเป็นออเดอร์)
+   * คืน {orders, orderDays, workDays, noOrders:[วันที่], escaped, caught, uncounted, accuracy, oneIn, catchRate,
+   *      slots, answered, unanswered:[{date, shift, name}], partial, byType, byWhere, byCause, byShift, list}
+   */
+  function errMonth(log, ym, defs, opt) {
+    opt = opt || {};
+    var D = use(defs), today = opt.today || '9999-12-31', list = errList(log, ym, D);
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate();
+    var worked = opt.worked || function (d, id) { return !!doneOf(log, d, id); }, since = opt.since || errSince(log);
+    var s = { orders: 0, orderDays: 0, workDays: 0, noOrders: [], escaped: 0, caught: 0, uncounted: 0,
+      accuracy: null, oneIn: null, catchRate: null, slots: 0, answered: 0, unanswered: [], partial: false, list: list };
+    var hasOrders = {};
+    for (var k = 1; k <= last; k++) {
+      var d = ym + '-' + pad(k);
+      if (d > today) break;
+      var od = ordersOf(log, d), work = false;
+      if (od) { s.orders += od.orders; s.orderDays++; hasOrders[d] = 1; }
+      W().order(D, d).forEach(function (id) {
+        var ans = errAnswer(log, d, id);
+        if (!ans && (d >= today || d < since || !worked(d, id))) return;
+        work = true; s.slots++;
+        if (ans) s.answered++;
+        else s.unanswered.push({ date: d, shift: id, name: W().name(D, d, id) });
+      });
+      if (work || od) s.workDays++;
+      if (work && !od && d < today) s.noOrders.push(d);
+    }
+    list.forEach(function (e) {
+      var n = errN(e);
+      if (e.found === 'after') { s.escaped += n; if (!hasOrders[e.date]) s.uncounted += n; }
+      else s.caught += n;
+    });
+    var esc = s.escaped - s.uncounted;
+    if (s.orders) {
+      s.accuracy = Math.round(Math.max(0, s.orders - esc) / s.orders * 10000) / 100;
+      s.oneIn = esc ? Math.round(s.orders / esc) : null;
+    }
+    if (s.caught + s.escaped) s.catchRate = Math.round(s.caught / (s.caught + s.escaped) * 100);
+    s.partial = s.unanswered.length > 0 || s.noOrders.length > 0 || s.uncounted > 0;
+    var total = s.caught + s.escaped;
+    function pareto(keyOf, labelOf) {
+      var by = {};
+      list.forEach(function (e) {
+        var k = keyOf(e), b = by[k] || (by[k] = { id: k, label: labelOf(k, e), n: 0, after: 0 });
+        b.n += errN(e);
+        if (e.found === 'after') b.after += errN(e);
+      });
+      var cum = 0;
+      return Object.keys(by).map(function (k) { return by[k]; })
+        .sort(function (a, b) { return b.n - a.n || b.after - a.after || (a.label < b.label ? -1 : 1); })
+        .map(function (b) { cum += b.n; b.pct = total ? Math.round(b.n / total * 100) : 0; b.cum = total ? Math.round(cum / total * 100) : 0; return b; });
+    }
+    s.byType = pareto(function (e) { return pick(ERR_TYPES, e.type) ? e.type : 'other'; }, function (k) { return errLabel(ERR_TYPES, k); });
+    s.byWhere = pareto(function (e) { return pick(ERR_WHERE, e.where) ? e.where : 'unknown'; }, function (k) { return errLabel(ERR_WHERE, k); });
+    s.byCause = pareto(function (e) { return pick(ERR_CAUSES, e.cause) ? e.cause : 'unknown'; }, function (k) { return errLabel(ERR_CAUSES, k); });
+    // กะบ่ายกับกะสายใช้รหัสเดียวกันแต่คนละกะ — แยกตามชื่อกะของวันนั้น
+    s.byShift = pareto(function (e) { return W().name(D, e.date, e.shift); }, function (k) { return k; });
+    return s;
+  }
+
+  /** ย้อนหลัง k เดือนถึงเดือน ym (เก่าสุดก่อน) — [{ym, orders, escaped, caught, accuracy, oneIn, catchRate, slots, answered, partial}] */
+  function errTrend(log, ym, k, defs, opt) {
+    var out = [], cur = ym;
+    for (var i = 0; i < (k || 6); i++) {
+      var s = errMonth(log, cur, defs, opt);
+      out.unshift({ ym: cur, orders: s.orders, escaped: s.escaped, caught: s.caught, accuracy: s.accuracy, oneIn: s.oneIn,
+        catchRate: s.catchRate, slots: s.slots, answered: s.answered, partial: s.partial });
+      cur = prevMonth(cur);
+    }
+    return out;
+  }
+
   window.ShiftLog = {
     GROUPS: GROUPS, REASONS: REASONS, RESULTS: RESULTS,
     reasonOf: reasonOf, reasonLabel: reasonLabel,
@@ -660,5 +824,7 @@
     PLAN_MIN: PLAN_MIN, donePlan: donePlan, planNeed: planNeed, planLevels: planLevels,
     doneStats: doneStats, doneCompare: doneCompare, prevMonth: prevMonth, OT_WEEK_MAX: OT_WEEK_MAX, otMonth: otMonth,
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
+    ERR_FOUND: ERR_FOUND, ERR_TYPES: ERR_TYPES, ERR_WHERE: ERR_WHERE, ERR_CAUSES: ERR_CAUSES, errLabel: errLabel,
+    errqId: errqId, errN: errN, errSince: errSince, errList: errList, errOf: errOf, errAnswer: errAnswer, errMonth: errMonth, errTrend: errTrend,
   };
 })();

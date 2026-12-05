@@ -733,3 +733,134 @@ describe('คนมาทำงาน (RosterCalc.headcount) — นับแบ
     expect([E({ req: 0 }), E({ ot: [{ n: 1, h: 1 }] }), E({ otNote: 'x' }), E({ otWho: { ก: 'นี' } })]).toEqual([false, false, false, false]);
   });
 });
+
+describe('🎯 ส่งผิด / หยิบผิด — บันทึกตอนเกิด ความแม่นยำจากออเดอร์ที่กรอกทุกวัน', () => {
+  const ord = (d, n) => ({ kind: 'orders', date: d, shift: 'morning', orders: n, by: 'มด', at: 1 });
+  const err = (d, sh, found, x = {}) => ({ kind: 'err', date: d, shift: sh, found, type: 'item', by: 'มด', at: 2, ...x });
+  const done = (d, sh) => ({ kind: 'done', date: d, shift: sh, time: '16:00', by: 'มด', at: 3 });
+
+  it('ไม่ใช่งานค้าง — ไม่ขึ้นในรายการค้าง รายวัน หรือสรุปออเดอร์ติดปัญหา', () => {
+    const log = { 'err-a': err('2026-12-02', 'morning', 'after'), [L.errqId('2026-12-02', 'evening')]: { kind: 'errq', date: '2026-12-02', shift: 'evening', ans: 'none' } };
+    expect(L.openItems(log, [])).toEqual([]);
+    expect(L.day(log, '2026-12-02', []).morning).toEqual([]);
+    expect(L.month(log, '2026-12', []).handovers).toBe(0);
+  });
+
+  it('ความแม่นยำ = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ · ที่จับได้ก่อนส่งไม่หักแต่นับเป็นด่านตรวจ', () => {
+    const log = {
+      'orders-2026-12-01': ord('2026-12-01', 600), 'orders-2026-12-02': ord('2026-12-02', 400),
+      'err-a': err('2026-12-01', 'morning', 'after', { n: 2 }),
+      'err-b': err('2026-12-02', 'evening', 'before', { type: 'size' }),
+      'err-c': err('2026-12-02', 'morning', 'before', { n: 3 }),
+    };
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-03' });
+    expect([s.orders, s.orderDays, s.escaped, s.caught, s.uncounted]).toEqual([1000, 2, 2, 4, 0]);
+    expect(s.accuracy).toBe(99.8);
+    expect(s.oneIn).toBe(500);
+    expect(s.catchRate).toBe(67);
+    expect(s.list.map((e) => e.id)).toEqual(['err-a', 'err-c', 'err-b']);   // วันที่ แล้วกะ
+  });
+
+  it('หลุดในวันที่ไม่ได้กรอกออเดอร์ — ไม่เอามาหาร บอกว่ายังไม่ครบ', () => {
+    const log = { 'orders-2026-12-01': ord('2026-12-01', 500), 'err-a': err('2026-12-02', 'morning', 'after'), 'done-2026-12-02-morning': done('2026-12-02', 'morning') };
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-03' });
+    expect([s.escaped, s.uncounted, s.accuracy, s.oneIn]).toEqual([1, 1, 100, null]);
+    expect(s.noOrders).toEqual(['2026-12-02']);
+    expect(s.partial).toBe(true);
+  });
+
+  it('ยังไม่มีออเดอร์เลย — ไม่มีตัวเลขความแม่นยำ (ไม่โชว์ 100% หลอก)', () => {
+    const s = L.errMonth({ 'err-a': err('2026-12-01', 'morning', 'before') }, '2026-12', [], { today: '2026-12-05' });
+    expect([s.accuracy, s.oneIn, s.catchRate]).toEqual([null, null, 100]);
+  });
+
+  it('ตอบครบไหม — กะที่ทำงานต้องตอบ "ไม่มี" หรือมีรายการ · วันนี้ยังไม่ถาม · วันหยุดไม่ถาม', () => {
+    const q = (d, sh) => ({ [L.errqId(d, sh)]: { kind: 'errq', date: d, shift: sh, ans: 'none', by: 'มด', at: 1 } });
+    const log = {
+      ...q('2026-12-01', 'morning'), 'err-a': err('2026-12-01', 'evening', 'before'),
+      ...q('2026-12-02', 'morning'),
+      ...q('2026-12-04', 'morning'),   // วันนี้ตอบแล้วนับ
+    };
+    const worked = (d) => d !== '2026-12-03';
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-04', worked });
+    expect([s.slots, s.answered]).toEqual([5, 4]);
+    expect(s.unanswered.map((x) => [x.date, x.shift])).toEqual([['2026-12-02', 'evening']]);
+    expect(L.errAnswer(log, '2026-12-01', 'evening')).toBe('yes');
+    expect(L.errAnswer(log, '2026-12-01', 'morning')).toBe('none');
+    expect(L.errAnswer(log, '2026-12-02', 'evening')).toBe('');
+  });
+
+  it('ไม่ส่ง worked มา — นับเฉพาะกะที่กดงานเสร็จแล้ว', () => {
+    const log = { 'done-2026-12-01-morning': done('2026-12-01', 'morning'), 'done-2026-12-01-evening': done('2026-12-01', 'evening') };
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-05', since: '2026-12-01' });
+    expect([s.slots, s.answered, s.unanswered.length]).toEqual([2, 0, 2]);
+  });
+
+  it('เริ่มนับตอบครบตั้งแต่วันแรกที่มีคนกด "ไม่มี" — เดือนก่อนมีปุ่มไม่โดนนับว่าลืม', () => {
+    const q = { kind: 'errq', date: '2026-12-03', shift: 'morning', ans: 'none', by: 'มด', at: 1 };
+    const all = () => true;
+    expect(L.errSince({})).toBe('9999-12-31');
+    expect(L.errSince({ [L.errqId('2026-12-03', 'morning')]: q })).toBe('2026-12-03');
+    const log = { [L.errqId('2026-12-03', 'morning')]: q, 'err-a': err('2026-11-20', 'morning', 'before') };
+    const dec = L.errMonth(log, '2026-12', [], { today: '2026-12-05', worked: all });
+    expect([dec.slots, dec.answered]).toEqual([4, 1]);               // 3 ธ.ค. สองกะ + 4 ธ.ค. สองกะ
+    const nov = L.errMonth(log, '2026-11', [], { today: '2026-12-05', worked: all });
+    expect([nov.slots, nov.answered, nov.unanswered.length]).toEqual([1, 1, 0]);   // มีรายการ = ตอบแล้ว
+    expect(L.errMonth({}, '2026-12', [], { today: '2026-12-05', worked: all }).slots).toBe(0);
+  });
+
+  it('Pareto — มากสุดก่อน พร้อม % สะสม นับเป็นออเดอร์ · ไม่เลือก = อื่น ๆ / ยังไม่รู้', () => {
+    const log = {
+      a: err('2026-12-01', 'morning', 'after', { type: 'size', where: 'pick', cause: 'alike', n: 3 }),
+      b: err('2026-12-01', 'morning', 'before', { type: 'item', where: 'pick', cause: 'alike' }),
+      c: err('2026-12-02', 'evening', 'before', { type: 'label', where: 'label' }),
+      d: err('2026-12-02', 'evening', 'before', { type: 'zzz' }),
+    };
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-05' });
+    expect(s.byType.map((b) => [b.id, b.n, b.after, b.pct, b.cum])).toEqual([['size', 3, 3, 50, 50], ['item', 1, 0, 17, 67], ['label', 1, 0, 17, 83], ['other', 1, 0, 17, 100]]);
+    expect(s.byWhere.map((b) => [b.label, b.n])).toEqual([['หยิบ', 4], ['ติดใบปะหน้า', 1], ['ยังไม่รู้', 1]]);
+    expect(s.byCause[0]).toMatchObject({ id: 'alike', label: 'สินค้าคล้ายกัน / รหัสใกล้กัน', n: 4 });
+    expect(s.byShift.map((b) => [b.label, b.n])).toEqual([['กะเช้า', 4], ['กะบ่าย', 2]]);
+  });
+
+  it('กะบ่ายกับกะสายเดือนเดียวกัน — แยกตามชื่อกะของวันนั้น', () => {
+    const log = { a: err('2026-12-10', 'evening', 'before'), b: err('2026-12-14', 'evening', 'before') };
+    expect(L.errMonth(log, '2026-12', LATE, { today: '2026-12-20' }).byShift.map((b) => b.label).sort()).toEqual(['กะบ่าย', 'กะสาย']);
+  });
+
+  it('ย้อนหลัง 6 เดือน — เก่าสุดก่อน ข้ามปีได้', () => {
+    const log = { 'orders-2026-11-03': ord('2026-11-03', 200), a: err('2026-11-03', 'morning', 'after'), 'orders-2027-01-05': ord('2027-01-05', 100) };
+    const t = L.errTrend(log, '2027-01', 6, [], { today: '2027-01-10' });
+    expect(t.map((x) => x.ym)).toEqual(['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01']);
+    expect(t[3]).toMatchObject({ orders: 200, escaped: 1, accuracy: 99.5, oneIn: 200 });
+    expect(t[5]).toMatchObject({ orders: 100, escaped: 0, accuracy: 100 });
+    expect(t[0].accuracy).toBe(null);
+  });
+
+  it('กี่ออเดอร์ — ไม่ใส่ / ใส่ผิด = 1', () => {
+    expect([L.errN({}), L.errN({ n: 0 }), L.errN({ n: '4' }), L.errN({ n: 2.7 })]).toEqual([1, 1, 4, 2]);
+  });
+});
+
+describe('หน้าสมุดกะ — 🎯 ส่งผิด', () => {
+  const html = read('team/shiftlog/index.html');
+  it('มีแท็บ ส่งผิด · ฟอร์มแยก · render วาดแท็บที่เปิดอยู่', () => {
+    expect(html).toContain('data-page="err" onclick="showPage(\'err\',this)">🎯 ส่งผิด</button>');
+    expect(html).toContain('<div id="page-err" class="page">');
+    expect(html).toContain('<div class="sheet-bg no-print" id="err-sheet" hidden>');
+    expect(html).toContain("if(curPage==='err')renderErr();");
+  });
+  it('ปิดกะ — แถวงานเสร็จถามว่ามีส่งผิดไหม · กดไม่มีบันทึก errq ของกะนั้น', () => {
+    expect(html).toContain("'<button type=\"button\" class=\"btn-s\" onclick=\"doneUndo('+k+')\">↺ ยังไม่เสร็จ</button>'+errAskHtml(s.date,s.shift)");
+    expect(html).toContain("log()[L.errqId(d,sh)]={kind:'errq',date:d,shift:sh,ans:'none',by:who,at:Date.now()}");
+  });
+  it('บันทึกเป็นรายการ err-<สุ่ม> ไม่มีช่องชื่อคนผิด · กำลังกรอกอยู่ไม่ดึงฉบับใหม่ทับ', () => {
+    expect(html).toContain("log()['err-'+L.newId(new Date())]=rec;");
+    expect(html).not.toMatch(/id="er-(who|person|staff)"/);
+    expect(html).toContain("canApply:function(){return !_editId&&el('err-sheet').hidden;}");
+  });
+  it('ออเดอร์ติดปัญหา — ปุ่มนับเป็นส่งผิด ผูกกลับด้วย src', () => {
+    expect(html).toContain("onclick=\"errFromOrder('+id+')\"");
+    expect(html).toContain("errNew(e.date,e.shift,{src:id,order:e.order||'',sku:it?it.sku:'',found:'before'});");
+  });
+});

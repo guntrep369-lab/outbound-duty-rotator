@@ -191,3 +191,33 @@ describe('หน้าแรกแอปทีมใช้หน้าวัน�
     expect(PAGE).toContain('status: syncStatus,');
   });
 });
+
+describe('🎯 ส่งถูกเดือนนี้ — มีสมุดกะโหลดอยู่ถึงคิด', () => {
+  const w2 = {};
+  ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js', 'team/shiftlog/shiftlog.js', 'team/team-today.js']
+    .forEach((f) => new Function('window', read(f))(w2));
+  const at = new Date(2026, 11, 8, 10);
+
+  it('ไม่มี shiftlog.js — ไม่มีช่องนี้', () => {
+    expect(TD.build(DATA, at).err).toBe(null);
+  });
+
+  it('ความแม่นยำจากออเดอร์ที่กรอก · กะที่มีคนทำงานแต่ยังไม่ตอบนับเป็นยังไม่ตอบ', () => {
+    const shiftLog = {
+      'orders-2026-12-07': { kind: 'orders', date: '2026-12-07', shift: 'morning', orders: 400, by: 'ชาย', at: 1 },
+      'err-a': { kind: 'err', date: '2026-12-07', shift: 'morning', found: 'after', type: 'item', by: 'ชาย', at: 2 },
+      'err-b': { kind: 'err', date: '2026-12-07', shift: 'evening', found: 'before', type: 'qty', by: 'ชาย', at: 3 },
+      'errq-2026-12-01-morning': { kind: 'errq', date: '2026-12-01', shift: 'morning', ans: 'none', by: 'ชาย', at: 4 },
+    };
+    const e = w2.TeamToday.build({ ...DATA, shiftLog }, at).err;
+    expect(e).toMatchObject({ accuracy: 99.75, oneIn: 400, escaped: 1, caught: 1, partial: true });
+    expect(e.unanswered).toBeGreaterThan(0);   // วันก่อน ๆ ของเดือนที่มีคนเข้ากะ แต่ยังไม่มีใครตอบ
+  });
+
+  it('หน้าแอปทีมโหลด shiftlog.js ก่อน team-today.js · ช่องกดไปแท็บ 🎯 ส่งผิด', () => {
+    const page = read('team/index.html');
+    expect(page.indexOf('<script src="shiftlog/shiftlog.js">')).toBeGreaterThan(0);
+    expect(page.indexOf('<script src="shiftlog/shiftlog.js">')).toBeLessThan(page.indexOf('<script src="team-today.js">'));
+    expect(page).toContain("href=\"shiftlog/' + Q + '#err\"");
+  });
+});

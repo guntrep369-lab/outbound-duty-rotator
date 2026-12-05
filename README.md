@@ -502,6 +502,25 @@ colours are in [`team-dark.css`](public/team/team-dark.css), loaded only by the 
 Table cells use solid mixed colours, not see-through ones, so the frozen name columns stay readable
 while the table scrolls under them. The weekly picture and the LINE summary picture stay white.
 
+**🎯 ส่งผิด (wrong shipments / wrong picks):** a fourth tab in สมุดกะ, built so nobody has to upload a
+report. An entry is made only when a mistake happens. The form takes about 10 seconds: found before
+shipping or reached the customer, what was wrong, the step it happened at, why, how many orders, and
+optionally an order ID, SKU, what happened and the fix. It has no field for who made the mistake, so
+the team is not afraid to log it. After 🏁 งานเสร็จ the shift's row asks "กะนี้เจอส่งผิด / หยิบผิดไหม?".
+One tap on ✓ ไม่มี saves `errq-<date>-<shift>`, so a real zero can be told apart from a shift that
+forgot. A problem order has a "🎯 นับเป็นส่งผิด" button that fills in the order and SKU and links back
+(`src`).
+
+**How it is counted:** accuracy = (orders − orders that reached the customer) ÷ orders, using the daily
+order count the morning shift already enters. It counts only days that have an order count. The tab
+shows tiles (accuracy and "1 in N", reached the customer, caught before shipping with the catch rate,
+shifts answered x/y). Yellow bars list the gaps: shifts with no answer, each with its own ✓ ไม่มี, and
+days with no order count. A `*` marks numbers that are not complete. Below that come the list,
+most-common bars for what went wrong, why, the step and the shift, a 6-month table, and an Excel
+download. "Shifts answered" starts from the first day anyone tapped ✓ ไม่มี, so months before the
+button existed do not count as forgotten. The home page has a "ส่งถูก เดือนนี้" tile that opens the
+tab. The maths is in `ShiftLog.errMonth` / `errTrend` ([`shiftlog.js`](public/team/shiftlog/shiftlog.js)).
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
