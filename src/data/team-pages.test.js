@@ -533,3 +533,51 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
     expect(legend).toContain('<span class="leg-dot low"></span>');
   });
 });
+
+describe('ตารางกะบนมือถือ — คอลัมน์ชื่อเล่นช่องเดียว เห็นวันที่หลายวัน', () => {
+  const html = read('team/roster/index.html');
+  const fn = (name) => {
+    const i = html.indexOf('function ' + name + '(');
+    let d = 0, j = html.indexOf('{', i);
+    for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}' && !--d) break; }
+    return html.slice(i, j + 1);
+  };
+
+  it('CSS กับ JS ใช้เส้นแบ่งจอเดียวกัน (640px) · หมุนจอข้ามเส้นแล้ววาดใหม่', () => {
+    expect(html).toContain('@media(max-width:640px){');
+    expect(html).toContain("window.matchMedia('(max-width:640px)')");
+    expect(html).toMatch(/PHQ\.addEventListener\('change',_phCh\)/);
+  });
+
+  it('ตารางไม่มี colspan="4" ตายตัว — มือถือเหลือคอลัมน์ซ้ายช่องเดียว (NC) หัวตารางไม่เลื่อนเพี้ยน', () => {
+    expect(html).not.toContain('colspan="4"');
+    expect(fn('buildSection')).toContain('NC=ph?1:4');
+    expect(html).toContain("colspan=\"'+((isPh()?1:4)+dates.length)+'\"");
+  });
+
+  it('ช่องชื่อบนมือถือ: ชื่อเล่น (ไม่มีก็คำแรกของชื่อ) + วันหยุด · ชื่อเต็มอยู่ใน title · กันอักษรพิเศษ', () => {
+    const phName = new Function(fn('esc') + fn('phName') + 'return phName;')();
+    const a = phName({ name: 'นายสมชาย ใจดี', nick: 'ชาย' }, 'อา', 'go()');
+    expect(a).toContain('<span class="nm">ชาย</span><span class="off">หยุด อา</span>');
+    expect(a).toContain('title="นายสมชาย ใจดี · หยุด อา');
+    expect(a).toContain('onclick="go()"');
+    expect(phName({ name: 'วิไล <b>', nick: '' }, '-', 'x()')).toContain('<span class="nm">วิไล</span>');
+    expect(phName({ name: 'a"b', nick: '' }, '-', 'x()')).not.toContain('a"b');
+  });
+
+  it('วาดใหม่แล้วอยู่วันเดิม (จำไว้เป็นวันที่) · เปิดคาบใหม่เลื่อนไปเมื่อวาน · หัววันที่มี data-d', () => {
+    expect(fn('renderSchedule')).toMatch(/innerHTML=h;\s*keepScroll\(p\.start\);/);
+    expect(fn('keepScroll')).toContain('_schDay=addD(today(),-1)');
+    expect(fn('buildSection')).toContain('data-d="\'+d+\'"');
+    expect(fn('goDay')).toContain('th.date-hdr[data-d="');
+  });
+
+  it('ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลัง ⋯ · คำอธิบายสีกดเปิด — สองปุ่มนี้ซ่อนบนคอม', () => {
+    expect(html).toMatch(/<div class="rs-actions">\s*<span id="save-state" class="rs-saved"><\/span>\s*<button type="button" class="btn-sec rs-more"/);
+    expect(html).toMatch(/<div class="legend">\s*<button type="button" class="leg-tog"/);
+    expect(html).toContain('.rs-more,.leg-tog{display:none}');
+    const ph = html.slice(html.indexOf('@media(max-width:640px){'));
+    expect(ph).toContain('.legend.open .leg-item{display:flex}');
+    expect(ph).toContain('.rs-actions.open .btn-sec{display:inline-flex}');
+  });
+});

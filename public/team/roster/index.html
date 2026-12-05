@@ -264,7 +264,51 @@ button.sh-lk{cursor:pointer}
 .kpi-inp-box input[type=number]:focus{border-color:var(--primary);outline:none}
 .target-hint{font-size:12px;color:var(--txt2);margin-bottom:16px;background:var(--bg);border-radius:var(--radius-sm);padding:8px 12px;border-left:3px solid var(--primary)}
 
-@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+/* หัวกะ (กะเช้า / กะบ่าย) ตามจอไปด้วยเวลาเลื่อนดูวันท้ายคาบ · วันนี้มีขีดใต้เลขวันที่ */
+.sh-t{position:sticky;left:12px;display:inline-block}
+th.date-hdr.is-today{box-shadow:inset 0 -3px 0 #38bdf8}
+.rs-more,.leg-tog{display:none}
+
+/* ═══ มือถือ — ตารางเหลือคอลัมน์ชื่อเล่นช่องเดียว (renderSchedule วาดแบบนี้เองเมื่อจอ ≤ 640px)
+   ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลังปุ่ม ⋯ · คำอธิบายสีกดเปิดดู ═══ */
+@media(max-width:640px){
+  .rs-main{padding:10px 8px 24px}
+  .rs-headrow{gap:6px 8px}
+  .rs-headrow .mod-title{flex:1;min-width:0}
+  .rs-headrow .mod-title p{display:none}
+  /* ปุ่มในแถบขวาเรียงต่อหัวข้อ: ⋯ อยู่ขวาหัวข้อ · สถานะบันทึกขึ้นบรรทัดของตัวเอง · กด ⋯ แล้วปุ่มอื่นต่อท้าย */
+  .rs-actions{display:contents}
+  .rs-more{display:inline-flex;order:1;padding:6px 12px;font-size:16px;line-height:1}
+  .rs-saved{order:2;flex-basis:100%;margin:0;font-size:11px}
+  .rs-saved:empty{display:none}
+  .rs-actions .btn-sec:not(.rs-more){display:none;order:3}
+  .rs-actions.open .btn-sec{display:inline-flex}
+  .mod-tab{padding:8px 10px;font-size:13px}
+  .period-bar{padding:10px;gap:8px;margin-bottom:8px}
+  .period-info{flex-basis:100%;min-width:0;order:2}
+  .period-title{display:none}
+  .period-sub{font-size:12px;margin-top:0}
+  .period-nav{flex-basis:100%;order:1}
+  .period-select{flex:1;width:auto;padding:8px 6px}
+  .period-bar>button{order:3;padding:6px 9px;font-size:12px}
+  .ph-hide{display:none}
+  .legend{margin-bottom:8px;gap:6px}
+  .legend .leg-item,.legend .leg-hint{display:none}
+  .legend.open .leg-item{display:flex}
+  .leg-tog{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border2);background:var(--surface);color:var(--txt2);
+    border-radius:20px;padding:4px 10px;font-size:11px;font-family:inherit;cursor:pointer}
+  .tbl-wrap{border-radius:8px;margin-bottom:10px}
+  .tbl-wrap th,.tbl-wrap td{padding:5px 2px;min-width:27px}
+  .tbl-wrap .sc0{min-width:50px;padding:3px 5px;line-height:1.15}
+  .tbl-wrap .sc-hdr{min-width:0}
+  .sc0 .nm{display:block;max-width:72px;overflow:hidden;text-overflow:ellipsis}
+  .sc0 .off{display:block;font-size:10px;font-weight:400;color:var(--txt3)}
+  .osx-row td.sc0,.cnt-row td.sc0,.os-sep-row td.sc0{font-size:10.5px!important}
+  .sc0 .cnt-min{display:block;margin-left:0;font-size:10px}
+  .osx-req .sc0 .cnt-min{display:none}
+  .sh-morning,.sh-evening{padding:7px 8px!important;font-size:12px}
+  .sh-t{left:8px;white-space:normal;max-width:calc(100vw - 48px)}
+}
 
 /* ═══ PRINT ═══ */
 @media print{
@@ -295,6 +339,7 @@ button.sh-lk{cursor:pointer}
       </div>
       <div class="rs-actions">
         <span id="save-state" class="rs-saved"></span>
+        <button type="button" class="btn-sec rs-more" onclick="this.parentNode.classList.toggle('open')" aria-label="ส่งออก / นำเข้า / พิมพ์ / ลิงก์ HR">⋯</button>
         <button type="button" class="btn-sec" onclick="exportFile()" title="เก็บข้อมูลตารางกะเป็นไฟล์ ไว้ย้ายเครื่องหรือสำรอง">⬇ ส่งออกไฟล์</button>
         <button type="button" class="btn-sec" onclick="document.getElementById('import-file').click()" title="รับไฟล์ที่ส่งออกจากหน้านี้ หรือ shift-program.html ที่บันทึกจากโปรแกรมเดิม">⬆ นำเข้าไฟล์</button>
         <input type="file" id="import-file" accept=".json,.html,.htm" hidden onchange="importFile(this)">
@@ -328,11 +373,12 @@ button.sh-lk{cursor:pointer}
       <button type="button" class="btn-nav" onclick="nextPeriod()" aria-label="คาบถัดไป">›</button>
     </div>
     <button type="button" class="btn-plan" onclick="openOxPlan(event)">วางแผน OS เสริม</button>
-    <button type="button" class="btn-nav" onclick="openWeekShot()" title="รูปตารางกะทีละสัปดาห์ ส่ง HR ใน LINE">📷 รูปรายสัปดาห์</button>
+    <button type="button" class="btn-nav" onclick="openWeekShot()" title="รูปตารางกะทีละสัปดาห์ ส่ง HR ใน LINE">📷 รูป<span class="ph-hide">รายสัปดาห์</span></button>
     <button type="button" class="btn-clear" onclick="clearOverrides()">ล้างแก้ไข</button>
   </div>
 
   <div class="legend">
+    <button type="button" class="leg-tog" onclick="this.parentNode.classList.toggle('open')">🎨 สีในตาราง ▾</button>
     <span class="leg-item"><span class="leg-dot cW"></span>W ทำงาน</span>
     <span class="leg-item"><span class="leg-dot" style="background:var(--hol-bg);border:1px solid var(--hol-border)"></span>H หยุด</span>
     <span class="leg-item"><span class="leg-dot cP" style="border:1px solid var(--morning-border)"></span>วันโปรฯ</span>
@@ -730,6 +776,11 @@ var SH=window.WmsShifts;
 // ประกาศไว้บนนี้ เพราะ useData ข้างล่างเรียก sorted() ตั้งแต่ตอนโหลดหน้า
 var RC=window.RosterCalc;
 var curPer=0,curPage='schedule';
+/* จอมือถือ (≤ 640px) — ตารางกะเหลือคอลัมน์ชื่อเล่นช่องเดียว วันที่จะได้เห็นหลายวัน
+   หมุนจอ / ย่อหน้าต่างข้ามเส้นนี้ ก็วาดใหม่ทันที */
+var PHQ=window.matchMedia?window.matchMedia('(max-width:640px)'):null;
+function isPh(){return !!(PHQ&&PHQ.matches);}
+if(PHQ){var _phCh=function(){if(curPage==='schedule')renderSchedule();};if(PHQ.addEventListener)PHQ.addEventListener('change',_phCh);else if(PHQ.addListener)PHQ.addListener(_phCh);}
 
 function copy(v){return JSON.parse(JSON.stringify(v));}
 function arr(v,def){return Array.isArray(v)?copy(v):copy(def);}
@@ -1035,7 +1086,7 @@ function renderSchedule(){
   var short={morning:[],evening:[]},def=defOf(p),lastT=lastOf(def);
   var h='<div class="tbl-wrap"><div class="tbl-scroll"><table>';
   h+=buildSection(def,'morning',mN,dates,endS,mG,mOS,short.morning);
-  h+='<tr class="sep-row"><td colspan="'+(4+dates.length)+'"></td></tr>';
+  h+='<tr class="sep-row"><td colspan="'+((isPh()?1:4)+dates.length)+'"></td></tr>';
   h+=buildSection(def,'evening',eN,dates,endS,eG,eOS,short.evening);
   h+='</table></div></div>';
   // คำอธิบายสีวันสุดท้ายคาบ มีเฉพาะคาบที่ยังใช้กติกานั้น
@@ -1054,6 +1105,35 @@ function renderSchedule(){
     h+='</div>';
   }
   document.getElementById('schedule-out').innerHTML=h;
+  keepScroll(p.start);
+}
+/* วาดตารางใหม่ (แก้ช่อง / ซิงก์) แล้วตารางยังอยู่ตรงวันเดิม ไม่เด้งกลับวันแรก
+   เปิดคาบใหม่ / เปลี่ยนขนาดจอ — เลื่อนไปให้เห็นวันนี้ (วันก่อนหน้าหนึ่งวันอยู่ติดชื่อ)
+   จำไว้เป็นวันที่ (วันแรกที่เห็นติดชื่อ) ไม่ใช่จำนวนพิกเซล — ฟอนต์โหลดเสร็จช้า / ช่องกว้างขึ้น ก็ยังตรงวันเดิม */
+var _schKey='',_schDay='';
+function keepScroll(start){
+  var sc=document.querySelector('#schedule-out .tbl-scroll');if(!sc)return;
+  var key=start+'|'+isPh();
+  sc.addEventListener('scroll',function(){_schDay=leftDay(sc);},{passive:true});
+  if(!sc.offsetParent)return;                     // แท็บอื่นเปิดอยู่ — วัดไม่ได้ รอวาดตอนกลับมา
+  if(key!==_schKey){_schKey=key;_schDay=addD(today(),-1);}
+  goDay(sc,_schDay);
+  if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(function(){if(_schKey===key&&sc.isConnected)goDay(sc,_schDay);});
+}
+/* เลื่อนให้วัน d อยู่ติดคอลัมน์ชื่อ · ไม่มีวันนั้นในคาบ = กลับวันแรก */
+function goDay(sc,d){
+  var f=sc.querySelector('th.date-hdr'),th=d?sc.querySelector('th.date-hdr[data-d="'+d+'"]'):null;
+  sc.scrollLeft=f&&th?th.offsetLeft-f.offsetLeft:0;
+}
+/* วันแรกที่เห็นเต็ม ๆ ข้างคอลัมน์ชื่อ (ดูแถววันที่ของกะแรก) */
+function leftDay(sc){
+  var ths=sc.querySelectorAll('th.date-hdr');if(!ths.length)return '';
+  var x=sc.scrollLeft+ths[0].offsetLeft,last=ths[0].getAttribute('data-d');
+  for(var i=0;i<ths.length;i++){
+    var d=ths[i].getAttribute('data-d');if(d<last)break;   // แถววันที่ของกะที่สองเริ่มใหม่ — หยุด
+    last=d;if(ths[i].offsetLeft+ths[i].offsetWidth/2>=x)return d;
+  }
+  return last;
 }
 
 /* ค่าตั้งกะของคาบ (ชื่อ เวลา กติกาวันสุดท้าย) — ดูจากวันแรกของคาบ ทั้งคาบจึงใช้ชุดเดียว */
@@ -1082,8 +1162,14 @@ function dayVals(p,from,to){
   return out;
 }
 
+/* ช่องชื่อบนมือถือ — ชื่อเล่น (ไม่มีก็คำแรกของชื่อ) + วันหยุดตัวเล็กข้างใต้ · ชื่อเต็มอยู่ใน title */
+function phName(p,off,click){
+  var nm=p.nick||String(p.name||'').split(' ')[0];
+  return '<td class="sc0 ec" onclick="'+click+'" title="'+esc(p.name)+' · หยุด '+off+' — แตะแก้ชื่อเล่น"><span class="nm">'+esc(nm)+'</span><span class="off">หยุด '+off+'</span></td>';
+}
 function buildSection(def,shift,g,dates,endS,group,osGroup,short){
-  var cols=4+dates.length,sh=def.shifts[shift],lastT=lastOf(def),title=secTitle(sh,g);
+  // ph = จอมือถือ: คอลัมน์ซ้ายเหลือช่องเดียว (ชื่อเล่น + วันหยุดตัวเล็ก) — กะดูจากหัวกะ แก้กลุ่ม / วันหยุดที่แท็บพนักงาน
+  var ph=isPh(),NC=ph?1:4,cols=NC+dates.length,sh=def.shifts[shift],lastT=lastOf(def),title=secTitle(sh,g),td=today();
   var cnt=dates.map(function(){return {reg:0,osr:0,osx:0,oxReq:false};});
   /* ช่องของคนหนึ่งตลอดคาบ นับคนมาทำงานลง cnt[i][key] ไปด้วย
      กลุ่มกับวันหยุดดูทีละวัน วันที่อยู่อีกกลุ่มเป็นช่องลายว่าง ๆ ไม่นับคน
@@ -1115,11 +1201,11 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
   }
   var shCls=shift==='morning'?'sh-morning':'sh-evening';
   var h='<thead>';
-  h+='<tr><th colspan="'+cols+'" class="'+shCls+'">'+title+'</th></tr>';
+  h+='<tr><th colspan="'+cols+'" class="'+shCls+'"><span class="sh-t">'+title+'</span></th></tr>';
 
   // Month row
   var ms=mSpans(dates);
-  h+='<tr><th colspan="4" class="mh-label sc-hdr">เดือน</th>';
+  h+='<tr><th colspan="'+NC+'" class="mh-label sc-hdr">เดือน</th>';
   for(var mi=0;mi<ms.length;mi++){
     var bg=mi%2===0?'#1e3a8a':'#1d4ed8';
     h+='<th colspan="'+ms[mi].count+'" class="mh" style="background:'+bg+'">'+MON[ms[mi].m]+' '+(ms[mi].y+543)+'</th>';
@@ -1127,17 +1213,17 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
   h+='</tr>';
 
   // Date row
-  h+='<tr><th colspan="4" class="mh-label sc-hdr">วันที่</th>';
+  h+='<tr><th colspan="'+NC+'" class="mh-label sc-hdr">วันที่</th>';
   for(var i=0;i<dates.length;i++){
     var d=dates[i],dd=pd(d),ld=!!lastT&&isLD(d,endS),hol=isHol(d),pro=isPro(d)||isXP(d),wk=dd.getDay()===1;
-    var cls='date-hdr'+(hol?' is-hol':ld?' is-last':pro?' is-pro':'')+(wk?' wk-s':'');
+    var cls='date-hdr'+(hol?' is-hol':ld?' is-last':pro?' is-pro':'')+(wk?' wk-s':'')+(d===td?' is-today':'');
     var tt=hol?holN(d):ld?'วันสุดท้าย '+lastT:pro?'วันโปรฯ':'';
-    h+='<th class="'+cls+'"'+(tt?' title="'+esc(tt)+'"':'')+'>'+dd.getDate()+'</th>';
+    h+='<th class="'+cls+'" data-d="'+d+'"'+(tt?' title="'+esc(tt)+'"':'')+'>'+dd.getDate()+'</th>';
   }
   h+='</tr>';
 
   // DOW row
-  h+='<tr class="dh-row"><th class="sc0">ชื่อ-สกุล</th><th class="sc1">เล่น</th><th class="sc2">หยุด</th><th class="sc3">กะ</th>';
+  h+=ph?'<tr class="dh-row"><th class="sc0">ชื่อ</th>':'<tr class="dh-row"><th class="sc0">ชื่อ-สกุล</th><th class="sc1">เล่น</th><th class="sc2">หยุด</th><th class="sc3">กะ</th>';
   for(var i=0;i<dates.length;i++){
     var d=dates[i],dd=pd(d),ld=!!lastT&&isLD(d,endS),hol=isHol(d),wk=dd.getDay()===1,we=dd.getDay()===0||dd.getDay()===6,mon=dd.getDay()===1;
     var bg=hol?'background:#1a1f2e;':ld?'background:#1e1040;':'';
@@ -1152,6 +1238,7 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
     var emp=group[ei],empIdx=employees.indexOf(emp),c=cells(emp,false,'reg');
     var shB='<span class="'+(shift==='morning'?'bm':'be')+'">'+esc(sh.short)+'</span>';
     h+='<tr>';
+    if(ph){h+=phName(emp,c.off,'iEdit(event,'+empIdx+',\'nick\')')+c.h+'</tr>';continue;}
     h+='<td class="sc0 ec" onclick="iEdit(event,'+empIdx+',\'name\')" title="แก้ไขชื่อ">'+esc(emp.name)+'</td>';
     h+='<td class="sc1 ec" onclick="iEdit(event,'+empIdx+',\'nick\')" title="แก้ไขชื่อเล่น">'+esc(emp.nick)+'</td>';
     h+='<td class="sc2 ec" onclick="iEdit(event,'+empIdx+',\'dayOff\')" title="แก้ไขวันหยุด ตั้งแต่คาบนี้">'+c.off+'</td>';
@@ -1161,13 +1248,14 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
 
   // Outsource ประจำ
   if(osGroup.length){
-    h+='<tr class="os-sep-row"><td class="sc0" style="padding-left:14px">Outsource ประจำ ('+osGroup.length+' คน)</td><td class="sc1"></td><td class="sc2"></td><td class="sc3"></td>';
+    h+=ph?'<tr class="os-sep-row"><td class="sc0">OS ประจำ '+osGroup.length+'</td>':'<tr class="os-sep-row"><td class="sc0" style="padding-left:14px">Outsource ประจำ ('+osGroup.length+' คน)</td><td class="sc1"></td><td class="sc2"></td><td class="sc3"></td>';
     for(var i=0;i<dates.length;i++){var wk=pd(dates[i]).getDay()===1;h+='<td class="'+(wk?'wk-s':'')+'" style="color:var(--txt3)">—</td>';}
     h+='</tr>';
     for(var oi=0;oi<osGroup.length;oi++){
       var os=osGroup[oi],osIdx=outsource.indexOf(os),c=cells(os,true,'osr');
       var shB='<span class="bo">OS '+esc(sh.short)+'</span>';
       h+='<tr class="os-row">';
+      if(ph){h+=phName(os,c.off,'iEditOS(event,'+osIdx+',\'nick\')')+c.h+'</tr>';continue;}
       h+='<td class="sc0 ec" onclick="iEditOS(event,'+osIdx+',\'name\')" title="แก้ไข">'+esc(os.name)+'</td>';
       h+='<td class="sc1 ec" onclick="iEditOS(event,'+osIdx+',\'nick\')" title="แก้ไข">'+esc(os.nick)+'</td>';
       h+='<td class="sc2 ec" onclick="iEditOS(event,'+osIdx+',\'dayOff\')" title="แก้ไขวันหยุด ตั้งแต่คาบนี้" style="font-size:11px;color:var(--txt2)">'+c.off+'</td>';
@@ -1187,12 +1275,12 @@ function buildSection(def,shift,g,dates,endS,group,osGroup,short){
     if(oo.hours)anyOt=true;
     otr+='<td class="'+(oo.hours?'ox-ot':'ox-none')+wk+'" title="'+esc(dt+' · '+(oo.hours?'OT OS เสริม '+oo.hours+' ชม. · '+oxOtTip(d,shift,oo):'ไม่มี OT OS เสริม')+' · กรอก / แก้ในสมุดกะ')+'">'+(oo.hours||'·')+'</td>';
   }
-  h+='<tr class="osx-row osx-req"><td colspan="4" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์ · ตัวเลขนี้ HR ใช้เรียกคนเสริม">📣 ขอ OS เสริม (คน)<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
-  h+='<tr class="osx-row"><td colspan="4" class="sc0">OS เสริม · มาจริง (คน)</td>'+gt+'</tr>';
-  if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="4" class="sc0" title="หัวหน้ากะกรอกในสมุดกะ (แถบ ⏱ OT)">⏱ OT OS เสริม (ชม.)</td>'+otr+'</tr>';
+  h+='<tr class="osx-row osx-req"><td colspan="'+NC+'" class="sc0 ec" onclick="openOxPlan(event)" title="วางแผนทีละสัปดาห์ · ตัวเลขนี้ HR ใช้เรียกคนเสริม">'+(ph?'📣 ขอ OS':'📣 ขอ OS เสริม (คน)')+'<span class="cnt-min">วางแผน ✎</span></td>'+rq+'</tr>';
+  h+='<tr class="osx-row"><td colspan="'+NC+'" class="sc0">'+(ph?'OS มาจริง':'OS เสริม · มาจริง (คน)')+'</td>'+gt+'</tr>';
+  if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="'+NC+'" class="sc0" title="หัวหน้ากะกรอกในสมุดกะ (แถบ ⏱ OT)">'+(ph?'⏱ OT ชม.':'⏱ OT OS เสริม (ชม.)')+'</td>'+otr+'</tr>';
   // คนที่มาทำงานต่อวัน (W กับ 10-19) — วันหยุดพิเศษทุกคนหยุดอยู่แล้วจึงไม่เตือน
   var mn=typeof minStaff[shift]==='number'?minStaff[shift]:null;
-  h+='<tr class="cnt-row"><td colspan="4" class="sc0 ec" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">มาทำงาน (คน)'+
+  h+='<tr class="cnt-row"><td colspan="'+NC+'" class="sc0 ec" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">'+(ph?'มาทำงาน':'มาทำงาน (คน)')+
     '<span class="cnt-min">'+(mn!==null?'ขั้นต่ำ '+mn+' ✎':'ตั้งขั้นต่ำ')+'</span></td>';
   for(var i=0;i<dates.length;i++){
     var d=dates[i],c=cnt[i],n=c.reg+c.osr+c.osx,hol=isHol(d),low=mn!==null&&!hol&&n<mn,wk=pd(d).getDay()===1;

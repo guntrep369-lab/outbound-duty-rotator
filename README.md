@@ -492,6 +492,13 @@ screen). On Chrome/Android the button opens the browser's install window, and a 
 that the app can be installed. On iPhone the button explains Share → Add to Home Screen. There is no
 service worker, so nothing is cached and every push shows up on the next open.
 
+**ตารางกะ on a phone** (640px wide or less): the table keeps a single left column with the nickname and
+the day off in small text, so about 10 days fit on screen. Full name, group and day-off edits stay on a
+computer or in the พนักงาน tab. The table opens at yesterday. After you change a cell it stays on the same
+day and doesn't jump back to the first day (it remembers the day, not the pixel position). ส่งออก /
+นำเข้า / พิมพ์ / ลิงก์ HR sit behind the ⋯ button. The colour key opens from "🎨 สีในตาราง". Turning the
+phone redraws the table straight away.
+
 **Dark mode:** each person picks อัตโนมัติ / สว่าง / มืด for the screen colour. On a phone the picker is
 in the "ฉัน" sheet; on a computer it is three small buttons at the bottom of the sidebar. อัตโนมัติ
 follows the device, so a phone that turns dark at night takes the app with it. The choice is kept
