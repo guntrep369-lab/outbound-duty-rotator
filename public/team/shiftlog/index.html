@@ -422,6 +422,7 @@ body.sheet-open{overflow:hidden}
   <div class="act-bar no-print">
     <button type="button" class="btn-add" onclick="openForm('order')">＋ ออเดอร์ติดปัญหา</button>
     <button type="button" class="btn-add2" onclick="openForm('handover')">＋ เรื่องอื่น</button>
+    <button type="button" class="btn-add2" onclick="errNew('','',{found:'after',noShift:true})" title="Logis แจ้งว่าลูกค้าได้ของผิด — บันทึกตอนได้ยินเรื่อง วางข้อความ LINE ได้">＋ ลูกค้าได้ของผิด</button>
   </div>
   <section class="card">
     <div class="card-title">
@@ -452,13 +453,17 @@ body.sheet-open{overflow:hidden}
 <div id="page-err" class="page">
   <div class="m-bar no-print">
     <div class="fg"><label for="e-month">เดือน</label><input id="e-month" type="month" onchange="renderErr()"></div>
-    <button type="button" class="btn-add" onclick="errNew()">＋ บันทึกส่งผิด</button>
+    <button type="button" class="btn-add" onclick="errNew('','',{found:'after',noShift:true})">＋ ลูกค้าได้ของผิด</button>
+    <button type="button" class="btn-add2" onclick="errNew('','',{found:'before'})">＋ จับได้ก่อนส่ง</button>
     <span class="sp"></span>
     <span class="er-msg" id="e-msg"></span>
     <button type="button" class="btn-s" onclick="errXlsx()">⬇️ Excel</button>
     <button type="button" class="dn-i" id="e-i" aria-expanded="false" aria-controls="e-note" title="คิดยังไง" onclick="errNote()">ⓘ</button>
   </div>
-  <div class="dn-plan-note" id="e-note" hidden>บันทึกเฉพาะตอนเกิด ไม่ต้องโหลดรีพอร์ต · ปิดกะกด <b>✓ ไม่มี</b> ทีเดียว (แยก "ไม่มีจริง" กับ "ลืมกรอก" ได้) ·
+  <div class="dn-plan-note" id="e-note" hidden>บันทึกเฉพาะตอนเกิด ไม่ต้องโหลดรีพอร์ต ·
+    <b>จับได้ก่อนส่ง</b> รู้ในกะ — ปิดกะถามทีเดียว ไม่มีกด <b>✓ ไม่มี</b> (แยก "ไม่มีจริง" กับ "ลืมกรอก" ได้) ·
+    <b>ลูกค้าได้ของผิด</b> รู้ทีหลังจาก Logis — ได้ยินเรื่องเมื่อไรกด ＋ ลูกค้าได้ของผิด วางข้อความ LINE ได้ เลขออเดอร์เติมให้เอง ·
+    เรื่องมาช้า เดือนที่เพิ่งจบจึงรออีก 7 วัน (⏳) ตัวเลขถึงนิ่ง ·
     <b>ความแม่นยำ</b> = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ ใช้ออเดอร์ที่กะเช้ากรอกทุกวัน นับเฉพาะวันที่กรอก ·
     <b>ด่านตรวจ</b> = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ % · <b>ตอบครบ</b> นับตั้งแต่วันแรกที่มีคนกด ✓ ไม่มี · ตัวเลขมี <b>*</b> = ยังไม่ครบ ดูแถบเหลือง ·
     ไม่ใส่ชื่อคนผิด ดูที่ขั้นตอน — แก้แถวบนสุดของ "ผิดแบบไหน / เพราะ" ก่อน ได้ผลมากสุด</div>
@@ -570,7 +575,7 @@ body.sheet-open{overflow:hidden}
         <div class="fg"><label for="er-n">กี่ออเดอร์</label><input id="er-n" type="text" inputmode="numeric" autocomplete="off"></div>
         <div class="fg"><label for="er-sku">SKU</label><input id="er-sku" type="text" autocomplete="off"></div>
       </div>
-      <div class="fg"><label for="er-text">เกิดอะไร <span class="hint">ถ้ามี</span></label><textarea id="er-text" rows="2" placeholder="เช่น ลูกค้าสั่ง 5FT ได้ 6FT"></textarea></div>
+      <div class="fg"><label for="er-text">เกิดอะไร <span class="hint">ถ้ามี</span></label><textarea id="er-text" rows="2" placeholder="เช่น ลูกค้าสั่ง 5FT ได้ 6FT · วางข้อความ LINE จาก Logis ได้ เลขออเดอร์เติมให้เอง"></textarea></div>
       <div class="fg"><label for="er-fix">แก้ / กันไม่ให้เกิดอีก <span class="hint">ถ้ามี</span></label><textarea id="er-fix" rows="2" placeholder="เช่น แยกโล 5FT กับ 6FT ติดป้ายสี"></textarea></div>
       <div class="f-row">
         <div class="fg"><label for="er-date">วันที่ <span class="hint">วันที่ส่ง ถ้ารู้</span></label><input id="er-date" type="date"></div>
@@ -1766,13 +1771,14 @@ function renderMonth(){
 function errWorked(d,sh){var h=headOf(d,sh);return h?h.total>0:!!L.doneOf(log(),d,sh);}
 function errOpt(){return {today:nowShift().date,worked:errWorked};}
 function errData(ym){return L.errMonth(log(),ym,defs(),errOpt());}
+/* ตอนปิดกะยังไม่มีใครรู้ว่าอะไรหลุดถึงลูกค้า (Logis แจ้งทีหลัง) — ถามเฉพาะที่จับได้ในกะ */
 function errAskHtml(d,sh){
-  var a=L.errAnswer(log(),d,sh),k=jsAttr(d)+','+jsAttr(sh);
-  if(a==='yes')return '<span class="er-line"><span class="er-ans yes">🎯 ส่งผิด / หยิบผิด '+L.errOf(log(),d,sh).length+' รายการ</span>'+
-    '<button type="button" class="btn-s" onclick="errNew('+k+')">＋ เพิ่ม</button><button type="button" class="btn-link" onclick="showPage(\'err\')">ดูทั้งหมด</button></span>';
-  if(a==='none')return '<span class="er-line"><span class="er-ans">🎯 ไม่มีส่งผิด / หยิบผิด</span><button type="button" class="btn-link" onclick="errNew('+k+')">มี — บันทึก</button></span>';
-  return '<span class="er-line"><span class="er-q">🎯 กะนี้เจอส่งผิด / หยิบผิดไหม?</span>'+
-    '<button type="button" class="er-none" onclick="errNone('+k+')">✓ ไม่มี</button><button type="button" class="btn-s" onclick="errNew('+k+')">＋ มี บันทึก</button></span>';
+  var a=L.errAnswer(log(),d,sh),k=jsAttr(d)+','+jsAttr(sh),kb=k+',{found:\'before\'}';
+  if(a==='yes')return '<span class="er-line"><span class="er-ans yes">🎯 จับได้ว่าหยิบผิด / แพ็คผิด '+L.errOf(log(),d,sh,'before').length+' รายการ</span>'+
+    '<button type="button" class="btn-s" onclick="errNew('+kb+')">＋ เพิ่ม</button><button type="button" class="btn-link" onclick="showPage(\'err\')">ดูทั้งหมด</button></span>';
+  if(a==='none')return '<span class="er-line"><span class="er-ans">🎯 ไม่มีหยิบผิด / แพ็คผิดที่จับได้</span><button type="button" class="btn-link" onclick="errNew('+kb+')">มี — บันทึก</button></span>';
+  return '<span class="er-line"><span class="er-q">🎯 กะนี้จับได้ว่าหยิบผิด / แพ็คผิดไหม? (ก่อนส่ง)</span>'+
+    '<button type="button" class="er-none" onclick="errNone('+k+')">✓ ไม่มี</button><button type="button" class="btn-s" onclick="errNew('+kb+')">＋ มี บันทึก</button></span>';
 }
 function errNone(d,sh){
   var who=doneWho();if(!who)return;
@@ -1789,29 +1795,30 @@ function errMark(){document.querySelectorAll('#err-sheet .rc').forEach(function(
 function errVal(name){var r=document.querySelector('#err-sheet input[name="'+name+'"]:checked');return r?r.value:'';}
 function errSet(name,v){document.querySelectorAll('#err-sheet input[name="'+name+'"]').forEach(function(i){i.checked=i.value===v;});}
 function errShiftSel(v){
-  var sel=el('er-shift');v=v||sel.value;
+  var sel=el('er-shift');if(v===undefined)v=sel.value;
   sel.innerHTML=L.shiftsOn(el('er-date').value||nowShift().date,defs()).map(function(s){
-    return '<option value="'+s.id+'">'+esc(s.name)+' '+WmsShifts.timeShort(s)+'</option>';}).join('');
-  sel.value=v;if(!sel.value&&sel.options.length)sel.selectedIndex=0;
+    return '<option value="'+s.id+'">'+esc(s.name)+' '+WmsShifts.timeShort(s)+'</option>';}).join('')+'<option value="">'+esc(L.ERR_NO_SHIFT)+'</option>';
+  sel.value=v;if(sel.value!==v)sel.selectedIndex=0;
 }
 function errFill(e){
   ['found','type','where','cause'].forEach(function(f){errSet('er-'+f,e[f]||'');});errMark();
   el('er-order').value=e.order||'';el('er-n').value=L.errN(e);el('er-sku').value=e.sku||'';
   el('er-text').value=e.text||'';el('er-fix').value=e.fix||'';
-  el('er-date').value=e.date;errShiftSel(e.shift);
+  el('er-date').value=e.date;errShiftSel(e.shift||'');
   var src=_errSrc&&log()[_errSrc];
   el('er-src').hidden=!_errSrc;
   el('er-src').textContent=_errSrc?'🔗 จากออเดอร์ติดปัญหา '+(src&&src.order?src.order:'(ลบไปแล้ว)'):'';
 }
 function errShow(){
   el('err-sheet').hidden=false;document.body.classList.add('sheet-open');_errDirty=false;
-  setTimeout(function(){var f=document.querySelector('#err-sheet input[name="er-found"]');if(f)f.focus();},30);
+  setTimeout(function(){var f=document.querySelector('#err-sheet input[name="er-found"]:checked')||document.querySelector('#err-sheet input[name="er-found"]');if(f)f.focus();},30);
 }
-/* d, sh = กะของรายการ (ไม่ส่ง = กะตอนนี้) · pre = ค่าที่รู้แล้ว {src, order, sku, found} */
+/* d, sh = กะของรายการ (ไม่ส่ง = กะตอนนี้) · pre = ค่าที่รู้แล้ว {src, order, sku, found, noShift} */
 function errNew(d,sh,pre){
   var cur=nowShift();pre=pre||{};_errEdit=null;_errSrc=pre.src||'';
-  errFill({date:d||cur.date,shift:sh||cur.shift,found:pre.found||'',order:pre.order||'',sku:pre.sku||''});
-  el('er-title').textContent='🎯 บันทึกส่งผิด / หยิบผิด';el('er-del').hidden=true;errShow();
+  errFill({date:d||cur.date,shift:pre.noShift?'':sh||cur.shift,found:pre.found||'',order:pre.order||'',sku:pre.sku||''});
+  el('er-title').textContent=pre.found==='after'?'🎯 ลูกค้าได้ของผิด (Logis แจ้ง)':pre.found==='before'?'🎯 จับได้ว่าหยิบผิด / แพ็คผิด':'🎯 บันทึกส่งผิด / หยิบผิด';
+  el('er-del').hidden=true;errShow();
 }
 function errEdit(id){
   var e=log()[id];if(!e||e.kind!=='err')return;
@@ -1838,7 +1845,8 @@ function errSave(){
   if(_errEdit&&!e){alert('รายการนี้ถูกลบไปแล้ว');errClose(true);return;}
   var who=e?author():doneWho();if(!e&&!who)return;
   var rec=e||{kind:'err',by:who,at:Date.now()};
-  rec.date=d;rec.shift=el('er-shift').value;rec.found=found;rec.type=type;rec.n=n;
+  rec.date=d;rec.found=found;rec.type=type;rec.n=n;
+  if(el('er-shift').value)rec.shift=el('er-shift').value;else delete rec.shift;
   [['where','er-where'],['cause','er-cause']].forEach(function(p){var v=errVal(p[1]);if(v)rec[p[0]]=v;else delete rec[p[0]];});
   [['order','er-order'],['sku','er-sku'],['text','er-text'],['fix','er-fix']].forEach(function(p){var v=el(p[1]).value.trim();if(v)rec[p[0]]=v;else delete rec[p[0]];});
   if(_errSrc)rec.src=_errSrc;
@@ -1852,6 +1860,14 @@ function errDel(){
 }
 el('err-sheet').addEventListener('change',function(ev){errMark();_errDirty=true;if(ev.target.id==='er-date')errShiftSel();});
 el('err-sheet').addEventListener('input',function(){_errDirty=true;});
+function errPasteOrder(){var id=L.errOrderId(el('er-text').value);if(id&&!el('er-order').value.trim())el('er-order').value=id;}
+el('er-text').addEventListener('paste',function(){setTimeout(errPasteOrder,0);});
+el('er-text').addEventListener('change',errPasteOrder);
+document.addEventListener('paste',function(ev){
+  var t=ev.target;if(el('err-sheet').hidden||(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')))return;
+  var txt=(ev.clipboardData||window.clipboardData).getData('text');if(!txt)return;
+  ev.preventDefault();var a=el('er-text');a.value=(a.value?a.value+'\n':'')+txt.trim();_errDirty=true;errPasteOrder();
+});
 errChips('er-found',L.ERR_FOUND);
 errChips('er-type',L.ERR_TYPES,'er');
 errChips('er-where',L.ERR_WHERE,'er');
@@ -1882,15 +1898,16 @@ function renderErr(){
   var tile=function(cls,l,v,sub){return '<div class="tile'+(cls?' '+cls:'')+'"><div class="tile-l">'+l+'</div><div class="tile-v">'+v+'</div><div class="tile-s">'+sub+'</div></div>';};
   el('e-tiles').innerHTML=
     tile(s.accuracy===null||s.escaped-s.uncounted?'':'good','ความแม่นยำ (ส่งถูก)',accText(s.accuracy)+(s.accuracy===null?'':star),
-      s.accuracy===null?'ยังไม่มีออเดอร์ (กะเช้ากรอก)':s.oneIn?'ผิด 1 ใน '+s.oneIn.toLocaleString()+' ออเดอร์':'ยังไม่มีหลุดถึงลูกค้า')+
+      (s.accuracy===null?'ยังไม่มีออเดอร์ (กะเช้ากรอก)':s.oneIn?'ผิด 1 ใน '+s.oneIn.toLocaleString()+' ออเดอร์':'ยังไม่มีหลุดถึงลูกค้า')+
+      (s.accuracy!==null&&s.settling?'<br>⏳ รอเรื่องจาก Logis ถึง '+esc(shortDay(s.waitUntil)):''))+
     tile(s.escaped?'warn':'','หลุดถึงลูกค้า',s.escaped,'จากออเดอร์ '+s.orders.toLocaleString()+(s.uncounted?' · ยังไม่นับ '+s.uncounted:''))+
     tile('','จับได้ก่อนส่ง',s.caught,s.catchRate===null?'ยังไม่มีรายการ':'ด่านตรวจจับได้ '+s.catchRate+'% ของที่ผิด')+
-    tile(s.unanswered.length?'warn':'','ตอบครบ',s.slots?s.answered+'/'+s.slots:'—',s.unanswered.length?'ยังไม่ตอบ '+s.unanswered.length+' กะ':'กะที่ทำงานตอบว่ามี / ไม่มี');
+    tile(s.unanswered.length?'warn':'','ตอบครบ',s.slots?s.answered+'/'+s.slots:'—',s.unanswered.length?'ยังไม่ตอบ '+s.unanswered.length+' กะ':'ปิดกะตอบว่าจับได้ / ไม่มี');
   var g='';
-  if(s.unanswered.length)g+='<div class="oxr need er-gap no-print"><span class="oxr-t">⚠ <b>ยังไม่ตอบ '+s.unanswered.length+' กะ</b> ว่ามีส่งผิดไหม — ไม่มีกด ✓ · มีกด ＋</span><div class="er-slots">'+
+  if(s.unanswered.length)g+='<div class="oxr need er-gap no-print"><span class="oxr-t">⚠ <b>ยังไม่ตอบ '+s.unanswered.length+' กะ</b> ว่าจับได้ว่าหยิบผิด / แพ็คผิดไหม — ไม่มีกด ✓ · มีกด ＋</span><div class="er-slots">'+
     s.unanswered.map(function(u){var k=jsAttr(u.date)+','+jsAttr(u.shift);
       return '<span class="er-slot">'+esc(shortDay(u.date))+' · '+esc(u.name)+'<button type="button" onclick="errNone('+k+')" title="ไม่มีส่งผิด">✓</button>'+
-        '<button type="button" class="add" onclick="errNew('+k+')" title="มี — บันทึก">＋</button></span>';}).join('')+'</div></div>';
+        '<button type="button" class="add" onclick="errNew('+k+',{found:\'before\'})" title="มี — บันทึก">＋</button></span>';}).join('')+'</div></div>';
   if(s.noOrders.length)g+='<div class="oxr need er-gap"><span class="oxr-t">⚠ <b>ยังไม่กรอกออเดอร์ '+s.noOrders.length+' วัน</b> ('+
     s.noOrders.slice(0,8).map(shortDay).join(', ')+(s.noOrders.length>8?' …':'')+') — ความแม่นยำนับเฉพาะวันที่กรอก · กรอกที่แถบ 📦 ในต่องาน'+
     (s.uncounted?' · หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอก ยังไม่นับ':'')+'</span></div>';
@@ -1903,7 +1920,7 @@ function renderErr(){
   var list=s.list.filter(function(e){return !_erFilter||erFound(e)===_erFilter;});
   el('e-rows').innerHTML=list.length?list.map(function(e){
     var f=erFound(e);
-    return '<tr><td class="nw">'+esc(shortDay(e.date))+'</td><td class="nw">'+shName(e)+'</td>'+
+    return '<tr><td class="nw">'+esc(shortDay(e.date))+'</td><td class="nw">'+(e.shift?shName(e):esc(L.ERR_NO_SHIFT))+'</td>'+
       '<td class="nw"><span class="fchip '+f+'">'+esc(L.errLabel(L.ERR_FOUND,f))+'</span></td>'+
       '<td class="nw">'+esc(erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'))+'</td><td class="nw">'+esc(erLabel(L.ERR_WHERE,e.where,'—'))+'</td>'+
       '<td class="nw">'+esc(erLabel(L.ERR_CAUSES,e.cause,'—'))+'</td>'+
@@ -1916,7 +1933,8 @@ function renderErr(){
   var t=L.errTrend(log(),ym,6,defs(),errOpt());
   el('e-trend').innerHTML='<thead><tr><th>เดือน</th><th>ออเดอร์</th><th>หลุดถึงลูกค้า</th><th>ความแม่นยำ</th><th>ผิด 1 ใน</th><th>จับได้ก่อนส่ง</th><th>ด่านตรวจ</th><th>ตอบครบ</th></tr></thead><tbody>'+
     t.map(function(x){
-      return '<tr><td class="nw">'+monS(x.ym)+(x.partial?' <span class="er-star" title="ยังไม่ครบ">*</span>':'')+'</td><td class="n">'+(x.orders?x.orders.toLocaleString():'—')+'</td>'+
+      return '<tr><td class="nw">'+monS(x.ym)+(x.partial?' <span class="er-star" title="ยังไม่ครบ">*</span>':'')+
+        (x.settling&&x.accuracy!==null?' <span title="ยังรอเรื่องลูกค้าได้ของผิดจาก Logis ถึง '+esc(L.dayText(x.waitUntil))+'">⏳</span>':'')+'</td><td class="n">'+(x.orders?x.orders.toLocaleString():'—')+'</td>'+
         '<td class="n'+(x.escaped?' er-bad':'')+'">'+x.escaped+'</td><td class="n">'+accText(x.accuracy)+'</td><td class="n">'+(x.oneIn?x.oneIn.toLocaleString():'—')+'</td>'+
         '<td class="n">'+x.caught+'</td><td class="n">'+(x.catchRate===null?'—':x.catchRate+'%')+'</td><td class="n">'+(x.slots?x.answered+'/'+x.slots:'—')+'</td></tr>';
     }).join('')+'</tbody>';
@@ -1927,11 +1945,12 @@ function errXlsx(){
   erMsg('⏳ กำลังสร้างไฟล์…');
   xlsxLib().then(function(X){
     var aoa=[['วันที่','กะ','เจอ','ผิดแบบไหน','เกิดตอน','เพราะ','Order ID','กี่ออเดอร์','SKU','เกิดอะไร','แก้ / กันยังไง','คนบันทึก']].concat(s.list.map(function(e){
-      return [e.date,L.shiftName(e,defs()),L.errLabel(L.ERR_FOUND,erFound(e)),erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,''),
+      return [e.date,e.shift?L.shiftName(e,defs()):L.ERR_NO_SHIFT,L.errLabel(L.ERR_FOUND,erFound(e)),erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,''),
         e.order||'',L.errN(e),e.sku||'',e.text||'',e.fix||'',e.by||''];}));
     aoa=aoa.concat([[],['สรุป '+monS(ym)],['ออเดอร์ (กะเช้ากรอก)',s.orders],['วันที่กรอกออเดอร์',s.orderDays],['หลุดถึงลูกค้า (ออเดอร์)',s.escaped],
       ['จับได้ก่อนส่ง (ออเดอร์)',s.caught],['ความแม่นยำ (%)',s.accuracy===null?'':s.accuracy],['ผิด 1 ในกี่ออเดอร์',s.oneIn||''],
       ['ด่านตรวจจับได้ (%)',s.catchRate===null?'':s.catchRate],['ตอบครบ (กะ)',s.answered+'/'+s.slots]]);
+    if(s.settling&&s.accuracy!==null)aoa.push(['⏳ ยังรอเรื่องลูกค้าได้ของผิดจาก Logis ถึง '+L.dayText(s.waitUntil)+' — ตัวเลขยังขยับได้']);
     if(s.partial)aoa.push(['* ยังไม่ครบ: ยังไม่ตอบ '+s.unanswered.length+' กะ · ไม่ได้กรอกออเดอร์ '+s.noOrders.length+' วัน · หลุดที่ยังไม่นับ '+s.uncounted+' ออเดอร์']);
     aoa.push([],['ความแม่นยำ = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ นับเฉพาะวันที่กรอกออเดอร์ · ด่านตรวจ = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ %']);
     var ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[11,12,13,22,14,26,14,9,14,30,30,12].map(function(w){return {wch:w};});

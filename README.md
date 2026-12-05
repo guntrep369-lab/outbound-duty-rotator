@@ -506,9 +506,16 @@ while the table scrolls under them. The weekly picture and the LINE summary pict
 report. An entry is made only when a mistake happens. The form takes about 10 seconds: found before
 shipping or reached the customer, what was wrong, the step it happened at, why, how many orders, and
 optionally an order ID, SKU, what happened and the fix. It has no field for who made the mistake, so
-the team is not afraid to log it. After 🏁 งานเสร็จ the shift's row asks "กะนี้เจอส่งผิด / หยิบผิดไหม?".
-One tap on ✓ ไม่มี saves `errq-<date>-<shift>`, so a real zero can be told apart from a shift that
-forgot. A problem order has a "🎯 นับเป็นส่งผิด" button that fills in the order and SKU and links back
+the team is not afraid to log it. The two kinds are known at different times:
+- **Caught before shipping** is known during the shift. After 🏁 งานเสร็จ the shift's row asks
+  "กะนี้จับได้ว่าหยิบผิด / แพ็คผิดไหม? (ก่อนส่ง)". One tap on ✓ ไม่มี saves `errq-<date>-<shift>`, so a
+  real zero can be told apart from a shift that forgot.
+- **Reached the customer** is known days later, when Logis tells the team (usually in LINE). Logis
+  gains nothing from logging it, so our lead logs it with "＋ ลูกค้าได้ของผิด" in ต่องาน or in the tab.
+  Paste the LINE message into "เกิดอะไร" (or press Ctrl+V anywhere in the form) and the order ID fills
+  in (`errOrderId`). The shift can be left as "ไม่รู้กะ". These entries never count as a shift's answer.
+
+A problem order has a "🎯 นับเป็นส่งผิด" button that fills in the order and SKU and links back
 (`src`).
 
 **How it is counted:** accuracy = (orders − orders that reached the customer) ÷ orders, using the daily
@@ -517,8 +524,10 @@ shows tiles (accuracy and "1 in N", reached the customer, caught before shipping
 shifts answered x/y). Yellow bars list the gaps: shifts with no answer, each with its own ✓ ไม่มี, and
 days with no order count. A `*` marks numbers that are not complete. Below that come the list,
 most-common bars for what went wrong, why, the step and the shift, a 6-month table, and an Excel
-download. "Shifts answered" starts from the first day anyone tapped ✓ ไม่มี, so months before the
-button existed do not count as forgotten. The home page has a "ส่งถูก เดือนนี้" tile that opens the
+download. "Shifts answered" starts from the first day anyone tapped ✓ ไม่มี, and "days with no order
+count" from the first order count, so months before those existed do not count as forgotten. Customer
+reports arrive late, so a month that has just ended shows ⏳ for 7 more days (`ERR_WAIT`) while its
+numbers can still change. The home page has a "ส่งถูก เดือนนี้" tile that opens the
 tab. The maths is in `ShiftLog.errMonth` / `errTrend` ([`shiftlog.js`](public/team/shiftlog/shiftlog.js)).
 
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide

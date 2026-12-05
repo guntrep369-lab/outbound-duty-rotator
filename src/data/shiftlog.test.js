@@ -864,3 +864,58 @@ describe('หน้าสมุดกะ — 🎯 ส่งผิด', () => {
     expect(html).toContain("errNew(e.date,e.shift,{src:id,order:e.order||'',sku:it?it.sku:'',found:'before'});");
   });
 });
+
+describe('🎯 ส่งผิด — ปิดกะถามเฉพาะที่จับได้ · ลูกค้าได้ของผิดรู้ทีหลังจาก Logis', () => {
+  const err = (d, sh, found, x = {}) => ({ kind: 'err', date: d, found, type: 'item', by: 'มด', at: 2, ...(sh ? { shift: sh } : {}), ...x });
+
+  it('รายการหลุดถึงลูกค้าที่ลงวันที่กะนี้ ไม่นับเป็นคำตอบของกะ — ตอนปิดกะยังไม่มีใครรู้', () => {
+    const log = { a: err('2026-12-01', 'morning', 'after'), b: err('2026-12-01', 'evening', 'before') };
+    expect(L.errAnswer(log, '2026-12-01', 'morning')).toBe('');
+    expect(L.errAnswer(log, '2026-12-01', 'evening')).toBe('yes');
+    expect(L.errOf(log, '2026-12-01', 'morning', 'before')).toEqual([]);
+    expect(L.errOf(log, '2026-12-01', 'morning')).toHaveLength(1);
+  });
+
+  it('ไม่รู้กะ — นับในความแม่นยำ แยกเป็น "ไม่รู้กะ" ในกราฟกะ ไม่ไปลงกะบ่าย', () => {
+    const log = { 'orders-2026-12-02': { kind: 'orders', date: '2026-12-02', orders: 100, by: 'มด', at: 1 }, a: err('2026-12-02', '', 'after') };
+    const s = L.errMonth(log, '2026-12', [], { today: '2026-12-05' });
+    expect([s.escaped, s.accuracy]).toEqual([1, 99]);
+    expect(s.byShift.map((b) => b.label)).toEqual([L.ERR_NO_SHIFT]);
+    expect(L.errAnswer(log, '2026-12-02', 'evening')).toBe('');
+  });
+
+  it('เดือนที่เพิ่งจบยังรอเรื่องจาก Logis อีก 7 วัน — เลยแล้วถือว่านิ่ง', () => {
+    expect(L.errMonth({}, '2026-11', [], { today: '2026-12-07' })).toMatchObject({ settling: true, waitUntil: '2026-12-07' });
+    expect(L.errMonth({}, '2026-11', [], { today: '2026-12-08' }).settling).toBe(false);
+    expect(L.errMonth({}, '2026-12', [], { today: '2026-12-05' }).settling).toBe(false);   // เดือนนี้ยังไม่จบ ไม่ติดป้าย
+    expect(L.errTrend({}, '2026-12', 2, [], { today: '2026-12-05' }).map((x) => x.settling)).toEqual([true, false]);
+  });
+
+  it('วันที่ยังไม่กรอกออเดอร์ นับตั้งแต่วันแรกที่มีคนกรอก — เดือนก่อนมีช่องไม่โดนนับว่าลืม', () => {
+    const done = (d) => ({ kind: 'done', date: d, shift: 'morning', time: '16:00', by: 'มด', at: 3 });
+    const log = { 'done-2026-11-20-morning': done('2026-11-20'), 'done-2026-12-02-morning': done('2026-12-02'), 'done-2026-12-03-morning': done('2026-12-03'),
+      'orders-2026-12-02': { kind: 'orders', date: '2026-12-02', orders: 50, by: 'มด', at: 1 } };
+    expect(L.errMonth(log, '2026-11', [], { today: '2026-12-05' }).noOrders).toEqual([]);
+    expect(L.errMonth(log, '2026-12', [], { today: '2026-12-05' }).noOrders).toEqual(['2026-12-03']);
+  });
+
+  it('เลขออเดอร์จากข้อความที่วางมาจาก LINE', () => {
+    expect(L.errOrderId('ออเดอร์ cr-94576 ลูกค้าได้ 6FT')).toBe('CR-94576');
+    expect(L.errOrderId('แจ้งค่ะ AA-928761\nสั่ง 5FT')).toBe('AA-928761');
+    expect(L.errOrderId('โทร 081-2345678')).toBe('');   // เบอร์โทรไม่ใช่เลขออเดอร์
+    expect(L.errOrderId('ลูกค้าได้ของผิด')).toBe('');
+  });
+});
+
+describe('หน้าสมุดกะ — ปุ่มลูกค้าได้ของผิด (Logis แจ้ง เราบันทึกเอง)', () => {
+  const html = read('team/shiftlog/index.html');
+  it('ต่องานกับแท็บส่งผิดมีปุ่ม ＋ ลูกค้าได้ของผิด เปิดฟอร์มเลือกหลุดถึงลูกค้า ไม่รู้กะ', () => {
+    expect(html.match(/errNew\('','',\{found:'after',noShift:true\}\)"[^>]*>＋ ลูกค้าได้ของผิด/g)).toHaveLength(2);
+    expect(html).toContain("🎯 กะนี้จับได้ว่าหยิบผิด / แพ็คผิดไหม? (ก่อนส่ง)");
+    expect(html).not.toContain('กะนี้เจอส่งผิด');
+  });
+  it('วางข้อความ LINE แล้วเติมเลขออเดอร์ · ไม่รู้กะไม่เก็บ shift', () => {
+    expect(html).toContain("function errPasteOrder(){var id=L.errOrderId(el('er-text').value);");
+    expect(html).toContain("if(el('er-shift').value)rec.shift=el('er-shift').value;else delete rec.shift;");
+  });
+});
