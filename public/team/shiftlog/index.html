@@ -378,11 +378,94 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
 .er-msg{font-size:12px;color:var(--txt2)}
 .mtbl td.er-bad{color:#b91c1c}
 
+/* ── 📄 รายงานเดือน ── */
+.rp-head{margin:0 0 10px}
+.rp-title{font-size:18px;font-weight:700;color:var(--txt)}
+.rp-sub{font-size:12.5px;color:var(--txt2);margin-top:2px}
+.rp-range{display:flex;align-items:center;min-height:30px;margin-bottom:12px}
+.rp-pill{display:inline-flex;align-items:center;gap:4px;background:var(--primary-l);color:var(--primary-h);border-radius:20px;padding:3px 4px 3px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.rp-pill button{border:none;background:none;color:inherit;cursor:pointer;font-size:13px;padding:2px 7px;border-radius:50%;font-family:inherit}
+.rp-pill button:hover{background:rgba(79,70,229,.15)}
+.rp-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.rp-tile{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;box-shadow:var(--shadow);font-family:inherit;cursor:pointer;color:var(--txt);min-width:0}
+.rp-tile:hover{border-color:var(--primary)}
+.rp-tile.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.rp-v{font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rp-v small{font-size:13px;font-weight:600;color:var(--txt2)}
+.rp-v sup{font-size:12px;color:var(--open)}
+.rp-medal{width:26px;height:26px}
+.rp-cmp{font-size:12px;color:var(--txt3);font-weight:600;white-space:nowrap}
+.rp-cmp.good{color:#15803d}
+.rp-cmp.bad{color:#b91c1c}
+.rp-gaps{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius-sm);padding:7px 12px;margin-bottom:12px}
+.rp-gaps:empty{display:none}
+.rp-gaps button{border:none;background:none;color:#b45309;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.rp-insl{display:flex;flex-direction:column;gap:2px}
+.rp-ins{display:flex;align-items:flex-start;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:var(--radius-sm);padding:5px 8px;font:inherit;font-size:13.5px;color:var(--txt);cursor:pointer;line-height:1.5}
+.rp-ins:hover{background:var(--wms-surface2,#f8fafc)}
+.rp-ins.on{border-color:var(--primary);background:var(--primary-l)}
+.rp-ins .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px;background:#64748b}
+.rp-ins.bad .dot{background:#dc2626}
+.rp-ins.good .dot{background:#16a34a}
+.rp-chips{margin:0}
+.rp-tg{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:400;color:var(--txt2);cursor:pointer;white-space:nowrap}
+.rp-legend{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;color:var(--txt2);margin:-4px 0 6px}
+.rp-legend:empty{display:none}
+.rp-legend span{display:inline-flex;align-items:center;gap:5px}
+.rp-legend i{display:inline-block;width:12px;height:10px;border-radius:2px;background:#257de0}
+.rp-legend i.k-avg{height:0;border-top:2px dashed var(--txt);background:none;border-radius:0}
+.rp-legend i.k-prev{height:0;border-top:2px dashed var(--txt3);background:none;border-radius:0}
+.rp-legend i.k-late{height:3px;background:var(--txt)}
+.rp-legend i.k-anom{width:8px;height:8px;border-radius:50%;background:none;border:2px solid #DC2626}
+.rp-legend i.k-note{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #D97706;background:none;border-radius:0}
+.rp-chart{min-height:120px}
+.rp-day{margin-top:10px;background:var(--wms-surface2,#f8fafc);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;color:var(--txt2)}
+.rp-day-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--txt);font-size:14px}
+.rp-day-h .btn-nav{padding:3px 10px}
+.rp-day-g{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:8px}
+.rp-day-g b{color:var(--txt);font-variant-numeric:tabular-nums}
+.mtbl.rp-day-t{width:auto;min-width:360px;margin-bottom:6px}
+.rp-day-l{margin:4px 0;line-height:1.6}
+.rp-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.rp-note input{flex:1;min-width:200px;padding:6px 9px;font-size:13px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt)}
+.rp-note-p{display:none}
+.mtbl tr.rp-trsel td{background:var(--primary-l)}
+#r-c1-tbl tr,.rp-plist tr{cursor:pointer}
+.mtbl.rp-plist{margin-top:8px}
+.mtbl.rp-cmpt{width:100%}
+.rp-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px}
+.rp-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rp-3 textarea{width:100%;box-sizing:border-box;resize:vertical;padding:8px 10px;font-size:13.5px;line-height:1.55;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt)}
+.rp-lb{display:block;font-size:12.5px;font-weight:700;margin-bottom:5px;padding-left:8px;border-left:3px solid #64748b;color:var(--txt)}
+.rp-lb.good{border-color:#16a34a}
+.rp-lb.bad{border-color:#dc2626}
+.rp-lb.plan{border-color:#4f46e5}
+.rp-p{display:none;white-space:pre-wrap;font-size:13px;line-height:1.6;color:var(--txt)}
+.rp-plan-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--txt2);margin-bottom:8px}
+.rp-plan-in input{flex:1;min-width:160px;accent-color:var(--primary)}
+.rp-plan-in b{font-size:18px;color:var(--txt);font-variant-numeric:tabular-nums;min-width:56px}
+.rp-plan-s{font-size:13px;color:var(--txt2);margin:2px 0}
+.rp-plan-s b{color:var(--txt)}
+#page-rep{page:rep}
+@media(max-width:1100px){.rp-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.rp-2,.rp-3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.rp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-v{font-size:20px}}
+
 @media(max-width:560px){.sl-main{padding:12px 12px 32px}.card{padding:14px 14px}}
+@page rep{size:A4;margin:10mm}
 @media print{
   .no-print,.mod-subnav{display:none!important}
   .sl-main{padding:0}
   .card,.tile{box-shadow:none}
+  .rp-tile{box-shadow:none;padding:6px 10px}
+  .rp-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+  .rp-v{font-size:19px}
+  #page-rep .rp-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #page-rep .rp-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #page-rep .card{break-inside:avoid;padding:10px 12px;margin-bottom:8px}
+  #page-rep .card-title{margin-bottom:6px;padding-bottom:5px;font-size:13.5px}
+  .rp-p,.rp-note-p{display:block!important}
+  .rp-ins{padding:2px 4px;font-size:12.5px}
 }
 </style>
 <link rel="stylesheet" href="../team-dark.css">
@@ -410,6 +493,7 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
       <button type="button" class="mod-tab" data-page="day" onclick="showPage('day',this)">📅 ย้อนดูรายวัน</button>
       <button type="button" class="mod-tab" data-page="month" onclick="showPage('month',this)">📊 สรุปเดือน</button>
       <button type="button" class="mod-tab" data-page="err" onclick="showPage('err',this)">🎯 ส่งผิด</button>
+      <button type="button" class="mod-tab" data-page="rep" onclick="showPage('rep',this)">📄 รายงาน</button>
     </nav>
   </div>
 
@@ -488,6 +572,67 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
   <section class="card">
     <div class="card-title">📈 ย้อนหลัง 6 เดือน</div>
     <div class="tbl-x"><table class="mtbl" id="e-trend"></table></div>
+  </section>
+</div>
+
+<!-- ═══ 📄 รายงานเดือน — ส่งหัวหน้าใหญ่ · กราฟกดได้ ═══ -->
+<div id="page-rep" class="page">
+  <div class="m-bar no-print">
+    <div class="fg"><label for="r-month">เดือน</label><input id="r-month" type="month" onchange="repMonth(this.value)"></div>
+    <div class="rp-range" id="r-range"></div>
+    <span class="sp"></span>
+    <span class="er-msg" id="r-msg" role="status"></span>
+    <button type="button" class="btn-s" onclick="repImage()">📷 รูปส่ง LINE</button>
+    <button type="button" class="btn-s" onclick="repPrint()">🖨 พิมพ์ A4</button>
+    <button type="button" class="dn-i" id="r-i" aria-expanded="false" aria-controls="r-note" title="ใช้ยังไง / คิดยังไง" onclick="repHelp()">ⓘ</button>
+  </div>
+  <div class="dn-plan-note no-print" id="r-note" hidden>ตัวเลขมาจากที่ทีมกรอกทุกวันในสมุดกะกับตารางกะ ไม่ต้องโหลดไฟล์ ·
+    <b>กดแท่ง</b> = ดูวันนั้น กราฟอื่นเลือกวันเดียวกัน + กล่องรายละเอียด จดโน้ตได้ (เช่น ลดราคา 12.12) ขึ้นเป็นธงบนกราฟ ·
+    <b>ลากบนกราฟออเดอร์</b> = เลือกช่วงวัน ตัวเลขทั้งหน้าคิดใหม่ · ลูกศร ซ้าย/ขวา เลื่อนวัน · Esc เลิกเลือก ·
+    <b>เทียบ</b> กับวันที่เดียวกันของเดือนก่อนเสมอ (1–6 เทียบ 1–6) เดือนที่ยังไม่จบก็เทียบได้ ·
+    <b>วงแดง</b> = ผิดปกติ ห่างจากค่ากลางของเดือนมากผิดวิสัย (ต้องมีอย่างน้อย 7 วัน) ·
+    <b>ข้อสังเกต</b> คิดตามกฎจากตัวเลข ไม่ได้เดา กดแล้วกราฟพาไปดู · ออเดอร์/คน/ชม. คิดแบบเดียวกับแท็บสรุปเดือน ·
+    ช่องหัวหน้าเขียน บันทึกเมื่อออกจากช่อง ขึ้นในรูปส่ง LINE และตอนพิมพ์</div>
+  <div class="rp-head" id="r-head"></div>
+  <div class="rp-tiles" id="r-tiles"></div>
+  <div class="rp-gaps no-print" id="r-gaps"></div>
+  <section class="card">
+    <div class="card-title">💡 ข้อสังเกต <span class="hint">คิดจากตัวเลขตามกฎ · กดข้อไหน กราฟพาไปดู</span></div>
+    <div class="rp-insl" id="r-ins"></div>
+  </section>
+  <section class="card">
+    <div class="card-title"><span id="r-c1-title">ออเดอร์รายวัน</span> <span class="hint no-print" id="r-c1-hint"></span><span class="sp"></span>
+      <div class="dn-chips rp-chips no-print" id="r-metrics" role="group" aria-label="ตัวเลขบนกราฟ"></div>
+      <label class="rp-tg no-print"><input type="checkbox" id="r-prev" onchange="repToggle('prev',this.checked)"> เทียบเดือนก่อน</label>
+      <label class="rp-tg no-print"><input type="checkbox" id="r-tbl" onchange="repToggle('tbl',this.checked)"> ตาราง</label>
+    </div>
+    <div class="rp-legend" id="r-c1-leg"></div>
+    <div class="rp-chart" id="r-c1"></div>
+    <div class="tbl-x" id="r-c1-tbl" hidden></div>
+    <div class="rp-day" id="r-day" hidden></div>
+  </section>
+  <div class="rp-2">
+    <section class="card"><div class="card-title">🏁 เลิกงานเทียบเวลาเลิกกะ <span class="hint">นาที · เหนือเส้น = เลิกเกิน</span></div>
+      <div class="rp-legend" id="r-c2-leg"></div><div class="rp-chart" id="r-c2"></div></section>
+    <section class="card"><div class="card-title">🎯 ส่งถูก ย้อนหลัง 6 เดือน <span class="hint no-print">กดเดือน = เปิดรายงานเดือนนั้น</span></div>
+      <div class="rp-legend"><span><i class="k-bar"></i>ส่งถูก</span><span><i class="k-prev"></i>เป้า เงิน 99.5 · ทอง 99.9</span></div><div class="rp-chart" id="r-c3"></div></section>
+  </div>
+  <div class="rp-2">
+    <section class="card"><div class="card-title">ปัญหาหลัก <span class="hint">มากสุดก่อน · กดแท่ง = ดูรายการ</span><span class="sp"></span><div class="dn-chips rp-chips no-print" id="r-pchips" role="group" aria-label="เลือกเรื่อง"></div></div>
+      <div class="rp-chart" id="r-c4"></div><div class="tbl-x" id="r-plist"></div></section>
+    <section class="card"><div class="card-title">เทียบเดือนก่อน <span class="hint" id="r-cmp-t"></span></div><div class="tbl-x" id="r-cmp"></div></section>
+  </div>
+  <div class="rp-2">
+    <section class="card"><div class="card-title">👥 ขาด · ลา · สาย <span class="hint">จากตารางกะ</span></div><div class="tbl-x" id="r-leave"></div></section>
+    <section class="card no-print"><div class="card-title">🧮 ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน <span class="hint">ลากดู</span></div><div id="r-planbox"></div></section>
+  </div>
+  <section class="card">
+    <div class="card-title">✍️ หัวหน้าเขียน <span class="hint" id="r-rep-by"></span></div>
+    <div class="rp-3">
+      <div><label class="rp-lb good" for="r-good">ผลงานเด่น</label><textarea id="r-good" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น ส่งถูก 99.9% ทั้งเดือน · วัน 12.12 ออเดอร์ 1,800 ยังเลิกทัน"></textarea><div class="rp-p" id="r-good-p"></div></div>
+      <div><label class="rp-lb bad" for="r-issue">ปัญหา + แก้อะไรไป</label><textarea id="r-issue" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น กะดึกเลิกช้า 6 วัน เพราะรถมาช้า → คุยขนส่งให้มาก่อน 20:00"></textarea><div class="rp-p" id="r-issue-p"></div></div>
+      <div><label class="rp-lb plan" for="r-plan">แผนเดือนหน้า</label><textarea id="r-plan" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น ขอ OS เสริม 3 คนช่วงลดราคา · ฝึกคนใหม่ 2 คน"></textarea><div class="rp-p" id="r-plan-p"></div></div>
+    </div>
   </section>
 </div>
 
@@ -669,6 +814,8 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
+<script src="../team-chart.js"></script>
+<script src="report.js"></script>
 <script>
 var L=window.ShiftLog;
 var MON_F=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -1424,7 +1571,7 @@ function renderDay(){
 function dayStep(n){var inp=el('day');inp.value=addD(inp.value||nowShift().date,n);renderDay();}
 function dayToday(){el('day').value='';renderDay();}
 
-function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();}
+function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();}
 
 /* งานค้างทั้งหมดเป็นข้อความ ไว้วางในกลุ่ม LINE ตอนส่งกะ หรือส่งให้ทีม Logis */
 function openText(){
@@ -1979,12 +2126,315 @@ function errXlsx(){
   }).catch(function(e){erMsg('⚠ '+e.message);});
 }
 
+/* ══ 📄 รายงานเดือน — ตัวเลขจาก report.js · กราฟจาก team-chart.js ══
+   กดแท่ง/จุด = เลือกวัน (กราฟอื่นตาม + กล่องรายละเอียด) · ลากบนกราฟออเดอร์ = เลือกช่วง ตัวเลขทั้งหน้าคิดใหม่
+   เทียบ "ช่วงเดียวกันของเดือนก่อน" เสมอ (วันที่ตรงกัน) เดือนที่ยังไม่จบก็เทียบได้แฟร์ */
+var RPT=window.ShiftReport,TC=window.TeamChart;
+var _rp={ym:'',metric:'orders',sel:'',from:'',to:'',hl:null,hlText:'',prev:false,tbl:false,ptab:'prob',pid:'',last:null};
+function n0(v){return v===null||v===undefined?'—':Math.round(v).toLocaleString('en-US');}
+function lastDay(ym){return new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();}
+function ymDay(ym,d){return ym+'-'+(d<10?'0'+d:d);}
+/* ช่วงของเดือนก่อนที่วันที่ตรงกัน — เดือนก่อนสั้นกว่าก็ตัดที่วันสุดท้าย */
+function prevSpan(ym,from,to){var p=L.prevMonth(ym),ld=lastDay(p),f=Math.min(+from.slice(8),ld),t=Math.min(+to.slice(8),ld);return {ym:p,from:ymDay(p,f),to:ymDay(p,t)};}
+function repData(ym){
+  var dm=doneData(ym),em=errData(ym);
+  return {ym:ym,dm:dm,ser:RPT.series(dm),em:em,ctx:{errs:em.list,em:em,probs:L.month(log(),ym,defs()).list,overrides:data.overrides||{},late:data.late||{}}};
+}
+/* คิดทั้งหน้าครั้งเดียว — ช่วงที่เลือก (หรือทั้งเดือนถึงวันนี้) + ช่วงเดียวกันเดือนก่อน */
+function repModel(){
+  var ym=_rp.ym,today=nowShift().date,ld=lastDay(ym),endD=today.slice(0,7)===ym?today:today<ym?ym+'-01':ymDay(ym,ld);
+  var cur=repData(ym),from=_rp.from||ym+'-01',to=_rp.to||endD;
+  var ps=prevSpan(ym,from,to),prv=repData(ps.ym);
+  var st=RPT.stats(cur.ser,cur.ctx,from,to),pst=RPT.stats(prv.ser,prv.ctx,ps.from,ps.to);
+  var byDate={};cur.ser.forEach(function(d){byDate[d.date]=d;});
+  var pBy={};prv.ser.forEach(function(d){pBy[d.day]=d;});
+  var cal=[],nd=+endD.slice(8);for(var i=1;i<=nd;i++)cal.push(ymDay(ym,i));
+  var nts=RPT.notes(log(),ym),ot=L.otMonth(otList(cur.dm));
+  var ins=RPT.insights(cur.ser,st,pst,{notes:nts,ot:_rp.from?null:ot},6);
+  return {ym:ym,today:today,cur:cur,prv:prv,ps:ps,st:st,pst:pst,byDate:byDate,pBy:pBy,cal:cal,notes:nts,ot:ot,ins:ins,
+    cmp:RPT.compare(st,pst),gaps:RPT.gaps(st,cur.ser),proj:_rp.from?null:RPT.project(st,ym,today),
+    trend:L.errTrend(log(),ym,6,defs(),errOpt())};
+}
+function repMonth(ym){if(!ym)return;_rp.ym=ym;_rp.sel='';_rp.from='';_rp.to='';_rp.hl=null;_rp.pid='';el('r-month').value=ym;renderRep();}
+function repToggle(k,v){_rp[k]=v;renderRep();}
+function repMetric(id){_rp.metric=id;renderRep();}
+function repPick(d){_rp.sel=_rp.sel===d?'':d;renderRep();if(_rp.sel){var b=el('r-day');if(b&&b.getBoundingClientRect().top>innerHeight-80)b.scrollIntoView({block:'nearest',behavior:'smooth'});}}
+function repRange(a,b){_rp.from=a;_rp.to=b;_rp.sel='';_rp.hl=null;renderRep();}
+function repClear(){if(_rp.sel)_rp.sel='';else if(_rp.hl)_rp.hl=null;else{_rp.from='';_rp.to='';}renderRep();}
+function repStep(n){var m=_rp.last;if(!m||!_rp.sel)return;var i=m.cal.indexOf(_rp.sel)+n;if(i>=0&&i<m.cal.length){_rp.sel=m.cal[i];renderRep();}}
+function repIns(i){var x=_rp.last&&_rp.last.ins[i];if(!x)return;
+  if(x.metric)_rp.metric=x.metric;
+  if(x.date){_rp.hl=null;_rp.sel=x.date;}
+  else if(x.hl){var on=_rp.hl&&_rp.hlText===x.id;_rp.hl=on?null:x.hl;_rp.hlText=on?'':x.id;_rp.sel='';}
+  renderRep();el('r-c1').scrollIntoView({block:'nearest',behavior:'smooth'});}
+function repGo(k,d){
+  if(k==='errq'){showPage('err');return;}
+  if(d){el('day').value=d;showPage('day');}
+}
+function repTile(k){
+  if(k==='orders'||k==='perHour'||k==='ot'){_rp.metric=k;renderRep();el('r-c1').scrollIntoView({block:'nearest',behavior:'smooth'});}
+  else if(k==='acc'){_rp.ptab='err';_rp.pid='';renderRep();el('r-c3').scrollIntoView({block:'nearest',behavior:'smooth'});}
+  else if(k==='ontime')el('r-c2').scrollIntoView({block:'nearest',behavior:'smooth'});
+  else if(k==='leave')el('r-leave').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function arrow(c,unit){
+  if(!c||c.diff===null)return '<span class="rp-cmp">— ไม่มีของเดือนก่อน</span>';
+  if(!c.diff)return '<span class="rp-cmp">เท่าเดือนก่อน</span>';
+  var up=c.diff>0,txt=unit==='%'||c.unit==='%'?Math.abs(c.diff)+(c.key==='accuracy'?' จุด':'%'):c.pct!==null?Math.abs(c.pct)+'%':Math.abs(c.diff)+(c.unit?' '+c.unit:'');
+  return '<span class="rp-cmp '+(c.tone||'')+'">'+(up?'▲ ':'▼ ')+txt+'</span>';
+}
+function cmpOf(m,k){for(var i=0;i<m.cmp.length;i++)if(m.cmp[i].key===k)return m.cmp[i];return null;}
+function spanText(a,b){return a===b?RPT.dText(a):(+a.slice(8))+(a.slice(5,7)===b.slice(5,7)?'':' '+RPT.dText(a).split(' ')[1])+'–'+RPT.dText(b);}
+
+function renderRep(){
+  var inp=el('r-month');
+  if(!_rp.ym){_rp.ym=inp.value||nowShift().date.slice(0,7);}
+  inp.value=_rp.ym;
+  if(!window.ShiftReport||!window.TeamChart){el('r-tiles').innerHTML='<p class="empty">โหลดตัวรายงานไม่ได้ — รีเฟรชหน้านี้</p>';return;}
+  var m=repModel(),st=m.st,ym=m.ym,y=+ym.slice(0,4),mo=+ym.slice(5,7);_rp.last=m;
+  if(_rp.sel&&m.cal.indexOf(_rp.sel)<0)_rp.sel='';
+  var ranged=!!_rp.from;
+  el('r-head').innerHTML='<div class="rp-title">รายงานประจำเดือน · ทีม Outbound · '+MON_F[mo-1]+' '+(y+543)+'</div>'+
+    '<div class="rp-sub">'+(st.days?(ranged?'ช่วง ':'')+spanText(st.from,st.to)+' · วันทำงาน '+st.days+' วัน':'ยังไม่มีข้อมูลของเดือนนี้')+
+    ' · เทียบ '+spanText(m.ps.from,m.ps.to)+(author()?' · '+esc(author()):'')+'</div>';
+  el('r-range').innerHTML=ranged?'<span class="rp-pill">ช่วง '+spanText(_rp.from,_rp.to)+' <button type="button" onclick="_rp.from=\'\';_rp.to=\'\';renderRep()" aria-label="เลิกเลือกช่วง">✕</button></span>':
+    '<span class="hint">ลากบนกราฟออเดอร์เพื่อเลือกช่วงวัน</span>';
+  // ── ช่องตัวเลข ──
+  var md=window.TeamArt?TeamArt.medalImg(st.accuracy,st.partial,'rp-medal'):'',lv=st.leave;
+  var tile=function(k,l,v,s,cls){return '<button type="button" class="rp-tile'+(cls?' '+cls:'')+'" onclick="repTile(\''+k+'\')"><span class="tile-l">'+l+'</span><span class="rp-v">'+v+'</span><span class="tile-s">'+s+'</span></button>';};
+  el('r-tiles').innerHTML=
+    tile('orders','ออเดอร์'+(ranged?'ในช่วง':'ทั้งเดือน'),n0(st.orders),(st.ordersDay?n0(st.ordersDay)+' / วัน ':'')+arrow(cmpOf(m,'ordersDay'))+(m.proj?'<br>ถ้าเป็นแบบนี้ ทั้งเดือนราว '+n0(m.proj):''),_rp.metric==='orders'?'on':'')+
+    tile('acc','ส่งถูก',st.accuracy===null?'—':st.accuracy+'%'+(st.partial?'<sup>*</sup>':'')+md,'หลุด '+st.escaped+' · จับได้ก่อนส่ง '+st.caught+' '+arrow(cmpOf(m,'accuracy')))+
+    tile('perHour','ออเดอร์ / คน / ชม.',st.perHour===null?'—':st.perHour,arrow(cmpOf(m,'perHour'))+(st.peopleDay?' · คน '+st.peopleDay+' / วัน':''),_rp.metric==='perHour'?'on':'')+
+    tile('ontime','เลิกตรงเวลา',st.onTimePct===null?'—':st.onTimePct+'%',(st.late?'เกินเฉลี่ย '+st.overAvg+' นาที ':'')+arrow(cmpOf(m,'onTimePct')))+
+    tile('ot','OT รวม',st.ot+' <small>ชม.</small>',(st.otOs?'OS เสริม '+st.otOs+' ชม. ':'')+arrow(cmpOf(m,'ot')),_rp.metric==='ot'?'on':'')+
+    tile('leave','ขาด · ลา · สาย',lv.AB+' · '+(lv.SL+lv.PL+lv.VL)+' · '+lv.lateTimes,'วัน · วัน · ครั้ง '+arrow(cmpOf(m,'absent')));
+  // ── ข้อมูลยังไม่ครบ ──
+  el('r-gaps').innerHTML=m.gaps.length?'<b>* ข้อมูลยังไม่ครบ</b> '+m.gaps.map(function(g){
+    return g.date||g.key==='errq'?'<button type="button" onclick="repGo(\''+g.key+'\',\''+(g.date||'')+'\')">'+esc(g.text)+' ›</button>':'<span>'+esc(g.text)+'</span>';}).join(''):'';
+  // ── ข้อสังเกต ──
+  el('r-ins').innerHTML=m.ins.length?m.ins.map(function(x,i){
+    var on=(x.date&&_rp.sel===x.date)||(_rp.hl&&_rp.hlText===x.id);
+    return '<button type="button" class="rp-ins '+x.tone+(on?' on':'')+'" onclick="repIns('+i+')"><span class="dot"></span><span>'+esc(x.text)+'</span></button>';}).join(''):
+    '<p class="hint">ยังไม่มีข้อสังเกต — ต้องมีวันที่กรอกออเดอร์และกด 🏁 งานเสร็จ อย่างน้อยสัปดาห์หนึ่ง</p>';
+  repCharts(m);
+  repDay(m);
+  repProblems(m);
+  // ── เทียบเดือนก่อน ──
+  el('r-cmp-t').textContent=spanText(m.ps.from,m.ps.to);
+  el('r-cmp').innerHTML='<table class="mtbl rp-cmpt"><thead><tr><th></th><th>'+esc(spanText(m.ps.from,m.ps.to))+'</th><th>'+esc(spanText(st.from||ym+'-01',st.to||ym+'-01'))+'</th><th>เปลี่ยน</th></tr></thead><tbody>'+
+    m.cmp.map(function(c){var f=function(v){return v===null?'—':c.key==='ordersDay'?n0(v):v+(c.unit==='%'?'%':'');};
+      return '<tr><td class="dn-l">'+esc(c.label)+'</td><td class="n">'+f(c.prev)+'</td><td class="n">'+f(c.cur)+'</td><td class="n">'+arrow(c)+'</td></tr>';}).join('')+'</tbody></table>';
+  repLeave(m);
+  repPlan(m);
+  repNotes(m);
+}
+
+/* กราฟสามตัวบนหน้า — วาดใหม่ทั้งชุดทุกครั้งที่เลือก (เร็วพอ) */
+function repCharts(m){
+  var me=RPT.metric(_rp.metric),st=m.st,idx=function(d){return m.cal.indexOf(d);};
+  el('r-metrics').innerHTML=RPT.METRICS.map(function(x){return '<button type="button" class="dn-chip'+(x.id===_rp.metric?' on':'')+'" onclick="repMetric(\''+x.id+'\')">'+esc(x.label)+'</button>';}).join('');
+  el('r-c1-title').textContent=me.label+'รายวัน';
+  var an={};RPT.anomalies(m.cur.ser,_rp.metric).forEach(function(a){an[a.date]=a;});
+  var hl=_rp.hl||null,rg=_rp.from?[Math.max(0,idx(_rp.from)),idx(_rp.to)<0?m.cal.length-1:idx(_rp.to)]:null;
+  var dat=m.cal.map(function(d){var x=m.byDate[d],p=m.pBy[+d.slice(8)];
+    return {key:d,label:String(+d.slice(8)),v:RPT.val(x,_rp.metric),prev:_rp.prev?RPT.val(p,_rp.metric):null,late:x&&x.late,anom:!!an[d],note:!!m.notes[d]};});
+  var av=_rp.metric==='orders'?st.ordersDay:_rp.metric==='perHour'?st.perHour:_rp.metric==='people'?st.peopleDay:st.days?Math.round(st.ot/st.days*10)/10:null;
+  el('r-c1-hint').textContent=(_rp.hl?'ไฮไลต์วันตามข้อสังเกต · ':'')+'กด = ดูวันนั้น · ลาก = เลือกช่วง';
+  el('r-c1-leg').innerHTML='<span><i class="k-bar"></i>'+esc(me.label)+'</span><span><i class="k-avg"></i>เฉลี่ยของช่วง</span>'+(_rp.prev?'<span><i class="k-prev"></i>ช่วงเดียวกันเดือนก่อน</span>':'')+
+    '<span><i class="k-late"></i>ขีดบน = เลิกเกินเวลา</span><span><i class="k-anom"></i>ผิดปกติ</span><span><i class="k-note"></i>มีโน้ต</span>';
+  TC.mount(el('r-c1'),'bars',{data:dat,avg:av,dp:me.dp,prev:_rp.prev,sel:_rp.sel?idx(_rp.sel):-1,range:rg,hl:hl,h:210,label:me.label+'รายวัน',
+    tip:function(i){var d=m.cal[i],x=m.byDate[d],p=m.pBy[+d.slice(8)],v=RPT.val(x,_rp.metric);
+      return '<b>'+esc(L.dayText(d))+'</b><br>'+esc(me.label)+' <b>'+(v===null?'—':n0Dp(v,me.dp))+'</b>'+(_rp.prev&&p?' <span class="m">(เดือนก่อน '+n0Dp(RPT.val(p,_rp.metric),me.dp)+')</span>':'')+
+        (x?'<br><span class="m">คน '+(x.people||'—')+' · OT '+(x.ot||0)+' ชม.'+(x.late?' · เลิกเกินเวลา':'')+'</span>':'<br><span class="m">ไม่มีข้อมูล</span>')+
+        (an[d]?'<br>⚠ ผิดปกติ (ปกติราว '+an[d].mid+')':'')+(m.notes[d]?'<br>📌 '+esc(m.notes[d]):'');}},
+    {pick:function(i){repPick(m.cal[i]);},range:function(a,b){repRange(m.cal[a],m.cal[b]);},clear:repClear});
+  // ตาราง (อ่านด้วยตา / โปรแกรมอ่านจอ)
+  el('r-c1-tbl').hidden=!_rp.tbl;
+  if(_rp.tbl)el('r-c1-tbl').innerHTML='<table class="mtbl"><thead><tr><th>วันที่</th><th>ออเดอร์</th><th>คน</th><th>ออเดอร์/คน/ชม.</th><th>OT (ชม.)</th><th>เลิกเกิน</th><th>โน้ต</th></tr></thead><tbody>'+
+    m.cal.map(function(d){var x=m.byDate[d];return '<tr'+(d===_rp.sel?' class="rp-trsel"':'')+' onclick="repPick(\''+d+'\')"><td class="nw">'+esc(L.dayText(d))+'</td><td class="n">'+(x?n0(x.orders):'—')+'</td><td class="n">'+(x&&x.people||'—')+'</td><td class="n">'+(x&&x.perHour!==null?x.perHour:'—')+'</td><td class="n">'+(x?x.ot:'—')+'</td><td class="n">'+(x&&x.late?'⚠':'')+'</td><td>'+esc(m.notes[d]||'')+'</td></tr>';}).join('')+'</tbody></table>';
+  // เลิกงานเทียบเวลากะ — เส้นละกะ (ชื่อกะตามเดือน)
+  var T=TC.theme(document.documentElement.classList.contains('tm-dark')),cols=[T.s1,T.s2],ids=m.cur.dm.sum.shifts;
+  var ser=ids.map(function(x,k){return {name:x.names.join(' / '),short:x.names[x.names.length-1],color:cols[k%2],
+    pts:m.cal.map(function(d){var o=m.byDate[d],s=o&&o.shifts.filter(function(z){return z.id===x.id&&z.rec;})[0];return s?s.over:null;})};});
+  el('r-c2-leg').innerHTML=ser.map(function(s){return '<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>';}).join('');
+  TC.mount(el('r-c2'),'lines',{n:m.cal.length,labels:m.cal.map(function(d){return String(+d.slice(8));}),series:ser,zeroLabel:'เวลาเลิกกะ',sel:_rp.sel?idx(_rp.sel):-1,range:rg,h:200,label:'เลิกงานเทียบเวลาเลิกกะ',
+    tip:function(i){var d=m.cal[i],o=m.byDate[d];if(!o)return '<b>'+esc(L.dayText(d))+'</b><br><span class="m">ไม่มีข้อมูล</span>';
+      return '<b>'+esc(L.dayText(d))+'</b>'+o.shifts.map(function(s){return '<br>'+esc(s.name)+' เลิก '+esc(s.end)+' · '+(s.rec?'เสร็จ '+esc(s.time)+' <b>'+(s.over>0?'+'+s.over:s.over)+'</b> นาที':'<span class="m">ไม่ได้กด</span>');}).join('');}},
+    {pick:function(i){repPick(m.cal[i]);},clear:repClear});
+  // ส่งถูกย้อนหลัง — กดเดือน = เปิดรายงานเดือนนั้น
+  var tr=m.trend,vals=tr.map(function(x){return x.accuracy;}),vv=vals.filter(function(v){return v!==null;});
+  var lo=Math.min(99,vv.length?Math.floor(Math.min.apply(null,vv)*10)/10:99);
+  TC.mount(el('r-c3'),'trend',{vals:vals,labels:tr.map(function(x){return MON_S[+x.ym.slice(5,7)-1];}),targets:[{v:99.5,label:'เงิน'},{v:99.9,label:'ทอง'}],
+    min:lo,max:100,dp:2,unit:'%',sel:tr.length-1,h:200,label:'ส่งถูกย้อนหลัง 6 เดือน',
+    tip:function(i){var x=tr[i];return '<b>'+MON_F[+x.ym.slice(5,7)-1]+' '+(+x.ym.slice(0,4)+543)+'</b><br>ส่งถูก <b>'+(x.accuracy===null?'—':x.accuracy+'%')+'</b>'+(x.partial?' *':'')+
+      '<br><span class="m">ออเดอร์ '+n0(x.orders)+' · หลุด '+x.escaped+' · จับได้ '+x.caught+'</span><br><span class="m">กด = เปิดรายงานเดือนนี้</span>';}},
+    {pick:function(i){if(tr[i].ym!==_rp.ym)repMonth(tr[i].ym);}});
+}
+function n0Dp(v,dp){if(v===null||v===undefined)return '—';var p=Math.pow(10,dp||0);return (Math.round(v*p)/p).toLocaleString('en-US');}
+
+/* กล่องรายละเอียดของวันที่เลือก — ดูว่าวันนั้นเกิดอะไร + จดโน้ต (ขึ้นเป็นธงบนกราฟ) */
+function repDay(m){
+  var box=el('r-day'),d=_rp.sel;
+  if(!d){box.hidden=true;box.innerHTML='';return;}
+  var a=document.activeElement;if(a&&a.id==='r-note-in'&&box.contains(a)&&box.getAttribute('data-d')===d)return;   // กำลังพิมพ์โน้ต
+  var x=m.byDate[d],errs=m.cur.ctx.errs.filter(function(e){return e.date===d;}),pr=m.cur.ctx.probs.filter(function(e){return e.date===d;});
+  var h='<div class="rp-day-h"><button type="button" class="btn-nav" onclick="repStep(-1)" aria-label="วันก่อน">‹</button><b>'+esc(L.dayText(d))+'</b><button type="button" class="btn-nav" onclick="repStep(1)" aria-label="วันถัดไป">›</button>'+
+    '<span class="sp"></span><button type="button" class="btn-s no-print" onclick="repGo(\'day\',\''+d+'\')">เปิดวันนี้ในสมุดกะ ›</button><button type="button" class="btn-s no-print" onclick="repPick(\''+d+'\')" aria-label="ปิด">✕</button></div>';
+  if(x){
+    h+='<div class="rp-day-g"><span>ออเดอร์ <b>'+n0(x.orders)+'</b>'+(x.pieces!==null&&x.pieces!==undefined?' · '+n0(x.pieces)+' ชิ้น':'')+'</span><span>คนทำงาน <b>'+(x.people||'—')+'</b></span><span>ออเดอร์/คน/ชม. <b>'+(x.perHour===null?'—':x.perHour)+'</b></span><span>OT <b>'+x.ot+'</b> ชม.</span></div>';
+    h+='<table class="mtbl rp-day-t"><thead><tr><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คน</th><th>OT</th></tr></thead><tbody>'+
+      x.shifts.map(function(s){return '<tr><td class="dn-l">'+esc(s.name)+'</td><td class="n">'+esc(s.end)+'</td><td class="n">'+(s.rec?esc(s.time):'<span class="hint">ไม่ได้กด</span>')+'</td><td class="n'+(s.over>0?' dn-bad':'')+'">'+(s.rec?(s.over>0?'+'+s.over:s.over):'')+'</td><td class="n">'+(s.people||'—')+'</td><td class="n">'+(s.ot||'')+'</td></tr>';}).join('')+'</tbody></table>';
+  } else h+='<p class="hint">วันนี้ไม่มีข้อมูล (ไม่มีคนทำงาน / ไม่ได้กด งานเสร็จ)</p>';
+  if(errs.length)h+='<div class="rp-day-l">🎯 ส่งผิด '+errs.length+' รายการ: '+errs.map(function(e){return esc((L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' '+e.order:''));}).join(' · ')+'</div>';
+  if(pr.length)h+='<div class="rp-day-l">📦 ออเดอร์ติดปัญหา '+pr.length+': '+pr.slice(0,6).map(function(e){return esc(e.order+' ('+L.reasonLabel(e.reason)+')');}).join(' · ')+(pr.length>6?' …':'')+'</div>';
+  var nt=RPT.noteOf(log(),d);
+  h+='<div class="rp-note no-print"><input id="r-note-in" maxlength="120" placeholder="📌 โน้ตของวันนี้ เช่น ลดราคา 12.12 · รถมาช้า · ระบบล่ม" value="'+esc(nt?nt.text:'')+'" onkeydown="if(event.key===\'Enter\')repNoteSave()">'+
+    '<button type="button" class="btn-s" onclick="repNoteSave()">บันทึกโน้ต</button>'+(nt?'<span class="hint">'+esc(nt.by||'')+' '+stamp(nt.at)+'</span>':'')+'</div>'+
+    (nt?'<div class="rp-note-p">📌 '+esc(nt.text)+'</div>':'');
+  box.innerHTML=h;box.hidden=false;box.setAttribute('data-d',d);
+}
+function repNoteSave(){
+  var d=_rp.sel,i=el('r-note-in');if(!d||!i)return;
+  var v=i.value.trim(),id=RPT.noteId(d);
+  if(!v){if(log()[id]){delete log()[id];i.blur();changed();}return;}
+  var who=author()||doneWho();if(!who)return;
+  log()[id]={kind:'rnote',date:d,text:v.slice(0,120),by:who,at:Date.now()};i.blur();changed();
+}
+
+/* ปัญหาหลัก — สาเหตุมากสุดก่อน กดแท่ง = รายการของสาเหตุนั้น */
+function repProblems(m){
+  var st=m.st,isP=_rp.ptab==='prob',items=isP?st.probTop:st.errTop;
+  el('r-pchips').innerHTML=[['prob','ออเดอร์ติดปัญหา '+st.probs],['err','ส่งผิด '+(st.escaped+st.caught)]].map(function(c){
+    return '<button type="button" class="dn-chip'+(_rp.ptab===c[0]?' on':'')+'" onclick="_rp.ptab=\''+c[0]+'\';_rp.pid=\'\';renderRep()">'+c[1]+'</button>';}).join('');
+  if(_rp.pid&&!items.some(function(x){return x.id===_rp.pid;}))_rp.pid='';
+  TC.mount(el('r-c4'),'hbars',{items:items,sel:_rp.pid,empty:isP?'ไม่มีออเดอร์ติดปัญหาในช่วงนี้':'ไม่มีส่งผิดในช่วงนี้',label:'สาเหตุมากสุดก่อน',
+    tip:function(i){var x=items[i];return x?'<b>'+esc(x.label)+'</b><br>'+x.n+' · '+x.pct+'%<br><span class="m">กด = ดูรายการ</span>':'';}},
+    {pick:function(i,id){_rp.pid=_rp.pid===id?'':id;renderRep();}});
+  var inR=function(d){return (!st.from||d>=st.from)&&(!st.to||d<=st.to);},list=[];
+  if(_rp.pid)list=isP?m.cur.ctx.probs.filter(function(e){return inR(e.date)&&L.reasonOf(e.reason).id===_rp.pid;}):
+    m.cur.ctx.errs.filter(function(e){return inR(e.date)&&(L.errLabel(L.ERR_CAUSES,e.cause)?e.cause:'unknown')===_rp.pid;});
+  el('r-plist').innerHTML=!list.length?'':'<table class="mtbl rp-plist"><tbody>'+list.slice(0,30).map(function(e){
+    return '<tr onclick="repPick(\''+e.date+'\')"><td class="nw">'+esc(RPT.dText(e.date))+'</td><td>'+esc(isP?e.order+(e.sup?' · '+e.sup:''):(L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' · '+e.order:''))+'</td><td class="hint">'+esc(flat(e.text||e.fix||'').slice(0,60))+'</td></tr>';}).join('')+
+    '</tbody></table>'+(list.length>30?'<p class="hint">แสดง 30 จาก '+list.length+'</p>':'');
+}
+function repLeave(m){
+  var lv=m.st.leave,ppl=lv.people.slice(0,8);
+  el('r-leave').innerHTML='<div class="rp-day-g"><span>ขาด <b>'+lv.AB+'</b> วัน</span><span>ลาป่วย <b>'+lv.SL+'</b></span><span>ลากิจ <b>'+lv.PL+'</b></span><span>พักร้อน <b>'+lv.VL+'</b></span><span>สาย <b>'+lv.lateTimes+'</b> ครั้ง'+(lv.lateMins?' ('+lv.lateMins+' นาที)':'')+'</span></div>'+
+    (ppl.length?'<table class="mtbl"><thead><tr><th>ชื่อ</th><th>ขาด</th><th>ลาป่วย</th><th>ลากิจ</th><th>พักร้อน</th><th>สาย</th></tr></thead><tbody>'+ppl.map(function(p){
+      return '<tr><td class="dn-l">'+esc(p.name)+'</td><td class="n'+(p.AB?' dn-bad':'')+'">'+(p.AB||'')+'</td><td class="n">'+(p.SL||'')+'</td><td class="n">'+(p.PL||'')+'</td><td class="n">'+(p.VL||'')+'</td><td class="n">'+(p.late||'')+'</td></tr>';}).join('')+'</tbody></table>':
+      '<p class="hint">ไม่มีลา / ขาด / สาย ในช่วงนี้</p>');
+}
+/* วางแผนคน — ใช้วันที่เลิกทันของเดือนนี้เป็นเกณฑ์ (donePlan) ลากเลขออเดอร์ แล้วดูว่าต้องใช้คนเท่าไร */
+function repPlan(m){
+  var box=el('r-planbox'),p=L.donePlan(m.cur.dm);
+  if(!p.ready){box.innerHTML='<p class="hint">ต้องมีวันที่ทุกกะกด งานเสร็จ และเลิกทันอย่างน้อย '+p.min+' วัน (ตอนนี้ '+p.okDays+' วัน)</p>';return;}
+  var a=document.activeElement;if(a&&a.id==='r-plan-n')return;
+  var lo=Math.max(50,Math.floor((p.lo||100)*0.7/50)*50),hi=Math.ceil((p.hi||1000)*1.4/50)*50,v=_rp.planN||Math.round((m.st.ordersDay||p.hi)/50)*50;
+  box.innerHTML='<div class="rp-plan-in"><label for="r-plan-n">ออเดอร์ต่อวัน</label><input id="r-plan-n" type="range" min="'+lo+'" max="'+hi+'" step="50" value="'+v+'" oninput="repPlanOut(this.value)">'+
+    '<b id="r-plan-v"></b></div><div id="r-plan-o"></div><p class="hint">เกณฑ์จาก '+p.okDays+' วันที่เลิกทันของเดือนนี้ · ขั้นต่ำ = เท่าวันที่หนักสุดที่ยังเลิกทัน · สบาย = เท่าวันปกติ</p>';
+  repPlanOut(v);
+}
+function repPlanOut(v){
+  v=+v;_rp.planN=v;var m=_rp.last;if(!m)return;
+  var need=L.planNeed(L.donePlan(m.cur.dm),v);el('r-plan-v').textContent=n0(v);
+  el('r-plan-o').innerHTML=!need?'':'<div class="rp-day-g"><span>ขั้นต่ำ <b>'+need.min+'</b> คน</span><span>สบาย <b>'+need.ok+'</b> คน</span></div>'+
+    need.shifts.map(function(s){return '<div class="rp-plan-s">'+esc(s.names.join(' / '))+' · ขั้นต่ำ <b>'+s.min+'</b> · สบาย <b>'+s.ok+'</b> คน</div>';}).join('');
+}
+/* สามช่องของหัวหน้า — บันทึกเมื่อพิมพ์เสร็จ (ออกจากช่อง) ไปกับแอปทีมเหมือนสมุดกะ */
+function repNotes(m){
+  var r=RPT.repOf(log(),m.ym)||{},a=document.activeElement;
+  ['good','issue','plan'].forEach(function(k){var t=el('r-'+k);if(t!==a)t.value=r[k]||'';el('r-'+k+'-p').textContent=r[k]||'—';});
+  el('r-rep-by').textContent=r.by?'บันทึกโดย '+r.by+' '+stamp(r.at):'';
+}
+function repNoteMonth(){
+  var ym=_rp.ym,id=RPT.repId(ym),cur=RPT.repOf(log(),ym)||{},o={},any=false;
+  ['good','issue','plan'].forEach(function(k){o[k]=el('r-'+k).value.trim().slice(0,600);if(o[k])any=true;});
+  if(['good','issue','plan'].every(function(k){return (cur[k]||'')===o[k];}))return;
+  if(!any){delete log()[id];changed();return;}
+  var who=author()||doneWho();if(!who)return;
+  log()[id]={kind:'mrep',date:ym+'-01',good:o.good,issue:o.issue,plan:o.plan,by:who,at:Date.now()};changed();
+}
+function repHelp(){var n=el('r-note'),b=el('r-i');n.hidden=!n.hidden;b.setAttribute('aria-expanded',String(!n.hidden));}
+function repPrint(){renderRep();setTimeout(function(){window.print();},50);}
+function repMsg(t){el('r-msg').textContent=t;}
+var _rpRz=0;
+window.addEventListener('resize',function(){clearTimeout(_rpRz);_rpRz=setTimeout(function(){if(curPage==='rep'&&_rp.last)repCharts(_rp.last);},150);});
+
+/* รูปส่ง LINE — หัวน้องกล่อง · ช่องตัวเลข · กราฟ 3 ตัว · ข้อสังเกต · สามช่องของหัวหน้า · พื้นขาวเสมอ */
+async function repImage(){
+  var m=_rp.last||repModel(),st=m.st;repMsg('⏳ กำลังทำรูป…');
+  var F="'Inter','Noto Sans Thai',sans-serif",Wd=1080,P=28,S=2;
+  try{await Promise.all([400,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
+  var T=TC.theme(false),me=RPT.metric(_rp.metric),idx=function(d){return m.cal.indexOf(d);};
+  var dat=m.cal.map(function(d){var x=m.byDate[d];return {key:d,label:String(+d.slice(8)),v:RPT.val(x,_rp.metric),late:x&&x.late,note:!!m.notes[d],prev:_rp.prev?RPT.val(m.pBy[+d.slice(8)],_rp.metric):null};});
+  var av=_rp.metric==='orders'?st.ordersDay:_rp.metric==='perHour'?st.perHour:_rp.metric==='people'?st.peopleDay:st.days?Math.round(st.ot/st.days*10)/10:null;
+  var rg=_rp.from?[Math.max(0,idx(_rp.from)),idx(_rp.to)]:null;
+  var ids=m.cur.dm.sum.shifts,cols=[T.s1,T.s2];
+  var ser=ids.map(function(x,k){return {name:x.names.join(' / '),short:x.names[x.names.length-1],color:cols[k%2],pts:m.cal.map(function(d){var o=m.byDate[d],s=o&&o.shifts.filter(function(z){return z.id===x.id&&z.rec;})[0];return s?s.over:null;})};});
+  var tr=m.trend,vals=tr.map(function(x){return x.accuracy;}),vv=vals.filter(function(v){return v!==null;});
+  var CW=Wd-P*2,HW=(CW-16)/2;
+  var im=await Promise.all([
+    TC.image(TC.bars({w:CW,h:230,data:dat,avg:av,dp:me.dp,prev:_rp.prev,range:rg,sel:-1,label:''},T)),
+    TC.image(TC.lines({w:HW,h:210,n:m.cal.length,labels:m.cal.map(function(d){return String(+d.slice(8));}),series:ser,zeroLabel:'เวลาเลิกกะ',sel:-1,range:rg,label:''},T)),
+    TC.image(TC.trend({w:HW,h:210,vals:vals,labels:tr.map(function(x){return MON_S[+x.ym.slice(5,7)-1];}),targets:[{v:99.5,label:'เงิน'},{v:99.9,label:'ทอง'}],min:Math.min(99,vv.length?Math.floor(Math.min.apply(null,vv)*10)/10:99),max:100,dp:2,unit:'%',sel:tr.length-1,label:''},T)),
+    window.TeamArt?TeamArt.load(TeamArt.url('line-month')):null]);
+  var ins=m.ins.slice(0,4),r=RPT.repOf(log(),m.ym)||{},nts=Object.keys(m.notes).sort().filter(function(d){return (!st.from||d>=st.from)&&(!st.to||d<=st.to);}).slice(0,4);
+  var BH=im[3]?110:0,cv=document.createElement('canvas'),c=cv.getContext('2d');
+  // วัดความสูงก่อน: หัว + ช่อง 2 แถว + กราฟ + ข้อสังเกต + โน้ต + หัวหน้าเขียน
+  c.font='400 15px '+F;
+  var wrap=function(s,w){var out=[],ln='';String(s||'').split('').forEach(function(ch){if(c.measureText(ln+ch).width>w&&ln){out.push(ln);ln=ch;}else ln+=ch;});if(ln)out.push(ln);return out;};
+  var colW=(CW-24)/3,noteL=['good','issue','plan'].map(function(k){return wrap(r[k]||'—',colW-20).slice(0,6);}),nh=Math.max.apply(null,noteL.map(function(a){return a.length;}));
+  var Hd=BH+P+(BH?6:40)+22+2*96+16+252+232+(ins.length?30+ins.length*26:0)+(nts.length?26+nts.length*22:0)+(r.by?44+nh*21+16:0)+36+P;
+  cv.width=Wd*S;cv.height=Hd*S;c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
+  var tx=function(s,x,y,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(s),x,y);return c.measureText(String(s)).width;};
+  var mo=+m.ym.slice(5,7),title='รายงานประจำเดือน · ทีม Outbound · '+MON_F[mo-1]+' '+(+m.ym.slice(0,4)+543);
+  var y0;
+  if(im[3]){var aw=TeamArt.band(c,im[3],0,0,Wd,BH);tx(title,Math.round(aw*0.34),BH/2-10,24,700,'#fff');tx((_rp.from?'ช่วง ':'')+spanText(st.from,st.to)+' · วันทำงาน '+st.days+' วัน · เทียบ '+spanText(m.ps.from,m.ps.to),Math.round(aw*0.34),BH/2+18,14,500,'rgba(255,255,255,.9)');y0=BH+P;}
+  else{tx(title,P,P+14,22,700);tx(spanText(st.from,st.to)+' · วันทำงาน '+st.days+' วัน',P,P+40,14,400,'#64748b');y0=P+62;}
+  // ช่องตัวเลข 3 × 2
+  var cm=function(k){var x=cmpOf(m,k);if(!x||x.diff===null||!x.diff)return ['',''];var t=(x.diff>0?'▲ ':'▼ ')+(x.unit==='%'?Math.abs(x.diff)+(x.key==='accuracy'?' จุด':'%'):x.pct!==null?Math.abs(x.pct)+'%':Math.abs(x.diff));return [t,x.tone==='good'?'#15803d':x.tone==='bad'?'#b91c1c':'#64748b'];};
+  var lv=st.leave,tiles=[
+    ['ออเดอร์',n0(st.orders),(st.ordersDay?n0(st.ordersDay)+' / วัน':''),cm('ordersDay')],
+    ['ส่งถูก',st.accuracy===null?'—':st.accuracy+'%'+(st.partial?'*':''),'หลุด '+st.escaped+' · จับได้ '+st.caught,cm('accuracy')],
+    ['ออเดอร์ / คน / ชม.',st.perHour===null?'—':String(st.perHour),st.peopleDay?'คน '+st.peopleDay+' / วัน':'',cm('perHour')],
+    ['เลิกตรงเวลา',st.onTimePct===null?'—':st.onTimePct+'%',st.late?'เกินเฉลี่ย '+st.overAvg+' นาที':'',cm('onTimePct')],
+    ['OT รวม',st.ot+' ชม.',st.otOs?'OS เสริม '+st.otOs+' ชม.':'',cm('ot')],
+    ['ขาด · ลา · สาย',lv.AB+' · '+(lv.SL+lv.PL+lv.VL)+' · '+lv.lateTimes,'วัน · วัน · ครั้ง',cm('absent')]];
+  var tw=(CW-24)/3;
+  tiles.forEach(function(t,i){var x=P+(i%3)*(tw+12),y=y0+Math.floor(i/3)*96;
+    c.fillStyle='#f8fafc';c.fillRect(x,y,tw,84);c.fillStyle='#e2e8f0';c.fillRect(x,y,3,84);
+    tx(t[0],x+14,y+16,13,600,'#64748b');var vw=tx(t[1],x+14,y+44,26,700);
+    if(i===1&&window.TeamArt){var md=TeamArt.medal(st.accuracy,st.partial);if(md){/* เหรียญวาดเป็นวงสีแทนรูป (รูปอาจยังไม่โหลด) */c.fillStyle=md.id==='gold'?'#F59E0B':md.id==='silver'?'#94A3B8':'#B45309';c.beginPath();c.arc(x+14+vw+16,y+44,9,0,7);c.fill();}}
+    tx(t[2],x+14,y+70,12,400,'#64748b');if(t[3][0])tx(t[3][0],x+tw-12,y+16,13,700,t[3][1],'right');});
+  var y=y0+2*96+8;
+  tx(me.label+'รายวัน'+(_rp.prev?' (เส้นประ = เดือนก่อน)':'')+' · ขีดบนแท่ง = เลิกเกินเวลา',P,y+8,14,700);
+  if(im[0])c.drawImage(im[0],P,y+20,CW,230);y+=252;
+  tx('เลิกงานเทียบเวลาเลิกกะ (นาที)',P,y+8,14,700);tx('ส่งถูก ย้อนหลัง 6 เดือน',P+HW+16,y+8,14,700);
+  if(im[1])c.drawImage(im[1],P,y+20,HW,210);if(im[2])c.drawImage(im[2],P+HW+16,y+20,HW,210);y+=232;
+  if(ins.length){y+=8;tx('💡 ข้อสังเกต',P,y+8,15,700);y+=22;ins.forEach(function(x){c.fillStyle=x.tone==='bad'?'#dc2626':x.tone==='good'?'#16a34a':'#64748b';c.beginPath();c.arc(P+5,y+10,4,0,7);c.fill();
+    var s=x.text;c.font='400 14px '+F;while(c.measureText(s).width>CW-20&&s.length>4)s=s.slice(0,-2);if(s!==x.text)s+='…';tx(s,P+16,y+10,14,400,'#334155');y+=26;});}
+  if(nts.length){y+=4;tx('📌 โน้ตของวัน',P,y+8,14,700);y+=22;nts.forEach(function(d){tx(RPT.dText(d)+' · '+m.notes[d],P+16,y+8,13,400,'#334155');y+=22;});}
+  if(r.by){y+=10;[['ผลงานเด่น','#16a34a'],['ปัญหา + แก้อะไรไป','#dc2626'],['แผนเดือนหน้า','#4f46e5']].forEach(function(h,i){var x=P+i*(colW+12);
+      c.fillStyle='#f8fafc';c.fillRect(x,y,colW,30+nh*21+10);c.fillStyle=h[1];c.fillRect(x,y,colW,3);tx(h[0],x+10,y+18,13,700,h[1]);
+      noteL[i].forEach(function(ln,j){tx(ln,x+10,y+40+j*21,13,400,'#334155');});});
+    y+=30+nh*21+26;tx('หัวหน้าเขียน: '+r.by,P,y,11,400,'#94a3b8');}
+  tx('WMS · สมุดกะ · ตัวเลขจากที่ทีมกรอกทุกวัน (งานเสร็จ ออเดอร์ OT ส่งผิด ออเดอร์ติดปัญหา ตารางกะ)'+(st.partial?' · * ข้อมูลยังไม่ครบ':''),P,Hd-P+4,11,400,'#94a3b8');
+  tx('ทำรูปเมื่อ '+new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),Wd-P,Hd-P+4,11,400,'#94a3b8','right');
+  cv.toBlob(async function(b){
+    if(!b){repMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง');return;}
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);repMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย');}
+    catch(e){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download='รายงานเดือน-'+m.ym+(_rp.from?'-'+_rp.from.slice(8)+'-'+_rp.to.slice(8):'')+'.png';document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(u);},5000);repMsg('✓ โหลดรูปแล้ว (เครื่องนี้คัดลอกรูปไม่ได้)');}
+  },'image/png');
+}
+
 // ── แท็บ ──
 var curPage='log';
 function showPage(id,btn){
   curPage=id;
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
-  document.querySelectorAll('.mod-tab').forEach(function(t){t.classList.toggle('active',btn?t===btn:t.getAttribute('data-page')===id);});
+  document.querySelectorAll('.mod-tab').forEach(function(t){var on=btn?t===btn:t.getAttribute('data-page')===id;t.classList.toggle('active',on);if(on&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});});
   el('page-'+id).classList.add('active');
   if(id==='month')renderMonth();else render();
 }
@@ -2045,6 +2495,8 @@ renderReasons();resetForm();fillSups();render();
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
 if(location.hash==='#err'){history.replaceState(null,'',location.pathname+location.search);showPage('err');}
+// ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep)
+if(location.hash==='#rep'){history.replaceState(null,'',location.pathname+location.search);showPage('rep');}
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});

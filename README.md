@@ -547,6 +547,35 @@ reports arrive late, so a month that has just ended shows ⏳ for 7 more days (`
 numbers can still change. The home page has a "ส่งถูก เดือนนี้" tile that opens the
 tab. The maths is in `ShiftLog.errMonth` / `errTrend` ([`shiftlog.js`](public/team/shiftlog/shiftlog.js)).
 
+**📄 รายงาน (monthly report):** a fifth tab in สมุดกะ for the boss. It reads only what the team already
+enters every day (🏁 งานเสร็จ, the day's orders, OT, 🎯 ส่งผิด, problem orders, and leave / late from ตารางกะ),
+so there is nothing to upload. The top shows six clickable tiles: orders (with a month projection while the
+month runs), accuracy with its medal, orders per person-hour, finished on time, OT, and absent · leave · late.
+Each tile has an arrow against **the same dates of last month** (1–6 against 1–6, clamped to that month's
+length), so a month that has not ended still compares fairly. A yellow bar lists missing entries with a link
+to fix each one. **💡 ข้อสังเกต** are rule-based, not guessed: heavy days finishing late (orders split at the
+median), unusually low orders per person-hour (median / MAD, needs 7 days), the latest shift, the change in
+orders per person-hour, accuracy with its top cause, the peak day, OT over 36 hours a week, and problem orders.
+Clicking one picks that day or highlights its days on the chart.
+
+The charts are interactive, not pictures: hover shows the numbers; clicking a bar picks the day, every chart
+follows and a day box opens (each shift's finish, errors, problem orders, a link to that day, and a 📌 note
+that shows as a flag on the chart); dragging on the orders chart picks a date range and the whole page
+recomputes; the arrow keys move the day and Esc clears it. Chips switch the main chart between orders,
+orders per person-hour, people and OT. It can overlay last month as a dashed line or show a table. The
+accuracy trend has silver / gold target lines, and clicking a month opens that month's report. The problems
+chart lists causes, most first, and clicking a bar lists its orders. A slider says how many people a given
+order count needs (`donePlan` / `planNeed`). The head fills three boxes (highlights, problems and fixes,
+next month's plan) that save when they leave the box. The page prints on A4 (`@page rep`, boxes printed
+as text), and 📷 รูปส่ง LINE draws a 1080 px picture with the mascot band, tiles, the three charts,
+insights, day notes and the head's boxes.
+
+Day notes are `rnote-<date>` records and the head's boxes are `mrep-<YYYY-MM>` records in `shiftLog`. Both
+are in `NOT_ROWS`, so they never show as open work, and the Logis share returns only `order` records. The
+maths is in [`report.js`](public/team/shiftlog/report.js) (`ShiftReport`). The charts are plain SVG strings
+from [`team-chart.js`](public/team/team-chart.js) (`TeamChart`, no outside library, one axis per chart, blue
+then orange in both light and dark themes), so they are tested directly and reused for the LINE picture.
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off

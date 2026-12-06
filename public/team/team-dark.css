@@ -169,3 +169,17 @@ html.tm-dark [data-wms-module=shiftlog] .er-slot button.add{border-color:#D97706
 html.tm-dark [data-wms-module=shiftlog] .tile.good .tile-v{color:#4ADE80}
 html.tm-dark [data-wms-module=shiftlog] :is(.mtbl td.er-bad,.btn-s.er-on){color:#F87171}
 html.tm-dark [data-wms-module=shiftlog] .btn-s.er-on{border-color:#7F2F3A}
+/* 📄 รายงานเดือน — สีกราฟเปลี่ยนเองใน team-chart.js (theme มืด) ตรงนี้คือป้าย / ช่อง / แถบรอบ ๆ */
+html.tm-dark [data-wms-module=shiftlog] .rp-cmp.good{color:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] .rp-cmp.bad{color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .rp-lb.good{border-color:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] .rp-lb.bad{border-color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .rp-lb.plan{border-color:#818CF8}
+html.tm-dark [data-wms-module=shiftlog] .rp-gaps{background:#332E29;border-color:#7C5A1C;color:#FCD34D}
+html.tm-dark [data-wms-module=shiftlog] .rp-gaps button{color:#FBBF24}
+html.tm-dark [data-wms-module=shiftlog] .rp-ins.bad .dot{background:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .rp-ins.good .dot{background:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-bar{background:#338ced}
+html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-anom{border-color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-note{border-top-color:#FBBF24}
+html.tm-dark [data-wms-module=shiftlog] .rp-pill button:hover{background:rgba(129,140,248,.2)}
