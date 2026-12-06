@@ -75,6 +75,8 @@ body{background:var(--wms-bg);min-height:100vh}
 .tm-feat img,.tm-feat .ic{width:34px;height:34px;flex-shrink:0;border-radius:8px;display:block}
 .tm-feat .ic{background:#1E293B;color:#A5B4FC;display:flex;align-items:center;justify-content:center}
 .tm-feat .ic svg{width:18px;height:18px}
+.tm-feat .ic:has(> img){background:none}
+.tm-feat .ic > img{width:100%;height:100%}
 .tm-feat b{display:block;color:#E2E8F0;font-size:14px;font-weight:600}
 .tm-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .tm-mode{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E}
@@ -248,8 +250,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     <img class="tm-scene" id="scene" alt="" decoding="async" onerror="this.classList.add('img-gone')">
     <div class="tm-brand"><img src="../wms-logo.png" alt="" width="40" height="40"><div><b>Outbound Team</b><small>แอปของทีม Outbound — แยกจาก WMS</small></div></div>
     <ul class="tm-feat">
-      <li><img src="../icons/calendar.png" alt=""><span><b>ตารางกะ</b>กะ · คาบ · วันลา · OS เสริม · KPI</span></li>
-      <li><img src="../icons/notebook.png" alt=""><span><b>สมุดกะ</b>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</span></li>
+      <li><img src="art/ic-roster.webp" alt="" onerror="this.onerror=null;this.src='../icons/calendar.png'"><span><b>ตารางกะ</b>กะ · คาบ · วันลา · OS เสริม · KPI</span></li>
+      <li><img src="art/ic-shiftlog.webp" alt="" onerror="this.onerror=null;this.src='../icons/notebook.png'"><span><b>สมุดกะ</b>งานค้าง · ส่งต่อกะ · งานเสร็จ · OT</span></li>
       <li><span class="ic" id="feat-team"></span><span><b>เฉพาะคนในทีม</b>สมัครแล้วรอหัวหน้าอนุมัติก่อนถึงเข้าได้</span></li>
     </ul>
     <div class="tm-hero" id="hero" aria-hidden="true">
@@ -269,6 +271,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     </div>
 
     <section id="v-load" class="card">
+      <img class="tm-art" id="load-art" src="art/st-sync.webp" alt="" onerror="this.classList.add('img-gone')">
       <p class="hint" id="load-msg">กำลังเปิด…</p>
       <button type="button" class="btn" id="load-re" hidden>ลองใหม่</button>
     </section>
@@ -315,7 +318,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     </section>
 
     <section id="v-off" class="card" hidden>
-      <div class="tm-big">🔒</div>
+      <img class="tm-art" src="art/st-locked.webp" alt="" onerror="this.classList.add('img-gone');this.nextElementSibling.hidden=false">
+      <div class="tm-big" hidden>🔒</div>
       <h2>บัญชีนี้ถูกปิดใช้งาน</h2>
       <p class="hint"><span id="off-email"></span> อยู่ในรายชื่อทีมแต่หัวหน้าปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง</p>
     </section>
@@ -404,6 +408,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 </div><!-- /.wms-shell -->
 
 <script src="team-shell.js"></script>
+<script src="team-art.js"></script>
 <script src="team-config.js"></script>
 <script src="team-db.js"></script>
 <script src="../wms-settings.js"></script>
@@ -438,6 +443,13 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     if (v === 'auth' && window.matchMedia && matchMedia('(min-width:1024px)').matches) setTimeout(function () { ($('a-email').value ? $('a-pw') : $('a-email')).focus(); }, 0);
   }
   var SH = window.TeamShell;
+  /* ไอคอนหัวหน้าเป็นรูปน้องกล่อง (art/ic-*.webp) — โหลดไม่ขึ้นก็กลับเป็นไอคอนเส้นของเมนู */
+  var HEAD_ART = { home: 'ic-today', team: 'ic-team', setup: 'ic-setup' };
+  function artIcon(name, svg) {
+    var s = SH && svg ? SH.icon(svg, '') : '';
+    if (!name || !window.TeamArt) return s;
+    return '<img src="' + TeamArt.url(name) + '" alt="" data-svg="' + esc(s) + '" onerror="this.parentNode.innerHTML=this.getAttribute(\'data-svg\')">';
+  }
   var HEAD = {
     home: ['sun', 'วันนี้', 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้ — ข้อมูลชุดเดียวกับตารางกะ / สมุดกะ ดึงล่าสุดให้เองทุกนาที'],
     team: ['users', 'สมาชิกทีม', 'อนุมัติคนขอเข้าทีม · ตั้งสิทธิ์ · ปิดใช้งาน — หัวหน้าแก้ช่องไหนบันทึกทันที'],
@@ -612,7 +624,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     if (t !== 'setup') hideCode();      // รหัสสำรองขึ้นครั้งเดียว ออกจากแท็บแล้วไม่ค้างบนจอ
     $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team'; $('t-setup').hidden = t !== 'setup';
     var h = HEAD[t];
-    $('head-ic').innerHTML = SH ? SH.icon(h[0], '') : '';
+    $('head-ic').innerHTML = artIcon(HEAD_ART[t], h[0]);
     $('head-t').querySelector('h2').textContent = h[1]; $('head-t').querySelector('p').textContent = h[2];
     document.title = h[1] + ' — Outbound Team';
     shell();
@@ -682,10 +694,11 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   /** ส่งถูกเดือนนี้ — ความแม่นยำจากแท็บ 🎯 ส่งผิดของสมุดกะ · เหลืองเมื่อมีหลุดถึงลูกค้า หรือมีกะยังไม่ตอบ */
   function errTile(e) {
     if (!e) return '';
+    var md = window.TeamArt ? TeamArt.medalImg(e.accuracy, e.partial) : '';
     var acc = e.accuracy === null ? '–' : e.accuracy === 100 ? '100%' : e.accuracy.toFixed(2) + '%';
     var sub = e.escaped ? 'หลุดถึงลูกค้า ' + e.escaped + (e.oneIn ? ' · 1 ใน ' + Number(e.oneIn).toLocaleString('th-TH') : '')
       : e.caught ? 'ยังไม่มีหลุด · จับได้ก่อนส่ง ' + e.caught : e.accuracy === null ? 'ยังไม่มีออเดอร์เดือนนี้' : 'ยังไม่มีส่งผิด';
-    return '<a class="td-tile' + (e.escaped || e.unanswered ? ' warn' : '') + '" href="shiftlog/' + Q + '#err"><div><small>ส่งถูก เดือนนี้</small><b>' + acc + (e.partial && e.accuracy !== null ? '*' : '') + '</b>' +
+    return '<a class="td-tile' + (e.escaped || e.unanswered ? ' warn' : '') + '" href="shiftlog/' + Q + '#err"><div><small>ส่งถูก เดือนนี้</small><b>' + acc + (e.partial && e.accuracy !== null ? '*' : '') + md + '</b>' +
       '<div class="td-sub">' + sub + (e.unanswered ? '<br>ยังไม่ตอบว่ามีส่งผิดไหม ' + e.unanswered + ' กะ' : '') + '</div></div></a>';
   }
   /** หัวหน้า: แถวเล็กท้ายหน้า — คนในทีม / คำขอ · สำรองไป Drive · ลิงก์ HR (ตั้งในเมนูสมาชิกทีม / ตั้งค่า) */
@@ -1053,10 +1066,12 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     route();
   });
 
-  if (SH) $('feat-team').innerHTML = SH.icon('users', '');
-  function showLoadErr(text) { show('load'); $('load-msg').textContent = text; $('load-re').hidden = false; }
+  $('feat-team').innerHTML = artIcon('ic-team', 'users');
+  /* รูปหน้ากำลังเปิด: น้องกล่องวิ่งถือกล่อง · เปิดไม่ได้ = น้องกล่องถือสายหลุด (art/st-*.webp) */
+  function loadArt(name) { var a = $('load-art'); if (a && window.TeamArt) { a.classList.remove('img-gone'); a.src = TeamArt.url(name); } }
+  function showLoadErr(text) { show('load'); loadArt('st-offline'); $('load-msg').textContent = text; $('load-re').hidden = false; }
   async function start() {
-    show('load'); $('load-re').hidden = true; $('load-msg').textContent = 'กำลังเปิด…';
+    show('load'); loadArt('st-sync'); $('load-re').hidden = true; $('load-msg').textContent = 'กำลังเปิด…';
     try { db = await T.open(window.TEAM_CONFIG); }
     catch (e) { db = null; return showLoadErr(errText(e)); }
     var live = db.mode === 'live';

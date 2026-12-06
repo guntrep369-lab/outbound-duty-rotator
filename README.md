@@ -499,6 +499,16 @@ day and doesn't jump back to the first day (it remembers the day, not the pixel 
 นำเข้า / พิมพ์ / ลิงก์ HR sit behind the ⋯ button. The colour key opens from "🎨 สีในตาราง". Turning the
 phone redraws the table straight away.
 
+**Mascot pictures across the app** ([`team-art.js`](public/team/team-art.js), 24 pictures in
+`public/team/art/`, made with Higgsfield from the same mascot): page-header icons, empty pages (no
+periods, staff, holidays, log entries, month data, OT, problem orders, or wrong shipments yet), the
+loading / offline / locked screens, the "งานเสร็จ" row, accuracy medals, the right edge of the HR and
+Logis headers, and a header band on the LINE images (weekly roster, month summary). Medals sit next to
+"ส่งถูก": 99.9% or more is gold, 99.5% silver, and 99% bronze. There is no medal while the numbers are
+incomplete (a shift hasn't answered or a day has no order count). Work tables stay dense: there are no
+pictures inside the tables. Every picture is decoration. If it doesn't load, it hides itself or the old
+icon comes back, and the LINE image falls back to the plain text header. Pictures don't print.
+
 **Dark mode:** each person picks อัตโนมัติ / สว่าง / มืด for the screen colour. On a phone the picker is
 in the "ฉัน" sheet; on a computer it is three small buttons at the bottom of the sidebar. อัตโนมัติ
 follows the device, so a phone that turns dark at night takes the app with it. The choice is kept
@@ -1586,7 +1596,7 @@ public/
 │                          #   · team-gate.js: sign-in cover for roster/ + shiftlog/ · team-shell.js: the
 │                          #   WMS-style sidebar of the team app · team-sync.js: their data
 │                          #   in buckets · team-share.js: hr.html / logis.html read by passcode
-│                          #   · team-today.js: the "วันนี้" home page · art/: mascot + shift pictures)
+│                          #   · team-today.js: the "วันนี้" home page · art/ + team-art.js: mascot pictures)
 │  ├─ roster/              # ตารางกะ (+ roster-sync.js: merge rules, roster-people.js: group / day off by date,
 │  │                       #   leave counts, roster-calc.js + roster-table.css: cell rules and colours,
 │  │                       #   roster-week.js: the weekly image for LINE, hr.html: the read-only page for HR)

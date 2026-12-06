@@ -25,6 +25,8 @@
   // โฟลเดอร์แอปทีม (…/team/) จากที่อยู่ของไฟล์นี้ — ไม่ผูกกับว่าหน้าอยู่ชั้นไหน
   var TEAM = script && script.src ? new URL('./', script.src).href : '../';
   var LOGO = new URL('../wms-logo.png', new URL(TEAM, G.location.href)).href;
+  // รูปน้องกล่องตอนเช็คบัญชี (วิ่งถือกล่อง) / ต่อไม่ได้ (ถือสายหลุด) — art/st-*.webp ไม่ขึ้นก็ใช้โลโก้
+  var ART = new URL('art/', new URL(TEAM, G.location.href)).href;
   var Q = /[?&]team=demo\b/.test(G.location.search) ? '?team=demo' : '';
   var T = G.TeamDB;
   var mode = T ? T.pickMode(G.TEAM_CONFIG, G.location.search) : 'demo';
@@ -40,6 +42,7 @@
     '@media (min-width:1024px){.tg-cover.side{left:240px;z-index:30}}' +
     '.tg-card{background:var(--wms-surface,#fff);border:1px solid var(--wms-border,#E2E8F0);border-radius:12px;padding:18px 20px;max-width:360px;text-align:center;box-shadow:var(--wms-shadow,none)}' +
     '.tg-card img{width:44px;height:44px;display:block;margin:0 auto 8px}' +
+    '.tg-card img.tg-art{width:104px;height:104px;object-fit:contain}' +
     '.tg-card p{font-size:13px;color:var(--wms-muted,#64748B);line-height:1.6;margin:0 0 10px}' +
     '.tg-card .tg-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}' +
     '.tg-card button,.tg-card a{font:inherit;font-size:13px;border:1px solid var(--wms-border2,#CBD5E1);background:#fff;color:var(--wms-text,#0F172A);border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none}' +
@@ -63,7 +66,7 @@
       if (!html.classList.contains('tg-lock')) return;
       var c = doc.querySelector('.tg-cover');
       if (!c) { c = doc.createElement('div'); c.className = 'tg-cover' + (doc.querySelector('[data-team-bar]') ? ' side' : ''); doc.body.appendChild(c); }
-      c.innerHTML = '<div class="tg-card"><img src="' + LOGO + '" alt=""><p>' + esc(msg) + '</p>' +
+      c.innerHTML = '<div class="tg-card"><img class="tg-art" src="' + ART + (again ? 'st-offline' : 'st-sync') + '.webp" alt="" onerror="this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;"><p>' + esc(msg) + '</p>' +
         (again ? '<div class="tg-row"><button type="button" data-tg="again">ลองใหม่</button><a href="' + TEAM + Q + '">ไปหน้าแอปทีม</a></div>' : '') + '</div>';
       var b = c.querySelector('[data-tg=again]');
       if (b) b.onclick = function () { cover('กำลังเช็คบัญชีทีม…'); check(); };

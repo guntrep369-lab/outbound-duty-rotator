@@ -575,7 +575,7 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
   });
   it('ออเดอร์ต่อคนต่อชม. ในตาราง / Excel / รูป · ช่องวางแผนคนคิดจากทั้งเดือนไม่ขึ้นกับปุ่มเลือกกะ', () => {
     expect(html).toContain('<th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th>');
-    expect(html).toContain('colspan="13" class="empty">เดือนนี้ยังไม่มีข้อมูล');
+    expect(html).toContain(`colspan="13" class="empty">'+artEmpty('empty-month','<b>เดือนนี้ยังไม่มีข้อมูล</b>`);
     expect(html).toContain("v(r,r.perHead),v(r,r.perHour),r.reason,r.by]");
     expect(html).toContain('DAY=[0,7,8,9,10]');
     expect(html).toContain("var p=_dnPlan=L.donePlan(dm.all);");

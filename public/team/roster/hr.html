@@ -25,6 +25,12 @@ body{background:var(--wms-bg)}
 .hr-title h1{font-size:17px;font-weight:700;color:var(--wms-text)}
 .hr-title p{font-size:12px;color:var(--wms-muted);margin-top:2px}
 .hr-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* ภาพน้องกล่องมุมขวาของหัวหน้า (art/*-banner.webp) — ของประดับ จางเข้าพื้นทางซ้าย · มือถือ / พิมพ์ ไม่แสดง */
+.ext-art{position:absolute;top:0;right:0;height:100%;width:300px;object-fit:cover;object-position:100% 50%;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+@media(min-width:761px){.hr-head{position:relative;min-height:116px;padding-right:300px}}
+@media(max-width:760px){.ext-art{display:none}}
+@media print{.ext-art{display:none}}
 .hr-state{font-size:12px;color:var(--wms-muted)}
 .hr-state.err{color:var(--wms-danger);font-weight:600}
 .hr-main{padding:14px 20px 40px}
@@ -116,7 +122,7 @@ body{background:var(--wms-bg)}
 
 <header class="hr-head">
   <div class="hr-title">
-    <div class="ic"><img src="../../icons/calendar.png" alt="" width="40" height="40"></div>
+    <div class="ic"><img src="../art/ic-roster.webp" alt="" width="40" height="40" onerror="this.onerror=null;this.src='../../icons/calendar.png'"></div>
     <div>
       <h1>ตารางกะ · สำหรับ HR</h1>
       <p>จากทีม Outbound · หน้านี้ดูได้อย่างเดียว</p>
@@ -127,6 +133,7 @@ body{background:var(--wms-bg)}
     <button type="button" class="btn" onclick="window.print()">🖨 พิมพ์</button>
     <button type="button" class="btn" id="reload" onclick="load()">🔄 โหลดใหม่</button>
   </div>
+  <img class="ext-art" src="../art/hr-banner.webp" alt="" onerror="this.remove()">
 </header>
 
 <main class="hr-main">
@@ -208,6 +215,7 @@ body{background:var(--wms-bg)}
 <script src="../../wms-shifts.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
+<script src="../team-art.js"></script>
 <script src="roster-week.js"></script>
 <script>
 var RP=window.RosterPeople,RC=window.RosterCalc,SH=window.WmsShifts;

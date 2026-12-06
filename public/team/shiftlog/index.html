@@ -163,6 +163,9 @@ body.sheet-open{overflow:hidden}
 .hint{font-size:12px;color:var(--txt3);font-weight:400}
 .empty{color:var(--txt3);font-size:13px;padding:8px 0}
 .empty-art{display:block;width:96px;height:96px;object-fit:contain;margin:4px 0 6px}
+/* งานเสร็จแล้ว — น้องกล่องชูนิ้ว (team-art.js) แทนเครื่องหมายถูก */
+.oxr-art{width:24px;height:24px;object-fit:contain;vertical-align:-7px;margin-right:2px}
+td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px))}   /* ตารางเลื่อนข้าง: หน้าว่างชิดซ้ายของจอเสมอ ไม่โดนตัด */
 .fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;min-width:0}
 .fg label{font-size:12px;font-weight:600;color:var(--txt2)}
 .f-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -393,7 +396,7 @@ body.sheet-open{overflow:hidden}
   <div class="mod-head">
     <div class="sl-headrow">
       <div class="mod-title">
-        <div class="ic"><img src="../../icons/notebook.png" alt="" width="38" height="38"></div>
+        <div class="ic"><img src="../art/ic-shiftlog.webp" alt="" width="38" height="38" onerror="this.onerror=null;this.src='../../icons/notebook.png'"></div>
         <div>
           <h2>สมุดกะ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
@@ -664,6 +667,7 @@ body.sheet-open{overflow:hidden}
 <script src="../../wms-shifts.js"></script>
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
+<script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
 <script>
 var L=window.ShiftLog;
@@ -1061,7 +1065,7 @@ function renderDone(){
         (late?'<label class="oxr-in">หรือเสร็จตอน <input type="time" data-f="time"'+at+'></label><button type="button" class="btn-s" onclick="doneLate('+k+',this)">บันทึก</button>':'')+'</div>';
     }
     var ov=L.overMin(r.time,sh),h=headOf(s.date,s.shift);
-    return '<div class="oxr ok"><span class="oxr-t">✓ <b>งานเสร็จ</b> · '+nm+' วันนี้ · '+
+    return '<div class="oxr ok"><span class="oxr-t">'+(window.TeamArt?TeamArt.img('st-saved','oxr-art'):'✓ ')+'<b>งานเสร็จ</b> · '+nm+' วันนี้ · '+
         (ov>0?'<span class="oxr-short">เกินเวลา '+durText(ov)+'</span>':ov<0?'ก่อนเวลา '+durText(-ov):'ตรงเวลา')+
         ' · <span title="'+esc(headTip(h))+'">คนทำงาน '+headText(h)+'</span></span>'+
       '<label class="oxr-in">เสร็จ <input type="time" data-f="time" value="'+esc(r.time)+'"'+at+'></label>'+ordText(s.date)+
@@ -1143,7 +1147,7 @@ function renderDoneMonth(ym){
       day('<td class="n"'+(r.perHead!==null?' title="ออเดอร์ ÷ คนทำงานทุกกะ '+r.dayPeople+' คน"':'')+'>'+(r.perHead===null?'':r.perHead)+'</td>')+
       day('<td class="n"'+(r.perHour!==null?' title="ออเดอร์ ÷ '+r.manHours+' ชั่วโมงคน (คน × ชั่วโมงกะ + OT)"':'')+'>'+(r.perHour===null?'':r.perHour)+'</td>')+
       '<td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
-  }).join(''):'<tr><td colspan="13" class="empty">เดือนนี้ยังไม่มีข้อมูล — หัวหน้ากะกด 🏁 งานเสร็จ ในแท็บต่องาน</td></tr>';
+  }).join(''):'<tr><td colspan="13" class="empty">'+artEmpty('empty-month','<b>เดือนนี้ยังไม่มีข้อมูล</b>หัวหน้ากะกด 🏁 งานเสร็จ ในแท็บต่องาน')+'</td></tr>';
   el('dn-two').hidden=!dm.all.rows.length;
   renderCmp(ym,dm);
   renderPlan(dm);
@@ -1167,7 +1171,7 @@ function otWeekTip(p){return 'สัปดาห์เริ่ม '+L.dayText(p
 function renderOtMonth(dm){
   var o=L.otMonth(otList(dm));
   el('dn-ot-h').textContent='มากสุดก่อน'+(dm.shiftName?' · '+dm.shiftName:'');
-  if(!o.total){el('dn-ot-r').textContent='เดือนนี้ยังไม่มี OT';el('dn-ot-t').innerHTML='';return;}
+  if(!o.total){el('dn-ot-r').innerHTML=artEmpty('empty-ot','เดือนนี้ยังไม่มี OT','sm');el('dn-ot-t').innerHTML='';return;}
   el('dn-ot-r').innerHTML=esc(otSumText(o))+(o.over.length?'<br><b class="dn-bad-t">⚠ OT เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์: '+esc(o.over.join(', '))+'</b>':'');
   el('dn-ot-t').innerHTML='<thead><tr>'+OT_HEAD.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
     o.people.map(function(p,i){
@@ -1284,24 +1288,29 @@ function doneXlsx(){
     X.writeFile(wb,'เวลาเลิกงาน-'+ym+(nm?'-'+nm.replace(/[\/:*?"<>| ]+/g,''):'')+'.xlsx');dnMsg('✓ โหลด Excel แล้ว');
   }).catch(function(e){dnMsg('⚠ '+e.message);});
 }
-/* รูปตารางส่ง LINE — พื้นขาวเสมอ คัดลอกได้กดวางในแชทเลย ไม่ได้ก็โหลดเป็นไฟล์ */
+/* รูปหน้าว่าง (team-art.js) — ไม่มีไฟล์รูปก็เหลือแค่ข้อความ */
+function artEmpty(n,h,c){return window.TeamArt?TeamArt.empty(n,h,c):'<p class="empty">'+h+'</p>';}
+/* รูปตารางส่ง LINE — พื้นขาวเสมอ คัดลอกได้กดวางในแชทเลย ไม่ได้ก็โหลดเป็นไฟล์
+   หัวรูปเป็นแถบน้องกล่อง (art/line-month.webp) — โหลดไม่ขึ้นก็ใช้หัวตัวหนังสือแบบเดิม */
 async function doneImage(){
   var ym=el('m-month').value,t=doneTable(ym),s=t.dm.sum,y=+ym.slice(0,4),m=+ym.slice(5,7);
   if(!t.rows.length){dnMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
   dnMsg('⏳ กำลังทำรูป…');
   var F="'Inter','Noto Sans Thai',sans-serif";
   try{await Promise.all([400,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
+  var art=window.TeamArt?await TeamArt.load(TeamArt.url('line-month')):null,BH=art?104:0;
   var W=[120,70,72,80,76,72,64,66,60,82,104,110,96],P=20,RH=28,HH=34,TW=W.reduce(function(a,b){return a+b;},0),Wd=TW+P*2;
   var pl=L.donePlan(t.dm.all),pt=planRows(pl),PW=[90,150].concat(pt.head.slice(2).map(function(){return 120;}));
   var PH=pl.ready?14+22+20+HH+pt.rows.length*RH:0,cm=cmpData(ym,t.dm),CW=[260,110,110,150];
   if(cm.ps)PH+=14+22+20+HH+cm.rows.length*RH;
   var ot=L.otMonth(otList(t.dm)),orr=otRows(ot).slice(0,10),OW=[40,220,120,80,56,110,130,90],oxs=ot.os.hours?1:0;
   if(ot.total)PH+=14+22+20+HH+(orr.length+oxs)*RH+(ot.people.length>10?20:0);
-  var SL=s.shifts.length*18,Hd=P+30+22+SL+12+HH+t.rows.length*RH+PH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
+  var SL=s.shifts.length*18,Hd=BH+P+30+22+SL+12+HH+t.rows.length*RH+PH+16+24+P,S=2,cv=document.createElement('canvas');cv.width=Wd*S;cv.height=Hd*S;
   var c=cv.getContext('2d');c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
   var tx=function(v,x,yy,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(v),x,yy);};
-  var y0=P+14;
-  tx(el('dn-title').textContent+' · '+MON_F[m-1]+' '+(y+543),P,y0,18,700);
+  var y0=BH+P+14;
+  if(art){var aw=TeamArt.band(c,art,0,0,Wd,BH);tx(el('dn-title').textContent+' · '+MON_F[m-1]+' '+(y+543),Math.round(aw*0.34),BH/2,22,700,'#ffffff');y0=BH+P-20;}
+  else tx(el('dn-title').textContent+' · '+MON_F[m-1]+' '+(y+543),P,y0,18,700);
   tx('วันทำงาน '+s.days+(s.missing?' · ไม่ได้กด '+s.missing+' กะ':'')+(s.otHours?' · OT รวม '+s.otHours+' ชม.':'')+
     (s.perHeadAvg!==null?' · ออเดอร์ต่อคนเฉลี่ย '+s.perHeadAvg+' (คนทุกกะ)':'')+(s.perHourAvg!==null?' · ต่อคนต่อชม. '+s.perHourAvg:''),P,y0+26,12,400,'#475569');
   s.shifts.forEach(function(x,i){tx(shSumText(x),P,y0+44+i*18,12,400,'#475569');});
@@ -1407,7 +1416,7 @@ function renderDay(){
     h+='<div class="sh-block"><div class="sh-head sh-'+sh+'"><span>'+esc(s.name)+' <small>'+WmsShifts.timeShort(s)+'</small></span>'+
       '<span class="sh-sum">ออเดอร์ติดปัญหา '+no+' · เรื่องอื่น '+(list.length-no)+
       (ack?' · ✓ รับงานต่อโดย '+esc(ack.by||'—')+' '+hm(ack.at):'')+'</span></div>';
-    h+=list.length?list.map(function(e){return entHtml(e,today,false);}).join(''):'<div class="empty">ยังไม่มีบันทึก</div>';
+    h+=list.length?list.map(function(e){return entHtml(e,today,false);}).join(''):artEmpty('empty-log','ยังไม่มีบันทึก','sm');
     h+='</div>';
   });
   el('day-out').innerHTML=h;
@@ -1750,7 +1759,7 @@ function renderMonth(){
   var max=rs.length?s.byReason[rs[0].id]:0;
   el('m-reasons').innerHTML=rs.length?rs.map(function(r){var n=s.byReason[r.id];
     return '<div class="bar-row"><span class="bar-l"><span class="rchip g-'+r.group+'">'+esc(r.label)+'</span></span><span class="bar-t"><span class="bar-f" style="width:'+Math.round(n/max*100)+'%"></span></span><span class="bar-n">'+n+'</span></div>';}).join(''):
-    '<div class="empty">เดือนนี้ยังไม่มีออเดอร์ติดปัญหา</div>';
+    artEmpty('empty-problem','เดือนนี้ยังไม่มีออเดอร์ติดปัญหา','sm');
   var sups=Object.keys(s.bySup).sort(function(a,b){return s.bySup[b]-s.bySup[a];});
   el('m-sups').innerHTML=sups.length?sups.map(function(k){return '<tr><td>'+esc(k)+'</td><td class="n">'+s.bySup[k]+'</td></tr>';}).join(''):
     '<tr><td colspan="2" class="empty">—</td></tr>';
@@ -1897,7 +1906,7 @@ function renderErr(){
   var ym=inp.value,s=errData(ym),star=s.partial?'<span class="er-star" title="ยังไม่ครบ — ดูแถบเหลือง">*</span>':'';
   var tile=function(cls,l,v,sub){return '<div class="tile'+(cls?' '+cls:'')+'"><div class="tile-l">'+l+'</div><div class="tile-v">'+v+'</div><div class="tile-s">'+sub+'</div></div>';};
   el('e-tiles').innerHTML=
-    tile(s.accuracy===null||s.escaped-s.uncounted?'':'good','ความแม่นยำ (ส่งถูก)',accText(s.accuracy)+(s.accuracy===null?'':star),
+    tile(s.accuracy===null||s.escaped-s.uncounted?'':'good','ความแม่นยำ (ส่งถูก)',accText(s.accuracy)+(s.accuracy===null?'':star)+(window.TeamArt?TeamArt.medalImg(s.accuracy,s.partial):''),
       (s.accuracy===null?'ยังไม่มีออเดอร์ (กะเช้ากรอก)':s.oneIn?'ผิด 1 ใน '+s.oneIn.toLocaleString()+' ออเดอร์':'ยังไม่มีหลุดถึงลูกค้า')+
       (s.accuracy!==null&&s.settling?'<br>⏳ รอเรื่องจาก Logis ถึง '+esc(shortDay(s.waitUntil)):''))+
     tile(s.escaped?'warn':'','หลุดถึงลูกค้า',s.escaped,'จากออเดอร์ '+s.orders.toLocaleString()+(s.uncounted?' · ยังไม่นับ '+s.uncounted:''))+
@@ -1927,7 +1936,7 @@ function renderErr(){
       '<td class="nw">'+esc(e.order||'')+(e.src?' <span title="มาจากออเดอร์ติดปัญหา">🔗</span>':'')+'</td><td class="n">'+L.errN(e)+'</td>'+
       '<td class="nw mono">'+esc(e.sku||'')+'</td><td class="txt">'+esc(e.text||'')+'</td><td class="txt">'+esc(e.fix||'')+'</td>'+
       '<td class="nw er-by">'+esc(e.by||'')+'</td><td class="no-print"><button type="button" class="btn-s" onclick="errEdit('+jsAttr(e.id)+')" aria-label="แก้">✎</button></td></tr>';
-  }).join(''):'<tr><td colspan="13" class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':'เดือนนี้ยังไม่มีรายการ')+'</td></tr>';
+  }).join(''):'<tr><td colspan="13" class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':s.orders?artEmpty('err-clean','<b>เดือนนี้ยังไม่มีส่งผิด</b>ไม่มีหลุดถึงลูกค้า และไม่มีที่จับได้ก่อนส่ง'):'เดือนนี้ยังไม่มีรายการ')+'</td></tr>';
   el('e-type').innerHTML=erBars(s.byType);el('e-cause').innerHTML=erBars(s.byCause);
   el('e-where').innerHTML=erBars(s.byWhere);el('e-shift').innerHTML=erBars(s.byShift);
   var t=L.errTrend(log(),ym,6,defs(),errOpt());

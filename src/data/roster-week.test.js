@@ -95,7 +95,7 @@ describe('ข้อมูลของรูป', () => {
 describe('สองหน้าใช้หน้าต่างทำรูปตัวเดียวกัน', () => {
   it.each(['team/roster/index.html', 'team/roster/hr.html'])('%s โหลด roster-week.js แล้วเรียก RosterWeek.open · แถวขอ OS เสริมมีคลาส osx-req', (f) => {
     const html = read(f);
-    expect(html).toMatch(/<script src="roster-calc\.js"><\/script>\s*<script src="roster-week\.js"><\/script>/);
+    expect(html).toMatch(/<script src="roster-calc\.js"><\/script>\s*<script src="\.\.\/team-art\.js"><\/script>\s*<script src="roster-week\.js"><\/script>/);
     expect(html).toContain('RosterWeek.open({data:');
     expect(html).toContain('class="osx-row osx-req"');
   });

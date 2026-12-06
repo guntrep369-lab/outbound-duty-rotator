@@ -91,7 +91,8 @@
   var REQ = { bar: '#F59E0B', bg: '#FEF3C7', cell: '#FBBF24', ink: '#451A03', soft: '#92400E', none: '#D6A64A' };
   var BAR = { morning: '#92400E', evening: '#4C1D95' };
 
-  /** วาด model ลง canvas — opt.at = ข้อความเวลาที่ทำรูป · opt.scale (ตั้งต้น 2 ให้คมบนมือถือ) */
+  /** วาด model ลง canvas — opt.at = ข้อความเวลาที่ทำรูป · opt.scale (ตั้งต้น 2 ให้คมบนมือถือ)
+   *  opt.art = รูปแถบหัว (art/line-week.webp โหลดแล้ว) — มีก็วาดแถบน้องกล่อง + ชื่อสีขาว ไม่มีก็หัวตัวหนังสือแบบเดิม */
   function draw(m, opt) {
     opt = opt || {};
     var S = opt.scale || 2, P = 20, NW = 196, OW = 48, DW = 64, RH = 30, n = m.days.length;
@@ -129,11 +130,19 @@
       c.restore();
     };
 
-    var y = P + 12;
-    var titleW = txt('ตารางกะ · ' + m.range, X0, y, 22, 700);
-    y += 26;
-    txt('คาบที่ ' + m.period + ' · ' + m.perText, X0, y, 12, 400, INK.muted);
-    y += 22;
+    var y = P + 12, titleW, BH = 0, TX = X0;
+    if (opt.art && G.TeamArt) {   // แถบหัวน้องกล่อง — น้องอยู่ซ้าย ชื่อตารางอยู่บนพื้นม่วง
+      BH = 104;
+      TX = Math.round(G.TeamArt.band(c, opt.art, 0, 0, W, BH) * 0.34);
+      titleW = txt('ตารางกะ · ' + m.range, TX, BH / 2 - 11, 22, 700, '#FFFFFF');
+      txt('คาบที่ ' + m.period + ' · ' + m.perText, TX, BH / 2 + 16, 12, 500, 'rgba(255,255,255,0.88)');
+      y = BH + 14;
+    } else {
+      titleW = txt('ตารางกะ · ' + m.range, X0, y, 22, 700);
+      y += 26;
+      txt('คาบที่ ' + m.period + ' · ' + m.perText, X0, y, 12, 400, INK.muted);
+      y += 22;
+    }
     if (m.oxTotal) {   // ป้ายสรุป — ขอ OS เสริมรวมกี่คน แยกกะ · มุมขวาบน ที่ไม่พอวางใต้ชื่อ
       var tag = 'ขอ OS เสริม รวม ' + m.oxTotal + ' คน', sub = m.sections.filter(function (s) { return s.oxSum; })
         .map(function (s) { return s.name + ' ' + s.oxSum; }).join(' · ');
@@ -141,8 +150,8 @@
       var tw = c.measureText(tag).width;
       c.font = font(11, 600);
       tw = Math.max(tw, c.measureText(sub).width) + 24;
-      var tx = W - P - tw, ty = P - 2;
-      if (tx < X0 + titleW + 16) { tx = X0; ty = y - 6; y += 52; }
+      var tx = W - P - tw, ty = BH ? (BH - 46) / 2 : P - 2;
+      if (tx < TX + titleW + 16) { tx = X0; ty = y - 6; y += 52; }
       rect(tx, ty, tw, 46, REQ.bar);
       txt(tag, tx + 12, ty + 16, 14, 800, '#FFFFFF');
       txt(sub, tx + 12, ty + 34, 11, 600, '#FFFFFF');
@@ -333,7 +342,9 @@
     if (m.to !== t) ti.value = m.to;
     msg('⏳ กำลังทำรูป…');
     try { await Promise.all([400, 500, 600, 700].map(function (w) { return document.fonts.load(w + ' 16px ' + FONT, 'กขค ABC 123'); })); } catch (e) { /* ไม่มีฟอนต์ก็วาดด้วยฟอนต์เครื่อง */ }
-    var blob = await new Promise(function (ok) { draw(m, { at: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) }).toBlob(ok, 'image/png'); });
+    var art = G.TeamArt ? await G.TeamArt.load(G.TeamArt.url('line-week')) : null;   // แถบหัวน้องกล่อง · ไม่ขึ้นก็หัวเดิม
+    if (seq !== st.seq) return;
+    var blob = await new Promise(function (ok) { draw(m, { art: art, at: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) }).toBlob(ok, 'image/png'); });
     if (seq !== st.seq) return;
     if (!blob) { msg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง', 'err'); return; }
     if (st.cur) URL.revokeObjectURL(st.cur.url);

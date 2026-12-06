@@ -330,7 +330,7 @@ th.date-hdr.is-today{box-shadow:inset 0 -3px 0 #38bdf8}
   <div class="mod-head">
     <div class="rs-headrow">
       <div class="mod-title">
-        <div class="ic"><img src="../../icons/calendar.png" alt="" width="38" height="38"></div>
+        <div class="ic"><img src="../art/ic-roster.webp" alt="" width="38" height="38" onerror="this.onerror=null;this.src='../../icons/calendar.png'"></div>
         <div>
           <h2>ตารางกะ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
@@ -710,6 +710,7 @@ th.date-hdr.is-today{box-shadow:inset 0 -3px 0 #38bdf8}
 <script src="../team-sync.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
+<script src="../team-art.js"></script>
 <script src="roster-week.js"></script>
 <script>
 var DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];
@@ -1015,6 +1016,8 @@ function rename(from,to){
   Object.keys(osExtra).forEach(function(k){var w=osExtra[k]&&osExtra[k].otWho;if(w&&w[from]!==undefined){w[to]=w[from];delete w[from];}});
 }
 
+/* รูปหน้าว่าง (team-art.js) — ไม่มีไฟล์รูปก็เหลือแค่ข้อความ */
+function artEmpty(n,h,c){return window.TeamArt?TeamArt.empty(n,h,c):'<p class="empty">'+h+'</p>';}
 // ── Navigation ──
 function showPage(id,btn){
   curPage=id;
@@ -1061,7 +1064,7 @@ function renderSchedule(){
   if(!sp.length){
     document.getElementById('per-title').textContent='ยังไม่มีคาบ';
     document.getElementById('per-sub').textContent='เพิ่มคาบแรกได้ที่แท็บ คาบเปลี่ยนกะ';
-    document.getElementById('schedule-out').innerHTML='';buildSel();return;
+    document.getElementById('schedule-out').innerHTML=artEmpty('empty-periods','<b>ยังไม่มีคาบ</b>เพิ่มคาบแรกที่แท็บ 🔄 คาบเปลี่ยนกะ แล้วตารางจะขึ้นที่นี่');buildSel();return;
   }
   if(curPer>=sp.length)curPer=sp.length-1;
   if(curPer<0)curPer=0;
@@ -1509,6 +1512,7 @@ function renderEmps(){
       h+='<tr><td class="num">'+(++n)+'</td><td>'+esc(emp.name)+chgNotes(emp)+'</td><td>'+esc(emp.nick)+'</td><td>'+DOW_FULL[RP.at(emp,t).dayOff]+'</td><td><span class="'+badge+'">'+g+'</span></td>';
       h+='<td class="no-print acts"><button type="button" class="btn-edit" onclick="editEmp('+j+')">แก้ไข</button> <button type="button" class="btn-del" onclick="delEmp('+j+')">ลบ</button></td></tr>';});
   });
+  if(!employees.length)h='<tr><td colspan="6">'+artEmpty('empty-people','<b>ยังไม่มีพนักงาน</b>เพิ่มชื่อด้านบน หรือ ⬆ นำเข้าไฟล์จากโปรแกรมเดิม')+'</td></tr>';
   document.getElementById('emp-body').innerHTML=h;
 }
 function addEmp(){var n=document.getElementById('ei-name').value.trim();if(!n){alert('กรุณากรอกชื่อ');return;}
@@ -1570,7 +1574,7 @@ function renderPeriods(){
     // คาบที่จบก่อนคาบถัดไปเริ่มทิ้งวันไว้กลางทาง — วันพวกนั้นจะไม่ขึ้นในตารางกะเลย
     if(i+1<sp.length){var gs=addD(e,1),nx=sp[i+1].start;
       if(gs<nx){var gd=diff(gs,nx);h+='<div class="per-gap">⚠ '+thd(gs)+(gd>1?' – '+thd(addD(nx,-1)):'')+' ไม่อยู่ในคาบไหน ('+gd+' วัน) — ตารางกะจะไม่มีวันเหล่านี้</div>';}}}
-  if(!sp.length)h+='<p class="empty">ยังไม่มีคาบ</p>';
+  if(!sp.length)h+=artEmpty('empty-periods','<b>ยังไม่มีคาบ</b>ใส่วันเริ่มคาบแรกด้านบน');
   h+='</div>';document.getElementById('period-list').innerHTML=h;
   var xh='<div class="xpro-wrap">';
   if(extraPro.length){for(var i=0;i<extraPro.length;i++){var d=pd(extraPro[i].date);xh+='<span class="xpro-tag">'+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()+' <button type="button" class="xpro-x" onclick="delXP('+i+')" aria-label="ลบ">×</button></span>';}}
@@ -1755,7 +1759,7 @@ function renderHols(){
   var s=holidays.slice().sort(function(a,b){return a.date<b.date?-1:1;}),h='<div>';
   for(var i=0;i<s.length;i++){var hh=s[i],d=pd(hh.date),ri=holidays.indexOf(hh);
     h+='<div class="hol-item"><span class="hol-date">'+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()+'</span><span class="hol-dow">'+DOW_FULL[d.getDay()]+'</span><span class="hol-name">'+esc(hh.name)+'</span><button type="button" class="btn-del no-print" onclick="delHol('+ri+')">ลบ</button></div>';}
-  if(!s.length)h+='<p class="empty">ยังไม่มีวันหยุด</p>';
+  if(!s.length)h+=artEmpty('empty-holidays','<b>ยังไม่มีวันหยุดพิเศษ</b>เพิ่มวันหยุดนักขัตฤกษ์ด้านบน — วันนั้นทุกคนหยุด');
   h+='</div>';document.getElementById('hol-list').innerHTML=h;
 }
 function addHol(){var d=document.getElementById('hi-date').value,n=document.getElementById('hi-name').value.trim();
