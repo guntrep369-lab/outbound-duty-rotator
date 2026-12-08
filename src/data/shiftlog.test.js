@@ -919,3 +919,61 @@ describe('หน้าสมุดกะ — ปุ่มลูกค้าไ�
     expect(html).toContain("if(el('er-shift').value)rec.shift=el('er-shift').value;else delete rec.shift;");
   });
 });
+
+describe('ต่องานแล้วไม่ได้จบที่ส่งออกเสมอ — 📅 เลื่อนส่ง / ✕ ยกเลิก', () => {
+  const ord = () => ({ date: '2026-12-08', shift: 'evening', kind: 'order', order: 'CR-95839', reason: 'qa', open: true, by: 'มด', at: 1 });
+  it('เลื่อนส่ง — ปิดงาน เก็บวันใหม่ และต่อบรรทัดเหตุผลท้ายอัปเดต (หน้า Logis เห็น)', () => {
+    const e = L.closeAs(ord(), 'postponed', { by: 'แดง', at: 5, to: '2026-12-15', why: '  ลูกค้าขอเลื่อน ' });
+    expect(e).toMatchObject({ open: false, result: 'postponed', postponeTo: '2026-12-15', closedBy: 'แดง', closedAt: 5 });
+    expect(e.updates).toEqual([{ by: 'แดง', at: 5, text: '📅 เลื่อนส่งเป็น อ. 15 ธ.ค. 2569 · ลูกค้าขอเลื่อน' }]);
+    expect(L.resultOf(e)).toEqual({ id: 'postponed', label: 'เลื่อนส่ง' });
+  });
+  it('เลื่อนส่งยังไม่รู้วัน · วันที่ผิดรูปไม่เก็บ', () => {
+    const e = L.closeAs(ord(), 'postponed', { by: 'แดง', at: 5, to: '15/12' });
+    expect(e.postponeTo).toBeUndefined();
+    expect(e.updates[0].text).toBe('📅 เลื่อนส่ง');
+  });
+  it('ยกเลิก — อัปเดตเดิมยังอยู่ · ส่งออกแล้วไม่ต่อบรรทัด', () => {
+    const e = Object.assign(ord(), { updates: [{ by: 'มด', at: 2, text: 'แจ้ง Logis แล้ว' }] });
+    L.closeAs(e, 'cancelled', { by: 'นี', at: 6, why: 'ลูกค้ายกเลิก' });
+    expect(e.result).toBe('cancelled');
+    expect(e.updates.map((u) => u.text)).toEqual(['แจ้ง Logis แล้ว', '✕ ยกเลิกออเดอร์ · ลูกค้ายกเลิก']);
+    const s = L.closeAs(ord(), 'shipped', { by: 'นี', at: 7 });
+    expect(s.result).toBe('shipped');
+    expect(s.updates).toBeUndefined();
+    expect(L.closeAs(ord(), 'nope', {}).result).toBe('shipped');
+  });
+  it('เรื่องอื่น (ไม่ใช่ออเดอร์) ปิดเป็นเสร็จ ไม่มีผล · เปิดกลับล้างผลแต่เก็บประวัติ', () => {
+    const h = L.closeAs({ kind: 'handover', open: true, result: 'x' }, 'postponed', { by: 'ก', at: 1, to: '2026-12-15' });
+    expect(h.result).toBeUndefined();
+    expect(h.postponeTo).toBeUndefined();
+    const e = L.reopen(L.closeAs(ord(), 'postponed', { by: 'แดง', at: 5, to: '2026-12-15' }));
+    expect(e).toMatchObject({ open: true });
+    expect(e.result).toBeUndefined();
+    expect(e.postponeTo).toBeUndefined();
+    expect(e.closedAt).toBeUndefined();
+    expect(e.updates).toHaveLength(1);
+  });
+  it('สรุปเดือนนับ ส่งออก / เลื่อนส่ง / ยกเลิก แยกกัน · ของเก่าที่ไม่มีผลนับเป็นส่งออก', () => {
+    const log = {
+      a: L.closeAs(ord(), 'postponed', { by: 'ก', at: new Date(2026, 11, 9).getTime() }),
+      b: L.closeAs(ord(), 'cancelled', { by: 'ก', at: new Date(2026, 11, 9).getTime() }),
+      c: L.closeAs(ord(), 'shipped', { by: 'ก', at: new Date(2026, 11, 9).getTime() }),
+      d: Object.assign(ord(), { open: false, closedAt: new Date(2026, 11, 9).getTime() }),
+      e: ord(),
+    };
+    expect(L.month(log, '2026-12', [])).toMatchObject({ orders: 5, open: 1, shipped: 2, postponed: 1, cancelled: 1 });
+  });
+  it('หน้า: แถวมีปุ่ม ส่งแล้ว / เลื่อน / ยกเลิก + ป๊อปอัปเหตุผล · หน้า Logis มีป้ายเลื่อนส่ง', () => {
+    const html = read('team/shiftlog/index.html');
+    expect(html).toContain(String.raw`onclick="closeOther('+id+',\'postponed\')"`);
+    expect(html).toContain(String.raw`onclick="closeOther('+id+',\'cancelled\')"`);
+    expect(html).toContain('<div class="sheet-bg no-print" id="cl-sheet" hidden>');
+    expect(html).toContain("L.closeAs(e,r,{by:author(),to:r==='postponed'?el('cl-to').value:'',why:el('cl-text').value});");
+    expect(read('team/shiftlog/logis.html')).toContain("e.result==='postponed'?'<span class=\"st st-post\">📅 เลื่อนส่ง</span>'");
+  });
+  it('ฐานส่งให้ Logis มีช่อง result กับ updates อยู่แล้ว — เลื่อน / ยกเลิกไม่ต้องแก้ฐาน', () => {
+    const sql = fs.readFileSync(path.resolve(__dirname, '../../supabase/team.sql'), 'utf8');
+    expect(sql).toMatch(/'reason', 'logis', 'text', 'updates', 'open', 'result'/);
+  });
+});

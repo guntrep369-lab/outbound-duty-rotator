@@ -72,6 +72,7 @@ body{background:var(--wms-bg)}
 .st{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px}
 .st-done{background:var(--done-bg);color:var(--done)}
 .st-void{background:var(--void-bg);color:var(--void)}
+.st-post{background:#eef2ff;color:#4338ca}
 
 .otbl{width:100%;border-collapse:collapse;font-size:13px;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius-sm)}
 .otbl th{background:#f8fafc;color:var(--txt2);font-size:11px;font-weight:600;padding:8px 10px;border-bottom:2px solid var(--wms-border);text-align:left;white-space:nowrap}
@@ -225,7 +226,7 @@ function itemsHtml(e){
 function row(e,today){
   var a=L.age(e,today);
   var when=e.open?'<b>'+(a?'ค้าง '+a+' วัน':'วันนี้')+'</b>':
-    (e.result==='cancelled'?'<span class="st st-void">✕ ยกเลิกออเดอร์</span>':'<span class="st st-done">✓ ส่งออกแล้ว</span>')+
+    (e.result==='cancelled'?'<span class="st st-void">✕ ยกเลิกออเดอร์</span>':e.result==='postponed'?'<span class="st st-post">📅 เลื่อนส่ง</span>':'<span class="st st-done">✓ ส่งออกแล้ว</span>')+
     '<span class="sub">'+(e.closedAt?stamp(e.closedAt):'')+'</span>';
   return '<tr'+(e.open&&a>=2?' class="old"':'')+'>'+
     '<td data-l="'+(e.open?'ค้าง':'ผล')+'" class="c-when"><div>'+when+'<span class="sub">'+L.dayText(e.date).replace(/ \d{4}$/,'')+' · '+esc(L.shiftName(e,DEFS))+'</span></div></td>'+

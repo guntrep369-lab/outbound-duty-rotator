@@ -183,3 +183,6 @@ html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-bar{background:#338ced}
 html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-anom{border-color:#F87171}
 html.tm-dark [data-wms-module=shiftlog] .rp-legend i.k-note{border-top-color:#FBBF24}
 html.tm-dark [data-wms-module=shiftlog] .rp-pill button:hover{background:rgba(129,140,248,.2)}
+/* 📅 เลื่อนส่ง / ✕ ยกเลิก */
+html.tm-dark [data-wms-module=shiftlog] :is(.st-post,.rc.on[data-g=post]){background:#25235A;color:#C7D2FE;border-color:#818CF8}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=void]{background:#2A3447;color:var(--wms-text);border-color:#64748B}

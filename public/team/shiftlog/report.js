@@ -157,6 +157,8 @@
       partial: unanswered.length > 0 || noOrders.length > 0 || uncounted > 0,
       unanswered: unanswered, noOrders: noOrders, errTop: errTop,
       probs: pr.length, probOpen: pr.filter(function (e) { return e.open; }).length, probTop: probTop,
+      probPostponed: pr.filter(function (e) { return !e.open && e.result === 'postponed'; }).length,
+      probCancelled: pr.filter(function (e) { return !e.open && e.result === 'cancelled'; }).length,
       leave: lv,
     };
   }
@@ -276,7 +278,8 @@
     else if (ot && ot.top3 >= 50) out.push({ id: 'ot3', tone: 'info', w: 40, metric: 'ot',
       text: 'OT กระจุก — 3 คนแรกทำ ' + ot.top3 + '% ของ OT รายคนทั้งหมด' });
     if (st.probs && st.probTop.length) out.push({ id: 'prob', tone: st.probOpen ? 'bad' : 'info', w: 45,
-      text: 'ออเดอร์ติดปัญหา ' + st.probs + ' · ส่วนใหญ่เพราะ ' + st.probTop[0].label + ' (' + st.probTop[0].pct + '%)' + (st.probOpen ? ' · ยังค้าง ' + st.probOpen : '') });
+      text: 'ออเดอร์ติดปัญหา ' + st.probs + ' · ส่วนใหญ่เพราะ ' + st.probTop[0].label + ' (' + st.probTop[0].pct + '%)' + (st.probOpen ? ' · ยังค้าง ' + st.probOpen : '') +
+        (st.probPostponed ? ' · เลื่อนส่ง ' + st.probPostponed : '') + (st.probCancelled ? ' · ยกเลิก ' + st.probCancelled : '') });
     return out.sort(function (a, b) { return b.w - a.w; }).slice(0, max || 6);
   }
 

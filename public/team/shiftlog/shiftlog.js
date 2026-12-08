@@ -11,9 +11,10 @@
  * รายการ: { date, shift: 'morning'|'evening' (กะที่ 1 / กะที่ 2), kind: 'order'|'handover', text?,
  *           — kind 'order': sup?, order, consign?, items?: [{product?, size?, qty?, sku?}],
  *           reason, logis,
- *           open, result?: 'shipped'|'cancelled', updates?: [{by, at, text}],
+ *           open, result?: 'shipped'|'postponed'|'cancelled', postponeTo?: 'YYYY-MM-DD', updates?: [{by, at, text}],
  *           by, at, closedBy?, closedAt?, editedBy?, editedAt? }
- * - order: ออเดอร์ติดปัญหา — เปิดค้างจนกดส่งออกแล้ว หรือออเดอร์ถูกยกเลิก
+ * - order: ออเดอร์ติดปัญหา — เปิดค้างจนจบ: ส่งออกแล้ว · เลื่อนส่ง (ลูกค้า / Logis เลื่อนวัน ไม่ต้องตามต่อในสมุด)
+ *   · ยกเลิกออเดอร์ — เลื่อน / ยกเลิกมีเหตุผลต่อท้าย updates (closeAs) หน้า Logis เห็นในหมายเหตุ
  *   items คือสินค้าที่ติดในออเดอร์นั้น คนติ๊กเองว่าตัวไหน ไม่ระบุก็ได้ (ติดทั้งออเดอร์ เช่น ไม่มีใบปะหน้า)
  *   รายการรุ่นแรกเก็บสินค้าตัวเดียวเป็น product/size/qty/sku ที่ตัวรายการ — อ่านผ่าน itemsOf()
  * - handover: เรื่องอื่นที่ไม่ใช่ออเดอร์ (รถไม่มา คนไม่พอ) — เปิดค้างจนกดเสร็จ
@@ -87,7 +88,12 @@
     { id: 'carrier', label: 'ขนส่งแจ้งยกเลิก', group: 'logis', logis: true },
     { id: 'other', label: 'อื่น ๆ', group: 'other' },
   ];
-  var RESULTS = { shipped: 'ส่งออกแล้ว', cancelled: 'ยกเลิกออเดอร์' };
+  var RESULTS = { shipped: 'ส่งออกแล้ว', postponed: 'เลื่อนส่ง', cancelled: 'ยกเลิกออเดอร์' };
+  /** ปิดแบบไม่ได้ส่ง — เหตุผลที่กดเลือกเร็ว ๆ ได้ (พิมพ์เพิ่มเองได้) */
+  var CLOSE_WHY = {
+    postponed: ['ลูกค้าขอเลื่อน', 'รอของเข้า', 'รอรถ / ขนส่ง', 'Logis ขอเลื่อน'],
+    cancelled: ['ลูกค้ายกเลิก', 'Logis สั่งยกเลิก', 'ไม่มีของ', 'ออเดอร์ซ้ำ'],
+  };
 
   function reasonOf(id) {
     for (var i = 0; i < REASONS.length; i++) if (REASONS[i].id === id) return REASONS[i];
@@ -122,6 +128,33 @@
   function dayText(s) {
     var d = pd(s);
     return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+  }
+
+  /**
+   * ปิดรายการ — ออเดอร์: result = shipped | postponed | cancelled · เรื่องอื่น: เสร็จ (ไม่มี result)
+   * opt: {by, at, to: วันส่งใหม่ 'YYYY-MM-DD' (เลื่อนส่ง ถ้ารู้), why: เหตุผล}
+   * เลื่อน / ยกเลิก ต่อบรรทัด "📅 เลื่อนส่งเป็น … · เหตุผล" ท้าย updates ด้วย — หน้า Logis เห็นในหมายเหตุ
+   * (ฐานส่งให้ Logis เฉพาะช่องที่อนุญาต ไม่มี postponeTo จึงไม่ต้องแก้ฐาน)
+   */
+  function closeAs(e, result, opt) {
+    opt = opt || {};
+    e.open = false; e.closedBy = opt.by || ''; e.closedAt = opt.at || Date.now();
+    delete e.postponeTo;
+    if (e.kind !== 'order') { delete e.result; return e; }
+    e.result = RESULTS[result] ? result : 'shipped';
+    if (e.result === 'shipped') return e;
+    if (e.result === 'postponed' && /^\d{4}-\d{2}-\d{2}$/.test(opt.to || '')) e.postponeTo = opt.to;
+    var why = String(opt.why || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    var t = e.result === 'postponed' ? '📅 เลื่อนส่ง' + (e.postponeTo ? 'เป็น ' + dayText(e.postponeTo) : '') : '✕ ยกเลิกออเดอร์';
+    e.updates = (Array.isArray(e.updates) ? e.updates : []).concat([{ by: e.closedBy, at: e.closedAt, text: t + (why ? ' · ' + why : '') }]);
+    return e;
+  }
+  /** เปิดกลับมาค้าง — บรรทัดเลื่อน / ยกเลิกใน updates เก็บไว้เป็นประวัติ */
+  function reopen(e) { e.open = true; delete e.closedBy; delete e.closedAt; delete e.result; delete e.postponeTo; return e; }
+  /** ผลของออเดอร์ที่ปิดแล้ว — {id, label} ของเก่าที่ไม่มี result = ส่งออกแล้ว */
+  function resultOf(e) {
+    var id = e && RESULTS[e.result] ? e.result : 'shipped';
+    return { id: id, label: RESULTS[id] };
   }
 
   /** ค้างมากี่วันแล้ว นับจากวันที่ของรายการถึงวันของกะตอนนี้ */
@@ -597,7 +630,7 @@
   function month(log, ym, defs) {
     var D = use(defs);
     var s = {
-      orders: 0, handovers: 0, open: 0, openOther: 0, shipped: 0, cancelled: 0,
+      orders: 0, handovers: 0, open: 0, openOther: 0, shipped: 0, postponed: 0, cancelled: 0,
       byReason: {}, byGroup: {}, bySup: {}, byShift: { morning: 0, evening: 0 }, byName: [],
       products: [], closeDays: { n: 0, avg: 0 }, list: [],
     };
@@ -614,8 +647,7 @@
       if (s.byShift[e.shift] !== undefined) s.byShift[e.shift]++;
       var nm = shiftName(e, D);
       if (named[nm]) named[nm].n++;
-      if (e.result === 'shipped') s.shipped++;
-      if (e.result === 'cancelled') s.cancelled++;
+      if (!e.open) s[resultOf(e).id]++;
       var counted = {};
       itemsOf(e).forEach(function (i) {
         var key = i.sku || i.product;
@@ -850,7 +882,7 @@
   }
 
   window.ShiftLog = {
-    GROUPS: GROUPS, REASONS: REASONS, RESULTS: RESULTS,
+    GROUPS: GROUPS, REASONS: REASONS, RESULTS: RESULTS, CLOSE_WHY: CLOSE_WHY, closeAs: closeAs, reopen: reopen, resultOf: resultOf,
     reasonOf: reasonOf, reasonLabel: reasonLabel,
     shiftAt: shiftAt, shiftName: shiftName, shiftsOn: shiftsOn, byWhen: byWhen,
     age: age, dayText: dayText, newId: newId,

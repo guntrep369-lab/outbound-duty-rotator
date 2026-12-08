@@ -270,7 +270,7 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
   .otbl th:nth-child(1){width:92px}
   .otbl th:nth-child(2){width:150px}
   .otbl th:nth-child(4){width:150px}
-  .otbl th:nth-child(6){width:164px}
+  .otbl th:nth-child(6){width:208px}
 }
 .oid,.sup,.rchip,.lchip{white-space:nowrap}
 .otbl .c-when{white-space:nowrap}
@@ -280,6 +280,18 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
 /* ส่งออกแล้วเป็นปุ่มหลักเต็มแถว อัปเดตกับแก้ไขอยู่คู่กันข้างล่าง — แถวไม่สูงเป็นสามปุ่มซ้อน */
 .otbl .c-acts .acts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .otbl .c-acts .acts .done{grid-column:1/-1}
+/* จบยังไง — ส่งแล้ว / เลื่อน / ยกเลิก อยู่แถวเดียวกัน (ส่งแล้วเป็นปุ่มหลัก) */
+.acts .res{display:grid;grid-template-columns:auto auto auto;gap:4px}
+.otbl .c-acts .acts .res{grid-column:1/-1}
+.acts .res .done,.otbl .c-acts .acts .res .done{grid-column:auto}
+.acts .res .btn-s{padding:5px 4px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.st-post{background:#eef2ff;color:#4338ca}
+.rc.on[data-g=post]{background:#eef2ff;color:#4338ca;border-color:#818cf8}
+.rc.on[data-g=void]{background:var(--void-bg);color:var(--txt);border-color:#94a3b8}
+button.rc{font-family:inherit;cursor:pointer}
+.cl-sheet{width:460px}
+.cl-ord{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
+#cl-text{width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;font-size:14px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt)}
 .note{white-space:pre-wrap;word-break:break-word;line-height:1.5}
 .upd{font-size:12px;color:var(--txt2);margin-top:4px;padding-left:8px;border-left:2px solid var(--border2);word-break:break-word}
 .upd b{font-weight:600}
@@ -295,6 +307,7 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
   .otbl td:has(> div:empty){display:none}
   .otbl .c-acts::before{content:none}
   .otbl .c-acts .acts{display:flex;flex-wrap:wrap;padding-top:4px}
+  .otbl .c-acts .acts .res{flex:1 1 100%}
 }
 
 /* ═══ รายการ (เรื่องอื่น · รายวัน) ═══ */
@@ -305,6 +318,7 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
 .ent-meta{font-size:12px;color:var(--txt2);margin-top:2px;word-break:break-word}
 .ent-text{font-size:14px;color:var(--txt);white-space:pre-wrap;word-break:break-word;line-height:1.5;margin-top:4px}
 .ent-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.ent-acts .res{display:inline-grid;grid-template-columns:auto auto auto}
 
 .day-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .day-bar input{width:auto!important}
@@ -739,6 +753,29 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
     </div>
   </div>
 </div>
+<!-- ═══ ปิดแบบไม่ได้ส่ง — เลื่อนส่ง / ยกเลิกออเดอร์ ═══ -->
+<div class="sheet-bg no-print" id="cl-sheet" hidden>
+  <div class="sheet cl-sheet" role="dialog" aria-modal="true" aria-labelledby="cl-title">
+    <div class="sheet-h"><span id="cl-title">📅 เลื่อนส่ง</span><button type="button" class="sheet-x" onclick="clClose()" aria-label="ปิด">✕</button></div>
+    <div class="sheet-b">
+      <div class="cl-ord" id="cl-ord"></div>
+      <div class="fg"><div class="fg-l">จบแบบไหน</div><div class="rg-c" id="cl-res" role="radiogroup" aria-label="จบแบบไหน">
+        <label class="rc" data-g="post"><input type="radio" name="cl-res" value="postponed">📅 เลื่อนส่ง</label>
+        <label class="rc" data-g="void"><input type="radio" name="cl-res" value="cancelled">✕ ยกเลิกออเดอร์</label>
+      </div></div>
+      <div class="fg" id="cl-to-w"><label for="cl-to">ส่งวันไหน <span class="hint">ยังไม่รู้ว่างไว้ได้</span></label><input id="cl-to" type="date"></div>
+      <div class="fg"><div class="fg-l">เพราะ <span class="hint">กดเลือก หรือพิมพ์เอง</span></div><div class="rg-c" id="cl-why"></div>
+        <input id="cl-text" type="text" maxlength="200" autocomplete="off" placeholder="เช่น ลูกค้าขอส่งหลังปีใหม่" oninput="clWhy()"></div>
+      <div class="hint">ปิดงานนี้ออกจาก "ค้าง" · หน้า Logis เห็นผลกับเหตุผลในช่องหมายเหตุ · กด ↺ ยังไม่เสร็จ เปิดกลับได้</div>
+    </div>
+    <div class="sheet-f">
+      <span class="sp"></span>
+      <button type="button" class="btn-cancel" onclick="clClose()">ปิด</button>
+      <button type="button" class="btn-ok" onclick="clSave()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-bg no-print" id="sheet" hidden>
   <div class="sheet" id="form-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
     <div class="sheet-h"><span id="form-title">ออเดอร์ติดปัญหา</span><button type="button" class="sheet-x" onclick="closeForm()" aria-label="ปิด">✕</button></div>
@@ -792,7 +829,7 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
     </div>
     <div class="sheet-f">
       <button type="button" class="btn-del" id="f-del" onclick="delEntry(_editId)" hidden>ลบ</button>
-      <button type="button" class="btn-cancel" id="f-void" onclick="voidOrder(_editId)" hidden>ยกเลิกออเดอร์</button>
+      <button type="button" class="btn-cancel" id="f-void" onclick="voidOrder(_editId)" hidden>📅 เลื่อน / ✕ ยกเลิก</button>
       <span class="sp"></span>
       <button type="button" class="btn-cancel" onclick="closeForm()">ปิด</button>
       <button type="button" class="btn-ok" onclick="saveEntry()">บันทึก</button>
@@ -882,8 +919,15 @@ function stockTag(sku){
 function statusHtml(e,today){
   if(e.open){var a=L.age(e,today);return '<span class="st st-open">ค้าง'+(a?' '+a+' วัน':'')+'</span>';}
   var who=(e.closedBy?' · '+esc(e.closedBy):'')+(e.closedAt?' '+stamp(e.closedAt):'');
-  if(e.result==='cancelled')return '<span class="st st-void">✕ ยกเลิกออเดอร์'+who+'</span>';
-  return '<span class="st st-done">✓ '+(e.kind==='order'?'ส่งออกแล้ว':'เสร็จ')+who+'</span>';
+  if(e.kind!=='order')return '<span class="st st-done">✓ เสร็จ'+who+'</span>';
+  return resChip(e,who);
+}
+/* ผลของออเดอร์ที่ปิดแล้ว — ส่งออกแล้ว / เลื่อนส่ง (→ วันใหม่) / ยกเลิก */
+function resChip(e,tail){
+  var r=L.resultOf(e).id;
+  if(r==='cancelled')return '<span class="st st-void">✕ ยกเลิกออเดอร์'+(tail||'')+'</span>';
+  if(r==='postponed')return '<span class="st st-post">📅 เลื่อนส่ง'+(e.postponeTo?' → '+esc(shortDay(e.postponeTo)):'')+(tail||'')+'</span>';
+  return '<span class="st st-done">✓ ส่งออกแล้ว'+(tail||'')+'</span>';
 }
 function updatesHtml(e){
   var u=Array.isArray(e.updates)?e.updates:[];
@@ -900,7 +944,10 @@ function reasonHtml(e){
 function actsHtml(e){
   var id=jsAttr(e.id),h='';
   if(e.open){
-    h+='<button type="button" class="btn-s done" onclick="closeEntry('+id+')">✓ '+(e.kind==='order'?'ส่งออกแล้ว':'เสร็จแล้ว')+'</button>';
+    if(e.kind==='order')h+='<div class="res"><button type="button" class="btn-s done" onclick="closeEntry('+id+')" title="ส่งออกแล้ว — ปิดงานนี้">✓ ส่งแล้ว</button>'+
+      '<button type="button" class="btn-s" onclick="closeOther('+id+',\'postponed\')" title="ลูกค้า / Logis เลื่อนวันส่ง — ปิดงานนี้ ไม่ต้องตามต่อ">📅 เลื่อน</button>'+
+      '<button type="button" class="btn-s" onclick="closeOther('+id+',\'cancelled\')" title="ออเดอร์ถูกยกเลิก ไม่ต้องส่ง">✕ ยกเลิก</button></div>';
+    else h+='<button type="button" class="btn-s done" onclick="closeEntry('+id+')">✓ เสร็จแล้ว</button>';
     h+='<button type="button" class="btn-s" onclick="addUpdate('+id+')">📝 อัปเดต</button>';
   }else h+='<button type="button" class="btn-s" onclick="reopenEntry('+id+')">↺ ยังไม่เสร็จ</button>';
   h+='<button type="button" class="btn-s" onclick="editEntry('+id+')">✎ แก้ไข</button>';
@@ -1862,19 +1909,60 @@ function editEntry(id){
   el('f-del').hidden=false;el('f-void').hidden=!(e.kind==='order'&&e.open);
   showSheet(e.kind==='order'?'':'f-text');
 }
-function closeEntry(id,result){
+function closeEntry(id){
   var e=log()[id];if(!e)return;
-  e.open=false;e.closedBy=author();e.closedAt=Date.now();
-  if(e.kind==='order')e.result=result||'shipped';else delete e.result;
+  L.closeAs(e,'shipped',{by:author()});
   if(_editId===id)closeForm(true);
   changed();
 }
+/* ปุ่มในฟอร์มแก้ไข — ปิดฟอร์มก่อน (ถามถ้ากรอกค้างไว้) แล้วเปิดป๊อปอัปเลื่อน / ยกเลิก */
 function voidOrder(id){
-  var e=log()[id];if(!e)return;
-  if(!confirm('ออเดอร์ '+e.order+' ถูกยกเลิก ไม่ต้องส่งแล้ว?'))return;
-  closeEntry(id,'cancelled');
+  if(!log()[id])return;
+  if(_dirty&&!confirm('ปิดฟอร์มโดยไม่บันทึกที่แก้?'))return;
+  closeForm(true);closeOther(id,'postponed');
 }
-function reopenEntry(id){var e=log()[id];if(!e)return;e.open=true;delete e.closedBy;delete e.closedAt;delete e.result;changed();}
+function reopenEntry(id){var e=log()[id];if(!e)return;L.reopen(e);changed();}
+
+/* ── 📅 เลื่อนส่ง / ✕ ยกเลิกออเดอร์ — ต่องานแล้วไม่ได้จบที่ส่งออกเสมอไป ── */
+var _clId=null;
+function closeOther(id,res){
+  var e=log()[id];if(!e)return;
+  _clId=id;
+  el('cl-ord').innerHTML='<span class="oid">'+esc(e.order||'')+'</span>'+(e.sup?'<span class="sup">'+esc(e.sup)+'</span>':'')+
+    '<span class="hint">'+esc(L.itemsOf(e).map(itemText).join(' · '))+'</span>';
+  el('cl-to').value='';el('cl-to').min=nowShift().date;el('cl-text').value='';
+  clSet(res==='cancelled'?'cancelled':'postponed');
+  el('cl-sheet').hidden=false;document.body.classList.add('sheet-open');
+  setTimeout(function(){var f=document.querySelector('#cl-sheet input[name="cl-res"]:checked');if(f)f.focus();},30);
+}
+function clRes(){var r=document.querySelector('#cl-sheet input[name="cl-res"]:checked');return r?r.value:'postponed';}
+function clSet(v){document.querySelectorAll('#cl-sheet input[name="cl-res"]').forEach(function(i){i.checked=i.value===v;});clMark();}
+function clMark(){
+  var r=clRes();
+  document.querySelectorAll('#cl-res .rc').forEach(function(c){c.classList.toggle('on',c.querySelector('input').checked);});
+  el('cl-to-w').hidden=r!=='postponed';
+  el('cl-title').textContent=r==='postponed'?'📅 เลื่อนส่ง':'✕ ยกเลิกออเดอร์';
+  el('cl-text').placeholder=r==='postponed'?'เช่น ลูกค้าขอส่งหลังปีใหม่':'เช่น ลูกค้าเปลี่ยนใจ สั่งรุ่นอื่นแทน';
+  clWhy();
+}
+/* เหตุผลที่กดเลือกได้ — กดซ้ำเอาออก · พิมพ์ต่อเองได้ */
+function clWhy(){
+  var r=clRes(),t=el('cl-text').value;
+  el('cl-why').innerHTML=L.CLOSE_WHY[r].map(function(w){
+    return '<button type="button" class="rc'+(t.indexOf(w)>=0?' on':'')+'" data-g="'+(r==='postponed'?'post':'void')+'" onclick="clPick(this)">'+esc(w)+'</button>';}).join('');
+}
+function clPick(b){
+  var w=b.textContent,i=el('cl-text'),parts=i.value.split(' · ').map(function(x){return x.trim();}).filter(Boolean);
+  i.value=(parts.indexOf(w)>=0?parts.filter(function(x){return x!==w;}):parts.concat([w])).join(' · ');
+  clWhy();
+}
+function clClose(){el('cl-sheet').hidden=true;document.body.classList.remove('sheet-open');_clId=null;}
+function clSave(){
+  var e=log()[_clId],r=clRes();
+  if(!e){clClose();return;}
+  L.closeAs(e,r,{by:author(),to:r==='postponed'?el('cl-to').value:'',why:el('cl-text').value});
+  clClose();changed();
+}
 function addUpdate(id){
   var e=log()[id];if(!e)return;
   var t=prompt('อัปเดตความคืบหน้า'+(e.order?' — '+e.order:'')+'\nเช่น แจ้ง Logis แล้ว รอบิลใหม่ · ของมาแล้ว รอแพ็ค');
@@ -1896,7 +1984,7 @@ function renderMonth(){
   var ym=inp.value,s=L.month(log(),ym,defs()),y=+ym.slice(0,4),m=+ym.slice(5,7);
   el('m-tiles').innerHTML=
     '<div class="tile"><div class="tile-l">ออเดอร์ติดปัญหา '+MON_F[m-1]+' '+(y+543)+'</div><div class="tile-v">'+s.orders+'</div><div class="tile-s">'+s.byName.map(function(x){return esc(x.name)+' '+x.n;}).join(' · ')+'</div></div>'+
-    '<div class="tile"><div class="tile-l">ส่งออกได้แล้ว</div><div class="tile-v">'+s.shipped+'</div><div class="tile-s">ยกเลิกออเดอร์ '+s.cancelled+'</div></div>'+
+    '<div class="tile"><div class="tile-l">ส่งออกได้แล้ว</div><div class="tile-v">'+s.shipped+'</div><div class="tile-s">เลื่อนส่ง '+s.postponed+' · ยกเลิก '+s.cancelled+'</div></div>'+
     '<div class="tile'+(s.open?' warn':'')+'"><div class="tile-l">ยังไม่ได้ส่ง</div><div class="tile-v">'+s.open+'</div><div class="tile-s">ออเดอร์ของเดือนนี้ · เรื่องอื่นค้าง '+s.openOther+'</div></div>'+
     '<div class="tile"><div class="tile-l">ปิดงานได้ในเฉลี่ย</div><div class="tile-v">'+(!s.closeDays.n?'—':s.closeDays.avg?s.closeDays.avg+' วัน':'วันเดียว')+'</div>'+
       '<div class="tile-s">'+(s.closeDays.n?'นับจากวันที่บันทึก · '+s.closeDays.n+' ออเดอร์':'ยังไม่มีออเดอร์ที่ปิด')+'</div></div>';
@@ -1914,7 +2002,7 @@ function renderMonth(){
     return '<tr><td>'+esc(p.product||p.sku)+(p.sku&&p.product?' <span class="hint">'+esc(p.sku)+'</span>':'')+'</td><td class="n">'+p.n+'</td></tr>';}).join(''):
     '<tr><td colspan="2" class="empty">—</td></tr>';
   el('m-list').innerHTML=s.list.length?s.list.map(function(e){
-    var res=e.open?'<span class="st st-open">ค้าง</span>':e.result==='cancelled'?'<span class="st st-void">ยกเลิก</span>':'<span class="st st-done">ส่งออกแล้ว</span>';
+    var res=e.open?'<span class="st st-open">ค้าง</span>':resChip(e);
     return '<tr><td class="nw">'+L.dayText(e.date)+'</td><td class="nw">'+shName(e)+'</td><td class="nw">'+esc(e.sup||'')+'</td>'+
       '<td class="nw">'+esc(e.order||'')+'</td><td>'+L.itemsOf(e).map(function(i){return esc(i.product||i.sku);}).join('<br>')+'</td><td class="nw">'+esc(L.reasonLabel(e.reason))+'</td>'+
       '<td class="nw">'+res+'</td><td class="txt">'+esc(e.text||'')+'</td></tr>';}).join(''):
@@ -2315,7 +2403,7 @@ function repProblems(m){
   if(_rp.pid)list=isP?m.cur.ctx.probs.filter(function(e){return inR(e.date)&&L.reasonOf(e.reason).id===_rp.pid;}):
     m.cur.ctx.errs.filter(function(e){return inR(e.date)&&(L.errLabel(L.ERR_CAUSES,e.cause)?e.cause:'unknown')===_rp.pid;});
   el('r-plist').innerHTML=!list.length?'':'<table class="mtbl rp-plist"><tbody>'+list.slice(0,30).map(function(e){
-    return '<tr onclick="repPick(\''+e.date+'\')"><td class="nw">'+esc(RPT.dText(e.date))+'</td><td>'+esc(isP?e.order+(e.sup?' · '+e.sup:''):(L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' · '+e.order:''))+'</td><td class="hint">'+esc(flat(e.text||e.fix||'').slice(0,60))+'</td></tr>';}).join('')+
+    return '<tr onclick="repPick(\''+e.date+'\')"><td class="nw">'+esc(RPT.dText(e.date))+'</td><td>'+esc(isP?e.order+(e.sup?' · '+e.sup:'')+' · '+(e.open?'ค้าง':L.resultOf(e).label):(L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' · '+e.order:''))+'</td><td class="hint">'+esc(flat(e.text||e.fix||'').slice(0,60))+'</td></tr>';}).join('')+
     '</tbody></table>'+(list.length>30?'<p class="hint">แสดง 30 จาก '+list.length+'</p>':'');
 }
 function repLeave(m){
@@ -2500,7 +2588,8 @@ if(location.hash==='#rep'){history.replaceState(null,'',location.pathname+locati
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
-document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('cl-sheet').hidden)clClose();else if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
+el('cl-sheet').addEventListener('change',function(ev){if(ev.target.name==='cl-res')clMark();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
 setInterval(function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}});

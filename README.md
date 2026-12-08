@@ -392,9 +392,15 @@ started today, showing the shift's total hours. Pressing one opens it:
 
 - Everything still open, grouped as รอ Logis ดำเนินการ, รอของ / กำลังตาม, and เรื่องอื่น. Oldest
   comes first, with how many days it has waited. Two days or more is marked red.
-- **✓ ส่งออกแล้ว** closes an order. **📝 อัปเดต** adds a dated line (for example "โทรแจ้ง Logis
-  แล้ว") without changing the entry. **✎ แก้ไข** opens it in the form, where **ยกเลิกออเดอร์**
-  closes it as cancelled. **↺ ยังไม่เสร็จ** opens a closed entry again.
+- An open order has three ways to end, side by side in its row: **✓ ส่งแล้ว**, **📅 เลื่อน** and
+  **✕ ยกเลิก**. 📅 and ✕ open a small sheet: pick a reason chip or type one; for เลื่อน you can also
+  set the new delivery date (it is optional). The order leaves ค้าง with its own label
+  ("📅 เลื่อนส่ง → ส. 12 ธ.ค." / "✕ ยกเลิกออเดอร์"), and the reason goes in as an update line
+  so the Logis page shows it too. สรุปเดือน counts เลื่อนส่ง and ยกเลิก under ส่งออกได้แล้ว.
+  A postponed order is not reopened by itself on the new date. If it comes back, press ↺.
+- **📝 อัปเดต** adds a dated line (for example "โทรแจ้ง Logis แล้ว") without changing the entry.
+  **✎ แก้ไข** opens it in the form, which has the same **📅 เลื่อน / ✕ ยกเลิก** button.
+  **↺ ยังไม่เสร็จ** opens a closed entry again.
 - **📋 คัดลอกส่ง LINE** copies the open list as text for the team chat.
 - New entries start on the shift that started most recently, using the times in ⏰ กะ (built-in:
   กะเช้า from 07:00, กะบ่าย from 16:00). Before the first shift of the day starts counts as the
