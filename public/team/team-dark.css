@@ -186,3 +186,7 @@ html.tm-dark [data-wms-module=shiftlog] .rp-pill button:hover{background:rgba(12
 /* 📅 เลื่อนส่ง / ✕ ยกเลิก */
 html.tm-dark [data-wms-module=shiftlog] :is(.st-post,.rc.on[data-g=post]){background:#25235A;color:#C7D2FE;border-color:#818CF8}
 html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=void]{background:#2A3447;color:var(--wms-text);border-color:#64748B}
+/* 📣 ขอคน */
+html.tm-dark [data-wms-module=shiftlog] .rq-opt li.bad{color:#F87171}
+html.tm-dark [data-wms-module=shiftlog] .rq-opt li.good{color:#4ADE80}
+html.tm-dark [data-wms-module=shiftlog] .rq-in.rq-odd{background:#332E29;border-color:#D97706}

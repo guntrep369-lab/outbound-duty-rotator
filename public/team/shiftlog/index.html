@@ -488,6 +488,40 @@ button.rc{font-family:inherit;cursor:pointer}
 @media(max-width:560px){.rp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-v{font-size:20px}}
 
 @media(max-width:560px){.sl-main{padding:12px 12px 32px}.card{padding:14px 14px}}
+/* ── 📣 ขอคน ── */
+.rq-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rq-tile{cursor:default}
+.rq-tile:hover{border-color:var(--border)}
+.rq-tile.bad{border-left:4px solid #dc2626}
+.rq-tile.warn{border-left:4px solid #d97706}
+.rq-t td{vertical-align:middle;padding:5px 10px;white-space:nowrap}
+.rq-t td small{font-weight:600;font-size:11px}
+.rq-in{width:92px;padding:4px 6px;font-size:14px;font-weight:700;text-align:right;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--wms-surface,#fff);color:var(--wms-text);font-variant-numeric:tabular-nums}
+.rq-in:focus{outline:2px solid var(--wms-primary);border-color:transparent}
+.rq-in.rq-odd{border-color:#f59e0b;background:#fffbeb}
+.rq-in::placeholder{font-weight:400;font-size:12px;color:var(--txt3)}
+.rq-cap{width:56px;text-align:center;font-size:13px}
+.rq-n{margin-top:6px}
+.rq-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rq-opt{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-top:4px solid #94a3b8;border-radius:var(--radius);padding:10px 12px;background:var(--surface);min-width:0}
+.rq-opt.good{border-top-color:#16a34a}
+.rq-opt.warn{border-top-color:#d97706}
+.rq-opt.bad{border-top-color:#dc2626}
+.rq-oh{font-size:14px;font-weight:700;color:var(--txt);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rq-oh>b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--primary-l);color:var(--primary-h);font-size:13px;flex:none}
+.rq-opt ul{margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:var(--txt2);flex:1}
+.rq-opt li.bad{color:#b91c1c;font-weight:600}
+.rq-opt li.good{color:#15803d;font-weight:600}
+.rq-cost{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-top:1px dashed var(--border);padding-top:6px;font-size:12px;color:var(--txt3)}
+.rq-cost b{font-size:18px;color:var(--txt);font-variant-numeric:tabular-nums}
+.rq-foot{margin-top:10px;font-size:13px;color:var(--txt2);line-height:1.7}
+.rq-rate{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:400;color:var(--txt2);white-space:nowrap}
+.rq-rate input{width:72px;padding:4px 6px;font-size:13px;text-align:right;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--wms-surface,#fff);color:var(--wms-text)}
+.rq-empty{padding:16px}
+@media(max-width:900px){.rq-opts{grid-template-columns:minmax(0,1fr)}.rq-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.rq-t td .hint{display:none}.rq-t td,.rq-t th{padding:5px 6px}.rq-in{width:76px}}
+#page-req{page:req}
+@page req{size:A4;margin:10mm}
 @page rep{size:A4;margin:10mm}
 @media print{
   .no-print,.mod-subnav{display:none!important}
@@ -502,6 +536,16 @@ button.rc{font-family:inherit;cursor:pointer}
   #page-rep .card-title{margin-bottom:6px;padding-bottom:5px;font-size:13.5px}
   .rp-p,.rp-note-p{display:block!important}
   .rp-ins{padding:2px 4px;font-size:12.5px}
+  #page-req .card{break-inside:avoid;padding:10px 12px;margin-bottom:8px}
+  #page-req .card-title{margin-bottom:6px;padding-bottom:5px;font-size:13.5px}
+  #page-req .rq-in{border:none;background:none;padding:0;width:64px;-moz-appearance:textfield;appearance:textfield}
+  #page-req .rq-in::-webkit-inner-spin-button{display:none}
+  #page-req .rq-in.rq-cap{width:28px}
+  #page-req .tbl-x{overflow:visible}
+  #page-req .rq-t td,#page-req .rq-t th{padding:3px 6px;font-size:12px}
+  #page-req .rq-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #page-req .rq-opts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #page-req .rq-tile{box-shadow:none;padding:6px 10px}
 }
 </style>
 <link rel="stylesheet" href="../team-dark.css">
@@ -530,6 +574,7 @@ button.rc{font-family:inherit;cursor:pointer}
       <button type="button" class="mod-tab" data-page="month" onclick="showPage('month',this)">📊 สรุปเดือน</button>
       <button type="button" class="mod-tab" data-page="err" onclick="showPage('err',this)">🎯 ส่งผิด</button>
       <button type="button" class="mod-tab" data-page="rep" onclick="showPage('rep',this)">📄 รายงาน</button>
+      <button type="button" class="mod-tab" data-page="req" onclick="showPage('req',this)">📣 ขอคน</button>
     </nav>
   </div>
 
@@ -672,6 +717,40 @@ button.rc{font-family:inherit;cursor:pointer}
       <div><label class="rp-lb bad" for="r-issue">ปัญหา + แก้อะไรไป</label><textarea id="r-issue" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น กะดึกเลิกช้า 6 วัน เพราะรถมาช้า → คุยขนส่งให้มาก่อน 20:00"></textarea><div class="rp-p" id="r-issue-p"></div></div>
       <div><label class="rp-lb plan" for="r-plan">แผนเดือนหน้า</label><textarea id="r-plan" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น ขอ OS เสริม 3 คนช่วงลดราคา · ฝึกคนใหม่ 2 คน"></textarea><div class="rp-p" id="r-plan-p"></div></div>
     </div>
+  </section>
+</div>
+
+<!-- ═══ 📣 ขอคน — ใบขอคนให้เจ้านาย ═══ -->
+<div id="page-req" class="page">
+  <div class="m-bar no-print">
+    <div class="fg"><label>ขอช่วง</label><div class="dn-chips rp-chips" id="q-n" role="group" aria-label="กี่วันข้างหน้า"></div></div>
+    <span class="sp"></span>
+    <span class="er-msg" id="q-msg" role="status"></span>
+    <button type="button" class="btn-s" onclick="rqImage()">📷 รูปส่ง LINE</button>
+    <button type="button" class="btn-s" onclick="rqPrint()">🖨 พิมพ์ A4</button>
+    <button type="button" class="dn-i" id="q-i" aria-expanded="false" aria-controls="q-note" title="คิดยังไง" onclick="rqHelp()">ⓘ</button>
+  </div>
+  <div class="dn-plan-note no-print" id="q-note" hidden>ใบนี้ไว้คุยกับเจ้านายเรื่อง OS เสริม · ตัวเลขย้อนหลังมาจากที่ทีมกรอกทุกวัน (งานเสร็จ ออเดอร์ OT ตารางกะ) ไม่ต้องโหลดไฟล์ ·
+    <b>ออเดอร์คาด</b> ใส่แล้วระบบคิดคนที่ต้องใช้จากวันที่เลิกทันที่ผ่านมา (แบบเดียวกับ 🧮 ในสรุปเดือน) ลบคนที่มีในตารางกะ (พนักงาน + OS ประจำ) = ขาด · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ ·
+    <b>ทาง ข / ค</b> ส่วนที่ขาดให้คนที่มีทำ OT แทน ไม่เกินคนละ 4 ชม./วัน ที่เหลือคือออเดอร์ที่ส่งไม่ทันวันนั้น · OT ต่อคนใน 7 วันเทียบกฎหมาย 36 ชม. ·
+    <b>ค่าแรง</b> จำไว้ในเครื่องนี้ ไม่ขึ้นแอปทีม · กด Enter ในช่องตัวเลข = บันทึกแล้วไปวันถัดไป</div>
+  <div class="rp-head" id="q-head"></div>
+  <div class="rp-tiles rq-tiles" id="q-tiles"></div>
+  <div class="rp-gaps no-print" id="q-gaps"></div>
+  <section class="card">
+    <div class="card-title">📅 วันที่จะถึง <span class="hint no-print">ใส่ยอดออเดอร์ที่คาด ระบบคิดคนที่ต้องใช้ให้ · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ</span></div>
+    <div class="tbl-x" id="q-ahead"></div>
+  </section>
+  <section class="card">
+    <div class="card-title">⚖️ ทางเลือกให้เจ้านาย <span class="hint" id="q-opt-h"></span><span class="sp"></span>
+      <label class="rq-rate no-print">ค่าแรง OS <input id="q-osr" type="number" inputmode="numeric" min="0" step="10" placeholder="บาท"> /คน/วัน</label>
+      <label class="rq-rate no-print">OT <input id="q-otr" type="number" inputmode="numeric" min="0" step="1" placeholder="บาท"> /ชม.</label></div>
+    <div class="rq-opts" id="q-opts"></div>
+    <div class="rq-foot" id="q-foot"></div>
+  </section>
+  <section class="card">
+    <div class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span></div>
+    <div class="tbl-x" id="q-past"></div>
   </section>
 </div>
 
@@ -878,6 +957,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="shiftlog.js"></script>
 <script src="../team-chart.js"></script>
 <script src="report.js"></script>
+<script src="request.js"></script>
 <script>
 var L=window.ShiftLog;
 var MON_F=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -1677,7 +1757,7 @@ function renderDay(){
 function dayStep(n){var inp=el('day');inp.value=addD(inp.value||nowShift().date,n);renderDay();}
 function dayToday(){el('day').value='';renderDay();}
 
-function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();}
+function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();if(curPage==='req')renderReq();}
 
 /* งานค้างทั้งหมดเป็นข้อความ ไว้วางในกลุ่ม LINE ตอนส่งกะ หรือส่งให้ทีม Logis */
 function openText(){
@@ -2573,6 +2653,245 @@ async function repImage(){
     try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);repMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย');}
     catch(e){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download='รายงานเดือน-'+m.ym+(_rp.from?'-'+_rp.from.slice(8)+'-'+_rp.to.slice(8):'')+'.png';document.body.appendChild(a);a.click();a.remove();
       setTimeout(function(){URL.revokeObjectURL(u);},5000);repMsg('✓ โหลดรูปแล้ว (เครื่องนี้คัดลอกรูปไม่ได้)');}
+  },'image/png');
+}
+
+/* ══ 📣 ขอคน — ใบขอคนให้เจ้านาย (ตัวเลขจาก request.js) ══
+   ย้อนหลัง 14 วันจากที่ทีมกรอก · วันที่จะถึงจากตารางกะ + ยอดคาดที่หัวหน้าใส่
+   ทางเลือก ก ให้ OS ครบ · ข ไม่ให้ ใช้ OT แทน · ค ให้บางส่วน — เจ้านายเห็นผลของแต่ละทาง (OT ต่อคน ออเดอร์ค้าง เงิน)
+   ค่าแรงเก็บในเครื่องนี้ (wms:team:reqrates) ไม่ส่งขึ้นแอปทีม · ยอดคาดเป็นรายการ fcast ในสมุดกะ ไปกับแอปทีม */
+var RQ=window.ShiftRequest,_rq={n:7,cap:null,last:null,next:null};
+var RQ_RATES='wms:team:reqrates';
+function rqRates(){try{var r=JSON.parse(localStorage.getItem(RQ_RATES)||'{}')||{};return {os:+r.os>0?+r.os:0,ot:+r.ot>0?+r.ot:0};}catch(e){return {os:0,ot:0};}}
+function rqRateSave(k,v){var r=rqRates();r[k]=v>0?v:0;try{localStorage.setItem(RQ_RATES,JSON.stringify(r));}catch(e){}}
+/* ชั่วโมงกะเฉลี่ยจากเวลากะ — ใช้ตอนยังไม่มีวันจริงให้คิด */
+function rqHours(d,ids){
+  var m=function(t){var p=String(t).split(':');return +p[0]*60+ +p[1];};
+  var h=ids.map(function(id){var s=WmsShifts.shift(defs(),d,id),a=m(s.start),b=m(s.end);if(b<=a)b+=1440;return (b-a)/60;});
+  return h.length?h.reduce(function(x,y){return x+y;},0)/h.length:8;
+}
+function rqModel(){
+  var today=nowShift().date,ids=ssIds();
+  var p30=RQ.addDays(today,-30),from=RQ.addDays(today,-14),to=RQ.addDays(today,-1);
+  // ทุกเดือนตั้งแต่ 30 วันก่อนถึงวันนี้ (ช่วงกุมภาฯ อาจข้าม 3 เดือน)
+  var yms=[];for(var c=p30;c<=today;c=RQ.addDays(c,1))if(yms.indexOf(c.slice(0,7))<0)yms.push(c.slice(0,7));
+  var dms=yms.map(doneData),rows=[];dms.forEach(function(x){rows=rows.concat(x.rows);});
+  var past=RQ.past(rows,from,to),ps=RQ.pastSum(past);
+  // วันที่ยอดน่าจะพิมพ์ผิด (เช่น 1) ไม่เอามาคิดออเดอร์ต่อชั่วโมงคน
+  var odd=RQ.oddDates(RQ.past(rows,p30,to));
+  var pr=rows.filter(function(r){return r.date>=p30&&r.date<=to;}).map(function(r){return odd.indexOf(r.date)<0?r:Object.assign({},r,{orders:null});});
+  var last=dms[dms.length-1].sum.shifts.length?dms[dms.length-1]:dms[0];
+  var plan=L.donePlan({rows:pr,sum:{shifts:last.sum.shifts}});
+  var ahead=RQ.ahead({dates:RQ.dates(today,_rq.n),ids:ids,plan:plan,need:L.planNeed,
+    fcast:function(d){var f=RQ.fcastOf(log(),d);return f?f.orders:null;},
+    have:function(d,id){var h=headOf(d,id);return h?h.staff+h.os:null;},
+    req:function(d,id){var e=(data.osExtra||{})[d+'|'+id];return e&&typeof e.req==='number'?e.req:0;}});
+  var hours=plan.hoursR>0?plan.hoursR:rqHours(today,ids),rates=rqRates();
+  if(_rq.cap===null)_rq.cap=RQ.partDefault(ahead);
+  var opts=RQ.options(ahead,{hours:hours,rate:plan.ready?plan.midR:0,otDay:RQ.OT_DAY,osRate:rates.os,otRate:rates.ot},_rq.cap);
+  var gapT=ahead.reduce(function(s,d){return s+d.gap;},0),reqT=ahead.reduce(function(s,d){return s+d.reqT;},0);
+  return {today:today,ids:ids,from:from,to:to,past:past,ps:ps,plan:plan,ahead:ahead,hours:hours,rates:rates,opts:opts,gapT:gapT,reqT:reqT,
+    fc:ahead.some(function(d){return d.basis==='fcast';}),fcAll:ahead.every(function(d){return d.basis==='fcast';})};
+}
+function rqN(n){_rq.n=n;_rq.cap=null;renderReq();}
+function rqHelp(){var n=el('q-note'),b=el('q-i');n.hidden=!n.hidden;b.setAttribute('aria-expanded',String(!n.hidden));}
+function rqPrint(){renderReq();setTimeout(function(){window.print();},50);}
+function rqMsg(t){el('q-msg').textContent=t;}
+function rqDur(m){return m>0?'+'+Math.floor(m/60)+':'+pad2(m%60):'';}
+function rqSpan(m){var a=m.ahead;return spanText(a[0].date,a[a.length-1].date)+' '+(+a[a.length-1].date.slice(0,4)+543);}
+/* ผลของทางเลือก — ข้อความชุดเดียวกันทั้งบนจอ รูป LINE และตอนพิมพ์ · [ข้อความ, 'good' | 'bad' | ''] */
+function rqFacts(m,k){
+  var o=m.opts[k],R=RQ.OT_DAY,out=[],tone='';
+  var bl=o.backlog!==null?'ส่งไม่ทันวันนั้น ~'+n0(o.backlog)+' ออเดอร์':'งานที่ไม่มีคนทำ '+n0(o.leftH)+' ชม.คน';
+  if(k==='full'){out.push(['ได้ OS เสริมรวม '+n0(o.os)+' คน-วัน','']);out.push(['ไม่ต้อง OT เพิ่ม','']);out.push(['น้องเลิกตรงเวลา ส่งทันทุกวัน','good']);tone='good';}
+  else{
+    out.push([o.os?'ได้ OS เสริมรวม '+n0(o.os)+' คน-วัน':'ไม่มี OS เสริม','']);
+    if(o.want>0)out.push(['ต้อง OT คนละ '+o.want+' ชม./วัน'+(o.want>R?' — เกินที่ทำไหว':''),o.want>R?'bad':'']);
+    if(o.otH>0)out.push(['ทำ OT ได้จริง '+n0(o.otH)+' ชม. (คนละไม่เกิน '+o.otPP+' ชม./วัน)','']);
+    if(o.otWeek>RQ.OT_WEEK)out.push(['OT ต่อคนใน 7 วัน '+o.otWeek+' ชม. — เกินกฎหมาย '+RQ.OT_WEEK+' ชม.','bad']);
+    else if(o.otWeek>0)out.push(['OT ต่อคนใน 7 วัน '+o.otWeek+' ชม. (กฎหมายไม่เกิน '+RQ.OT_WEEK+')','']);
+    if(o.leftH>0){out.push([bl,'bad']);tone='bad';}else{out.push(['ส่งทันทุกวัน','good']);tone=o.otPP>0?'warn':'good';}
+  }
+  return {o:o,lines:out,tone:tone,cost:o.cost};
+}
+var RQ_HEADS={full:'ให้ OS เสริมตามที่ขาด',ot:'ไม่ให้ OS · ใช้ OT แทน',part:'ให้บางส่วน'};
+function rqTiles(m){
+  var ps=m.ps,w=ps.worst;
+  return [
+    ['เลิกเกินเวลา (14 วัน)',ps.late,'/ '+ps.days+' วัน',w?'หนักสุด '+L.shiftName({date:w.date,shift:w.id},defs())+' '+RPT.dText(w.date)+' เกิน '+durText(w.over):'ไม่มีวันที่เลิกเกิน',ps.late?'bad':''],
+    ['OT รวม (14 วัน)',n0(ps.ot),'ชม.',ps.otDays+' วันที่มี OT',ps.ot?'bad':''],
+    ['ออเดอร์เฉลี่ย',n0(ps.ordersAvg),'/ วัน',ps.ordersMax?'สูงสุด '+n0(ps.ordersMax)+' ('+RPT.dText(ps.maxDate)+')':'ยังไม่มียอด',''],
+    ['ช่วงที่ขอ ขาดคน',n0(m.gapT),'คน-วัน',m.fcAll?'คิดจากยอดคาด + ตารางกะ':m.fc?'จากยอดคาด / OS ที่ขอไว้':'ตาม OS เสริมที่ขอไว้ในตารางกะ',m.gapT?'warn':'']];
+}
+function renderReq(){
+  if(!RQ||!el('q-head'))return;
+  var m=_rq.last=rqModel(),ps=m.ps,a=m.ahead,p=m.plan,I=m.ids;
+  var nm=function(id){return shName({date:m.today,shift:id});};
+  el('q-n').innerHTML=[7,14].map(function(n){return '<button type="button" class="dn-chip'+(_rq.n===n?' on':'')+'" data-qn="'+n+'">'+n+' วันข้างหน้า</button>';}).join('');
+  el('q-head').innerHTML='<div class="rp-title">📣 ขอคนเพิ่ม · ทีม Outbound</div><div class="rp-sub">ช่วงที่ขอ '+esc(rqSpan(m))+' · ย้อนหลัง '+esc(spanText(m.from,m.to))+'</div>';
+  el('q-tiles').innerHTML=rqTiles(m).map(function(t){
+    return '<div class="rp-tile rq-tile'+(t[4]?' '+t[4]:'')+'"><span class="tile-l">'+esc(t[0])+'</span><span class="rp-v">'+esc(t[1])+' <small>'+esc(t[2])+'</small></span><span class="tile-s">'+esc(t[3])+'</span></div>';}).join('');
+  var g=[];
+  if(ps.missing.length)g.push('<b>ยังไม่ได้กรอกออเดอร์</b> '+ps.missing.map(function(d){return esc(RPT.dText(d));}).join(', '));
+  if(ps.odd.length)g.push('<b>ยอดแปลก (พิมพ์ผิด?)</b> '+ps.odd.map(function(d){var x=m.past.filter(function(y){return y.date===d;})[0];return esc(RPT.dText(d))+' = '+n0(x.orders);}).join(', '));
+  el('q-gaps').innerHTML=g.length?g.join(' · ')+' — แก้ในตาราง 2 สัปดาห์ที่ผ่านมาด้านล่าง ตัวเลขจะชัดขึ้น':'';
+  // วันที่จะถึง
+  var sl=function(o){return I.map(function(id){return o[id]===null||o[id]===undefined?'—':o[id];}).join(' / ');};
+  var hd=I.map(nm).join(' / ');
+  el('q-ahead').innerHTML='<table class="mtbl rq-t"><thead><tr><th>วัน</th><th>ออเดอร์คาด</th><th>มีคน <span class="hint">'+hd+'</span></th><th title="คนที่ต้องมีทั้งวันให้เลิกทัน คิดจากวันที่เลิกทันที่ผ่านมา">ต้องใช้</th><th>ขาด</th><th>ขอ OS เสริมไว้ <span class="hint">'+hd+'</span></th></tr></thead><tbody>'+
+    a.map(function(d){
+      return '<tr><td class="nw">'+esc(shortDay(d.date))+'</td>'+
+        '<td><input class="rq-in" type="number" inputmode="numeric" min="0" step="1" data-q="fc" data-d="'+esc(d.date)+'" value="'+(d.fcast||'')+'" placeholder="—" aria-label="ออเดอร์คาด '+esc(d.date)+'"></td>'+
+        '<td class="n">'+sl(d.have)+(d.haveT!==null?' <span class="hint">= '+d.haveT+'</span>':'')+'</td>'+
+        '<td class="n">'+(d.need?'<span title="ขั้นต่ำ '+d.need.min+' คน (เท่าวันหนักสุดที่ยังเลิกทัน)">'+d.need.ok+'</span>':'—')+'</td>'+
+        '<td class="n'+(d.gap>0?' dn-bad':'')+'">'+d.gap+(d.basis==='req'&&d.gap>0?' <span class="hint">ตามที่ขอ</span>':'')+'</td>'+
+        '<td class="n">'+sl(d.req)+'</td></tr>';
+    }).join('')+
+    '<tr class="dn-foot"><td>รวม</td><td></td><td></td><td></td><td class="n">'+m.gapT+'</td><td class="n">'+m.reqT+'</td></tr></tbody></table>'+
+    (p.ready?'':'<div class="hint rq-n">ยังคิดคนที่ต้องใช้จากยอดคาดไม่ได้ — ต้องมีวันที่กดงานเสร็จครบ เลิกทัน และมียอดออเดอร์อย่างน้อย '+p.min+' วัน (ตอนนี้ '+p.okDays+' วัน)</div>');
+  // ทางเลือก
+  if(document.activeElement!==el('q-osr'))el('q-osr').value=m.rates.os||'';
+  if(document.activeElement!==el('q-otr'))el('q-otr').value=m.rates.ot||'';
+  el('q-opt-h').textContent=m.gapT?'ถ้าเจ้านายเลือกทางไหน ผลเป็นแบบนี้':'';
+  if(!m.gapT){el('q-opts').innerHTML='<div class="empty rq-empty">ช่วงนี้ยังไม่ขาดคน — ใส่ยอดออเดอร์คาดด้านบน หรือขอ OS เสริมในตารางกะก่อน</div>';el('q-foot').innerHTML='';}
+  else{
+    var box=function(k,ch,extra){var f=rqFacts(m,k);
+      return '<div class="rq-opt '+f.tone+'"><div class="rq-oh"><b>'+ch+'</b>'+RQ_HEADS[k]+(extra||'')+'</div><ul>'+f.lines.map(function(l){return '<li class="'+l[1]+'">'+esc(l[0])+'</li>';}).join('')+'</ul>'+
+        '<div class="rq-cost"><span>ค่าใช้จ่าย</span><b>'+(f.cost===null?'<span class="hint">ใส่ค่าแรงด้านบน</span>':'฿'+n0(f.cost))+'</b></div></div>';};
+    el('q-opts').innerHTML=box('full','ก')+box('ot','ข')+
+      box('part','ค',': OS <input class="rq-in rq-cap" type="number" inputmode="numeric" min="0" step="1" data-q="cap" value="'+_rq.cap+'" aria-label="OS เสริมที่ได้ต่อวัน"> คน/วัน');
+    var nn=m.opts.none;
+    el('q-foot').innerHTML='ถ้าไม่ให้ทั้ง OS และ OT: '+(nn.backlog!==null?'ส่งไม่ทันวันนั้น ~<b>'+n0(nn.backlog)+'</b> ออเดอร์':'งานที่ไม่มีคนทำ <b>'+n0(nn.leftH)+'</b> ชม.คน')+'<br>'+
+      '<span class="hint">'+esc(rqBasis(m))+'</span>';
+  }
+  // ย้อนหลัง
+  el('q-past-h').textContent=spanText(m.from,m.to)+' · แก้ยอดออเดอร์ในช่องได้';
+  el('q-past').innerHTML=m.past.length?'<table class="mtbl rq-t"><thead><tr><th>วัน</th><th>ออเดอร์</th><th>คนทำงาน</th><th>OS เสริม</th><th>OT (ชม.)</th>'+I.map(function(id){return '<th>'+nm(id)+' เลิก</th>';}).join('')+'</tr></thead><tbody>'+
+    m.past.map(function(d){
+      var odd=ps.odd.indexOf(d.date)>=0,miss=d.orders===null&&d.people>0;
+      return '<tr><td class="nw">'+esc(shortDay(d.date))+'</td>'+
+        '<td><input class="rq-in'+(odd||miss?' rq-odd':'')+'" type="number" inputmode="numeric" min="0" step="1" data-q="ord" data-d="'+esc(d.date)+'" value="'+(d.orders===null?'':d.orders)+'" placeholder="'+(miss?'ยังไม่กรอก':'—')+'" aria-label="ออเดอร์ '+esc(d.date)+'"'+(odd?' title="ยอดน้อยผิดปกติ — พิมพ์ผิดหรือเปล่า"':'')+'></td>'+
+        '<td class="n">'+(d.people||'—')+'</td><td class="n">'+(d.extra||'—')+'</td><td class="n">'+(d.ot||'—')+'</td>'+
+        I.map(function(id){var s=d.shifts.filter(function(x){return x.id===id;})[0];
+          if(!s)return '<td class="n dn-miss">—</td>';
+          if(!s.time)return '<td class="n dn-miss">ไม่ได้กด</td>';
+          return '<td class="n'+(s.over>0?' dn-over':'')+'">'+esc(s.time)+(s.over>0?' <small>'+rqDur(s.over)+'</small>':'')+'</td>';}).join('')+'</tr>';
+    }).join('')+'</tbody></table>':'<div class="empty">ยังไม่มีข้อมูลย้อนหลัง</div>';
+  if(_rq.next){var q=el('page-req').querySelector('input[data-q="'+_rq.next.q+'"][data-d="'+_rq.next.d+'"]');_rq.next=null;if(q){q.focus();q.select();}}
+}
+function rqBasis(m){
+  var p=m.plan;
+  return 'คิดจาก: คนหนึ่งทำงานกะละ '+(Math.round(m.hours*10)/10)+' ชม. · '+(p.ready?'ออเดอร์ต่อชั่วโมงคน '+p.mid+' (ค่ากลางของ '+p.okDays+' วันที่เลิกทัน)':'ยังไม่รู้ออเดอร์ต่อชั่วโมงคน (วันที่เลิกทันมีไม่ถึง '+p.min+' วัน) จึงบอกเป็นชั่วโมงงาน')+
+    ' · OT ไม่เกินคนละ '+RQ.OT_DAY+' ชม./วัน'+(m.rates.os||m.rates.ot?' · ค่าแรง OS '+(m.rates.os?n0(m.rates.os)+' บาท/วัน':'—')+' · OT '+(m.rates.ot?n0(m.rates.ot)+' บาท/ชม.':'—'):'');
+}
+/* ยอดออเดอร์ย้อนหลัง — แบบเดียวกับแถบ 📦 ในหน้าต่องาน (รายการ orders-<วันที่>) */
+function rqOrders(d,v){
+  var id=L.ordersId(d),e=L.ordersOf(log(),d);
+  if(v===null){if(!e){renderReq();return;}if(!confirm('ลบยอดออเดอร์ของ '+L.dayText(d)+'?')){_rq.next=null;renderReq();return;}delete log()[id];changed();return;}
+  if(!e){var who=ordWho();if(!who){_rq.next=null;renderReq();return;}log()[id]={kind:'orders',date:d,shift:WmsShifts.order(defs(),d)[0],orders:v,by:who,at:Date.now()};changed();return;}
+  e.orders=v;e.editedAt=Date.now();var w=author();if(w)e.editedBy=w;changed();
+}
+el('page-req').addEventListener('click',function(ev){var b=ev.target.closest('[data-qn]');if(b)rqN(+b.dataset.qn);});
+// Enter ในช่องยอด = บันทึกแล้วไปวันถัดไป
+el('page-req').addEventListener('keydown',function(ev){
+  var i=ev.target;if(ev.key!=='Enter'||i.tagName!=='INPUT')return;
+  var q=i.dataset.q;
+  if(q==='fc'||q==='ord'){var all=[].slice.call(el('page-req').querySelectorAll('input[data-q="'+q+'"]')),k=all.indexOf(i);if(all[k+1])_rq.next={q:q,d:all[k+1].dataset.d};}
+  i.blur();
+});
+el('page-req').addEventListener('change',function(ev){
+  var i=ev.target,t=String(i.value||'').trim();
+  if(i.id==='q-osr'||i.id==='q-otr'){var r=+t;if(t!==''&&!(r>=0&&r<1e6)){alert('ใส่เป็นตัวเลข (บาท)');renderReq();return;}rqRateSave(i.id==='q-osr'?'os':'ot',t===''?0:r);renderReq();return;}
+  var q=i.dataset&&i.dataset.q;if(!q)return;
+  if(t!==''&&!/^\d{1,6}$/.test(t)){alert('ใส่เป็นตัวเลข');_rq.next=null;renderReq();return;}
+  var v=t===''?null:+t;
+  if(q==='cap'){_rq.cap=v===null?0:v;renderReq();return;}
+  if(q==='fc'){var id=RQ.fcastId(i.dataset.d);
+    if(!v)delete log()[id];else log()[id]={kind:'fcast',date:i.dataset.d,orders:v,by:author(),at:Date.now()};
+    changed();return;}
+  if(q==='ord')rqOrders(i.dataset.d,v);
+});
+
+/* รูปส่ง LINE — หัวน้องกล่อง · ช่องตัวเลข 4 ช่อง · วันที่จะถึง · ทางเลือก ก ข ค · 2 สัปดาห์ที่ผ่านมา · พื้นขาวเสมอ */
+async function rqImage(){
+  var m=_rq.last||rqModel(),ps=m.ps,a=m.ahead,I=m.ids;rqMsg('⏳ กำลังทำรูป…');
+  var F="'Inter','Noto Sans Thai',sans-serif",Wd=1080,P=28,S=2,CW=Wd-P*2;
+  try{await Promise.all([400,600,700].map(function(w){return document.fonts.load(w+' 14px '+F,'กขค 123');}));}catch(e){}
+  var band=null;try{band=window.TeamArt?await TeamArt.load(TeamArt.url('line-month')):null;}catch(e){}
+  var nm=function(id){return L.shiftName({date:m.today,shift:id},defs());};
+  var cv=document.createElement('canvas'),c=cv.getContext('2d');
+  var tx=function(s,x,y,px,w,col,al){c.font=(w||400)+' '+px+'px '+F;c.fillStyle=col||'#0f172a';c.textAlign=al||'left';c.fillText(String(s),x,y);return c.measureText(String(s)).width;};
+  var fit=function(s,w,px,wt){c.font=(wt||400)+' '+px+'px '+F;s=String(s);if(c.measureText(s).width<=w)return s;while(s.length>2&&c.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…';};
+  var wrap=function(s,w,px,wt){c.font=(wt||400)+' '+px+'px '+F;var out=[],ln='';String(s).split(' ').forEach(function(wd){var t=ln?ln+' '+wd:wd;if(c.measureText(t).width>w&&ln){out.push(ln);ln=wd;}else ln=t;});if(ln)out.push(ln);return out;};
+  // ทางเลือก — ตัดบรรทัดก่อน จะได้รู้ความสูงกล่อง
+  var keys=m.gapT?['full','ot','part']:[],BW=(CW-24)/3;
+  var facts=keys.map(function(k){var f=rqFacts(m,k),ls=[];f.lines.forEach(function(l){wrap(l[0],BW-36,13).forEach(function(t,j){ls.push([t,l[1],j===0]);});});f.wl=ls;return f;});
+  var OH=keys.length?Math.max.apply(null,facts.map(function(f){return f.wl.length;}))*21+104:0;
+  var basis=wrap(rqBasis(m),CW,11),nn=m.opts.none;
+  var BH=band?110:0,RH=28,PR=25;
+  var Hd=BH+P+(BH?0:62)+96+18+34+(a.length+2)*RH+18+(keys.length?34+OH+30+basis.length*16:34+30)+18+34+(m.past.length+1)*PR+44+P;
+  cv.width=Wd*S;cv.height=Hd*S;c.scale(S,S);c.fillStyle='#fff';c.fillRect(0,0,Wd,Hd);c.textBaseline='middle';
+  var title='ขอคนเพิ่ม · ทีม Outbound',sub='ช่วงที่ขอ '+rqSpan(m)+' · ย้อนหลัง '+spanText(m.from,m.to),y;
+  if(band){var aw=TeamArt.band(c,band,0,0,Wd,BH);tx(title,Math.round(aw*0.34),BH/2-10,26,700,'#fff');tx(sub,Math.round(aw*0.34),BH/2+20,14,500,'rgba(255,255,255,.92)');y=BH+P;}
+  else{tx(title,P,P+14,24,700);tx(sub,P,P+42,14,400,'#64748b');y=P+62;}
+  // ช่องตัวเลข 4 ช่อง
+  var tw=(CW-36)/4,tc={bad:'#dc2626',warn:'#d97706','':'#e2e8f0'};
+  rqTiles(m).forEach(function(t,i){var x=P+i*(tw+12);c.fillStyle='#f8fafc';c.fillRect(x,y,tw,84);c.fillStyle=tc[t[4]];c.fillRect(x,y,4,84);
+    tx(fit(t[0],tw-24,13,600),x+14,y+16,13,600,'#64748b');var vw=tx(t[1],x+14,y+44,26,700);tx(fit(t[2],tw-34-vw,14,600),x+20+vw,y+47,14,600,'#64748b');
+    tx(fit(t[3],tw-24,12),x+14,y+70,12,400,'#64748b');});
+  y+=96+18;
+  // ตาราง: หัวสีเทา แถวสลับสี · cols [{t, w (สัดส่วน), al}] · rows [[{v, c, b, bg}]]
+  var table=function(y0,cols,rows,rh){
+    var xs=[],x=P;cols.forEach(function(k){xs.push(x);x+=k.w*CW;});
+    c.fillStyle='#f1f5f9';c.fillRect(P,y0,CW,rh);
+    var at=function(k,i){return k.al==='left'?xs[i]+10:xs[i]+k.w*CW/2;};
+    cols.forEach(function(k,i){tx(fit(k.t,k.w*CW-12,12,600),at(k,i),y0+rh/2,12,600,'#475569',k.al==='left'?'left':'center');});
+    rows.forEach(function(r,j){var yy=y0+rh*(j+1);if(j%2){c.fillStyle='#fafafa';c.fillRect(P,yy,CW,rh);}
+      c.fillStyle='#e2e8f0';c.fillRect(P,yy+rh-1,CW,1);
+      r.forEach(function(cl,i){var k=cols[i];if(cl.bg){c.fillStyle=cl.bg;c.fillRect(xs[i]+1,yy+1,k.w*CW-2,rh-3);}
+        tx(fit(cl.v,k.w*CW-12,13,cl.b||400),at(k,i),yy+rh/2,13,cl.b||400,cl.c||'#0f172a',k.al==='left'?'left':'center');});});
+    return y0+rh*(rows.length+1);
+  };
+  var sl=function(o){return I.map(function(id){return o[id]===null||o[id]===undefined?'—':o[id];}).join(' / ');},hd=I.map(nm).join(' / ');
+  tx('📅 วันที่จะถึง',P,y+10,16,700);tx(m.fc?'ขาด = คนที่ต้องใช้ (คิดจากยอดคาด) − คนที่มีในตารางกะ'+(m.fcAll?'':' · วันไม่มียอดคาด = OS ที่ขอไว้'):'ขาด = OS เสริมที่ขอไว้ในตารางกะ',P+140,y+11,12,400,'#64748b');y+=34;
+  y=table(y,[{t:'วัน',w:.15,al:'left'},{t:'ออเดอร์คาด',w:.15},{t:'มีคน ('+hd+')',w:.22},{t:'ต้องใช้',w:.12},{t:'ขาด',w:.12},{t:'ขอ OS เสริมไว้ ('+hd+')',w:.24}],
+    a.map(function(d){return [{v:shortDay(d.date)},{v:d.fcast?n0(d.fcast):'—'},{v:sl(d.have)+(d.haveT!==null?' = '+d.haveT:'')},{v:d.need?d.need.ok:'—'},
+      {v:d.gap,b:d.gap>0?700:400,c:d.gap>0?'#b91c1c':'#94a3b8'},{v:sl(d.req)}];})
+      .concat([[{v:'รวม',b:700},{v:''},{v:''},{v:''},{v:m.gapT,b:700,c:m.gapT?'#b91c1c':'#0f172a'},{v:m.reqT,b:700}]]),RH);
+  y+=18;
+  // ทางเลือก ก ข ค
+  tx('⚖️ ทางเลือกให้เจ้านาย',P,y+10,16,700);
+  if(keys.length){tx('ถ้าเลือกทางไหน ผลเป็นแบบนี้',P+200,y+11,12,400,'#64748b');y+=34;
+    var tone={good:'#16a34a',warn:'#d97706',bad:'#dc2626','':'#94a3b8'},chs=['ก','ข','ค'];
+    facts.forEach(function(f,i){var x=P+i*(BW+12);
+      c.fillStyle='#f8fafc';c.fillRect(x,y,BW,OH);c.fillStyle=tone[f.tone];c.fillRect(x,y,BW,4);
+      c.fillStyle='#e0e7ff';c.beginPath();c.arc(x+24,y+28,12,0,7);c.fill();tx(chs[i],x+24,y+29,13,700,'#3730a3','center');
+      tx(fit(RQ_HEADS[keys[i]]+(keys[i]==='part'?': OS '+_rq.cap+' คน/วัน':''),BW-56,15,700),x+44,y+29,15,700);
+      f.wl.forEach(function(l,j){var yy=y+58+j*21;if(l[2]){c.fillStyle=l[1]==='bad'?'#dc2626':l[1]==='good'?'#16a34a':'#94a3b8';c.beginPath();c.arc(x+18,yy,3,0,7);c.fill();}
+        tx(l[0],x+28,yy,13,l[1]?600:400,l[1]==='bad'?'#b91c1c':l[1]==='good'?'#15803d':'#334155');});
+      c.fillStyle='#e2e8f0';c.fillRect(x+12,y+OH-40,BW-24,1);
+      tx('ค่าใช้จ่าย',x+14,y+OH-20,12,400,'#64748b');tx(f.cost===null?'— (ไม่ได้ใส่ค่าแรง)':'฿'+n0(f.cost),x+BW-14,y+OH-20,f.cost===null?12:18,700,f.cost===null?'#94a3b8':'#0f172a','right');});
+    y+=OH+12;
+    tx('ถ้าไม่ให้ทั้ง OS และ OT: '+(nn.backlog!==null?'ส่งไม่ทันวันนั้น ~'+n0(nn.backlog)+' ออเดอร์':'งานที่ไม่มีคนทำ '+n0(nn.leftH)+' ชม.คน'),P,y+8,13,600,'#b91c1c');y+=22;
+    basis.forEach(function(l){tx(l,P,y+4,11,400,'#64748b');y+=16;});}
+  else{y+=34;tx('ช่วงนี้ยังไม่ขาดคน',P,y+8,14,400,'#64748b');y+=30;}
+  y+=18;
+  // 2 สัปดาห์ที่ผ่านมา
+  tx('🗓 2 สัปดาห์ที่ผ่านมา',P,y+10,16,700);tx(spanText(m.from,m.to)+' · แดง = เลิกเกินเวลากะ',P+200,y+11,12,400,'#64748b');y+=34;
+  var sw=.36/Math.max(1,I.length);
+  y=table(y,[{t:'วัน',w:.14,al:'left'},{t:'ออเดอร์',w:.14},{t:'คนทำงาน',w:.12},{t:'OS เสริม',w:.12},{t:'OT (ชม.)',w:.12}].concat(I.map(function(id){return {t:nm(id)+' เลิก',w:sw};})),
+    m.past.map(function(d){var odd=ps.odd.indexOf(d.date)>=0;
+      return [{v:shortDay(d.date)},{v:d.orders===null?'ไม่ได้กรอก':n0(d.orders)+(odd?' ?':''),c:d.orders===null||odd?'#b45309':'#0f172a'},{v:d.people||'—'},{v:d.extra||'—'},{v:d.ot||'—',c:d.ot?'#7c3aed':'#0f172a'}]
+        .concat(I.map(function(id){var s=d.shifts.filter(function(x){return x.id===id;})[0];
+          if(!s||!s.time)return {v:s?'ไม่ได้กด':'—',c:'#94a3b8'};
+          return s.over>0?{v:s.time+' ('+rqDur(s.over)+')',c:'#b91c1c',b:700,bg:'#fef2f2'}:{v:s.time,c:'#15803d'};}));}),PR);
+  tx('WMS · สมุดกะ · ตัวเลขจากที่ทีมกรอกทุกวัน (งานเสร็จ ออเดอร์ OT ตารางกะ)',P,Hd-P+4,11,400,'#94a3b8');
+  tx('ทำรูปเมื่อ '+new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),Wd-P,Hd-P+4,11,400,'#94a3b8','right');
+  cv.toBlob(async function(b){
+    if(!b){rqMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง');return;}
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);rqMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย');}
+    catch(e){var x=document.createElement('a'),u=URL.createObjectURL(b);x.href=u;x.download='ขอคน-'+a[0].date+'.png';document.body.appendChild(x);x.click();x.remove();
+      setTimeout(function(){URL.revokeObjectURL(u);},5000);rqMsg('✓ โหลดรูปแล้ว (เครื่องนี้คัดลอกรูปไม่ได้)');}
   },'image/png');
 }
 

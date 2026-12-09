@@ -591,6 +591,31 @@ maths is in [`report.js`](public/team/shiftlog/report.js) (`ShiftReport`). The c
 from [`team-chart.js`](public/team/team-chart.js) (`TeamChart`, no outside library, one axis per chart, blue
 then orange in both light and dark themes), so they are tested directly and reused for the LINE picture.
 
+**📣 ขอคน (staffing request sheet):** a sixth tab in สมุดกะ, made for asking the boss for extra OS with
+numbers instead of a feeling. It uses only what the team already enters, so there is nothing to upload:
+
+- **2 สัปดาห์ที่ผ่านมา:** the last 14 days, one row per day: orders, people at work, extra OS, OT, and each
+  shift's finish time (red with `+h:mm` when it ran past the shift end). Orders can be typed or fixed right
+  in the table. A yellow bar names days with no orders and days whose orders look like a typo (under a
+  fifth of the median), and those days are left out of the orders per person-hour.
+- **วันที่จะถึง:** the next 7 or 14 days. People on hand come from ตารางกะ (staff + regular OS). If the head
+  types the expected orders for a day, the people needed come from the on-time days of the last 30 days
+  (`donePlan` / `planNeed`, the same as 🧮 in สรุปเดือน), and the shortfall is needed minus on hand. With no
+  forecast, the shortfall is the extra OS already requested in ตารางกะ.
+- **ทางเลือกให้เจ้านาย:** ก give all the extra OS · ข no extra OS, cover with OT · ค give part (OS N per
+  day, editable). Each shows extra OS person-days, the OT each person would need per day (red over 4 hours),
+  the OT they can really do (at most 4 hours a day each), OT per person over a sliding 7 days against the
+  legal 36 hours, the orders that would not ship that day, and the cost. A line under them says what
+  happens with neither OS nor OT, and how it was worked out.
+- **Wage rates** (OS per day, OT per hour) are kept on this device only (`wms:team:reqrates`), never
+  synced. Forecasts are `fcast-<date>` records in `shiftLog` (`{kind:'fcast', date, orders, by, at}`), so
+  every device sees them. They are in `NOT_ROWS`, so they never show as open work.
+- 📷 รูปส่ง LINE draws a 1080 px picture (mascot band, tiles, upcoming days, the three options, the last
+  two weeks). 🖨 พิมพ์ A4 prints the same page (`@page req`, boxes printed as plain text).
+
+The maths is in [`request.js`](public/team/shiftlog/request.js) (`ShiftRequest`), tested in
+[`src/data/request.test.js`](src/data/request.test.js).
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
