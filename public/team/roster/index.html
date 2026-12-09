@@ -712,6 +712,7 @@ th.date-hdr.is-today{box-shadow:inset 0 -3px 0 #38bdf8}
 <script src="roster-calc.js"></script>
 <script src="../team-art.js"></script>
 <script src="roster-week.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script>
 var DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];
 var DOW_FULL=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'];
@@ -770,7 +771,7 @@ var DEF_HOL=[
 var STORE_KEY='wms:team:roster';window.WMS_ROSTER_KEY=STORE_KEY;
 if(window.TeamSync)TeamSync.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์: ย้ายของมา / ไม่มีก็ดึงใหม่ทั้งชุด
 var D={};try{D=JSON.parse(localStorage.getItem(STORE_KEY)||'null')||{};}catch(e){}
-var employees,outsource,periods,holidays,extraPro,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs;
+var employees,outsource,periods,holidays,extraPro,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs,headTasks,headDone;
 // ชื่อกับเวลาของกะ และใช้ตั้งแต่คาบไหน — ดู wms-shifts.js · แก้ได้ในแท็บ "กะ"
 var SH=window.WmsShifts;
 // กฎของช่อง (วันโปรฯ วันหยุด จบคาบ เวลาวันสุดท้าย) อยู่ใน roster-calc.js — หน้า HR ใช้ไฟล์เดียวกัน
@@ -794,6 +795,8 @@ function useData(d){
   late=obj(d.late);ot=obj(d.ot);
   // สมุดกะ (หน้า shiftlog/) เก็บอยู่ในข้อมูลชุดเดียวกัน หน้านี้ไม่ได้แสดง แต่ต้องพาไปด้วยทุกครั้งที่บันทึก
   shiftLog=obj(d.shiftLog);
+  // งานหัวหน้า (หน้าแรกแอปทีม แท็บงานหัวหน้า) ก็เหมือนกัน — พาไปด้วย · ยังไม่เคยแก้รายการ = ไม่มี headTasks (ใช้ค่าเริ่มต้น)
+  headTasks=Array.isArray(d.headTasks)?copy(d.headTasks):undefined;headDone=obj(d.headDone);
   /* ค่าตั้งกะ — หน้าตารางกะรุ่นก่อนที่เปิดค้างในเครื่องอื่นไม่รู้จักช่องนี้ บันทึกทีไรช่องนี้หายจากชีต
      ชุดที่ไม่มีช่องนี้เลยจึงไม่ได้แปลว่ามีคนลบค่าตั้ง (ลบจริงจะได้รายการว่าง) — เก็บของเครื่องนี้ไว้
      แล้วคืน true ให้ส่งกลับขึ้นชีต */
@@ -838,7 +841,7 @@ function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
   return oo.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
 var _osMigrated=useData(D);
 
-function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,savedAt:Date.now()};}
+function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 // done = เพิ่งบันทึกสำเร็จ เครื่องหมายถูกวาดตัวเอง · ผิดสั่นครั้งเดียวตอนเพิ่งพัง ลองใหม่แล้วพังซ้ำไม่สั่นอีก
 function setSaveState(cls,txt,done){var el=document.getElementById('save-state');var was=el.classList.contains('err');el.className='rs-saved'+(cls?' '+cls:'');el.textContent=txt;
@@ -2024,11 +2027,11 @@ function syncStatus(state,info){
   el.classList.toggle('act',!!act);
   el.onclick=act;
 }
-/* หน้าสมุดกะเปิดอยู่อีกแท็บแล้วเขียนลงเครื่อง — รับสมุดกะของแท็บนั้นมา
-   ไม่งั้นครั้งหน้าที่หน้านี้บันทึก จะเขียนสมุดกะชุดเก่าในหน่วยความจำทับของใหม่หายไป */
+/* หน้าสมุดกะ / หน้าแรกแอปทีม (งานหัวหน้า) เปิดอยู่อีกแท็บแล้วเขียนลงเครื่อง — รับส่วนที่หน้านี้ไม่ได้แก้มา
+   ไม่งั้นครั้งหน้าที่หน้านี้บันทึก จะเขียนชุดเก่าในหน่วยความจำทับของใหม่หายไป */
 window.addEventListener('storage',function(e){
   if(e.key!==STORE_KEY||!e.newValue)return;
-  try{shiftLog=obj(JSON.parse(e.newValue).shiftLog);}catch(x){}
+  try{var nd=JSON.parse(e.newValue);shiftLog=obj(nd.shiftLog);headTasks=Array.isArray(nd.headTasks)?nd.headTasks:undefined;headDone=obj(nd.headDone);}catch(x){}
 });
 if(sync){
   // เครื่องอื่นแก้แล้วเครื่องนี้ต้องเห็น — เช็คทุกนาทีตอนเปิดดูอยู่ และทันทีที่กลับมาที่แท็บนี้
@@ -2042,6 +2045,8 @@ curPer=currentPer();
 if(D.savedAt)setSaveState('','บันทึกล่าสุด '+stamp(D.savedAt));
 if(_osMigrated)changed();
 renderSchedule();
+// ลิงก์ตรงไปแท็บคาบเปลี่ยนกะ (roster/#periods — งานหัวหน้า "ตั้งคาบตารางกะถัดไป") แล้วล้าง # ออก
+if(location.hash==='#periods'){history.replaceState(null,'',location.pathname+location.search);showPage('periods');}
 if(sync)sync.start();
 </script>
 </body>

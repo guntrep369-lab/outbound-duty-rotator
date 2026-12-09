@@ -616,6 +616,43 @@ numbers instead of a feeling. It uses only what the team already enters, so ther
 The maths is in [`request.js`](public/team/shiftlog/request.js) (`ShiftRequest`), tested in
 [`src/data/request.test.js`](src/data/request.test.js).
 
+**📌 งานหัวหน้า (head's monthly checklist, `#tasks`):** a head-only page in the team app (sidebar
+งานหัวหน้า, or the "ฉัน" sheet on a phone) for the jobs a head must not forget each month. Each job has a
+name, a due rule, an optional how-to line and an optional link. The list resets every month and remembers
+who ticked each job and when.
+
+- **Rules** ([`team-tasks.js`](public/team/team-tasks.js), `TeamTasks`): `month` = day N every 1 / 2 / 3 /
+  4 / 6 / 12 months from a start month (day 31 clamps to the month's last day); `days` = every N days from a
+  date; `pro` = N days before each promo day (double-number days 2.2–12.12, or every promo day in
+  ตารางกะ, both plus the promo days added in ตารางกะ); `period` = N days before the next roster period from ตารางกะ (after the last
+  period it adds 28 days). A period job with no periods in ตารางกะ shows "ยังไม่มีข้อมูล".
+- **Colours:** red = past due, "วันนี้" = due today, amber = 3 days or fewer left (per job: `warn`), green =
+  done, grey = skipped. A job left unticked from an earlier month stays at the top of this month in red
+  (it looks back 92 days) until someone ticks it or presses ข้าม. Undoing a tick asks first. Promo jobs
+  show the promo day and how many people work that day; period jobs say whether the period is already in
+  ตารางกะ.
+- **The default 8 jobs** (outbound only, agreed with the lead): สรุปยอดส่งออก (day 3), สรุป KPI (day 5),
+  สั่งกล่อง Pack and สั่งอุปกรณ์ (day 20), เบิกเงินกินเลี้ยง (day 25, every 3 months from March), ตั้งคาบ
+  ตารางกะถัดไป (7 days before), สั่งข้าววันโปร (3 days before) and บรีฟทีมก่อนวันโปร (2 days before).
+- **✏️ แก้รายการ:** heads add, rename, reorder, switch off or delete jobs in a small table that saves each
+  field when it changes. Links must be a team page from the list (`shiftlog/#month`, `#rep`, `#err`,
+  `#req`, `roster/#periods`, …) or a plain `https://` address; anything else is refused with a message.
+  "คืนค่าเริ่มต้น" brings back the 8 jobs.
+- **Data:** the list is `headTasks` (a whole-list bucket `roster/headTasks`; missing = the defaults) and
+  the ticks are `headDone` (monthly buckets `roster/headDone/<YYYY-MM>`). A tick's key is
+  `<YYYY-MM>|<id>` for monthly jobs and `<due date>|<id>` for the other rules, with `{by, at, skip?}`. No
+  SQL change was needed.
+- **Elsewhere in the app:** the วันนี้ page shows a "งานหัวหน้า" box (up to 6 jobs that are late, due or
+  near, each with its own ✓). The sidebar item and the "ฉัน" button show how many are late or due today
+  (red when any is late). Leads and read-only members never see the page or the count.
+- **📅 ลงปฏิทิน** downloads `งานหัวหน้า-outbound.ics` for Google Calendar, iPhone or Outlook: repeating events
+  for `month` / `days` jobs and single events for the next year of promo and period jobs, each at 09:00
+  (Bangkok) with reminders the day before and at the time. Fixed event IDs mean importing again updates
+  the same events instead of making copies.
+- The links open the right tab: `shiftlog/#month`, `#rep`, `#req` and `roster/#periods`.
+
+Tests: [`src/data/team-tasks.test.js`](src/data/team-tasks.test.js).
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
@@ -651,6 +688,9 @@ remembers. [`team-sync.js`](public/team/team-sync.js) replaces the Sheet transpo
   `RosterSync.merge3` (same rules as the Sheet) and retries. Pages share one sync state
   (`wms:team:sync`) and compare local data with that version, so an unsent edit from the other page
   is merged, not overwritten.
+- A page that doesn't know a list or map at all (an old copy left open in another tab) never deletes
+  it: a part missing from the local data counts as unchanged, and the server copy is put back into
+  local data. Only a part that is present and emptied counts as a real delete.
 - Until a head imports, every device shows "empty" and pushes nothing. The head imports once in
   the team app's ตั้งค่า tab: from the old sheet (`op: 'load'`), this device, or an exported file.
   After that the Sheet is no longer written.

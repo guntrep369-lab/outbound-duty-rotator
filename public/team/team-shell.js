@@ -19,16 +19,17 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | team | setup
+ *     opts.active   home | roster | shiftlog | tasks | team | setup
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
- *     opts.head     หัวหน้า → มีเมนูตั้งค่า
+ *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
  *     opts.onSignOut  กดปุ่ม "ออก"
- *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #team #setup) ไม่โหลดหน้าใหม่
- *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
+ *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / งานหัวหน้า / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #tasks #team #setup) ไม่โหลดหน้าใหม่
+ *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะ / งานหัวหน้าเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
  *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
  *   openCount(raw?)  งานค้างในสมุดกะจากข้อมูลในเครื่อง {n, oldest}
+ *   taskCount(raw?)  งานหัวหน้าที่ต้องทำแล้ว {n: เลยกำหนด + วันนี้, late} — ไม่ได้โหลด team-tasks.js = 0
  *   icon(name, cls)  ไอคอนเส้น (lucide) ชุดเดียวกับเมนู ไว้ใช้หัวหน้า
  *   theme() / setTheme('auto'|'light'|'dark') / dark()   สีหน้าจอที่เลือก · เปลี่ยน · ตอนนี้มืดอยู่ไหม
  */
@@ -48,12 +49,14 @@
     logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+    check: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
   var ITEMS = [
     { id: 'home', label: 'วันนี้', icon: 'sun', tip: 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้' },
     { id: 'roster', label: 'ตารางกะ', icon: 'calendar', page: 'roster/', tip: 'กะ · คาบ · วันลา · OS เสริม · KPI' },
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
+    { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { sep: true },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
@@ -118,6 +121,20 @@
     } catch (x) {}
     return { n: n, oldest: oldest };
   }
+  /** งานหัวหน้าที่ต้องทำแล้ว (เลยกำหนด + ถึงวันนี้) — คิดด้วย team-tasks.js จากข้อมูลในเครื่อง · หน้าไม่ได้โหลด = 0 */
+  var tcMemo = { raw: null, day: '', v: null };
+  function taskCount(raw) {
+    if (!G.TeamTasks) return { n: 0, late: 0 };
+    try {
+      var r = raw !== undefined ? raw : G.localStorage.getItem(DATA_KEY), now = new Date(), day = now.toDateString();
+      // วาดเมนูครั้งหนึ่งเรียกหลายที่ (เมนูข้าง · เมนูล่าง · แผ่นฉัน) — ข้อมูลกับวันเดิม ใช้ผลเดิม
+      if (tcMemo.v && tcMemo.raw === r && tcMemo.day === day) return tcMemo.v;
+      var d = JSON.parse(r || 'null'), v = { n: 0, late: 0 };
+      if (d && typeof d === 'object') { var p = G.TeamTasks.pending(d, now); v = { n: p.late + p.today, late: p.late }; }
+      tcMemo = { raw: r, day: day, v: v };
+      return v;
+    } catch (x) { return { n: 0, late: 0 }; }
+  }
   function ageDays(oldest, now) {
     if (!oldest) return 0;
     var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -130,14 +147,15 @@
 
   function html(o) {
     var base = o.base || './', q = o.q || '', logo = o.logo || new URL('../wms-logo.png', base).href;
-    var oc = openCount(), age = ageDays(oc.oldest, new Date());
-    drawn = oc.n + '/' + (age >= 2);
+    var oc = openCount(), age = ageDays(oc.oldest, new Date()), tc = o.head ? taskCount() : { n: 0, late: 0 };
+    drawn = sig(o);
     var rows = ITEMS.map(function (it) {
       if (it.sep) return '<div class="tsh-sep" role="separator"></div>';
       if (it.head && !o.head) return '';
       // หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
       var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
+        it.id === 'tasks' ? badge(tc.n, tc.late ? 'old' : '', 'งานหัวหน้า' + (tc.late ? ' เลยกำหนด ' + tc.late : '') + (tc.n - tc.late ? ' · ถึงวันนี้ ' + (tc.n - tc.late) : '')) :
         it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) : '';
       var on = it.id === o.active;
       var attrs = on ? 'class="sysmod active" aria-current="page"' : 'class="sysmod" href="' + esc(href) + '"';
@@ -171,8 +189,8 @@
 
   function tbadge(n, old) { return n ? '<b class="tsh-badge' + (old ? ' old' : '') + '">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
   function tabsHtml(o) {
-    var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0;
-    var meOn = o.active === 'team' || o.active === 'setup';
+    var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
+    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks';
     return TABS.map(function (it) {
       var on = it.id === o.active;
       return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
@@ -180,15 +198,15 @@
     }).join('') +
       '<button type="button" class="tsh-tab' + (meOn ? ' on' : '') + '" data-tsh="me" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
       '<i class="tsh-pill">' + icon('user', '') + '</i><span>ฉัน</span>' +
-      (req ? tbadge(req) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>';
+      (req + tc.n ? tbadge(req + tc.n, !!tc.late) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>';
   }
   function sheetHtml(o) {
-    var base = o.base || './', req = o.head ? o.requests || 0 : 0;
+    var base = o.base || './', req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
     var chips = (o.demo ? '<span class="tsh-chip">โหมดซ้อม</span>' : '') + (o.offline ? '<span class="tsh-chip off">ออฟไลน์</span>' : '') +
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
     var rows = ITEMS.filter(function (it) { return it.hash && (!it.head || o.head); }).map(function (it) {
       return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
-        (it.id === 'team' ? tbadge(req) : '') + '</a>';
+        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : '') + '</a>';
     }).join('');
     var inst = standalone() ? '' :
       '<button type="button" class="tsh-row" data-tsh="install">' + icon('phone', '') +
@@ -357,10 +375,14 @@
 
   var last = null, drawn = '';
   /** เลขงานค้างเปลี่ยนไหม — เปลี่ยนค่อยวาดเมนูใหม่ (หน้าตารางกะ / สมุดกะ เรียกทุกครั้งที่เก็บข้อมูลในเครื่อง) */
+  /** เลขบนเมนูตอนวาด — เปลี่ยนเมื่อไรค่อยวาดใหม่ (refresh) */
+  function sig(o) {
+    var oc = openCount(), tc = o && o.head ? taskCount() : { n: 0, late: 0 };
+    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late;
+  }
   function refresh() {
     if (!last) return;
-    var oc = openCount();
-    if (oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) !== drawn) mount();
+    if (sig(last) !== drawn) mount();
   }
   function mount(o) {
     last = o = o || last || {};
@@ -387,6 +409,6 @@
   // หน้าตารางกะ / สมุดกะ บันทึกข้อมูล (งานค้างเปลี่ยน) หรืออีกแท็บบันทึก → เลขบนเมนูตามทัน
   G.addEventListener('storage', function (e) { if (e.key === DATA_KEY) refresh(); });
 
-  G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml,
+  G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, taskCount: taskCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml,
     theme: theme, setTheme: setTheme, dark: dark };
 })(window);

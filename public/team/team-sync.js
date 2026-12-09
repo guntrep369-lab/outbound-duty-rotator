@@ -19,8 +19,9 @@
 
   var PREFIX = 'roster/';
   var META = PREFIX + 'meta';
-  var LISTS = ['employees', 'outsource', 'periods', 'holidays', 'extraPro', 'shiftDefs'];
-  var MAPS = ['overrides', 'kpiData', 'minStaff', 'osExtra', 'shiftLog', 'late', 'ot'];
+  // headTasks / headDone = งานหัวหน้า (team-tasks.js): รายการงาน · ติ๊กแล้วของแต่ละรอบ ("2026-12|ship" → ก้อนเดือน 2026-12)
+  var LISTS = ['employees', 'outsource', 'periods', 'holidays', 'extraPro', 'shiftDefs', 'headTasks'];
+  var MAPS = ['overrides', 'kpiData', 'minStaff', 'osExtra', 'shiftLog', 'late', 'ot', 'headDone'];
   var MONTH = /^(\d{4}-\d\d)(?:-\d\d)?(?:\||$)/;
   var CHUNK = 50;            // kv_save รับทีละไม่เกิน 50 ก้อน
   var LOCAL = 'wms:team:roster';   // ตารางกะของแอปทีมในเครื่องนี้ (แยกจาก wms:roster ของ WMS เดิม)
@@ -196,11 +197,33 @@
     function baseBuckets() { var b = {}; for (var k in st.base) if (st.base[k].v !== null) b[k] = st.base[k].v; return b; }
     function canWrite() { return role === 'head' || role === 'lead'; }
     /**
+     * ก้อนของเครื่องนี้ — ส่วนที่ไม่มีในข้อมูลเครื่องเลย (ไม่ใช่ว่าง) ถือว่าไม่ได้แก้ ใช้ฉบับล่าสุดที่รู้จัก
+     * หน้ารุ่นก่อนที่เปิดค้างอีกแท็บไม่รู้จักส่วนใหม่ (เช่น headDone) บันทึกทีไรส่วนนั้นหลุดจากเครื่อง
+     * ถ้านับว่า "ลบ" จะส่งไปลบของทั้งทีม · ลบจริงหน้าเก็บเป็นรายการ / ช่องว่าง ไม่ใช่ไม่มีส่วนนั้น
+     */
+    function mineOf() {
+      var raw = asObj(o.get()), mine = split(raw);
+      for (var k in st.base) {
+        var t = kind(k);
+        if ((t === 'list' || t === 'map') && raw[nameOf(k)] === undefined && st.base[k].v !== null && mine[k] === undefined) mine[k] = st.base[k].v;
+      }
+      return mine;
+    }
+    /** มีส่วนที่หลุดจากเครื่อง (ดู mineOf) — เติมกลับจากฉบับล่าสุด หน้าในเครื่องนี้จะได้เห็นครบ */
+    function lost() {
+      var raw = asObj(o.get());
+      for (var k in st.base) {
+        var t = kind(k);
+        if ((t === 'list' || t === 'map') && raw[nameOf(k)] === undefined && st.base[k].v !== null) return true;
+      }
+      return false;
+    }
+    /**
      * ของในเครื่องต่างจากฉบับล่าสุดที่รู้จักไหม — ไม่เชื่อแค่ธง dirty เพราะสองหน้า (ตารางกะ / สมุดกะ)
      * ใช้ข้อมูลในเครื่องชุดเดียวกัน อีกหน้าอาจแก้ไว้แล้วยังไม่ได้ส่ง ทับด้วยของแอปทีมเฉย ๆ จะหาย
      */
     function differs() {
-      var mine = split(o.get()), keys = {};
+      var mine = mineOf(), keys = {};
       Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
       for (var k in keys) {
         var b = st.base[k];
@@ -218,7 +241,7 @@
 
     /** รวมก้อนที่เครื่องอื่นบันทึก (rows) เข้ากับของเครื่องนี้ที่ยังไม่ได้ส่ง */
     function mergeRows(rows) {
-      var mine = split(o.get());
+      var mine = mineOf();
       rows.forEach(function (r) {
         if (kind(r.k) === 'meta') { st.base[r.k] = { rev: r.rev, v: r.v }; return; }
         var b = st.base[r.k] ? st.base[r.k].v : null, m = mergeBucket(r.k, b, mine[r.k], r.v);
@@ -261,7 +284,7 @@
 
     /** ส่งก้อนที่ต่างจากฉบับล่าสุดที่รู้จัก @returns {Promise<'clean'|'saved'|'again'|'wait'>} */
     async function push() {
-      var mine = split(o.get()), items = [], keys = {};
+      var mine = mineOf(), items = [], keys = {};
       Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
       Object.keys(keys).sort().forEach(function (k) {
         var cur = mine[k] === undefined ? null : mine[k], b = st.base[k];
@@ -297,6 +320,7 @@
         if (p === 'wait') return;
         if (p === 'empty') { say('empty', { head: role === 'head' }); return; }
         if (!st.dirty && differs()) { st.dirty = true; keep(); }
+        if (st.synced && lost() && o.canApply()) o.put(join(mineOf()));
         if (!st.dirty) { if (!p) say('synced', st.last || {}); return; }
         if (!canWrite()) {
           // ดูอย่างเดียว — แก้ในเครื่องแล้วไม่มีทางส่งขึ้น คืนเป็นของแอปทีมทันที

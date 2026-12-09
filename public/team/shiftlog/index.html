@@ -953,6 +953,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../../wms-shifts.js"></script>
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
 <script src="../team-chart.js"></script>
@@ -2961,8 +2962,8 @@ renderReasons();resetForm();fillSups();render();
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
 if(location.hash==='#err'){history.replaceState(null,'',location.pathname+location.search);showPage('err');}
-// ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep)
-if(location.hash==='#rep'){history.replaceState(null,'',location.pathname+location.search);showPage('rep');}
+// ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep) · 📊 สรุปเดือน (#month) · 📣 ขอคน (#req) — งานหัวหน้าลิงก์มาที่นี่
+if(/^#(rep|month|req)$/.test(location.hash)){var _pg=location.hash.slice(1);history.replaceState(null,'',location.pathname+location.search);showPage(_pg);}
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
