@@ -280,6 +280,15 @@ reads the list and presses it. The bar turns green and shows who took the handov
   back and asks again.
 - The name is the one in ตั้งค่า, or the sign-in name. With neither, it asks.
 
+**กะเช้า | กะบ่าย, side by side:** everything a shift fills in (👥 OS เสริม, 📦 ออเดอร์, ⏱ OT,
+🏁 งานเสร็จ with its 🎯 question) sits in that shift's own column: the day's first shift on the
+left, the second on the right. Each column has a header with the shift name and hours, and
+"ตอนนี้" marks the shift that is on now. Rows line up by topic, so OS เสริม is next to OS เสริม.
+A ⚠ ลืมกรอก row from an earlier day goes in its shift's column, with the date. The OT box opens
+under its own shift. On a phone only one column shows, starting with the shift on now. Tap the
+other header to switch; an orange dot on it means that side still has something to fill in.
+The ค้างอยู่ list below stays shared, because open items carry over from shift to shift.
+
 **OS เสริมมาจริง:** under that bar, the shift leader enters how many extra outsource workers
 actually came. The number goes into the มาจริง row of the schedule (`osExtra`, the same
 `{req, got}` the schedule page writes), so the schedule and the HR page see it.

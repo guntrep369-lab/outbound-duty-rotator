@@ -637,7 +637,7 @@ describe('📦 ออเดอร์ของวัน — กะเช้าก
 describe('หน้าสมุดกะ — ออเดอร์กะเช้ากรอก แถบงานเสร็จไม่มีช่องออเดอร์', () => {
   const html = read('team/shiftlog/index.html');
   it('มีแถบออเดอร์ก่อนแถบงานเสร็จ · บันทึกเป็นรายการ orders-<วันที่>', () => {
-    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n  <div id="ot-bar" class="ox-bar no-print"></div>\n  <div id="done-bar"');
+    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n    <div id="ot-bar" class="ox-bar no-print"></div>\n    <div id="done-bar"');
     expect(html).toContain("e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};");
     const done = html.slice(html.indexOf('function renderDone(){'), html.indexOf('function doneUndo('));
     expect(done).not.toContain('data-f="orders"');
@@ -975,5 +975,36 @@ describe('ต่องานแล้วไม่ได้จบที่ส่�
   it('ฐานส่งให้ Logis มีช่อง result กับ updates อยู่แล้ว — เลื่อน / ยกเลิกไม่ต้องแก้ฐาน', () => {
     const sql = fs.readFileSync(path.resolve(__dirname, '../../supabase/team.sql'), 'utf8');
     expect(sql).toMatch(/'reason', 'logis', 'text', 'updates', 'open', 'result'/);
+  });
+});
+
+describe('สมุดกะ — กรอกแยกฝั่ง กะเช้า | กะบ่าย', () => {
+  const html = read('team/shiftlog/index.html');
+  it('แถบ OS เสริม / ออเดอร์ / OT / งานเสร็จ อยู่ในก้อนเดียวที่มีหัวคอลัมน์กะ', () => {
+    const i = html.indexOf('<div id="ssplit" class="ssplit no-print" hidden>');
+    expect(i).toBeGreaterThan(0);
+    const box = html.slice(i, html.indexOf('<div class="act-bar no-print">', i));
+    ['ss-h', 'ox-bar', 'ord-bar', 'ot-bar', 'done-bar'].forEach(id => expect(box).toContain('id="' + id + '"'));
+  });
+  it('คอลัมน์เรียงตามกะของวันนี้ แต่ละรายการลงคอลัมน์ของกะตัวเอง', () => {
+    expect(html).toContain('var ids=L.shiftsOn(nowShift().date,defs()).map(function(x){return x.id;});');
+    expect(html).toContain("var by={};slots.forEach(function(s){by[s.shift]=(by[s.shift]||'')+fn(s);});");
+    ['L.oxSlots(', 'L.ordersSlots(', 'L.doneSlots('].forEach(f => expect(html).toContain('bar.innerHTML=ssSplit(' + f));
+    // OT กางช่องกรอกในฝั่งของกะนั้น
+    expect(html).toContain("swap+'</div>'+(on?otEditor(k):'');");
+  });
+  it('จอแคบเหลือฝั่งเดียว เปิดที่กะตอนนี้ กดหัวกะสลับ · จุดส้มบอกว่าอีกฝั่งยังมีช่องค้าง', () => {
+    expect(html).toContain('@container (max-width:620px)');
+    expect(html).toContain('.ssplit[data-show="0"] .shc[data-col="1"],.ssplit[data-show="1"] .shc[data-col="0"]{display:none}');
+    expect(html).toContain('_ssShow=Math.max(0,ids.indexOf(n.shift));');
+    expect(html).toContain('.ss-tab.need:not(.on) .ss-dot{display:inline-block}');
+  });
+  it('ไม่มีอะไรให้กรอก ซ่อนทั้งก้อน · ทุกแถบเรียก ssMark หลังวาด', () => {
+    expect(html).toContain('w.hidden=!any;if(!any)return;');
+    ['renderOx', 'renderOrd', 'renderOt', 'renderDone'].forEach(fn => {
+      const at = html.indexOf('function ' + fn + '(){');
+      const body = html.slice(at, html.indexOf('\n}\n', at));
+      expect(body).toContain('ssMark();');
+    });
   });
 });
