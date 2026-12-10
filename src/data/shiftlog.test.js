@@ -968,6 +968,12 @@ describe('ต่องานแล้วไม่ได้จบที่ส่�
     const html = read('team/shiftlog/index.html');
     expect(html).toContain(String.raw`onclick="closeOther('+id+',\'postponed\')"`);
     expect(html).toContain(String.raw`onclick="closeOther('+id+',\'cancelled\')"`);
+    // เลื่อน = ปุ่มเหลือง · ยกเลิก = ปุ่มแดง (ทั้งโหมดสว่างและมืด)
+    expect(html).toContain(String.raw`class="btn-s post" onclick="closeOther('+id+',\'postponed\')"`);
+    expect(html).toContain(String.raw`class="btn-s void" onclick="closeOther('+id+',\'cancelled\')"`);
+    expect(html).toMatch(/\.btn-s\.post\{background:#fef3c7/);
+    expect(html).toMatch(/\.btn-s\.void\{background:#fee2e2/);
+    expect(read('team/team-dark.css')).toMatch(/\.btn-s\.post\{[^}]*\}\s*\n.*\.btn-s\.void\{/);
     expect(html).toContain('<div class="sheet-bg no-print" id="cl-sheet" hidden>');
     expect(html).toContain("L.closeAs(e,r,{by:author(),to:r==='postponed'?el('cl-to').value:'',why:el('cl-text').value});");
     expect(read('team/shiftlog/logis.html')).toContain("e.result==='postponed'?'<span class=\"st st-post\">📅 เลื่อนส่ง</span>'");

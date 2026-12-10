@@ -252,6 +252,10 @@ td.empty .ta-empty{position:sticky;left:0;max-width:min(560px,calc(100vw - 72px)
 .btn-s{background:var(--surface);border:1px solid var(--border2);color:var(--txt2);border-radius:var(--radius-sm);padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap}
 .btn-s:hover{border-color:var(--primary);color:var(--primary)}
 .btn-s.done{background:var(--done-bg);border-color:#86efac;color:var(--done);font-weight:700}
+.btn-s.post{background:#fef3c7;border-color:#fcd34d;color:#92400e;font-weight:700}
+.btn-s.void{background:#fee2e2;border-color:#fca5a5;color:#b91c1c;font-weight:700}
+.btn-s.post:hover{border-color:#d97706;color:#78350f}
+.btn-s.void:hover{border-color:#dc2626;color:#991b1b}
 .btn-link{background:none;border:none;color:var(--primary);text-decoration:underline;cursor:pointer;font-size:inherit;font-family:inherit;padding:0}
 .btn-nav{background:var(--surface);border:1px solid var(--border2);color:var(--txt2);border-radius:var(--radius-sm);padding:7px 12px;cursor:pointer;font-size:14px}
 .btn-nav:hover{border-color:var(--primary);color:var(--primary)}
@@ -1051,8 +1055,8 @@ function actsHtml(e){
   var id=jsAttr(e.id),h='';
   if(e.open){
     if(e.kind==='order')h+='<div class="res"><button type="button" class="btn-s done" onclick="closeEntry('+id+')" title="ส่งออกแล้ว — ปิดงานนี้">✓ ส่งแล้ว</button>'+
-      '<button type="button" class="btn-s" onclick="closeOther('+id+',\'postponed\')" title="ลูกค้า / Logis เลื่อนวันส่ง — ปิดงานนี้ ไม่ต้องตามต่อ">📅 เลื่อน</button>'+
-      '<button type="button" class="btn-s" onclick="closeOther('+id+',\'cancelled\')" title="ออเดอร์ถูกยกเลิก ไม่ต้องส่ง">✕ ยกเลิก</button></div>';
+      '<button type="button" class="btn-s post" onclick="closeOther('+id+',\'postponed\')" title="ลูกค้า / Logis เลื่อนวันส่ง — ปิดงานนี้ ไม่ต้องตามต่อ">📅 เลื่อน</button>'+
+      '<button type="button" class="btn-s void" onclick="closeOther('+id+',\'cancelled\')" title="ออเดอร์ถูกยกเลิก ไม่ต้องส่ง">✕ ยกเลิก</button></div>';
     else h+='<button type="button" class="btn-s done" onclick="closeEntry('+id+')">✓ เสร็จแล้ว</button>';
     h+='<button type="button" class="btn-s" onclick="addUpdate('+id+')">📝 อัปเดต</button>';
   }else h+='<button type="button" class="btn-s" onclick="reopenEntry('+id+')">↺ ยังไม่เสร็จ</button>';
