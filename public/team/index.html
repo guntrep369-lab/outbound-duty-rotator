@@ -202,38 +202,119 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .tm-art{display:block;width:120px;height:120px;object-fit:contain;margin:0 auto 4px}
 @media (max-width:640px){ .td-mascot{width:54px;height:54px} .td-hi b{font-size:17px} .td-n{font-size:22px} .td-band{height:56px} }
 
-/* ── งานหัวหน้า (#tasks) — งานประจำที่มีกำหนด: เลยกำหนดแดง · ใกล้ถึงเหลือง · ติ๊กแล้วเขียว (team-tasks.js) ── */
-.tk-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
-.tk-nav{display:flex;gap:6px;align-items:center}
-.tk-nav b{min-width:128px;text-align:center;font-size:15px}
-.tk-nav .btn{padding:4px 10px}
+/* ── งานหัวหน้า (#tasks) — งานประจำที่มีกำหนด (team-tasks.js)
+   แถบเดือน (รางวันที่ 1–31 เหมือนปฏิทินแขวนผนัง งานปักไว้วันครบกำหนด) + รายการแยก ต้องทำ / ยังไม่ถึง / เรียบร้อย
+   สีบอกสถานะที่เดียวกันทั้งหน้า: แดง = เลยกำหนด · อำพัน = วันนี้ / ใกล้ถึง · เขียว = ทำแล้ว · เทา = ยังไม่ถึง / ข้าม ── */
+.tk-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.tk-nav{display:flex;gap:2px;align-items:center}
+.tk-nav b{min-width:150px;text-align:center;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.tk-nav .btn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.tk-nav .btn#tk-now{width:auto;padding:0 10px;margin-left:6px;font-size:13px}
 .tk-chips{display:flex;gap:6px;flex-wrap:wrap}
 .tk-chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--wms-surface2);border:1px solid var(--wms-border);color:var(--wms-muted);white-space:nowrap}
 .tk-chip.late{background:#FEF2F2;border-color:#FCA5A5;color:#B91C1C}
 .tk-chip.soon{background:#FFFBEB;border-color:#FCD34D;color:#B45309}
 .tk-chip.done{background:#ECFDF5;border-color:#A7F3D0;color:#047857}
 .tk-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
-.tk-st{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--wms-surface2);color:var(--wms-muted);white-space:nowrap}
-.tk-st.late{background:#FEE2E2;color:#B91C1C}
-.tk-st.today,.tk-st.soon{background:#FEF3C7;color:#B45309}
-.tk-st.done{background:#D1FAE5;color:#047857}
-.tk-st.skip,.tk-st.nodata{background:transparent;color:var(--wms-faint);font-weight:600}
-.tk-t tr.late td{background:#FEF2F2}
-.tk-t tr.today td,.tk-t tr.soon td{background:#FFFBEB}
-.tk-t tr.done td,.tk-t tr.skip td{color:var(--wms-muted)}
-.tk-t td.tk-name{white-space:normal;min-width:240px;height:auto;padding-top:5px;padding-bottom:5px}
-.tk-name b{font-weight:600}
-.tk-name a{color:inherit;text-decoration:none}
-.tk-name a:hover b{color:var(--wms-primary);text-decoration:underline}
-.tk-name small{display:block;font-size:11.5px;color:var(--wms-muted);line-height:1.45}
-.tk-ic{margin-right:6px}
-.tk-i{width:18px;height:18px;border-radius:50%;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-muted);font:600 11px/16px var(--wms-font);cursor:pointer;vertical-align:1px;margin-left:4px}
+
+/* แถบเดือน */
+.tk-rail-w{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;margin-bottom:14px;overflow-x:auto;scrollbar-width:thin}
+.tk-rail{display:grid;min-width:640px;padding:8px 10px 10px;position:relative}
+.tk-rd{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 6px;border-radius:7px;font-variant-numeric:tabular-nums;position:relative}
+.tk-rd i{font-style:normal;font-size:10px;color:var(--wms-faint);line-height:1.2}
+.tk-rd b{font-size:12px;font-weight:600;color:var(--wms-muted);line-height:1.3}
+.tk-rd.we{background:var(--wms-surface2)}
+.tk-rd.past b{color:var(--wms-faint);font-weight:500}
+.tk-rd.pro b{color:#DB2777}
+.tk-rd.pro::after{content:attr(data-pro);position:absolute;top:-7px;font-size:9px;font-weight:700;color:#fff;background:#DB2777;border-radius:4px;padding:0 4px;line-height:13px;white-space:nowrap}
+.tk-rd.now{background:var(--wms-primary)}
+.tk-rd.now i,.tk-rd.now b{color:#fff}
+.tk-rd.now b{font-weight:700}
+.tk-rl{display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px;min-height:34px;border-top:1px dashed var(--wms-border2)}
+.tk-rl.now{border-top:2px solid var(--wms-primary);background:color-mix(in srgb,var(--wms-primary) 9%,transparent);border-radius:0 0 7px 7px}
+.tk-rl.we{background:linear-gradient(var(--wms-surface2),transparent 70%)}
+.tk-rc{grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;gap:4px;padding:3px 4px 0;margin-right:6px;border-right:1px solid var(--wms-border);font-size:10px;color:#B91C1C;font-weight:700}
+.tk-pin{width:26px;height:26px;border-radius:50%;border:2px solid var(--wms-border2);background:var(--wms-surface);display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;cursor:pointer;padding:0;position:relative;transition:transform .12s}
+.tk-pin:hover,.tk-pin:focus-visible{transform:scale(1.15);z-index:2}
+.tk-pin:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.tk-pin.late{border-color:#EF4444;background:#FEF2F2;box-shadow:0 0 0 3px rgba(239,68,68,.15)}
+.tk-pin.today,.tk-pin.soon{border-color:#F59E0B;background:#FFFBEB}
+.tk-pin.done{border-color:#10B981;background:#ECFDF5}
+.tk-pin.done::after{content:'✓';position:absolute;right:-5px;bottom:-4px;width:13px;height:13px;border-radius:50%;background:#10B981;color:#fff;font-size:9px;font-weight:800;line-height:13px;text-align:center}
+.tk-pin.skip{border-style:dashed;opacity:.55}
+.tk-pin.later{opacity:.8}
+
+/* รายการ */
+.tk-list{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;overflow:hidden}
+.tk-gh{display:flex;align-items:baseline;gap:8px;padding:9px 14px 7px;background:var(--wms-surface2);border-bottom:1px solid var(--wms-border);font-size:12.5px;color:var(--wms-muted)}
+.tk-gh b{font-size:13px;color:var(--wms-text);font-weight:700}
+.tk-gh + .tk-row{border-top:0}
+.tk-row + .tk-gh{border-top:1px solid var(--wms-border)}
+.tk-row{display:grid;grid-template-columns:30px 44px minmax(0,1fr) auto auto;align-items:center;gap:0 12px;padding:7px 14px;border-top:1px solid var(--wms-border)}
+.tk-row:hover{background:color-mix(in srgb,var(--wms-surface2) 60%,transparent)}
+.tk-row.done .tk-tn b,.tk-row.skip .tk-tn b{color:var(--wms-muted);font-weight:500}
+.tk-row.flash{animation:tk-flash 1.4s ease-out}
+@keyframes tk-flash{from{background:var(--tk-flash,#D1FAE5)}to{background:transparent}}
+.tk-row.hl{animation:tk-hl 1.6s ease-out}
+@keyframes tk-hl{0%,30%{background:color-mix(in srgb,var(--wms-primary) 14%,transparent)}100%{background:transparent}}
+/* วงกลมติ๊ก */
+.tk-ck{width:30px;height:30px;border-radius:50%;border:2px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-border2);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;transition:border-color .12s,color .12s,background .12s}
+.tk-ck svg{width:16px;height:16px}
+.tk-ck:hover,.tk-ck:focus-visible{border-color:#10B981;color:#10B981}
+.tk-ck:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.tk-ck.on{background:#10B981;border-color:#10B981;color:#fff}
+.tk-ck.on:hover{background:#059669;border-color:#059669;color:#fff}
+.tk-ck.sk{border-style:dashed;color:var(--wms-faint);font-weight:700;font-size:15px}
+.tk-ck.pop{animation:tk-pop .28s ease-out;background:#10B981;border-color:#10B981;color:#fff}
+@keyframes tk-pop{0%{transform:scale(.8)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+/* หน้าปฏิทินฉีก: วันที่ใหญ่ + วัน เดือน */
+.tk-date{width:44px;border:1px solid var(--wms-border);border-radius:8px;background:var(--wms-surface);text-align:center;overflow:hidden;font-variant-numeric:tabular-nums;line-height:1}
+.tk-date i{display:block;font-style:normal;font-size:9.5px;font-weight:700;padding:2px 0;background:var(--wms-surface2);color:var(--wms-muted);border-bottom:1px solid var(--wms-border)}
+.tk-date b{display:block;font-size:17px;font-weight:700;padding:4px 0 5px;color:var(--wms-text)}
+.tk-date.late{border-color:#FCA5A5}
+.tk-date.late i{background:#DC2626;color:#fff;border-color:#DC2626}
+.tk-date.late b{color:#B91C1C}
+.tk-date.today{border-color:#F59E0B}
+.tk-date.today i{background:#B45309;color:#fff;border-color:#B45309}
+.tk-date.soon{border-color:#FCD34D}
+.tk-date.soon i{background:#FEF3C7;color:#B45309;border-color:#FCD34D}
+.tk-date.done,.tk-date.skip{opacity:.6}
+.tk-date.nodata b{color:var(--wms-faint)}
+.tk-tn{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px}
+.tk-tn b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.tk-tn a{color:inherit;text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-tn a:hover b{color:var(--wms-primary);text-decoration:underline}
+.tk-ico{width:24px;height:24px;flex-shrink:0;border-radius:7px;background:var(--wms-surface2);display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.tk-sub{display:block;font-size:12px;color:var(--wms-muted);line-height:1.45;margin-top:2px;padding-left:30px}
+.tk-i{width:18px;height:18px;flex-shrink:0;border-radius:50%;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-muted);font:600 11px/16px var(--wms-font);cursor:pointer;padding:0}
 .tk-i[aria-expanded="true"]{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
-.tk-t tr.tk-how td{white-space:normal;font-size:12px;color:var(--wms-muted);background:var(--wms-surface2);height:auto;padding:6px 10px 6px 40px}
-.tk-t tr.tk-how a{color:var(--wms-primary);font-weight:600}
-.tk-t td.tk-who{font-size:12px;color:var(--wms-muted)}
-.tk-t td.tk-none{color:var(--wms-faint);text-align:center;height:48px}
-.tk-ph{display:none!important}
+.tk-how{margin:6px 0 0 30px;padding:7px 10px;border-radius:8px;background:var(--wms-surface2);font-size:12.5px;color:var(--wms-text);line-height:1.55}
+.tk-how a{color:var(--wms-primary);font-weight:600;text-decoration:none}
+.tk-how a:hover{text-decoration:underline}
+.tk-due{text-align:right;white-space:nowrap}
+.tk-due b{display:block;font-size:13px;font-weight:700;color:var(--wms-muted)}
+.tk-due small{display:block;font-size:11.5px;color:var(--wms-muted);margin-top:1px}
+.tk-due.late b{color:#DC2626}
+.tk-due.today b,.tk-due.soon b{color:#B45309}
+.tk-due.done b{color:#047857;font-weight:600}
+.tk-due.skip b,.tk-due.nodata b{color:var(--wms-faint);font-weight:600}
+.tk-side{min-width:44px;text-align:right}
+.tk-skip{border:0;background:none;color:var(--wms-muted);font:600 12.5px var(--wms-font);cursor:pointer;padding:6px 8px;border-radius:7px;opacity:.5;transition:opacity .12s}
+.tk-row:hover .tk-skip,.tk-skip:focus-visible{opacity:1}
+.tk-skip:hover{background:var(--wms-surface2);color:var(--wms-text)}
+.tk-row .btn{padding:4px 12px;font-size:13px}
+.tk-none{padding:6px 0}
+.tk-alldone{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--wms-border);background:linear-gradient(90deg,#ECFDF5,transparent 75%)}
+.tk-alldone img{width:64px;height:64px;object-fit:contain;flex-shrink:0}
+.tk-alldone b{display:block;font-size:15px;color:#047857}
+.tk-alldone span{font-size:12.5px;color:var(--wms-muted)}
+.tk-help{margin-top:12px;font-size:12px;color:var(--wms-muted);line-height:1.7}
+.tk-help summary{cursor:pointer;width:max-content;font-weight:600;color:var(--wms-muted)}
+.tk-help summary:hover{color:var(--wms-text)}
+.tk-help p{margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){.tk-row.flash,.tk-row.hl,.tk-ck.pop{animation:none}.tk-pin{transition:none}}
+
+/* แก้รายการ (ตารางแน่น) */
 .tk-e td{height:auto;padding:4px 6px}
 .tk-e td.tk-when{font-size:12px;color:var(--wms-muted)}
 .tk-e input[type=text].tk-icon{width:46px;text-align:center}
@@ -243,25 +324,37 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .tk-e input[type=number]{width:60px}
 .tk-e input[type=month],.tk-e input[type=date]{width:auto}
 .tk-e tr.off input:not([type=checkbox]),.tk-e tr.off select{opacity:.5}
+.tk-e td.tk-none{color:var(--wms-faint);text-align:center;height:48px}
 .tk-erow{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
 @media (max-width:640px){
-  .tk-t th:nth-child(3),.tk-t td:nth-child(3),.tk-t th:nth-child(4),.tk-t td.tk-who{display:none}
-  .tk-ph{display:block!important}
-  .tk-t td,.tk-t th{padding-left:6px;padding-right:6px}
-  .tk-t td.tk-name{min-width:140px}
-  .tk-t td.end{white-space:normal;width:86px}
-  .tk-t td.end .btn{display:block;width:100%;margin:3px 0;padding:7px 4px;text-align:center}
+  .tk-nav b{min-width:120px;font-size:17px}
   .tk-acts{margin-left:0}
+  .tk-row{grid-template-columns:30px 42px minmax(0,1fr) auto;gap:0 10px;padding:8px 10px;align-items:start}
+  .tk-row > .tk-ck{margin-top:6px}
+  .tk-date{width:42px}
+  .tk-skip{opacity:1}
+  .tk-due{display:none}
+  .tk-ph{display:block;font-size:12px;font-weight:700;margin-top:3px;padding-left:30px}
+  .tk-ph.late{color:#DC2626} .tk-ph.today,.tk-ph.soon{color:#B45309} .tk-ph.done{color:#047857;font-weight:600} .tk-ph.later,.tk-ph.skip,.tk-ph.nodata{color:var(--wms-muted);font-weight:600}
+  .tk-sub,.tk-ph,.tk-how{padding-left:0;margin-left:0}
+  .tk-tn .tk-ico{display:none}
+  .tk-side{min-width:0;align-self:center}
+  .tk-gh{padding:8px 10px 6px}
 }
-/* หน้าวันนี้ (หัวหน้า): กล่องงานที่เลยกำหนด / ใกล้ถึง กด ✓ ได้เลย */
+@media (min-width:641px){ .tk-ph{display:none} }
+
+/* หน้าวันนี้ (หัวหน้า): กล่องงานที่เลยกำหนด / ใกล้ถึง ติ๊กได้เลย */
 .tk-home{background:var(--wms-surface);border:1px solid var(--wms-border);border-left:4px solid #F59E0B;border-radius:12px;padding:8px 12px 4px;margin-bottom:12px}
 .tk-home.late{border-left-color:#EF4444}
 .tk-home-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
 .tk-home-h a{margin-left:auto;font-size:12px;color:var(--wms-primary);font-weight:600;text-decoration:none}
-.tk-home-r{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--wms-border);font-size:13px}
-.tk-home-r .tk-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tk-home-r small{color:var(--wms-muted);font-size:12px;white-space:nowrap}
-.tk-home-r .btn{padding:3px 12px;font-size:13px}
+.tk-home-r{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--wms-border);font-size:13px}
+.tk-home-r .tk-ck{width:26px;height:26px;flex-shrink:0}
+.tk-home-r .tk-ck svg{width:14px;height:14px}
+.tk-home-r .tk-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.tk-home-r .tk-hd{font-size:12px;font-weight:700;white-space:nowrap;text-align:right}
+.tk-home-r .tk-hd small{display:block;font-weight:500;color:var(--wms-muted);font-size:11px}
+.tk-home-r .tk-hd.late{color:#DC2626} .tk-home-r .tk-hd.today,.tk-home-r .tk-hd.soon{color:#B45309}
 .tk-home-more{border-top:1px solid var(--wms-border);padding:5px 0;font-size:12px}
 .tk-home-more a{color:var(--wms-primary);text-decoration:none}
 
@@ -431,9 +524,9 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     <div id="t-tasks" hidden>
       <div class="tk-bar">
         <div class="tk-nav">
-          <button type="button" class="btn" id="tk-prev" aria-label="เดือนก่อน">◀</button>
+          <button type="button" class="btn" id="tk-prev" aria-label="เดือนก่อน"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
           <b id="tk-month"></b>
-          <button type="button" class="btn" id="tk-next" aria-label="เดือนถัดไป">▶</button>
+          <button type="button" class="btn" id="tk-next" aria-label="เดือนถัดไป"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
           <button type="button" class="btn" id="tk-now" hidden>เดือนนี้</button>
         </div>
         <div class="tk-chips" id="tk-chips"></div>
@@ -444,7 +537,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         </div>
       </div>
       <div id="tk-view">
-        <div class="tm-scroll"><table class="tm-t tk-t"><thead><tr><th>สถานะ</th><th>งาน</th><th>กำหนด</th><th>ทำแล้ว</th><th></th></tr></thead><tbody id="tk-tb"></tbody></table></div>
+        <div class="tk-rail-w" id="tk-rail-w"><div class="tk-rail" id="tk-rail" role="group" aria-label="งานของเดือน ปักไว้วันครบกำหนด"></div></div>
+        <div class="tk-list" id="tk-tb"></div>
       </div>
       <div id="tk-editor" hidden>
         <div class="tm-scroll"><table class="tm-t tk-e"><thead><tr><th>ใช้</th><th>ไอคอน</th><th>งาน</th><th>รอบ</th><th>กำหนด</th><th>เหลืองก่อน (วัน)</th><th>วิธีทำ</th><th>ลิงก์</th><th></th></tr></thead><tbody id="tk-etb"></tbody></table></div>
@@ -452,7 +546,10 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         <datalist id="tk-links"></datalist>
       </div>
       <p class="tm-msg" id="tk-msg"></p>
-      <p class="tm-legend">แดง = เลยกำหนดแล้วยังไม่ติ๊ก (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · เหลือง = ใกล้ถึง · ✓ จำชื่อคนติ๊ก + เวลา · ข้าม = รอบนี้ไม่ต้องทำ · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง<br>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
+      <details class="tk-help" id="tk-help"><summary>วิธีใช้ · ลงปฏิทิน</summary>
+        <p>ทำเสร็จแล้วกดวงกลมหน้างาน — จำชื่อคนติ๊ก + เวลา · กดวงกลมเขียวอีกที = ยกเลิก · ข้าม = รอบนี้ไม่ต้องทำ<br>แดง = เลยกำหนด (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · อำพัน = วันนี้ / ใกล้ถึง · แถบบนสุดคือวันที่ 1–สิ้นเดือน กดไอคอนงานเพื่อไปที่แถวนั้น · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง</p>
+        <p>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
+      </details>
     </div>
 
     <div id="t-team" hidden>
@@ -833,7 +930,15 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   /* ── งานหัวหน้า (#tasks): งานประจำที่มีกำหนด ติ๊กว่าทำแล้ว (team-tasks.js) ──
      ข้อมูลอยู่ในตารางกะชุดเดียวกัน (headTasks / headDone) เก็บลงเครื่องแล้วส่งขึ้นแอปทีมด้วย TeamSync ตัวเดียวกับหน้าวันนี้
      หน้าวันนี้ของหัวหน้ามีกล่องงานที่เลยกำหนด / ใกล้ถึง (กด ✓ ได้เลย) · ไม่มีก็บอกงานถัดไปในแถวหัวหน้าท้ายหน้า */
-  var TK = window.TeamTasks, tkMonth = '', tkEdit = false;
+  var TK = window.TeamTasks, tkMonth = '', tkEdit = false, tkFlash = '';
+  var DOW1 = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  var TK_CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // กลุ่มในรายการ — tkFlash = แถวที่เพิ่งติ๊ก วาดใหม่แล้วกะพริบให้เห็นว่าย้ายไปไหน
+  var TK_GROUPS = [
+    { name: 'ต้องทำ', has: { late: 1, today: 1, soon: 1, nodata: 1 } },
+    { name: 'ยังไม่ถึง', has: { later: 1 } },
+    { name: 'เรียบร้อยแล้ว', has: { done: 1, skip: 1 } },
+  ];
   /** ข้อมูลตารางกะทั้งชุดในเครื่อง (อ่านใหม่ทุกครั้ง — อีกแท็บ / การดึงจากแอปทีมอาจเพิ่งเขียน) */
   function localAll() { try { var d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch (e) { return {}; } }
   function saveAll(d) {
@@ -851,7 +956,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   /** ลิงก์หน้าในแอป (shiftlog/#rep) ต่อ ?team=demo ก่อน # · ลิงก์ข้างนอกใช้ตามนั้น (ผ่าน TK.okLink แล้ว) */
   function linkHref(l) { if (/^https?:/.test(l)) return l; var i = l.indexOf('#'); return i < 0 ? l + Q : l.slice(0, i) + Q + l.slice(i); }
   function linkLabel(l) { var x = TK.LINKS.filter(function (k) { return k[0] === l; })[0]; return x ? x[1] : l.replace(/^https?:\/\//, '').slice(0, 40); }
-  function whoText(r) { if (!r) return ''; var t = r.at ? when(new Date(r.at).toISOString()) : ''; return (r.skip ? 'ข้าม · ' : '✓ ') + esc(r.by || '?') + (t ? ' · ' + esc(t) : ''); }
+  function whoText(r) { if (!r) return ''; var t = r.at ? when(new Date(r.at).toISOString()) : ''; return esc(r.by || '?') + (t ? ' · ' + esc(t) : ''); }
   /** กำลังพิมพ์ในหน้าแก้รายการ — ดึงของใหม่มาแล้วอย่าวาดทับช่องที่พิมพ์อยู่ */
   function tkTyping() { return tkEdit && $('tk-editor').contains(document.activeElement); }
 
@@ -865,31 +970,71 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     $('tk-chips').innerHTML = tkEdit ? '<span class="tk-chip">' + TK.list(d).length + ' งาน' + (TK.custom(d) ? '' : ' · ค่าเริ่มต้น') + '</span>'
       : (c.late ? '<span class="tk-chip late">เลยกำหนด ' + c.late + '</span>' : '') +
         (c.today + c.soon ? '<span class="tk-chip soon">ใกล้ถึง ' + (c.today + c.soon) + '</span>' : '') +
-        '<span class="tk-chip done">ทำแล้ว ' + (c.done + c.skip) + '/' + (c.total - c.nodata) + '</span>';
+        (c.total - c.nodata ? '<span class="tk-chip done">ทำแล้ว ' + (c.done + c.skip) + '/' + (c.total - c.nodata) + '</span>' : '');
     $('tk-edit').setAttribute('aria-pressed', String(tkEdit));
     $('tk-edit').textContent = tkEdit ? '✓ เสร็จ' : '✏ แก้รายการ';
     $('tk-view').hidden = tkEdit; $('tk-editor').hidden = !tkEdit; $('tk-ics').hidden = tkEdit;
     if (tkEdit) { renderTaskEditor(d); return; }
-    $('tk-tb').innerHTML = b.rows.length ? b.rows.map(taskRow).join('')
-      : '<tr><td colspan="5" class="tk-none">ไม่มีงานที่กำหนดในเดือนนี้</td></tr>';
+    var rail = railHtml(d, b), html = '';
+    $('tk-rail-w').hidden = !b.rows.length;   // เดือนที่ไม่มีงานเลย ไม่ต้องมีแถบเปล่า
+    $('tk-rail').style.gridTemplateColumns = rail.cols;
+    $('tk-rail').innerHTML = rail.html;
+    if (b.current && b.rows.length && !(c.late + c.today + c.soon + c.later + c.nodata)) html += allDone(d);
+    TK_GROUPS.forEach(function (g) {
+      var rows = b.rows.filter(function (o) { return g.has[o.state]; });
+      if (rows.length) html += '<div class="tk-gh"><b>' + g.name + '</b><span>' + rows.length + ' งาน</span></div>' + rows.map(taskRow).join('');
+    });
+    $('tk-tb').innerHTML = html || (window.TeamArt ? TeamArt.empty('empty-month', '<b>ไม่มีงานที่กำหนดในเดือนนี้</b>ดูเดือนอื่นด้วยลูกศร หรือกด ✏ แก้รายการ เพื่อเพิ่มงาน', 'tk-none')
+      : '<p class="tk-none">ไม่มีงานที่กำหนดในเดือนนี้</p>');
+    // มือถือ: แถบเดือนเลื่อนข้างได้ — เปิดมาให้วันนี้อยู่กลางจอ
+    var w = $('tk-rail-w'), nowEl = $('tk-rail').querySelector('.tk-rd.now');
+    if (nowEl && w.scrollWidth > w.clientWidth) w.scrollLeft = Math.max(0, nowEl.offsetLeft - w.clientWidth / 2);
+    if (tkFlash) { var r = tkRowOf(tkFlash); tkFlash = ''; if (r) r.classList.add('flash'); }
+  }
+  function tkRowOf(k) { return [].filter.call($('tk-tb').querySelectorAll('.tk-row'), function (x) { return x.getAttribute('data-key') === k; })[0] || null; }
+  function reduceMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  /** แถบเดือน: วันที่ 1–สิ้นเดือน (เสาร์อาทิตย์จาง · วันโปรเลขเบิ้ลมีป้าย · วันนี้สีหลัก) งานปักไว้วันครบกำหนด · งานค้างจากเดือนก่อนอยู่ช่อง "ค้าง" ซ้ายสุด */
+  function railHtml(d, b) {
+    var ym = b.month, y = +ym.slice(0, 4), m = +ym.slice(5, 7), n = new Date(y, m, 0).getDate();
+    var carry = b.rows.filter(function (o) { return o.carry; }), pins = {}, head = '', lane = '';
+    b.rows.forEach(function (o) { if (!o.carry && o.due) (pins[o.due] = pins[o.due] || []).push(o); });
+    for (var i = 1; i <= n; i++) {
+      var s = ym + '-' + (i < 10 ? '0' : '') + i, wd = new Date(y, m - 1, i).getDay(), we = wd === 0 || wd === 6, pro = TK.proLabel(d, s, 'double');
+      head += '<div class="tk-rd' + (we ? ' we' : '') + (s === b.today ? ' now' : s < b.today ? ' past' : '') + (pro ? ' pro" data-pro="' + esc(pro) : '') + '"' +
+        (s === b.today ? ' title="วันนี้"' : '') + '><i>' + DOW1[wd] + '</i><b>' + i + '</b></div>';
+      lane += '<div class="tk-rl' + (we ? ' we' : '') + (s === b.today ? ' now' : '') + '">' + (pins[s] || []).map(pinHtml).join('') + '</div>';
+    }
+    return { cols: (carry.length ? '42px ' : '') + 'repeat(' + n + ',minmax(18px,1fr))',
+      html: (carry.length ? '<div class="tk-rc" title="เลยกำหนดจากเดือนก่อน ยังไม่ติ๊ก">ค้าง' + carry.map(pinHtml).join('') + '</div>' : '') + head + lane };
+  }
+  function pinHtml(o) {
+    var t = o.task.name + ' · ' + TK.dText(o.due) + ' · ' + stText(o);
+    return '<button type="button" class="tk-pin ' + o.state + '" data-pin="' + esc(o.key) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + esc(o.task.icon || '•') + '</button>';
+  }
+  function allDone(d) {
+    var nx = TK.next(d, new Date());
+    return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.img('mascot-ok') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
+      (nx ? 'งานถัดไป ' + esc(nx.task.name) + ' · ' + esc(TK.dText(nx.due)) : 'ไม่มีงานค้าง') + '</span></div></div>';
   }
   function taskRow(o) {
-    var t = o.task, nm = '<b>' + esc(t.name) + '</b>', href = t.link ? linkHref(t.link) : '';
+    var t = o.task, nm = '<b>' + esc(t.name) + '</b>', href = t.link ? linkHref(t.link) : '', who = whoText(o.rec), st = stText(o);
     var sub = esc(o.hint || TK.ruleText(t)) + (o.carry ? ' · <span class="tm-warn">ค้างจากเดือนก่อน</span>' : '');
-    var act = o.nodata ? (href ? '<a class="btn" href="' + esc(href) + '">ไปตั้งคาบ</a>' : '')
-      : o.rec ? '<button type="button" class="btn" data-tk="undo" title="ยกเลิก — กลับเป็นยังไม่ได้ทำ">↩</button>'
-      : '<button type="button" class="btn pri" data-tk="done">✓ ทำแล้ว</button> <button type="button" class="btn" data-tk="skip" title="รอบนี้ไม่ต้องทำ">ข้าม</button>';
-    return '<tr class="' + o.state + '" data-key="' + esc(o.key) + '">' +
-      '<td><span class="tk-st ' + o.state + '">' + stText(o) + '</span></td>' +
-      '<td class="tk-name">' + (t.icon ? '<span class="tk-ic">' + esc(t.icon) + '</span>' : '') +
-        (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
-        (t.how ? '<button type="button" class="tk-i" data-tk="how" aria-expanded="false" aria-label="วิธีทำ">i</button>' : '') +
-        '<small>' + sub + '</small>' +
-        (o.due ? '<small class="tk-ph">กำหนด ' + esc(TK.dText(o.due)) + (o.rec ? ' · ' + whoText(o.rec) : '') + '</small>' : '') + '</td>' +
-      '<td>' + (o.due ? esc(TK.dText(o.due)) : '–') + '</td>' +
-      '<td class="tk-who">' + whoText(o.rec) + '</td>' +
-      '<td class="end">' + act + '</td></tr>' +
-      (t.how ? '<tr class="tk-how" hidden><td colspan="5">' + esc(t.how) + (href ? ' · <a href="' + esc(href) + '">→ ' + esc(linkLabel(t.link)) + '</a>' : '') + '</td></tr>' : '');
+    var ck = o.nodata ? '<span></span>'
+      : o.rec ? '<button type="button" class="tk-ck ' + (o.rec.skip ? 'sk' : 'on') + '" data-tk="undo" aria-pressed="true" title="' + (o.rec.skip ? 'ข้ามไว้' : 'ทำแล้ว') +
+          ' — กดเพื่อยกเลิก" aria-label="ยกเลิก' + (o.rec.skip ? 'ข้าม' : 'ติ๊ก') + ' ' + esc(t.name) + '">' + (o.rec.skip ? '–' : TK_CK) + '</button>'
+      : '<button type="button" class="tk-ck" data-tk="done" aria-pressed="false" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว ' + esc(t.name) + '">' + TK_CK + '</button>';
+    var p = o.due ? TK.dText(o.due).split(' ') : null;
+    var side = o.nodata ? (href ? '<a class="btn" href="' + esc(href) + '">ไปตั้งคาบ</a>' : '')
+      : o.rec ? '' : '<button type="button" class="tk-skip" data-tk="skip" title="รอบนี้ไม่ต้องทำ">ข้าม</button>';
+    return '<div class="tk-row ' + o.state + '" data-key="' + esc(o.key) + '">' + ck +
+      '<div class="tk-date ' + o.state + '"' + (p ? ' title="' + esc(TK.dText(o.due)) + '"' : '') + '><i>' + (p ? esc(o.carry ? p[2] : p[0]) : '–') + '</i><b>' + (p ? esc(p[1]) : '?') + '</b></div>' +
+      '<div class="tk-body"><div class="tk-tn">' + (t.icon ? '<span class="tk-ico">' + esc(t.icon) + '</span>' : '') + (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
+        (t.how ? '<button type="button" class="tk-i" data-tk="how" aria-expanded="false" aria-label="วิธีทำ">i</button>' : '') + '</div>' +
+        '<small class="tk-sub">' + sub + '</small>' +
+        '<small class="tk-ph ' + o.state + '">' + esc(st) + (who ? ' · ' + who : '') + '</small>' +
+        (t.how ? '<div class="tk-how" hidden>' + esc(t.how) + (href ? ' · <a href="' + esc(href) + '">ไปหน้า ' + esc(linkLabel(t.link)) + '</a>' : '') + '</div>' : '') + '</div>' +
+      '<div class="tk-due ' + o.state + '"><b>' + esc(st) + '</b>' + (who ? '<small>' + who + '</small>' : '') + '</div>' +
+      '<div class="tk-side">' + side + '</div></div>';
   }
   /** ติ๊ก / ข้าม / ยกเลิก ของรอบนั้น (key = "2026-12|ship") — เก็บลงเครื่องแล้วส่งขึ้นแอปทีม */
   function tickTask(key, act) {
@@ -900,18 +1045,34 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       if (r && !confirm('ยกเลิก' + (r.skip ? 'ข้าม' : 'ติ๊ก') + 'รอบนี้? (' + (r.by || '?') + ')')) return;
       TK.unmark(d, key);
     } else TK.mark(d, key, meName(), Date.now(), act === 'skip');
-    if (saveAll(d)) { if (tab === 'tasks') renderTasks(); else renderHome(); }
+    saveAll(d);
+    if (tab === 'tasks') renderTasks(); else renderHome();
   }
   $('tk-tb').addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-tk]');
-    if (!b) return;
-    var tr = b.closest('tr'), act = b.getAttribute('data-tk');
+    var b = ev.target.closest('[data-tk]'), row = b && b.closest('.tk-row');
+    if (!row) return;
+    var act = b.getAttribute('data-tk'), key = row.getAttribute('data-key');
     if (act === 'how') {
-      var nx = tr.nextElementSibling;
-      if (nx && nx.classList.contains('tk-how')) { nx.hidden = !nx.hidden; b.setAttribute('aria-expanded', String(!nx.hidden)); }
+      var h = row.querySelector('.tk-how');
+      if (h) { h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden)); }
       return;
     }
-    tickTask(tr.getAttribute('data-key'), act);
+    tkTick(b, key, act);
+  });
+  /** ติ๊กแล้ววงกลมเด้งเป็นสีเขียวก่อน แล้วค่อยย้ายแถวลงกลุ่มเรียบร้อย (กะพริบให้เห็นว่าไปอยู่ไหน) */
+  function tkTick(b, key, act) {
+    if (act !== 'done') { tickTask(key, act); return; }
+    if (tab === 'tasks') tkFlash = key;
+    if (reduceMotion()) { tickTask(key, act); return; }
+    b.classList.add('pop'); b.disabled = true;
+    setTimeout(function () { tickTask(key, act); }, 280);
+  }
+  $('tk-rail').addEventListener('click', function (ev) {
+    var p = ev.target.closest('[data-pin]'), r = p && tkRowOf(p.getAttribute('data-pin'));
+    if (!r) return;
+    r.classList.remove('hl'); void r.offsetWidth; r.classList.add('hl');
+    r.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    var c = r.querySelector('.tk-ck'); if (c) c.focus({ preventScroll: true });
   });
   $('tk-prev').addEventListener('click', function () { tkMonth = TK.ymAdd(tkMonth, -1); renderTasks(); });
   $('tk-next').addEventListener('click', function () { tkMonth = TK.ymAdd(tkMonth, 1); renderTasks(); });
@@ -924,6 +1085,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
     say('tk-msg', 'ได้ไฟล์ปฏิทิน ' + r.events + ' นัด — นำเข้าใน Google Calendar บนคอม (วิธีอยู่ด้านล่าง)', true);
+    $('tk-help').open = true;
   });
 
   /* แก้รายการ: ตารางแน่นแก้ในช่อง · เปลี่ยนช่องเดียวบันทึกทันที (ไม่วาดใหม่ กด Tab ไปช่องถัดไปได้) · เปลี่ยนรอบ / เพิ่ม / ลบ / เลื่อน = วาดใหม่ */
@@ -1021,15 +1183,16 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       (p.late ? '<span class="tk-chip late">เลยกำหนด ' + p.late + '</span>' : '') +
       (p.today + p.soon ? '<span class="tk-chip soon">ใกล้ถึง ' + (p.today + p.soon) + '</span>' : '') + '<a href="#tasks">ดูทั้งหมด →</a></div>' +
       p.rows.slice(0, max).map(function (o) {
-        return '<div class="tk-home-r" data-key="' + esc(o.key) + '"><span class="tk-st ' + o.state + '">' + stText(o) + '</span>' +
-          '<span class="tk-nm">' + (o.task.icon ? esc(o.task.icon) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + '</span>' +
-          '<small>' + esc(TK.dText(o.due)) + '</small><button type="button" class="btn" data-tk="done" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว">✓</button></div>';
+        return '<div class="tk-home-r" data-key="' + esc(o.key) + '">' +
+          '<button type="button" class="tk-ck" data-tk="done" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว ' + esc(o.task.name) + '">' + TK_CK + '</button>' +
+          '<span class="tk-tn">' + (o.task.icon ? esc(o.task.icon) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + '</span>' +
+          '<span class="tk-hd ' + o.state + '">' + esc(stText(o)) + '<small>' + esc(TK.dText(o.due)) + '</small></span></div>';
       }).join('') +
       (p.rows.length > max ? '<div class="tk-home-more"><a href="#tasks">อีก ' + (p.rows.length - max) + ' งาน →</a></div>' : '');
   }
   $('td-tasks').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-tk]'), r = b && b.closest('[data-key]');
-    if (r) tickTask(r.getAttribute('data-key'), 'done');
+    if (r) tkTick(b, r.getAttribute('data-key'), 'done');
   });
   /** แถวหัวหน้าท้ายหน้าวันนี้: งานหัวหน้าที่ต้องทำ หรืองานถัดไป */
   function tasksChip() {

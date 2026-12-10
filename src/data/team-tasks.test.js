@@ -358,6 +358,18 @@ describe('หน้าในแอป', () => {
     expect(PAGE).toContain('tasksChip();');
   });
 
+  it('หน้าตา: แถบเดือน + รายการแยกกลุ่ม · ติ๊กด้วยวงกลม (ทำแล้ว / ยกเลิก / ข้าม) · ไม่มีปุ่มม่วงซ้ำทุกแถว', () => {
+    expect(PAGE).toContain('<div class="tk-rail" id="tk-rail"');
+    expect(PAGE).toContain('<div class="tk-list" id="tk-tb"></div>');
+    expect(PAGE).toMatch(/var TK_GROUPS = \[\s*\{ name: 'ต้องทำ', has: \{ late: 1, today: 1, soon: 1, nodata: 1 \} \},\s*\{ name: 'ยังไม่ถึง', has: \{ later: 1 \} \},\s*\{ name: 'เรียบร้อยแล้ว', has: \{ done: 1, skip: 1 \} \},/);
+    for (const a of ['data-tk="done"', 'data-tk="undo"', 'data-tk="skip"', 'data-pin="']) expect(PAGE).toContain(a);
+    expect(PAGE).not.toContain('class="btn pri" data-tk="done"');
+    // การเคลื่อนไหวปิดได้ (ตั้งค่าเครื่องลดการเคลื่อนไหว) · โหมดมืดมีสีของหมุด / หน้าปฏิทิน
+    expect(PAGE).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.tk-row\.flash,\.tk-row\.hl,\.tk-ck\.pop\{animation:none\}/);
+    const dark = read('team/team-dark.css');
+    for (const c of ['.tk-pin.late', '.tk-date.soon i', '.tk-alldone']) expect(dark).toContain('html.tm-dark ' + c);
+  });
+
   it('ลิงก์ที่งานชี้ไปเปิดแท็บนั้นได้จริง (#month #req #rep ในสมุดกะ · #periods ในตารางกะ)', () => {
     expect(read('team/shiftlog/index.html')).toContain("if(/^#(rep|month|req)$/.test(location.hash))");
     expect(read('team/roster/index.html')).toContain("if(location.hash==='#periods')");

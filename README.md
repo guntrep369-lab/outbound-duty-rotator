@@ -626,11 +626,18 @@ who ticked each job and when.
   date; `pro` = N days before each promo day (double-number days 2.2–12.12, or every promo day in
   ตารางกะ, both plus the promo days added in ตารางกะ); `period` = N days before the next roster period from ตารางกะ (after the last
   period it adds 28 days). A period job with no periods in ตารางกะ shows "ยังไม่มีข้อมูล".
+- **Layout:** a month bar runs across the top, like a wall planner: days 1 to the month's end, weekends
+  shaded, double-number promo days tagged (12.12), today in the main colour. Every job is pinned on its
+  due day, and jobs carried over from an earlier month sit in a "ค้าง" slot on the left. Clicking a pin
+  jumps to its row. Below it the list is split into ต้องทำ / ยังไม่ถึง / เรียบร้อยแล้ว. Each row has a round
+  tick button, a calendar-page date tile, the job, how many days are left, and ข้าม. Ticking turns the
+  circle green, then the row moves to เรียบร้อยแล้ว and flashes once. Motion is off on devices set to
+  reduce motion. When everything in the current month is done, the mascot says so and names the next job.
 - **Colours:** red = past due, "วันนี้" = due today, amber = 3 days or fewer left (per job: `warn`), green =
   done, grey = skipped. A job left unticked from an earlier month stays at the top of this month in red
-  (it looks back 92 days) until someone ticks it or presses ข้าม. Undoing a tick asks first. Promo jobs
-  show the promo day and how many people work that day; period jobs say whether the period is already in
-  ตารางกะ.
+  (it looks back 92 days) until someone ticks it or presses ข้าม. Pressing a green circle undoes the tick,
+  after asking first. Promo jobs show the promo day and how many people work that day; period jobs say
+  whether the period is already in ตารางกะ.
 - **The default 8 jobs** (outbound only, agreed with the lead): สรุปยอดส่งออก (day 3), สรุป KPI (day 5),
   สั่งกล่อง Pack and สั่งอุปกรณ์ (day 20), เบิกเงินกินเลี้ยง (day 25, every 3 months from March), ตั้งคาบ
   ตารางกะถัดไป (7 days before), สั่งข้าววันโปร (3 days before) and บรีฟทีมก่อนวันโปร (2 days before).

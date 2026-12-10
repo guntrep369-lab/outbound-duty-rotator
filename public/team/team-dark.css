@@ -76,12 +76,23 @@ html.tm-dark .tm-code textarea{background:var(--wms-bg)}
 html.tm-dark .tk-chip.late{background:#3B2332;border-color:#7F2F3A;color:#FCA5A5}
 html.tm-dark .tk-chip.soon{background:#332E29;border-color:#7C5A1C;color:#FCD34D}
 html.tm-dark .tk-chip.done{background:#153435;border-color:#1F6F5C;color:#6EE7B7}
-html.tm-dark .tk-st.late{background:#5B2330;color:#FECACA}
-html.tm-dark .tk-st.today,html.tm-dark .tk-st.soon{background:#4A3A1C;color:#FDE68A}
-html.tm-dark .tk-st.done{background:#134E3A;color:#A7F3D0}
-html.tm-dark .tk-t tr.late td{background:#2E1F2A}
-html.tm-dark .tk-t tr.today td,html.tm-dark .tk-t tr.soon td{background:#2B2822}
-html.tm-dark .tk-t tr.tk-how a,html.tm-dark .tk-home-h a,html.tm-dark .tk-home-more a{color:#A5B4FC}
+html.tm-dark .tk-rd.pro b{color:#F472B6}
+html.tm-dark .tk-rc{color:#F87171}
+html.tm-dark .tk-pin.late{background:#3B1F27;border-color:#F87171;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+html.tm-dark .tk-pin.today,html.tm-dark .tk-pin.soon{background:#33291A;border-color:#FBBF24}
+html.tm-dark .tk-pin.done{background:#12382E;border-color:#34D399}
+html.tm-dark .tk-date.late{border-color:#7F2F3A}
+html.tm-dark .tk-date.late b{color:#FCA5A5}
+html.tm-dark .tk-date.today{border-color:#B45309}
+html.tm-dark .tk-date.soon{border-color:#7C5A1C}
+html.tm-dark .tk-date.soon i{background:#3A2F18;color:#FCD34D;border-color:#7C5A1C}
+html.tm-dark .tk-due.late b,html.tm-dark .tk-ph.late,html.tm-dark .tk-home-r .tk-hd.late{color:#F87171}
+html.tm-dark .tk-due.today b,html.tm-dark .tk-due.soon b,html.tm-dark .tk-ph.today,html.tm-dark .tk-ph.soon,html.tm-dark .tk-home-r .tk-hd.today,html.tm-dark .tk-home-r .tk-hd.soon{color:#FBBF24}
+html.tm-dark .tk-due.done b,html.tm-dark .tk-ph.done{color:#34D399}
+html.tm-dark .tk-row{--tk-flash:#134E3A}
+html.tm-dark .tk-alldone{background:linear-gradient(90deg,#12382E,transparent 75%)}
+html.tm-dark .tk-alldone b{color:#6EE7B7}
+html.tm-dark .tk-how a,html.tm-dark .tk-home-h a,html.tm-dark .tk-home-more a{color:#A5B4FC}
 
 /* ── แผ่น "ฉัน" + กล่องรอเข้าหน้า (team-gate.js) ── */
 html.tm-dark .tsh-row.out,html.tm-dark .tsh-row.out svg{color:#FCA5A5}
