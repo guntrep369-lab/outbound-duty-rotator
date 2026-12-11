@@ -428,13 +428,13 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 
     <section id="v-load" class="card">
       <img class="tm-art" id="load-art" src="art/st-sync.webp" alt="" onerror="this.classList.add('img-gone')">
-      <p class="hint" id="load-msg">กำลังเปิด…</p>
+      <p class="hint" id="load-msg" role="status">กำลังเปิด…</p>
       <button type="button" class="btn" id="load-re" hidden>ลองใหม่</button>
     </section>
 
     <form id="v-auth" class="card au" hidden autocomplete="on">
       <p class="au-hi"><span id="au-ic" aria-hidden="true">👋</span><b id="au-greet">สวัสดี</b><span class="au-date" id="au-date"></span></p>
-      <div class="au-title"><h2>เข้าสู่ระบบทีม</h2><button type="button" class="au-i" id="au-i" aria-expanded="false" aria-controls="au-help" title="ใช้ครั้งแรก / ลืมรหัสผ่าน">i</button></div>
+      <div class="au-title"><h2>เข้าสู่ระบบทีม</h2><button type="button" class="au-i" id="au-i" aria-expanded="false" aria-controls="au-help" title="ใช้ครั้งแรก / ลืมรหัสผ่าน" aria-label="ใช้ครั้งแรก / ลืมรหัสผ่าน">i</button></div>
       <div class="au-help" id="au-help" hidden>
         ครั้งแรกกด "สมัครใหม่" ด้วยอีเมลที่ใช้อยู่ + ตั้งรหัสผ่านเอง (6 ตัวขึ้นไป) ไม่ต้องยืนยันอีเมล<br>
         สมัครแล้วยังเข้าไม่ได้จนกว่าหัวหน้าจะอนุมัติ<br>
@@ -444,7 +444,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       <div class="fg"><label for="a-pw">รหัสผ่าน</label><div class="au-pw"><input id="a-pw" type="password" autocomplete="current-password" minlength="6" required><button type="button" class="au-eye" id="a-eye" aria-pressed="false"></button></div></div>
       <label class="au-keep"><input type="checkbox" id="a-keep" checked>จำอีเมลไว้ในเครื่องนี้</label>
       <button type="submit" class="btn pri au-go" id="a-in">เข้าสู่ระบบ</button>
-      <p class="tm-msg" id="auth-msg"></p>
+      <p class="tm-msg" id="auth-msg" role="status"></p>
       <p class="au-new">ยังไม่มีบัญชี? <button type="button" class="btn link" id="a-up">สมัครใหม่</button></p>
     </form>
 
@@ -454,7 +454,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       <p class="hint">คนแรกที่กดปุ่มนี้จะเป็นหัวหน้าทีม (อนุมัติคนอื่นเข้าทีมได้) — กดได้ครั้งเดียว</p>
       <div class="fg"><label for="first-name">ชื่อที่ทีมเห็น</label><input id="first-name" maxlength="60" required></div>
       <div class="row"><button type="submit" class="btn pri" id="first-go">ฉันเป็นหัวหน้า</button><button type="button" class="btn link" id="first-join">ไม่ใช่หัวหน้า — ขอเข้าทีม</button></div>
-      <p class="tm-msg" id="first-msg"></p>
+      <p class="tm-msg" id="first-msg" role="status"></p>
     </form>
 
     <form id="v-join" class="card" hidden>
@@ -462,7 +462,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       <p class="hint">ส่งคำขอแล้วรอหัวหน้ากดอนุมัติ — หัวหน้าจะเห็นชื่อกับอีเมลนี้</p>
       <div class="fg"><label for="join-name">ชื่อที่ทีมเห็น</label><input id="join-name" maxlength="60" required></div>
       <button type="submit" class="btn pri" id="join-go">ส่งคำขอ</button>
-      <p class="tm-msg" id="join-msg"></p>
+      <p class="tm-msg" id="join-msg" role="status"></p>
     </form>
 
     <section id="v-wait" class="card" hidden>
@@ -484,7 +484,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 
 <div class="wms-shell" id="v-app" hidden>
 <div data-team-bar></div>
-<div class="wms-main">
+<div class="wms-main" role="main" data-main>
   <div class="tm-demo" data-demo hidden>
     <span>โหมดซ้อม — ข้อมูลอยู่ในเครื่องนี้เท่านั้น ยังไม่ได้ต่อ Supabase (คู่มือ docs/supabase-team.md)</span>
     <button type="button" class="btn" data-demo-reset>ล้างข้อมูลซ้อม</button>
@@ -545,7 +545,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         <div class="tk-erow"><button type="button" class="btn pri" id="tk-add">＋ เพิ่มงาน</button><button type="button" class="btn" id="tk-reset">คืนค่าเริ่มต้น</button></div>
         <datalist id="tk-links"></datalist>
       </div>
-      <p class="tm-msg" id="tk-msg"></p>
+      <p class="tm-msg" id="tk-msg" role="status"></p>
       <details class="tk-help" id="tk-help"><summary>วิธีใช้ · ลงปฏิทิน</summary>
         <p>ทำเสร็จแล้วกดวงกลมหน้างาน — จำชื่อคนติ๊ก + เวลา · กดวงกลมเขียวอีกที = ยกเลิก · ข้าม = รอบนี้ไม่ต้องทำ<br>แดง = เลยกำหนด (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · อำพัน = วันนี้ / ใกล้ถึง · แถบบนสุดคือวันที่ 1–สิ้นเดือน กดไอคอนงานเพื่อไปที่แถวนั้น · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง</p>
         <p>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
@@ -559,7 +559,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       </div>
       <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3></div>
       <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th>แก้ล่าสุด</th></tr></thead><tbody id="mem-tb"></tbody></table></div>
-      <p class="tm-msg" id="team-msg"></p>
+      <p class="tm-msg" id="team-msg" role="status"></p>
       <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
     </div>
 
@@ -568,7 +568,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       <p class="tm-data" id="imp-state"></p>
       <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ยกจาก</th><th>ในนั้นมี</th><th></th></tr></thead><tbody id="imp-tb"></tbody></table></div>
       <input type="file" id="imp-file" accept=".json,.html,.htm" hidden>
-      <p class="tm-msg" id="imp-msg"></p>
+      <p class="tm-msg" id="imp-msg" role="status"></p>
       <p class="tm-legend">ยกแล้ว ตารางกะ / สมุดกะ ทุกเครื่องใช้ชุดนี้ · ชีตเดิมไม่ถูกแก้อีก (เก็บไว้ดูย้อนหลังได้) · ยกซ้ำได้ แต่ของในแอปทีมจะถูกแทนทั้งชุด<br>ชีตเดิม = ใช้ URL กับรหัสตารางกะที่ตั้งไว้ในหน้าตั้งค่า WMS ของเครื่องนี้ · ไม่มี ใช้เครื่องที่เปิดตารางกะประจำ หรือกด "ส่งออกไฟล์" ในหน้าตารางกะเดิมแล้วยกจากไฟล์</p>
 
       <div class="tm-bar"><h3>สำรองไป Google Drive</h3></div>
@@ -578,12 +578,12 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         <textarea id="bk-lines" rows="3" readonly spellcheck="false" aria-label="3 บรรทัดสำหรับสคริปต์สำรอง"></textarea>
         <button type="button" class="btn pri" id="bk-copy">คัดลอก 3 บรรทัด</button> <button type="button" class="btn" id="bk-hide">ซ่อน</button>
       </div>
-      <p class="tm-msg" id="bk-msg"></p>
+      <p class="tm-msg" id="bk-msg" role="status"></p>
       <p class="tm-legend">ตั้งครั้งเดียว: script.google.com → โปรเจกต์ใหม่ → วางไฟล์ team-backup.gs → กด "สร้างรหัส" แล้ววาง 3 บรรทัดทับของเดิม → เลือก installBackup กด ▶ เรียกใช้ → อนุญาตสิทธิ์<br>ได้ไฟล์ทุกคืนตี 2 ในโฟลเดอร์ "Outbound Team สำรอง" ของ Drive คนตั้ง เก็บ 60 วัน · กู้ = ดาวน์โหลดไฟล์จาก Drive แล้วกด "เลือกไฟล์…" ในส่วนยกข้อมูลด้านบน · ไฟล์มีชื่อพนักงาน วันลา OT ทั้งหมด อย่าแชร์โฟลเดอร์</p>
 
       <div class="tm-bar"><h3>หน้าให้คนนอก — เปิดด้วยลิงก์ ไม่ต้องล็อกอิน</h3></div>
       <div class="tm-scroll"><table class="tm-t"><thead><tr><th>หน้า</th><th>เห็นอะไร</th><th>สถานะ</th><th>รหัสใหม่</th><th></th></tr></thead><tbody id="share-tb"></tbody></table></div>
-      <p class="tm-msg" id="share-msg"></p>
+      <p class="tm-msg" id="share-msg" role="status"></p>
       <p class="tm-legend">รหัสยาวอย่างน้อย 8 ตัว · HR กับ Logis ต้องคนละรหัส · ตั้งแล้วคัดลอกลิงก์ให้เอง<br>ใส่รหัสเดิมจาก Apps Script (HR_TOKEN / VIEW_TOKEN) ได้ — ลิงก์ที่ส่งไปแล้วใช้ต่อได้ทันที · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที · ฐานเก็บแค่ค่าแฮช ไม่มีใครดูรหัสย้อนหลังได้ ลืมก็ตั้งใหม่<br>เปิดลิงก์ล่าสุด = มีคนเปิดหน้านั้นจากลิงก์ (ไม่นับปุ่ม 🔗 ของหัวหน้า)</p>
 
       <div class="tm-bar"><h3>ปิดชีตตารางกะเดิม</h3></div>
@@ -597,6 +597,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 
 <script src="team-shell.js"></script>
 <script src="team-art.js"></script>
+<script src="team-ui.js"></script>
 <script src="team-config.js"></script>
 <script src="team-db.js"></script>
 <script src="../wms-settings.js"></script>
@@ -1143,8 +1144,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         '<td>' + num('warn', t.warn, 0, 60, 'เหลืองก่อนกี่วัน') + '</td>' +
         '<td><input type="text" class="tk-hw" data-f="how" value="' + esc(t.how) + '" maxlength="400" aria-label="วิธีทำ"></td>' +
         '<td><input type="text" class="tk-ln" data-f="link" value="' + esc(t.link) + '" list="tk-links" placeholder="หน้าในแอป / https://" aria-label="ลิงก์"></td>' +
-        '<td class="end">' + (i ? '<button type="button" class="btn" data-tk="up" title="เลื่อนขึ้น">↑</button> ' : '') +
-          '<button type="button" class="btn" data-tk="del" title="ลบงานนี้">✕</button></td></tr>';
+        '<td class="end">' + (i ? '<button type="button" class="btn" data-tk="up" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น">↑</button> ' : '') +
+          '<button type="button" class="btn" data-tk="del" title="ลบงานนี้" aria-label="ลบงานนี้">✕</button></td></tr>';
     }).join('') || '<tr><td colspan="9" class="tk-none">ยังไม่มีงาน — กด ＋ เพิ่มงาน</td></tr>';
   }
   /** แก้รายการในเครื่อง → headTasks (ทั้งรายการ) แล้วส่งขึ้นแอปทีม · fn คืน false = ไม่บันทึก */
@@ -1494,7 +1495,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   }
 
   function roleSelect(cur, attr) {
-    return '<select ' + attr + '>' + T.ROLES.map(function (r) {
+    return '<select ' + attr + ' aria-label="บทบาท">' + T.ROLES.map(function (r) {
       return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
     }).join('') + '</select>';
   }
@@ -1515,7 +1516,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       if (!head) {
         return '<tr class="' + cls + '"><td>' + esc(m.name) + '</td><td>' + esc(m.email) + '</td><td>' + T.ROLE_LABEL[m.role] + '</td><td>' + (m.active ? '✓' : 'ปิด') + '</td>' + by + '</tr>';
       }
-      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '"><td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '"></td><td>' + esc(m.email) + '</td>' +
+      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '"><td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '" aria-label="ชื่อ"></td><td>' + esc(m.email) + '</td>' +
         '<td>' + roleSelect(m.role, 'data-f="role"') + '</td><td><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + by + '</tr>';
     }).join('');
   }

@@ -277,7 +277,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
   it('หน้าแรกแอปทีม: ไม่มีแถบบนแบบแอปมือถือแล้ว · ในแอป = เมนูข้าง + หัวหน้าแบบ WMS · แท็บสลับด้วย #', () => {
     const html = read('team/index.html');
     expect(html).not.toMatch(/class="tm-head"|class="tm-tabs"|max-width:980px/);
-    expect(html).toMatch(/<div class="wms-shell" id="v-app" hidden>\s*<div data-team-bar><\/div>\s*<div class="wms-main">/);
+    expect(html).toMatch(/<div class="wms-shell" id="v-app" hidden>\s*<div data-team-bar><\/div>\s*<div class="wms-main" role="main" data-main>/);
     expect(html).toContain('<div class="mod-head">');
     expect(html).toContain('<script src="team-shell.js"></script>');
     expect(html).toContain('inPage: true');

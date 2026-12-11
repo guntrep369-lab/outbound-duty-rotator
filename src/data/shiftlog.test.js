@@ -1036,12 +1036,11 @@ describe('สมุดกะ — ตรวจตามกฎ web-design-guidelin
     const bad = (html.match(/<button[^>]*>(ⓘ|✓|＋|✕|×|‹|›|✎)<\/button>/g) || []).filter(b => !/aria-label=/.test(b));
     expect(bad).toEqual([]);
   });
-  it('6 กรอกผิด = ข้อความแดงใต้ช่อง แทนกล่องเด้ง · ปิดฟอร์มแล้วหาย', () => {
-    expect(html).toContain('function fieldErr(t,msg){');
-    expect(html).toContain("b.className='fld-err';b.setAttribute('role','alert');");
-    expect(html).toContain("t.setAttribute('aria-invalid','true');");
-    // เหลือกล่องเด้งแค่ตัวสำรอง (หาช่องไม่เจอ) กับรายการถูกคนอื่นลบไปแล้ว
-    expect((html.match(/alert\(/g) || []).length).toBe(2);
+  it('6 กรอกผิด = ข้อความแดงใต้ช่อง แทนกล่องเด้ง · ปิดฟอร์มแล้วหาย (ตัวช่วยอยู่ใน team-ui.js ใช้ทุกหน้า)', () => {
+    expect(html).toContain('<script src="../team-ui.js"></script>');
+    expect(html).not.toContain('function fieldErr(');
+    // เหลือกล่องเด้งแค่รายการถูกคนอื่นลบไปแล้ว
+    expect((html.match(/alert\(/g) || []).length).toBe(1);
     ['ใส่เลขออเดอร์', 'เลือกว่าติดเพราะอะไร', 'ใส่เรื่องที่ต้องตามต่อ', 'เลือกว่าผิดแบบไหน', 'ใส่เวลาที่งานเสร็จ เช่น 23:10', 'ใส่เป็นจำนวนคน 0–99']
       .forEach(m => expect(html).toContain("'" + m + "');"));
     ['function closeForm(saved)', 'function clClose()', 'function errClose(saved)'].forEach(fn => {
@@ -1050,11 +1049,10 @@ describe('สมุดกะ — ตรวจตามกฎ web-design-guidelin
     });
   });
   it('6 ช่องที่วาดใหม่หลังกรอกผิด — จำช่องไว้ด้วย selector แล้วชี้ช่องใหม่', () => {
-    expect(html).toContain('function fieldSel(i){');
     expect(html).toContain("var sel=fieldSel(i);_rq.next=null;renderReq();fieldErr(sel,'ใส่เป็นตัวเลข');");
   });
   it('7 กดปุ่มรัวๆ บนมือถือไม่ซูม (หน้าเว็บยังซูมสองนิ้วได้)', () => {
-    expect(html).toContain('button,a,label,input,select,textarea,summary,[role=button]{touch-action:manipulation}');
+    expect(read('team/team-ui.js')).toContain('button,a,label,input,select,textarea,summary,[role=button],[onclick]{touch-action:manipulation}');
     expect(html).not.toMatch(/user-scalable=no|maximum-scale=1/);
   });
   it('8 หัวข้อทุกกล่องเป็นหัวข้อจริงสำหรับโปรแกรมอ่านจอ', () => {

@@ -167,7 +167,7 @@ body{background:var(--wms-bg)}
       <div class="hr-nav" id="nav-lv" hidden>
         <input id="lv-month" type="month" onchange="render()" aria-label="เดือน">
       </div>
-      <input id="q" type="text" autocomplete="off" placeholder="ค้นหาชื่อ" oninput="render()">
+      <input id="q" type="search" autocomplete="off" aria-label="ค้นหาชื่อ" placeholder="ค้นหาชื่อ" oninput="render()">
     </div>
 
     <section class="hr-pg" id="pg-sch">
@@ -212,6 +212,7 @@ body{background:var(--wms-bg)}
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
 <script src="../team-share.js"></script>
+<script src="../team-ui.js"></script>
 <script src="../../wms-shifts.js"></script>
 <script src="roster-people.js"></script>
 <script src="roster-calc.js"></script>
@@ -255,7 +256,7 @@ function showSetup(msg){
 }
 function saveSetup(){
   var code=el('s-code').value.trim();
-  if(!code){alert('ใส่รหัส HR');return;}
+  if(!code){fieldErr('#s-code','ใส่รหัส HR');return;}
   writeCfg({code:code});load();
 }
 function resetSetup(){writeCfg(null);D=null;showSetup('');}

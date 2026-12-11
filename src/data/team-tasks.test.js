@@ -372,7 +372,7 @@ describe('หน้าในแอป', () => {
 
   it('ลิงก์ที่งานชี้ไปเปิดแท็บนั้นได้จริง (#month #req #rep ในสมุดกะ · #periods ในตารางกะ)', () => {
     expect(read('team/shiftlog/index.html')).toContain("if(/^#(day|month|rep|req)$/.test(location.hash))");
-    expect(read('team/roster/index.html')).toContain("if(location.hash==='#periods')");
+    expect(read('team/roster/index.html')).toContain("if(/^#(employees|leave|periods|shifts|holidays|kpi)$/.test(location.hash))showPage(location.hash.slice(1));");
     for (const [l] of TK.LINKS) {
       const [p, h] = l.split('#');
       expect(fs.existsSync(path.resolve(__dirname, '../../public/team', p, 'index.html')), l).toBe(true);

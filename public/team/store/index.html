@@ -25,6 +25,7 @@
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script><!-- กดปุ่มรัวๆ บนมือถือไม่ซูม -->
 <script src="store-db.js"></script>
 <script src="store.js"></script>
 <style>
@@ -247,7 +248,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     </nav>
   </div>
 
-  <div class="st-main">
+  <div class="st-main" role="main" data-main>
 
 <!-- ═══ สต๊อก ═══ -->
 <section id="p-stock" class="page on">

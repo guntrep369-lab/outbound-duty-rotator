@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../../wms-theme.css">
 <!-- หน้าของแอปทีม Outbound — เข้าด้วยบัญชีทีม ข้อมูลอยู่บน Supabase ของทีม (ไม่ใช่ WMS gate / ชีต) -->
 <script src="../team-shell.js"></script>
+<script src="../team-ui.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
 <script src="../team-gate.js" data-page="shiftlog"></script>
@@ -165,11 +166,6 @@
 /* ═══ ฟอร์มแบบป๊อปอัป — มือถือเต็มจอ ปุ่มบันทึกอยู่ล่างเสมอ ═══ */
 .sheet-bg{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}
 .sheet-bg[hidden],.sheet [hidden]{display:none!important}
-/* กดปุ่มรัวๆ บนมือถือไม่ซูม (แตะสองทีเพื่อซูมปิดเฉพาะปุ่ม / ช่องกรอก — หน้าเว็บยังซูมด้วยสองนิ้วได้) */
-button,a,label,input,select,textarea,summary,[role=button]{touch-action:manipulation}
-/* กรอกผิด — ข้อความแดงใต้ช่อง (fieldErr) */
-.fld-err{position:fixed;z-index:3000;max-width:min(300px,calc(100vw - 16px));background:#dc2626;color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;padding:6px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}
-.is-err{outline:2px solid #dc2626!important;outline-offset:1px;border-color:#dc2626!important}
 .rp-plink{color:inherit;text-decoration:none;font-weight:600}
 .rp-plink:hover,.rp-plink:focus-visible{text-decoration:underline}
 .sheet{background:var(--surface);border-radius:var(--radius);width:560px;max-width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.25)}
@@ -589,7 +585,7 @@ button.rc{font-family:inherit;cursor:pointer}
     </nav>
   </div>
 
-  <div class="sl-main">
+  <div class="sl-main" role="main" data-main>
 
 <!-- ═══ ต่องาน ═══ -->
 <div id="page-log" class="page active">
@@ -990,40 +986,6 @@ function log(){if(!data.shiftLog||typeof data.shiftLog!=='object'||Array.isArray
 function author(){return (window.TeamGate&&TeamGate.name())||'';}
 
 function el(id){return document.getElementById(id);}
-/* กรอกผิด — ข้อความแดงใต้ช่องนั้น (แทนกล่องเด้ง alert) · t = ช่อง (element หรือ selector) · โปรแกรมอ่านจออ่านให้ (role=alert)
-   ช่องที่วาดใหม่หลังกรอกผิดให้ส่ง selector (fieldSel) จะได้หาช่องใหม่เจอ · พิมพ์ใหม่ / 6 วินาที / ปิดฟอร์ม = หาย */
-var _fe=null;
-function fieldSel(i){
-  if(i.id)return '#'+i.id;
-  var q=i.tagName.toLowerCase();for(var k in i.dataset)q+='[data-'+k.replace(/[A-Z]/g,function(c){return '-'+c.toLowerCase();})+'="'+String(i.dataset[k]).replace(/["\\]/g,'\\$&')+'"]';
-  return q;
-}
-function fieldErrOff(){
-  if(!_fe)return;clearTimeout(_fe.timer);
-  if(_fe.t){_fe.t.classList.remove('is-err');_fe.t.removeAttribute('aria-invalid');}
-  if(_fe.box.parentNode)_fe.box.remove();
-  window.removeEventListener('scroll',fieldErrPlace,true);window.removeEventListener('resize',fieldErrPlace);_fe=null;
-}
-function fieldErrPlace(){
-  if(!_fe)return;var t=_fe.t,b=_fe.box;
-  if(!t||!t.isConnected||!t.getClientRects().length){fieldErrOff();return;}
-  var r=t.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight,top=r.bottom+6;
-  if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
-  b.style.top=top+'px';b.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
-}
-function fieldErr(t,msg){
-  fieldErrOff();
-  if(typeof t==='string')t=document.querySelector(t);
-  if(!t||!t.isConnected||!t.getClientRects().length){alert(msg);return;}   // หาช่องไม่เจอ — กล่องเด้งแบบเดิม
-  var b=document.createElement('div');b.className='fld-err';b.setAttribute('role','alert');b.textContent=msg;
-  document.body.appendChild(b);t.classList.add('is-err');t.setAttribute('aria-invalid','true');
-  _fe={t:t,box:b,timer:setTimeout(fieldErrOff,6000)};
-  var f=t.matches('input,select,textarea')?t:t.querySelector('input,select,textarea,button');
-  if(f&&f.focus)f.focus({preventScroll:false});
-  fieldErrPlace();requestAnimationFrame(fieldErrPlace);
-  window.addEventListener('scroll',fieldErrPlace,true);window.addEventListener('resize',fieldErrPlace);
-  t.addEventListener('input',fieldErrOff,{once:true});t.addEventListener('change',fieldErrOff,{once:true});
-}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 function hm(ts){return new Date(ts).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});}
 // done = เพิ่งบันทึกสำเร็จ เครื่องหมายถูกวาดตัวเอง · ผิดสั่นครั้งเดียวตอนเพิ่งพัง ลองใหม่แล้วพังซ้ำไม่สั่นอีก

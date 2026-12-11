@@ -380,7 +380,11 @@
     '@keyframes tsh-fade{from{opacity:0}}' +
     '@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}' +
     '@media (min-width:1024px){.tsh-tabs,.tsh-sheet{display:none!important}}' +
-    '@media print{[data-team-bar],.tsh-tabs,.tsh-sheet{display:none!important}}';
+    '@media print{[data-team-bar],.tsh-tabs,.tsh-sheet,.tsh-skip{display:none!important}}' +
+    // ข้ามไปเนื้อหา — คนใช้คีย์บอร์ดกด Tab ครั้งแรกเห็นปุ่มนี้ ไม่ต้องไล่ผ่านเมนูทุกครั้ง
+    '.tsh-skip{position:fixed;left:8px;top:-60px;z-index:4000;background:#4F46E5;color:#fff;font-weight:600;font-size:14px;line-height:1.2;font-family:inherit;padding:10px 14px;border-radius:8px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}' +
+    '.tsh-skip:focus{top:8px;outline:2px solid #fff;outline-offset:-4px}' +
+    '[data-main]:focus{outline:none}';
   (doc.head || doc.documentElement).appendChild(css);
 
   var last = null, drawn = '';
@@ -395,8 +399,20 @@
     if (!last) return;
     if (sig(last) !== drawn) mount();
   }
+  /** ปุ่ม ข้ามไปเนื้อหา — ตัวแรกในหน้า ชี้ไปที่ [data-main] ของหน้านั้น (ไม่เปลี่ยน # ในที่อยู่เว็บ หน้าแรกใช้ # เป็นหน้า) */
+  function skipLink() {
+    if (!doc.querySelector || !doc.body) return;
+    var m = doc.querySelector('[data-main]');
+    if (!m || doc.querySelector('.tsh-skip')) return;
+    if (!m.hasAttribute('tabindex')) m.setAttribute('tabindex', '-1');
+    var a = doc.createElement('a');
+    a.className = 'tsh-skip no-print'; a.href = '#'; a.textContent = 'ข้ามไปเนื้อหา';
+    a.addEventListener('click', function (e) { e.preventDefault(); var t = doc.querySelector('[data-main]'); if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: 'start' }); } });
+    doc.body.insertBefore(a, doc.body.firstChild);
+  }
   function mount(o) {
     last = o = o || last || {};
+    skipLink();
     [].forEach.call(doc.querySelectorAll('[data-team-bar]'), function (slot) {
       slot.className = 'sysbar no-print';
       slot.setAttribute('role', 'complementary');
