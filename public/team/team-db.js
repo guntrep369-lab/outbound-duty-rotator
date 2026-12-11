@@ -15,6 +15,7 @@
  *   shareState() → {hr, logis, backup} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
  *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์ · ไม่นับเป็นการเปิดลิงก์)
  *   backup(token) → {kind:'outbound-team-backup', v, made, rows:[{k, v, rev, at, by}]} ทุกก้อน — ที่สคริปต์สำรองเรียก (team-backup.gs)
+ *   ของจริงเท่านั้น: rpc(ชื่อฟังก์ชัน, args) · onTables([ตาราง…], fn) — ใช้โดยคลังของใช้ (store/store-db.js มีโหมดซ้อมของตัวเอง)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamDB
  */
@@ -266,6 +267,15 @@
         return true;
       },
       backup: function (token) { return rpc('team_backup', { p_token: token == null ? '' : String(token) }); },
+      /** เรียกฟังก์ชันใน SQL ตรง ๆ (คลังของใช้ — public/team/store/store-db.js) */
+      rpc: rpc,
+      /** ฟังตารางอื่นของทีม (เช่น store_*) มีแถวเปลี่ยน = fn(ชื่อตาราง) · คืนตัวหยุดฟัง */
+      onTables: function (tables, fn) {
+        var ch = c.channel('team-' + tables.join('-'));
+        tables.forEach(function (t) { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, function () { fn(t); }); });
+        ch.subscribe();
+        return function () { c.removeChannel(ch); };
+      },
     };
   }
 

@@ -610,6 +610,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 <script src="shiftlog/shiftlog.js"></script>
 <script src="team-today.js"></script>
 <script src="team-tasks.js"></script>
+<script src="store/store-db.js"></script>
 <script>
 (function () {
   'use strict';
@@ -845,8 +846,10 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '');
     $('td-body').innerHTML = t ? shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
-        (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>';
+        (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
+        (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
+    storeSum();
   }
   /** การ์ดกะของวันนี้ เรียงตามเวลาเข้า — กะที่ทำงานอยู่ขอบสีม่วง · กะที่เลยเวลาเลิกแล้วยังไม่กด 🏁 เตือน */
   function shiftCards(t) {
@@ -880,7 +883,34 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
         '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
         (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>' +
-      errTile(t.err) + '</div>';
+      errTile(t.err) + storeTile() + '</div>';
+  }
+  /** คลังของใช้ — ตัวเลขจากหน้าคลัง / store_summary (จำในเครื่อง wms:team:store:sum) · ยังไม่ใส่ของเลย = ไม่ขึ้นการ์ด */
+  var STORE_SUM = 'wms:team:store:sum', storeAt = 0;
+  function readSum() { try { var d = JSON.parse(localStorage.getItem(STORE_SUM) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+  function storeTile() {
+    var s = readSum();
+    if (!s || !(s.items || s.eq)) return '';
+    var need = (s.out || 0) + (s.low || 0), sub = [];
+    if (s.out) sub.push('หมด ' + s.out);
+    if (s.low) sub.push('ใกล้หมด ' + s.low);
+    if (s.late) sub.push('อุปกรณ์เลยกำหนดคืน ' + s.late);
+    if (s.fix) sub.push('รอซ่อม ' + s.fix);
+    if (s.po) sub.push('ใบสั่งค้างรับ ' + s.po + (s.po_late ? ' (เลยกำหนด ' + s.po_late + ')' : ''));
+    return '<a class="td-tile' + (s.out || s.late ? ' warn' : '') + '" href="store/' + Q + (need ? '#order' : s.late ? '#eq' : '') + '"><div><small>คลังของใช้ · ต้องสั่ง</small><b>' + need + '</b>' +
+      '<div class="td-sub">' + (sub.length ? sub.join(' · ') : 'ของพอ · อุปกรณ์ครบ') + '</div></div>' + (sub.length ? '' : img('mascot-ok')) + '</a>';
+  }
+  /** ถามตัวเลขคลังจากฐานไม่เกินนาทีละครั้ง (เปิดหน้าแรก / ทุกนาที) — เปลี่ยนแล้ววาดใหม่ + เลขบนเมนูตาม */
+  async function storeSum() {
+    if (!window.StoreDB || !db || Date.now() - storeAt < 60000) return;
+    storeAt = Date.now();
+    try {
+      var r = await StoreDB.open(db).summary(), old = readSum() || {};
+      var s = { n: (r.out || 0) + (r.low || 0) + (r.late || 0), late: r.late || 0, items: r.items || 0, out: r.out || 0, low: r.low || 0,
+        eq: r.eq || 0, fix: r.fix || 0, po: r.po || 0, po_late: r.po_late || 0, at: Date.now() };
+      localStorage.setItem(STORE_SUM, JSON.stringify(s));
+      if (['n', 'late', 'items', 'out', 'low', 'eq', 'fix', 'po', 'po_late'].some(function (k) { return (old[k] || 0) !== s[k]; })) renderHome();
+    } catch (e) { /* ยังไม่ได้อยู่ในทีม / เน็ตหลุด — ใช้ตัวเลขเดิม */ }
   }
   /** ส่งถูกเดือนนี้ — ความแม่นยำจากแท็บ 🎯 ส่งผิดของสมุดกะ · เหลืองเมื่อมีหลุดถึงลูกค้า หรือมีกะยังไม่ตอบ */
   function errTile(e) {
@@ -1404,10 +1434,13 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       say('bk-msg', '');
       try {
         if (act === 'down') {
-          var rows = await db.kvSince(0);
-          if (!rows.length) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
-          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows, 'browser')));
-          return say('bk-msg', '✓ ดาวน์โหลดแล้ว ' + rows.length + ' ก้อน · กู้ได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล', true);
+          var rows = await db.kvSince(0), st = [];
+          // คลังของใช้อยู่คนละตาราง (store_*) — ใส่รวมในไฟล์เดียวกัน เหมือนสำรองไป Drive · กู้คลังที่หน้าคลังของใช้ ✏ แก้รายการ
+          if (window.StoreDB) { try { st = await StoreDB.open(db).exportRows(); } catch (e) { st = null; } }
+          if (!rows.length && !(st && st.length)) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
+          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows.concat(st || []), 'browser')));
+          return say('bk-msg', '✓ ดาวน์โหลดแล้ว ' + rows.length + ' ก้อน' + (st && st.length ? ' + คลังของใช้ ' + st.length + ' ก้อน' : st === null ? ' (คลังของใช้ดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
+            ' · กู้ตารางกะได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล · กู้คลังที่หน้าคลังของใช้', true);
         }
         if (act === 'off') {
           if (!confirm('ปิดการสำรองไป Drive?\n\nสคริปต์จะสำรองไม่ได้ทันที (ไฟล์เดิมใน Drive ยังอยู่)\nเลิกตั้งเวลาในสคริปต์ด้วย stopBackup')) return;

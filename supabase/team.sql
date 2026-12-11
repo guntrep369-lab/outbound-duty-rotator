@@ -10,6 +10,7 @@
 --   • คนแรกที่สมัครแล้วกด "ฉันเป็นหัวหน้า" ได้เป็นหัวหน้าคนแรก ต่อจากนั้นทุกคนต้องขอเข้าทีม
 --     แล้วหัวหน้ากดอนุมัติ — ผูกกับบัญชีที่สมัคร ไม่ใช่อีเมลที่พิมพ์ จึงสวมรอยไม่ได้
 --  สิทธิ์: head = หัวหน้า / รอง (จัดการคน + แก้ทุกอย่าง) · lead = หัวหน้ากะ (แก้ข้อมูล) · viewer = ดูอย่างเดียว
+--  ตารางกะ / สมุดกะ อยู่ใน team_kv · คลังของใช้ (วัสดุ + อุปกรณ์) อยู่ในตาราง store_* ครึ่งล่างของไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 
 -- ── ตาราง ───────────────────────────────────────────────────────────────────
@@ -450,7 +451,7 @@ end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
---  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv
+--  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
 --  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
 --  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
@@ -463,8 +464,10 @@ begin
   if public.team_hash(trim(coalesce(p_token, ''))) <> h then
     raise exception 'รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์' using errcode = 'P0001';
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('k', k, 'v', v, 'rev', rev, 'at', at, 'by', by) order by k collate "C"), '[]'::jsonb)
-    into items from public.team_kv;
+  select coalesce(jsonb_agg(x order by x ->> 'k' collate "C"), '[]'::jsonb) into items from (
+    select jsonb_build_object('k', k, 'v', v, 'rev', rev, 'at', at, 'by', by) x from public.team_kv
+    union all
+    select value from jsonb_array_elements(public.store_rows())) s;
   update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
   return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
 end $$;
@@ -477,6 +480,818 @@ revoke execute on function public.team_hash(text), public.team_set_share(text, t
   from public, anon, authenticated;
 grant execute on function public.team_set_share(text, text), public.team_share_state() to authenticated;
 grant execute on function public.team_share_hr(text), public.team_share_logis(text), public.team_backup(text) to anon, authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  คลังของใช้ทีม (public/team/store/) — วัสดุสิ้นเปลือง + อุปกรณ์ · คลังเดียว
+--   • ยอดคงเหลือ = store_items.qty แก้ได้ผ่านฟังก์ชันเท่านั้น · ทุกการขยับเป็นแถวใน store_moves (ไม่ลบ — กลับรายการแทน)
+--   • ฟังก์ชันที่เขียนทุกตัวเข้าคิวเดียวกัน สองเครื่องกดพร้อมกันไม่ทับกัน ไม่ติดลบ · เลขรันใหม่ = มากสุด + 1
+--   • หัวหน้ากะ (lead) ขึ้นไป: เบิก รับ คืน นับ · รับของตามใบสั่ง · ยืม คืน แจ้งซ่อม ซ่อม ตรวจอุปกรณ์
+--     หัวหน้า (head): แก้รายการของ / อุปกรณ์ / ใบสั่งซื้อ · กลับรายการ · เปลี่ยนสถานะอุปกรณ์ · กู้จากไฟล์สำรอง
+--   • คนดู (viewer) อ่านได้อย่างเดียว · คนนอกทีมอ่านไม่ได้เลย
+--   • โหมดซ้อม (public/team/store/store-db.js) ทำตามกฎชุดเดียวกัน — tests เทียบสองแบบ (src/data/team-store-db.test.js)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.store_items (
+  id        text primary key check (id ~ '^S\d{4,}$'),
+  name      text not null check (length(name) between 1 and 80),
+  unit      text not null default 'ชิ้น' check (length(unit) between 1 and 20),
+  cat       text not null default '' check (length(cat) <= 40),
+  size      text not null default '' check (length(size) <= 40),
+  place     text not null default '' check (length(place) <= 40),
+  barcode   text not null default '' check (length(barcode) <= 60),
+  min_qty   numeric(14,2) not null default 0 check (min_qty >= 0),
+  price     numeric(14,2) not null default 0 check (price >= 0),
+  lead_days integer not null default 7 check (lead_days between 0 and 365),
+  sort      integer not null default 0,
+  note      text not null default '' check (length(note) <= 120),
+  active    boolean not null default true,
+  qty       numeric(14,2) not null default 0 check (qty >= 0),
+  at        timestamptz not null default now(),
+  by        text not null default ''
+);
+create unique index if not exists store_items_name on public.store_items (lower(name)) where active;
+create unique index if not exists store_items_barcode on public.store_items (barcode) where active and barcode <> '';
+
+create table if not exists public.store_po (
+  id     bigint primary key,
+  no     text not null check (length(no) between 1 and 40),
+  sup    text not null default '' check (length(sup) <= 60),
+  day    date not null,
+  due    date,
+  note   text not null default '' check (length(note) <= 120),
+  lines  jsonb not null default '[]',         -- [{item, qty, price, got}]
+  status text not null default 'open' check (status in ('open', 'part', 'done', 'cancel')),
+  at     timestamptz not null default now(),
+  by     text not null default '',
+  closed timestamptz
+);
+create unique index if not exists store_po_no on public.store_po (lower(no));
+
+-- in = รับเข้า · out = เบิก · ret = คืน · adj = นับ / ยอดตั้งต้น · undo = กลับรายการ (qty ติดลบของแถวเดิม)
+create table if not exists public.store_moves (
+  id    bigint primary key,
+  day   date not null,
+  at    timestamptz not null default now(),
+  item  text not null references public.store_items (id),
+  kind  text not null check (kind in ('in', 'out', 'ret', 'adj', 'undo')),
+  qty   numeric(14,2) not null check (qty <> 0),
+  who   text not null default '' check (length(who) <= 60),
+  doc   text not null default '' check (length(doc) <= 40),
+  note  text not null default '' check (length(note) <= 120),
+  po    bigint references public.store_po (id),
+  undo  bigint unique,
+  batch bigint not null,
+  by    text not null default '',
+  uid   uuid
+);
+create index if not exists store_moves_day on public.store_moves (day);
+create index if not exists store_moves_item on public.store_moves (item, day);
+
+-- สถานะ: ok พร้อมใช้ · use ยืมอยู่ · wait รอซ่อม · fix ส่งซ่อม · bad เสีย · lost หาย · off ปลดระวาง
+create table if not exists public.store_equip (
+  id       text primary key check (id ~ '^[A-Z0-9][A-Z0-9_-]{1,19}$'),
+  type     text not null check (type ~ '^[A-Z]{2,5}$'),
+  name     text not null check (length(name) between 1 and 80),
+  model    text not null default '' check (length(model) <= 60),
+  serial   text not null default '' check (length(serial) <= 60),
+  place    text not null default '' check (length(place) <= 40),
+  price    numeric(14,2) not null default 0 check (price >= 0),
+  bought   date,
+  note     text not null default '' check (length(note) <= 120),
+  status   text not null default 'ok' check (status in ('ok', 'use', 'wait', 'fix', 'bad', 'lost', 'off')),
+  holder   text not null default '' check (length(holder) <= 60),
+  due      date,
+  out_day  date,
+  checked  date,
+  check_ok boolean,
+  at       timestamptz not null default now(),
+  by       text not null default ''
+);
+create unique index if not exists store_equip_serial on public.store_equip (serial) where serial <> '';
+
+create table if not exists public.store_elog (
+  id    bigint primary key,
+  equip text not null references public.store_equip (id),
+  kind  text not null check (kind in ('add', 'edit', 'borrow', 'return', 'repair', 'fix', 'check', 'status')),
+  day   date not null,
+  at    timestamptz not null default now(),
+  st    text not null,
+  who   text not null default '',
+  note  text not null default '',
+  info  jsonb not null default '{}',
+  by    text not null default '',
+  uid   uuid
+);
+create index if not exists store_elog_day on public.store_elog (day);
+create index if not exists store_elog_equip on public.store_elog (equip, id);
+
+alter table public.store_items enable row level security;
+alter table public.store_po enable row level security;
+alter table public.store_moves enable row level security;
+alter table public.store_equip enable row level security;
+alter table public.store_elog enable row level security;
+revoke insert, update, delete, truncate on public.store_items, public.store_po, public.store_moves, public.store_equip, public.store_elog
+  from anon, authenticated;
+revoke all on public.store_items, public.store_po, public.store_moves, public.store_equip, public.store_elog from anon;
+grant select on public.store_items, public.store_po, public.store_moves, public.store_equip, public.store_elog to authenticated;
+
+drop policy if exists store_items_read on public.store_items;
+create policy store_items_read on public.store_items for select to authenticated using (public.team_role() is not null);
+drop policy if exists store_po_read on public.store_po;
+create policy store_po_read on public.store_po for select to authenticated using (public.team_role() is not null);
+drop policy if exists store_moves_read on public.store_moves;
+create policy store_moves_read on public.store_moves for select to authenticated using (public.team_role() is not null);
+drop policy if exists store_equip_read on public.store_equip;
+create policy store_equip_read on public.store_equip for select to authenticated using (public.team_role() is not null);
+drop policy if exists store_elog_read on public.store_elog;
+create policy store_elog_read on public.store_elog for select to authenticated using (public.team_role() is not null);
+
+-- ── ตัวช่วย (ใช้ภายในเท่านั้น) ──────────────────────────────────────────────────
+-- วันนี้ตามเวลาไทย (+7 ตลอดปี ไม่มีเวลาออมแสง)
+create or replace function public.store_today() returns date
+language sql stable set search_path = public as $$ select ((now() at time zone 'UTC') + interval '7 hours')::date $$;
+
+-- ข้อความจาก JSON: ตัดช่องว่างหัวท้าย ยาวไม่เกิน n ตัว · ไม่ใช่ข้อความ = ว่าง
+create or replace function public.store_txt(j jsonb, n integer) returns text
+language sql immutable set search_path = public as $$
+  select case when jsonb_typeof(j) = 'string' then left(btrim(j #>> '{}', E' \t\r\n'), n) else '' end
+$$;
+
+-- ข้อความจากช่องข้อความของฟังก์ชัน
+create or replace function public.store_str(p text, n integer) returns text
+language sql immutable set search_path = public as $$ select left(btrim(coalesce(p, ''), E' \t\r\n'), n) $$;
+
+-- ตัวเลขจาก JSON ปัดสองตำแหน่ง · ไม่ใช่ตัวเลข = null
+create or replace function public.store_num(j jsonb) returns numeric
+language sql immutable set search_path = public as $$
+  select case when jsonb_typeof(j) = 'number' then round((j #>> '{}')::numeric, 2) end
+$$;
+
+-- 'YYYY-MM-DD' → วันที่ · ว่าง = null · ผิดรูป = แจ้ง
+create or replace function public.store_date(p text) returns date
+language plpgsql immutable set search_path = public as $$
+begin
+  if coalesce(p, '') = '' then return null; end if;
+  if p !~ '^20\d\d-\d\d-\d\d$' then raise exception 'วันที่ไม่ถูกต้อง: %', p using errcode = 'P0001'; end if;
+  return p::date;
+exception when datetime_field_overflow or invalid_datetime_format then
+  raise exception 'วันที่ไม่ถูกต้อง: %', p using errcode = 'P0001';
+end $$;
+
+-- วันที่ลงรายการ: ว่าง = วันนี้ · ล่วงหน้าไม่ได้ · ย้อนหลังไม่เกิน 62 วัน
+create or replace function public.store_day(p text) returns date
+language plpgsql stable set search_path = public as $$
+declare d date := public.store_date(p); t date := public.store_today();
+begin
+  if d is null then return t; end if;
+  if d > t then raise exception 'ลงวันที่ล่วงหน้าไม่ได้' using errcode = 'P0001'; end if;
+  if d < t - 62 then raise exception 'ลงย้อนหลังได้ไม่เกิน 62 วัน' using errcode = 'P0001'; end if;
+  return d;
+end $$;
+
+-- คนที่กำลังบันทึก: หัวหน้ากะขึ้นไป (p_head = เฉพาะหัวหน้า) · เข้าคิวเขียนของคลัง · คืนชื่อสมาชิก
+create or replace function public.store_who(p_head boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found or m.role not in ('head', 'lead') then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
+  if p_head and m.role <> 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(7262001);
+  return coalesce(nullif(m.name, ''), case when m.role = 'head' then 'หัวหน้า' else 'หัวหน้ากะ' end);
+end $$;
+
+-- ชื่อสถานะอุปกรณ์ในข้อความแจ้ง
+create or replace function public.store_st(s text) returns text
+language sql immutable set search_path = public as $$
+  select case s when 'ok' then 'พร้อมใช้' when 'use' then 'ยืมอยู่' when 'wait' then 'รอซ่อม' when 'fix' then 'ส่งซ่อม'
+    when 'bad' then 'เสีย' when 'lost' then 'หาย' when 'off' then 'ปลดระวาง' else s end
+$$;
+
+-- สถานะใบสั่งจากยอดรับ: ครบทุกบรรทัด = done · รับบ้าง = part · ยังไม่รับ = open (ยกเลิกแล้วคงเดิม)
+create or replace function public.store_po_fix(p_id bigint) returns public.store_po
+language plpgsql security definer set search_path = public as $$
+declare p public.store_po; n_all int; n_full int; n_got int;
+begin
+  select * into p from public.store_po where id = p_id;
+  if p.status = 'cancel' then return p; end if;
+  select count(*), count(*) filter (where (x ->> 'got')::numeric >= (x ->> 'qty')::numeric), count(*) filter (where (x ->> 'got')::numeric > 0)
+    into n_all, n_full, n_got from jsonb_array_elements(p.lines) x;
+  update public.store_po set
+    status = case when n_full = n_all then 'done' when n_got > 0 then 'part' else 'open' end,
+    closed = case when n_full = n_all then coalesce(closed, now()) end
+  where id = p_id returning * into p;
+  return p;
+end $$;
+
+-- ── รายการของ (หัวหน้า) ─────────────────────────────────────────────────────────
+-- p_items = [{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty?}]
+-- มี id = แก้ (ช่องที่ไม่ส่งมาคงเดิม · qty แก้ตรงนี้ไม่ได้ ต้องนับ) · ไม่มี id = ของใหม่ qty = ยอดตั้งต้น
+-- เลิกใช้ได้เมื่อของเหลือ 0 · ชื่อ / บาร์โค้ดซ้ำกับของที่ใช้อยู่ไม่ได้ · คืน {items, moves}
+create or replace function public.store_items_save(p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(true);
+  it jsonb; cur public.store_items; hit boolean; v_id text; v_name text; v_bar text; v_act boolean;
+  v_min numeric; v_price numeric; v_lead numeric; v_sort numeric; v_qty numeric; k int; n int;
+  mv public.store_moves; bat bigint; out_items jsonb := '[]'; out_moves jsonb := '[]';
+begin
+  if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p_items);
+  if k = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if k > 500 then raise exception 'ส่งทีละไม่เกิน 500 รายการ' using errcode = 'P0001'; end if;
+  for it in select x from jsonb_array_elements(p_items) x loop
+    if jsonb_typeof(it) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_id := public.store_txt(it -> 'id', 20);
+    hit := false;
+    if v_id <> '' then
+      select * into cur from public.store_items where id = v_id;
+      if not found then raise exception 'ไม่พบของรหัส %', v_id using errcode = 'P0001'; end if;
+      hit := true;
+    end if;
+    v_name := case when it ? 'name' then public.store_txt(it -> 'name', 80) when hit then cur.name else '' end;
+    if v_name = '' then raise exception 'ใส่ชื่อของ' using errcode = 'P0001'; end if;
+    v_min := case when it ? 'min_qty' then public.store_num(it -> 'min_qty') when hit then cur.min_qty else 0 end;
+    v_price := case when it ? 'price' then public.store_num(it -> 'price') when hit then cur.price else 0 end;
+    v_lead := case when it ? 'lead_days' then public.store_num(it -> 'lead_days') when hit then cur.lead_days else 7 end;
+    v_sort := case when it ? 'sort' then public.store_num(it -> 'sort') when hit then cur.sort else 0 end;
+    if v_min is null or v_min < 0 or v_min > 1e9 or v_price is null or v_price < 0 or v_price > 1e9
+       or v_lead is null or v_lead <> trunc(v_lead) or v_lead < 0 or v_lead > 365
+       or v_sort is null or v_sort <> trunc(v_sort) or v_sort < 0 or v_sort > 99999 then
+      raise exception 'ตัวเลขไม่ถูกต้อง: %', v_name using errcode = 'P0001';
+    end if;
+    if not hit and not (it ? 'sort') then select coalesce(max(sort), -1) + 1 into v_sort from public.store_items; end if;
+    v_act := case when jsonb_typeof(it -> 'active') = 'boolean' then (it ->> 'active')::boolean when hit then cur.active else true end;
+    if hit and cur.active and not v_act and cur.qty <> 0 then
+      raise exception '% ยังมีของ % % — เบิกออกหรือนับให้เหลือ 0 ก่อนเลิกใช้', v_name, trim_scale(cur.qty), cur.unit using errcode = 'P0001';
+    end if;
+    if v_act and exists (select 1 from public.store_items where active and lower(name) = lower(v_name) and id <> v_id) then
+      raise exception 'ชื่อ "%" มีอยู่แล้ว', v_name using errcode = 'P0001';
+    end if;
+    v_bar := case when it ? 'barcode' then public.store_txt(it -> 'barcode', 60) when hit then cur.barcode else '' end;
+    if v_act and v_bar <> '' and exists (select 1 from public.store_items where active and barcode = v_bar and id <> v_id) then
+      raise exception 'บาร์โค้ด % ซ้ำกับของอื่น', v_bar using errcode = 'P0001';
+    end if;
+    v_qty := 0;
+    if not hit and it ? 'qty' then
+      v_qty := public.store_num(it -> 'qty');
+      if v_qty is null or v_qty < 0 or v_qty > 1e9 then raise exception 'ยอดตั้งต้นของ % ไม่ถูกต้อง', v_name using errcode = 'P0001'; end if;
+    end if;
+    if hit then
+      update public.store_items set name = v_name,
+        unit = case when it ? 'unit' then coalesce(nullif(public.store_txt(it -> 'unit', 20), ''), 'ชิ้น') else unit end,
+        cat = case when it ? 'cat' then public.store_txt(it -> 'cat', 40) else cat end,
+        size = case when it ? 'size' then public.store_txt(it -> 'size', 40) else size end,
+        place = case when it ? 'place' then public.store_txt(it -> 'place', 40) else place end,
+        barcode = v_bar, min_qty = v_min, price = v_price, lead_days = v_lead, sort = v_sort,
+        note = case when it ? 'note' then public.store_txt(it -> 'note', 120) else note end,
+        active = v_act, at = now(), by = who
+      where id = v_id returning * into cur;
+    else
+      select coalesce(max(substr(id, 2)::int), 0) + 1 into n from public.store_items;
+      v_id := 'S' || case when n < 10000 then lpad(n::text, 4, '0') else n::text end;
+      insert into public.store_items (id, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty, by)
+      values (v_id, v_name, coalesce(nullif(public.store_txt(it -> 'unit', 20), ''), 'ชิ้น'), public.store_txt(it -> 'cat', 40),
+        public.store_txt(it -> 'size', 40), public.store_txt(it -> 'place', 40), v_bar, v_min, v_price, v_lead, v_sort,
+        public.store_txt(it -> 'note', 120), v_act, v_qty, who)
+      returning * into cur;
+      if v_qty > 0 then
+        select coalesce(max(id), 0) + 1 into n from public.store_moves;
+        bat := coalesce(bat, n);
+        insert into public.store_moves (id, day, item, kind, qty, note, batch, by, uid)
+        values (n, public.store_today(), v_id, 'adj', v_qty, 'ยอดตั้งต้น', bat, who, auth.uid())
+        returning * into mv;
+        out_moves := out_moves || (to_jsonb(mv) - 'uid');
+      end if;
+    end if;
+    out_items := out_items || to_jsonb(cur);
+  end loop;
+  return jsonb_build_object('items', out_items, 'moves', out_moves);
+end $$;
+
+-- ── เบิก / รับ / คืน / นับ (หัวหน้ากะขึ้นไป) ─────────────────────────────────────
+-- p_kind: in รับเข้า · out เบิก (ต้องมีชื่อคนเบิก ของต้องพอ) · ret คืน (ต้องมีชื่อ) · count นับ (qty = ยอดที่นับได้ → แถว adj ส่วนต่าง)
+-- p_lines = [{item, qty, note?, price?}] ไม่เกิน 100 บรรทัด ของละบรรทัด · price ของ in = ราคาล่าสุดของของนั้น
+-- ตรวจครบทุกบรรทัดก่อนบันทึก ผิดบรรทัดเดียวไม่บันทึกสักบรรทัด · คืน {batch, moves, items:[{id, qty}]}
+create or replace function public.store_post(p_kind text, p_day text, p_lines jsonb, p_who text, p_doc text, p_note text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(false);
+  d date; v_who text := public.store_str(p_who, 60); v_doc text := public.store_str(p_doc, 40); v_note text := public.store_str(p_note, 120);
+  l jsonb; i public.store_items; q numeric; dq numeric; pr numeric; v_item text; seen text[] := '{}'; k int;
+  mv public.store_moves; n bigint; bat bigint; out_moves jsonb := '[]'; out_items jsonb := '[]';
+begin
+  if p_kind is null or p_kind not in ('in', 'out', 'ret', 'count') then raise exception 'ไม่รู้จักรายการนี้' using errcode = 'P0001'; end if;
+  d := public.store_day(p_day);
+  if jsonb_typeof(p_lines) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p_lines);
+  if k = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if k > 100 then raise exception 'ส่งทีละไม่เกิน 100 รายการ' using errcode = 'P0001'; end if;
+  if p_kind = 'out' and v_who = '' then raise exception 'ใส่ชื่อคนเบิก' using errcode = 'P0001'; end if;
+  if p_kind = 'ret' and v_who = '' then raise exception 'ใส่ชื่อคนคืน' using errcode = 'P0001'; end if;
+  for l in select x from jsonb_array_elements(p_lines) x loop
+    if jsonb_typeof(l) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_item := public.store_txt(l -> 'item', 20);
+    select * into i from public.store_items where id = v_item;
+    if not found then raise exception 'ไม่พบของรหัส %', v_item using errcode = 'P0001'; end if;
+    if not i.active then raise exception '% เลิกใช้แล้ว', i.name using errcode = 'P0001'; end if;
+    if v_item = any (seen) then raise exception '% ซ้ำในใบเดียวกัน', i.name using errcode = 'P0001'; end if;
+    seen := seen || v_item;
+    q := public.store_num(l -> 'qty');
+    if q is null or q > 1e9 or (p_kind = 'count' and q < 0) or (p_kind <> 'count' and q <= 0) then
+      raise exception 'จำนวนของ % ไม่ถูกต้อง', i.name using errcode = 'P0001';
+    end if;
+    if p_kind = 'out' and q > i.qty then
+      raise exception 'ของไม่พอ: % เหลือ % %', i.name, trim_scale(i.qty), i.unit using errcode = 'P0001';
+    end if;
+  end loop;
+  for l in select x from jsonb_array_elements(p_lines) x loop
+    select * into i from public.store_items where id = public.store_txt(l -> 'item', 20);
+    q := public.store_num(l -> 'qty');
+    dq := case p_kind when 'out' then -q when 'count' then q - i.qty else q end;
+    if dq <> 0 then
+      select coalesce(max(id), 0) + 1 into n from public.store_moves;
+      bat := coalesce(bat, n);
+      insert into public.store_moves (id, day, item, kind, qty, who, doc, note, batch, by, uid)
+      values (n, d, i.id, case when p_kind = 'count' then 'adj' else p_kind end, dq, v_who, v_doc,
+        coalesce(nullif(public.store_txt(l -> 'note', 120), ''), v_note), bat, who, auth.uid())
+      returning * into mv;
+      pr := case when p_kind = 'in' then public.store_num(l -> 'price') end;
+      update public.store_items set qty = qty + dq, price = case when pr > 0 and pr <= 1e9 then pr else price end
+      where id = i.id returning * into i;
+      out_moves := out_moves || (to_jsonb(mv) - 'uid');
+      out_items := out_items || jsonb_build_object('id', i.id, 'qty', i.qty);
+    end if;
+  end loop;
+  return jsonb_build_object('batch', bat, 'moves', out_moves, 'items', out_items);
+end $$;
+
+-- ── กลับรายการ (หัวหน้า) — แถวใหม่ติดลบของแถวเดิม ลงวันเดียวกับแถวเดิม · กลับได้ครั้งเดียว · ห้ามติดลบ ──
+create or replace function public.store_undo(p_id bigint, p_note text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.store_who(true); m public.store_moves; i public.store_items; mv public.store_moves; n bigint;
+begin
+  select * into m from public.store_moves where id = p_id;
+  if not found then raise exception 'ไม่พบรายการนี้' using errcode = 'P0001'; end if;
+  if m.kind = 'undo' then raise exception 'รายการนี้เป็นการกลับรายการอยู่แล้ว' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.store_moves where undo = p_id) then raise exception 'รายการนี้กลับรายการไปแล้ว' using errcode = 'P0001'; end if;
+  select * into i from public.store_items where id = m.item;
+  if i.qty - m.qty < 0 then
+    raise exception 'กลับรายการไม่ได้ — % จะติดลบ (เหลือ % %)', i.name, trim_scale(i.qty), i.unit using errcode = 'P0001';
+  end if;
+  select coalesce(max(id), 0) + 1 into n from public.store_moves;
+  insert into public.store_moves (id, day, item, kind, qty, who, doc, note, po, undo, batch, by, uid)
+  values (n, m.day, m.item, 'undo', -m.qty, m.who, m.doc, public.store_str(p_note, 120), m.po, m.id, n, who, auth.uid())
+  returning * into mv;
+  update public.store_items set qty = qty - m.qty where id = m.item returning * into i;
+  if m.po is not null then
+    update public.store_po set lines = (
+      select jsonb_agg(case when x ->> 'item' = m.item then jsonb_set(x, '{got}', to_jsonb(round((x ->> 'got')::numeric - m.qty, 2))) else x end order by o)
+      from jsonb_array_elements(lines) with ordinality t(x, o))
+    where id = m.po;
+    perform public.store_po_fix(m.po);
+  end if;
+  return jsonb_build_object('batch', n, 'moves', jsonb_build_array(to_jsonb(mv) - 'uid'),
+    'items', jsonb_build_array(jsonb_build_object('id', i.id, 'qty', i.qty)));
+end $$;
+
+-- ── ใบสั่งซื้อ ─────────────────────────────────────────────────────────────────
+-- หัวหน้าสร้าง / แก้ (ยังไม่ปิด) · p = {id?, no?, sup, day, due, note, lines:[{item, qty, price?}]}
+-- เลขใบว่าง = PO-ปปดด-nn ให้เอง · แก้แล้วจำนวนต้องไม่น้อยกว่าที่รับแล้ว · บรรทัดที่รับแล้วลบไม่ได้
+create or replace function public.store_po_save(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(true);
+  cur public.store_po; hit boolean := false; v_id bigint; v_no text; v_day date; v_due date; v_lines jsonb := '[]';
+  l jsonb; i public.store_items; q numeric; pr numeric; g numeric; v_item text; seen text[] := '{}'; k int; old jsonb;
+begin
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p -> 'id') = 'number' then
+    select * into cur from public.store_po where id = (p ->> 'id')::bigint;
+    if not found then raise exception 'ไม่พบใบสั่งซื้อนี้' using errcode = 'P0001'; end if;
+    if cur.status in ('done', 'cancel') then raise exception 'ใบนี้ปิดแล้ว แก้ไม่ได้' using errcode = 'P0001'; end if;
+    hit := true;
+  end if;
+  v_day := coalesce(case when p ? 'day' then public.store_date(p ->> 'day') when hit then cur.day end, public.store_today());
+  v_due := case when p ? 'due' then public.store_date(p ->> 'due') when hit then cur.due end;
+  if v_due < v_day then raise exception 'วันของเข้าต้องไม่ก่อนวันสั่ง' using errcode = 'P0001'; end if;
+  v_no := case when p ? 'no' then public.store_txt(p -> 'no', 40) when hit then cur.no else '' end;
+  if jsonb_typeof(p -> 'lines') is distinct from 'array' then raise exception 'ใส่ของที่จะสั่งอย่างน้อย 1 รายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p -> 'lines');
+  if k = 0 then raise exception 'ใส่ของที่จะสั่งอย่างน้อย 1 รายการ' using errcode = 'P0001'; end if;
+  if k > 100 then raise exception 'ใบเดียวสั่งได้ไม่เกิน 100 รายการ' using errcode = 'P0001'; end if;
+  for l in select x from jsonb_array_elements(p -> 'lines') x loop
+    if jsonb_typeof(l) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_item := public.store_txt(l -> 'item', 20);
+    select * into i from public.store_items where id = v_item;
+    if not found then raise exception 'ไม่พบของรหัส %', v_item using errcode = 'P0001'; end if;
+    if not i.active then raise exception '% เลิกใช้แล้ว', i.name using errcode = 'P0001'; end if;
+    if v_item = any (seen) then raise exception '% ซ้ำในใบเดียวกัน', i.name using errcode = 'P0001'; end if;
+    seen := seen || v_item;
+    q := public.store_num(l -> 'qty');
+    if q is null or q <= 0 or q > 1e9 then raise exception 'จำนวนของ % ไม่ถูกต้อง', i.name using errcode = 'P0001'; end if;
+    pr := case when l ? 'price' then public.store_num(l -> 'price') else i.price end;
+    if pr is null or pr < 0 or pr > 1e9 then raise exception 'ราคาของ % ไม่ถูกต้อง', i.name using errcode = 'P0001'; end if;
+    g := null;
+    if hit then select (x ->> 'got')::numeric into g from jsonb_array_elements(cur.lines) x where x ->> 'item' = v_item limit 1; end if;
+    g := coalesce(g, 0);
+    if q < g then raise exception '% รับแล้ว % % สั่งน้อยกว่านี้ไม่ได้', i.name, trim_scale(g), i.unit using errcode = 'P0001'; end if;
+    v_lines := v_lines || jsonb_build_object('item', v_item, 'qty', q, 'price', pr, 'got', g);
+  end loop;
+  if hit then
+    select x into old from jsonb_array_elements(cur.lines) x where (x ->> 'got')::numeric > 0 and not (x ->> 'item' = any (seen)) limit 1;
+    if old is not null then
+      raise exception '% รับแล้ว ลบออกจากใบไม่ได้', (select name from public.store_items where id = old ->> 'item') using errcode = 'P0001';
+    end if;
+  end if;
+  if v_no = '' then
+    k := 1;
+    loop
+      v_no := 'PO-' || to_char(v_day, 'YYMM') || '-' || case when k < 100 then lpad(k::text, 2, '0') else k::text end;
+      exit when not exists (select 1 from public.store_po where lower(no) = lower(v_no));
+      k := k + 1;
+    end loop;
+  elsif exists (select 1 from public.store_po where lower(no) = lower(v_no) and id <> coalesce(cur.id, 0)) then
+    raise exception 'เลขใบสั่ง % มีอยู่แล้ว', v_no using errcode = 'P0001';
+  end if;
+  if hit then
+    v_id := cur.id;
+    update public.store_po set no = v_no, sup = case when p ? 'sup' then public.store_txt(p -> 'sup', 60) else sup end,
+      day = v_day, due = v_due, note = case when p ? 'note' then public.store_txt(p -> 'note', 120) else note end,
+      lines = v_lines, at = now(), by = who
+    where id = v_id;
+  else
+    select coalesce(max(id), 0) + 1 into v_id from public.store_po;
+    insert into public.store_po (id, no, sup, day, due, note, lines, by)
+    values (v_id, v_no, public.store_txt(p -> 'sup', 60), v_day, v_due, public.store_txt(p -> 'note', 120), v_lines, who);
+  end if;
+  return to_jsonb(public.store_po_fix(v_id));
+end $$;
+
+-- หัวหน้ากะขึ้นไปรับของตามใบสั่ง (รับทีละบางส่วนได้ ไม่เกินที่ค้าง) — แถวรับเข้าผูกเลขใบ · ราคาจากใบ = ราคาล่าสุดของของ
+create or replace function public.store_po_receive(p_id bigint, p_day text, p_lines jsonb, p_doc text, p_note text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(false);
+  po public.store_po; d date; l jsonb; pl jsonb; v_item text; i public.store_items; q numeric; pr numeric; seen text[] := '{}'; k int;
+  v_doc text; mv public.store_moves; n bigint; bat bigint; out_moves jsonb := '[]'; out_items jsonb := '[]';
+begin
+  select * into po from public.store_po where id = p_id;
+  if not found then raise exception 'ไม่พบใบสั่งซื้อนี้' using errcode = 'P0001'; end if;
+  if po.status = 'done' then raise exception 'ใบนี้รับครบแล้ว' using errcode = 'P0001'; end if;
+  if po.status = 'cancel' then raise exception 'ใบนี้ยกเลิกแล้ว' using errcode = 'P0001'; end if;
+  d := public.store_day(p_day);
+  if jsonb_typeof(p_lines) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p_lines);
+  if k = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if k > 100 then raise exception 'ส่งทีละไม่เกิน 100 รายการ' using errcode = 'P0001'; end if;
+  for l in select x from jsonb_array_elements(p_lines) x loop
+    if jsonb_typeof(l) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_item := public.store_txt(l -> 'item', 20);
+    select x into pl from jsonb_array_elements(po.lines) x where x ->> 'item' = v_item limit 1;
+    select * into i from public.store_items where id = v_item;
+    if pl is null then raise exception '% ไม่อยู่ในใบสั่งนี้', coalesce(i.name, v_item) using errcode = 'P0001'; end if;
+    if not i.active then raise exception '% เลิกใช้แล้ว', i.name using errcode = 'P0001'; end if;
+    if v_item = any (seen) then raise exception '% ซ้ำในใบเดียวกัน', i.name using errcode = 'P0001'; end if;
+    seen := seen || v_item;
+    q := public.store_num(l -> 'qty');
+    if q is null or q <= 0 or q > 1e9 then raise exception 'จำนวนของ % ไม่ถูกต้อง', i.name using errcode = 'P0001'; end if;
+    if q > (pl ->> 'qty')::numeric - (pl ->> 'got')::numeric then
+      raise exception 'รับเกินใบสั่ง: % ค้างรับ % %', i.name, trim_scale((pl ->> 'qty')::numeric - (pl ->> 'got')::numeric), i.unit using errcode = 'P0001';
+    end if;
+  end loop;
+  v_doc := coalesce(nullif(public.store_str(p_doc, 40), ''), po.no);
+  for l in select x from jsonb_array_elements(p_lines) x loop
+    v_item := public.store_txt(l -> 'item', 20);
+    q := public.store_num(l -> 'qty');
+    select coalesce(max(id), 0) + 1 into n from public.store_moves;
+    bat := coalesce(bat, n);
+    insert into public.store_moves (id, day, item, kind, qty, who, doc, note, po, batch, by, uid)
+    values (n, d, v_item, 'in', q, po.sup, v_doc, coalesce(nullif(public.store_txt(l -> 'note', 120), ''), public.store_str(p_note, 120)),
+      po.id, bat, who, auth.uid())
+    returning * into mv;
+    select (x ->> 'price')::numeric into pr from jsonb_array_elements(po.lines) x where x ->> 'item' = v_item limit 1;
+    update public.store_items set qty = qty + q, price = case when pr > 0 then pr else price end where id = v_item returning * into i;
+    update public.store_po set lines = (
+      select jsonb_agg(case when x ->> 'item' = v_item then jsonb_set(x, '{got}', to_jsonb(round((x ->> 'got')::numeric + q, 2))) else x end order by o)
+      from jsonb_array_elements(lines) with ordinality t(x, o))
+    where id = po.id;
+    out_moves := out_moves || (to_jsonb(mv) - 'uid');
+    out_items := out_items || jsonb_build_object('id', i.id, 'qty', i.qty);
+  end loop;
+  po := public.store_po_fix(po.id);
+  return jsonb_build_object('batch', bat, 'moves', out_moves, 'items', out_items, 'po', to_jsonb(po));
+end $$;
+
+-- หัวหน้ายกเลิกใบ (ที่รับแล้วยังอยู่ในสต๊อก ส่วนที่ค้างไม่รอแล้ว)
+create or replace function public.store_po_cancel(p_id bigint, p_note text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.store_who(true); po public.store_po; v_note text := public.store_str(p_note, 120);
+begin
+  select * into po from public.store_po where id = p_id;
+  if not found then raise exception 'ไม่พบใบสั่งซื้อนี้' using errcode = 'P0001'; end if;
+  if po.status = 'done' then raise exception 'ใบนี้รับครบแล้ว' using errcode = 'P0001'; end if;
+  if po.status = 'cancel' then raise exception 'ใบนี้ยกเลิกแล้ว' using errcode = 'P0001'; end if;
+  update public.store_po set status = 'cancel', closed = now(), at = now(), by = who,
+    note = case when v_note = '' then note else left('ยกเลิก: ' || v_note || case when note <> '' then ' · ' || note else '' end, 120) end
+  where id = p_id returning * into po;
+  return to_jsonb(po);
+end $$;
+
+-- ── อุปกรณ์ ──────────────────────────────────────────────────────────────────
+-- หัวหน้าเพิ่ม / แก้ · p_rows = [{id?, type, name, model, serial, place, price, bought, note}]
+-- id ที่ยังไม่มี = เพิ่มด้วยรหัสนั้น (สติกเกอร์เดิม) · ไม่ใส่ id = ประเภท-เลขถัดไป เช่น PDA-004 · สถานะแก้ตรงนี้ไม่ได้
+create or replace function public.store_eq_save(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(true);
+  r jsonb; cur public.store_equip; nw public.store_equip; hit boolean; v_id text; v_type text; v_name text; v_serial text;
+  v_price numeric; v_bought date; k int; n int; ch jsonb; out_rows jsonb := '[]'; t date := public.store_today();
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p_rows);
+  if k = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if k > 300 then raise exception 'ส่งทีละไม่เกิน 300 รายการ' using errcode = 'P0001'; end if;
+  for r in select x from jsonb_array_elements(p_rows) x loop
+    if jsonb_typeof(r) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_id := upper(public.store_txt(r -> 'id', 20));
+    hit := false;
+    if v_id <> '' then select * into cur from public.store_equip where id = v_id; hit := found; end if;
+    v_name := case when r ? 'name' then public.store_txt(r -> 'name', 80) when hit then cur.name else '' end;
+    if v_name = '' then raise exception 'ใส่ชื่ออุปกรณ์' using errcode = 'P0001'; end if;
+    v_type := case when r ? 'type' then upper(public.store_txt(r -> 'type', 10)) when hit then cur.type else '' end;
+    if v_type !~ '^[A-Z]{2,5}$' then raise exception 'ประเภทของ % ต้องเป็นอักษรอังกฤษ 2–5 ตัว เช่น PDA', v_name using errcode = 'P0001'; end if;
+    if not hit and v_id <> '' and v_id !~ '^[A-Z0-9][A-Z0-9_-]{1,19}$' then
+      raise exception 'รหัสอุปกรณ์ % ใช้ไม่ได้ — ใช้อักษรอังกฤษ ตัวเลข - _', v_id using errcode = 'P0001';
+    end if;
+    v_serial := case when r ? 'serial' then public.store_txt(r -> 'serial', 60) when hit then cur.serial else '' end;
+    if v_serial <> '' and exists (select 1 from public.store_equip where serial = v_serial and id <> v_id) then
+      raise exception 'S/N % ซ้ำกับ %', v_serial, (select id from public.store_equip where serial = v_serial and id <> v_id limit 1) using errcode = 'P0001';
+    end if;
+    v_price := case when r ? 'price' then public.store_num(r -> 'price') when hit then cur.price else 0 end;
+    if v_price is null or v_price < 0 or v_price > 1e9 then raise exception 'ราคาของ % ไม่ถูกต้อง', v_name using errcode = 'P0001'; end if;
+    v_bought := case when r ? 'bought' then public.store_date(r ->> 'bought') when hit then cur.bought end;
+    if hit then
+      update public.store_equip set type = v_type, name = v_name,
+        model = case when r ? 'model' then public.store_txt(r -> 'model', 60) else model end,
+        serial = v_serial,
+        place = case when r ? 'place' then public.store_txt(r -> 'place', 40) else place end,
+        price = v_price, bought = v_bought,
+        note = case when r ? 'note' then public.store_txt(r -> 'note', 120) else note end,
+        at = now(), by = who
+      where id = v_id returning * into nw;
+      select coalesce(jsonb_agg(f order by f collate "C"), '[]') into ch
+      from unnest(array['type', 'name', 'model', 'serial', 'place', 'price', 'bought', 'note']) f
+      where to_jsonb(cur) -> f is distinct from to_jsonb(nw) -> f;
+      if jsonb_array_length(ch) > 0 then
+        select coalesce(max(id), 0) + 1 into n from public.store_elog;
+        insert into public.store_elog (id, equip, kind, day, st, info, by, uid) values (n, v_id, 'edit', t, nw.status, jsonb_build_object('f', ch), who, auth.uid());
+      end if;
+    else
+      if v_id = '' then
+        select coalesce(max(substring(id from length(v_type) + 2)::int), 0) + 1 into n
+        from public.store_equip where id ~ ('^' || v_type || '-\d+$');
+        v_id := v_type || '-' || case when n < 1000 then lpad(n::text, 3, '0') else n::text end;
+      end if;
+      insert into public.store_equip (id, type, name, model, serial, place, price, bought, note, by)
+      values (v_id, v_type, v_name, public.store_txt(r -> 'model', 60), v_serial, public.store_txt(r -> 'place', 40), v_price, v_bought,
+        public.store_txt(r -> 'note', 120), who)
+      returning * into nw;
+      select coalesce(max(id), 0) + 1 into n from public.store_elog;
+      insert into public.store_elog (id, equip, kind, day, st, by, uid) values (n, v_id, 'add', t, 'ok', who, auth.uid());
+    end if;
+    out_rows := out_rows || to_jsonb(nw);
+  end loop;
+  return jsonb_build_object('equip', out_rows);
+end $$;
+
+-- ยืม คืน แจ้งซ่อม ซ่อม ตรวจ เปลี่ยนสถานะ — ใช้ภายใน (store_eq_act / store_eq_check)
+create or replace function public.store_eq_do(p_by text, p_id text, p_kind text, p jsonb, p_day date) returns public.store_equip
+language plpgsql security definer set search_path = public as $$
+declare e public.store_equip; st text; v_who text; v_note text; v_due date; info jsonb := '{}'; n bigint; c text; s text; ok boolean; cost numeric;
+begin
+  select * into e from public.store_equip where id = upper(public.store_str(p_id, 20));
+  if not found then raise exception 'ไม่พบอุปกรณ์ %', coalesce(p_id, '') using errcode = 'P0001'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then p := '{}'; end if;
+  v_who := public.store_txt(p -> 'who', 60);
+  v_note := public.store_txt(p -> 'note', 120);
+  if e.status = 'off' and p_kind is distinct from 'status' then raise exception '% ปลดระวางแล้ว', e.id using errcode = 'P0001'; end if;
+  if p_kind = 'borrow' then
+    if e.status <> 'ok' then raise exception '% ไม่ว่าง (%)', e.id, public.store_st(e.status) using errcode = 'P0001'; end if;
+    if v_who = '' then raise exception 'ใส่ชื่อคนยืม' using errcode = 'P0001'; end if;
+    v_due := public.store_date(p ->> 'due');
+    if v_due < p_day then raise exception 'วันคืนต้องไม่ก่อนวันยืม' using errcode = 'P0001'; end if;
+    st := 'use'; info := jsonb_build_object('due', v_due);
+    update public.store_equip set status = st, holder = v_who, due = v_due, out_day = p_day, at = now(), by = p_by where id = e.id;
+  elsif p_kind = 'return' then
+    if e.status <> 'use' then raise exception '% ไม่ได้ถูกยืมอยู่', e.id using errcode = 'P0001'; end if;
+    c := coalesce(nullif(public.store_txt(p -> 'cond', 10), ''), 'ok');
+    if c not in ('ok', 'bad', 'lost') then raise exception 'สภาพตอนคืนไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    if c <> 'ok' and v_note = '' then raise exception 'บอกอาการเสีย / ที่หายด้วย' using errcode = 'P0001'; end if;
+    st := case c when 'ok' then 'ok' when 'bad' then 'wait' else 'lost' end;
+    info := jsonb_build_object('cond', c, 'late', e.due is not null and p_day > e.due);
+    if v_who = '' then v_who := e.holder; end if;
+    update public.store_equip set status = st, holder = '', due = null, out_day = null, at = now(), by = p_by where id = e.id;
+  elsif p_kind = 'repair' then
+    if e.status not in ('ok', 'bad') then raise exception '% แจ้งซ่อมไม่ได้ (%)', e.id, public.store_st(e.status) using errcode = 'P0001'; end if;
+    if v_note = '' then raise exception 'บอกอาการเสียด้วย' using errcode = 'P0001'; end if;
+    st := 'wait';
+    update public.store_equip set status = st, at = now(), by = p_by where id = e.id;
+  elsif p_kind = 'fix' then
+    s := public.store_txt(p -> 'step', 10);
+    if s not in ('send', 'done', 'cannot') then raise exception 'ขั้นซ่อมไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    if s = 'send' and e.status <> 'wait' then raise exception '% ไม่ได้รอซ่อม', e.id using errcode = 'P0001'; end if;
+    if s <> 'send' and e.status not in ('wait', 'fix') then raise exception '% ไม่ได้อยู่ระหว่างซ่อม', e.id using errcode = 'P0001'; end if;
+    cost := case when p ? 'cost' then public.store_num(p -> 'cost') else 0 end;
+    if cost is null or cost < 0 or cost > 1e9 then raise exception 'ค่าซ่อมไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    st := case s when 'send' then 'fix' when 'done' then 'ok' else 'bad' end;
+    info := jsonb_build_object('step', s)
+      || case when s = 'send' then jsonb_build_object('shop', public.store_txt(p -> 'shop', 60)) else '{}' end
+      || case when cost > 0 then jsonb_build_object('cost', cost) else '{}' end;
+    update public.store_equip set status = st, at = now(), by = p_by where id = e.id;
+  elsif p_kind = 'check' then
+    if e.status = 'lost' then raise exception '% หายอยู่ — เจอแล้วให้หัวหน้าเปลี่ยนสถานะก่อน', e.id using errcode = 'P0001'; end if;
+    if jsonb_typeof(p -> 'ok') is distinct from 'boolean' then raise exception 'เลือก ผ่าน / ไม่ผ่าน ของ %', e.id using errcode = 'P0001'; end if;
+    ok := (p ->> 'ok')::boolean;
+    if not ok and v_note = '' then raise exception 'บอกว่า % ไม่ผ่านเพราะอะไร', e.id using errcode = 'P0001'; end if;
+    st := case when not ok and e.status = 'ok' then 'wait' else e.status end;
+    info := jsonb_build_object('ok', ok);
+    update public.store_equip set status = st, checked = p_day, check_ok = ok, at = now(), by = p_by where id = e.id;
+  elsif p_kind = 'status' then
+    s := public.store_txt(p -> 'status', 10);
+    if s not in ('ok', 'wait', 'bad', 'lost', 'off') then raise exception 'สถานะไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    if v_note = '' then raise exception 'บอกเหตุผลที่เปลี่ยนสถานะ' using errcode = 'P0001'; end if;
+    st := s; info := jsonb_build_object('from', e.status);
+    update public.store_equip set status = st, holder = '', due = null, out_day = null, at = now(), by = p_by where id = e.id;
+  else
+    raise exception 'ไม่รู้จักรายการนี้' using errcode = 'P0001';
+  end if;
+  select coalesce(max(id), 0) + 1 into n from public.store_elog;
+  insert into public.store_elog (id, equip, kind, day, st, who, note, info, by, uid)
+  values (n, e.id, p_kind, p_day, st, v_who, v_note, info, p_by, auth.uid());
+  select * into e from public.store_equip where id = e.id;
+  return e;
+end $$;
+
+-- p_kind: borrow {who, due?} · return {cond ok|bad|lost, note} · repair {note} · fix {step send|done|cannot, shop?, cost?}
+--         check {ok, note} · status {status, note} (เฉพาะหัวหน้า) · ทุกแบบมี day? (ว่าง = วันนี้)
+create or replace function public.store_eq_act(p_id text, p_kind text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.store_who(coalesce(p_kind, '') = 'status');
+begin
+  return to_jsonb(public.store_eq_do(who, p_id, p_kind, p, public.store_day(p ->> 'day')));
+end $$;
+
+-- ตรวจรอบหลายเครื่องในครั้งเดียว · p_rows = [{id, ok, note}]
+create or replace function public.store_eq_check(p_day text, p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.store_who(false); d date := public.store_day(p_day); r jsonb; k int; v_id text; seen text[] := '{}'; out_rows jsonb := '[]';
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  k := jsonb_array_length(p_rows);
+  if k = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if k > 300 then raise exception 'ส่งทีละไม่เกิน 300 รายการ' using errcode = 'P0001'; end if;
+  for r in select x from jsonb_array_elements(p_rows) x loop
+    if jsonb_typeof(r) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    v_id := upper(public.store_txt(r -> 'id', 20));
+    if v_id = any (seen) then raise exception '% ซ้ำ', v_id using errcode = 'P0001'; end if;
+    seen := seen || v_id;
+    out_rows := out_rows || to_jsonb(public.store_eq_do(who, v_id, 'check', r, d));
+  end loop;
+  return jsonb_build_object('equip', out_rows);
+end $$;
+
+-- ── อ่าน (ทุกคนในทีม) ─────────────────────────────────────────────────────────
+-- ของทั้งหมด + ยอดยกมาก่อนวันแรก + การขยับในช่วงวัน + ใบสั่งที่ยังเปิด / สั่งในช่วง + อุปกรณ์ทั้งหมด + ประวัติอุปกรณ์ในช่วง
+create or replace function public.store_load(p_from text, p_to text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare m public.team_members; f date; t date;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found then raise exception 'ยังไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  f := coalesce(public.store_date(p_from), public.store_today() - 90);
+  t := coalesce(public.store_date(p_to), public.store_today());
+  if f > t then raise exception 'ช่วงวันไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if t - f > 400 then raise exception 'ดูได้ครั้งละไม่เกิน 400 วัน' using errcode = 'P0001'; end if;
+  return jsonb_build_object('today', public.store_today(), 'from', f, 'to', t, 'role', m.role, 'name', m.name,
+    'items', (select coalesce(jsonb_agg(to_jsonb(i) order by i.sort, i.id collate "C"), '[]') from public.store_items i),
+    'open', (select coalesce(jsonb_object_agg(i.id, i.qty - coalesce((select sum(mv.qty) from public.store_moves mv where mv.item = i.id and mv.day >= f), 0)), '{}')
+             from public.store_items i),
+    'moves', (select coalesce(jsonb_agg(to_jsonb(mv) - 'uid' order by mv.day, mv.id), '[]') from public.store_moves mv where mv.day between f and t),
+    'po', (select coalesce(jsonb_agg(to_jsonb(p) order by p.id), '[]') from public.store_po p where p.status in ('open', 'part') or p.day >= f),
+    'equip', (select coalesce(jsonb_agg(to_jsonb(e) order by e.id collate "C"), '[]') from public.store_equip e),
+    'elog', (select coalesce(jsonb_agg(to_jsonb(l) - 'uid' order by l.id), '[]') from public.store_elog l where l.day between f and t));
+end $$;
+
+-- ตัวเลขบนหน้า "วันนี้" ของแอปทีม
+create or replace function public.store_summary() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare t date := public.store_today();
+begin
+  if public.team_role() is null then raise exception 'ยังไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  return jsonb_build_object(
+    'items', (select count(*) from public.store_items where active),
+    'out', (select count(*) from public.store_items where active and qty = 0),
+    'low', (select count(*) from public.store_items where active and qty > 0 and qty <= min_qty),
+    'eq', (select count(*) from public.store_equip where status <> 'off'),
+    'eq_ok', (select count(*) from public.store_equip where status = 'ok'),
+    'late', (select count(*) from public.store_equip where status = 'use' and due < t),
+    'fix', (select count(*) from public.store_equip where status in ('wait', 'fix')),
+    'po', (select count(*) from public.store_po where status in ('open', 'part')),
+    'po_late', (select count(*) from public.store_po where status in ('open', 'part') and due < t));
+end $$;
+
+-- ── สำรอง / กู้ ─────────────────────────────────────────────────────────────────
+-- ก้อนของคลังในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): store/items · store/po · store/equip · store/moves/ปปปป-ดด · store/elog/ปปปป-ดด
+-- ตารางว่าง = ไม่มีก้อน · ใช้ภายใน (team_backup ของสคริปต์ Drive · store_export ของปุ่ม ⬇)
+create or replace function public.store_rows() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(r order by r ->> 'k' collate "C"), '[]'::jsonb) from (
+    select jsonb_build_object('k', 'store/items', 'v', jsonb_agg(to_jsonb(i) order by i.id collate "C"), 'rev', 0, 'at', max(i.at), 'by', '') r
+      from public.store_items i having count(*) > 0
+    union all
+    select jsonb_build_object('k', 'store/po', 'v', jsonb_agg(to_jsonb(p) order by p.id), 'rev', 0, 'at', max(p.at), 'by', '')
+      from public.store_po p having count(*) > 0
+    union all
+    select jsonb_build_object('k', 'store/equip', 'v', jsonb_agg(to_jsonb(e) order by e.id collate "C"), 'rev', 0, 'at', max(e.at), 'by', '')
+      from public.store_equip e having count(*) > 0
+    union all
+    select jsonb_build_object('k', 'store/moves/' || to_char(m.day, 'YYYY-MM'), 'v', jsonb_agg(to_jsonb(m) - 'uid' order by m.id), 'rev', 0, 'at', max(m.at), 'by', '')
+      from public.store_moves m group by to_char(m.day, 'YYYY-MM')
+    union all
+    select jsonb_build_object('k', 'store/elog/' || to_char(l.day, 'YYYY-MM'), 'v', jsonb_agg(to_jsonb(l) - 'uid' order by l.id), 'rev', 0, 'at', max(l.at), 'by', '')
+      from public.store_elog l group by to_char(l.day, 'YYYY-MM')
+  ) x
+$$;
+
+create or replace function public.store_export() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.store_who(true);
+  return public.store_rows();
+end $$;
+
+-- หัวหน้ากู้คลังจากไฟล์สำรอง — แทนที่ของ / ใบสั่ง / อุปกรณ์ / ประวัติทั้งหมดด้วยของในไฟล์
+create or replace function public.store_restore(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.store_who(true);
+  r jsonb; v_items jsonb := '[]'; v_po jsonb := '[]'; v_eq jsonb := '[]'; v_mv jsonb := '[]'; v_el jsonb := '[]'; got boolean := false;
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'ไฟล์นี้ไม่มีข้อมูลคลังของใช้' using errcode = 'P0001'; end if;
+  for r in select x from jsonb_array_elements(p_rows) x where jsonb_typeof(x) = 'object' and jsonb_typeof(x -> 'v') = 'array' loop
+    if r ->> 'k' = 'store/items' then v_items := r -> 'v'; got := true;
+    elsif r ->> 'k' = 'store/po' then v_po := r -> 'v';
+    elsif r ->> 'k' = 'store/equip' then v_eq := r -> 'v'; got := true;
+    elsif r ->> 'k' ~ '^store/moves/\d{4}-\d\d$' then v_mv := v_mv || (r -> 'v');
+    elsif r ->> 'k' ~ '^store/elog/\d{4}-\d\d$' then v_el := v_el || (r -> 'v');
+    end if;
+  end loop;
+  if not got then raise exception 'ไฟล์นี้ไม่มีข้อมูลคลังของใช้' using errcode = 'P0001'; end if;
+  begin
+    delete from public.store_elog where true;
+    delete from public.store_moves where true;
+    delete from public.store_po where true;
+    delete from public.store_equip where true;
+    delete from public.store_items where true;
+    insert into public.store_items select * from jsonb_populate_recordset(null::public.store_items, v_items);
+    insert into public.store_po select * from jsonb_populate_recordset(null::public.store_po, v_po);
+    insert into public.store_equip select * from jsonb_populate_recordset(null::public.store_equip, v_eq);
+    insert into public.store_moves select * from jsonb_populate_recordset(null::public.store_moves, v_mv);
+    insert into public.store_elog select * from jsonb_populate_recordset(null::public.store_elog, v_el);
+  exception when others then
+    raise exception 'ไฟล์คลังของใช้เสีย กู้ไม่ได้ (%)', sqlerrm using errcode = 'P0001';
+  end;
+  return jsonb_build_object('items', jsonb_array_length(v_items), 'po', jsonb_array_length(v_po), 'equip', jsonb_array_length(v_eq),
+    'moves', jsonb_array_length(v_mv), 'elog', jsonb_array_length(v_el));
+end $$;
+
+-- ── ใครเรียกฟังก์ชันไหนได้ (ตัวช่วยไม่มีใครเรียกตรงได้ · คนนอกเรียกไม่ได้สักตัว) ─────────
+revoke execute on function public.store_today(), public.store_txt(jsonb, integer), public.store_str(text, integer), public.store_num(jsonb),
+  public.store_date(text), public.store_day(text), public.store_who(boolean), public.store_st(text), public.store_po_fix(bigint),
+  public.store_items_save(jsonb), public.store_post(text, text, jsonb, text, text, text), public.store_undo(bigint, text),
+  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_cancel(bigint, text),
+  public.store_eq_save(jsonb), public.store_eq_do(text, text, text, jsonb, date), public.store_eq_act(text, text, jsonb),
+  public.store_eq_check(text, jsonb), public.store_load(text, text), public.store_summary(), public.store_rows(),
+  public.store_export(), public.store_restore(jsonb)
+  from public, anon, authenticated;
+grant execute on function public.store_items_save(jsonb), public.store_post(text, text, jsonb, text, text, text), public.store_undo(bigint, text),
+  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_cancel(bigint, text),
+  public.store_eq_save(jsonb), public.store_eq_act(text, text, jsonb), public.store_eq_check(text, jsonb),
+  public.store_load(text, text), public.store_summary(), public.store_export(), public.store_restore(jsonb)
+  to authenticated;
+
+-- เครื่องอื่นเห็นทันทีที่มีคนเบิก / รับ / ยืม (Realtime ตามสิทธิ์อ่านด้านบน)
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['store_items', 'store_moves', 'store_po', 'store_equip', 'store_elog'] loop
+      if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
 
 -- ── เครื่องอื่นเห็นทันทีที่มีคนบันทึก (Realtime ตามสิทธิ์อ่านด้านบน) ───────────────
 do $$

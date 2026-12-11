@@ -352,7 +352,8 @@ describe('หน้าแอปทีม — ส่วนสำรอง / ป�
   });
 
   it('⬇ ดาวน์โหลดใช้ TeamSync.backupFile · เลือกไฟล์สำรอง = กู้ (ถามก่อนพร้อมเวลาสำรอง) · รหัสไม่ค้างบนจอเมื่อออกจากแท็บ / ออกจากระบบ', () => {
-    expect(PAGE).toMatch(/TS\.backupFile\(rows, 'browser'\)/);
+    // ไฟล์เดียวรวมก้อน team_kv + ก้อนคลังของใช้ (store_* — แบบเดียวกับ team_backup ที่สคริปต์ Drive ใช้)
+    expect(PAGE).toMatch(/TS\.backupFile\(rows\.concat\(st \|\| \[\]\), 'browser'\)/);
     expect(PAGE).toMatch(/if \(res\.backup\) doImport\(res\.data, 'backup', null, res\.backup\)/);
     expect(PAGE).toMatch(/'กู้จากไฟล์สำรอง' \+ \(bk\.made \? ' \(สำรองเมื่อ ' \+ when\(bk\.made\)/);
     expect(PAGE).toMatch(/if \(t !== 'setup'\) hideCode\(\)/);

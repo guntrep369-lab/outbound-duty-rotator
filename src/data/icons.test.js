@@ -12,7 +12,7 @@ import { htmlPages } from './pages.js';
 
 const ICONS = ['wms-icon-32.png', 'wms-logo.png', 'wms-icon-180.png'];
 // แอปทีม (ติดตั้งบนมือถือได้) ใช้ไอคอนน้องกล่องของตัวเอง — แยกจากโลโก้ WMS ให้รู้ว่าเป็นคนละแอป
-const TEAM_APP = ['team/index.html', 'team/roster/index.html', 'team/shiftlog/index.html'];
+const TEAM_APP = ['team/index.html', 'team/roster/index.html', 'team/shiftlog/index.html', 'team/store/index.html'];
 const TEAM_ICONS = ['app-icon-32.png', 'app-icon-192.png', 'app-icon-180.png'];
 
 describe('ไอคอนของทุกหน้า', () => {

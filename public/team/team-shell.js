@@ -50,18 +50,21 @@
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
     check: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+    box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
   var ITEMS = [
     { id: 'home', label: 'วันนี้', icon: 'sun', tip: 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้' },
     { id: 'roster', label: 'ตารางกะ', icon: 'calendar', page: 'roster/', tip: 'กะ · คาบ · วันลา · OS เสริม · KPI' },
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
+    { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { sep: true },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
   var DATA_KEY = 'wms:team:roster';
+  var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
 
   /* ── สีหน้าจอ ── */
   var THEME_KEY = 'wms:team:theme';
@@ -135,6 +138,10 @@
       return v;
     } catch (x) { return { n: 0, late: 0 }; }
   }
+  /** ของหมด / ใกล้หมด / อุปกรณ์เลยกำหนดคืน — จากที่หน้าคลังของใช้จำไว้ในเครื่อง */
+  function storeCount() {
+    try { var s = JSON.parse(G.localStorage.getItem(STORE_KEY) || 'null'); return s && s.n > 0 ? { n: +s.n, late: +s.late || 0 } : { n: 0, late: 0 }; } catch (e) { return { n: 0, late: 0 }; }
+  }
   function ageDays(oldest, now) {
     if (!oldest) return 0;
     var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -156,7 +163,8 @@
       var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
         it.id === 'tasks' ? badge(tc.n, tc.late ? 'old' : '', 'งานหัวหน้า' + (tc.late ? ' เลยกำหนด ' + tc.late : '') + (tc.n - tc.late ? ' · ถึงวันนี้ ' + (tc.n - tc.late) : '')) :
-        it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) : '';
+        it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) :
+        it.id === 'store' ? (function (sc) { return badge(sc.n, sc.late ? 'old' : '', 'ของหมด / ใกล้หมด' + (sc.late ? ' · อุปกรณ์เลยกำหนดคืน ' + sc.late : '')); })(storeCount()) : '';
       var on = it.id === o.active;
       var attrs = on ? 'class="sysmod active" aria-current="page"' : 'class="sysmod" href="' + esc(href) + '"';
       return '<a ' + attrs + ' data-mod="' + it.id + '" title="' + esc(it.tip) + '">' + icon(it.icon, 'sysmod-ic') + '<span>' + esc(it.label) + '</span>' + b + '</a>';
@@ -190,7 +198,7 @@
   function tbadge(n, old) { return n ? '<b class="tsh-badge' + (old ? ' old' : '') + '">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
   function tabsHtml(o) {
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
-    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks';
+    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks' || o.active === 'store';
     return TABS.map(function (it) {
       var on = it.id === o.active;
       return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
@@ -204,9 +212,11 @@
     var base = o.base || './', req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
     var chips = (o.demo ? '<span class="tsh-chip">โหมดซ้อม</span>' : '') + (o.offline ? '<span class="tsh-chip off">ออฟไลน์</span>' : '') +
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
-    var rows = ITEMS.filter(function (it) { return it.hash && (!it.head || o.head); }).map(function (it) {
+    // ทุกเมนูที่ไม่อยู่ในเมนูล่าง (คลังของใช้ · งานหัวหน้า · ทีม · ตั้งค่า)
+    var sc = storeCount();
+    var rows = ITEMS.filter(function (it) { return !it.sep && TABS.indexOf(it) < 0 && (!it.head || o.head); }).map(function (it) {
       return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
-        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : '') + '</a>';
+        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : it.id === 'store' ? tbadge(sc.n, !!sc.late) : '') + '</a>';
     }).join('');
     var inst = standalone() ? '' :
       '<button type="button" class="tsh-row" data-tsh="install">' + icon('phone', '') +
@@ -378,7 +388,8 @@
   /** เลขบนเมนูตอนวาด — เปลี่ยนเมื่อไรค่อยวาดใหม่ (refresh) */
   function sig(o) {
     var oc = openCount(), tc = o && o.head ? taskCount() : { n: 0, late: 0 };
-    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late;
+    var sc = storeCount();
+    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late + '/' + sc.n + '/' + sc.late;
   }
   function refresh() {
     if (!last) return;

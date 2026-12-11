@@ -418,7 +418,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
       sizes.add(ic.sizes + ' ' + ic.purpose);
     }
     expect([...sizes].sort()).toEqual(['192x192 any', '512x512 any', '512x512 maskable']);
-    for (const [f, up] of [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../']]) {
+    for (const [f, up] of [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../']]) {
       const head = read(f).split('</head>')[0];
       expect(head).toContain(`<link rel="manifest" href="${up}manifest.webmanifest">`);
       expect(head).toContain('<meta name="theme-color" content="#0F172A">');
@@ -429,7 +429,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
 });
 
 describe('โหมดมืด — อัตโนมัติ / สว่าง / มืด (team-dark.css + team-shell.js)', () => {
-  const PAGES = [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../']];
+  const PAGES = [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../']];
   const BASE = 'https://x.github.io/app/team/';
   /** แยกตัวเลือกด้วยจุลภาคชั้นนอก (ไม่แยกจุลภาคใน :is(…) / :not(…)) */
   function splitTop(sel) {
@@ -518,12 +518,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 3 หน้าของแอปทีม — หน้า WMS / HR / Logis ไม่โหลด
+    // ใช้แค่ 4 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้) — หน้า WMS / HR / Logis ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['index.html', 'roster/index.html', 'shiftlog/index.html']);
+    expect(used.sort()).toEqual(['index.html', 'roster/index.html', 'shiftlog/index.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

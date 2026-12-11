@@ -26,7 +26,7 @@ The list lives in [`public/wms-modules.js`](public/wms-modules.js) (the one plac
 | ขนส่ง | ทำใบงานขนส่ง · เอกสารขนส่ง | `transport-docs/` · `transport-forms/` |
 | ขนส่ง (hidden) | ประเภทงานรถ · ผังงานรถวันนี้ | `jobs/` · `loadplan/` |
 | ทีมและระบบ | ตั้งค่า | `settings/` |
-| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log | `team/roster/` · `team/shiftlog/` (team login, see below) |
+| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log · คลังของใช้ · Team Store | `team/roster/` · `team/shiftlog/` · `team/store/` (team login, see below) |
 
 ตารางกะ and สมุดกะ are a separate app now (the Outbound Team app, `team/`), removed from WMS. The site
 root redirects to the first WMS page in the menu (`stocktake/` today), so every other team still lands in
@@ -660,6 +660,60 @@ who ticked each job and when.
 
 Tests: [`src/data/team-tasks.test.js`](src/data/team-tasks.test.js).
 
+**🧰 คลังของใช้ (team store, `team/store/`):** the team's own store of consumables (boxes, tape, gloves, …)
+and equipment (PDA, printers, pallet jacks, …), one store with a ที่เก็บ (place) field. The functions come
+from the public repo `wms-tracker/warehouse-stock`; the look and the data are ours (no Firebase, nothing of
+theirs copied). Sidebar คลังของใช้; on a phone it is in the "ฉัน" sheet. The badge counts items that are out
+or low plus equipment past its return date.
+[`public/team/store/index.html`](public/team/store/index.html) has six tabs:
+
+- **📦 สต๊อก:** one table of every item (left, min, use per day, days left, on order, status) with chips
+  (หมด / ใกล้หมด / ควรสั่ง and categories). ⓘ shows a 30-day line, the last moves and quick issue / receive
+  buttons. 🔢 นับสต๊อก: type what was counted; saving adds an `adj` row for each difference. ✏ แก้รายการ
+  (head): an Excel-like grid, paste from Excel, ▲▼ order, opening qty for new items only, a switched-off
+  item must be at 0 first. Excel export.
+- **⇄ เบิก / รับ:** issue (needs the person's name; ตารางกะ's staff list is offered as you type), receive (supplier) or return,
+  many lines on one slip, Enter moves on, Ctrl+V pastes lines, 📷 scans barcodes (each scan adds 1). Too
+  much on a line turns it red before saving; the database refuses it anyway. Dates may go back 62 days,
+  never ahead.
+- **🔧 อุปกรณ์:** cards by status (พร้อมใช้ · ยืมอยู่ · รอซ่อม · ส่งซ่อม · เสีย · หาย · ปลดระวาง): borrow with
+  a return date, return (ok / damaged / lost; damaged or lost needs a note and goes to รอซ่อม / หาย),
+  report a fault, send to repair / fixed / can't fix (shop, cost), check (✅ many at once; a fail goes to
+  รอซ่อม), status change (head, with a reason). Each item has a QR code that opens `store/#eq/<id>`; 🏷
+  prints QR labels. Grid edit and Excel like the stock tab.
+- **🛒 สั่งซื้อ:** the order plan. Use per day = issues over the last 30 / 60 / 90 days (at least a 7-day
+  span). Order by = today + (left + on order − min) ÷ use − lead days ("สั่งเลย" when past). Suggested
+  qty = use × (lead days + cover days) + min − left − on order; with no history, enough to reach 2 × min.
+  Tick rows → one PO (number `PO-YYMM-nn` unless typed). Receiving can be partial and never more than is
+  still due; the PO goes รอของ → รับบางส่วน → ครบแล้ว by itself. Heads edit or cancel open POs.
+- **🕘 ประวัติ:** every move (or equipment event) in a date range with a running balance, chips by kind,
+  search, Excel. Heads have ↶ กลับรายการ in the first column: a new row with the opposite qty on the
+  same day, once per row, never below 0, and it also takes the qty off its PO.
+- **📊 สรุปเดือน:** value in / out, a day-by-day bar chart, top 5 items, issues by person, a table per
+  item (ยกมา, in, out, return, count, closing, value out), Excel and print.
+
+- **Who does what:** หัวหน้ากะ and up record issue / receive / return / count, receive POs, and borrow,
+  return, repair and check equipment. Only หัวหน้า edits items, equipment and POs, reverses rows, changes
+  equipment status and restores from a file. ดูอย่างเดียว reads only. There is no approval queue.
+- **Data (Supabase, migration `team_v4_store`, applied 2026-12-11):** tables `store_items`, `store_po`,
+  `store_moves` (never deleted; reversed instead), `store_equip`, `store_elog`, all with RLS: members read,
+  nobody outside the team reads, and writes go only through the `store_*` functions in
+  [`supabase/team.sql`](supabase/team.sql). Every writing function takes the same lock, so two phones
+  saving at once never go below 0 or reuse a number. Realtime is on, so other screens refresh themselves.
+- **Backup:** the store rows ride in the same backup file as the rest (`store/items`, `store/po`,
+  `store/equip`, `store/moves/<YYYY-MM>`, `store/elog/<YYYY-MM>`), both in the nightly Drive file
+  (`team_backup`) and the ⬇ ดาวน์โหลด button. Restore the store inside the store page (✏ แก้รายการ →
+  ⬆ กู้คลังจากไฟล์, head); the team app's own restore ignores store rows.
+- **Elsewhere:** the วันนี้ page shows a คลังของใช้ box (to order, out, low, late equipment, รอซ่อม, POs still due), and
+  the head jobs สั่งกล่อง Pack / สั่งอุปกรณ์ link to `store/#order`.
+- **Practice mode** (`?team=demo`): [`store-db.js`](public/team/store/store-db.js) keeps the same rules on
+  the device (`wms:team:demo:store`), and a button fills in made-up items (names end in สมมติ). The maths
+  is in [`store.js`](public/team/store/store.js) (`TeamStore`).
+
+Tests: [`src/data/team-store.test.js`](src/data/team-store.test.js) (maths and page checks) and
+[`src/data/team-store-db.test.js`](src/data/team-store-db.test.js) (practice mode and the real SQL on PGlite,
+equal at every step).
+
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),
 paste [`supabase/team.sql`](supabase/team.sql) into the SQL Editor and press Run, turn off
@@ -734,7 +788,7 @@ tests make sure it stays honest:
   สร้างรหัส): 32 random characters, shown once, together with the project URL and key as the 3 lines to paste over
   the top of the script. The database stores only its sha256 and refuses codes shorter than 24 characters.
   A new code stops the old one at once.
-- The file holds every `team_kv` row (`{kind: 'outbound-team-backup', v, made, from, rows}`), no member list,
+- The file holds every `team_kv` row plus the store rows (`{kind: 'outbound-team-backup', v, made, from, rows}`), no member list,
   e-mail or passcodes. The ⬇ ดาวน์โหลด button builds the same shape in the browser (`TeamSync.backupFile`).
 - Restore = ยกข้อมูล → เลือกไฟล์… with a backup file. `TeamSync.readFile` joins the rows back, the page asks first
   and shows when the backup was made, and the team data is replaced as a whole (`roster/meta` says `from: 'backup'`).
