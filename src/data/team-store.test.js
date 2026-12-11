@@ -161,4 +161,18 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("j.rows.filter(function (r) { return r && /^store\\//.test(r.k); })");
     expect(html).toContain("kind: 'outbound-team-backup', v: 1");
   });
+
+  it('ช่องเลือกใช้รายการของแอปเอง (data-ac) ไม่ใช้ datalist ของเบราว์เซอร์ · ทุกชนิดมีที่มา · มือถือตัวอักษร 16px (iPhone ไม่ซูม)', () => {
+    expect(html).not.toMatch(/<datalist|\slist="/);
+    const kinds = new Set([...html.matchAll(/data-ac="([a-z]+)"/g)].map((m) => m[1]));
+    expect([...kinds].sort()).toEqual(['items', 'people', 'place', 'sup', 'types']);
+    expect(html).toContain("' data-ac=\"' + c[0] + '\" autocomplete=\"off\"'");   // หน่วย / หมวด / ที่เก็บ ในตารางแก้รายการ
+    for (const k of ['items', 'sup', 'types', 'unit', 'cat', 'place', 'who']) expect(html).toContain('LISTS.' + k + ' =');
+    expect(html).toContain("kind === 'people' ? uniqList(people().concat(LISTS.who || []))");
+    expect(html).toContain("$('m-who').setAttribute('data-ac', MV.kind === 'in' ? 'sup' : 'people');");
+    // เลือกตอนปล่อยนิ้ว / เมาส์ ไม่ใช่ตอนกด — ไม่งั้นคลิกทะลุไปปิดหน้าต่าง
+    expect(html).toContain("AC.el.addEventListener('mousedown', function (e) { e.preventDefault(); });");
+    expect(html).toMatch(/AC\.el\.addEventListener\('click', function \(e\) \{ e\.stopPropagation\(\); var o = e\.target\.closest\('\[data-i\]'\); if \(o\) acPick/);
+    expect(html).toMatch(/@media\(max-width:1023px\)\{\s*\.inp,\.srch,\.t input\.cell,\.t select\.cell\{font-size:16px\}/);
+  });
 });

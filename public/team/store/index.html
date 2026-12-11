@@ -32,10 +32,14 @@
 :root{
   --ok:#047857; --ok-bg:#ECFDF5; --warn:#B45309; --warn-bg:#FFFBEB; --bad:#BE123C; --bad-bg:#FFF1F2;
   --info:#1D4ED8; --info-bg:#EFF6FF; --mute:#64748B; --mute-bg:#F1F5F9; --head-bg:#F8FAFC;
+  --fld-bg:#FFFFFF; --fld-bd:#BFC9D9; --fld-bd-h:#94A3B8; --fld-ring:rgba(79,70,229,.18); --ac-hover:#F1F5F9;
+  --ico-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2364748B' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --ico-srch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%2394A3B8' stroke-width='1.7'/%3E%3Cpath d='m10.6 10.6 3 3' stroke='%2394A3B8' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 html.tm-dark{
   --ok:#34D399; --ok-bg:#12302B; --warn:#FBBF24; --warn-bg:#332E29; --bad:#FB7185; --bad-bg:#3B2332;
   --info:#93C5FD; --info-bg:#192A4A; --mute:#94A3B8; --mute-bg:#1A2438; --head-bg:#1A2438;
+  --fld-bg:#182235; --fld-bd:#3B4B69; --fld-bd-h:#56688F; --fld-ring:rgba(129,140,248,.30); --ac-hover:#243049;
+  --ico-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2394A3B8' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 body{font-family:var(--wms-font);color:var(--wms-text)}
 .st-headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -51,7 +55,7 @@ body{font-family:var(--wms-font);color:var(--wms-text)}
 
 /* แถบเครื่องมือ: ค้นหา + ชิป + ปุ่ม */
 .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.srch{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 10px;min-height:34px;width:220px;max-width:100%}
+.srch{font:inherit;font-weight:400;font-size:13.5px;border:1px solid var(--fld-bd);background:var(--fld-bg) var(--ico-srch) no-repeat 10px center/15px;color:var(--wms-text);border-radius:8px;padding:7px 10px 7px 32px;min-height:36px;width:240px;max-width:100%}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .chip{font:inherit;border:1px solid var(--wms-border2);background:var(--wms-surface);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--wms-text);white-space:nowrap}
 .chip b{font-weight:700;margin-left:3px}
@@ -72,8 +76,28 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .seg button+button{border-left:1px solid var(--wms-border2)}
 .seg button.on{background:var(--wms-primary);color:#fff;font-weight:600}
 html.tm-dark .seg button.on{background:#4F46E5}
-.inp{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 9px;min-height:34px}
-.lbl{font-size:12px;color:var(--wms-muted);display:flex;flex-direction:column;gap:3px}
+.inp{font:inherit;font-weight:400;font-size:14px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);color:var(--wms-text);border-radius:8px;padding:7px 10px;min-height:38px}
+.lbl{font-size:12.5px;font-weight:600;color:var(--wms-muted);display:flex;flex-direction:column;gap:5px}
+.inp,.srch,.t input.cell,.t select.cell{transition:border-color .12s,box-shadow .12s,background-color .12s}
+.inp:hover,.srch:hover,.t input.cell:hover,.t select.cell:hover{border-color:var(--fld-bd-h)}
+.inp:focus,.srch:focus,.t input.cell:focus,.t select.cell:focus{outline:0;border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--fld-ring)}
+.inp::placeholder,.srch::placeholder,.t input.cell::placeholder{color:var(--wms-faint);opacity:1}
+select.inp,.t select.cell,.inp[data-ac],.t input.cell[data-ac]{background-image:var(--ico-chev);background-repeat:no-repeat;background-position:right 9px center;background-size:12px;padding-right:28px}
+select.inp,.t select.cell{appearance:none;-webkit-appearance:none;cursor:pointer}
+html.tm-dark .inp,html.tm-dark .srch,html.tm-dark .t .cell{color-scheme:dark}
+input[type=checkbox]{accent-color:var(--wms-primary);width:16px;height:16px;cursor:pointer}
+/* รายการให้เลือกใต้ช่อง (แทน datalist ของเบราว์เซอร์) */
+.ac{position:fixed;z-index:2000;background:var(--wms-surface);border:1px solid var(--fld-bd);border-radius:10px;box-shadow:0 14px 34px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.08);overflow-y:auto;padding:4px;overscroll-behavior:contain}
+html.tm-dark .ac{background:#1A2438;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.ac[hidden]{display:none}
+.ac-o{padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13.5px;line-height:1.35;color:var(--wms-text);white-space:normal}
+.ac-o b{font-weight:600}
+.ac-o small{display:block;font-size:11.5px;color:var(--wms-muted);margin-top:1px}
+.ac-o small.bad{color:var(--bad)}
+.ac-o:hover{background:var(--ac-hover)}
+.ac-o.on{background:var(--wms-primary-light);box-shadow:inset 3px 0 0 var(--wms-primary)}
+.ac-o mark{background:none;color:var(--wms-primary);font-weight:700;padding:0}
+.ac-n{padding:5px 10px 6px;font-size:11.5px;color:var(--wms-faint)}
 .lbl>.seg,.lbl>.chips{align-self:flex-start}
 
 /* ตารางแบบ Excel — แน่น หัวตารางติดบน */
@@ -93,12 +117,10 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .t .nm{font-weight:600}
 .t .sub{display:block;font-size:11.5px;color:var(--wms-faint);font-weight:400}
 .t tr.det td{background:var(--mute-bg);white-space:normal}
-.t input.cell,.t select.cell{width:100%;min-width:60px;border:1px solid transparent;background:transparent;font:inherit;font-size:13px;padding:4px 6px;border-radius:6px;color:inherit}
-.t input.cell:hover{border-color:var(--wms-border)}
-.t input.cell:focus,.t select.cell:focus{outline:0;border-color:var(--wms-primary);background:var(--wms-surface)}
+.t input.cell,.t select.cell{width:100%;min-width:60px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);font:inherit;font-weight:400;font-size:13.5px;padding:6px 8px;border-radius:7px;color:inherit;min-height:34px}
 .t input.cell.num{text-align:right}
-.t input.cell.box{border-color:var(--wms-border2);background:var(--wms-bg)}
-.t input.cell.bad{border-color:var(--bad);background:var(--bad-bg)}
+.t input.cell.bad{border-color:var(--bad);background-color:var(--bad-bg)}
+.t td.dirty input.cell{border-color:var(--warn)}
 .t td.dirty{background:var(--warn-bg)}
 .ib{font:inherit;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-muted);border-radius:50%;width:24px;height:24px;font-size:12px;font-weight:700;cursor:pointer;line-height:1}
 .ib:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
@@ -154,6 +176,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .toast.bad{background:#9F1239}
 /* มือถือ / แท็บเล็ต: เมนูของแอปอยู่ล่าง (team-shell.js) — ป้ายแจ้งผล + แถบปุ่มบันทึกยกขึ้นเหนือเมนู */
 @media(max-width:1023px){
+  .inp,.srch,.t input.cell,.t select.cell{font-size:16px}   /* 16px ขึ้นไป iPhone ไม่ซูมหน้าตอนแตะช่อง */
+  .ac-o{padding:10px 12px;font-size:15px}
+  .ac-o small{font-size:12.5px}
   html.tsh-on .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
   html.tsh-on .sticky-foot{bottom:calc(68px + env(safe-area-inset-bottom))}
 }
@@ -252,7 +277,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     </div>
     <div class="form" style="margin-bottom:10px">
       <label class="lbl">วันที่<input id="m-day" class="inp" type="date"></label>
-      <label class="lbl"><span id="m-who-l">คนเบิก</span><input id="m-who" class="inp" list="dl-people" maxlength="60" autocomplete="off"></label>
+      <label class="lbl"><span id="m-who-l">คนเบิก</span><input id="m-who" class="inp" data-ac="people" maxlength="60" autocomplete="off"></label>
       <label class="lbl">เลขเอกสาร<input id="m-doc" class="inp" maxlength="40" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
       <label class="lbl">หมายเหตุ<input id="m-note" class="inp" maxlength="120" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
     </div>
@@ -331,10 +356,6 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 </div><!-- /.wms-main -->
 </div><!-- /.wms-shell -->
 
-<datalist id="dl-items"></datalist>
-<datalist id="dl-people"></datalist>
-<datalist id="dl-sup"></datalist>
-<datalist id="dl-types"></datalist>
 
 <dialog id="dlg" class="dlg" aria-labelledby="dlg-t">
   <div class="dlg-h"><h3 id="dlg-t"></h3><button type="button" class="x" data-close aria-label="ปิด">✕</button></div>
@@ -484,17 +505,146 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     try { localStorage.setItem(SUM_KEY, JSON.stringify(s)); } catch (e) {}
     if (window.TeamShell && TeamShell.refresh) TeamShell.refresh();
   }
-  function lists() {
-    $('dl-items').innerHTML = D.items.filter(function (i) { return i.active; }).map(function (i) {
-      return '<option value="' + esc(i.name) + '">' + esc((i.place ? i.place + ' · ' : '') + 'เหลือ ' + f(i.qty) + ' ' + i.unit) + '</option>';
-    }).join('');
-    $('dl-people').innerHTML = people().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
-    var sups = {};
-    D.po.forEach(function (p) { if (p.sup) sups[p.sup] = 1; });
-    D.moves.forEach(function (m) { if (m.kind === 'in' && m.who) sups[m.who] = 1; });
-    $('dl-sup').innerHTML = Object.keys(sups).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
-    $('dl-types').innerHTML = TS.EQ_TYPES.map(function (t) { return '<option value="' + t[0] + '">' + esc(t[1]) + '</option>'; }).join('');
+  /* ── รายการให้เลือกใต้ช่อง — แทน datalist ของเบราว์เซอร์ (หน้าตาเดียวกับแอป ทั้งสว่าง / มืด / มือถือ) ──
+     ช่องไหนอยากมีรายการ ใส่ data-ac="items | people | sup | types | unit | cat | place" · กดช่อง = เปิด · พิมพ์ = กรอง
+     เลือกด้วยเมาส์ / นิ้ว / ↑ ↓ + Enter · Esc ปิด · ค่าที่เลือกส่ง input + change ให้ตัวจัดการเดิมของช่องทำงานเหมือนพิมพ์เอง */
+  var LISTS = {}, AC = { el: null, inp: null, rows: [], at: -1, mute: false, typed: false };
+  function uniqList(arr) {
+    var seen = {}, out = [];
+    arr.forEach(function (v) { v = String(v == null ? '' : v).trim(); if (v && !seen[v]) { seen[v] = 1; out.push(v); } });
+    return out.sort(function (a, b) { return a.localeCompare(b, 'th'); }).map(function (v) { return { v: v }; });
   }
+  function lists() {
+    LISTS.items = D.items.filter(function (i) { return i.active; }).sort(function (a, b) { return a.sort - b.sort || (a.id < b.id ? -1 : 1); }).map(function (i) {
+      return { v: i.name, s: [i.id, i.place, 'เหลือ ' + f(i.qty) + ' ' + i.unit].filter(Boolean).join(' · '), bad: i.qty <= 0, k: [i.name, i.id, i.barcode, i.place].join(' ').toLowerCase() };
+    });
+    var sups = [];
+    D.po.forEach(function (p) { sups.push(p.sup); });
+    D.moves.forEach(function (m) { if (m.kind === 'in') sups.push(m.who); });
+    LISTS.sup = uniqList(sups);
+    // คนที่เคยเบิก / คืน / ยืม — ใช้คู่กับรายชื่อจากตารางกะ (เครื่องที่ยังไม่เคยเปิดตารางกะก็ยังมีชื่อให้เลือก)
+    LISTS.who = D.moves.filter(function (m) { return m.kind === 'out' || m.kind === 'ret'; }).map(function (m) { return m.who; })
+      .concat(D.elog.map(function (l) { return l.who; }), D.equip.map(function (e) { return e.holder; }));
+    LISTS.types = TS.EQ_TYPES.map(function (t) { return { v: t[0], s: t[1], k: (t[0] + ' ' + t[1]).toLowerCase() }; });
+    LISTS.unit = uniqList(D.items.map(function (i) { return i.unit; }).concat(['ชิ้น', 'กล่อง', 'ม้วน', 'แพ็ค', 'คู่', 'ใบ', 'อัน', 'ขวด']));
+    LISTS.cat = uniqList(D.items.map(function (i) { return i.cat; }));
+    LISTS.place = uniqList(D.items.map(function (i) { return i.place; }).concat(D.equip.map(function (e) { return e.place; })));
+    if (AC.inp) acFill(AC.typed);
+  }
+  function acRows(kind, q) {
+    var src = kind === 'people' ? uniqList(people().concat(LISTS.who || [])) : LISTS[kind] || [];
+    q = q.trim().toLowerCase();
+    if (!q) return src;
+    var first = [], rest = [];
+    src.forEach(function (r) {
+      var k = r.k || r.v.toLowerCase(), at = k.indexOf(q);
+      if (at < 0) return;
+      (r.v.toLowerCase().indexOf(q) === 0 ? first : rest).push(r);
+    });
+    return first.concat(rest);
+  }
+  function acMark(text, q) {
+    var at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    return at < 0 ? esc(text) : esc(text.slice(0, at)) + '<mark>' + esc(text.slice(at, at + q.length)) + '</mark>' + esc(text.slice(at + q.length));
+  }
+  // เปิดจากการกด = เห็นทุกตัวเลือก (ค่าปัจจุบันไฮไลต์ไว้ เหมือน dropdown) · พิมพ์ = กรองตามที่พิมพ์
+  function acOpen(inp, typed) {
+    if (!AC.el) {
+      AC.el = document.createElement('div'); AC.el.className = 'ac'; AC.el.hidden = true; AC.el.setAttribute('role', 'listbox');
+      // กดค้าง = ช่องยังโฟกัสอยู่ · เลือกตอนปล่อย (click) — ถ้าเลือกตอนกด รายการหายก่อนปล่อย คลิกจะไปโดนของข้างใต้ (เช่น ปิดหน้าต่าง)
+      AC.el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      AC.el.addEventListener('click', function (e) { e.stopPropagation(); var o = e.target.closest('[data-i]'); if (o) acPick(+o.getAttribute('data-i')); });
+    }
+    AC.inp = inp; acFill(!!typed);
+  }
+  function acFill(typed) {
+    var inp = AC.inp;
+    if (!inp || !inp.isConnected || inp.readOnly || inp.disabled) return acClose();
+    AC.typed = !!typed;
+    var q = typed ? inp.value.trim() : '', all = acRows(inp.getAttribute('data-ac'), q), MAX = 60;
+    AC.rows = all.slice(0, MAX);
+    if (!AC.rows.length) {
+      var kind = inp.getAttribute('data-ac'), msg = !typed ? 'ยังไม่มีรายการให้เลือก — พิมพ์เองได้เลย' : kind === 'items' ? 'ไม่พบของที่ตรงกับ “' + q + '”' : '';
+      if (!msg) { AC.el.hidden = true; return; }
+      AC.at = -1; AC.el.innerHTML = '<div class="ac-n">' + esc(msg) + '</div>';
+      var host0 = inp.closest('dialog') || document.body;
+      if (AC.el.parentNode !== host0) host0.appendChild(AC.el);
+      AC.el.hidden = false; acPlace(); return;
+    }
+    var cur = -1;
+    AC.rows.forEach(function (r, i) { if (cur < 0 && r.v === inp.value) cur = i; });
+    AC.at = cur >= 0 ? cur : AC.rows.length === 1 && q ? 0 : -1;
+    var keep = AC.at;
+    var h = AC.rows.map(function (r, i) {
+      return '<div class="ac-o' + (i === AC.at ? ' on' : '') + '" role="option" data-i="' + i + '">' +
+        (r.s ? '<b>' + acMark(r.v, q) + '</b><small' + (r.bad ? ' class="bad"' : '') + '>' + acMark(r.s, q) + '</small>' : acMark(r.v, q)) + '</div>';
+    }).join('');
+    if (all.length > MAX) h += '<div class="ac-n">อีก ' + (all.length - MAX) + ' รายการ — พิมพ์เพื่อค้น</div>';
+    AC.el.innerHTML = h;
+    var host = inp.closest('dialog') || document.body;
+    if (AC.el.parentNode !== host) host.appendChild(AC.el);
+    AC.el.hidden = false; AC.el.scrollTop = 0;
+    acPlace();
+    var on = AC.el.querySelector('.ac-o.on'); if (on && keep >= 0) on.scrollIntoView({ block: 'nearest' });
+  }
+  function acPlace() {
+    var inp = AC.inp, m = AC.el;
+    if (!inp || !m || m.hidden) return;
+    var r = inp.getBoundingClientRect(), vv = window.visualViewport, top0 = vv ? vv.offsetTop : 0, bottom0 = vv ? vv.offsetTop + vv.height : innerHeight;
+    var bar = document.querySelector('.tsh-tabs'), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;   // มือถือ: ไม่ทับเมนูล่าง
+    if (br && br.height && br.top < bottom0) bottom0 = br.top;
+    if (!r.width || r.bottom < top0 || r.top > bottom0) { m.hidden = true; return; }
+    var vw = document.documentElement.clientWidth, w = Math.min(Math.max(r.width, inp.getAttribute('data-ac') === 'items' ? 300 : 200), vw - 12);
+    m.style.width = w + 'px'; m.style.left = Math.max(6, Math.min(r.left, vw - w - 6)) + 'px'; m.style.maxHeight = 'none';
+    var h = Math.min(m.scrollHeight, 300), below = bottom0 - r.bottom - 10, above = r.top - top0 - 10;
+    if (below >= Math.min(h, 200) || below >= above) { m.style.top = (r.bottom + 4) + 'px'; m.style.maxHeight = Math.max(120, Math.min(300, below)) + 'px'; }
+    else { var hh = Math.min(h, above); m.style.top = (r.top - 4 - hh) + 'px'; m.style.maxHeight = hh + 'px'; }
+  }
+  function acClose() { if (AC.el) AC.el.hidden = true; AC.inp = null; AC.rows = []; AC.at = -1; }
+  function acPick(i) {
+    var inp = AC.inp, r = AC.rows[i];
+    if (!inp || !r) return;
+    inp.value = r.v; acClose();
+    AC.mute = true;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    AC.mute = false;
+  }
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t.matches && t.matches('[data-ac]')) acOpen(t); else if (AC.inp && t !== AC.inp) acClose();
+  });
+  document.addEventListener('focusout', function (e) {
+    if (e.target === AC.inp) setTimeout(function () { if (AC.inp && document.activeElement !== AC.inp) acClose(); }, 0);
+  });
+  document.addEventListener('input', function (e) {
+    if (AC.mute) return;
+    var t = e.target;
+    if (t === AC.inp) acFill(true); else if (t.matches && t.matches('[data-ac]') && document.activeElement === t) acOpen(t, true);
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.matches && t.matches('[data-ac]') && (AC.inp !== t || !AC.el || AC.el.hidden)) acOpen(t);
+  });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('[data-ac]')) return;
+    var open = AC.inp === t && AC.el && !AC.el.hidden;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); e.stopPropagation();
+      if (!open) { acOpen(t); return; }
+      var n = AC.rows.length;
+      AC.at = e.key === 'ArrowDown' ? (AC.at + 1) % n : AC.at <= 0 ? n - 1 : AC.at - 1;
+      [].forEach.call(AC.el.querySelectorAll('.ac-o'), function (o, i) { o.classList.toggle('on', i === AC.at); if (i === AC.at) o.scrollIntoView({ block: 'nearest' }); });
+    } else if (e.key === 'Enter' && open && AC.at >= 0) {
+      e.preventDefault(); e.stopPropagation(); acPick(AC.at);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault(); e.stopPropagation(); acClose();
+    } else if (e.key === 'Tab') acClose();
+  }, true);
+  window.addEventListener('resize', acPlace);
+  document.addEventListener('scroll', function (e) { if (AC.el && !AC.el.hidden && !AC.el.contains(e.target)) acPlace(); }, true);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', acPlace); visualViewport.addEventListener('scroll', acPlace); }
 
   /* ── แท็บ ── */
   function show(tab, sub) {
@@ -630,7 +780,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var i = r.item, v = UI.count[i.id], c = TS.parseNum(v), dif = c == null ? null : TS.r2(c - i.qty);
       if (dif) nDiff++;
       h += '<tr><td><span class="nm">' + esc(i.name) + '</span></td><td class="hide-sm">' + esc(i.place) + '</td><td class="num">' + f(i.qty) + ' ' + esc(i.unit) + '</td>' +
-        '<td><input class="cell num box" inputmode="decimal" data-c="' + esc(i.id) + '" value="' + esc(v == null ? '' : v) + '" aria-label="นับได้ ' + esc(i.name) + '"></td>' +
+        '<td><input class="cell num" inputmode="decimal" data-c="' + esc(i.id) + '" value="' + esc(v == null ? '' : v) + '" aria-label="นับได้ ' + esc(i.name) + '"></td>' +
         '<td class="num" data-dif="' + esc(i.id) + '">' + (dif == null ? '' : dif === 0 ? '<span class="pos">ตรง</span>' : '<span class="' + (dif > 0 ? 'pos' : 'neg') + '">' + (dif > 0 ? '+' : '') + f(dif) + '</span>') + '</td></tr>';
     });
     h += '</tbody></table></div><div class="foot sticky-foot"><span class="muted" id="c-sum">' + countSum() + '</span><span class="sp"></span>' +
@@ -665,7 +815,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   /* แก้รายการของ (หัวหน้า) — ตารางแก้ได้ทุกช่อง วางจาก Excel ได้ */
   var EDIT_COLS = [
-    ['name', 'ชื่อของ', 200], ['unit', 'หน่วย', 70], ['cat', 'หมวด', 100], ['size', 'ขนาด', 90], ['place', 'ที่เก็บ', 100], ['barcode', 'บาร์โค้ด', 120],
+    ['name', 'ชื่อของ', 200], ['unit', 'หน่วย', 96], ['cat', 'หมวด', 120], ['size', 'ขนาด', 100], ['place', 'ที่เก็บ', 116], ['barcode', 'บาร์โค้ด', 120],
     ['min_qty', 'จุดสั่ง', 80, 1], ['price', 'ราคา/หน่วย', 90, 1], ['lead_days', 'รอของ (วัน)', 80, 1], ['note', 'หมายเหตุ', 150], ['qty', 'ยอดตั้งต้น', 90, 1],
   ];
   function startEdit() {
@@ -699,7 +849,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           var dis = c[0] === 'qty' && r.orig;
           var dirty = r.orig && c[0] !== 'qty' && (c[3] ? TS.parseNum(r[c[0]]) !== r.orig[c[0]] : String(r[c[0]]).trim() !== String(r.orig[c[0]] == null ? '' : r.orig[c[0]]));
           return '<td' + (dirty ? ' class="dirty"' : '') + ' style="min-width:' + c[2] + 'px">' + (dis ? '<span class="faint" style="font-size:12px">นับแทน</span>' :
-            '<input class="cell' + (c[3] ? ' num' : '') + '" data-r="' + ri + '" data-ci="' + ci + '" value="' + esc(r[c[0]]) + '"' + (c[3] ? ' inputmode="decimal"' : '') + ' aria-label="' + c[1] + '">') + '</td>';
+            '<input class="cell' + (c[3] ? ' num' : '') + '" data-r="' + ri + '" data-ci="' + ci + '" value="' + esc(r[c[0]]) + '"' + (c[3] ? ' inputmode="decimal"' : '') +
+            (/^(unit|cat|place)$/.test(c[0]) ? ' data-ac="' + c[0] + '" autocomplete="off"' : '') + ' aria-label="' + c[1] + '">') + '</td>';
         }).join('') +
         '<td class="ctr"><input type="checkbox" data-act="' + ri + '"' + (r.active ? ' checked' : '') + ' aria-label="ใช้อยู่"></td></tr>';
     });
@@ -864,7 +1015,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!ro) {
       [].forEach.call($('m-kind').children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === MV.kind); });
       $('m-who-l').textContent = MV.kind === 'out' ? 'คนเบิก *' : MV.kind === 'ret' ? 'คนคืน *' : 'ร้าน / คนส่ง';
-      $('m-who').setAttribute('list', MV.kind === 'in' ? 'dl-sup' : 'dl-people');
+      $('m-who').setAttribute('data-ac', MV.kind === 'in' ? 'sup' : 'people');
       var d = $('m-day'); d.max = today(); d.min = TS.addDays(today(), -62); if (!d.value) d.value = today();
       $('m-save').textContent = MV.kind === 'out' ? 'บันทึกเบิก' : MV.kind === 'ret' ? 'บันทึกคืน' : 'บันทึกรับเข้า';
       ensureBlank(); drawLines();
@@ -879,7 +1030,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i;
       var over = i && MV.kind === 'out' && TS.parseNum(l.qty) > i.qty;
       h += '<tr><td class="faint">' + (k + 1) + '</td>' +
-        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" list="dl-items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + '</td>' +
+        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + '</td>' +
         '<td class="num hide-sm">' + (i ? f(i.qty) : '') + '</td>' +
         '<td><input class="cell num' + (over ? ' bad' : '') + '" inputmode="decimal" data-l="' + k + '" data-f="qty" value="' + esc(l.qty) + '" aria-label="จำนวน แถว ' + (k + 1) + '">' + (over ? '<span class="sub" style="color:var(--bad)">เกินที่เหลือ</span>' : '') + '</td>' +
         '<td class="hide-sm">' + (i ? esc(i.unit) : '') + '</td>' +
@@ -1172,11 +1323,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function actForm(id, act) {
     var e = eqOf(id), t = today(), title = { borrow: 'ยืม', return: 'คืน', repair: 'แจ้งเสีย', send: 'ส่งซ่อม', done: 'ซ่อมเสร็จ', cannot: 'ซ่อมไม่ได้', check: 'ตรวจ', status: 'เปลี่ยนสถานะ' }[act];
     var b = '<div class="form">', dayF = '<label class="lbl">วันที่<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>';
-    if (act === 'borrow') b += '<label class="lbl">คนยืม *<input class="inp" name="who" list="dl-people" maxlength="60" autofocus autocomplete="off"></label>' + dayF +
+    if (act === 'borrow') b += '<label class="lbl">คนยืม *<input class="inp" name="who" data-ac="people" maxlength="60" autofocus autocomplete="off"></label>' + dayF +
       '<label class="lbl full">กำหนดคืน<span class="chips" data-due><button type="button" class="chip on" data-d="0">วันนี้</button><button type="button" class="chip" data-d="1">พรุ่งนี้</button><button type="button" class="chip" data-d="7">7 วัน</button><button type="button" class="chip" data-d="">ไม่กำหนด</button>' +
       '<input class="inp" type="date" name="due" value="' + t + '" min="' + t + '" style="max-width:160px"></span></label>';
     else if (act === 'return') b += '<label class="lbl full">สภาพตอนคืน<span class="seg" data-pick="cond"><button type="button" class="on" data-v="ok">ปกติ</button><button type="button" data-v="bad">ชำรุด</button><button type="button" data-v="lost">หาย</button></span></label>' +
-      '<label class="lbl">คนคืน<input class="inp" name="who" list="dl-people" maxlength="60" value="' + esc(e.holder) + '" autocomplete="off"></label>' + dayF;
+      '<label class="lbl">คนคืน<input class="inp" name="who" data-ac="people" maxlength="60" value="' + esc(e.holder) + '" autocomplete="off"></label>' + dayF;
     else if (act === 'send') b += '<label class="lbl">ร้าน / ที่ส่งซ่อม<input class="inp" name="shop" maxlength="60" autofocus></label>' + dayF;
     else if (act === 'done') b += '<label class="lbl">ค่าซ่อม (บาท)<input class="inp" name="cost" inputmode="decimal" autofocus></label>' + dayF;
     else if (act === 'check') b += '<label class="lbl full">ผลตรวจ<span class="seg" data-pick="ok"><button type="button" class="on" data-v="1">ผ่าน</button><button type="button" data-v="0">ไม่ผ่าน</button></span></label>' + dayF;
@@ -1235,7 +1386,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
   }
   /* แก้รายการอุปกรณ์ (หัวหน้า) */
-  var EQ_COLS = [['id', 'รหัส', 100], ['type', 'ประเภท', 80], ['name', 'ชื่อ', 180], ['model', 'รุ่น', 110], ['serial', 'S/N', 120], ['place', 'ที่เก็บ', 100], ['price', 'ราคา', 90, 1], ['bought', 'วันซื้อ (ปปปป-ดด-วว)', 120], ['note', 'หมายเหตุ', 150]];
+  var EQ_COLS = [['id', 'รหัส', 100], ['type', 'ประเภท', 100], ['name', 'ชื่อ', 180], ['model', 'รุ่น', 110], ['serial', 'S/N', 120], ['place', 'ที่เก็บ', 116], ['price', 'ราคา', 90, 1], ['bought', 'วันซื้อ (ปปปป-ดด-วว)', 120], ['note', 'หมายเหตุ', 150]];
   function blankEq() { var o = { orig: null }; EQ_COLS.forEach(function (c) { o[c[0]] = ''; }); return o; }
   function startEqEdit() {
     UI.eedit = D.equip.map(function (e) { var o = { orig: e }; EQ_COLS.forEach(function (c) { o[c[0]] = e[c[0]] == null ? '' : String(e[c[0]]); }); return o; });
@@ -1252,7 +1403,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     UI.eedit.forEach(function (r, ri) {
       h += '<tr>' + EQ_COLS.map(function (c, ci) {
         if (c[0] === 'id' && r.orig) return '<td class="nm">' + esc(r.id) + '</td>';
-        return '<td style="min-width:' + c[2] + 'px"><input class="cell' + (c[3] ? ' num' : '') + '" data-r="' + ri + '" data-ci="' + ci + '" value="' + esc(r[c[0]]) + '"' + (c[0] === 'type' ? ' list="dl-types"' : '') + ' aria-label="' + c[1] + '" placeholder="' + (c[0] === 'id' ? 'อัตโนมัติ' : '') + '"></td>';
+        return '<td style="min-width:' + c[2] + 'px"><input class="cell' + (c[3] ? ' num' : '') + '" data-r="' + ri + '" data-ci="' + ci + '" value="' + esc(r[c[0]]) + '"' + (c[0] === 'type' ? ' data-ac="types" autocomplete="off"' : c[0] === 'place' ? ' data-ac="place" autocomplete="off"' : '') + ' aria-label="' + c[1] + '" placeholder="' + (c[0] === 'id' ? 'อัตโนมัติ' : '') + '"></td>';
       }).join('') + '<td>' + (r.orig ? tag(EQ_TAG[r.orig.status], TS.EQ_ST[r.orig.status]) : '<span class="faint">ใหม่</span>') + '</td></tr>';
     });
     var n = UI.eedit.filter(eqChanged).length;
@@ -1388,7 +1539,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           '<td class="num hide-sm">' + (r.left == null ? '—' : r.left + ' วัน') + '</td><td class="num hide-sm">' + i.lead_days + ' วัน</td>' +
           '<td class="num hide-sm">' + (r.onOrder ? f(r.onOrder) : '') + '</td>' +
           '<td class="hide-sm"' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (r.by ? (late ? 'สั่งเลย' : TS.thDay(r.by, today())) : '—') + '</td>' +
-          '<td class="num" style="width:110px">' + (isHead() ? '<input class="cell num box" inputmode="decimal" data-sug="' + esc(i.id) + '" value="' + esc(sug) + '" aria-label="จำนวนสั่ง ' + esc(i.name) + '">' : f(r.suggest)) + '</td>' +
+          '<td class="num" style="width:110px">' + (isHead() ? '<input class="cell num" inputmode="decimal" data-sug="' + esc(i.id) + '" value="' + esc(sug) + '" aria-label="จำนวนสั่ง ' + esc(i.name) + '">' : f(r.suggest)) + '</td>' +
           '<td class="num hide-sm">' + TS.money(v) + '</td></tr>';
       });
       h += '</tbody></table></div>';
@@ -1433,7 +1584,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var L = (lines || (cur ? cur.lines : [])).map(function (l) { var i = item(l.item); return { q: i ? i.name : l.item, item: l.item, qty: String(l.qty), price: l.price == null ? '' : String(l.price), got: l.got || 0 }; });
     L.push({ q: '', item: '', qty: '', price: '', got: 0 });
     var body = '<div class="form"><label class="lbl">เลขใบ<input class="inp" name="no" maxlength="40" value="' + esc(cur ? cur.no : '') + '" placeholder="ว่าง = ให้เลขเอง"></label>' +
-      '<label class="lbl">ร้าน<input class="inp" name="sup" maxlength="60" list="dl-sup" value="' + esc(cur ? cur.sup : '') + '" autocomplete="off"' + (cur ? '' : ' autofocus') + '></label>' +
+      '<label class="lbl">ร้าน<input class="inp" name="sup" maxlength="60" data-ac="sup" value="' + esc(cur ? cur.sup : '') + '" autocomplete="off"' + (cur ? '' : ' autofocus') + '></label>' +
       '<label class="lbl">วันที่สั่ง<input class="inp" type="date" name="day" value="' + (cur ? cur.day : t) + '"></label>' +
       '<label class="lbl">กำหนดของเข้า<input class="inp" type="date" name="due" value="' + (cur && cur.due ? cur.due : '') + '"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120" value="' + esc(cur ? cur.note : '') + '"></label></div>' +
@@ -1442,28 +1593,36 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('dlg-b')._lines = L;
     drawPoLines();
   }
+  function poVal(l) { var i = l.item ? item(l.item) : null; return (TS.parseNum(l.qty) || 0) * (l.price === '' ? (i ? i.price : 0) : (TS.parseNum(l.price) || 0)); }
+  function poSum() {
+    var tot = 0; ($('dlg-b')._lines || []).forEach(function (l) { tot += poVal(l); });
+    $('po-sum').textContent = 'รวมประมาณ ' + TS.money(tot) + ' ฿ · วางจาก Excel ได้ (ของ ⇥ จำนวน ⇥ ราคา)';
+  }
   function drawPoLines() {
-    var L = $('dlg-b')._lines, tot = 0;
+    var L = $('dlg-b')._lines;
     if (!L.length || L[L.length - 1].q.trim()) L.push({ q: '', item: '', qty: '', price: '', got: 0 });
     $('po-grid').innerHTML = '<thead><tr><th>ของ</th><th class="num" style="width:100px">จำนวน</th><th class="num" style="width:110px">ราคา/หน่วย</th><th class="num">รับแล้ว</th><th class="num">รวม</th><th></th></tr></thead><tbody>' + L.map(function (l, k) {
-      var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i, v = (TS.parseNum(l.qty) || 0) * (l.price === '' ? (i ? i.price : 0) : (TS.parseNum(l.price) || 0));
-      tot += v;
-      return '<tr><td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" list="dl-items" data-pl="' + k + '" data-pf="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อของ / บาร์โค้ด" autocomplete="off" aria-label="ของ"></td>' +
+      var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i, v = poVal(l);
+      return '<tr><td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-pl="' + k + '" data-pf="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อของ / บาร์โค้ด" autocomplete="off" aria-label="ของ"></td>' +
         '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="qty" value="' + esc(l.qty) + '" aria-label="จำนวน"></td>' +
         '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' +
-        '<td class="num">' + (l.got ? f(l.got) : '') + '</td><td class="num">' + (v ? TS.money(v) : '') + '</td>' +
+        '<td class="num">' + (l.got ? f(l.got) : '') + '</td><td class="num" data-pv="' + k + '">' + (v ? TS.money(v) : '') + '</td>' +
         '<td>' + (l.q.trim() && !l.got ? '<button type="button" class="x" data-pdel="' + k + '" aria-label="ลบแถว">✕</button>' : '') + '</td></tr>';
     }).join('') + '</tbody>';
-    $('po-sum').textContent = 'รวมประมาณ ' + TS.money(tot) + ' ฿ · วางจาก Excel ได้ (ของ ⇥ จำนวน ⇥ ราคา)';
+    poSum();
   }
   $('dlg').addEventListener('change', function (e) {
     var t = e.target; if (!t.matches('[data-pf="q"]')) return;
-    var l = $('dlg-b')._lines[+t.getAttribute('data-pl')]; l.q = t.value; var i = TS.matchItem(D.items, t.value); l.item = i ? i.id : ''; if (i) l.q = i.name;
+    var k = t.getAttribute('data-pl'), l = $('dlg-b')._lines[+k]; l.q = t.value; var i = TS.matchItem(D.items, t.value); l.item = i ? i.id : ''; if (i) l.q = i.name;
     drawPoLines();
+    var q = i && $('dlg-b').querySelector('[data-pl="' + k + '"][data-pf="qty"]'); if (q) q.focus();
   });
   $('dlg').addEventListener('input', function (e) {
     var t = e.target;
-    if (t.matches('[data-pf]') && t.getAttribute('data-pf') !== 'q') { $('dlg-b')._lines[+t.getAttribute('data-pl')][t.getAttribute('data-pf')] = t.value; }
+    if (t.matches('[data-pf]') && t.getAttribute('data-pf') !== 'q') {
+      var k = t.getAttribute('data-pl'), l = $('dlg-b')._lines[+k]; l[t.getAttribute('data-pf')] = t.value;
+      var c = $('dlg-b').querySelector('[data-pv="' + k + '"]'), v = poVal(l); if (c) c.textContent = v ? TS.money(v) : ''; poSum();   // ยอดรวมขยับตามที่พิมพ์
+    }
     if (t.matches('[data-rq]')) { var r = $('dlg-b')._recv; if (r) r[t.getAttribute('data-rq')] = t.value; }
   });
   $('dlg').addEventListener('paste', function (e) {
@@ -1534,7 +1693,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var rows = p.lines.map(function (l) {
       var i = item(l.item), left = Math.max(0, TS.r2(l.qty - l.got)); rq[l.item] = left ? String(left) : '';
       return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(left) + '</td>' +
-        '<td style="width:110px">' + (left ? '<input class="cell num box" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + left + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
+        '<td style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + left + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
     }).join('');
     var body = '<div class="form"><label class="lbl">วันที่รับ<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
       '<label class="lbl">เลขใบส่งของ<input class="inp" name="doc" maxlength="40" placeholder="ว่าง = ใช้เลขใบสั่ง"></label>' +
