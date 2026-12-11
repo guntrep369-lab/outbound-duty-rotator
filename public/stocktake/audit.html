@@ -46,6 +46,7 @@ body{background:var(--wms-bg);color:var(--wms-text);font-family:var(--wms-font);
 .chip.ok{background:#D1FAE5;color:#065F46}
 .chip.left{background:#FEF3C7;color:#92400E}
 .chips .sp{flex:1}
+.chips .au-btn{padding:4px 11px;font-size:12.5px;white-space:nowrap}
 .info{flex:none;border:0;background:none;font:inherit;font-size:12px;color:var(--wms-muted);cursor:pointer;padding:4px 2px}
 .help{font-size:12.5px;line-height:1.6;color:var(--wms-muted);background:var(--wms-surface);border:1px solid var(--wms-border);
   border-radius:10px;padding:8px 12px;margin-top:8px}
@@ -128,6 +129,7 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const GONE = /ใช้ไม่ได้แล้ว|ยังไม่มีลิงก์|ไม่พบรอบ|ถูกหัวหน้าลบ/;   // ข้อความจากสคริปต์ = ลิงก์นี้ใช้ต่อไม่ได้
 const MAX_ROWS = 200;          // SKU ต่อหน้าจอ ที่เหลือพิมพ์ค้นเอา
+const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';   // ตัวเดียวกับหน้าหัวหน้า
 const POLL_MS = 60000;         // ดึงเพิ่มทุก 1 นาทีตอนเปิดหน้าอยู่
 const FULL_MS = 10 * 60000;    // ดึงใหม่ทั้งชุดทุก 10 นาที (แผนรอบ 2 / วันที่ 2 ที่หัวหน้าเพิ่งตั้ง)
 
@@ -208,7 +210,8 @@ function shell() {
     <div class="chips" id="chips"></div>
     <div class="help" id="help" hidden>ตัวเลข = ที่ทีม Inventory นับได้ (ไม่ใช่ยอดในสมุด) · โลที่นับซ้ำแล้วใช้ตัวเลขรอบล่าสุด (รอบ 2 หรือ 3)<br>
       นับครบ = ทุกโลของ SKU นี้นับแล้ว · โลของ SKU = โลที่สมุดบอกว่ามี กับโลที่ Inventory นับเจอ<br>
-      วางรายการ SKU จาก Excel (Ctrl+V) ได้ทีละหลายตัว · แตะแถวเพื่อดูราย Location / LOT / PO</div>
+      วางรายการ SKU จาก Excel (Ctrl+V) ได้ทีละหลายตัว · แตะแถวเพื่อดูราย Location / LOT / PO<br>
+      ปุ่ม Excel โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ ได้ราย SKU กับราย Location / LOT / PO ไว้กระทบกับที่นับเอง</div>
   </div><div id="list"></div>`;
 }
 
@@ -246,13 +249,18 @@ function locsTable(s) {
     <tbody>${rows.join('')}</tbody></table>`;
 }
 
+/** SKU ที่ขึ้นตามชิป ทั้งหมด / นับครบ / ยังไม่ครบ */
+function inView(s) { return A.view === 'all' || (A.view === 'full' ? s.full : !s.full); }
+
 function paintList() {
   const res = ST.lookFind(A.index, A.q);
   const nFull = res.rows.filter(s => s.full).length;
-  const rows = res.rows.filter(s => A.view === 'all' || (A.view === 'full' ? s.full : !s.full));
+  const rows = res.rows.filter(inView);
   $('chips').innerHTML = [['all', 'ทั้งหมด', res.rows.length, ''], ['full', 'นับครบ', nFull, 'ok'], ['left', 'ยังไม่ครบ', res.rows.length - nFull, 'left']]
     .map(([v, t, n, c]) => `<button type="button" class="chip ${c} ${A.view === v ? 'on' : ''}" data-view="${v}">${t}<b>${f(n)}</b></button>`).join('') +
-    `<span class="sp"></span><button type="button" class="info" data-act="help">ⓘ อ่านตัวเลขยังไง</button>`;
+    `<span class="sp"></span><button type="button" class="au-btn" data-act="xlsx" ${rows.length && !XL.busy ? '' : 'disabled'}
+      title="โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ (ค้น / วางรายการ SKU ก่อน)">${XL.busy ? 'กำลังสร้าง…' : `⬇ Excel ${f(rows.length)} SKU`}</button>` +
+    `<button type="button" class="info" data-act="help">ⓘ อ่านตัวเลขยังไง</button>`;
   if (rows.length === 1) A.open.add(rows[0].k);
   const miss = res.miss.length ? `<div class="miss">ไม่มีในรอบนี้ (สมุดไม่มี และ Inventory ไม่ได้นับเจอ): ${res.miss.map(esc).join(', ')}</div>` : '';
   if (!rows.length) {
@@ -282,6 +290,47 @@ function paint() {
   const al = alerts();
   if ($('alerts').innerHTML !== al) $('alerts').innerHTML = al;
   paintList();
+}
+
+/* ── Excel ให้ Audit กระทบยอด: เฉพาะ SKU ที่ขึ้นอยู่ (ค้น / วางรายการ + ชิป) ── */
+
+const XL = { load: null, busy: false };
+function xlsxLib() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!XL.load) {
+    XL.load = new Promise((ok, bad) => {
+      const s = document.createElement('script');
+      s.src = XLSX_URL;
+      s.onload = () => ok(window.XLSX);
+      s.onerror = () => { XL.load = null; bad(new Error('โหลดตัวสร้างไฟล์ Excel ไม่ได้ ลองใหม่อีกครั้ง')); };
+      document.head.appendChild(s);
+    });
+  }
+  return XL.load;
+}
+
+async function downloadXlsx() {
+  const res = ST.lookFind(A.index, A.q);
+  const rows = res.rows.filter(inView);
+  if (!rows.length || XL.busy || !A.round) return;
+  XL.busy = true; paintList();
+  try {
+    const X = await xlsxLib();
+    const wb = X.utils.book_new();
+    ST.lookSheet(rows, { miss: res.miss, round: A.round, at: A.at }).forEach(sh => {
+      const ws = X.utils.aoa_to_sheet(sh.aoa);
+      ws['!cols'] = sh.cols.map(w => ({ wch: w }));
+      if (sh.name !== 'อ่านก่อน' && sh.aoa.length > 1) {
+        ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.aoa.length - 1, c: sh.aoa[0].length - 1 } }) };
+      }
+      X.utils.book_append_sheet(wb, ws, sh.name);
+    });
+    const t = ST.thaiTime(Date.now());
+    X.writeFile(wb, `ผลนับ-Audit-${A.round.id}-${t.d.split('/').reverse().join('')}-${t.t.slice(0, 5).replace(':', '')}.xlsx`);
+  } catch (e) {
+    A.err = e.message; paintSub();
+  }
+  XL.busy = false; paintList();
 }
 
 /* ── ปุ่มและช่อง ─────────────────────────────────────────────────────── */
@@ -320,6 +369,7 @@ document.addEventListener('click', e => {
   const act = t.dataset.act;
   if (act === 'reload') { if (!A.base) $('main').innerHTML = '<div class="loading">⏳ กำลังโหลดผลนับ…</div>'; load(!A.base); }
   else if (act === 'help') $('help').hidden = !$('help').hidden;
+  else if (act === 'xlsx') downloadXlsx();
 });
 
 /* ── เริ่ม ────────────────────────────────────────────────────────────── */

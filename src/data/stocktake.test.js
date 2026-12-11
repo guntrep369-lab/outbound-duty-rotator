@@ -63,7 +63,7 @@ describe('stocktake-api.gs — รหัสและรอบนับ', () => {
     expect(api.get({ api: 'st-rounds', t: 'เดา' }).error).toBe('รหัสหัวหน้าไม่ถูก');
   });
 
-  it('สร้างรอบแล้วได้รหัส ST+ปีเดือนวัน และสร้างแท็บครบ 8 แท็บพร้อมหัวตาราง', () => {
+  it('สร้างรอบแล้วได้รหัส ST+ปีเดือนวัน และสร้างแท็บครบ 10 แท็บพร้อมหัวตาราง', () => {
     const api = loadStocktake();
     const a = api.post({ op: 'st-round-save', t: HEAD, round: ROUND, by: 'หัวหน้าสมมติ' });
     const b = api.post({ op: 'st-round-save', t: HEAD, round: ROUND });
@@ -71,7 +71,7 @@ describe('stocktake-api.gs — รหัสและรอบนับ', () => {
     expect(b.round.id).toMatch(/^ST\d{6}-2$/);
     expect(a.round).toMatchObject({ status: 'ตั้งค่า', pass: 0, set: 0, cutoff: '2026-11-14 18:00', settings: { auditMin: 20 } });
     api.get({ api: 'st-rounds', t: HEAD });
-    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2', 'แผนนับรอบ 3']);
+    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2', 'แผนนับรอบ 3', 'ประวัติหัวหน้า']);
     expect(api.ss.tab('บันทึกนับ').grid[0]).toContain('รหัสแถว');
     expect(api.get({ api: 'st-rounds', t: HEAD }).rounds.map((r) => r.id)).toEqual([b.round.id, a.round.id]);
   });
@@ -366,7 +366,7 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
     const id = ready(api);
     expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
     expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.R3_V });
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.HLOG_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -2703,7 +2703,7 @@ describe('ลิงก์ Audit — ทีม Audit นับแยกเอง 
 
   it('ลิงก์: ใส่รหัสลิงก์ Audit หลัง # อ่านกลับได้ · ไม่ครบ / URL แปลก = null', () => {
     const url = S.lookLink('https://x.test/stocktake/audit.html#old', 'https://script.test/exec', 'k1', 'ST261203-1');
-    expect(url).toBe('https://x.test/stocktake/audit.html#u=https%3A%2F%2Fscript.test%2Fexec&a=k1&r=ST261203-1');
+    expect(url).toBe('https://x.test/stocktake/audit.html?openExternalBrowser=1#u=https%3A%2F%2Fscript.test%2Fexec&a=k1&r=ST261203-1');
     expect(S.parseLookLink(url.slice(url.indexOf('#')))).toEqual({ url: 'https://script.test/exec', key: 'k1', round: 'ST261203-1' });
     expect(S.parseLookLink('#u=demo%3Ast&a=k&r=R')).toEqual({ url: 'demo:st', key: 'k', round: 'R' });
     expect(S.parseLookLink('#u=javascript%3Ax&a=k&r=R')).toBe(null);
@@ -2717,6 +2717,39 @@ describe('ลิงก์ Audit — ทีม Audit นับแยกเอง 
     const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
     expect(page).toContain("api: 'st-look'");
     expect(page.indexOf('wms-demo.js')).toBeLessThan(page.indexOf('wms-gas.js'));
+  });
+
+  it('Excel ให้ Audit: เฉพาะ SKU ที่ค้นไว้ · ราย SKU + ราย Location หนึ่งแถวต่อ LOT/PO · SKU ที่ไม่มีในรอบขึ้นท้าย · ไม่มียอดสมุด ไม่มีชื่อคน', () => {
+    const idx = S.lookIndex(base());
+    const res = S.lookFind(idx, 'BBB001\nAAA001\nZZZ9');
+    const sh = S.lookSheet(res.rows, { miss: res.miss, round: { id: 'ST261220-1', name: 'นับใหญ่ สมมติ', status: 'นับรอบ 1' }, at: Date.UTC(2026, 11, 20, 3, 5) });
+    expect(sh.map((x) => x.name)).toEqual(['ราย SKU', 'ราย Location', 'อ่านก่อน']);
+    const [sku, loc, info] = sh.map((x) => x.aoa);
+    expect(sku[0]).toEqual(['SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'Inventory นับได้', 'โลที่นับแล้ว', 'โลทั้งหมด', 'สถานะ', 'นับล่าสุด']);
+    expect(sku.slice(1).map((r) => r.slice(0, 7))).toEqual([
+      ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', 3, 1, 1, 'นับครบ'],
+      ['AAA001', 'AAA0000000001', 'ที่นอนสมมติ', 12, 3, 5, 'ค้าง 2 โล · ไม่นับรอบนี้ 1 โล'],
+      ['ZZZ9', '', '', '', '', '', 'ไม่มีในรอบนี้ (สมุดไม่มี และ Inventory ไม่ได้นับเจอ)'],
+    ]);
+    const a = loc.filter((r) => r[0] === 'AAA001');
+    const row = (l) => a.filter((r) => r[3] === l).map((r) => r.slice(3, 9));
+    expect(row('R1-01-01')).toEqual([['R1-01-01', '8', '9900000001', 10, 'นับแล้ว', 1]]);
+    expect(row('R1-01-02')).toEqual([['R1-01-02', '', '', 0, 'นับแล้ว ไม่เจอ', 1]]);
+    expect(row('A-01-01')).toEqual([['A-01-01', '', '', '', 'ยังไม่นับ', '']]);
+    expect(row('S-01-01')[0][4]).toBe('รอวันที่ 2');
+    expect(a.find((r) => r[3] === 'B-01-01')[10]).toMatch(/นอกสมุด/);
+    expect(loc.filter((r) => r[0] === 'BBB001')).toHaveLength(1);
+    expect(loc.slice(1).every((r) => r.length === loc[0].length)).toBe(true);
+    expect(info[1]).toEqual(['รอบนับ', 'นับใหญ่ สมมติ (ST261220-1)']);
+    expect(info[3]).toEqual(['ข้อมูล ณ', '20/12/2026 10:05']);
+    expect(sku[2][3], 'ไม่รวมแถวทีมบัญชี (9 ชิ้นที่ A-01-01)').toBe(12);
+  });
+
+  it('หน้า audit.html มีปุ่ม Excel ที่โหลดเฉพาะ SKU ที่ขึ้นอยู่', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
+    expect(page).toContain('data-act="xlsx"');
+    expect(page).toMatch(/ST\.lookSheet\(rows, \{ miss: res\.miss/);
+    expect(page).toMatch(/const rows = res\.rows\.filter\(inView\);/);
   });
 });
 
@@ -3288,5 +3321,125 @@ describe('แร็คแยกชั้นบน — ทีมรถยกน�
     expect(IDX).toMatch(/data-auto="hi"/);
     expect(IDX).toMatch(/data-lift="\$\{i\}"/);
     expect(CNT).toMatch(/const p = \{ group: ST\.grouper\(RD\.locs\)\(LOC\) \};/);
+  });
+});
+
+describe('stocktake-api.gs — ประวัติหัวหน้า (ใคร เมื่อไร ทำอะไร ค่าเดิม ค่าใหม่)', () => {
+  const ROW = ['R1-01-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10, 10, 9, 9, 9, -1, 'ขาด', 'ยอดจากรอบ 2', 'ทีม 2', 'มานะ'];
+  const hlog = (api, id) => api.get({ api: 'st-hlog', t: HEAD, round: id }).rows;
+  const what = (api, id) => hlog(api, id).map((h) => h[1]);
+
+  it('ทุกขั้นของหัวหน้าลงแถว ต่อท้ายอย่างเดียว · กดบันทึกแล้วไม่มีอะไรเปลี่ยน = ไม่ลงแถว', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    expect(what(api, id)).toEqual(['สร้างรอบ', 'ดึงยอดตั้งต้น', 'แบ่งทีม', 'รายการ Location', 'เปลี่ยนสถานะ']);
+    const rows = hlog(api, id);
+    expect(rows[0]).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/), 'สร้างรอบ', 'หัวหน้าสมมติ', ROUND.name, '', 'วันที่นับ 2026-11-15 · ตัดยอด 2026-11-14 18:00', '']);
+    expect(rows[1][5]).toBe('ชุด 1 · 3 กอง · ยอดรวม 17 · สมุดถึงแถว 500 (2026-11-14)');
+    expect(rows[1][4]).toBe('ยังไม่เคยดึง');
+    expect(rows[2][5]).toContain('ทีม 1 [INV1] Inventory · คน: สมชาย, สมหญิง · โซน: R1');
+    expect(rows[3].slice(4, 6)).toEqual(['0 โล', '4 โล']);
+    expect(rows[4].slice(4, 6)).toEqual(['ตั้งค่า', 'นับรอบ 1']);
+    expect(rows[1][2], 'ไม่ส่งชื่อมา = หัวหน้า').toBe('หัวหน้า');
+
+    const n = api.ss.tab('ประวัติหัวหน้า').grid.length;
+    api.post({ op: 'st-teams', t: HEAD, round: id, pass: 1, teams: TEAMS, locs: LOCS, by: 'หัวหน้า ข' });
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'นับรอบ 1' });
+    expect(api.ss.tab('ประวัติหัวหน้า').grid.length, 'แบ่งทีมเหมือนเดิม / สถานะเดิม ไม่ลงแถว').toBe(n);
+
+    const two = TEAMS.map((t) => (t.id === 'INV2' ? { ...t, members: ['มานะ', 'ชูใจ'] } : t));
+    api.post({ op: 'st-teams', t: HEAD, round: id, pass: 1, teams: two, locs: LOCS, by: 'หัวหน้า ข' });
+    const last = hlog(api, id).at(-1);
+    expect(last.slice(1, 4)).toEqual(['แบ่งทีม', 'หัวหน้า ข', 'รอบนับ 1']);
+    expect(last[4]).toContain('คน: มานะ ·');
+    expect(last[5]).toContain('คน: มานะ, ชูใจ ·');
+  });
+
+  it('แก้ค่าตั้งรอบ: บอกช่องที่เปลี่ยน ค่าเดิม ค่าใหม่ · รหัสลิงก์ไม่ลงประวัติ', () => {
+    const api = loadStocktake();
+    const id = ready(api, { start: false });
+    api.post({ op: 'st-round-save', t: HEAD, by: 'หัวหน้า ก', round: { ...ROUND, id, settings: { auditMin: 30 } } });
+    api.post({ op: 'st-round-save', t: HEAD, by: 'หัวหน้า ก', round: { ...ROUND, id, settings: { auditMin: 30 } } });
+    const ed = hlog(api, id).filter((h) => h[1] === 'แก้ค่าตั้งรอบ');
+    expect(ed.length, 'บันทึกซ้ำค่าเดิม ไม่ลงแถว').toBe(1);
+    expect(ed[0].slice(2, 6)).toEqual(['หัวหน้า ก', 'บัญชีสุ่มนับขั้นต่ำ %', 'บัญชีสุ่มนับขั้นต่ำ %: 20', 'บัญชีสุ่มนับขั้นต่ำ %: 30']);
+    const key = api.post({ op: 'st-look-key', t: HEAD, round: id, by: 'หัวหน้า ก' }).key;
+    api.post({ op: 'st-look-key', t: HEAD, round: id, by: 'หัวหน้า ก' });
+    const lk = hlog(api, id).filter((h) => h[1] === 'ทำลิงก์ Audit');
+    expect(lk.map((h) => h[4])).toEqual(['ยังไม่มี', 'มีลิงก์เดิม (ใช้ไม่ได้แล้ว)']);
+    expect(JSON.stringify(api.ss.tab('ประวัติหัวหน้า').grid)).not.toContain(key);
+  });
+
+  it('แก้ยอดสุดท้าย: ลงชีตทันที ทุกเครื่องได้จาก st-head · เดิมเท่าไร ใครแก้ เมื่อไร · ใช้ค่าระบบ = เอาออก', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'วิเคราะห์' });
+    const L = 'R1-01-01|AAA001|8|9900000001';
+    const e1 = api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 5, auto: 10, info: 'R1-01-01 · AAA001', by: 'หัวหน้า ก' });
+    expect(e1.edit).toEqual([5, 'หัวหน้า ก', expect.any(String), 'ใช้ค่าระบบ 10']);
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).edits).toEqual({ [L]: e1.edit });
+    api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 7, auto: 10, by: 'หัวหน้า ข' });
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).edits[L].slice(0, 2)).toEqual([7, 'หัวหน้า ข']);
+    expect(api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 7, auto: 10, by: 'หัวหน้า ข' }).same, 'ค่าเดิม ไม่ลงแถว').toBe(1);
+    api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: null, auto: 10, by: 'หัวหน้า ก' });
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).edits[L]).toEqual([null, 'หัวหน้า ก', expect.any(String), '7']);
+    const ed = hlog(api, id).filter((h) => h[1] === 'แก้ยอดสุดท้าย');
+    expect(ed.map((h) => [h[2], h[4], h[5]])).toEqual([['หัวหน้า ก', 'ใช้ค่าระบบ 10', '5'], ['หัวหน้า ข', '5', '7'], ['หัวหน้า ก', '7', 'ใช้ค่าระบบ 10']]);
+    expect(ed[0][3]).toBe(L);
+    expect(ed[0][6]).toBe('R1-01-01 · AAA001');
+    const zero = api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 0, auto: 10 });
+    expect(zero.edit[0], 'ยอด 0 = แก้เป็น 0 ไม่ใช่ใช้ค่าระบบ').toBe(0);
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).edits[L][0]).toBe(0);
+
+    expect(api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: -1 }).error).toMatch(/ไม่ติดลบ/);
+    expect(api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 'สิบ' }).error).toMatch(/ไม่ติดลบ/);
+    expect(api.post({ op: 'st-edit', t: HEAD, round: id, value: 1 }).error).toMatch(/แถว/);
+    expect(api.post({ op: 'st-edit', round: id, id: L, value: 1 }).error).toMatch(/รหัสหัวหน้า/);
+    api.post({ op: 'st-close', t: HEAD, round: id, approver: 'หัวหน้าสมมติ', lines: [ROW], totals: { lines: 1, adjLines: 1, plus: 0, minus: 1, net: -1 } });
+    expect(api.post({ op: 'st-edit', t: HEAD, round: id, id: L, value: 3 }).error).toMatch(/ปิดแล้ว/);
+    expect(hlog(api, id).at(-1).slice(1, 6)).toEqual(['อนุมัติปิดรอบ', 'หัวหน้า', 'ผู้อนุมัติ หัวหน้าสมมติ', 'วิเคราะห์', 'ปิดแล้ว · 1 รายการ · ต้องปรับ 1 · เพิ่ม +0 · ลด −1 · สุทธิ -1']);
+  });
+
+  it('ข้อความจากเว็บไม่กลายเป็นสูตรในชีต · ลบรอบแล้วประวัติยังอยู่ + มีแถวว่าใครลบ', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'วิเคราะห์' });
+    api.post({ op: 'st-edit', t: HEAD, round: id, id: 'R1-01-01|AAA001|8|9900000001', value: 1, info: '=HYPERLINK("x")' });
+    const grid = api.ss.tab('ประวัติหัวหน้า').grid;
+    expect(grid.slice(1).every((row) => row.every((c) => !/^[=+@]/.test(String(c))))).toBe(true);
+    const n = grid.length;
+    api.post({ op: 'st-round-del', t: HEAD, round: id, confirm: ROUND.name, by: 'หัวหน้า ก' });
+    const after = api.ss.tab('ประวัติหัวหน้า').grid;
+    expect(after.length).toBe(n + 1);
+    expect(after.at(-1).slice(1, 8)).toEqual([id, ROUND.name, 'ลบรอบ', 'หัวหน้า ก', ROUND.name, 'วิเคราะห์', 'ลบแล้ว']);
+    expect(after.at(-1)[8]).toContain('ประวัติหัวหน้าเก็บไว้');
+  });
+
+  it('แผนรอบ 2 / ผลสรุป / นับ 2 วัน ลงประวัติ · คำตัดสิน MFG ลงทีละ SKU', () => {
+    const api = loadStocktake();
+    const id = ready(api, { start: false });
+    api.post({ op: 'st-day2', t: HEAD, round: id, day2: { zones: ['A'] }, by: 'หัวหน้า ก' });
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'นับรอบ 1' });
+    api.post({ op: 'st-status', t: HEAD, round: id, status: 'วิเคราะห์' });
+    api.post({ op: 'st-summary', t: HEAD, round: id, lines: [ROW], by: 'หัวหน้า ก' });
+    api.post({ op: 'st-plan', t: HEAD, round: id, plan: [['R1-01-01', 'R1', 'ขาด', 'INV1', ['สมชาย'], 'INV1', 'R']], by: 'หัวหน้า ก' });
+    api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: ['R1-01-02'], by: 'หัวหน้า ก' });
+    const rows = hlog(api, id);
+    const get = (w) => rows.find((h) => h[1] === w);
+    expect(get('ตั้งนับ 2 วัน').slice(4, 6)).toEqual(['ไม่แบ่ง (นับวันเดียว)', 'วันที่ 2: โซน A']);
+    expect(get('บันทึกผลสรุป').slice(4, 6)).toEqual(['ยังไม่เคยบันทึก', '1 แถว']);
+    expect(get('แผนรอบ 2').slice(4, 6)).toEqual(['(ไม่มีแผน)', '1 โล: R1-01-01→INV1']);
+    expect(get('เปิดนับวันที่ 2')[6]).toBe('โลวันแรกที่ขยับ นับใหม่ 1 โล: R1-01-02');
+
+    const mid = api.post({ op: 'st-round-save', t: HEAD, round: { name: 'MFG สมมติ', date: '2026-11-15', cutoff: '2026-11-14 18:00', settings: { kind: 'mfg', list: [['AAA001'], ['BBB001']] } } }).round.id;
+    api.post({ op: 'st-decide', t: HEAD, round: mid, changes: { AAA001: ['sell', ''], BBB001: ['wait', 'เดือนหน้า'] }, by: 'หัวหน้า ก' });
+    api.post({ op: 'st-decide', t: HEAD, round: mid, changes: { AAA001: ['sell', ''], BBB001: null }, remarks: { AAA001: 'ถุงรั่ว' }, by: 'หัวหน้า ก' });
+    const dec = hlog(api, mid).filter((h) => h[1] !== 'สร้างรอบ').map((h) => h.slice(1, 6));
+    expect(dec).toEqual([
+      ['คำตัดสิน (หัวหน้าใส่)', 'หัวหน้า ก', 'AAA001', '(ไม่มี)', 'sell'],
+      ['คำตัดสิน (หัวหน้าใส่)', 'หัวหน้า ก', 'BBB001', '(ไม่มี)', 'wait · เดือนหน้า'],
+      ['คำตัดสิน (หัวหน้าใส่)', 'หัวหน้า ก', 'BBB001', 'wait · เดือนหน้า', '(ลบ)'],
+      ['Remark ทีม', 'หัวหน้า ก', 'AAA001', '(ไม่มี)', 'ถุงรั่ว'],
+    ]);
   });
 });

@@ -180,6 +180,9 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-hist .why{color:var(--wms-muted);margin:-3px 0 0 14px}
 .st-hist .me{font-weight:700}
 .st-hist .tm{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+.st-hl td.c{max-width:280px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.st-hl tr.open td{white-space:normal;max-width:360px;height:auto;padding-top:5px;padding-bottom:5px;word-break:break-word}
+.st-hl td.tm{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
 
 /* ── รอบ 2 และปิดรอบ ── */
 .st-g.edit{background:#FDF4FF;color:#A21CAF}
@@ -444,7 +447,9 @@ let R3D = null;        // ค่าตั้งแผนรอบ 3 ที่ก
 let PN3 = null;        // แผนรอบ 3 ที่คิดไว้
 let AN3 = null;        // ผลวิเคราะห์รอบ 3 (เฉพาะโลในแผนรอบ 3)
 let SC = null;         // โลของวันนี้ที่คิดไว้ {head, set}
-let EDITS = null;      // ตัวเลขที่หัวหน้าแก้ในแท็บปิดรอบ {rid, map} เก็บในเครื่องจนกว่าจะอนุมัติ
+let EDITS = null;      // ตัวเลขที่หัวหน้าแก้ในแท็บปิดรอบ {rid, map} สคริปต์รุ่น 10: มาจากชีต (ประวัติหัวหน้า) เครื่องนี้เก็บสำเนา · รุ่นเก่า: เก็บในเครื่องอย่างเดียว
+let HLOG = null;       // ประวัติหัวหน้าที่โหลดมาดูในแท็บตั้งรอบ {rid, rows} · null = ยังไม่เปิด
+const HL_OPEN = new Set();   // แถวประวัติที่กางดูข้อความเต็ม
 let XLSX_LOAD = null;
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
@@ -500,7 +505,8 @@ function loadRounds() {
 async function loadHead() {
   S.head = await get('st-head', { round: S.rid });
   save(KEY_ROUND, S.rid);
-  S.log = []; S.raw = []; S.since = 0; DRAFT = null; MOVES = null; OPEN.clear(); FILTER = ''; DEL = false; OPCHK = null;
+  S.log = []; S.raw = []; S.since = 0; DRAFT = null; MOVES = null; OPEN.clear(); FILTER = ''; DEL = false; OPCHK = null; HLOG = null;
+  syncEdits();
   await loadLog();
 }
 
@@ -711,7 +717,45 @@ function setupView() {
     </tbody></table></div>
     ${WmsSettings.txUrl() ? '' : '<div class="st-warn" style="margin-top:10px">ยังไม่มี URL Transaction ในหน้าตั้งค่า — ต้องมีก่อนดึงยอดตั้งต้น</div>'}
     ${readyHtml(rdy)}
-    <div class="st-h">รอบนี้</div>` + roundForm(r) + delArea(r) + cfgMore();
+    <div class="st-h">รอบนี้</div>` + roundForm(r) + hlogArea(r) + delArea(r) + cfgMore();
+}
+
+/** ประวัติหัวหน้า: ทุกครั้งที่หัวหน้ากดบันทึก ใคร เมื่อไร ทำอะไร ค่าเดิม → ค่าใหม่ (ใหม่สุดอยู่บน กดแถวดูข้อความเต็ม) */
+const HL_SHOW = 300;
+function hlogArea(r) {
+  const btn = `<button class="st-btn" data-act="hlog" ${S.busy ? 'disabled' : ''}>${HLOG && HLOG.rid === r.id ? 'โหลดใหม่' : 'ประวัติหัวหน้า'}</button>`;
+  if (!HLOG || HLOG.rid !== r.id) return `<div class="st-bar" style="margin-top:14px">${btn}<span class="st-sub">ใคร เมื่อไร ทำอะไร ค่าเดิม → ค่าใหม่ ทุกครั้งที่หัวหน้ากดบันทึก</span></div>`;
+  const all = HLOG.rows;
+  const list = all.map((h, i) => [h, i]).reverse().slice(0, HL_SHOW);
+  const td = (v) => `<td class="c" title="${esc(v)}">${esc(v)}</td>`;
+  const rows = list.map(([h, i]) => `<tr class="${HL_OPEN.has(String(i)) ? 'open' : ''}" data-hl="${i}"><td class="tm">${esc(h[0])}</td><td>${esc(h[2])}</td><td><b>${esc(h[1])}</b></td>${td(h[3])}${td(h[4])}${td(h[5])}${td(h[6])}</tr>`).join('');
+  return `<div class="st-h">ประวัติหัวหน้า <span class="st-sub">${f(all.length)} ครั้ง${all.length > HL_SHOW ? ` · ขึ้น ${HL_SHOW} ครั้งล่าสุด ทั้งหมดอยู่ใน Excel` : ''} · กดแถวดูข้อความเต็ม</span></div>
+    <div class="st-bar">${btn}<button class="st-btn" data-act="hlog-xlsx" ${all.length && !S.busy ? '' : 'disabled'}>Excel ประวัติหัวหน้า</button><button class="st-btn" data-act="hlog-close">ปิด</button></div>
+    ${all.length ? `<div class="st-wrap"><table class="st-xl st-hl"><thead><tr><th>เมื่อ</th><th>โดย</th><th>ทำอะไร</th><th>รายการ</th><th>ค่าเดิม</th><th>ค่าใหม่</th><th>รายละเอียด</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<div class="st-sub">ยังไม่มีประวัติของรอบนี้ (เริ่มเก็บตั้งแต่ Deploy สคริปต์รุ่น ' + ST.HLOG_V + ')</div>'}`;
+}
+function loadHlog() {
+  return job('กำลังโหลดประวัติหัวหน้า…', async () => {
+    const res = await get('st-hlog', { round: S.rid });
+    if (!Array.isArray(res.rows)) throw new Error(`ต้อง Deploy สคริปต์นับสต๊อกรุ่น ${ST.HLOG_V} ก่อน ถึงจะดูประวัติหัวหน้าได้`);
+    HLOG = { rid: S.rid, rows: res.rows };
+    HL_OPEN.clear();
+  });
+}
+async function downloadHlog() {
+  const r = R();
+  if (!HLOG || !HLOG.rows.length) return;
+  await job('กำลังสร้างไฟล์ Excel…', async () => {
+    const X = await xlsxLib();
+    const aoa = [['เมื่อ', 'ทำอะไร', 'โดย', 'รายการ', 'ค่าเดิม', 'ค่าใหม่', 'รายละเอียด']].concat(HLOG.rows);
+    const ws = X.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [19, 16, 14, 30, 40, 40, 40].map(w => ({ wch: w }));
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: 6 } }) };
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws, 'ประวัติหัวหน้า');
+    X.writeFile(wb, `ประวัติหัวหน้า-${r.id}.xlsx`);
+    S.ok = `✓ โหลดประวัติหัวหน้าแล้ว ${f(HLOG.rows.length)} ครั้ง`;
+  });
 }
 
 /** ลบรอบ (รอบทดลอง / ตั้งผิด): ซ่อนหลังปุ่มเล็ก กางแล้วต้องพิมพ์ชื่อรอบให้ตรงทุกตัว ปุ่มลบถึงจะกดได้ */
@@ -721,7 +765,7 @@ function delArea(r) {
   return `<div class="st-del">
     <b>ลบรอบ "${esc(r.name)}" (${esc(r.id)}) ทิ้งทั้งหมด</b>
     ลบทีม/โซน · Location · ยอดตั้งต้น · รายการสินค้า · บันทึกนับ ${f(n)} แถว · ผลสรุป · แผนรอบ 2 ของรอบนี้ออกจากชีต<br>
-    กู้คืนไม่ได้ · ลิงก์คนนับของรอบนี้จะใช้ไม่ได้อีก · ข้อมูลของรอบอื่นไม่โดนแตะ
+    กู้คืนไม่ได้ · ลิงก์คนนับของรอบนี้จะใช้ไม่ได้อีก · ข้อมูลของรอบอื่นไม่โดนแตะ · ประวัติหัวหน้ายังเก็บไว้ (มีแถวว่าใครลบ)
     ${S.old ? `<div class="no">ต้อง Deploy สคริปต์นับสต๊อกรุ่น ${ST.API_V} ก่อน ถึงจะลบได้</div>` : ''}
     <label for="delName">พิมพ์ชื่อรอบเพื่อยืนยัน</label>
     <input class="st-in" id="delName" placeholder="${esc(r.name)}" autocomplete="off" spellcheck="false">
@@ -1950,10 +1994,83 @@ function edits() {
   }
   return EDITS.map;
 }
-function setEdit(id, v) {
+/* ── ยอดที่หัวหน้าแก้ลงชีต (สคริปต์รุ่น 10) ─────────────────────────────────
+ * กดแก้ = เห็นผลทันทีในเครื่องนี้ แล้วส่ง st-edit ขึ้นชีต (ประวัติหัวหน้า) ทีละแถว
+ * ส่งไม่ขึ้น (เน็ตหลุด) ค้างในคิวของเครื่อง ส่งใหม่ตอนแก้ครั้งถัดไป / โหลดรอบ / ก่อนปิดรอบ
+ * สคริปต์รุ่นเก่า (st-head ไม่มี edits) = เก็บในเครื่องอย่างเดียวแบบเดิม */
+function editSrv() { return !!(S.head && S.head.edits && typeof S.head.edits === 'object' && R() && R().status !== 'ปิดแล้ว'); }
+function queueKey(rid) { return 'wms:st:editq:' + (rid || S.rid); }
+function editQueue(rid) { try { return JSON.parse(load(queueKey(rid)) || '{}') || {}; } catch (e) { return {}; } }
+function setEdit(id, v, l) {
   const m = edits();
   if (v === null) delete m[id]; else m[id] = v;
   save(editKey(), JSON.stringify(m));
+  if (!editSrv()) return;
+  const q = editQueue();
+  q[id] = [v, l ? l.auto : null, l ? editInfo(l) : ''];
+  save(queueKey(), JSON.stringify(q));
+  flushEdits();
+}
+/** ข้อความอ่านง่ายของแถวที่แก้ ลงช่องรายละเอียดในประวัติ */
+function editInfo(l) {
+  return [l.loc, l.sku || l.long, 'LOT ' + (l.lot || '-'), 'PO ' + (l.po || '-'), 'สมุด ' + l.book].join(' · ') + (l.flag ? ' · ' + l.flag : '');
+}
+let FLUSH = null;
+/** ส่งคิวยอดที่แก้ขึ้นชีตทีละแถว (กดรัว ๆ ก็ส่งครั้งละแถว ตามลำดับ) */
+function flushEdits() {
+  if (FLUSH) return FLUSH.then(() => (Object.keys(editQueue()).length ? flushEdits() : null));
+  const rid = S.rid;
+  FLUSH = (async () => {
+    const sent = new Set();   // เครื่องเก็บคิวไม่ได้ (พื้นที่เต็ม) แถวเดิมจะไม่หาย กันส่งวนไม่จบ
+    for (;;) {
+      const q = editQueue(rid);
+      const id = Object.keys(q)[0];
+      if (!id) break;
+      const [v, auto, info] = q[id];
+      const once = id + '\u0001' + v;
+      if (sent.has(once)) break;
+      sent.add(once);
+      try {
+        const res = await post({ op: 'st-edit', round: rid, id, value: v, auto, info });
+        if (S.rid === rid && S.head && S.head.edits && res.edit) S.head.edits[id] = res.edit;
+        const q2 = editQueue(rid);
+        if (q2[id] && q2[id][0] === v) delete q2[id];   // แก้ซ้ำระหว่างส่ง: ค่าใหม่ค้างไว้ส่งรอบหน้า
+        save(queueKey(rid), JSON.stringify(q2));
+      } catch (e) {
+        S.err = /ไม่รู้จักคำสั่ง/.test(e.message)
+          ? `ยอดที่แก้ยังอยู่แค่ในเครื่องนี้ — ต้อง Deploy สคริปต์นับสต๊อกรุ่น ${ST.HLOG_V} ถึงจะเก็บในชีตได้`
+          : `ส่งยอดที่แก้ขึ้นชีตไม่ได้ (${e.message}) ยังเก็บในเครื่องนี้ จะส่งใหม่ตอนแก้ครั้งถัดไปหรือโหลดรอบใหม่`;
+        paintSrc();
+        break;
+      }
+    }
+  })().finally(() => { FLUSH = null; });
+  return FLUSH;
+}
+/** โหลดรอบ: ยอดที่แก้มาจากชีต + คิวที่เครื่องนี้ยังส่งไม่ขึ้น · ครั้งแรกหลัง Deploy ย้ายยอดที่แก้ไว้ในเครื่องขึ้นชีต */
+function syncEdits() {
+  if (!editSrv()) return;
+  const srv = S.head.edits;
+  const q = editQueue();
+  let local = {};
+  try { local = JSON.parse(load(editKey()) || '{}') || {}; } catch (e) { local = {}; }
+  if (!Object.keys(srv).length && !Object.keys(q).length && Object.keys(local).length) {
+    Object.keys(local).forEach(id => { q[id] = [local[id], null, 'ย้ายจากเครื่องที่แก้ไว้ก่อน Deploy']; });
+    save(queueKey(), JSON.stringify(q));
+  }
+  const map = {};
+  Object.keys(srv).forEach(id => { if (srv[id] && srv[id][0] !== null) map[id] = srv[id][0]; });
+  Object.keys(q).forEach(id => { if (q[id][0] === null) delete map[id]; else map[id] = q[id][0]; });
+  save(editKey(), JSON.stringify(map));
+  EDITS = { rid: S.rid, map };
+  if (Object.keys(q).length) flushEdits();
+}
+/** ใครแก้แถวนี้ เมื่อไร เดิมเท่าไร (ขึ้นใน i ท้ายแถว) */
+function editMeta(l) {
+  if (!editSrv()) return ' · <span class="mu">เก็บในเครื่องนี้</span>';
+  if (editQueue()[l.id]) return ' · <span class="no">ยังไม่ขึ้นชีต</span>';
+  const m = S.head.edits[l.id];
+  return m && m[0] === l.final ? ` · แก้โดย <b>${esc(m[1])}</b> ${esc(m[2])} (เดิม ${esc(m[3])})` : '';
 }
 function finals() { return ST.finalLines(analysis(), analysis2(), planSaved(), edits(), analysis3(), plan3Saved()); }
 /** โลจริงที่มีของแต่ไม่มีใครนับ (ห้ามปิดรอบ) และโลว่างที่ไม่มีใครไปดู */
@@ -2005,7 +2122,7 @@ function closeView() {
       <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>${has3 ? `<td class="num">${cell(l.r3)}</td>` : ''}
       ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
-      (open ? `<tr class="info"><td colspan="${cols}">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? ` · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
+      (open ? `<tr class="info"><td colspan="${cols}">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? `${editMeta(l)} · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
         <br>${who}${histHtml(l.loc, l.k)}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   const sc = (s) => (t.src[s] ? chip('s:' + s, s, f(t.src[s]), s === ST.SRC.EDIT ? 'amber' : '') : '');
@@ -2034,7 +2151,7 @@ function closeView() {
       <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th>${has3 ? '<th class="num">รอบ 3</th>' : ''}<th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols}" class="mu">${fin.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่มีผลนับ'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
-    ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> (เก็บในเครื่องนี้จนกว่าจะอนุมัติ)` : 'ยอดจากรอบล่าสุดที่นับโลนั้น (รอบ 3 → 2 → 1) · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
+    ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> ${editSrv() ? '(เก็บในชีตแล้ว ทุกเครื่องเห็น · ดูใครแก้ที่ปุ่ม i)' : `(เก็บในเครื่องนี้จนกว่าจะอนุมัติ — Deploy สคริปต์รุ่น ${ST.HLOG_V} ให้เก็บในชีต)`}` : 'ยอดจากรอบล่าสุดที่นับโลนั้น (รอบ 3 → 2 → 1) · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
       <input class="st-ap" id="apName" maxlength="60" placeholder="ชื่อคนอนุมัติ" value="${esc(who())}" aria-label="ชื่อคนอนุมัติ">
       <button class="st-btn p" data-act="close" ${S.busy || !fin.length || blocked ? 'disabled' : ''} ${blocked ? `title="${noDay2 ? 'ยังไม่ได้เปิดนับวันที่ 2' : 'ยังมีโลที่ไม่มีใครนับ ส่งนับรอบ 2 ก่อน'}"` : ''}>อนุมัติและปิดรอบ</button></div>`}`;
 }
@@ -2062,6 +2179,7 @@ async function closeRound() {
   if (!confirm(`อนุมัติยอดสุดท้ายและปิดรอบ?\n\nผู้อนุมัติ: ${name}\n${f(t.lines)} รายการ · ต้องปรับ ${f(t.adjLines)}\nปรับเพิ่ม +${f(t.plus)} · ปรับลด −${f(t.minus)} · สุทธิ ${signed(t.net)}\n` +
     (warn.length ? '\n⚠ ' + warn.join('\n⚠ ') + '\n' : '') + '\nปิดแล้วแก้ไม่ได้ คนนับส่งผลไม่ได้อีก')) return;
   await job('กำลังปิดรอบ…', async () => {
+    if (editSrv()) await flushEdits();   // ยอดที่แก้ที่ยังค้างในเครื่อง ขึ้นประวัติหัวหน้าก่อนปิด
     const res = await post({ op: 'st-close', round: S.rid, approver: name, lines: ST.closeRows(fin, analysis().teamName), totals: t });
     S.head = await get('st-head', { round: S.rid });
     S.rounds = (await get('st-rounds')).rounds;
@@ -2923,7 +3041,12 @@ async function saveCfg() {
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b) {
+    /* ประวัติหัวหน้า: กดแถวกาง / หุบข้อความเต็ม */
+    const hl = e.target.closest('tr[data-hl]');
+    if (hl) { const i = hl.dataset.hl; HL_OPEN.has(i) ? HL_OPEN.delete(i) : HL_OPEN.add(i); paintBody(); }
+    return;
+  }
   const d = b.dataset;
   if (d.tab) {
     if (d.tab === TAB) return;
@@ -2941,10 +3064,10 @@ document.addEventListener('click', (e) => {
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
   if (d.r2g) { r2Set(o => { o.groups = o.groups.includes(d.r2g) ? o.groups.filter(g => g !== d.r2g) : o.groups.concat([d.r2g]); }); return; }
   if (d.r2m) { r2Set(o => { o.multi = !o.multi; }); return; }
-  if (d.unedit) { setEdit(d.unedit, null); paintBody(); return; }
+  if (d.unedit) { setEdit(d.unedit, null, finals().find(x => x.id === d.unedit)); paintBody(); return; }
   if (d.book) {
     const l = finals().find(x => x.id === d.book);
-    if (l) setEdit(l.id, l.book);
+    if (l) setEdit(l.id, l.book, l);
     paintBody(); paintSrc();
     return;
   }
@@ -3068,6 +3191,9 @@ document.addEventListener('click', (e) => {
   else if (act === 'stop2') { if (confirm('ปิดรับนับรอบ 2?\nเครื่องที่ค้างส่งยังส่งเข้ามาได้ เปิดนับต่อได้' + unsentText(2))) setStatus('วิเคราะห์'); }
   else if (act === 'xlsx') downloadXlsx();
   else if (act === 'xlsx-log') downloadLog();
+  else if (act === 'hlog') loadHlog();
+  else if (act === 'hlog-close') { HLOG = null; HL_OPEN.clear(); paintBody(); }
+  else if (act === 'hlog-xlsx') downloadHlog();
   else if (act === 'close') closeRound();
   else if (act === 'del-open') { DEL = true; paintBody(); const el = $('delName'); if (el) el.focus(); }
   else if (act === 'del-cancel') { DEL = false; paintBody(); }
@@ -3134,9 +3260,10 @@ document.addEventListener('change', (e) => {
   if (d.edit !== undefined) {
     const raw = t.value.replace(/,/g, '').trim();
     const v = Number(raw);
-    if (raw === '') setEdit(d.edit, null);
+    const l = finals().find(x => x.id === d.edit);
+    if (raw === '') setEdit(d.edit, null, l);
     else if (!isFinite(v) || v < 0) { S.err = 'ยอดสุดท้ายต้องเป็นตัวเลขไม่ติดลบ'; paintSrc(); t.focus(); return; }
-    else setEdit(d.edit, v);
+    else setEdit(d.edit, v, l);
     S.err = '';
     paintBody(); paintSrc();
     return;

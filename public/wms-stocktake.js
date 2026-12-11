@@ -1374,7 +1374,10 @@
 
   /** ลิงก์ Audit: page#u=URL สคริปต์&a=รหัสลิงก์&r=รอบ (หลัง # ไม่ถูกส่งไปกับการเปิดหน้า) */
   function lookLink(page, url, key, round) {
-    return String(page).split('#')[0] + '#u=' + encodeURIComponent(url || '') + '&a=' + encodeURIComponent(key || '') + '&r=' + encodeURIComponent(round || '');
+    /* เปิดจาก LINE ให้ไป Chrome / Safari เหมือนลิงก์คนนับ (เบราว์เซอร์ใน LINE โหลดไฟล์ Excel ไม่ค่อยได้) */
+    var p = String(page).split('#')[0];
+    if (!new RegExp('[?&]' + EXT_PARAM + '=').test(p)) p += (p.indexOf('?') < 0 ? '?' : '&') + EXT_PARAM + '=1';
+    return p + '#u=' + encodeURIComponent(url || '') + '&a=' + encodeURIComponent(key || '') + '&r=' + encodeURIComponent(round || '');
   }
 
   /** ส่วนหลัง # ของลิงก์ Audit → {url, key, round} หรือ null ถ้าไม่ครบ (demo: = หน้าทดลอง) */
@@ -1511,6 +1514,55 @@
     var one = words.length === 1 ? exact[words[0]] : null;
     if (one) rows = [one].concat(rows.filter(function (s) { return s !== one; }));
     return { rows: rows, miss: [], list: false };
+  }
+
+  /**
+   * Excel ให้ทีม Audit กระทบยอด: เฉพาะ SKU ที่ค้น / วางรายการไว้ (rows จาก lookFind) ตัวเลข = ที่ทีม Inventory นับได้
+   * ไม่มียอดในสมุด ไม่มีชื่อคนนับ (ดัชนีไม่มีของพวกนี้อยู่แล้ว) · o = {miss: SKU ที่วางมาแต่ไม่มีในรอบ, round, at: เวลาที่อัปเดต (ms)}
+   * → [{name, aoa, cols}] สามชีต: ราย SKU · ราย Location (หนึ่งแถวต่อ LOT/PO) · อ่านก่อน
+   */
+  function lookSheet(rows, o) {
+    o = o || {};
+    var when = function (ms) { var t = thaiTime(ms); return t.d ? t.d + ' ' + t.t.slice(0, 5) : ''; };
+    var stText = function (s) {
+      var main = s.full ? 'นับครบ' : !s.left ? 'รอวันที่ 2 · ' + s.wait + ' โล' : 'ค้าง ' + (s.left + s.wait) + ' โล';
+      if (s.recount) main += ' · รอนับซ้ำ ' + s.recount + ' โล';
+      if (s.skip) main += ' · ไม่นับรอบนี้ ' + s.skip + ' โล';
+      return main;
+    };
+    var sku = [['SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'Inventory นับได้', 'โลที่นับแล้ว', 'โลทั้งหมด', 'สถานะ', 'นับล่าสุด']];
+    var loc = [['SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'Location', 'LOT', 'PO', 'นับได้', 'สถานะโล', 'รอบที่นับ', 'เวลานับ', 'หมายเหตุ']];
+    (rows || []).forEach(function (s) {
+      sku.push([s.sku, s.long, s.name, s.qty, s.done, s.n - s.skip, stText(s), when(s.at)]);
+      s.locs.forEach(function (l) {
+        var note = [l.recount ? 'รอนับซ้ำ' : '', l.extra && l.qty ? 'นอกสมุด (นับเจอโลที่สมุดไม่มี)' : ''].filter(Boolean).join(' · ');
+        var head = [s.sku, s.long, s.name, l.loc];
+        var tail = [l.st, l.pass || '', when(l.at), note];
+        if (!l.lots.length) loc.push(head.concat(['', '', l.qty === null ? '' : l.qty]).concat(tail));
+        l.lots.forEach(function (x) { loc.push(head.concat([x.lot, x.po, x.qty]).concat(tail)); });
+      });
+    });
+    (o.miss || []).forEach(function (m) { sku.push([m, '', '', '', '', '', 'ไม่มีในรอบนี้ (สมุดไม่มี และ Inventory ไม่ได้นับเจอ)', '']); });
+    var r = o.round || {};
+    var info = [
+      ['ผลนับสต๊อก สำหรับทีม Audit กระทบยอด'],
+      ['รอบนับ', (r.name || '') + (r.id ? ' (' + r.id + ')' : '')],
+      ['สถานะรอบ', r.status || ''],
+      ['ข้อมูล ณ', when(o.at)],
+      ['SKU ในไฟล์', (rows || []).length + (o.miss && o.miss.length ? ' (ไม่มีในรอบ ' + o.miss.length + ')' : '')],
+      [],
+      ['อ่านตัวเลข'],
+      ['', 'ตัวเลข = ที่ทีม Inventory นับได้ ไม่ใช่ยอดในสมุด'],
+      ['', 'โลที่นับซ้ำแล้ว (รอบ 2 หรือ 3) ใช้ตัวเลขรอบล่าสุด'],
+      ['', 'นับครบ = ทุกโลของ SKU นี้นับแล้ว · ค้าง = ยังมีโลที่ยังไม่นับ ตัวเลขยังไม่ใช่ยอดสุดท้าย'],
+      ['', 'โลของ SKU = โลที่สมุดบอกว่ามี กับโลที่ Inventory นับเจอ · นับแล้ว ไม่เจอ = ไปนับแล้วไม่มีของ'],
+      ['', 'รอนับซ้ำ = หัวหน้าส่งนับรอบ 2/3 ตัวเลขโลนี้อาจเปลี่ยน โหลดไฟล์ใหม่ทีหลังได้'],
+    ];
+    return [
+      { name: 'ราย SKU', aoa: sku, cols: [12, 16, 30, 12, 10, 10, 30, 16] },
+      { name: 'ราย Location', aoa: loc, cols: [12, 16, 30, 12, 8, 16, 9, 14, 8, 16, 26] },
+      { name: 'อ่านก่อน', aoa: info, cols: [14, 70] },
+    ];
   }
 
   /* ── วิเคราะห์ผลนับ (ขั้นที่ 2) ───────────────────────────────────────── */
@@ -2267,6 +2319,8 @@
   var R3 = { groups: [R3_DIFF, R3_LEFT] };
   /* สคริปต์รุ่นที่รับรอบ 3 / ปิดรับรอบ 1 วันแรก (ไม่เพิ่ม API_V หน้าเว็บบอกให้ Deploy ตอนกด) */
   var R3_V = 9;
+  /* สคริปต์รุ่นที่มีประวัติหัวหน้า (st-hlog) และเก็บยอดที่หัวหน้าแก้ในชีต (st-edit) ไม่เพิ่ม API_V */
+  var HLOG_V = 10;
 
   function r3Opts(x) {
     var o = x || {};
@@ -3386,12 +3440,12 @@
 
   window.WmsStocktake = {
     ZONES: ZONES, OTHER: OTHER, SKIP: SKIP, AUDIT_MIN: AUDIT_MIN, G: G, GROUPS: GROUPS, kindName: kindName,
-    LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind,
+    LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind, lookSheet: lookSheet,
     READY: READY, readyCheck: readyCheck, readySheet: readySheet,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
-    R3: R3, R3_V: R3_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
+    R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,

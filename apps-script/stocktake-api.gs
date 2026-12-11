@@ -14,6 +14,8 @@
  *   บันทึกนับ     ทุกกองที่คนนับกรอก ต่อท้ายอย่างเดียว แก้ = แถวใหม่ที่ชี้แถวเดิม ไม่ลบไม่ทับ
  *   ผลสรุป        ยอดราย Location × SKU × LOT × PO ตอนกดบันทึกผล และยอดสุดท้ายที่อนุมัติตอนปิดรอบ
  *   แผนนับรอบ 2   โลที่ต้องนับซ้ำ เหตุผล ทีมที่ไปนับ และคนที่ห้ามนับ (คนที่นับโลนั้นในรอบ 1)
+ *   ประวัติหัวหน้า ทุกครั้งที่หัวหน้ากดบันทึก ใคร เมื่อไร ทำอะไร ค่าเดิม ค่าใหม่ ต่อท้ายอย่างเดียว ไม่ลบไม่ทับ
+ *                 ตัวเลขที่หัวหน้าแก้ในช่องยอดสุดท้ายก็อยู่ที่นี่ (ทุกเครื่องเห็นตรงกัน) ลบรอบก็ไม่ลบประวัติ
  *
  * รหัส
  *   HEAD_TOKEN  หัวหน้า: ตั้งรอบ ส่งยอดตั้งต้น แบ่งทีม ดูความคืบหน้า — ต้องตั้งก่อนใช้
@@ -28,6 +30,7 @@
  * ?api=st-rounds&t=…             รายการรอบนับทั้งหมด (หัวหน้า)
  * ?api=st-head&round=…&t=…       ทุกอย่างของรอบ รวมยอดตั้งต้น (หัวหน้า)
  * ?api=st-log&round=…&since=…&t=…   แถวบันทึกนับหลังแถวที่ since ทุกทีม (หัวหน้า)
+ * ?api=st-hlog&round=…&t=…      ประวัติหัวหน้าของรอบ ทุกครั้งที่กดบันทึก (หัวหน้า)
  * ?api=st-round&round=…&k=…      รอบ ทีม Location SKU PO สำหรับหน้ากรอก ไม่มียอดในสมุด (คนนับ)
  * ?api=st-mine&round=…&team=…&since=…&k=…   แถวบันทึกนับของทีมเดียว (คนนับ)
  * ?api=st-boss&round=…&b=…       รายงาน MFG ให้เจ้านาย: ยอดตั้งต้น ผลนับ คำตัดสิน + รอบเดือนก่อน (ลิงก์เจ้านาย)
@@ -47,6 +50,7 @@
  * POST {op:'st-boss-key'}    ทำลิงก์เจ้านายของรอบ MFG รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
  * POST {op:'st-look-key'}    ทำลิงก์ Audit ของรอบ รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
  * POST {op:'st-decide'}      บันทึกคำตัดสินราย SKU ลงค่าตั้งของรอบ (ลิงก์เจ้านาย หรือรหัสหัวหน้า) + Remark ทีม (รหัสหัวหน้า)
+ * POST {op:'st-edit'}        หัวหน้าแก้ยอดสุดท้ายหนึ่งแถว (หรือกลับไปใช้ค่าระบบ) ลงประวัติหัวหน้า (หัวหน้า)
  * ไม่ใส่ api                 บอกแค่ว่าเป็นสคริปต์นี้ ให้หน้าเว็บเช็คว่าใส่ URL ถูกตัว
  *
  * ทุกคำตอบมี v = รุ่นของสคริปต์ หน้าเว็บเทียบกับรุ่นที่ต้องใช้ ลืม Deploy เวอร์ชันใหม่จะขึ้นแถบแดงบอก
@@ -55,8 +59,9 @@
 /* เพิ่มทีละ 1 ทุกครั้งที่หน้าเว็บต้องใช้ของใหม่จากสคริปต์ (ต้องตรงกับ API_V ใน public/wms-stocktake.js)
    คำใบ้ SKU ของรอบ MFG (hint ใน st-round) ไม่เพิ่มรุ่น: หน้าคนนับดูว่ามีช่อง hint ไหมเอง นับสต๊อกใหญ่จะได้ไม่ขึ้นแถบให้ Deploy
    ลิงก์ Audit (st-look รุ่น 8) ไม่เพิ่ม API_V ในหน้าเว็บ: ปุ่มลิงก์ Audit บอกให้ Deploy เองตอนกด งานนับอย่างอื่นไม่ต้องรอ
-   รุ่น 9 นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน: ไม่เพิ่ม API_V ปุ่มรอบ 3 / ปิดรับรอบ 1 วันแรก บอกให้ Deploy เอง */
-var VERSION = 9;
+   รุ่น 9 นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน: ไม่เพิ่ม API_V ปุ่มรอบ 3 / ปิดรับรอบ 1 วันแรก บอกให้ Deploy เอง
+   รุ่น 10 ประวัติหัวหน้า + st-edit / st-hlog: ไม่เพิ่ม API_V สคริปต์รุ่นเก่ายังนับได้ หน้าเว็บบอกให้ Deploy ตรงที่ใช้ */
+var VERSION = 10;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -72,6 +77,7 @@ var T_LOG = 'บันทึกนับ';
 var T_SUM = 'ผลสรุป';
 var T_PLAN = 'แผนนับรอบ 2';
 var T_PLAN3 = 'แผนนับรอบ 3';   // หน้าตาเดียวกับแผนรอบ 2 (โลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน)
+var T_HLOG = 'ประวัติหัวหน้า';  // ต่อท้ายอย่างเดียว ไม่มีคำสั่งไหนลบหรือเขียนทับ
 
 /* หัวตาราง และคอลัมน์ที่ต้องเก็บเป็นข้อความ (เลขเริ่ม 1) ไม่งั้นชีตแปลงเอง: LOT 08 กลายเป็น 8 วันที่กลายเป็นอย่างอื่น */
 var TABS = {};
@@ -112,6 +118,11 @@ TABS[T_PLAN] = {
   text: [1, 2, 3, 4, 5, 6, 7, 8],
 };
 TABS[T_PLAN3] = TABS[T_PLAN];
+/* รายการ = สิ่งที่ถูกแก้ (แก้ยอดสุดท้าย: Location|SKU|LOT|PO ของแถว) · ค่าเดิม / ค่าใหม่ เป็นข้อความอ่านง่าย */
+TABS[T_HLOG] = {
+  head: ['บันทึกเมื่อ', 'รหัสรอบ', 'ชื่อรอบ', 'ทำอะไร', 'โดย', 'รายการ', 'ค่าเดิม', 'ค่าใหม่', 'รายละเอียด'],
+  text: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+};
 
 var STATUS_SETUP = 'ตั้งค่า';
 var STATUS_COUNT1 = 'นับรอบ 1';
@@ -142,6 +153,7 @@ function doGet(e) {
       lv.devices = devices_(lv.round.id);   // มือถือที่ยังค้างส่ง (ห้องควบคุม / ก่อนปิดรับนับ)
       return out_(lv);
     }
+    if (p.api === 'st-hlog') { head_(p.t); return out_(hlogView_(String(p.round || ''))); }
     if (p.api === 'st-round') { counter_(p.k); return out_(countView_(String(p.round || ''))); }
     if (p.api === 'st-mine') {
       counter_(p.k);
@@ -180,6 +192,7 @@ function doPost(e) {
     if (req.op === 'st-day2-open') { head_(req.t); return out_(day2Open_(req)); }
     if (req.op === 'st-boss-key') { head_(req.t); return out_(bossKey_(req)); }
     if (req.op === 'st-look-key') { head_(req.t); return out_(lookKey_(req)); }
+    if (req.op === 'st-edit') { head_(req.t); return out_(edit_(req)); }
     if (req.op === 'st-decide') return out_(decide_(req));   // ตรวจรหัสหัวหน้าหรือรหัสลิงก์เจ้านายข้างใน (รหัสลิงก์อยู่ในค่าตั้งของรอบ)
     return out_({ error: 'ไม่รู้จักคำสั่งนี้' });
   } catch (err) {
@@ -222,7 +235,7 @@ function tab_(name) {
 }
 
 function setup_() {
-  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3].forEach(tab_);
+  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3, T_HLOG].forEach(tab_);
 }
 
 /** แถวข้อมูลทั้งแท็บ (ไม่รวมหัว) ไม่มีแถวได้ [] */
@@ -300,6 +313,118 @@ function withLock_(fn) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ── ประวัติหัวหน้า ─────────────────────────────────────────────────────────
+ * ทุกคำสั่งของหัวหน้าเขียนแถวที่นี่ใต้ล็อกเดียวกับที่บันทึกของจริง ไม่มีทางที่ของเปลี่ยนแต่ประวัติไม่ขึ้น
+ * ชื่อคน = ชื่อที่ตั้งไว้ในเครื่องหัวหน้า (หน้าตั้งค่า) ไม่ได้ล็อกอิน · บันทึกแล้วไม่มีอะไรเปลี่ยน = ไม่ลงแถว
+ */
+var HLOG_CELL = 40000;   // ช่องหนึ่งในชีตรับได้ 50,000 ตัวอักษร
+var EDIT_WHAT = 'แก้ยอดสุดท้าย';
+var EDIT_SYS = 'ใช้ค่าระบบ';
+
+/** ค่าที่ลงช่องประวัติ: ข้อความอ่านง่าย ยาวเกินตัดท้าย ห้ามขึ้นต้นเป็นสูตร (ตัวเลขติดลบยังอยู่) */
+function cell_(v) {
+  if (v === null || v === undefined) return '';
+  var s = typeof v === 'string' ? v : typeof v === 'number' ? String(v) : JSON.stringify(v);
+  s = s.replace(/^(?:[=+@]|-(?![\d.]))+/, '');
+  return s.length > HLOG_CELL ? s.slice(0, HLOG_CELL) + ' …(ยาวเกิน ตัดท้าย)' : s;
+}
+
+/** list = [[ทำอะไร, รายการ, ค่าเดิม, ค่าใหม่, รายละเอียด]] ของรอบ r · เวลาเดียวกันทั้งชุด */
+function hlog_(r, by, list) {
+  if (!list.length) return '';
+  var at = stamp_();
+  var who = plain_(by, 60) || 'หัวหน้า';
+  append_(T_HLOG, list.map(function (x) {
+    return [at, r.id, r.name, x[0], who, cell_(x[1]), cell_(x[2]), cell_(x[3]), cell_(x[4])];
+  }));
+  return at;
+}
+
+/** ค่าที่ต่างกันระหว่างสองชุด → [รายการที่เปลี่ยน, ค่าเดิม, ค่าใหม่] หรือ null ถ้าเหมือนเดิม */
+var HLOG_LABEL = {
+  name: 'ชื่อรอบ', date: 'วันที่นับ', cutoff: 'เวลาตัดยอด', auditMin: 'บัญชีสุ่มนับขั้นต่ำ %', skip: 'แถวไม่นับ',
+  r2: 'ค่าตั้งแผนรอบ 2', r3: 'ค่าตั้งแผนรอบ 3', decide: 'คำตัดสิน', list: 'รายการ SKU', ym: 'เดือน', kind: 'ชนิดรอบ',
+};
+function diff_(a, b) {
+  var keys = [], seen = {};
+  Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (!seen[k]) { seen[k] = 1; keys.push(k); } });
+  var show = function (v) { return v === undefined ? '(ไม่มี)' : typeof v === 'string' ? v : JSON.stringify(v); };
+  var item = [], before = [], after = [];
+  keys.forEach(function (k) {
+    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) return;
+    var l = HLOG_LABEL[k] || k;
+    item.push(l);
+    before.push(l + ': ' + show(a[k]));
+    after.push(l + ': ' + show(b[k]));
+  });
+  return item.length ? [item.join(', '), before.join(' · '), after.join(' · ')] : null;
+}
+
+/** a + ทุกช่องของ b (b ไม่ใช่ object = a เฉย ๆ) */
+function with_(a, b) {
+  if (b && typeof b === 'object') Object.keys(b).forEach(function (k) { a[k] = b[k]; });
+  return a;
+}
+
+function teamText_(list) {
+  if (!list.length) return '(ไม่มีทีม)';
+  return list.map(function (t) {
+    return t.name + (t.name !== t.id ? ' [' + t.id + ']' : '') + ' ' + t.kind + ' · คน: ' + (t.members.join(', ') || '—') + ' · โซน: ' + (t.zones.join(', ') || '—');
+  }).join(' | ');
+}
+
+function day2Text_(d) {
+  if (!d) return 'ไม่แบ่ง (นับวันเดียว)';
+  return 'วันที่ 2: โซน ' + (d.zones.join(', ') || '—') + (d.locs.length ? ' · โลเปิด ' + d.locs.length + ' โล' : '') + (d.openToo ? ' · โลเปิดขายทุกโล' : '');
+}
+
+/** ยอดสุดท้ายที่หัวหน้าแก้ของรอบ จากประวัติ แถวหลังสุดของแต่ละแถวชนะ → {แถว: [ยอด หรือ null = ใช้ค่าระบบ, โดย, เมื่อ, ค่าเดิม]} */
+function edits_(id) {
+  var out = {};
+  rows_(T_HLOG).forEach(function (h) {
+    if (text_(h[1]) !== id || text_(h[3]) !== EDIT_WHAT) return;
+    var a = text_(h[7]);
+    var v = a === '' || a.indexOf(EDIT_SYS) === 0 ? null : Number(a);
+    out[text_(h[5])] = [v !== null && isFinite(v) ? v : null, text_(h[4]), text_(h[0]), text_(h[6])];
+  });
+  return out;
+}
+
+/**
+ * หัวหน้าแก้ยอดสุดท้ายหนึ่งแถวในแท็บปิดรอบ (value ว่าง = กลับไปใช้ค่าระบบ) เก็บในชีตทันที ทุกเครื่องเห็นตรงกัน
+ * id = แถว (Location|SKU|LOT|PO) · auto = ยอดที่ระบบคิดได้ตอนกด · info = ข้อความอ่านง่ายของแถวนั้น
+ */
+function edit_(req) {
+  var item = text_(req.id).slice(0, 300);
+  if (!item) return { error: 'ไม่ได้บอกแถวที่แก้' };
+  var blank = req.value === null || req.value === undefined || req.value === '';
+  var v = blank ? null : num_(req.value);
+  if (!blank && (v === null || v < 0)) return { error: 'ยอดสุดท้ายต้องเป็นตัวเลขไม่ติดลบ' };
+  var auto = num_(req.auto);
+  var sys = EDIT_SYS + (auto === null ? '' : ' ' + auto);
+  var info = plain_(req.info, 300);
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว แก้ยอดไม่ได้' };
+    var prev = edits_(r.id)[item];
+    var before = prev && prev[0] !== null ? String(prev[0]) : sys;
+    var after = v === null ? sys : String(v);
+    if (prev ? prev[0] === v : v === null) return { app: 'stocktake', edit: prev || null, same: 1 };
+    var at = hlog_(r, req.by, [[EDIT_WHAT, item, before, after, info]]);
+    return { app: 'stocktake', edit: [v, plain_(req.by, 60) || 'หัวหน้า', at, before] };
+  });
+}
+
+/** ประวัติหัวหน้าของรอบ เก่า → ใหม่ [[เมื่อ, ทำอะไร, โดย, รายการ, ค่าเดิม, ค่าใหม่, รายละเอียด]] */
+function hlogView_(id) {
+  setup_();
+  var r = round_(id);
+  var rows = rows_(T_HLOG).filter(function (h) { return text_(h[1]) === r.id; }).map(function (h) {
+    return [text_(h[0]), text_(h[3]), text_(h[4]), text_(h[5]), text_(h[6]), text_(h[7]), text_(h[8])];
+  });
+  return { app: 'stocktake', round: { id: r.id, name: r.name }, rows: rows };
 }
 
 /* ── รอบนับ ──────────────────────────────────────────────────────────────── */
@@ -382,6 +507,8 @@ function roundDel_(req) {
       return o.id !== r.id && o.status !== STATUS_CLOSED && o.status !== STATUS_DELETED;
     });
     rows[T_LOG] = clearLog_(r.id, busy);
+    var was = r.status;
+    hlog_(r, who, [['ลบรอบ', r.name, was, STATUS_DELETED, 'ลบออกจากชีต: ' + Object.keys(rows).map(function (k) { return k + ' ' + rows[k] + ' แถว'; }).join(' · ') + ' · ประวัติหัวหน้าเก็บไว้']]);
     r.status = STATUS_DELETED;
     r.settings = {};
     r.editBy = who;
@@ -462,11 +589,15 @@ function roundSave_(req) {
       if (remark) settings.remark = remark; else delete settings.remark;
       /* รอบนับที่กำลังนับ (cur) กับรอบสูงสุดของวันนี้ (top) สคริปต์ตั้งเองตอนเปลี่ยนสถานะ / เปิดวันที่ 2 */
       ['cur', 'top'].forEach(function (k) { if (r.settings && r.settings[k]) settings[k] = r.settings[k]; else delete settings[k]; });
+      var ch = diff_(with_({ name: r.name, date: r.date, cutoff: r.cutoff }, r.settings),
+        with_({ name: name, date: date, cutoff: cutoff }, settings));
       r.name = name; r.date = date; r.cutoff = cutoff; r.settings = settings;
       r.editBy = who; r.editAt = now;
       writeRound_(r);
+      if (ch) hlog_(r, who, [['แก้ค่าตั้งรอบ', ch[0], ch[1], ch[2], '']]);
       return { app: 'stocktake', round: public_(r) };
     }
+    setup_();   // ไฟล์ใหม่: แท็บเรียงตามลำดับ (ประวัติหัวหน้าอยู่ท้าย ไม่ใช่ถูกสร้างก่อนเพราะลงแถวแรก)
     var tz = ss_().getSpreadsheetTimeZone();
     var base = Utilities.formatDate(new Date(), tz, 'yyMMdd');
     var taken = {};
@@ -479,6 +610,7 @@ function roundSave_(req) {
       by: who, at: now, editBy: '', editAt: '', approvedBy: '', approvedAt: '',
     };
     append_(T_ROUND, [roundRow_(fresh)]);
+    hlog_(fresh, who, [['สร้างรอบ', name, '', 'วันที่นับ ' + date + ' · ตัดยอด ' + cutoff, settings.kind ? 'ชนิด ' + settings.kind : '']]);
     return { app: 'stocktake', round: public_(fresh) };
   });
 }
@@ -526,12 +658,17 @@ function baseline_(req) {
     /* ไฟล์ที่สร้างก่อนมีสองช่องหลัง หัวตารางยังไม่มี เขียนหัวใหม่ให้ครบ */
     tab_(T_MASTER).getRange(1, 1, 1, TABS[T_MASTER].head.length).setValues([TABS[T_MASTER].head]);
     replace_(T_MASTER, r.id, master);
+    var was = r.set ? 'ชุด ' + r.set + ' ดึงเมื่อ ' + r.pulledAt + ' · สมุดถึงแถว ' + r.lastRow + (r.lastDate ? ' (' + r.lastDate + ')' : '') : 'ยังไม่เคยดึง';
     r.set = set;
     r.pulledAt = stamp_();
     r.lastRow = +req.lastRow || 0;
     r.lastDate = plain_(req.lastDate, 20);
     r.editBy = who; r.editAt = r.pulledAt;
     writeRound_(r);
+    var total = piles.reduce(function (s, p) { return s + p[6]; }, 0);
+    hlog_(r, who, [['ดึงยอดตั้งต้น', 'ชุด ' + set, was,
+      'ชุด ' + set + ' · ' + piles.length + ' กอง · ยอดรวม ' + Math.round(total * 1000) / 1000 + ' · สมุดถึงแถว ' + r.lastRow + (r.lastDate ? ' (' + r.lastDate + ')' : ''),
+      'SKU ' + master.filter(function (m) { return m[1] === 'SKU'; }).length + ' · PO ' + master.filter(function (m) { return m[1] === 'PO'; }).length]]);
     return { app: 'stocktake', round: public_(r), piles: piles.length };
   });
 }
@@ -607,15 +744,24 @@ function teams_(req) {
     var r = round_(text_(req.round));
     if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว' };
     var now = stamp_();
+    var log = [];
+    var oldSkip = (r.settings && r.settings.skip) || [];
+    if (skip && JSON.stringify(oldSkip) !== JSON.stringify(skip)) {
+      log.push(['ตั้งแถวไม่นับ', 'แถวไม่นับ', oldSkip.join(', ') || '(นับทุกแถว)', skip.join(', ') || '(นับทุกแถว)', '']);
+    }
     if (skip) {
       r.settings = r.settings || {};
       r.settings.skip = skip;
       r.editBy = who; r.editAt = now;
       writeRound_(r);
     }
+    var tWas = teamText_(teamsOf_(r.id).filter(function (t) { return t.pass === pass; }));
+    var tNow = teamText_(clean);
+    var nWas = locs ? locsOf_(r.id).length : 0;
     replace_(T_TEAM, r.id, clean.map(function (t) {
       return [r.id, pass, t.id, t.kind, t.name, t.members.join(', '), t.zones.join(', '), t.locs, who, now];
     }), function (row) { return +row[1] !== pass; });
+    if (tWas !== tNow) log.push(['แบ่งทีม', 'รอบนับ ' + pass, tWas, tNow, clean.length + ' ทีม']);
     if (locs) {
       var dup = {};
       replace_(T_LOC, r.id, locs.filter(function (l) {
@@ -625,7 +771,10 @@ function teams_(req) {
         return true;
       }).map(function (l) { return [r.id, code_(l[0], 40), code_(l[1], 20), code_(l[2], 30), plain_(l[3], 30)]; }));
     }
-    return { app: 'stocktake', round: public_(r), teams: teamsOf_(r.id), locs: locsOf_(r.id).length };
+    var nNow = locsOf_(r.id).length;
+    if (locs && nWas !== nNow) log.push(['รายการ Location', 'Location', nWas + ' โล', nNow + ' โล', '']);
+    hlog_(r, who, log);
+    return { app: 'stocktake', round: public_(r), teams: teamsOf_(r.id), locs: nNow };
   });
 }
 
@@ -687,9 +836,11 @@ function status_(req) {
       if (r.settings && r.settings.day2 && !r.settings.day2.row1) r.settings.day2.row1 = r.lastRow;
     }
     /* นับ 2 วัน: ปิดรับรอบ 1 วันแรกได้ (ทำรอบ 2/3 ของโลวันแรกต่อ) แต่ปิดรอบ (st-close) ต้องเปิดวันที่ 2 ก่อน */
+    var was = r.status;
     r.status = to;
     r.editBy = who; r.editAt = stamp_();
     writeRound_(r);
+    if (was !== to) hlog_(r, who, [['เปลี่ยนสถานะ', 'สถานะ', was, to, '']]);
     return { app: 'stocktake', round: public_(r) };
   });
 }
@@ -769,6 +920,8 @@ function day2Set_(req) {
     }
     r.editBy = who; r.editAt = stamp_();
     writeRound_(r);
+    var dWas = day2Text_(old), dNow = day2Text_(day2_(r));
+    if (dWas !== dNow) hlog_(r, who, [['ตั้งนับ 2 วัน', 'แบ่งวันนับ', dWas, dNow, '']]);
     return { app: 'stocktake', round: public_(r) };
   });
 }
@@ -798,6 +951,8 @@ function day2Open_(req) {
     if (JSON.stringify(r.settings).length > SETTINGS_MAX) return { error: 'โลที่ขยับเยอะเกินจะเก็บได้ (' + moved.length + ' โล)' };
     r.editBy = who; r.editAt = now;
     writeRound_(r);
+    hlog_(r, who, [['เปิดนับวันที่ 2', 'วันนับ', 'วันแรก', 'วันที่ 2 (เริ่มรอบ 1 ใหม่)',
+      'โลวันแรกที่ขยับ นับใหม่ ' + moved.length + ' โล' + (moved.length ? ': ' + moved.join(', ') : '')]]);
     return { app: 'stocktake', round: public_(r), moved: moved.length };
   });
 }
@@ -833,10 +988,12 @@ function summary_(req) {
     if (!r.pass) return { error: 'ยังไม่เริ่มนับ ยังไม่มีอะไรให้สรุป' };
     replace_(T_SUM, r.id, clean);
     r.settings = r.settings || {};
+    var was = r.settings.summaryAt ? r.settings.summaryRows + ' แถว (' + r.settings.summaryAt + ' โดย ' + (r.settings.summaryBy || '—') + ')' : 'ยังไม่เคยบันทึก';
     r.settings.summaryAt = stamp_();
     r.settings.summaryBy = who;
     r.settings.summaryRows = clean.length;
     writeRound_(r);
+    hlog_(r, who, [['บันทึกผลสรุป', 'ผลสรุป', was, clean.length + ' แถว', 'สถานะ ' + r.status]]);
     return { app: 'stocktake', saved: clean.length, round: public_(r) };
   });
 }
@@ -890,6 +1047,8 @@ function plan_(req) {
       zones[team].push(loc);
       newLocs.push([loc, code_(p[6], 20), code_(p[1], 30)]);
     }
+    var pWas = planOf_(r.id, pass).map(function (p) { return p[0] + '→' + p[3]; });
+    var pNow = rows.map(function (p) { return p[1] + '→' + p[4]; });
     replace_(pass === 3 ? T_PLAN3 : T_PLAN, r.id, rows);
     replace_(T_TEAM, r.id, order.map(function (id) {
       var t = inv[id];
@@ -907,6 +1066,11 @@ function plan_(req) {
     r.settings[k + 'Rows'] = rows.length;
     r.editBy = who; r.editAt = now;
     writeRound_(r);
+    if (pWas.join() !== pNow.join()) {
+      var pText = function (l) { return l.length ? l.length + ' โล: ' + l.join(', ') : '(ไม่มีแผน)'; };
+      hlog_(r, who, [['แผนรอบ ' + pass, 'แผนนับรอบ ' + pass, pText(pWas), pText(pNow),
+        (add.length ? 'โลใหม่เข้ารายการ ' + add.length + ' โล · ' : '') + 'ค่าตั้ง ' + JSON.stringify(opts)]]);
+    }
     return { app: 'stocktake', round: public_(r), plan: planOf_(r.id, pass), teams: teamsOf_(r.id), added: add.length };
   });
 }
@@ -937,6 +1101,7 @@ function close_(req) {
     if (d2 && !d2.on) return { error: 'ยังไม่ได้เปิดนับวันที่ 2 (โลวันที่ 2 ยังไม่ได้นับ) ปิดรอบไม่ได้' };
     replace_(T_SUM, r.id, c.rows);
     var now = stamp_();
+    var was = r.status;
     r.status = STATUS_CLOSED;
     r.approvedBy = approver;
     r.approvedAt = now;
@@ -947,6 +1112,9 @@ function close_(req) {
     r.settings.summaryRows = c.rows.length;
     r.editBy = who; r.editAt = now;
     writeRound_(r);
+    var hand = c.rows.filter(function (x) { return x[13] === 'หัวหน้าแก้'; }).length;
+    hlog_(r, who, [['อนุมัติปิดรอบ', 'ผู้อนุมัติ ' + approver, was, STATUS_CLOSED + ' · ' + c.rows.length + ' รายการ · ต้องปรับ ' + totals.adjLines +
+      ' · เพิ่ม +' + totals.plus + ' · ลด −' + totals.minus + ' · สุทธิ ' + totals.net, 'หัวหน้าแก้ยอดเอง ' + hand + ' รายการ']]);
     return { app: 'stocktake', round: public_(r), saved: c.rows.length };
   });
 }
@@ -970,6 +1138,7 @@ function headView_(id) {
     app: 'stocktake', round: public_(r), countKey: COUNT_TOKEN,
     teams: teamsOf_(r.id), locs: locsOf_(r.id), piles: baseRows_(r), skus: m.skus, pos: m.pos,
     plan: planOf_(r.id), plan3: planOf_(r.id, 3), sum: r.status === STATUS_CLOSED ? sumOf_(r.id) : null,
+    edits: edits_(r.id),   // ยอดสุดท้ายที่หัวหน้าแก้ (จากประวัติหัวหน้า) ทุกเครื่องเห็นตรงกัน
   };
 }
 
@@ -1056,9 +1225,11 @@ function lookKey_(req) {
   return withLock_(function () {
     var r = round_(text_(req.round));
     r.settings = r.settings || {};
+    var had = !!r.settings.look;
     r.settings.look = Utilities.getUuid().replace(/-/g, '');
     r.editBy = who; r.editAt = stamp_();
     writeRound_(r);
+    hlog_(r, who, [['ทำลิงก์ Audit', 'ลิงก์ Audit', had ? 'มีลิงก์เดิม (ใช้ไม่ได้แล้ว)' : 'ยังไม่มี', 'ลิงก์ใหม่', '']]);
     return { app: 'stocktake', round: public_(r), key: r.settings.look };
   });
 }
@@ -1117,9 +1288,11 @@ function bossKey_(req) {
   return withLock_(function () {
     var r = round_(text_(req.round));
     if (!r.settings || r.settings.kind !== 'mfg') return { error: 'ลิงก์เจ้านายใช้ได้กับรอบเช็คความเสี่ยง MFG เท่านั้น' };
+    var had = !!r.settings.boss;
     r.settings.boss = Utilities.getUuid().replace(/-/g, '');
     r.editBy = who; r.editAt = stamp_();
     writeRound_(r);
+    hlog_(r, who, [['ทำลิงก์เจ้านาย', 'ลิงก์เจ้านาย', had ? 'มีลิงก์เดิม (ใช้ไม่ได้แล้ว)' : 'ยังไม่มี', 'ลิงก์ใหม่', '']]);
     return { app: 'stocktake', round: public_(r), key: r.settings.boss };
   });
 }
@@ -1193,6 +1366,9 @@ function decide_(req) {
     var dec = r.settings.decide && typeof r.settings.decide === 'object' ? r.settings.decide : {};
     var at = Utilities.formatDate(new Date(), ss_().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm');
     var skipped = [];
+    var log = [];
+    var dText = function (x) { return x ? (x[0] + (x[1] ? ' · ' + x[1] : '')) : '(ไม่มี)'; };
+    var what = head ? 'คำตัดสิน (หัวหน้าใส่)' : 'คำตัดสิน (ลิงก์เจ้านาย)';
     keys.forEach(function (k) {
       var sku = code_(k, 40);
       if (!want[sku]) { skipped.push(sku); return; }
@@ -1200,7 +1376,13 @@ function decide_(req) {
       /* อยู่ใน JSON ช่องเดียวที่ขึ้นต้นด้วย { ไม่กลายเป็นสูตร ตัดแค่ช่องว่างซ้ำกับความยาว */
       var note = v ? String(v[1] === null || v[1] === undefined ? '' : v[1]).replace(/\s+/g, ' ').trim().slice(0, 60) : '';
       var code = v && DECIDE_CODES[v[0]] ? String(v[0]) : note ? 'other' : '';
-      if (!code) { delete dec[sku]; return; }
+      var was = dec[sku];
+      if (!code) {
+        if (was) log.push([what, sku, dText(was), '(ลบ)', '']);
+        delete dec[sku];
+        return;
+      }
+      if (!was || was[0] !== code || was[1] !== note) log.push([what, sku, dText(was), dText([code, note]), '']);
       dec[sku] = [code, note, who, at];
     });
     var rem = r.settings.remark && typeof r.settings.remark === 'object' ? r.settings.remark : {};
@@ -1208,6 +1390,8 @@ function decide_(req) {
       var sku = code_(k, 40);
       if (!want[sku]) { skipped.push(sku); return; }
       var t = String(rm[k] === null || rm[k] === undefined ? '' : rm[k]).replace(/\s+/g, ' ').trim().slice(0, REMARK_MAX);
+      var was = rem[sku] ? rem[sku][0] : '';
+      if (was !== t) log.push(['Remark ทีม', sku, was || '(ไม่มี)', t || '(ลบ)', '']);
       if (!t) { delete rem[sku]; return; }
       rem[sku] = [t, who, at];
     });
@@ -1215,6 +1399,7 @@ function decide_(req) {
     if (Object.keys(rem).length) r.settings.remark = rem; else delete r.settings.remark;
     if (JSON.stringify(r.settings).length > SETTINGS_MAX) return { error: 'คำตัดสิน หมายเหตุ กับ Remark ยาวเกินที่ชีตเก็บได้ ลดข้อความลง' };
     writeRound_(r);
+    hlog_(r, who, log);
     return { app: 'stocktake', decide: dec, remark: rem, skipped: skipped };
   });
 }
