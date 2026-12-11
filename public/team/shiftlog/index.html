@@ -163,14 +163,21 @@
 @media(max-width:560px){.btn-ack{width:100%}}
 
 /* ═══ ฟอร์มแบบป๊อปอัป — มือถือเต็มจอ ปุ่มบันทึกอยู่ล่างเสมอ ═══ */
-.sheet-bg{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet-bg{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}
 .sheet-bg[hidden],.sheet [hidden]{display:none!important}
+/* กดปุ่มรัวๆ บนมือถือไม่ซูม (แตะสองทีเพื่อซูมปิดเฉพาะปุ่ม / ช่องกรอก — หน้าเว็บยังซูมด้วยสองนิ้วได้) */
+button,a,label,input,select,textarea,summary,[role=button]{touch-action:manipulation}
+/* กรอกผิด — ข้อความแดงใต้ช่อง (fieldErr) */
+.fld-err{position:fixed;z-index:3000;max-width:min(300px,calc(100vw - 16px));background:#dc2626;color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;padding:6px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}
+.is-err{outline:2px solid #dc2626!important;outline-offset:1px;border-color:#dc2626!important}
+.rp-plink{color:inherit;text-decoration:none;font-weight:600}
+.rp-plink:hover,.rp-plink:focus-visible{text-decoration:underline}
 .sheet{background:var(--surface);border-radius:var(--radius);width:560px;max-width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.25)}
 .sheet-h{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--border);font-size:16px;font-weight:700;color:var(--txt)}
 .sheet-h span{flex:1;min-width:0}
 .sheet-x{background:none;border:none;font-size:18px;line-height:1;color:var(--txt3);cursor:pointer;padding:6px 8px;border-radius:6px}
 .sheet-x:hover{background:var(--bg);color:var(--txt)}
-.sheet-b{padding:16px 18px 6px;overflow-y:auto;flex:1;min-height:0}
+.sheet-b{padding:16px 18px 6px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
 .sheet-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--border)}
 body.sheet-open{overflow:hidden}
 @media(max-width:560px){
@@ -600,7 +607,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <button type="button" class="btn-add2" onclick="errNew('','',{found:'after',noShift:true})" title="Logis แจ้งว่าลูกค้าได้ของผิด — บันทึกตอนได้ยินเรื่อง วางข้อความ LINE ได้">＋ ลูกค้าได้ของผิด</button>
   </div>
   <section class="card">
-    <div class="card-title">
+    <div role="heading" aria-level="3" class="card-title">
       ค้างอยู่ <span class="cnt" id="open-count">0</span>
       <span class="sp"></span>
       <button type="button" class="btn-s no-print" onclick="copyOpen()">📋 คัดลอกส่ง LINE</button>
@@ -633,7 +640,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <span class="sp"></span>
     <span class="er-msg" id="e-msg"></span>
     <button type="button" class="btn-s" onclick="errXlsx()">⬇️ Excel</button>
-    <button type="button" class="dn-i" id="e-i" aria-expanded="false" aria-controls="e-note" title="คิดยังไง" onclick="errNote()">ⓘ</button>
+    <button type="button" class="dn-i" id="e-i" aria-expanded="false" aria-controls="e-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="errNote()">ⓘ</button>
   </div>
   <div class="dn-plan-note" id="e-note" hidden>บันทึกเฉพาะตอนเกิด ไม่ต้องโหลดรีพอร์ต ·
     <b>จับได้ก่อนส่ง</b> รู้ในกะ — ปิดกะถามทีเดียว ไม่มีกด <b>✓ ไม่มี</b> (แยก "ไม่มีจริง" กับ "ลืมกรอก" ได้) ·
@@ -645,11 +652,11 @@ button.rc{font-family:inherit;cursor:pointer}
   <div class="tiles" id="e-tiles"></div>
   <div id="e-gaps"></div>
   <section class="card">
-    <div class="card-title">รายการ <span class="cnt" id="e-count">0</span><span class="sp"></span><div class="dn-chips no-print" id="e-chips" role="group" aria-label="กรองรายการ"></div></div>
+    <div role="heading" aria-level="3" class="card-title">รายการ <span class="cnt" id="e-count">0</span><span class="sp"></span><div class="dn-chips no-print" id="e-chips" role="group" aria-label="กรองรายการ"></div></div>
     <div class="tbl-x"><table class="mtbl er-tbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เจอ</th><th>ผิดแบบไหน</th><th>เกิดตอน</th><th>เพราะ</th><th>Order ID</th><th>ออเดอร์</th><th>SKU</th><th>เกิดอะไร</th><th>แก้ / กันยังไง</th><th>คนบันทึก</th><th class="no-print"></th></tr></thead><tbody id="e-rows"></tbody></table></div>
   </section>
   <section class="card">
-    <div class="card-title">ผิดเพราะอะไรบ่อยสุด <span class="hint"><span class="er-key"></span>หลุดถึงลูกค้า<span class="er-key b"></span>จับได้ก่อนส่ง</span></div>
+    <div role="heading" aria-level="3" class="card-title">ผิดเพราะอะไรบ่อยสุด <span class="hint"><span class="er-key"></span>หลุดถึงลูกค้า<span class="er-key b"></span>จับได้ก่อนส่ง</span></div>
     <div class="er-cols">
       <div><div class="er-sub">ผิดแบบไหน</div><div id="e-type"></div></div>
       <div><div class="er-sub">เพราะ</div><div id="e-cause"></div></div>
@@ -658,7 +665,7 @@ button.rc{font-family:inherit;cursor:pointer}
     </div>
   </section>
   <section class="card">
-    <div class="card-title">📈 ย้อนหลัง 6 เดือน</div>
+    <div role="heading" aria-level="3" class="card-title">📈 ย้อนหลัง 6 เดือน</div>
     <div class="tbl-x"><table class="mtbl" id="e-trend"></table></div>
   </section>
 </div>
@@ -672,7 +679,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <span class="er-msg" id="r-msg" role="status"></span>
     <button type="button" class="btn-s" onclick="repImage()">📷 รูปส่ง LINE</button>
     <button type="button" class="btn-s" onclick="repPrint()">🖨 พิมพ์ A4</button>
-    <button type="button" class="dn-i" id="r-i" aria-expanded="false" aria-controls="r-note" title="ใช้ยังไง / คิดยังไง" onclick="repHelp()">ⓘ</button>
+    <button type="button" class="dn-i" id="r-i" aria-expanded="false" aria-controls="r-note" title="ใช้ยังไง / คิดยังไง" aria-label="ใช้ยังไง / คิดยังไง" onclick="repHelp()">ⓘ</button>
   </div>
   <div class="dn-plan-note no-print" id="r-note" hidden>ตัวเลขมาจากที่ทีมกรอกทุกวันในสมุดกะกับตารางกะ ไม่ต้องโหลดไฟล์ ·
     <b>กดแท่ง</b> = ดูวันนั้น กราฟอื่นเลือกวันเดียวกัน + กล่องรายละเอียด จดโน้ตได้ (เช่น ลดราคา 12.12) ขึ้นเป็นธงบนกราฟ ·
@@ -685,11 +692,11 @@ button.rc{font-family:inherit;cursor:pointer}
   <div class="rp-tiles" id="r-tiles"></div>
   <div class="rp-gaps no-print" id="r-gaps"></div>
   <section class="card">
-    <div class="card-title">💡 ข้อสังเกต <span class="hint">คิดจากตัวเลขตามกฎ · กดข้อไหน กราฟพาไปดู</span></div>
+    <div role="heading" aria-level="3" class="card-title">💡 ข้อสังเกต <span class="hint">คิดจากตัวเลขตามกฎ · กดข้อไหน กราฟพาไปดู</span></div>
     <div class="rp-insl" id="r-ins"></div>
   </section>
   <section class="card">
-    <div class="card-title"><span id="r-c1-title">ออเดอร์รายวัน</span> <span class="hint no-print" id="r-c1-hint"></span><span class="sp"></span>
+    <div role="heading" aria-level="3" class="card-title"><span id="r-c1-title">ออเดอร์รายวัน</span> <span class="hint no-print" id="r-c1-hint"></span><span class="sp"></span>
       <div class="dn-chips rp-chips no-print" id="r-metrics" role="group" aria-label="ตัวเลขบนกราฟ"></div>
       <label class="rp-tg no-print"><input type="checkbox" id="r-prev" onchange="repToggle('prev',this.checked)"> เทียบเดือนก่อน</label>
       <label class="rp-tg no-print"><input type="checkbox" id="r-tbl" onchange="repToggle('tbl',this.checked)"> ตาราง</label>
@@ -700,22 +707,22 @@ button.rc{font-family:inherit;cursor:pointer}
     <div class="rp-day" id="r-day" hidden></div>
   </section>
   <div class="rp-2">
-    <section class="card"><div class="card-title">🏁 เลิกงานเทียบเวลาเลิกกะ <span class="hint">นาที · เหนือเส้น = เลิกเกิน</span></div>
+    <section class="card"><div role="heading" aria-level="3" class="card-title">🏁 เลิกงานเทียบเวลาเลิกกะ <span class="hint">นาที · เหนือเส้น = เลิกเกิน</span></div>
       <div class="rp-legend" id="r-c2-leg"></div><div class="rp-chart" id="r-c2"></div></section>
-    <section class="card"><div class="card-title">🎯 ส่งถูก ย้อนหลัง 6 เดือน <span class="hint no-print">กดเดือน = เปิดรายงานเดือนนั้น</span></div>
+    <section class="card"><div role="heading" aria-level="3" class="card-title">🎯 ส่งถูก ย้อนหลัง 6 เดือน <span class="hint no-print">กดเดือน = เปิดรายงานเดือนนั้น</span></div>
       <div class="rp-legend"><span><i class="k-bar"></i>ส่งถูก</span><span><i class="k-prev"></i>เป้า เงิน 99.5 · ทอง 99.9</span></div><div class="rp-chart" id="r-c3"></div></section>
   </div>
   <div class="rp-2">
-    <section class="card"><div class="card-title">ปัญหาหลัก <span class="hint">มากสุดก่อน · กดแท่ง = ดูรายการ</span><span class="sp"></span><div class="dn-chips rp-chips no-print" id="r-pchips" role="group" aria-label="เลือกเรื่อง"></div></div>
+    <section class="card"><div role="heading" aria-level="3" class="card-title">ปัญหาหลัก <span class="hint">มากสุดก่อน · กดแท่ง = ดูรายการ</span><span class="sp"></span><div class="dn-chips rp-chips no-print" id="r-pchips" role="group" aria-label="เลือกเรื่อง"></div></div>
       <div class="rp-chart" id="r-c4"></div><div class="tbl-x" id="r-plist"></div></section>
-    <section class="card"><div class="card-title">เทียบเดือนก่อน <span class="hint" id="r-cmp-t"></span></div><div class="tbl-x" id="r-cmp"></div></section>
+    <section class="card"><div role="heading" aria-level="3" class="card-title">เทียบเดือนก่อน <span class="hint" id="r-cmp-t"></span></div><div class="tbl-x" id="r-cmp"></div></section>
   </div>
   <div class="rp-2">
-    <section class="card"><div class="card-title">👥 ขาด · ลา · สาย <span class="hint">จากตารางกะ</span></div><div class="tbl-x" id="r-leave"></div></section>
-    <section class="card no-print"><div class="card-title">🧮 ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน <span class="hint">ลากดู</span></div><div id="r-planbox"></div></section>
+    <section class="card"><div role="heading" aria-level="3" class="card-title">👥 ขาด · ลา · สาย <span class="hint">จากตารางกะ</span></div><div class="tbl-x" id="r-leave"></div></section>
+    <section class="card no-print"><div role="heading" aria-level="3" class="card-title">🧮 ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน <span class="hint">ลากดู</span></div><div id="r-planbox"></div></section>
   </div>
   <section class="card">
-    <div class="card-title">✍️ หัวหน้าเขียน <span class="hint" id="r-rep-by"></span></div>
+    <div role="heading" aria-level="3" class="card-title">✍️ หัวหน้าเขียน <span class="hint" id="r-rep-by"></span></div>
     <div class="rp-3">
       <div><label class="rp-lb good" for="r-good">ผลงานเด่น</label><textarea id="r-good" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น ส่งถูก 99.9% ทั้งเดือน · วัน 12.12 ออเดอร์ 1,800 ยังเลิกทัน"></textarea><div class="rp-p" id="r-good-p"></div></div>
       <div><label class="rp-lb bad" for="r-issue">ปัญหา + แก้อะไรไป</label><textarea id="r-issue" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น กะดึกเลิกช้า 6 วัน เพราะรถมาช้า → คุยขนส่งให้มาก่อน 20:00"></textarea><div class="rp-p" id="r-issue-p"></div></div>
@@ -732,7 +739,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <span class="er-msg" id="q-msg" role="status"></span>
     <button type="button" class="btn-s" onclick="rqImage()">📷 รูปส่ง LINE</button>
     <button type="button" class="btn-s" onclick="rqPrint()">🖨 พิมพ์ A4</button>
-    <button type="button" class="dn-i" id="q-i" aria-expanded="false" aria-controls="q-note" title="คิดยังไง" onclick="rqHelp()">ⓘ</button>
+    <button type="button" class="dn-i" id="q-i" aria-expanded="false" aria-controls="q-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="rqHelp()">ⓘ</button>
   </div>
   <div class="dn-plan-note no-print" id="q-note" hidden>ใบนี้ไว้คุยกับเจ้านายเรื่อง OS เสริม · ตัวเลขย้อนหลังมาจากที่ทีมกรอกทุกวัน (งานเสร็จ ออเดอร์ OT ตารางกะ) ไม่ต้องโหลดไฟล์ ·
     <b>ออเดอร์คาด</b> ใส่แล้วระบบคิดคนที่ต้องใช้จากวันที่เลิกทันที่ผ่านมา (แบบเดียวกับ 🧮 ในสรุปเดือน) ลบคนที่มีในตารางกะ (พนักงาน + OS ประจำ) = ขาด · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ ·
@@ -742,18 +749,18 @@ button.rc{font-family:inherit;cursor:pointer}
   <div class="rp-tiles rq-tiles" id="q-tiles"></div>
   <div class="rp-gaps no-print" id="q-gaps"></div>
   <section class="card">
-    <div class="card-title">📅 วันที่จะถึง <span class="hint no-print">ใส่ยอดออเดอร์ที่คาด ระบบคิดคนที่ต้องใช้ให้ · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ</span></div>
+    <div role="heading" aria-level="3" class="card-title">📅 วันที่จะถึง <span class="hint no-print">ใส่ยอดออเดอร์ที่คาด ระบบคิดคนที่ต้องใช้ให้ · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ</span></div>
     <div class="tbl-x" id="q-ahead"></div>
   </section>
   <section class="card">
-    <div class="card-title">⚖️ ทางเลือกให้เจ้านาย <span class="hint" id="q-opt-h"></span><span class="sp"></span>
+    <div role="heading" aria-level="3" class="card-title">⚖️ ทางเลือกให้เจ้านาย <span class="hint" id="q-opt-h"></span><span class="sp"></span>
       <label class="rq-rate no-print">ค่าแรง OS <input id="q-osr" type="number" inputmode="numeric" min="0" step="10" placeholder="บาท"> /คน/วัน</label>
       <label class="rq-rate no-print">OT <input id="q-otr" type="number" inputmode="numeric" min="0" step="1" placeholder="บาท"> /ชม.</label></div>
     <div class="rq-opts" id="q-opts"></div>
     <div class="rq-foot" id="q-foot"></div>
   </section>
   <section class="card">
-    <div class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span></div>
+    <div role="heading" aria-level="3" class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span></div>
     <div class="tbl-x" id="q-past"></div>
   </section>
 </div>
@@ -766,7 +773,7 @@ button.rc{font-family:inherit;cursor:pointer}
   </div>
   <div class="tiles" id="m-tiles"></div>
   <div class="card">
-    <div class="card-title">🏁 <span id="dn-title">งานเสร็จกี่โมง · ทุกกะ</span> <span class="hint">คนกับงานพอดีกันไหม</span>
+    <div role="heading" aria-level="3" class="card-title">🏁 <span id="dn-title">งานเสร็จกี่โมง · ทุกกะ</span> <span class="hint">คนกับงานพอดีกันไหม</span>
       <span class="sp"></span>
       <span class="dn-msg no-print" id="dn-msg"></span>
       <button type="button" class="btn-s no-print" onclick="doneXlsx()">⬇️ Excel</button>
@@ -783,7 +790,7 @@ button.rc{font-family:inherit;cursor:pointer}
     </div>
     <div class="dn-plan" id="dn-plan">
       <div class="dn-plan-h">👥 ออเดอร์เท่านี้ ใช้คนเท่าไร <span class="hint">ทั้งวัน ทุกกะรวม</span>
-        <button type="button" class="dn-i no-print" id="dn-plan-i" aria-expanded="false" aria-controls="dn-plan-note" title="คิดยังไง" onclick="dnPlanNote()">ⓘ</button></div>
+        <button type="button" class="dn-i no-print" id="dn-plan-i" aria-expanded="false" aria-controls="dn-plan-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="dnPlanNote()">ⓘ</button></div>
       <div class="dn-plan-note" id="dn-plan-note" hidden>คิดจากวันในเดือนที่เลือกที่มีออเดอร์ (กะเช้ากรอก) กับคนทำงาน ทั้งวันทุกกะรวม ·
         <b>ออเดอร์/คน/ชม.</b> = ออเดอร์ ÷ (คน × ชั่วโมงกะ + ชั่วโมง OT) ·
         <b>วันที่เลิกทัน</b> = ทุกกะกด 🏁 แล้ว ไม่มีกะไหนเลิกเกินเวลา ·
@@ -803,23 +810,23 @@ button.rc{font-family:inherit;cursor:pointer}
   </div>
   <div class="m-cols">
     <div class="card">
-      <div class="card-title">ติดเพราะอะไร</div>
+      <div role="heading" aria-level="3" class="card-title">ติดเพราะอะไร</div>
       <div class="m-groups" id="m-groups"></div>
       <div id="m-reasons"></div>
     </div>
     <div>
       <div class="card">
-        <div class="card-title">แยกตามขนส่ง</div>
+        <div role="heading" aria-level="3" class="card-title">แยกตามขนส่ง</div>
         <div class="tbl-x"><table class="mtbl"><thead><tr><th>Sup</th><th>ออเดอร์</th></tr></thead><tbody id="m-sups"></tbody></table></div>
       </div>
       <div class="card">
-        <div class="card-title">สินค้าที่ติดบ่อย</div>
+        <div role="heading" aria-level="3" class="card-title">สินค้าที่ติดบ่อย</div>
         <div class="tbl-x"><table class="mtbl"><thead><tr><th>สินค้า</th><th>ครั้ง</th></tr></thead><tbody id="m-products"></tbody></table></div>
       </div>
     </div>
   </div>
   <div class="card">
-    <div class="card-title">ออเดอร์ติดปัญหาทั้งเดือน</div>
+    <div role="heading" aria-level="3" class="card-title">ออเดอร์ติดปัญหาทั้งเดือน</div>
     <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>Sup</th><th>Order ID</th><th>สินค้า</th><th>ติดเพราะ</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody id="m-list"></tbody></table></div>
   </div>
 </div>
@@ -873,7 +880,7 @@ button.rc{font-family:inherit;cursor:pointer}
       </div></div>
       <div class="fg" id="cl-to-w"><label for="cl-to">ส่งวันไหน <span class="hint">ยังไม่รู้ว่างไว้ได้</span></label><input id="cl-to" type="date"></div>
       <div class="fg"><div class="fg-l">เพราะ <span class="hint">กดเลือก หรือพิมพ์เอง</span></div><div class="rg-c" id="cl-why"></div>
-        <input id="cl-text" type="text" maxlength="200" autocomplete="off" placeholder="เช่น ลูกค้าขอส่งหลังปีใหม่" oninput="clWhy()"></div>
+        <input id="cl-text" type="text" maxlength="200" autocomplete="off" aria-label="เพราะ (พิมพ์เอง)" placeholder="เช่น ลูกค้าขอส่งหลังปีใหม่" oninput="clWhy()"></div>
       <div class="hint">ปิดงานนี้ออกจาก "ค้าง" · หน้า Logis เห็นผลกับเหตุผลในช่องหมายเหตุ · กด ↺ ยังไม่เสร็จ เปิดกลับได้</div>
     </div>
     <div class="sheet-f">
@@ -983,6 +990,40 @@ function log(){if(!data.shiftLog||typeof data.shiftLog!=='object'||Array.isArray
 function author(){return (window.TeamGate&&TeamGate.name())||'';}
 
 function el(id){return document.getElementById(id);}
+/* กรอกผิด — ข้อความแดงใต้ช่องนั้น (แทนกล่องเด้ง alert) · t = ช่อง (element หรือ selector) · โปรแกรมอ่านจออ่านให้ (role=alert)
+   ช่องที่วาดใหม่หลังกรอกผิดให้ส่ง selector (fieldSel) จะได้หาช่องใหม่เจอ · พิมพ์ใหม่ / 6 วินาที / ปิดฟอร์ม = หาย */
+var _fe=null;
+function fieldSel(i){
+  if(i.id)return '#'+i.id;
+  var q=i.tagName.toLowerCase();for(var k in i.dataset)q+='[data-'+k.replace(/[A-Z]/g,function(c){return '-'+c.toLowerCase();})+'="'+String(i.dataset[k]).replace(/["\\]/g,'\\$&')+'"]';
+  return q;
+}
+function fieldErrOff(){
+  if(!_fe)return;clearTimeout(_fe.timer);
+  if(_fe.t){_fe.t.classList.remove('is-err');_fe.t.removeAttribute('aria-invalid');}
+  if(_fe.box.parentNode)_fe.box.remove();
+  window.removeEventListener('scroll',fieldErrPlace,true);window.removeEventListener('resize',fieldErrPlace);_fe=null;
+}
+function fieldErrPlace(){
+  if(!_fe)return;var t=_fe.t,b=_fe.box;
+  if(!t||!t.isConnected||!t.getClientRects().length){fieldErrOff();return;}
+  var r=t.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight,top=r.bottom+6;
+  if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
+  b.style.top=top+'px';b.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+}
+function fieldErr(t,msg){
+  fieldErrOff();
+  if(typeof t==='string')t=document.querySelector(t);
+  if(!t||!t.isConnected||!t.getClientRects().length){alert(msg);return;}   // หาช่องไม่เจอ — กล่องเด้งแบบเดิม
+  var b=document.createElement('div');b.className='fld-err';b.setAttribute('role','alert');b.textContent=msg;
+  document.body.appendChild(b);t.classList.add('is-err');t.setAttribute('aria-invalid','true');
+  _fe={t:t,box:b,timer:setTimeout(fieldErrOff,6000)};
+  var f=t.matches('input,select,textarea')?t:t.querySelector('input,select,textarea,button');
+  if(f&&f.focus)f.focus({preventScroll:false});
+  fieldErrPlace();requestAnimationFrame(fieldErrPlace);
+  window.addEventListener('scroll',fieldErrPlace,true);window.addEventListener('resize',fieldErrPlace);
+  t.addEventListener('input',fieldErrOff,{once:true});t.addEventListener('change',fieldErrOff,{once:true});
+}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 function hm(ts){return new Date(ts).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});}
 // done = เพิ่งบันทึกสำเร็จ เครื่องหมายถูกวาดตัวเอง · ผิดสั่นครั้งเดียวตอนเพิ่งพัง ลองใหม่แล้วพังซ้ำไม่สั่นอีก
@@ -1196,7 +1237,7 @@ function oxGot(d,sh,v){
 el('ox-bar').addEventListener('change',function(ev){
   var i=ev.target;if(!i.matches('input[data-d]'))return;
   var t=i.value.trim();
-  if(t!==''&&!(/^\d{1,2}$/.test(t))){alert('ใส่เป็นจำนวนคน 0–99');i.blur();renderOx();return;}
+  if(t!==''&&!(/^\d{1,2}$/.test(t))){var q=fieldSel(i);i.blur();renderOx();fieldErr(q,'ใส่เป็นจำนวนคน 0–99');return;}
   i.blur();oxGot(i.dataset.d,i.dataset.s,t===''?null:+t);
 });
 el('ox-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-d]'))ev.target.blur();});
@@ -1230,7 +1271,7 @@ function renderOrdNow(){document.activeElement&&document.activeElement.blur&&doc
 el('ord-bar').addEventListener('change',function(ev){
   var i=ev.target,f=i.dataset.f;if(!f||!i.dataset.d)return;
   var d=i.dataset.d,id=L.ordersId(d),e=L.ordersOf(log(),d),t=i.value.trim();
-  if(t!==''&&!/^\d{1,6}$/.test(t)){alert('ใส่เป็นตัวเลข');renderOrdNow();return;}
+  if(t!==''&&!/^\d{1,6}$/.test(t)){var q=fieldSel(i);renderOrdNow();fieldErr(q,'ใส่เป็นตัวเลข');return;}
   if(!e){
     if(f!=='orders'||t==='')return;   // ยังไม่มียอด — รอใส่ช่องออเดอร์ก่อน
     var who=ordWho();if(!who){renderOrdNow();return;}
@@ -1339,7 +1380,7 @@ el('ot-bar').addEventListener('change',function(ev){
   if(i.matches('select.ot-add')){if(t&&_otExtra.indexOf(t)<0)_otExtra.push(t);renderOtNow();var f=el('ot-bar').querySelector('input[data-p="'+t.replace(/"/g,'\\"')+'"]');if(f)f.focus();return;}
   if(i.dataset.p){
     var v=otHours(t);
-    if(v===false){alert('ใส่ชั่วโมง OT เช่น 2 หรือ 1.5 (ไม่เกิน 24)');i.value='';return;}
+    if(v===false){i.value='';fieldErr(i,'ใส่ชั่วโมง OT เช่น 2 หรือ 1.5 (ไม่เกิน 24)');return;}
     var who=doneWho();if(!who){renderOtNow();return;}
     if(!data.ot||typeof data.ot!=='object'||Array.isArray(data.ot))data.ot={};
     var ok=d+'|'+i.dataset.p,m=oxMap();
@@ -1420,7 +1461,7 @@ function doneNow(d,sh){
 /* ลืมกด — ใส่เวลาที่เสร็จจริงย้อนหลัง */
 function doneLate(d,sh,btn){
   var row=btn.closest('.oxr'),v=function(f){var q=row.querySelector('[data-f="'+f+'"]');return q?q.value.trim():'';},t=v('time');
-  if(!/^\d{1,2}:\d{2}$/.test(t)){alert('ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
+  if(!/^\d{1,2}:\d{2}$/.test(t)){fieldErr(row.querySelector('[data-f="time"]'),'ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
   var who=doneWho();if(!who)return;
   var rec={kind:'done',date:d,shift:sh,time:t,by:who,at:Date.now()};
   if(v('reason'))rec.reason=v('reason');
@@ -1435,7 +1476,7 @@ el('done-bar').addEventListener('change',function(ev){
   var i=ev.target,f=i.dataset.f;if(!f||!i.dataset.d)return;
   var e=log()[L.doneId(i.dataset.d,i.dataset.s)];if(!e)return;   // แถวลืมกด — รอกดบันทึก
   var t=i.value.trim();
-  if(f==='time'&&!/^\d{1,2}:\d{2}$/.test(t)){alert('ใส่เวลาที่งานเสร็จ เช่น 23:10');renderDoneNow();return;}
+  if(f==='time'&&!/^\d{1,2}:\d{2}$/.test(t)){var q=fieldSel(i);renderDoneNow();fieldErr(q,'ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
   if(t==='')delete e[f];else e[f]=t;
   e.editedAt=Date.now();var who=author();if(who)e.editedBy=who;
   i.blur();changed();
@@ -1826,7 +1867,7 @@ function showSheet(focusId){
 // ปิดโดยยังไม่ได้บันทึก — ถามก่อนถ้ากรอกอะไรไว้แล้ว
 function closeForm(saved){
   if(!saved&&_dirty&&!confirm('ปิดโดยไม่บันทึก?'))return;
-  el('sheet').hidden=true;document.body.classList.remove('sheet-open');
+  el('sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();
   resetForm();
 }
 
@@ -1961,7 +2002,7 @@ function typedLine(){
 }
 function addLine(){
   var l=typedLine();
-  if(!l){alert('ใส่ชื่อสินค้าหรือ SKU');el('f-product').focus();return;}
+  if(!l){fieldErr('#f-product','ใส่ชื่อสินค้าหรือ SKU');return;}
   if(!_lines.some(function(x){return lineKey(x)===lineKey(l);})){l.on=true;l.own=true;_lines.push(l);}
   else _lines.forEach(function(x){if(lineKey(x)===lineKey(l))x.on=true;});
   ITEM_FIELDS.forEach(function(k){el('f-'+k).value='';});
@@ -1999,16 +2040,16 @@ function resetForm(){
 }
 function saveEntry(){
   var text=el('f-text').value.trim(),date=el('f-date').value;
-  if(!date){alert('เลือกวันที่');return;}
+  if(!date){if(el('f-when-edit').hidden)showWhen();fieldErr('#f-date','เลือกวันที่');return;}
   var old=_editId?log()[_editId]:null,e={},k;
   if(old)for(k in old)e[k]=old[k];
   e.date=date;e.shift=el('f-shift').value;e.kind=_kind;
   if(text)e.text=text;else delete e.text;
   if(_kind==='order'){
     var order=el('f-order').value.trim().toUpperCase();   // เลขในชีตออเดอร์เป็นตัวใหญ่ พิมพ์เล็กมาก็ให้ตรงกัน
-    if(!order){alert('ใส่เลขออเดอร์');el('f-order').focus();return;}
+    if(!order){fieldErr('#f-order','ใส่เลขออเดอร์');return;}
     var reason=reasonVal();
-    if(!reason){alert('เลือกว่าติดเพราะอะไร');return;}
+    if(!reason){fieldErr('#f-reasons','เลือกว่าติดเพราะอะไร');return;}
     // ตัวที่กรอกไว้แต่ยังไม่ได้กด + เพิ่ม ก็นับด้วย — ออเดอร์เก่ามีสินค้าตัวเดียว กรอกแล้วบันทึกได้เลย
     var items=_lines.filter(function(l){return l.on;}).map(itemOnly),typed=typedLine();
     if(typed&&!items.some(function(i){return lineKey(i)===lineKey(typed);}))items.push(typed);
@@ -2024,7 +2065,7 @@ function saveEntry(){
     ITEM_FIELDS.forEach(function(f){delete e[f];});   // รุ่นแรกเก็บสินค้าตัวเดียวไว้ที่ตัวรายการ
     if(items.length)e.items=items;else delete e.items;
   }else{
-    if(!text){alert('ใส่เรื่องที่ต้องตามต่อ');el('f-text').focus();return;}
+    if(!text){fieldErr('#f-text','ใส่เรื่องที่ต้องตามต่อ');return;}
     ['order','reason','logis','result','items'].concat(ORDER_FIELDS,ITEM_FIELDS).forEach(function(f){delete e[f];});
   }
   if(old){e.editedBy=author();e.editedAt=Date.now();}
@@ -2100,7 +2141,7 @@ function clPick(b){
   i.value=(parts.indexOf(w)>=0?parts.filter(function(x){return x!==w;}):parts.concat([w])).join(' · ');
   clWhy();
 }
-function clClose(){el('cl-sheet').hidden=true;document.body.classList.remove('sheet-open');_clId=null;}
+function clClose(){el('cl-sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();_clId=null;}
 function clSave(){
   var e=log()[_clId],r=clRes();
   if(!e){clClose();return;}
@@ -2221,14 +2262,14 @@ function errFromOrder(id){
 }
 function errClose(saved){
   if(!saved&&_errDirty&&!confirm('ปิดโดยไม่บันทึก?'))return;
-  el('err-sheet').hidden=true;document.body.classList.remove('sheet-open');_errEdit=null;_errSrc='';
+  el('err-sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();_errEdit=null;_errSrc='';
 }
 function errSave(){
   var found=errVal('er-found'),type=errVal('er-type'),d=el('er-date').value,n=parseInt(el('er-n').value,10);
-  if(!found){alert('เลือกว่าเจอตอนไหน — จับได้ก่อนส่ง หรือหลุดถึงลูกค้า');return;}
-  if(!type){alert('เลือกว่าผิดแบบไหน');return;}
-  if(!d){alert('ใส่วันที่');return;}
-  if(!(n>0)){alert('กี่ออเดอร์ — ใส่ตัวเลข 1 ขึ้นไป');return;}
+  if(!found){fieldErr('#er-found','เลือกว่าเจอตอนไหน — จับได้ก่อนส่ง หรือหลุดถึงลูกค้า');return;}
+  if(!type){fieldErr('#er-type','เลือกว่าผิดแบบไหน');return;}
+  if(!d){fieldErr('#er-date','ใส่วันที่');return;}
+  if(!(n>0)){fieldErr('#er-n','กี่ออเดอร์ — ใส่ตัวเลข 1 ขึ้นไป');return;}
   var e=_errEdit?log()[_errEdit]:null;
   if(_errEdit&&!e){alert('รายการนี้ถูกลบไปแล้ว');errClose(true);return;}
   var who=e?author():doneWho();if(!e&&!who)return;
@@ -2294,8 +2335,8 @@ function renderErr(){
   var g='';
   if(s.unanswered.length)g+='<div class="oxr need er-gap no-print"><span class="oxr-t">⚠ <b>ยังไม่ตอบ '+s.unanswered.length+' กะ</b> ว่าจับได้ว่าหยิบผิด / แพ็คผิดไหม — ไม่มีกด ✓ · มีกด ＋</span><div class="er-slots">'+
     s.unanswered.map(function(u){var k=jsAttr(u.date)+','+jsAttr(u.shift);
-      return '<span class="er-slot">'+esc(shortDay(u.date))+' · '+esc(u.name)+'<button type="button" onclick="errNone('+k+')" title="ไม่มีส่งผิด">✓</button>'+
-        '<button type="button" class="add" onclick="errNew('+k+',{found:\'before\'})" title="มี — บันทึก">＋</button></span>';}).join('')+'</div></div>';
+      return '<span class="er-slot">'+esc(shortDay(u.date))+' · '+esc(u.name)+'<button type="button" onclick="errNone('+k+')" title="ไม่มีส่งผิด" aria-label="ไม่มีส่งผิด">✓</button>'+
+        '<button type="button" class="add" onclick="errNew('+k+',{found:\'before\'})" title="มี — บันทึก" aria-label="มี — บันทึก">＋</button></span>';}).join('')+'</div></div>';
   if(s.noOrders.length)g+='<div class="oxr need er-gap"><span class="oxr-t">⚠ <b>ยังไม่กรอกออเดอร์ '+s.noOrders.length+' วัน</b> ('+
     s.noOrders.slice(0,8).map(shortDay).join(', ')+(s.noOrders.length>8?' …':'')+') — ความแม่นยำนับเฉพาะวันที่กรอก · กรอกที่แถบ 📦 ในต่องาน'+
     (s.uncounted?' · หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอก ยังไม่นับ':'')+'</span></div>';
@@ -2547,7 +2588,7 @@ function repProblems(m){
   if(_rp.pid)list=isP?m.cur.ctx.probs.filter(function(e){return inR(e.date)&&L.reasonOf(e.reason).id===_rp.pid;}):
     m.cur.ctx.errs.filter(function(e){return inR(e.date)&&(L.errLabel(L.ERR_CAUSES,e.cause)?e.cause:'unknown')===_rp.pid;});
   el('r-plist').innerHTML=!list.length?'':'<table class="mtbl rp-plist"><tbody>'+list.slice(0,30).map(function(e){
-    return '<tr onclick="repPick(\''+e.date+'\')"><td class="nw">'+esc(RPT.dText(e.date))+'</td><td>'+esc(isP?e.order+(e.sup?' · '+e.sup:'')+' · '+(e.open?'ค้าง':L.resultOf(e).label):(L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' · '+e.order:''))+'</td><td class="hint">'+esc(flat(e.text||e.fix||'').slice(0,60))+'</td></tr>';}).join('')+
+    return '<tr onclick="repPick(\''+e.date+'\')"><td class="nw"><button type="button" class="btn-link rp-plink" onclick="event.stopPropagation();repPick(\''+e.date+'\')">'+esc(RPT.dText(e.date))+'</button></td><td>'+esc(isP?e.order+(e.sup?' · '+e.sup:'')+' · '+(e.open?'ค้าง':L.resultOf(e).label):(L.errFound(e)==='after'?'หลุดถึงลูกค้า':'จับได้ก่อนส่ง')+' · '+L.errLabel(L.ERR_TYPES,e.type)+(e.order?' · '+e.order:''))+'</td><td class="hint">'+esc(flat(e.text||e.fix||'').slice(0,60))+'</td></tr>';}).join('')+
     '</tbody></table>'+(list.length>30?'<p class="hint">แสดง 30 จาก '+list.length+'</p>':'');
 }
 function repLeave(m){
@@ -2806,9 +2847,9 @@ el('page-req').addEventListener('keydown',function(ev){
 });
 el('page-req').addEventListener('change',function(ev){
   var i=ev.target,t=String(i.value||'').trim();
-  if(i.id==='q-osr'||i.id==='q-otr'){var r=+t;if(t!==''&&!(r>=0&&r<1e6)){alert('ใส่เป็นตัวเลข (บาท)');renderReq();return;}rqRateSave(i.id==='q-osr'?'os':'ot',t===''?0:r);renderReq();return;}
+  if(i.id==='q-osr'||i.id==='q-otr'){var r=+t;if(t!==''&&!(r>=0&&r<1e6)){renderReq();fieldErr('#'+i.id,'ใส่เป็นตัวเลข (บาท)');return;}rqRateSave(i.id==='q-osr'?'os':'ot',t===''?0:r);renderReq();return;}
   var q=i.dataset&&i.dataset.q;if(!q)return;
-  if(t!==''&&!/^\d{1,6}$/.test(t)){alert('ใส่เป็นตัวเลข');_rq.next=null;renderReq();return;}
+  if(t!==''&&!/^\d{1,6}$/.test(t)){var sel=fieldSel(i);_rq.next=null;renderReq();fieldErr(sel,'ใส่เป็นตัวเลข');return;}
   var v=t===''?null:+t;
   if(q==='cap'){_rq.cap=v===null?0:v;renderReq();return;}
   if(q==='fc'){var id=RQ.fcastId(i.dataset.d);
@@ -2904,6 +2945,8 @@ async function rqImage(){
 var curPage='log';
 function showPage(id,btn){
   curPage=id;
+  // จำแท็บไว้ในที่อยู่เว็บ — รีเฟรชหรือส่งลิงก์ต่อแล้วเปิดแท็บเดิม (ต่องาน = ไม่มี #)
+  try{var _h=id==='log'?'':'#'+id;if(location.hash!==_h)history.replaceState(null,'',location.pathname+location.search+_h);}catch(e){}
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
   document.querySelectorAll('.mod-tab').forEach(function(t){var on=btn?t===btn:t.getAttribute('data-page')===id;t.classList.toggle('active',on);if(on&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});});
   el('page-'+id).classList.add('active');
@@ -2965,9 +3008,9 @@ renderReasons();resetForm();fillSups();render();
 // ปุ่ม "＋ ออเดอร์ติดปัญหา" ในหน้าวันนี้ของแอปทีม (shiftlog/#add) — เปิดฟอร์มให้เลย แล้วล้าง # ออก (รีเฟรชไม่เปิดซ้ำ)
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
-if(location.hash==='#err'){history.replaceState(null,'',location.pathname+location.search);showPage('err');}
+if(location.hash==='#err')showPage('err');
 // ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep) · 📊 สรุปเดือน (#month) · 📣 ขอคน (#req) — งานหัวหน้าลิงก์มาที่นี่
-if(/^#(rep|month|req)$/.test(location.hash)){var _pg=location.hash.slice(1);history.replaceState(null,'',location.pathname+location.search);showPage(_pg);}
+if(/^#(day|month|rep|req)$/.test(location.hash))showPage(location.hash.slice(1));
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});

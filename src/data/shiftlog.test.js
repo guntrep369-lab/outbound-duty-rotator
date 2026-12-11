@@ -1014,3 +1014,51 @@ describe('สมุดกะ — กรอกแยกฝั่ง กะเช�
     });
   });
 });
+
+describe('สมุดกะ — ตรวจตามกฎ web-design-guidelines (ใช้ง่ายทุกเครื่อง)', () => {
+  const html = read('team/shiftlog/index.html');
+  it('1 แท็บอยู่ในที่อยู่เว็บ — รีเฟรช / ส่งลิงก์ต่อแล้วเปิดแท็บเดิม · ต่องานไม่มี #', () => {
+    expect(html).toContain("var _h=id==='log'?'':'#'+id;if(location.hash!==_h)history.replaceState(null,'',location.pathname+location.search+_h);");
+    expect(html).toContain("if(/^#(day|month|rep|req)$/.test(location.hash))showPage(location.hash.slice(1));");
+    expect(html).toContain("if(location.hash==='#err')showPage('err');");
+  });
+  it('2 ฟอร์มบนมือถือ เลื่อนสุดแล้วหน้าข้างหลังไม่เลื่อนตาม', () => {
+    expect(html).toMatch(/\.sheet-b\{[^}]*overscroll-behavior:contain/);
+    expect(html).toMatch(/\.sheet-bg\{[^}]*overscroll-behavior:contain/);
+  });
+  it('3 ช่อง เพราะ ในฟอร์มเลื่อน / ยกเลิก มีชื่อ', () => {
+    expect(html).toContain('<input id="cl-text" type="text" maxlength="200" autocomplete="off" aria-label="เพราะ (พิมพ์เอง)"');
+  });
+  it('4 แถวรายการปัญหาในรายงาน กดด้วยคีย์บอร์ดได้ (วันที่เป็นปุ่ม)', () => {
+    expect(html).toContain('<button type="button" class="btn-link rp-plink" onclick="event.stopPropagation();repPick(');
+  });
+  it('5 ปุ่มสัญลักษณ์ ⓘ ✓ ＋ ✕ ‹ › มีชื่อปุ่ม', () => {
+    const bad = (html.match(/<button[^>]*>(ⓘ|✓|＋|✕|×|‹|›|✎)<\/button>/g) || []).filter(b => !/aria-label=/.test(b));
+    expect(bad).toEqual([]);
+  });
+  it('6 กรอกผิด = ข้อความแดงใต้ช่อง แทนกล่องเด้ง · ปิดฟอร์มแล้วหาย', () => {
+    expect(html).toContain('function fieldErr(t,msg){');
+    expect(html).toContain("b.className='fld-err';b.setAttribute('role','alert');");
+    expect(html).toContain("t.setAttribute('aria-invalid','true');");
+    // เหลือกล่องเด้งแค่ตัวสำรอง (หาช่องไม่เจอ) กับรายการถูกคนอื่นลบไปแล้ว
+    expect((html.match(/alert\(/g) || []).length).toBe(2);
+    ['ใส่เลขออเดอร์', 'เลือกว่าติดเพราะอะไร', 'ใส่เรื่องที่ต้องตามต่อ', 'เลือกว่าผิดแบบไหน', 'ใส่เวลาที่งานเสร็จ เช่น 23:10', 'ใส่เป็นจำนวนคน 0–99']
+      .forEach(m => expect(html).toContain("'" + m + "');"));
+    ['function closeForm(saved)', 'function clClose()', 'function errClose(saved)'].forEach(fn => {
+      const at = html.indexOf(fn);
+      expect(html.slice(at, html.indexOf('\n', html.indexOf('sheet-open', at)))).toContain('fieldErrOff();');
+    });
+  });
+  it('6 ช่องที่วาดใหม่หลังกรอกผิด — จำช่องไว้ด้วย selector แล้วชี้ช่องใหม่', () => {
+    expect(html).toContain('function fieldSel(i){');
+    expect(html).toContain("var sel=fieldSel(i);_rq.next=null;renderReq();fieldErr(sel,'ใส่เป็นตัวเลข');");
+  });
+  it('7 กดปุ่มรัวๆ บนมือถือไม่ซูม (หน้าเว็บยังซูมสองนิ้วได้)', () => {
+    expect(html).toContain('button,a,label,input,select,textarea,summary,[role=button]{touch-action:manipulation}');
+    expect(html).not.toMatch(/user-scalable=no|maximum-scale=1/);
+  });
+  it('8 หัวข้อทุกกล่องเป็นหัวข้อจริงสำหรับโปรแกรมอ่านจอ', () => {
+    expect(html).not.toContain('<div class="card-title');
+    expect((html.match(/<div role="heading" aria-level="3" class="card-title/g) || []).length).toBeGreaterThanOrEqual(21);
+  });
+});

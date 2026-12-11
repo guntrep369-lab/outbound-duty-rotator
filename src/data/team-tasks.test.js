@@ -371,7 +371,7 @@ describe('หน้าในแอป', () => {
   });
 
   it('ลิงก์ที่งานชี้ไปเปิดแท็บนั้นได้จริง (#month #req #rep ในสมุดกะ · #periods ในตารางกะ)', () => {
-    expect(read('team/shiftlog/index.html')).toContain("if(/^#(rep|month|req)$/.test(location.hash))");
+    expect(read('team/shiftlog/index.html')).toContain("if(/^#(day|month|rep|req)$/.test(location.hash))");
     expect(read('team/roster/index.html')).toContain("if(location.hash==='#periods')");
     for (const [l] of TK.LINKS) {
       const [p, h] = l.split('#');
