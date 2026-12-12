@@ -86,9 +86,9 @@ describe('หน้าในแอปทีม', () => {
     expect(log).toContain("'logis.html')+TeamGate.q()+'#k='");
   });
 
-  it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะสองหน้านี้ · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
+  it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -171,7 +171,7 @@ describe('ตารางกะ / สมุดกะ แยกเป็นแอ
     expect(read('team/roster/index.html')).toContain("var HR_KEY='wms:team:hrCode';");
     expect(read('team/shiftlog/index.html')).toContain("var VIEW_KEY='wms:team:logisCode';");
     const app = read('team/index.html');
-    expect(app).toContain("var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode' };");
+    expect(app).toContain("var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode', skill: 'wms:team:skillCode' };");
     // ยกจาก "เครื่องนี้" = ตารางกะที่ WMS เดิมเก็บในเครื่อง · ยกเสร็จเก็บลงที่ของแอปทีม
     expect(app).toContain("var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster'");
     expect(app).toContain('function localData() { return readKey(OLD_KEY); }');
@@ -418,7 +418,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
       sizes.add(ic.sizes + ' ' + ic.purpose);
     }
     expect([...sizes].sort()).toEqual(['192x192 any', '512x512 any', '512x512 maskable']);
-    for (const [f, up] of [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../']]) {
+    for (const [f, up] of [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../'], ['team/skill/index.html', '../']]) {
       const head = read(f).split('</head>')[0];
       expect(head).toContain(`<link rel="manifest" href="${up}manifest.webmanifest">`);
       expect(head).toContain('<meta name="theme-color" content="#0F172A">');
@@ -429,7 +429,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
 });
 
 describe('โหมดมืด — อัตโนมัติ / สว่าง / มืด (team-dark.css + team-shell.js)', () => {
-  const PAGES = [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../']];
+  const PAGES = [['team/index.html', ''], ['team/roster/index.html', '../'], ['team/shiftlog/index.html', '../'], ['team/store/index.html', '../'], ['team/skill/index.html', '../']];
   const BASE = 'https://x.github.io/app/team/';
   /** แยกตัวเลือกด้วยจุลภาคชั้นนอก (ไม่แยกจุลภาคใน :is(…) / :not(…)) */
   function splitTop(sel) {
@@ -518,12 +518,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 4 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้) — หน้า WMS / HR / Logis ไม่โหลด
+    // ใช้แค่ 5 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['index.html', 'roster/index.html', 'shiftlog/index.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['index.html', 'roster/index.html', 'shiftlog/index.html', 'skill/index.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

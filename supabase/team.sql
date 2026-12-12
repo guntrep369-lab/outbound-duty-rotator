@@ -193,6 +193,10 @@ begin
   if my_role is null or my_role not in ('head', 'lead') then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'ไม่มีอะไรให้บันทึก' using errcode = 'P0001'; end if;
   if jsonb_array_length(p_items) > 50 then raise exception 'ส่งทีละไม่เกิน 50 ก้อน' using errcode = 'P0001'; end if;
+  -- พาสปอร์ตทักษะ (skill/…) — แสตมป์ / แต้ม / ของรางวัล ให้ได้เฉพาะหัวหน้า
+  if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'skill/%') then
+    raise exception 'เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้' using errcode = 'P0001';
+  end if;
   -- ล็อกก้อนที่จะเขียนตามลำดับชื่อ สองเครื่องส่งพร้อมกันจะได้ไม่ค้างรอกัน
   perform 1 from public.team_kv where k in (select x ->> 'k' from jsonb_array_elements(p_items) x) order by k for update;
   for it in select * from jsonb_array_elements(p_items) loop
@@ -236,9 +240,10 @@ revoke execute on function public.team_need_head(), public.team_keep_head() from
 --  เก็บแค่ sha256 ของรหัส · คัดข้อมูลในฐานก่อนส่งเหมือน apps-script/roster-api.gs ทุกข้อ
 --   HR    — ตารางกะ วันลา สาย OT แผน OS เสริม · ไม่มี KPI สมุดกะ คนขั้นต่ำ · คนละคนได้แค่ชื่อ ชื่อเล่น กลุ่ม วันหยุด
 --   Logis — ออเดอร์ที่ค้างในสมุดกะ กับที่เพิ่งปิดไม่เกิน 3 วัน · ไม่มีรายชื่อ วันลา หรือเรื่องภายในทีม
+--   น้อง  — พาสปอร์ตทักษะ (skill/view.html): ชื่อ ชื่อเล่น ระดับทักษะ แต้ม ของรางวัล · ไม่เห็นตารางกะ วันลา หรือใครกดให้
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.team_share (
-  kind text primary key check (kind in ('hr', 'logis', 'backup')),
+  kind text primary key check (kind in ('hr', 'logis', 'backup', 'skill')),
   hash text not null,
   at   timestamptz not null default now(),
   by   text not null default '',
@@ -249,7 +254,7 @@ create table if not exists public.team_share (
 alter table public.team_share add column if not exists used_at timestamptz;
 alter table public.team_share add column if not exists used_n integer;
 alter table public.team_share drop constraint if exists team_share_kind_check;
-alter table public.team_share add constraint team_share_kind_check check (kind in ('hr', 'logis', 'backup'));
+alter table public.team_share add constraint team_share_kind_check check (kind in ('hr', 'logis', 'backup', 'skill'));
 alter table public.team_share enable row level security;
 revoke all on public.team_share from anon, authenticated;
 
@@ -264,13 +269,14 @@ create or replace function public.team_set_share(p_kind text, p_token text) retu
 language plpgsql security definer set search_path = public as $$
 declare who text := public.team_need_head(); tok text := trim(coalesce(p_token, '')); other text;
 begin
-  if p_kind not in ('hr', 'logis', 'backup') then raise exception 'ไม่รู้จักหน้านี้' using errcode = 'P0001'; end if;
+  if p_kind not in ('hr', 'logis', 'backup', 'skill') then raise exception 'ไม่รู้จักหน้านี้' using errcode = 'P0001'; end if;
   if tok = '' then delete from public.team_share where kind = p_kind; return; end if;
   if p_kind = 'backup' and length(tok) < 24 then raise exception 'รหัสสำรองต้องยาวอย่างน้อย 24 ตัว — กดสร้างรหัสในแอปทีม' using errcode = 'P0001'; end if;
   if length(tok) < 8 then raise exception 'รหัสต้องยาวอย่างน้อย 8 ตัว' using errcode = 'P0001'; end if;
   select kind into other from public.team_share where kind <> p_kind and hash = public.team_hash(tok) limit 1;
   if other is not null then
     raise exception '%', case when 'backup' in (p_kind, other) then 'รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis'
+      when 'skill' in (p_kind, other) then 'รหัสลิงก์น้องต้องไม่ซ้ำกับรหัสหน้าอื่น'
       else 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน' end using errcode = 'P0001';
   end if;
   -- รหัสใหม่ = ยังไม่มีใครใช้ ลืมเวลาใช้ล่าสุดของรหัสเดิม
@@ -286,7 +292,8 @@ begin
   return jsonb_build_object(
     'hr',     (select jsonb_build_object('at', at, 'by', by, 'used', used_at) from public.team_share where kind = 'hr'),
     'logis',  (select jsonb_build_object('at', at, 'by', by, 'used', used_at) from public.team_share where kind = 'logis'),
-    'backup', (select jsonb_build_object('at', at, 'by', by, 'used', used_at, 'n', used_n) from public.team_share where kind = 'backup'));
+    'backup', (select jsonb_build_object('at', at, 'by', by, 'used', used_at, 'n', used_n) from public.team_share where kind = 'backup'),
+    'skill',  (select jsonb_build_object('at', at, 'by', by, 'used', used_at) from public.team_share where kind = 'skill'));
 end $$;
 
 -- คนนอกเปิดลิงก์ (ไม่ได้ล็อกอิน) — จำเวลาให้หัวหน้าเห็นว่าลิงก์ใช้อยู่ · หน้าโหลดซ้ำทุก 2 นาที จึงเขียนห่างกัน 10 นาทีขึ้นไป
@@ -449,6 +456,27 @@ begin
           or (coalesce(e.value ->> 'closedAt', '') ~ '^-?\d+(\.\d+)?$' and (e.value ->> 'closedAt')::numeric > cut))));
 end $$;
 
+-- น้องดูพาสปอร์ตทักษะ (public/team/skill/view.html) — รายชื่อพนักงาน (ชื่อ ชื่อเล่น · ไม่มี OS) + ตั้งค่า + สมุดแต้ม
+-- สมุดแต้มส่งเฉพาะรายการที่ไม่ถูกยกเลิก และไม่ส่งว่าหัวหน้าคนไหนกดให้ (by) · log = {id: รายการ} ทุกเดือนรวมกัน
+create or replace function public.team_share_skill(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare h text;
+begin
+  select hash into h from public.team_share where kind = 'skill';
+  if h is null then raise exception 'ยังไม่ได้เปิดลิงก์พาสปอร์ตทักษะ — หัวหน้าตั้งรหัสในแอปทีม' using errcode = 'P0001'; end if;
+  if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัสไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  perform public.team_share_used('skill');
+  return jsonb_build_object('app', 'skill',
+    'at', (select coalesce((extract(epoch from max(at)) * 1000)::bigint, 0) from public.team_kv where k like 'skill/%'),
+    'people', public.team_pick(public.team_roster_list('employees'), array['name', 'nick']),
+    'cfg', (select v from public.team_kv where k = 'skill/cfg'),
+    'log', (select coalesce(jsonb_object_agg(e.key, (
+        select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(e.value) f
+        where f.key in ('d', 'at', 'p', 't', 's', 'lv', 'pts', 'm', 'ref', 'why'))), '{}'::jsonb)
+      from public.team_kv kv, jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
+      where kv.k like 'skill/log/%' and jsonb_typeof(e.value) = 'object' and not (e.value ? 'void')));
+end $$;
+
 -- ════════════════════════════════════════════════════════════════════════════
 --  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
 --  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
@@ -476,10 +504,11 @@ revoke execute on function public.team_hash(text), public.team_set_share(text, t
   public.team_roster_list(text), public.team_roster_map(text), public.team_roster_at(), public.team_pick(jsonb, text[]),
   public.team_truthy(jsonb), public.team_str(jsonb), public.team_shift_defs(jsonb), public.team_hr_people(jsonb),
   public.team_by_name(jsonb, text[]), public.team_hr_osextra(jsonb), public.team_share_hr(text), public.team_share_logis(text),
-  public.team_backup(text)
+  public.team_share_skill(text), public.team_backup(text)
   from public, anon, authenticated;
 grant execute on function public.team_set_share(text, text), public.team_share_state() to authenticated;
-grant execute on function public.team_share_hr(text), public.team_share_logis(text), public.team_backup(text) to anon, authenticated;
+grant execute on function public.team_share_hr(text), public.team_share_logis(text), public.team_share_skill(text), public.team_backup(text)
+  to anon, authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  คลังของใช้ทีม (public/team/store/) — วัสดุสิ้นเปลือง + อุปกรณ์ · คลังเดียว

@@ -619,7 +619,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   var TS = window.TeamSync, Q = /[?&]team=demo\b/.test(location.search) ? '?team=demo' : '';
   // แอปทีมเก็บตารางกะในเครื่องใต้ wms:team:roster · wms:roster = ตารางกะที่ WMS เดิมเก็บในเครื่อง ใช้แค่เป็นที่มาตอนยกข้อมูล
   var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, metaKnown = false, shares = null;
-  var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode' };
+  var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode', skill: 'wms:team:skillCode' };
   if (TS) TS.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์ (ข้อมูลอยู่ใน wms:roster) ย้ายมาก่อนอ่าน
   var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
   function $(id) { return document.getElementById(id); }
@@ -697,8 +697,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     renderWho();
     if (!sess) return show('auth');
     if (me.member && me.member.active) {
-      // มาจากหน้าตารางกะ / สมุดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog)(?:&|$)/.exec(location.search);
+      // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
+      var nx = /[?&]next=(roster|shiftlog|skill)(?:&|$)/.exec(location.search);
       if (nx) { location.replace(nx[1] + '/' + Q); return; }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); return openTab(tabFromHash());
@@ -1343,6 +1343,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   var SHARE = [
     { kind: 'hr', label: 'HR', page: 'roster/hr.html', what: 'ตารางกะ วันลา สาย OT · ไม่เห็น KPI กับสมุดกะ' },
     { kind: 'logis', label: 'Logis', page: 'shiftlog/logis.html', what: 'ออเดอร์ติดปัญหาที่ยังเปิด + ปิดใน 3 วัน · ไม่เห็นตารางกะ' },
+    { kind: 'skill', label: 'น้อง (พาสปอร์ตทักษะ)', page: 'skill/view.html', what: 'ระดับทักษะ แต้ม ของรางวัล ของทุกคนในทีม · ไม่เห็นตารางกะ วันลา หรือใครกดให้' },
   ];
   async function loadShares() {
     if (!isHead()) return;

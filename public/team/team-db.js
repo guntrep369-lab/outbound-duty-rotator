@@ -11,10 +11,12 @@
  *   members() requests() · approve(uid, role) reject(uid) setMember(uid, role, active, name)
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
- *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis / สคริปต์สำรอง ('hr' | 'logis' | 'backup', ว่าง = ปิด)
- *   shareState() → {hr, logis, backup} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
+ *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) บันทึกได้เฉพาะหัวหน้า
+ *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis / สคริปต์สำรอง / ลิงก์น้อง ('hr' | 'logis' | 'backup' | 'skill', ว่าง = ปิด)
+ *   shareState() → {hr, logis, backup, skill} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
  *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์ · ไม่นับเป็นการเปิดลิงก์)
  *   backup(token) → {kind:'outbound-team-backup', v, made, rows:[{k, v, rev, at, by}]} ทุกก้อน — ที่สคริปต์สำรองเรียก (team-backup.gs)
+ *   skillShare(token) → {app:'skill', at, people, cfg, log} — หน้าน้อง (skill/view.html) แบบ team_share_skill ไม่ต้องล็อกอิน
  *   ของจริงเท่านั้น: rpc(ชื่อฟังก์ชัน, args) · onTables([ตาราง…], fn) — ใช้โดยคลังของใช้ (store/store-db.js มีโหมดซ้อมของตัวเอง)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamDB
@@ -31,9 +33,11 @@
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function now() { return new Date().toISOString(); }
   function trim60(s) { return String(s == null ? '' : s).trim().slice(0, 60); }
-  var SHARE_OFF = { hr: 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม', logis: 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม' };
-  var SHARE_BAD = { hr: 'รหัส HR ไม่ถูกต้อง', logis: 'รหัสดูไม่ถูกต้อง' };
-  var SHARE_KINDS = ['hr', 'logis', 'backup'];
+  var SHARE_OFF = { hr: 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม', logis: 'ยังไม่ได้เปิดหน้าดูของ Logis — หัวหน้าตั้งรหัส Logis ในแอปทีม',
+    skill: 'ยังไม่ได้เปิดลิงก์พาสปอร์ตทักษะ — หัวหน้าตั้งรหัสในแอปทีม' };
+  var SHARE_BAD = { hr: 'รหัส HR ไม่ถูกต้อง', logis: 'รหัสดูไม่ถูกต้อง', skill: 'รหัสไม่ถูกต้อง' };
+  var SHARE_KINDS = ['hr', 'logis', 'backup', 'skill'];
+  var SKILL_FIELDS = ['d', 'at', 'p', 't', 's', 'lv', 'pts', 'm', 'ref', 'why'];
   var BACKUP_OFF = 'ยังไม่ได้เปิดการสำรอง — หัวหน้ากด "สร้างรหัส" ในแอปทีม (ตั้งค่า)';
   var BACKUP_BAD = 'รหัสสำรองไม่ถูกต้อง — สร้างรหัสใหม่ในแอปทีมแล้ววางในสคริปต์';
   var BACKUP_KIND = 'outbound-team-backup';
@@ -162,6 +166,7 @@
         if (!r || (r !== 'head' && r !== 'lead')) throw fail('ไม่มีสิทธิ์บันทึก');
         if (!Array.isArray(items) || !items.length) throw fail('ไม่มีอะไรให้บันทึก');
         if (items.length > 50) throw fail('ส่งทีละไม่เกิน 50 ก้อน');
+        if (r !== 'head' && items.some(function (it) { return /^skill\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้');
         items.forEach(function (it) { if (typeof it.k !== 'string' || it.k.length > 120 || !KEY_RE.test(it.k)) throw fail('ชื่อก้อนข้อมูลไม่ถูกต้อง'); });
         var bad = items.filter(function (it) { var c = S.kv[it.k]; return c ? c.rev !== (it.base || 0) : (it.base || 0) !== 0; })
           .map(function (it) { return clone(S.kv[it.k]) || { k: it.k, v: null, rev: 0 }; });
@@ -187,7 +192,8 @@
         if (tok.length < 8) throw fail('รหัสต้องยาวอย่างน้อย 8 ตัว');
         var h = await sha(tok);
         var other = SHARE_KINDS.filter(function (k) { return k !== kind && sh[k] && sh[k].hash === h; })[0];
-        if (other) throw fail(kind === 'backup' || other === 'backup' ? 'รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis' : 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
+        if (other) throw fail(kind === 'backup' || other === 'backup' ? 'รหัสสำรองต้องไม่ซ้ำกับรหัสหน้า HR / Logis'
+          : kind === 'skill' || other === 'skill' ? 'รหัสลิงก์น้องต้องไม่ซ้ำกับรหัสหน้าอื่น' : 'รหัส HR กับรหัส Logis ต้องไม่ซ้ำกัน');
         sh[kind] = { hash: h, at: now(), by: who }; keep();      // รหัสใหม่ = ยังไม่มีใครใช้
       },
       shareState: async function () {
@@ -196,7 +202,7 @@
         function o(x) { return x ? { at: x.at, by: x.by, used: x.used || null } : null; }
         var b = o(sh.backup);
         if (b) b.n = sh.backup.n == null ? null : sh.backup.n;
-        return { hr: o(sh.hr), logis: o(sh.logis), backup: b };
+        return { hr: o(sh.hr), logis: o(sh.logis), backup: b, skill: o(sh.skill) };
       },
       backup: async function (token) {
         var x = (S.share || {}).backup;
@@ -205,6 +211,34 @@
         var rows = Object.keys(S.kv).sort().map(function (k) { var r = S.kv[k]; return { k: r.k, v: clone(r.v), rev: r.rev, at: r.at, by: r.by }; });
         x.used = now(); x.n = rows.length; keep();
         return { kind: BACKUP_KIND, v: 1, made: x.used, rows: rows };
+      },
+      /** team_share_skill — ชื่อ + ชื่อเล่นพนักงาน · ตั้งค่า · สมุดแต้มที่ไม่ถูกยกเลิก (ไม่มี by) */
+      skillShare: async function (token) {
+        var x = (S.share || {}).skill;
+        if (!x) throw fail(SHARE_OFF.skill);
+        if ((await sha(String(token == null ? '' : token).trim())) !== x.hash) throw fail(SHARE_BAD.skill);
+        x.used = now(); keep();
+        var emp = S.kv['roster/employees'], at = 0, log = {};
+        Object.keys(S.kv).forEach(function (k) {
+          if (!/^skill\//.test(k)) return;
+          var t = Date.parse(S.kv[k].at); if (t > at) at = t;
+          var v = S.kv[k].v;
+          if (!/^skill\/log\//.test(k) || !v || typeof v !== 'object' || Array.isArray(v)) return;
+          Object.keys(v).forEach(function (id) {
+            var e = v[id];
+            if (!e || typeof e !== 'object' || Array.isArray(e) || Object.prototype.hasOwnProperty.call(e, 'void')) return;
+            var o = {};
+            SKILL_FIELDS.forEach(function (f) { if (Object.prototype.hasOwnProperty.call(e, f)) o[f] = clone(e[f]); });
+            log[id] = o;
+          });
+        });
+        return {
+          app: 'skill', at: at,
+          people: (emp && Array.isArray(emp.v) ? emp.v : []).filter(function (p) { return p && typeof p === 'object' && !Array.isArray(p); })
+            .map(function (p) { var o = {}; ['name', 'nick'].forEach(function (f) { if (Object.prototype.hasOwnProperty.call(p, f)) o[f] = clone(p[f]); }); return o; }),
+          cfg: S.kv['skill/cfg'] ? clone(S.kv['skill/cfg'].v) : null,
+          log: log,
+        };
       },
       shareCheck: async function (kind, token) {
         var x = (S.share || {})[kind];
@@ -263,9 +297,10 @@
       shareState: function () { return rpc('team_share_state'); },
       shareCheck: async function (kind, token) {
         if (!SHARE_OFF[kind]) throw fail('ไม่รู้จักหน้านี้');
-        await rpc(kind === 'hr' ? 'team_share_hr' : 'team_share_logis', { p_token: token == null ? '' : String(token) });
+        await rpc('team_share_' + kind, { p_token: token == null ? '' : String(token) });
         return true;
       },
+      skillShare: function (token) { return rpc('team_share_skill', { p_token: token == null ? '' : String(token) }); },
       backup: function (token) { return rpc('team_backup', { p_token: token == null ? '' : String(token) }); },
       /** เรียกฟังก์ชันใน SQL ตรง ๆ (คลังของใช้ — public/team/store/store-db.js) */
       rpc: rpc,

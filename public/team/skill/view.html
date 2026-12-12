@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<title>พาสปอร์ตทักษะ — ทีม Outbound</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<meta name="theme-color" content="#3C3489">
+<link rel="stylesheet" href="../../wms-theme.css">
+<!--
+  หน้าของน้องในทีม — เปิดจากลิงก์ที่หัวหน้าส่งในกลุ่ม (#k=รหัส) ไม่ต้องล็อกอิน · ดูอย่างเดียว
+  ข้อมูลจาก team_share_skill (supabase/team.sql): ชื่อ / ชื่อเล่น + ตั้งค่า + สมุดแต้มที่ไม่ถูกยกเลิก
+  ไม่มีตารางกะ วันลา เงินเดือน หรือชื่อหัวหน้าที่กดให้ · คิดระดับ / แต้มด้วย skill.js ชุดเดียวกับหน้าหัวหน้า
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--l1:#EEEDFE;--l1t:#3C3489;--l2:#CECBF6;--l2t:#3C3489;--l3:#7F77DD;--l3t:#1E1A4D;--l4:#3C3489;--l4t:#FFFFFF;
+  --ok:#047857;--ok-bg:#ECFDF5;--warn:#B45309;--warn-bg:#FFFBEB;--ink2:#475569}
+body{background:var(--wms-bg);color:var(--wms-text);font-family:var(--wms-font);-webkit-text-size-adjust:100%}
+button{font:inherit;touch-action:manipulation}
+.top{background:linear-gradient(135deg,#3C3489,#534AB7);color:#fff;padding:14px 16px calc(14px + 0px);padding-top:calc(14px + env(safe-area-inset-top))}
+.top-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.top img{width:44px;height:44px;flex:none}
+.top h1{font-size:17px;font-weight:700}
+.top p{font-size:12px;opacity:.85;margin-top:2px}
+.top .sp{flex:1}
+.ib{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;min-width:40px;min-height:40px;font-size:16px;cursor:pointer}
+.ib:disabled{opacity:.5}
+main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-inset-bottom))}
+.state{font-size:12px;color:var(--wms-muted);margin:0 2px 10px}
+.state.err{color:var(--wms-danger);font-weight:600}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.hint{font-size:13px;color:var(--ink2);line-height:1.6;margin-bottom:10px}
+.fg{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.fg label{font-size:13px;font-weight:600;color:var(--wms-muted)}
+.fg input{font:inherit;font-size:16px;border:1px solid #BFC9D9;border-radius:10px;padding:10px 12px;min-height:44px}
+.fg input:focus{outline:0;border-color:#534AB7;box-shadow:0 0 0 3px rgba(83,74,183,.2)}
+.btn{font:inherit;font-size:14px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:10px;padding:9px 14px;min-height:42px;cursor:pointer}
+.btn.pri{background:#534AB7;border-color:#534AB7;color:#fff;font-weight:600}
+.link{border:0;background:none;color:#534AB7;text-decoration:underline;cursor:pointer;font-size:13px;padding:6px 2px;min-height:32px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.names button{border:1px solid var(--wms-border2);background:var(--wms-surface);border-radius:12px;min-height:52px;padding:6px;font-size:15px;font-weight:600;cursor:pointer;color:var(--wms-text)}
+.names button small{display:block;font-size:11px;font-weight:400;color:var(--wms-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names button:active,.names button:hover{border-color:#534AB7;color:#534AB7}
+/* พาสปอร์ต */
+.me{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.me .who{flex:1;min-width:0}
+.me .who b{font-size:20px;display:block}
+.me .who span{font-size:12px;color:var(--wms-muted)}
+.pts{background:#3C3489;color:#fff;border-radius:14px;padding:8px 14px;text-align:center;min-width:92px}
+.pts b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pts small{font-size:11.5px;opacity:.85}
+.stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;text-align:center}
+.st{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:1.25}
+.dot{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;border:2px dashed var(--wms-border2);color:var(--wms-faint)}
+.dot.l1{background:var(--l1);color:var(--l1t);border:0}.dot.l2{background:var(--l2);color:var(--l2t);border:0}
+.dot.l3{background:var(--l3);color:var(--l3t);border:0}.dot.l4{background:var(--l4);color:var(--l4t);border:0;box-shadow:0 0 0 3px #CECBF6}
+.st small{color:var(--wms-faint);font-size:11px}
+.lg{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--wms-muted);margin-top:10px;justify-content:center}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:3px;vertical-align:-1px}
+.next{border:2px solid #534AB7;border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--wms-surface)}
+.next .k{font-size:12px;color:#534AB7;font-weight:700}
+.next .v{font-size:16px;font-weight:700;margin:3px 0}
+.next ul{margin:6px 0 0 18px;font-size:13px;color:var(--ink2);line-height:1.6}
+.bar{height:12px;background:#EEF2F7;border-radius:999px;overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:#534AB7;border-radius:999px}
+.bar.ok i{background:var(--ok)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2)}
+.rw{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--wms-border);font-size:14px}
+.rw:last-child{border-bottom:0}
+.rw .n{flex:1}
+.rw .c{font-weight:700;font-variant-numeric:tabular-nums}
+.yes{color:var(--ok);font-weight:700;font-size:13px}
+.no{color:var(--wms-faint);font-size:12.5px}
+.hist{list-style:none;font-size:13px}
+.hist li{display:flex;gap:8px;padding:7px 0;border-bottom:1px dashed var(--wms-border)}
+.hist li:last-child{border-bottom:0}
+.hist .d{color:var(--wms-faint);min-width:52px}
+.hist .w{flex:1}
+.pos{color:var(--ok);font-weight:700}.neg{color:var(--warn);font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--wms-border2);background:var(--wms-surface);border-radius:999px;min-height:40px;font-size:14px;cursor:pointer;color:var(--wms-text)}
+.tabs button[aria-pressed=true]{background:#534AB7;border-color:#534AB7;color:#fff;font-weight:600}
+.ask{font-size:13px}
+.ask .sk{font-weight:700;margin-top:8px}
+.ask .sk:first-child{margin-top:0}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;margin:4px 4px 0 0;font-size:12.5px;background:var(--l1);color:var(--l1t)}
+.chip.t{background:var(--l4);color:#fff}
+.new li{padding:6px 0;font-size:13.5px;border-bottom:1px dashed var(--wms-border)}
+.new li:last-child{border-bottom:0}
+.empty{text-align:center;color:var(--wms-muted);font-size:13px;padding:14px 4px}
+.foot{font-size:12px;color:var(--wms-faint);text-align:center;margin-top:6px}
+.err-t{color:var(--wms-danger);font-size:13px;font-weight:600;margin-top:4px}
+@media(min-width:560px){.stamps{grid-template-columns:repeat(8,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <img src="../art/badge-gold.webp" alt="" width="44" height="44" onerror="this.remove()">
+    <div><h1>พาสปอร์ตทักษะ</h1><p>ทีม Outbound · เรียนงานใหม่ เก็บแสตมป์ แลกของ</p></div>
+    <span class="sp"></span>
+    <button type="button" class="ib" id="reload" aria-label="โหลดใหม่">↻</button>
+  </div>
+</header>
+
+<main>
+  <p class="state" id="state" role="status"></p>
+
+  <section class="card" id="setup" hidden>
+    <h2>เปิดครั้งแรก</h2>
+    <p class="hint">ขอลิงก์จากหัวหน้า (ส่งในกลุ่ม LINE ทีม) แล้วกดเปิดในมือถือเครื่องนี้ หรือใส่รหัสเอง</p>
+    <div class="fg"><label for="s-code">รหัสลิงก์</label><input id="s-code" type="password" autocomplete="off"></div>
+    <button type="button" class="btn pri" id="s-ok">เปิดดู</button>
+  </section>
+
+  <section class="card" id="pick" hidden>
+    <h2>คุณคือใคร</h2>
+    <p class="hint">กดชื่อตัวเอง — มือถือเครื่องนี้จะจำไว้ เปลี่ยนได้ทีหลัง</p>
+    <div class="names" id="names"></div>
+  </section>
+
+  <div id="view" hidden>
+    <div class="tabs" role="group" aria-label="ดูอะไร">
+      <button type="button" data-v="me" aria-pressed="true">ของฉัน</button>
+      <button type="button" data-v="team" aria-pressed="false">ทั้งทีม</button>
+    </div>
+    <div id="out"></div>
+    <p class="foot">โหลดใหม่เองทุก 2 นาที · <button type="button" class="link" id="b-who">ไม่ใช่ฉัน / เปลี่ยนชื่อ</button> · <button type="button" class="link" id="b-code">เปลี่ยนรหัส</button></p>
+  </div>
+</main>
+
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-share.js"></script>
+<script src="../team-ui.js"></script>
+<script src="skill.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.TeamSkill;
+  var CODE_KEY = 'wms:team:skillView', ME_KEY = 'wms:team:skillMe';
+  var DEMO = /[?&]team=demo\b/.test(location.search);
+  var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var R = null, CFG = null, ST = null, VIEW = 'me', LOADING = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function dshort(s) { var p = String(s).split('-'); return +p[2] + ' ' + MON[+p[1] - 1]; }
+  function stamp(ts) { return new Date(ts).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function state(t, bad) { $('state').textContent = t; $('state').className = 'state' + (bad ? ' err' : ''); }
+  function show(id) { ['setup', 'pick', 'view'].forEach(function (x) { $(x).hidden = x !== id; }); }
+
+  /* ลิงก์จากหัวหน้ามีรหัสหลัง # (#k=…) — เก็บในเครื่องแล้วลบออกจากที่อยู่ (แคปหน้าจอ / ส่งต่อไม่ติดรหัส) */
+  (function takeHash() {
+    if (!location.hash) return;
+    var k = new URLSearchParams(location.hash.slice(1)).get('k');
+    if (k) set(CODE_KEY, k);
+    history.replaceState(null, '', location.pathname + location.search);
+  })();
+
+  function setup(msg) {
+    show('setup'); $('s-code').value = '';
+    state(msg || '', !!msg);
+  }
+  $('s-ok').addEventListener('click', function () {
+    var c = $('s-code').value.trim();
+    if (!c) { fieldErr('#s-code', 'ใส่รหัสลิงก์'); return; }
+    set(CODE_KEY, c); load();
+  });
+  $('s-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('s-ok').click(); });
+
+  function fetchShare(code) {
+    if (DEMO) return TeamDB.mem(localStorage).skillShare(code);   // โหมดซ้อม: ข้อมูลสมมติในเครื่องนี้
+    return TeamShare.call('skill', code, { timeoutMs: 60000 });
+  }
+  function load(quiet) {
+    var code = get(CODE_KEY);
+    if (!code) return setup('');
+    if (LOADING) return;
+    LOADING = true; $('reload').disabled = true;
+    if (!quiet || !R) state('⏳ กำลังโหลด…');
+    fetchShare(code).then(function (r) {
+      if (!r || r.app !== 'skill') throw new Error('แอปทีมตอบมาไม่ใช่พาสปอร์ตทักษะ');
+      R = r; CFG = K.cfgOf(r.cfg);
+      ST = K.build(CFG, K.listOf({ log: r.log || {} }), Array.isArray(r.people) ? r.people : []);
+      state('อัปเดต ' + stamp(Date.now()) + (r.at ? ' · หัวหน้าบันทึกล่าสุด ' + stamp(r.at) : ''));
+      render();
+    }).catch(function (e) {
+      var m = e && e.message || String(e);
+      if (/รหัส|ยังไม่ได้เปิดลิงก์|โหมดซ้อม/.test(m)) return setup('⚠ ' + m + (/ไม่ถูกต้อง/.test(m) ? ' — ขอลิงก์ใหม่จากหัวหน้า' : ''));
+      state('⚠ โหลดไม่สำเร็จ: ' + m + (R ? ' · แสดงข้อมูลชุดก่อน' : ' · กด ↻ ลองใหม่'), true);
+    }).then(function () { LOADING = false; $('reload').disabled = false; });
+  }
+
+  function me() { var n = get(ME_KEY); return ST && ST.people.filter(function (r) { return r.name === n; })[0] || null; }
+  function render() {
+    if (!ST) return;
+    var m = me();
+    if (!m) return pick();
+    show('view');
+    [].forEach.call(document.querySelectorAll('.tabs [data-v]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === VIEW)); });
+    $('out').innerHTML = VIEW === 'team' ? teamHtml() : meHtml(m);
+  }
+  function pick() {
+    show('pick');
+    $('names').innerHTML = ST.people.length ? ST.people.slice().sort(function (a, b) { return a.short.localeCompare(b.short, 'th'); }).map(function (r) {
+      return '<button type="button" data-n="' + esc(r.name) + '">' + esc(r.short) + '<small>' + esc(r.name) + '</small></button>';
+    }).join('') : '<div class="empty">ยังไม่มีรายชื่อ — บอกหัวหน้า</div>';
+  }
+  $('names').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-n]'); if (!b) return;
+    set(ME_KEY, b.getAttribute('data-n')); VIEW = 'me'; render(); window.scrollTo(0, 0);
+  });
+
+  function ptsHtml(v) { return v > 0 ? '<span class="pos">+' + v + '</span>' : v < 0 ? '<span class="neg">' + v + '</span>' : ''; }
+  function desc(e) {
+    var sk = e.s ? K.skillOf(CFG, e.s) : null, n = sk ? sk.name : '';
+    if (e.t === 'base') return 'เริ่มต้น ' + n + ' ระดับ ' + e.lv;
+    if (e.t === 'stamp') return '🎖 ผ่าน ' + n + ' ระดับ ' + e.lv;
+    if (e.t === 'teach') return '🤝 สอน' + n + 'จนน้องผ่าน';
+    if (e.t === 'redeem') return '🎁 แลก ' + (e.why || '');
+    return '⭐ ' + (e.why || 'แต้มพิเศษ');
+  }
+  function shortOf(name) { var r = ST.people.filter(function (x) { return x.name === name; })[0]; return r ? r.short : K.short({ name: name }); }
+
+  function meHtml(m) {
+    var sk = K.onSkills(CFG), nx = K.nextOf(CFG, ST, m.name), rw = K.nextReward(CFG, m.pts), g = ST.goal;
+    var h = '<div class="card"><div class="me"><div class="who"><b>' + esc(m.short) + '</b><span>' + esc(m.name) + ' · แสตมป์ ' + m.stamps + ' ดวง</span></div>' +
+      '<div class="pts"><b>' + m.pts + '</b><small>แต้มที่มี</small></div></div>' +
+      '<div class="stamps">' + sk.map(function (s) {
+        var v = m.lv[s.id];
+        return '<div class="st"><span class="dot l' + v + '">' + (v || '') + '</span>' + esc(s.name) + '<small>' + esc(K.LEVELS[v]) + '</small></div>';
+      }).join('') + '</div>' +
+      '<div class="lg"><span><i style="background:var(--l1)"></i>1 ดูงาน</span><span><i style="background:var(--l2)"></i>2 มีคนดู</span><span><i style="background:var(--l3)"></i>3 ทำเองได้</span><span><i style="background:var(--l4)"></i>4 สอนได้</span></div></div>';
+    if (nx) {
+      h += '<div class="next"><div class="k">🎯 เรียนต่อ</div><div class="v">' + esc(nx.skill.name) + ' → ระดับ ' + nx.next + ' ' + esc(K.LEVELS[nx.next]) + ' <span class="pos">+' + nx.pts + '</span></div>' +
+        '<div class="row"><span>ถามได้: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีคนระดับ 4 — ถามหัวหน้า') + '</span></div>' +
+        '<div class="k" style="margin-top:8px">ทดสอบผ่านต้องทำได้</div><ul>' + nx.skill.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
+    } else {
+      h += '<div class="next"><div class="k">🏅 เก่งมาก</div><div class="v">ทำเองได้ทุกทักษะแล้ว</div><div class="row"><span>ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง สอนน้องจนผ่านได้ +' + CFG.pts.teach + ' ทุกครั้ง</span></div></div>';
+    }
+    var rws = CFG.rewards.filter(function (x) { return x.on; });
+    h += '<div class="card"><h2>🎁 ของรางวัล <span style="font-weight:400;font-size:12.5px;color:var(--wms-muted)">แลกได้ที่หัวหน้า</span></h2>' +
+      (rw ? '<div class="row"><span>อีก <b>' + (rw.cost - m.pts) + '</b> แต้ม ได้' + esc(rw.name) + '</span><span>' + m.pts + ' / ' + rw.cost + '</span></div><div class="bar"><i style="width:' + Math.min(100, Math.round(m.pts / rw.cost * 100)) + '%"></i></div>' : '') +
+      rws.map(function (x) {
+        return '<div class="rw"><span class="n">' + esc(x.name) + '</span><span class="c">' + x.cost + '</span>' + (m.pts >= x.cost ? '<span class="yes">แลกได้แล้ว</span>' : '<span class="no">ขาด ' + (x.cost - m.pts) + '</span>') + '</div>';
+      }).join('') + '</div>';
+    if (g.n) {
+      h += '<div class="card"><h2>🎯 เป้าทีมเดือนนี้</h2><div class="row"><span>แสตมป์ทั้งทีม → ' + esc(g.prize) + '</span><b>' + g.got + ' / ' + g.n + '</b></div>' +
+        '<div class="bar' + (g.done ? ' ok' : '') + '"><i style="width:' + Math.min(100, Math.round(g.got / g.n * 100)) + '%"></i></div>' +
+        '<div class="row"><span>' + (g.done ? '🎉 ครบแล้ว!' : 'ของฉันเดือนนี้ ' + m.month + ' ดวง · ช่วยกันอีก ' + (g.n - g.got)) + '</span></div></div>';
+    }
+    var mine = ST.list.filter(function (e) { return e.p === m.name; }).slice().reverse().slice(0, 15);
+    h += '<div class="card"><h2>📒 ประวัติของฉัน</h2>' + (mine.length ? '<ul class="hist">' + mine.map(function (e) {
+      return '<li><span class="d">' + esc(dshort(e.d)) + '</span><span class="w">' + esc(desc(e)) + '</span>' + ptsHtml(e.pts) + '</li>';
+    }).join('') + '</ul>' : '<div class="empty">ยังไม่มี — เริ่มจากทักษะที่ 🎯 เรียนต่อ บอกหัวหน้าเมื่อพร้อมทดสอบ</div>') + '</div>';
+    return h;
+  }
+
+  function teamHtml() {
+    var sk = K.onSkills(CFG), d7 = K.ymd(new Date(Date.now() - 6 * 864e5));
+    var fresh = ST.list.filter(function (e) { return e.t === 'stamp' && e.d >= d7; }).slice().reverse();
+    var h = '<div class="card"><h2>🎉 แสตมป์ใหม่ 7 วันนี้</h2>' + (fresh.length ? '<ul class="hist new">' + fresh.slice(0, 20).map(function (e) {
+      var s = K.skillOf(CFG, e.s);
+      return '<li><span class="d">' + esc(dshort(e.d)) + '</span> <b>' + esc(shortOf(e.p)) + '</b> ผ่าน' + esc(s ? s.name : '') + ' ระดับ ' + e.lv + (e.m ? ' · สอนโดย ' + esc(shortOf(e.m)) : '') + '</li>';
+    }).join('') + '</ul>' : '<div class="empty">ยังไม่มีใครได้แสตมป์สัปดาห์นี้ — เป็นคนแรกเลย</div>') + '</div>';
+    h += '<div class="card ask"><h2>🤝 อยากเรียน ถามใครได้</h2>' + sk.map(function (s) {
+      var t = ST.people.filter(function (r) { return r.lv[s.id] >= K.MAX; }), c = ST.people.filter(function (r) { return r.lv[s.id] === K.GOOD; });
+      return '<div class="sk">' + esc(s.name) + '</div><div>' + (t.length || c.length ? t.map(function (r) { return '<span class="chip t">' + esc(r.short) + ' · สอนได้</span>'; }).join('') +
+        c.map(function (r) { return '<span class="chip">' + esc(r.short) + '</span>'; }).join('') : '<span class="no">ยังไม่มีคนทำเองได้ — ถามหัวหน้า</span>') + '</div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  document.querySelector('.tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-v]'); if (!b) return;
+    VIEW = b.getAttribute('data-v'); render();
+  });
+  $('b-who').addEventListener('click', function () { set(ME_KEY, ''); render(); });
+  $('b-code').addEventListener('click', function () { set(CODE_KEY, ''); R = ST = null; setup(''); });
+  $('reload').addEventListener('click', function () { load(); });
+
+  load();
+  setInterval(function () { if (!document.hidden && get(CODE_KEY)) load(true); }, 120000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && get(CODE_KEY) && R) load(true); });
+})();
+</script>
+</body>
+</html>
