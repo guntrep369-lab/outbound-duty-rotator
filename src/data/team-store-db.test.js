@@ -82,6 +82,13 @@ async function story({ api, login }) {
   await step('A บาร์โค้ดซ้ำ', () => api.saveItems([{ name: 'ของใหม่ สมมติ', barcode: 'AAA001' }]));
   await step('A แก้บางช่อง', () => api.saveItems([{ id: 'S0002', place: 'ชั้น 2', unit: '' }]));
   await step('A แก้รหัสที่ไม่มี', () => api.saveItems([{ id: 'S0099', name: 'x' }]));
+  // ใช้ต่อ 100 ออเดอร์ (เตรียมของวันโปร): ตัวเลข / 0 = ไม่เกี่ยวกับออเดอร์ / ว่าง = ให้แอปคิด · แก้ช่องอื่นไม่แตะ
+  await step('A ใช้ต่อ 100 ออเดอร์', () => api.saveItems([{ id: 'S0001', per100: 2.505 }, { id: 'S0002', per100: 0 }]));
+  await step('A ใช้ต่อ 100 ติดลบ', () => api.saveItems([{ id: 'S0001', per100: -1 }]));
+  await step('A ใช้ต่อ 100 เป็นข้อความ', () => api.saveItems([{ id: 'S0001', per100: '3' }]));
+  await step('A ใช้ต่อ 100 เกิน', () => api.saveItems([{ id: 'S0001', per100: 100001 }]));
+  await step('A แก้ช่องอื่น ใช้ต่อ 100 อยู่เดิม', () => api.saveItems([{ id: 'S0001', note: 'สมมติ' }]));
+  await step('A ล้างใช้ต่อ 100', () => api.saveItems([{ id: 'S0002', per100: '' }, { id: 'S0003', per100: null }]));
 
   // ── เบิก รับ คืน นับ ──
   await login('c');
@@ -248,6 +255,12 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(add.moves.map((m) => [m.id, m.item, m.kind, m.qty, m.note, m.batch, m.day])).toEqual([
       [1, 'S0001', 'adj', 50, 'ยอดตั้งต้น', 1, TODAY], [2, 'S0003', 'adj', 3.5, 'ยอดตั้งต้น', 1, TODAY]]);
     expect(at('A แก้บางช่อง').items[0]).toMatchObject({ id: 'S0002', name: 'เทปใส สมมติ', place: 'ชั้น 2', unit: 'ชิ้น', cat: 'เทป', price: 35 });
+    expect(at('A ใช้ต่อ 100 ออเดอร์').items.map((i) => [i.id, i.per100])).toEqual([['S0001', 2.51], ['S0002', 0]]);
+    expect(at('A ใช้ต่อ 100 ติดลบ')).toBe('ERR ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: กล่อง A สมมติ');
+    expect(at('A ใช้ต่อ 100 เป็นข้อความ')).toBe('ERR ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: กล่อง A สมมติ');
+    expect(at('A ใช้ต่อ 100 เกิน')).toBe('ERR ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: กล่อง A สมมติ');
+    expect(at('A แก้ช่องอื่น ใช้ต่อ 100 อยู่เดิม').items[0]).toMatchObject({ id: 'S0001', note: 'สมมติ', per100: 2.51 });
+    expect(at('A ล้างใช้ต่อ 100').items.map((i) => [i.id, i.per100])).toEqual([['S0002', null], ['S0003', null]]);
     expect(at('B ลงล่วงหน้า')).toBe('ERR ลงวันที่ล่วงหน้าไม่ได้');
     expect(at('B ย้อนหลังเกิน')).toBe('ERR ลงย้อนหลังได้ไม่เกิน 62 วัน');
     expect(at('B วันที่ผิด')).toBe('ERR วันที่ไม่ถูกต้อง: 2026-02-30');

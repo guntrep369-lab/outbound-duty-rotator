@@ -8,7 +8,8 @@
  * ทุกคำสั่ง async · ผิดกฎ = throw Error ข้อความภาษาไทยพร้อมแสดง
  *   load(from, to) → {today, from, to, role, name, items, open:{id: ยอดก่อน from}, moves, po, equip, elog}
  *   summary() → {items, out, low, eq, eq_ok, late, fix, po, po_late}
- *   saveItems([{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty?}]) → {items, moves}   หัวหน้า
+ *   saveItems([{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, per100, sort, note, active, qty?}]) → {items, moves}   หัวหน้า
+ *     per100 = ใช้ต่อ 100 ออเดอร์ (null / "" = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์)
  *   post(kind 'in'|'out'|'ret'|'count', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
  *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?}]}) → po                                    หัวหน้า
@@ -230,6 +231,11 @@
               ld == null || ld !== Math.trunc(ld) || ld < 0 || ld > 365 || so == null || so !== Math.trunc(so) || so < 0 || so > 99999) {
             throw fail('ตัวเลขไม่ถูกต้อง: ' + name);
           }
+          var p100;
+          if (has(it, 'per100') && it.per100 !== null && it.per100 !== '') {
+            p100 = num(it.per100);
+            if (p100 == null || p100 < 0 || p100 > 100000) throw fail('ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: ' + name);
+          } else p100 = has(it, 'per100') ? null : hit && cur.per100 != null ? cur.per100 : null;
           if (!hit && !has(it, 'sort')) so = D.items.reduce(function (m, x) { return Math.max(m, x.sort); }, -1) + 1;
           var act = typeof it.active === 'boolean' ? it.active : hit ? cur.active : true;
           if (hit && cur.active && !act && cur.qty !== 0) throw fail(name + ' ยังมีของ ' + fmt(cur.qty) + ' ' + cur.unit + ' — เบิกออกหรือนับให้เหลือ 0 ก่อนเลิกใช้');
@@ -245,14 +251,14 @@
             cur.name = name;
             if (has(it, 'unit')) cur.unit = txt(it.unit, 20) || 'ชิ้น';
             ['cat', 'size', 'place'].forEach(function (f) { if (has(it, f)) cur[f] = txt(it[f], 40); });
-            cur.barcode = bar; cur.min_qty = mn; cur.price = pr; cur.lead_days = ld; cur.sort = so;
+            cur.barcode = bar; cur.min_qty = mn; cur.price = pr; cur.lead_days = ld; cur.sort = so; cur.per100 = p100;
             if (has(it, 'note')) cur.note = txt(it.note, 120);
             cur.active = act; cur.at = now(); cur.by = by;
           } else {
             var n = D.items.reduce(function (m, x) { return Math.max(m, parseInt(x.id.slice(1), 10)); }, 0) + 1;
             id = 'S' + (n < 10000 ? String(n).padStart(4, '0') : String(n));
             cur = { id: id, name: name, unit: txt(it.unit, 20) || 'ชิ้น', cat: txt(it.cat, 40), size: txt(it.size, 40), place: txt(it.place, 40),
-              barcode: bar, min_qty: mn, price: pr, lead_days: ld, sort: so, note: txt(it.note, 120), active: act, qty: q, at: now(), by: by };
+              barcode: bar, min_qty: mn, price: pr, lead_days: ld, sort: so, note: txt(it.note, 120), active: act, qty: q, at: now(), by: by, per100: p100 };
             D.items.push(cur);
             if (q > 0) {
               var mv = newMove(D, { day: t, item: id, kind: 'adj', qty: q, note: 'ยอดตั้งต้น', batch: bat }, by);
@@ -502,7 +508,7 @@
         var D = blank(), got = false;
         rows.forEach(function (r) {
           if (!isObj(r) || !Array.isArray(r.v)) return;
-          if (r.k === 'store/items') { D.items = r.v; got = true; }
+          if (r.k === 'store/items') { D.items = r.v.map(function (x) { if (isObj(x) && !has(x, 'per100')) x.per100 = null; return x; }); got = true; }   // ไฟล์ก่อน v5 ไม่มี per100
           else if (r.k === 'store/po') D.po = r.v;
           else if (r.k === 'store/equip') { D.equip = r.v; got = true; }
           else if (/^store\/moves\/\d{4}-\d\d$/.test(r.k)) D.moves = D.moves.concat(r.v);

@@ -64,6 +64,18 @@ body{font-family:var(--wms-font);color:var(--wms-text)}
 html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .chip.warn b{color:var(--warn)} .chip.bad b{color:var(--bad)}
 .chip.on.warn b,.chip.on.bad b{color:#fff}
+.chip small{font-size:11.5px;font-weight:400;opacity:.75;margin-left:4px}
+/* 🎉 วันโปร */
+.pr-days{margin:2px 0 12px}
+.pr-days .chip{padding:6px 12px;font-size:13px}
+.pr-fc{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--wms-border);border-radius:10px;background:var(--wms-surface)}
+.pr-fc .big{font-size:15px;font-weight:700}
+.pr-fc input.inp{width:120px;font-weight:600}
+.pr-src{font-size:12px;color:var(--wms-muted)}
+.pr-nudge{font:inherit;font-size:12.5px;border:1px solid var(--warn);background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:600}
+.pr-nudge.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+.t td.neg{color:var(--bad);font-weight:600}
+.t input.cell.p100:placeholder-shown{border-style:dashed}
 .btn{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:34px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
 .btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff;font-weight:600}
@@ -309,8 +321,16 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
 <!-- ═══ สั่งซื้อ ═══ -->
 <section id="p-order" class="page">
-  <div class="h3" style="margin-top:0">ควรสั่ง <button type="button" class="ib" data-info="plan" aria-label="คิดยังไง">i</button></div>
+  <div class="bar">
+    <div class="seg" id="o-mode"><button type="button" data-om="plan" class="on">📦 ใช้ปกติ</button><button type="button" data-om="promo">🎉 วันโปร</button></div>
+    <button type="button" class="ib" data-info="plan" aria-label="คิดยังไง">i</button>
+    <span id="o-nudge"></span>
+  </div>
+  <div id="o-promoinfo" class="note" hidden>ใช้ต่อ 100 ออเดอร์ = (เบิก − คืน) ÷ ออเดอร์ของวันที่กะเช้ากรอกในสมุดกะ × 100 (ย้อน 90 วัน ถึงเมื่อวาน · วันลืมกรอกใช้ค่ากลาง) — หัวหน้าใส่เองได้ ช่องว่าง = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์ ·
+    ออเดอร์คาด = เลขเดียวกับ 📣 ขอคน ในสมุดกะ (ไม่ใส่ = เฉลี่ยวันโปรแบบเดียวกัน 3 ครั้งล่าสุด) · โปรลากหลายวัน ใส่ยอดรวมทุกวันเป็นเลขเดียว ·
+    เหลือก่อนโปร = คงเหลือ − ใช้ต่อวัน × วันที่เหลือ − ที่วันโปรก่อนหน้าใช้เกินวันปกติ + ใบสั่งที่ของมาถึงก่อนวันโปร · ควรสั่ง = วันโปรใช้ + จุดสั่ง − เหลือก่อนโปร (หลังโปรยังเหลือไม่ต่ำกว่าจุดสั่ง) · สั่งภายใน = วันโปร − วันรอของ − 1</div>
   <div id="o-planinfo" class="note" hidden>ใช้ต่อวัน = (เบิก − คืน) ในช่วงที่เลือก ÷ จำนวนวัน · พอใช้ = คงเหลือ ÷ ใช้ต่อวัน · สั่งภายใน = วันที่ของจะลงถึงจุดสั่ง ลบวันรอของ · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ (แก้ตัวเลขได้ก่อนสร้างใบ)</div>
+  <div id="o-normal">
   <div class="bar">
     <div id="o-chips" class="chips"></div>
     <span class="sp"></span>
@@ -320,6 +340,17 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     <button type="button" class="btn pri" id="o-mk" hidden>🛒 สร้างใบสั่งจากที่ติ๊ก</button>
   </div>
   <div id="o-plan"></div>
+  </div>
+  <div id="o-promo" hidden>
+    <div id="pr-days" class="chips pr-days"></div>
+    <div id="pr-fc"></div>
+    <div class="bar">
+      <div id="pr-chips" class="chips"></div>
+      <span class="sp"></span>
+      <button type="button" class="btn pri" id="pr-mk" hidden>🛒 สร้างใบสั่งจากที่ติ๊ก</button>
+    </div>
+    <div id="pr-body"></div>
+  </div>
   <div class="h3">ใบสั่งซื้อ <span class="sp"></span><button type="button" class="btn" id="o-new" hidden>＋ ใบสั่งใหม่</button></div>
   <div class="bar"><div id="o-pochips" class="chips"></div></div>
   <div id="o-list"></div>
@@ -386,6 +417,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   var ST_TAG = { out: ['bad', 'หมด'], low: ['warn', 'ใกล้หมด'], order: ['warn', 'ควรสั่ง'], wait: ['info', 'กำลังมา'], ok: ['ok', 'พอ'] };
   var EQ_TAG = { ok: 'ok', use: 'info', wait: 'warn', fix: 'warn', bad: 'bad', lost: 'bad', off: 'mute' };
   var PO_TAG = { open: ['info', 'รอของ'], part: ['warn', 'รับบางส่วน'], done: ['ok', 'ครบแล้ว'], cancel: ['mute', 'ยกเลิก'] };
+  var PR_TAG = { late: ['bad', 'สั่งไม่ทันแล้ว'], short: ['warn', 'ต้องสั่ง'], ok: ['ok', 'พอ'], noord: ['mute', 'รอออเดอร์คาด'], norate: ['mute', 'ยังไม่รู้ใช้เท่าไร'], skip: ['mute', 'ไม่เกี่ยวกับออเดอร์'] };
+  var PR_RANK = { late: 0, short: 1, noord: 2, ok: 3, norate: 4, skip: 5 };
 
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -397,7 +430,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   var UI = {
     tab: 'stock', s: { q: '', chip: 'all', cat: '', open: {} }, sMode: '', count: {}, cday: '', edit: null,
     e: { q: '', chip: 'all', type: '' }, eMode: '', check: {}, eedit: null,
-    o: { chip: 'need', days: 30, cover: 30, pick: {}, sug: {}, po: 'open', open: {} },
+    o: { mode: 'plan', chip: 'need', days: 30, cover: 30, pick: {}, sug: {}, po: 'open', open: {} },
+    p: { day: '', chip: 'need', pick: {}, sug: {} },
     l: { side: 'items', kind: 'all', q: '', from: '', to: '' }, month: '',
   };
   var MV = { kind: 'out', lines: [] };
@@ -658,6 +692,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, '')), p = h.split('/');
     var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : 'stock';
+    if (tab === 'order') UI.o.mode = p[1] === 'promo' ? 'promo' : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
   }
   $('tabs').addEventListener('click', function (e) {
@@ -817,7 +852,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* แก้รายการของ (หัวหน้า) — ตารางแก้ได้ทุกช่อง วางจาก Excel ได้ */
   var EDIT_COLS = [
     ['name', 'ชื่อของ', 200], ['unit', 'หน่วย', 96], ['cat', 'หมวด', 120], ['size', 'ขนาด', 100], ['place', 'ที่เก็บ', 116], ['barcode', 'บาร์โค้ด', 120],
-    ['min_qty', 'จุดสั่ง', 80, 1], ['price', 'ราคา/หน่วย', 90, 1], ['lead_days', 'รอของ (วัน)', 80, 1], ['note', 'หมายเหตุ', 150], ['qty', 'ยอดตั้งต้น', 90, 1],
+    ['min_qty', 'จุดสั่ง', 80, 1], ['price', 'ราคา/หน่วย', 90, 1], ['lead_days', 'รอของ (วัน)', 80, 1], ['per100', 'ใช้/100 ออเดอร์', 96, 1], ['note', 'หมายเหตุ', 150], ['qty', 'ยอดตั้งต้น', 90, 1],
   ];
   function startEdit() {
     var rows = D.items.slice().sort(function (a, b) { return a.sort - b.sort || (a.id < b.id ? -1 : 1); }).map(function (i) {
@@ -835,12 +870,12 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     return EDIT_COLS.some(function (c) {
       if (c[0] === 'qty') return false;
       var v = r[c[0]], o = r.orig[c[0]];
-      return c[3] ? TS.parseNum(v) !== o : String(v).trim() !== String(o == null ? '' : o);
+      return c[3] ? TS.parseNum(v) !== (o == null ? null : o) : String(v).trim() !== String(o == null ? '' : o);
     });
   }
   function renderEdit() {
     $('s-mode').hidden = false;
-    $('s-mode').innerHTML = '✏ <b>แก้รายการของ</b> — แก้ในช่องได้เลย · วางจาก Excel (Ctrl+V) ได้หลายแถวทีเดียว เรียงช่องตามหัวตาราง · ยอดตั้งต้นใส่ได้ตอนเพิ่มของใหม่เท่านั้น (ของเดิมให้นับสต๊อก) · ติ๊ก "ใช้อยู่" ออก = เลิกใช้ (ต้องเหลือ 0)' +
+    $('s-mode').innerHTML = '✏ <b>แก้รายการของ</b> — แก้ในช่องได้เลย · วางจาก Excel (Ctrl+V) ได้หลายแถวทีเดียว เรียงช่องตามหัวตาราง · ยอดตั้งต้นใส่ได้ตอนเพิ่มของใหม่เท่านั้น (ของเดิมให้นับสต๊อก) · ติ๊ก "ใช้อยู่" ออก = เลิกใช้ (ต้องเหลือ 0) · ใช้/100 ออเดอร์ (เตรียมวันโปร): ว่าง = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์' +
       ' <span class="sp"></span> <button type="button" class="btn sm" data-s="export">⬇ ไฟล์สำรองคลัง</button> <button type="button" class="btn sm" data-s="restore">⬆ กู้คลังจากไฟล์</button>';
     var h = '<div class="wrap"><table class="t" id="ed-grid"><thead><tr><th></th><th>รหัส</th>' + EDIT_COLS.map(function (c) { return '<th' + (c[3] ? ' class="num"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th>ใช้อยู่</th></tr></thead><tbody>';
     UI.edit.forEach(function (r, ri) {
@@ -848,7 +883,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         '<td class="faint">' + (r.id ? esc(r.id) : 'ใหม่') + '</td>' +
         EDIT_COLS.map(function (c, ci) {
           var dis = c[0] === 'qty' && r.orig;
-          var dirty = r.orig && c[0] !== 'qty' && (c[3] ? TS.parseNum(r[c[0]]) !== r.orig[c[0]] : String(r[c[0]]).trim() !== String(r.orig[c[0]] == null ? '' : r.orig[c[0]]));
+          var dirty = r.orig && c[0] !== 'qty' && (c[3] ? TS.parseNum(r[c[0]]) !== (r.orig[c[0]] == null ? null : r.orig[c[0]]) : String(r[c[0]]).trim() !== String(r.orig[c[0]] == null ? '' : r.orig[c[0]]));
           return '<td' + (dirty ? ' class="dirty"' : '') + ' style="min-width:' + c[2] + 'px">' + (dis ? '<span class="faint" style="font-size:12px">นับแทน</span>' :
             '<input class="cell' + (c[3] ? ' num' : '') + '" data-r="' + ri + '" data-ci="' + ci + '" value="' + esc(r[c[0]]) + '"' + (c[3] ? ' inputmode="decimal"' : '') +
             (/^(unit|cat|place)$/.test(c[0]) ? ' data-ac="' + c[0] + '" autocomplete="off"' : '') + ' aria-label="' + c[1] + '">') + '</td>';
@@ -868,7 +903,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
   }
   async function saveEdit(btn) {
-    var send = [], sortChanged = false;
+    var send = [], sortChanged = false, bads = [];
     UI.edit.forEach(function (r, idx) {
       var ch = editChanged(r), o;
       if (r.orig && r.orig.sort !== idx) sortChanged = true;
@@ -877,15 +912,19 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       o = r.orig ? { id: r.id } : {};
       EDIT_COLS.forEach(function (c) {
         if (c[0] === 'qty') { if (!r.orig && String(r.qty).trim() !== '') o.qty = TS.parseNum(r.qty); return; }
-        if (c[3]) { var v = String(r[c[0]]).trim(); o[c[0]] = v === '' ? 0 : TS.parseNum(v); if (c[0] === 'lead_days' && v === '') o[c[0]] = 7; }
+        if (c[3]) {
+          var v = String(r[c[0]]).trim(); o[c[0]] = v === '' ? (c[0] === 'per100' ? null : 0) : TS.parseNum(v);
+          if (c[0] === 'lead_days' && v === '') o[c[0]] = 7;
+          if (c[0] === 'per100' && v !== '' && (o.per100 == null || o.per100 < 0 || o.per100 > 100000)) bads.push(o.name || r.name || r.id);   // ว่าง = ให้แอปคิด
+        }
         else o[c[0]] = String(r[c[0]]);
       });
       o.active = r.active; o.sort = idx;
       send.push(o);
     });
     if (!send.length) { UI.sMode = ''; UI.edit = null; return renderStock(); }
-    var bad = send.filter(function (o) { return ['min_qty', 'price', 'lead_days', 'qty'].some(function (k) { return k in o && o[k] === null; }); });
-    if (bad.length) return toast('⚠ ตัวเลขไม่ถูกต้องที่: ' + bad.map(function (o) { return o.name || o.id; }).join(', '), true);
+    var bad = send.filter(function (o) { return ['min_qty', 'price', 'lead_days', 'qty'].some(function (k) { return k in o && o[k] === null; }); }).map(function (o) { return o.name || o.id; });
+    if (bad.length || bads.length) return toast('⚠ ตัวเลขไม่ถูกต้องที่: ' + bad.concat(bads).join(', '), true);
     await busy(btn, async function () {
       for (var i = 0; i < send.length; i += 500) await api.saveItems(send.slice(i, i + 500));
       toast('✓ บันทึกรายการแล้ว ' + send.length + ' รายการ' + (sortChanged ? ' (เรียงใหม่)' : ''));
@@ -1517,6 +1556,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   /* ════════ สั่งซื้อ ════════ */
   function renderOrder() {
+    var pm = UI.o.mode === 'promo';
+    [].forEach.call($('o-mode').children, function (b) { b.classList.toggle('on', b.getAttribute('data-om') === UI.o.mode); });
+    $('o-normal').hidden = pm; $('o-promo').hidden = !pm;
+    if (pm) { $('o-nudge').innerHTML = ''; renderPromo(); } else { renderPlan(); renderNudge(); }
+    renderPOs();
+    prEnsure();
+  }
+  function renderPlan() {
     var rows = planRows(), need = rows.filter(TS.needsOrder);
     $('o-chips').innerHTML = [['need', 'ควรสั่ง', need.length], ['all', 'ทุกรายการ', rows.length]].map(function (c) {
       return '<button type="button" class="chip' + (UI.o.chip === c[0] ? ' on' : '') + '" data-ochip="' + c[0] + '">' + c[1] + '<b>' + c[2] + '</b></button>';
@@ -1548,7 +1595,179 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (isHead()) h += '<div class="note">ติ๊กแล้ว ' + np + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ใช้/วัน คิดจาก ' + r0(rows) + ' วัน</div>';
     }
     $('o-plan').innerHTML = h;
-    renderPOs();
+  }
+
+  /* ════════ 🎉 เตรียมของก่อนวันโปร ════════
+     ออเดอร์ของวัน (กะเช้ากรอก) + ออเดอร์คาด (📣 ขอคน) อยู่ในสมุดกะ · วันโปรที่เพิ่มเอง / วันหยุด อยู่ในตารางกะ
+     อ่านสดจากแอปทีม (ก้อน roster/… ใน team_kv) ทุกเครื่องเห็นเลขเดียวกัน · ต่อไม่ได้ / ยังไม่ยกข้อมูล = สำเนาตารางกะในเครื่องนี้ */
+  var TDB = null, PRD = null, prLoading = null, prBusy = false, prWide = false;
+  function asArr(v) { return Array.isArray(v) ? v : []; }
+  function asMap(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function ymAdd(ym, k) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); }
+  function prKeys() { var ym = today().slice(0, 7), ks = ['roster/extraPro', 'roster/holidays']; for (var k = -3; k <= 2; k++) ks.push('roster/shiftLog/' + ymAdd(ym, k)); return ks; }
+  function promoData() {
+    if (prLoading) return prLoading;
+    prLoading = (async function () {
+      var loc = {};
+      try { loc = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null') || {}; } catch (e) {}
+      var out = { at: Date.now(), log: asMap(loc.shiftLog), extra: asArr(loc.extraPro), hol: asArr(loc.holidays), src: 'local', err: '' };
+      if (TDB && TDB.kvGet) {
+        try {
+          var rows = await TDB.kvGet(prKeys()), log = {}, n = 0;
+          rows.forEach(function (r) {
+            if (!r || r.v == null) return;
+            n++;
+            if (r.k === 'roster/extraPro') out.extra = asArr(r.v);
+            else if (r.k === 'roster/holidays') out.hol = asArr(r.v);
+            else Object.assign(log, asMap(r.v));
+          });
+          if (n) { out.log = log; out.src = 'live'; }
+        } catch (e) { out.err = errText(e); }
+      }
+      PRD = out;
+      return out;
+    })();
+    return prLoading.then(function (r) { prLoading = null; return r; }, function (e) { prLoading = null; throw e; });
+  }
+  /** โหลดยอดออเดอร์ (ใหม่ทุกนาที) + เบิกย้อน 90 วัน (ครั้งเดียว) แล้ววาดใหม่ */
+  function prEnsure() {
+    var wide = UI.o.mode === 'promo' && !prWide && RANGE.from > TS.addDays(today(), -90);
+    var stale = !PRD || Date.now() - PRD.at > 60000;
+    if (prBusy || !(stale || wide)) return;
+    prBusy = true; if (wide) prWide = true;
+    Promise.all([stale ? promoData() : null, wide ? ensureFrom(TS.addDays(today(), -90)) : null])
+      .catch(function (e) { toast('⚠ ' + errText(e), true); })
+      .then(function () { prBusy = false; if (UI.tab === 'order' && D) renderOrder(); });
+  }
+  /** ออเดอร์คาด → รายการ fcast-<วัน> ในสมุดกะ (รูปเดียวกับ 📣 ขอคน) · 0 = ลบ · มีคนบันทึกก้อนเดียวกันก่อน = อ่านใหม่แล้วลองอีก */
+  async function saveFcast(day, n) {
+    var k = 'roster/shiftLog/' + day.slice(0, 7), id = 'fcast-' + day, by = (D && D.name) || '';
+    for (var tries = 0; tries < 3; tries++) {
+      var r = (await TDB.kvGet([k]))[0], v = JSON.parse(JSON.stringify(asMap(r && r.v)));
+      if (n > 0) v[id] = { kind: 'fcast', date: day, orders: n, by: by, at: Date.now() }; else delete v[id];
+      var res = await TDB.kvSave([{ k: k, v: Object.keys(v).length ? v : null, base: r ? r.rev : 0 }], by);
+      if (!res || !res.conflict) return;
+    }
+    throw new Error('มีคนบันทึกสมุดกะพร้อมกัน — ลองใหม่อีกครั้ง');
+  }
+  function inDays(d, t) { var n = TS.dayDiff(t, d); return n === 0 ? 'วันนี้' : n === 1 ? 'พรุ่งนี้' : 'อีก ' + n + ' วัน'; }
+  var PR_KIND = { double: 'วันเลขเบิ้ล', mid: 'วันโปร 15 / 25 / 28', extra: 'วันโปรที่เพิ่มเอง' };
+  /** ทุกอย่างที่ตารางวันโปรต้องใช้ — คิดครั้งเดียวต่อการวาด */
+  function prCtx() {
+    var t = today(), P = PRD, O = TS.ordersOf(P.log), st = TS.orderStats(O.orders, t, P.extra);
+    var R = TS.rates(D.items, D.moves, O.orders, { today: t, days: 90, hol: P.hol }), rate = {};
+    Object.keys(R.by).forEach(function (id) { rate[id] = R.by[id].rate; });
+    var days = TS.promoDays(t, P.extra, 45), memo = {};
+    function fc(d) {
+      if (O.fcast[d]) return { n: O.fcast[d], src: 'set', by: asMap(P.log['fcast-' + d]).by || '' };
+      var g = st.guess(d);
+      return { n: g.orders, src: g.orders ? 'guess' : null, g: g };
+    }
+    function rows(d) {
+      if (memo[d]) return memo[d];
+      return (memo[d] = TS.promoPlan(D.items, D.moves, D.po, {
+        today: t, day: d, orders: fc(d).n, rates: rate, from: RANGE.from, days: UI.o.days,
+        others: days.filter(function (x) { return x.date < d; }).map(function (x) { return { date: x.date, orders: fc(x.date).n }; }),
+      }));
+    }
+    function need(d) { return rows(d).filter(function (r) { return r.status === 'short' || r.status === 'late'; }); }
+    return { t: t, P: P, O: O, st: st, R: R, days: days, fc: fc, rows: rows, need: need };
+  }
+  /** แท็บใช้ปกติ: เตือนวันโปรภายใน 14 วันที่ของไม่พอ */
+  function renderNudge() {
+    var el = $('o-nudge');
+    if (!PRD || !D) { el.innerHTML = ''; return; }
+    var C = prCtx(), hit = null;
+    C.days.some(function (x) {
+      if (TS.dayDiff(C.t, x.date) > 14) return true;
+      var n = C.need(x.date);
+      if (n.length) hit = { x: x, n: n.length, late: n.some(function (r) { return r.status === 'late'; }) };
+      return !!hit;
+    });
+    el.innerHTML = hit ? '<button type="button" class="pr-nudge' + (hit.late ? ' bad' : '') + '" data-prgo="' + hit.x.date + '">🎉 ' + esc(hit.x.label) + ' (' + inDays(hit.x.date, C.t) +
+      ') ของไม่พอ ' + hit.n + ' รายการ ›</button>' : '';
+  }
+  function renderPromo() {
+    if (!PRD || !D) {
+      $('pr-days').innerHTML = ''; $('pr-fc').innerHTML = ''; $('pr-chips').innerHTML = ''; $('pr-mk').hidden = true;
+      $('pr-body').innerHTML = '<div class="empty">⏳ กำลังโหลดยอดออเดอร์จากสมุดกะ…</div>';
+      return;
+    }
+    var C = prCtx(), t = C.t;
+    if (!C.days.some(function (x) { return x.date === UI.p.day; })) UI.p.day = C.days.length ? C.days[0].date : '';
+    $('pr-days').innerHTML = C.days.map(function (x) {
+      var n = C.need(x.date), late = n.some(function (r) { return r.status === 'late'; }), f = C.fc(x.date);
+      var badge = !f.n ? '<small>ยังไม่มีออเดอร์คาด</small>' : n.length ? '<b>' + n.length + '</b>' : '<small>✓ พอ</small>';
+      return '<button type="button" class="chip' + (late ? ' bad' : n.length ? ' warn' : '') + (x.date === UI.p.day ? ' on' : '') + '" data-prday="' + x.date + '"' +
+        ' aria-label="' + esc(x.label + ' ' + inDays(x.date, t) + (f.n ? (n.length ? ' ต้องเตรียม ' + n.length + ' รายการ' : ' ของพอ') : ' ยังไม่มีออเดอร์คาด')) + '">' +
+        (x.kind === 'double' ? '🎉 ' : '') + esc(x.label) + '<small>' + inDays(x.date, t) + '</small> ' + badge + '</button>';
+    }).join('');
+    var d = UI.p.day, x = C.days.filter(function (y) { return y.date === d; })[0];
+    if (!x) { $('pr-fc').innerHTML = ''; $('pr-chips').innerHTML = ''; $('pr-body').innerHTML = '<div class="empty">ไม่มีวันโปรใน 45 วันข้างหน้า</div>'; return; }
+    var f = C.fc(d), R = C.R;
+    var src = f.src === 'set' ? 'ใส่แล้ว' + (f.by ? ' โดย ' + esc(f.by) : '') + ' · เลขเดียวกับ 📣 ขอคน ในสมุดกะ'
+      : f.src === 'guess' ? 'ยังไม่มีใครใส่ — ใช้เฉลี่ย' + PR_KIND[x.kind] + ' ' + f.g.last.length + ' ครั้งล่าสุด (' +
+        f.g.last.map(function (l) { return TS.thDay(l.date, t) + ' ' + TS.fmt(l.orders); }).join(' · ') + ')'
+      : 'ยังไม่มีออเดอร์คาด — ' + (canEdit() ? 'ใส่ยอดที่คาดไว้' : 'ให้หัวหน้าใส่ยอดที่คาดไว้') + ' แล้วตารางจะคิดให้';
+    var rateTxt = R.ok
+      ? 'ใช้ต่อ 100 ออเดอร์จากของจริง ' + R.span + ' วัน (' + TS.thDay(R.start, t) + ' – ' + TS.thDay(R.end, t) + ' · กะเช้ากรอกออเดอร์ ' + R.have + ' วัน' +
+        (R.missing ? ' · ลืมกรอก ' + R.missing + ' วัน ใช้ค่ากลางแทน' : '') + ')'
+      : 'ข้อมูลยังน้อย — แอปคิด "ใช้/100 ออเดอร์" ให้เองเมื่อมีการเบิก + ออเดอร์ที่กะเช้ากรอกครบ 14 วัน (ตอนนี้ ' + R.span + ' วัน · กรอก ' + R.have + ' วัน)' +
+        (isHead() ? ' · ระหว่างนี้ใส่เองในตารางได้ เช่น กล่อง 1 ใบต่อออเดอร์ = 100' : ' · ระหว่างนี้หัวหน้าใส่เองได้');
+    if (C.P.src === 'local') rateTxt += ' · ใช้สำเนาสมุดกะในเครื่องนี้' + (C.P.err ? ' (ต่อแอปทีมไม่ได้: ' + esc(C.P.err) + ')' : '');
+    $('pr-fc').innerHTML = '<div class="pr-fc"><span class="big">' + (x.kind === 'double' ? '🎉 ' : '') + esc(x.label) + ' · ' + inDays(d, t) + '</span>' +
+      '<label class="lbl" style="flex-direction:row;align-items:center;gap:6px">ออเดอร์คาด' +
+      (canEdit() ? '<input id="pr-n" class="inp num" type="number" inputmode="numeric" min="0" step="1" value="' + (f.src === 'set' ? f.n : '') + '" placeholder="' + (f.n ? f.n : 'ใส่ยอด') + '" aria-label="ออเดอร์คาดวัน ' + esc(x.label) + '">'
+        : ' <b>' + (f.n ? TS.fmt(f.n) : '—') + '</b>') + '</label>' +
+      '<span class="pr-src">' + src + (C.st.normal ? ' · วันธรรมดาเฉลี่ย ' + TS.fmt(C.st.normal) + '/วัน' : '') + '</span></div>' +
+      '<div class="note" style="margin-top:-4px">' + rateTxt + '</div>';
+
+    var rows = C.rows(d), cnt = { need: 0, all: rows.length, norate: 0 };
+    rows.forEach(function (r) { if (r.status === 'short' || r.status === 'late') cnt.need++; if (r.status === 'norate') cnt.norate++; });
+    $('pr-chips').innerHTML = [['need', 'ต้องเตรียม', cnt.need], ['all', 'ทุกรายการ', cnt.all], ['norate', 'ยังไม่รู้ใช้เท่าไร', cnt.norate]].map(function (c) {
+      return '<button type="button" class="chip' + (UI.p.chip === c[0] ? ' on' : '') + '" data-prchip="' + c[0] + '">' + c[1] + '<b>' + c[2] + '</b></button>';
+    }).join('');
+    $('pr-mk').hidden = !isHead();
+    var list = rows.filter(function (r) {
+      return UI.p.chip === 'all' || (UI.p.chip === 'need' ? r.status === 'short' || r.status === 'late' : r.status === 'norate');
+    }).sort(function (a, b) { return PR_RANK[a.status] - PR_RANK[b.status] || a.item.sort - b.item.sort || (a.id < b.id ? -1 : 1); });
+    var h;
+    if (!list.length) {
+      h = '<div class="empty"><img src="../art/mascot-ok.webp" alt="">' + (!rows.length ? 'ยังไม่มีของในคลัง'
+        : UI.p.chip === 'norate' ? 'รู้ใช้ต่อ 100 ออเดอร์ครบทุกรายการแล้ว'
+        : !f.n ? 'ใส่ออเดอร์คาดของ ' + esc(x.label) + ' ก่อน แล้วตารางจะคิดให้'
+        : cnt.norate === rows.length ? 'ยังไม่รู้ว่าของแต่ละอย่างใช้ต่อออเดอร์เท่าไร — ดูที่ "ยังไม่รู้ใช้เท่าไร"'
+        : 'ของพอสำหรับ ' + esc(x.label) + ' แล้ว') + '</div>';
+    } else {
+      var head = isHead(), tot = 0, picks = 0;
+      h = '<div class="wrap"><table class="t" id="pr-grid"><thead><tr>' + (head ? '<th class="ctr"><input type="checkbox" data-ppickall aria-label="ติ๊กทุกแถวที่ต้องสั่ง"></th>' : '') +
+        '<th>ของ</th><th class="num" title="ช่องว่าง = แอปคิดจากที่เบิกจริง · 0 = ไม่เกี่ยวกับออเดอร์">ใช้/100 ออเดอร์</th><th class="num">วันโปรใช้</th><th class="num">เหลือก่อนโปร</th>' +
+        '<th class="num">เหลือหลังโปร</th><th class="num">ควรสั่ง</th><th>สั่งภายใน</th><th class="num hide-sm">คงเหลือ</th><th class="num hide-sm">ใบสั่งที่ทัน</th><th class="num hide-sm">มูลค่า</th></tr></thead><tbody>';
+      list.forEach(function (r) {
+        var i = r.item, u = ' ' + esc(i.unit), auto = R.by[i.id] ? R.by[i.id].rate : null, tg = PR_TAG[r.status];
+        var sug = UI.p.sug[i.id] != null ? UI.p.sug[i.id] : r.short ? String(r.short) : '', q = TS.parseNum(sug) || 0, v = TS.r2(q * i.price);
+        if (UI.p.pick[i.id]) { tot += v; picks++; }
+        var why = r.before == null ? '' : 'คงเหลือ ' + TS.fmt(i.qty) + (r.per ? ' − ใช้ปกติ ' + TS.fmt(r.per) + ' × ' + r.days + ' วัน' : '') + (r.extra ? ' − วันโปรก่อนหน้า ' + TS.fmt(r.extra) : '') + (r.incoming ? ' + ใบสั่งที่ทัน ' + TS.fmt(r.incoming) : '');
+        var by = r.status === 'short' || r.status === 'late' ? (r.late ? '<span style="color:var(--bad);font-weight:600">ไม่ทัน (รอของ ' + i.lead_days + ' วัน)</span>' : TS.thDay(r.by, t)) : '';
+        h += '<tr>' + (head ? '<td class="ctr"><input type="checkbox" data-ppick="' + esc(i.id) + '"' + (UI.p.pick[i.id] ? ' checked' : '') + ' aria-label="เลือก ' + esc(i.name) + '"></td>' : '') +
+          '<td><span class="nm">' + esc(i.name) + '</span> ' + tag(tg[0], tg[1]) + '</td>' +
+          '<td class="num" style="width:104px">' + (head
+            ? '<input class="cell num p100" inputmode="decimal" data-p100="' + esc(i.id) + '" value="' + (r.src === 'set' ? esc(i.per100) : '') + '" placeholder="' + (auto == null ? '?' : esc(TS.fmt(auto))) + '"' +
+              ' title="' + (r.src === 'set' ? 'ตั้งเอง — ลบให้ว่างเพื่อให้แอปคิด' : auto == null ? 'ยังไม่รู้ — ใส่เอง' : 'แอปคิดจากที่เบิกจริง — พิมพ์เพื่อตั้งเอง') + '" aria-label="ใช้ต่อ 100 ออเดอร์ ' + esc(i.name) + '">'
+            : (r.rate == null ? '—' : TS.fmt(r.rate) + (r.src === 'auto' ? ' <small class="faint">แอปคิด</small>' : ''))) + '</td>' +
+          '<td class="num">' + (r.need == null ? '—' : TS.fmt(Math.ceil(r.need)) + u) + '</td>' +
+          '<td class="num' + (r.before != null && r.before < 0 ? ' neg' : '') + '" title="' + esc(why) + '">' + (r.before == null ? '—' : TS.fmt(Math.round(r.before))) + '</td>' +
+          '<td class="num' + (r.after != null && r.after < 0 ? ' neg' : '') + '">' + (r.after == null ? '—' : TS.fmt(Math.round(r.after))) + '</td>' +
+          '<td class="num" style="width:104px">' + (head ? '<input class="cell num" inputmode="decimal" data-psug="' + esc(i.id) + '" value="' + esc(sug) + '" aria-label="จำนวนสั่ง ' + esc(i.name) + '">' : (r.short ? TS.fmt(r.short) : '')) + '</td>' +
+          '<td style="white-space:nowrap">' + by + '</td>' +
+          '<td class="num hide-sm">' + TS.fmt(i.qty) + '</td>' +
+          '<td class="num hide-sm">' + (r.incoming ? '+' + TS.fmt(r.incoming) : '') + '</td>' +
+          '<td class="num hide-sm">' + (v ? TS.money(v) : '') + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      if (head) h += '<div class="note">ติ๊กแล้ว ' + picks + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ควรสั่งรวมจุดสั่งไว้แล้ว (หลังโปรยังเหลือไม่ต่ำกว่าจุดสั่ง)</div>';
+    }
+    $('pr-body').innerHTML = h;
   }
   function renderPOs() {
     var cnt = { open: 0, done: 0, cancel: 0, all: D.po.length };
@@ -1667,7 +1886,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       b.disabled = true;
       try {
         var r = await api.savePO(po);
-        closeDlg(); toast('✓ บันทึกใบสั่ง ' + r.no + ' แล้ว'); UI.o.pick = {}; UI.o.sug = {};
+        closeDlg(); toast('✓ บันทึกใบสั่ง ' + r.no + ' แล้ว'); UI.o.pick = {}; UI.o.sug = {}; UI.p.pick = {}; UI.p.sug = {};
         await reload();
       } catch (e) { dlgErr(errText(e)); } finally { b.disabled = false; }
       return;
@@ -1710,7 +1929,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
   $('p-order').addEventListener('click', function (e) {
     var t = e.target, b;
-    if ((b = t.closest('[data-info]'))) { $('o-planinfo').hidden = !$('o-planinfo').hidden; return; }
+    if ((b = t.closest('[data-info]'))) { var nt = $(UI.o.mode === 'promo' ? 'o-promoinfo' : 'o-planinfo'); nt.hidden = !nt.hidden; return; }
+    if ((b = t.closest('[data-om]'))) return setOMode(b.getAttribute('data-om'));
+    if ((b = t.closest('[data-prgo]'))) return setOMode('promo', b.getAttribute('data-prgo'));
+    if ((b = t.closest('[data-prday]'))) { UI.p.day = b.getAttribute('data-prday'); UI.p.pick = {}; UI.p.sug = {}; return renderOrder(); }
+    if ((b = t.closest('[data-prchip]'))) { UI.p.chip = b.getAttribute('data-prchip'); return renderOrder(); }
     if ((b = t.closest('[data-ochip]'))) { UI.o.chip = b.getAttribute('data-ochip'); return renderOrder(); }
     if ((b = t.closest('[data-pochip]'))) { UI.o.po = b.getAttribute('data-pochip'); return renderPOs(); }
     if ((b = t.closest('[data-poopen]'))) { var id = +b.getAttribute('data-poopen'); UI.o.open[id] = !UI.o.open[id]; return renderPOs(); }
@@ -1725,6 +1948,49 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (t.matches('[data-pick]')) { UI.o.pick[t.getAttribute('data-pick')] = t.checked; renderOrder(); }
     if (t.id === 'o-cover') { var c = TS.parseNum(t.value); UI.o.cover = c == null || c < 0 ? 30 : Math.min(180, c); UI.o.sug = {}; renderOrder(); }
     if (t.matches('[data-sug]')) { UI.o.sug[t.getAttribute('data-sug')] = t.value; renderOrder(); }
+    if (t.matches('[data-ppick]')) { UI.p.pick[t.getAttribute('data-ppick')] = t.checked; renderOrder(); }
+    if (t.matches('[data-ppickall]')) {
+      prCtx().need(UI.p.day).forEach(function (r) { UI.p.pick[r.id] = t.checked; });
+      renderOrder();
+    }
+    if (t.matches('[data-psug]')) { UI.p.sug[t.getAttribute('data-psug')] = t.value; renderOrder(); }
+    if (t.matches('[data-p100]')) {
+      var pid = t.getAttribute('data-p100'), raw = t.value.trim(), pv = raw === '' ? null : TS.parseNum(raw);
+      if (raw !== '' && (pv == null || pv < 0 || pv > 100000)) { toast('⚠ ใช้ต่อ 100 ออเดอร์ ใส่ 0–100,000 หรือเว้นว่างให้แอปคิด', true); return renderOrder(); }
+      busy(null, async function () { await api.saveItems([{ id: pid, per100: pv }]); toast('✓ บันทึกใช้ต่อ 100 ออเดอร์ของ ' + item(pid).name + ' แล้ว'); await reload(); });
+    }
+    if (t.id === 'pr-n') {
+      var raw2 = t.value.trim(), nv = raw2 === '' ? 0 : TS.parseNum(raw2), day = UI.p.day;
+      if (nv == null || nv < 0 || nv > 1000000 || nv !== Math.round(nv)) { toast('⚠ ออเดอร์คาด ใส่เลขเต็ม 0–1,000,000 (เว้นว่าง = ลบ)', true); return renderOrder(); }
+      busy(null, async function () {
+        await saveFcast(day, nv);
+        await promoData();
+        toast(nv ? '✓ บันทึกออเดอร์คาด ' + TS.fmt(nv) + ' แล้ว — 📣 ขอคน ในสมุดกะใช้เลขนี้ด้วย' : '✓ ลบออเดอร์คาดแล้ว');
+        renderOrder();
+      });
+    }
+  });
+  $('p-order').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pr-n') { e.preventDefault(); e.target.blur(); } });
+  function setOMode(m, day) {
+    UI.o.mode = m === 'promo' ? 'promo' : 'plan';
+    if (day) { UI.p.day = day; UI.p.chip = 'need'; }
+    $('o-planinfo').hidden = true; $('o-promoinfo').hidden = true;
+    var h = UI.o.mode === 'promo' ? '#order/promo' : '#order';
+    if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
+    renderOrder();
+  }
+  $('pr-mk').addEventListener('click', function () {
+    var ids = Object.keys(UI.p.pick).filter(function (k) { return UI.p.pick[k]; });
+    if (!ids.length) return toast('ติ๊กของที่จะสั่งก่อน', true);
+    var C = prCtx(), rows = C.rows(UI.p.day), x = C.days.filter(function (y) { return y.date === UI.p.day; })[0];
+    var lines = ids.map(function (id) {
+      var r = rows.filter(function (y) { return y.id === id; })[0], q = TS.parseNum(UI.p.sug[id] != null ? UI.p.sug[id] : r ? r.short : 0) || 0;
+      return { item: id, qty: q || '', price: item(id).price };
+    });
+    poForm(null, lines);
+    var due = TS.addDays(UI.p.day, -1), B = $('dlg-b');
+    if (due >= today()) B.querySelector('[name="due"]').value = due;
+    B.querySelector('[name="note"]').value = 'เตรียม' + (x ? ' ' + x.label : 'วันโปร');
   });
   $('o-mk').addEventListener('click', function () {
     var ids = Object.keys(UI.o.pick).filter(function (k) { return UI.o.pick[k]; });
@@ -1919,7 +2185,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ── เริ่ม ── */
   G.ready.then(async function (x) {
     role = x.role;
-    api = SD.open(x.db);
+    api = SD.open(x.db); TDB = x.db;
     var t = SD.today();
     RANGE.from = monthStart(t, 2); RANGE.to = t;
     await load(RANGE.from, RANGE.to);

@@ -11,6 +11,15 @@
  *   parseTSV(text) · parseNum(s) · matchItem(items, q) · csv(rows) · fmt(n) · thDay(s)
  *   eqLate(e, today) · eqCheckDue(e, today, days)
  *
+ * เตรียมของก่อนวันโปร (แท็บสั่งซื้อ › 🎉 วันโปร)
+ *   proKind(day, extra)               'double' วันเลขเบิ้ล 2.2–12.12 · 'mid' 15 / 25 / 28 · 'extra' วันโปรที่เพิ่มเองในตารางกะ · null
+ *   promoDays(today, extra, n)        วันโปร n วันข้างหน้า (นับวันนี้) [{date, kind, label}] — กฎเดียวกับ RosterCalc.isPro
+ *   ordersOf(log)                     {orders: {วัน: ออเดอร์}, fcast: {วัน: ยอดคาด}} จาก shiftLog ของสมุดกะ (orders-<วัน> · fcast-<วัน>)
+ *   orderStats(orders, today, extra)  ออเดอร์วันธรรมดาเฉลี่ย 30 วัน + วันโปรแบบเดียวกันครั้งก่อน (guess(day))
+ *   rates(items, moves, orders, o)    ใช้ต่อ 100 ออเดอร์จากของจริง = (เบิก − คืน) ÷ ออเดอร์ในช่วงเดียวกัน × 100 · o = {today, days, hol}
+ *   promoPlan(items, moves, po, o)    วันโปรวันหนึ่งต้องใช้เท่าไร เหลือพอไหม ต้องสั่งเท่าไร ภายในวันไหน
+ *                                     o = {today, day, orders, others:[{date, orders}], rates, from, days}
+ *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
 (function (G) {
@@ -200,10 +209,135 @@
   function eqLate(e, today) { return e.status === 'use' && !!e.due && e.due < today; }
   function eqCheckDue(e, today, days) { return e.status !== 'off' && e.status !== 'lost' && (!e.checked || dayDiff(e.checked, today) > (days || 30)); }
 
+  /* ══ เตรียมของก่อนวันโปร ══ */
+  var PRO_MID = [15, 25, 28];
+  function median(a) {
+    if (!a.length) return null;
+    var x = a.slice().sort(function (p, q) { return p - q; }), h = x.length >> 1;
+    return x.length % 2 ? x[h] : (x[h - 1] + x[h]) / 2;
+  }
+  /** ชนิดวันโปร — กฎเดียวกับ RosterCalc.isPro (+ วันที่เพิ่มเอง extra = [{date}]) */
+  function proKind(s, extra) {
+    var m = +s.slice(5, 7), d = +s.slice(8, 10);
+    if (d === m && m >= 2) return 'double';
+    if ((extra || []).some(function (p) { return p && p.date === s; })) return 'extra';
+    return PRO_MID.indexOf(d) >= 0 ? 'mid' : null;
+  }
+  function proLabel(s, kind) {
+    var m = +s.slice(5, 7), d = +s.slice(8, 10);
+    return kind === 'double' ? m + '.' + m : d + ' ' + TH_MON[m - 1];
+  }
+  /** วันโปร n วันข้างหน้า นับวันนี้ด้วย */
+  function promoDays(today, extra, n) {
+    var out = [];
+    for (var i = 0; i < (n || 45); i++) {
+      var d = addDays(today, i), k = proKind(d, extra);
+      if (k) out.push({ date: d, kind: k, label: proLabel(d, k) });
+    }
+    return out;
+  }
+  /** ออเดอร์ของวัน + ยอดคาด จาก shiftLog (map รหัส → รายการ) */
+  function ordersOf(log) {
+    var o = {}, f = {};
+    Object.keys(log || {}).forEach(function (k) {
+      var e = log[k];
+      if (!e || typeof e.date !== 'string') return;
+      if (e.kind === 'orders' && typeof e.orders === 'number' && e.orders >= 0 && k === 'orders-' + e.date) o[e.date] = e.orders;
+      else if (e.kind === 'fcast' && typeof e.orders === 'number' && e.orders > 0 && k === 'fcast-' + e.date) f[e.date] = e.orders;
+    });
+    return { orders: o, fcast: f };
+  }
+  /**
+   * วันธรรมดา = ไม่ใช่วันโปร 30 วันก่อนวันนี้ (เฉลี่ย) · guess(day) = วันโปรแบบเดียวกัน 3 ครั้งล่าสุดก่อนวันนี้ (เฉลี่ย)
+   * เลขเบิ้ลเทียบเลขเบิ้ล · 15 / 25 / 28 เทียบกันเอง · วันที่เพิ่มเองเทียบกันเอง
+   */
+  function orderStats(orders, today, extra) {
+    var from = addDays(today, -30), norm = [], days = Object.keys(orders || {}).filter(function (d) { return d < today; }).sort();
+    days.forEach(function (d) { if (d >= from && !proKind(d, extra)) norm.push(orders[d]); });
+    var avg = norm.length ? Math.round(norm.reduce(function (a, v) { return a + v; }, 0) / norm.length) : null;
+    return {
+      normal: avg, normalDays: norm.length,
+      guess: function (day) {
+        var k = proKind(day, extra), last = days.filter(function (d) { return proKind(d, extra) === k; }).slice(-3).reverse()
+          .map(function (d) { return { date: d, orders: orders[d] }; });
+        return { kind: k, last: last, orders: last.length ? Math.round(last.reduce(function (a, x) { return a + x.orders; }, 0) / last.length) : null };
+      },
+    };
+  }
+  /**
+   * ใช้ต่อ 100 ออเดอร์จากของจริง — ช่วง: o.days วันก่อนวันนี้ (ถึงเมื่อวาน) ไม่ก่อนวันแรกที่มีข้อมูลคลัง / ออเดอร์
+   * ออเดอร์ = ที่กะเช้ากรอก + วันที่ลืมกรอก (ไม่ใช่วันหยุด o.hol) ใช้ค่ากลางของวันที่กรอกแทน
+   * ok = ข้อมูลพอ: ช่วงอย่างน้อย 14 วัน และกรอกออเดอร์อย่างน้อย 7 วัน — ไม่พอ rate = null
+   * คืน {start, end, span, have, missing, orders, ok, by: {id: {used, rate}}}
+   */
+  function rates(items, moves, orders, o) {
+    o = o || {};
+    var end = addDays(o.today, -1), start = addDays(o.today, -(o.days || 90));
+    var fm = (moves || []).reduce(function (m, x) { return !m || x.day < m ? x.day : m; }, null);
+    var fo = Object.keys(orders || {}).sort()[0] || null;
+    if (fm && fm > start) start = fm;
+    if (fo && fo > start) start = fo;
+    var hol = {}, rec = [], miss = 0, span = 0;
+    (o.hol || []).forEach(function (h) { hol[h && h.date ? h.date : h] = 1; });
+    for (var d = start; d <= end; d = addDays(d, 1)) {
+      span++;
+      if (orders && orders[d] != null) rec.push(orders[d]); else if (!hol[d]) miss++;
+    }
+    var med = median(rec) || 0, tot = r2(rec.reduce(function (a, v) { return a + v; }, 0) + med * miss);
+    var ok = !!fm && !!fo && span >= 14 && rec.length >= 7 && tot > 0;
+    var u = ok ? used(moves, start, end) : {}, by = {};
+    (items || []).forEach(function (i) {
+      var x = Math.max(0, u[i.id] || 0);
+      by[i.id] = { used: r2(x), rate: ok ? r2(x / tot * 100) : null };
+    });
+    return { start: start, end: end, span: span, have: rec.length, missing: miss, orders: tot, ok: ok, by: by };
+  }
+  /**
+   * วันโปร o.day ต้องใช้เท่าไร — ใช้ต่อ 100 ออเดอร์: หัวหน้าใส่เอง (item.per100) ก่อน ไม่ใส่ใช้ o.rates (จาก rates()) · 0 = ไม่เกี่ยวกับออเดอร์
+   * เหลือก่อนวันโปร = คงเหลือ − ใช้ต่อวัน (ช่วงปกติ) × วันที่เหลือ − ส่วนที่วันโปรก่อนหน้า (o.others) ใช้เกินวันปกติ + ใบสั่งที่จะมาถึงก่อนวันโปร
+   *   ใบสั่งมาถึง = กำหนดส่ง ไม่มีใช้วันสั่ง + วันรอของ — ถึงก่อนวันโปรอย่างน้อย 1 วันจึงนับ
+   * วันโปรใช้ = ใช้ต่อ 100 × ออเดอร์คาด ÷ 100 · ควรสั่ง = วันโปรใช้ + จุดสั่ง − เหลือก่อนวันโปร (หลังโปรยังไม่ต่ำกว่าจุดสั่ง)
+   * สั่งภายใน = วันโปร − วันรอของ − 1 (ของถึงก่อนวันโปร 1 วัน) · เลยแล้ว = late
+   * status: skip ไม่เกี่ยว · norate ยังไม่รู้ใช้ต่อ 100 · noord ยังไม่มีออเดอร์คาด · late ไม่ทันแล้ว · short ต้องสั่ง · ok พอ
+   */
+  function promoPlan(items, moves, po, o) {
+    var today = o.today, day = o.day, n = Math.max(0, dayDiff(today, day)), R = o.rates || {};
+    var base = {};
+    plan(items, moves, po, { today: today, from: o.from, days: o.days, cover: 0 }).forEach(function (r) { base[r.id] = r; });
+    var lead = {}, inc = {};
+    (items || []).forEach(function (i) { lead[i.id] = i.lead_days || 0; });
+    (po || []).forEach(function (p) {
+      if (p.status !== 'open' && p.status !== 'part') return;
+      (p.lines || []).forEach(function (l) {
+        var left = r2(l.qty - l.got), at = p.due || addDays(p.day, lead[l.item] || 0);
+        if (left > 0 && at < day) inc[l.item] = r2((inc[l.item] || 0) + left);
+      });
+    });
+    var others = (o.others || []).filter(function (x) { return x.date >= today && x.date < day && x.orders > 0; });
+    return (items || []).filter(function (i) { return i.active; }).map(function (i) {
+      var set = i.per100 != null && i.per100 !== '', rate = set ? +i.per100 : (R[i.id] == null ? null : R[i.id]);
+      var b = base[i.id] || { per: 0 }, per = b.per || 0, min = i.min_qty || 0;
+      var r = { id: i.id, item: i, rate: rate, src: set ? 'set' : rate == null ? null : 'auto', per: per, days: n, incoming: inc[i.id] || 0, extra: 0,
+        before: null, need: null, after: null, short: null, by: addDays(day, -(i.lead_days || 0) - 1), late: false, status: 'norate' };
+      r.late = r.by < today;
+      if (rate === 0) { r.status = 'skip'; return r; }
+      if (rate != null) others.forEach(function (x) { r.extra = r2(r.extra + Math.max(0, rate * x.orders / 100 - per)); });
+      r.before = r2(i.qty - per * n - r.extra + r.incoming);
+      if (rate == null) return r;
+      if (!(o.orders > 0)) { r.status = 'noord'; return r; }
+      r.need = r2(rate * o.orders / 100);
+      r.after = r2(r.before - r.need);
+      r.short = Math.max(0, Math.ceil(r2(r.need + min - r.before)));
+      r.status = r.short > 0 ? (r.late ? 'late' : 'short') : 'ok';
+      return r;
+    });
+  }
+
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
     parseTSV: parseTSV, parseNum: parseNum, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
+    proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

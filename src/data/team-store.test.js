@@ -107,6 +107,89 @@ describe('store.js — ตัวคิดคลังของใช้', () => 
   });
 });
 
+describe('store.js — เตรียมของก่อนวันโปร', () => {
+  it('proKind / promoDays: เลขเบิ้ล 2.2–12.12 · 15 25 28 · วันที่เพิ่มเองในตารางกะ · 1.1 ไม่ใช่', () => {
+    expect(['2026-12-12', '2026-01-01', '2026-12-15', '2026-02-28', '2026-12-20'].map((d) => TS.proKind(d, [{ date: '2026-12-20' }])))
+      .toEqual(['double', null, 'mid', 'mid', 'extra']);
+    expect(TS.proKind('2026-12-20', [])).toBe(null);
+    expect(TS.promoDays(T, [{ date: '2026-12-20' }], 21).map((x) => [x.date, x.kind, x.label])).toEqual([
+      ['2026-12-12', 'double', '12.12'], ['2026-12-15', 'mid', '15 ธ.ค.'], ['2026-12-20', 'extra', '20 ธ.ค.'], ['2026-12-25', 'mid', '25 ธ.ค.'], ['2026-12-28', 'mid', '28 ธ.ค.'],
+    ]);
+  });
+
+  it('ordersOf: ออเดอร์ของวัน + ยอดคาดจากสมุดกะ · รหัสไม่ตรงวัน / ยอดคาด 0 / รายการอื่น ไม่เอา', () => {
+    const log = {
+      'orders-2026-12-01': { kind: 'orders', date: '2026-12-01', orders: 800 },
+      'orders-2026-12-02': { kind: 'orders', date: '2026-12-03', orders: 5 },
+      'fcast-2026-12-15': { kind: 'fcast', date: '2026-12-15', orders: 2000 },
+      'fcast-2026-12-16': { kind: 'fcast', date: '2026-12-16', orders: 0 },
+      'done-2026-12-01-m': { kind: 'done', date: '2026-12-01', time: '17:00' },
+    };
+    expect(TS.ordersOf(log)).toEqual({ orders: { '2026-12-01': 800 }, fcast: { '2026-12-15': 2000 } });
+    expect(TS.ordersOf(null)).toEqual({ orders: {}, fcast: {} });
+  });
+
+  it('orderStats: วันธรรมดาเฉลี่ย 30 วัน (ไม่นับวันโปร / วันนี้) · วันโปรแบบเดียวกัน 3 ครั้งล่าสุด', () => {
+    const st = TS.orderStats({
+      '2026-09-09': 1000, '2026-10-10': 2000, '2026-11-11': 3000, '2026-11-25': 1500,
+      '2026-11-05': 700, '2026-12-01': 800, '2026-12-02': 1000, '2026-12-10': 900, '2026-12-11': 9999,
+    }, T, [{ date: '2026-12-20' }]);
+    expect([st.normal, st.normalDays]).toEqual([900, 3]);
+    const g = st.guess('2026-12-12');
+    expect([g.kind, g.orders, g.last.map((x) => x.date)]).toEqual(['double', 2000, ['2026-11-11', '2026-10-10', '2026-09-09']]);
+    expect(st.guess('2026-12-15')).toMatchObject({ kind: 'mid', orders: 1500 });
+    expect(st.guess('2026-12-20')).toMatchObject({ kind: 'extra', orders: null, last: [] });
+  });
+
+  it('rates: (เบิก − คืน) ÷ ออเดอร์ × 100 ถึงเมื่อวาน · วันลืมกรอกใช้ค่ากลาง (วันหยุดไม่นับ) · รายการที่กลับแล้วไม่นับ · ข้อมูลน้อย = ยังไม่รู้', () => {
+    seq = 0;
+    const items = [item('S0001'), item('S0002'), item('S0003')];
+    const orders = {};
+    for (let d = '2026-11-11'; d <= '2026-12-10'; d = TS.addDays(d, 1)) if (d !== '2026-12-01' && d !== '2026-12-02') orders[d] = 1000;
+    orders['2026-11-11'] = 3000;
+    const moves = [
+      mv('2026-11-11', 'S0001', 'adj', 2000), mv('2026-11-15', 'S0001', 'out', -200), mv('2026-12-05', 'S0001', 'out', -120), mv('2026-12-06', 'S0001', 'ret', 10),
+      mv('2026-11-20', 'S0001', 'out', -100), mv('2026-11-20', 'S0002', 'out', -31), mv(T, 'S0001', 'out', -50),
+    ];
+    moves.push(mv('2026-11-20', 'S0001', 'undo', 100, { undo: 5 }));
+    const r = TS.rates(items, moves, orders, { today: T, days: 90, hol: [{ date: '2026-12-02', name: 'วันหยุดสมมติ' }] });
+    expect([r.start, r.end, r.span, r.have, r.missing, r.orders, r.ok]).toEqual(['2026-11-11', '2026-12-10', 30, 28, 1, 31000, true]);
+    expect(r.by).toEqual({ S0001: { used: 310, rate: 1 }, S0002: { used: 31, rate: 0.1 }, S0003: { used: 0, rate: 0 } });
+    const few = TS.rates(items, moves, { '2026-12-06': 900, '2026-12-07': 900, '2026-12-08': 900 }, { today: T, days: 90 });
+    expect([few.ok, few.by.S0001.rate]).toEqual([false, null]);
+  });
+
+  it('promoPlan: เหลือก่อนวันโปร (ใช้ปกติ + วันโปรก่อนหน้า + ใบสั่งที่ทัน) · วันโปรใช้ · ควรสั่ง (เผื่อจุดสั่ง) · สั่งภายใน · สถานะ', () => {
+    seq = 0;
+    const items = [
+      item('S0001', { qty: 500, min_qty: 100, lead_days: 2, per100: 100 }),   // ตั้งเอง 100/100 ออเดอร์ ใช้ปกติ 50/วัน
+      item('S0002', { qty: 100, min_qty: 10, lead_days: 7, per100: null }),   // จากของจริง 2/100 · ใบสั่งมาหลังวันโปร ไม่นับ
+      item('S0003', { qty: 10, per100: 0 }),                                   // ไม่เกี่ยวกับออเดอร์
+      item('S0004', { qty: 5, lead_days: 3 }),                                 // ยังไม่รู้ · ใบสั่งไม่มีกำหนดส่ง = วันสั่ง + วันรอของ
+      item('S0005', { qty: 10, lead_days: 7 }),                                // จากของจริง 5/100 · สั่งไม่ทันแล้ว
+      item('S0006', { qty: 10, active: false }),
+    ];
+    const moves = [mv('2026-11-12', 'S0001', 'adj', 2000), mv('2026-11-20', 'S0001', 'out', -1500)];
+    const po = [
+      { id: 1, day: '2026-12-10', due: '2026-12-13', status: 'open', lines: [{ item: 'S0001', qty: 3000, got: 0 }] },
+      { id: 2, day: '2026-12-10', due: '2026-12-20', status: 'open', lines: [{ item: 'S0002', qty: 50, got: 0 }] },
+      { id: 3, day: '2026-12-10', due: null, status: 'part', lines: [{ item: 'S0004', qty: 30, got: 10 }] },
+      { id: 4, day: '2026-12-01', due: '2026-12-05', status: 'done', lines: [{ item: 'S0001', qty: 99, got: 99 }] },
+    ];
+    const o = { today: T, day: '2026-12-15', orders: 1500, others: [{ date: '2026-12-12', orders: 2000 }, { date: '2026-12-20', orders: 9000 }], rates: { S0002: 2, S0005: 5 }, days: 30 };
+    const rows = TS.promoPlan(items, moves, po, o);
+    const pick = (r) => [r.id, r.src, r.rate, r.per, r.incoming, r.extra, r.before, r.need, r.after, r.short, r.by, r.status];
+    expect(rows.map(pick)).toEqual([
+      ['S0001', 'set', 100, 50, 3000, 1950, 1350, 1500, -150, 250, '2026-12-12', 'short'],
+      ['S0002', 'auto', 2, 0, 0, 40, 60, 30, 30, 0, '2026-12-07', 'ok'],
+      ['S0003', 'set', 0, 0, 0, 0, null, null, null, null, '2026-12-07', 'skip'],
+      ['S0004', null, null, 0, 20, 0, 25, null, null, null, '2026-12-11', 'norate'],
+      ['S0005', 'auto', 5, 0, 0, 100, -90, 75, -165, 165, '2026-12-07', 'late'],
+    ]);
+    expect(TS.promoPlan(items, moves, po, { ...o, orders: null }).map((r) => r.status)).toEqual(['noord', 'noord', 'skip', 'norate', 'noord']);
+  });
+});
+
 describe('หน้า store/index.html — อยู่ในแอปทีม หน้าตาเดียวกับตารางกะ / สมุดกะ', () => {
   const html = read('team/store/index.html');
   const head = html.slice(0, html.indexOf('</head>'));

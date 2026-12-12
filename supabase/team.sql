@@ -508,6 +508,8 @@ create table if not exists public.store_items (
   at        timestamptz not null default now(),
   by        text not null default ''
 );
+-- team_v5_store_per100: ใช้ต่อ 100 ออเดอร์ (เตรียมของก่อนวันโปร) · ว่าง = ให้แอปคิดจากที่เบิกจริง ÷ ออเดอร์ในสมุดกะ · 0 = ไม่เกี่ยวกับออเดอร์
+alter table public.store_items add column if not exists per100 numeric(14,2) check (per100 is null or per100 between 0 and 100000);
 create unique index if not exists store_items_name on public.store_items (lower(name)) where active;
 create unique index if not exists store_items_barcode on public.store_items (barcode) where active and barcode <> '';
 
@@ -692,7 +694,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   who text := public.store_who(true);
   it jsonb; cur public.store_items; hit boolean; v_id text; v_name text; v_bar text; v_act boolean;
-  v_min numeric; v_price numeric; v_lead numeric; v_sort numeric; v_qty numeric; k int; n int;
+  v_min numeric; v_price numeric; v_lead numeric; v_sort numeric; v_qty numeric; v_p100 numeric; k int; n int;
   mv public.store_moves; bat bigint; out_items jsonb := '[]'; out_moves jsonb := '[]';
 begin
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
@@ -719,6 +721,13 @@ begin
        or v_sort is null or v_sort <> trunc(v_sort) or v_sort < 0 or v_sort > 99999 then
       raise exception 'ตัวเลขไม่ถูกต้อง: %', v_name using errcode = 'P0001';
     end if;
+    -- ใช้ต่อ 100 ออเดอร์: null / "" = ให้แอปคิดเอง · ตัวเลข 0–100000
+    if it ? 'per100' and jsonb_typeof(it -> 'per100') <> 'null' and coalesce(it ->> 'per100', '') <> '' then
+      v_p100 := public.store_num(it -> 'per100');
+      if v_p100 is null or v_p100 < 0 or v_p100 > 100000 then raise exception 'ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: %', v_name using errcode = 'P0001'; end if;
+    else
+      v_p100 := case when it ? 'per100' then null when hit then cur.per100 else null end;
+    end if;
     if not hit and not (it ? 'sort') then select coalesce(max(sort), -1) + 1 into v_sort from public.store_items; end if;
     v_act := case when jsonb_typeof(it -> 'active') = 'boolean' then (it ->> 'active')::boolean when hit then cur.active else true end;
     if hit and cur.active and not v_act and cur.qty <> 0 then
@@ -742,17 +751,17 @@ begin
         cat = case when it ? 'cat' then public.store_txt(it -> 'cat', 40) else cat end,
         size = case when it ? 'size' then public.store_txt(it -> 'size', 40) else size end,
         place = case when it ? 'place' then public.store_txt(it -> 'place', 40) else place end,
-        barcode = v_bar, min_qty = v_min, price = v_price, lead_days = v_lead, sort = v_sort,
+        barcode = v_bar, min_qty = v_min, price = v_price, lead_days = v_lead, sort = v_sort, per100 = v_p100,
         note = case when it ? 'note' then public.store_txt(it -> 'note', 120) else note end,
         active = v_act, at = now(), by = who
       where id = v_id returning * into cur;
     else
       select coalesce(max(substr(id, 2)::int), 0) + 1 into n from public.store_items;
       v_id := 'S' || case when n < 10000 then lpad(n::text, 4, '0') else n::text end;
-      insert into public.store_items (id, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty, by)
+      insert into public.store_items (id, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty, by, per100)
       values (v_id, v_name, coalesce(nullif(public.store_txt(it -> 'unit', 20), ''), 'ชิ้น'), public.store_txt(it -> 'cat', 40),
         public.store_txt(it -> 'size', 40), public.store_txt(it -> 'place', 40), v_bar, v_min, v_price, v_lead, v_sort,
-        public.store_txt(it -> 'note', 120), v_act, v_qty, who)
+        public.store_txt(it -> 'note', 120), v_act, v_qty, who, v_p100)
       returning * into cur;
       if v_qty > 0 then
         select coalesce(max(id), 0) + 1 into n from public.store_moves;
