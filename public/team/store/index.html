@@ -26,6 +26,7 @@
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script><!-- กดปุ่มรัวๆ บนมือถือไม่ซูม -->
+<script src="../team-art.js"></script><!-- แถบหัวน้องกล่องบนรูปใบสั่งส่ง LINE -->
 <script src="store-db.js"></script>
 <script src="store.js"></script>
 <style>
@@ -205,9 +206,40 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .scan .sbar{display:flex;gap:8px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0F172A;color:#fff;font-size:14px}
 .scan .sbar .btn{background:#1E293B;color:#fff;border-color:#334155}
 
+/* ใบสั่งซื้อ: หน้าต่างดูรูป (ส่ง LINE) + หน้า A4 (#print-area .pod) */
+.pod-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.pod-prev{background:var(--wms-bg);border:1px solid var(--wms-border);border-radius:10px;padding:8px;max-height:58vh;overflow:auto;text-align:center}
+.pod-prev img{max-width:100%;height:auto;border-radius:6px;background:#fff;box-shadow:0 2px 10px rgba(15,23,42,.12)}
+.pod-prev img:not([src]){display:none}
+.pod-msg{font-size:12.5px;color:var(--wms-muted);margin-top:8px;min-height:18px}
+.pod-msg.ok{color:var(--ok)} .pod-msg.err{color:var(--bad)}
+
 /* ป้าย QR สำหรับพิมพ์ */
 #print-area{display:none}
+@page{size:A4;margin:12mm}
 @media print{
+  dialog.dlg::backdrop{background:transparent}
+  .pod{color:#000;font-size:10.5pt;line-height:1.45}
+  .pod-h{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;border-bottom:2px solid #000;padding-bottom:3mm;margin-bottom:4mm}
+  .pod-t{font-size:20pt;font-weight:700;line-height:1.2} .pod-s{font-size:9.5pt;color:#444}
+  .pod-no{text-align:right} .pod-no b{font-size:13pt}
+  .pod-cx{display:inline-block;border:2px solid #b91c1c;color:#b91c1c;font-weight:700;padding:0 3mm;margin-left:3mm;font-size:11pt}
+  .pod-info{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 8mm;margin-bottom:4mm}
+  .pod-info div{border-bottom:1px dotted #999;padding:1mm 0;display:flex;gap:2mm}
+  .pod-info span{color:#555;flex:none;width:26mm}
+  .pod-info .full{grid-column:1 / -1}
+  .pod table{border-collapse:collapse;width:100%;table-layout:fixed}
+  .pod th,.pod td{border:1px solid #888;padding:1.4mm 2mm;vertical-align:top;box-sizing:border-box}
+  .pod td{overflow-wrap:anywhere}
+  .pod th{background:#eee;font-weight:700;text-align:center;font-size:9.5pt}
+  .pod td.num{text-align:right;white-space:nowrap} .pod td.c{text-align:center}
+  .pod td.sz{color:#555;font-size:9pt}
+  .pod tfoot td{font-weight:700;background:#f6f6f6}
+  .pod-words{margin:2mm 0 0;text-align:right;font-weight:600}
+  .pod-sig{display:grid;grid-template-columns:repeat(3,1fr);gap:10mm;margin-top:16mm;text-align:center;font-size:10pt;break-inside:avoid}
+  .pod-sig .ln{border-bottom:1px solid #000;height:14mm;margin-bottom:2mm}
+  .pod-sig small{display:block;color:#555}
+  .pod-foot{margin-top:10mm;font-size:8.5pt;color:#666;display:flex;justify-content:space-between}
   body *{visibility:hidden}
   #print-area,#print-area *{visibility:visible}
   #print-area{display:block;position:absolute;left:0;top:0;width:100%}
@@ -466,7 +498,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var fi = $('dlg-b').querySelector('[autofocus]'); if (fi) fi.focus();
   }
   function closeDlg() { if (dlg.open) dlg.close(); }
-  dlg.addEventListener('close', function () { var c = dlgOk; dlgOk = null; if (c) c(); });
+  // เหตุการณ์ปิดมาช้ากว่าคำสั่ง — ถ้าเปิดหน้าต่างใหม่ไปแล้ว (เช่น บันทึกใบสั่งแล้วเปิดหน้าพิมพ์ต่อ) อย่าไปเรียกตัวปิดของหน้าต่างใหม่
+  dlg.addEventListener('close', function () { if (dlg.open) return; var c = dlgOk; dlgOk = null; if (c) c(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) closeDlg(); });
   /** ถามเหตุผลในหน้าต่างของแอป (แทน prompt ของเบราว์เซอร์) — ตอบ = ข้อความ · ปิด / ไม่ทำ = null */
   var askRes = null;
@@ -1784,7 +1817,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var q = 0, g = 0, v = 0, late = (p.status === 'open' || p.status === 'part') && p.due && p.due < t;
       p.lines.forEach(function (l) { q += l.qty; g += Math.min(l.got, l.qty); v += l.qty * l.price; });
       var st = PO_TAG[p.status], open = UI.o.open[p.id];
-      var acts = '';
+      var acts = '<button type="button" class="btn sm" data-po="doc" data-id="' + p.id + '" title="พิมพ์ A4 / รูปส่ง LINE" aria-label="ใบสั่ง ' + esc(p.no) + ' พิมพ์ A4 หรือรูปส่ง LINE">📄</button> ';
       if ((p.status === 'open' || p.status === 'part') && canEdit()) acts += '<button type="button" class="btn sm pri" data-po="recv" data-id="' + p.id + '">รับของ</button> ';
       if ((p.status === 'open' || p.status === 'part') && isHead()) acts += '<button type="button" class="btn sm" data-po="edit" data-id="' + p.id + '">แก้</button> <button type="button" class="btn sm danger" data-po="cancel" data-id="' + p.id + '">ยกเลิก</button>';
       h += '<tr class="' + (p.status === 'cancel' ? 'off' : '') + '"><td class="nm">' + esc(p.no) + '</td><td>' + esc(p.sup) + '</td><td class="hide-sm">' + TS.thDay(p.day, t) + '</td>' +
@@ -1798,6 +1831,157 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
     $('o-list').innerHTML = h + '</tbody></table></div>';
   }
+  /* ══ ใบสั่งซื้อ A4 / รูปส่ง LINE ══
+     A4 = HTML ใน #print-area (พิมพ์ / บันทึก PDF จากเบราว์เซอร์) · LINE = รูป PNG พื้นขาว (คัดลอก / แชร์ / โหลด) แบบเดียวกับรูปของสมุดกะ / ตารางกะ */
+  var POD = { seq: 0, cur: null, doc: null }, POD_FONT = "'Inter','Noto Sans Thai',sans-serif";
+  function money2(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function podMsg(t, cls) { var m = $('pod-msg'); if (m) { m.textContent = t; m.className = 'pod-msg' + (cls ? ' ' + cls : ''); } }
+  function poDocOpen(id) {
+    var p = D && D.po.filter(function (x) { return x.id === id; })[0];
+    if (!p) return toast('ไม่พบใบสั่งนี้ — ลองรีเฟรช', true);
+    var d = TS.poDoc(p, D.items);
+    POD.doc = d;
+    openDlg('ใบสั่งซื้อ ' + d.no,
+      '<div class="pod-acts"><button type="button" class="btn pri" data-pod="print">🖨 พิมพ์ A4 / PDF</button>' +
+      '<button type="button" class="btn" data-pod="copy">📋 คัดลอกรูป</button><button type="button" class="btn" data-pod="share" hidden>📤 แชร์</button>' +
+      '<button type="button" class="btn" data-pod="save">⬇️ โหลดรูป</button></div>' +
+      '<div class="pod-prev"><img alt="รูปใบสั่งซื้อ ' + esc(d.no) + '"></div><div class="pod-msg" id="pod-msg" role="status">⏳ กำลังทำรูป…</div>',
+      '<button type="button" class="btn" data-close>ปิด</button>', { wide: true, onClose: podClose });
+    podRender(d);
+  }
+  function podClose() { POD.seq++; if (POD.cur) URL.revokeObjectURL(POD.cur.url); POD.cur = null; }
+  async function podRender(d) {
+    var seq = ++POD.seq, art = null;
+    try { await Promise.all([400, 600, 700].map(function (w) { return document.fonts.load(w + ' 16px ' + POD_FONT, 'กขค ABC 123'); })); } catch (e) { /* ใช้ฟอนต์เครื่อง */ }
+    try { art = window.TeamArt ? await TeamArt.load(TeamArt.url('line-month')) : null; } catch (e) { art = null; }
+    if (seq !== POD.seq) return;
+    var blob = await new Promise(function (ok) { podDraw(d, art).toBlob(ok, 'image/png'); });
+    var im = $('dlg-b').querySelector('.pod-prev img');
+    if (seq !== POD.seq || !im) return;
+    if (!blob) return podMsg('ทำรูปไม่ได้ ลองใหม่อีกครั้ง', 'err');
+    if (POD.cur) URL.revokeObjectURL(POD.cur.url);
+    var name = 'ใบสั่งซื้อ ' + d.no + '.png', file = new File([blob], name, { type: 'image/png' }), can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { can = false; }
+    POD.cur = { blob: blob, file: file, name: name, url: URL.createObjectURL(blob) };
+    im.src = POD.cur.url;
+    var B = $('dlg-b'), phone = can && matchMedia('(pointer:coarse)').matches;
+    B.querySelector('[data-pod="share"]').hidden = !can;
+    B.querySelector('[data-pod="share"]').classList.toggle('pri', phone);   // มือถือ: ปุ่มหลัก = แชร์ไป LINE
+    B.querySelector('[data-pod="print"]').classList.toggle('pri', !phone);
+    podMsg(phone ? 'กด 📤 แชร์ แล้วเลือก LINE · หรือ 🖨 พิมพ์ A4'
+      : 'กด 📋 คัดลอกรูป แล้วไปกด Ctrl+V ในแชท LINE · หรือ 🖨 พิมพ์ A4 (เลือก "บันทึกเป็น PDF" ได้)');
+  }
+  /** รูปส่ง LINE กว้าง 1080 พื้นขาว — หัวน้องกล่อง · ร้าน / วันสั่ง / ของเข้า / รวม · ตารางรายการ · รวมเป็นตัวหนังสือ */
+  function podDraw(d, art) {
+    var F = POD_FONT, Wd = 1080, P = 32, S = 2, CW = Wd - P * 2, RH = 36, cv = document.createElement('canvas'), c = cv.getContext('2d');
+    function tx(s, x, y, px, w, col, al) { c.font = (w || 400) + ' ' + px + 'px ' + F; c.fillStyle = col || '#0f172a'; c.textAlign = al || 'left'; c.fillText(String(s), x, y); return c.measureText(String(s)).width; }
+    function fit(s, w, px, wt) { c.font = (wt || 400) + ' ' + px + 'px ' + F; s = String(s); if (c.measureText(s).width <= w) return s; while (s.length > 1 && c.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+    function wrap(s, w, px, wt) {   // ตัดบรรทัดตามคำไทย (Intl.Segmenter) · เครื่องเก่า = ตามตัวอักษร โดยสระ / วรรณยุกต์ติดไปกับตัวหน้า
+      c.font = (wt || 400) + ' ' + px + 'px ' + F; s = String(s);
+      var parts = window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter('th', { granularity: 'word' }).segment(s), function (g) { return g.segment; }) : s.match(/.[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]*/g) || [];
+      var out = [], ln = '';
+      parts.forEach(function (ch) { if (c.measureText(ln + ch).width > w && ln) { out.push(ln); ln = ch.replace(/^ +/, ''); } else ln += ch; });
+      if (ln) out.push(ln);
+      return out;
+    }
+    var cols = [{ t: '#', w: .06 }, { t: 'รายการ', w: d.got ? .34 : .42, al: 'left' }, { t: 'จำนวน', w: .13 }, { t: 'หน่วย', w: .09 }, { t: 'ราคา/หน่วย', w: .14 }, { t: 'รวม (บาท)', w: .16 }];
+    if (d.got) cols.splice(4, 0, { t: 'รับแล้ว', w: .08 });
+    var note = d.note ? wrap('หมายเหตุ: ' + d.note, CW, 14) : [], words = wrap('(' + d.words + ')', CW, 14, 600);
+    var BH = art ? 110 : 0, Hd = (BH || 70) + P + 84 + 20 + note.length * 22 + (note.length ? 10 : 0) + RH * (d.lines.length + 2) + 14 + words.length * 22 + 40 + P;
+    cv.width = Wd * S; cv.height = Hd * S; c.scale(S, S); c.fillStyle = '#fff'; c.fillRect(0, 0, Wd, Hd); c.textBaseline = 'middle';
+    var st = PO_TAG[d.status] || ['', ''], title = 'ใบสั่งซื้อ ' + d.no, sub = 'คลังของใช้ · ทีม Outbound' + (d.by ? ' · สร้างโดย ' + d.by : ''), y;
+    if (art) { var aw = TeamArt.band(c, art, 0, 0, Wd, BH), x0 = Math.round(aw * 0.34); tx(fit(title, Wd - x0 - 150, 28, 700), x0, BH / 2 - 12, 28, 700, '#fff'); tx(fit(sub, Wd - x0 - 150, 15, 500), x0, BH / 2 + 20, 15, 500, 'rgba(255,255,255,.92)'); y = BH + P; }
+    else { tx(title, P, P + 16, 28, 700); tx(sub, P, P + 46, 15, 400, '#64748b'); y = 70 + P; }
+    // สถานะมุมขวาบน
+    var sc = { open: ['#e0f2fe', '#0369a1'], part: ['#fef3c7', '#b45309'], done: ['#dcfce7', '#15803d'], cancel: ['#fee2e2', '#b91c1c'] }[d.status] || ['#f1f5f9', '#475569'];
+    c.font = '700 15px ' + F; var sw = c.measureText(st[1]).width + 28, sy = art ? BH / 2 - 17 : P + 2;
+    c.fillStyle = sc[0]; c.beginPath(); if (c.roundRect) c.roundRect(Wd - P - sw, sy, sw, 34, 17); else c.rect(Wd - P - sw, sy, sw, 34); c.fill(); tx(st[1], Wd - P - sw / 2, sy + 18, 15, 700, sc[1], 'center');
+    // ช่อง 4 ช่อง
+    var tw = (CW - 36) / 4, tiles = [['ร้าน', d.sup || '—'], ['วันที่สั่ง', TS.thFull(d.day)], ['กำหนดของเข้า', d.due ? TS.thFull(d.due) : 'ไม่ระบุ'], ['รวม', money2(d.total) + ' ฿']];
+    tiles.forEach(function (t, i) {
+      var x = P + i * (tw + 12);
+      c.fillStyle = '#f8fafc'; c.fillRect(x, y, tw, 84); c.fillStyle = i === 3 ? '#4f46e5' : '#e2e8f0'; c.fillRect(x, y, 4, 84);
+      tx(t[0], x + 16, y + 22, 13, 600, '#64748b');
+      var px = i === 3 ? 24 : 19, ln = wrap(t[1], tw - 28, 15, 700);
+      c.font = '700 ' + px + 'px ' + F;
+      if (i === 0 && c.measureText(t[1]).width > tw - 28 && ln.length > 1) {   // ชื่อร้านยาว → 2 บรรทัดตัวเล็กลง (ชื่อร้านต้องอ่านครบ)
+        tx(ln[0], x + 16, y + 46, 15, 700); tx(fit(ln.slice(1).join(''), tw - 28, 15, 700), x + 16, y + 68, 15, 700);
+      } else tx(fit(t[1], tw - 28, px, 700), x + 16, y + 56, px, 700, i === 3 ? '#3730a3' : '#0f172a');
+    });
+    y += 84 + 20;
+    note.forEach(function (l) { tx(l, P, y + 8, 14, 400, '#334155'); y += 22; });
+    if (note.length) y += 10;
+    // ตาราง
+    var xs = [], x = P;
+    cols.forEach(function (k) { xs.push(x); x += k.w * CW; });
+    function at(k, i) { return k.al === 'left' ? xs[i] + 12 : xs[i] + k.w * CW / 2; }
+    c.fillStyle = '#f1f5f9'; c.fillRect(P, y, CW, RH);
+    cols.forEach(function (k, i) { tx(k.t, at(k, i), y + RH / 2, 13, 700, '#475569', k.al === 'left' ? 'left' : 'center'); });
+    d.lines.forEach(function (l, j) {
+      var yy = y + RH * (j + 1);
+      if (j % 2) { c.fillStyle = '#fafafa'; c.fillRect(P, yy, CW, RH); }
+      c.fillStyle = '#e2e8f0'; c.fillRect(P, yy + RH - 1, CW, 1);
+      var vals = [l.n, l.name + (l.size ? ' (' + l.size + ')' : ''), TS.fmt(l.qty), l.unit, money2(l.price), money2(l.amount)];
+      if (d.got) vals.splice(4, 0, TS.fmt(l.got));
+      vals.forEach(function (v, i) { var k = cols[i]; tx(fit(v, k.w * CW - 16, 14, i === 1 ? 600 : 400), at(k, i), yy + RH / 2, 14, i === 1 ? 600 : 400, '#0f172a', k.al === 'left' ? 'left' : 'center'); });
+    });
+    y += RH * (d.lines.length + 1);
+    c.fillStyle = '#eef2ff'; c.fillRect(P, y, CW, RH);
+    tx('รวม ' + d.lines.length + ' รายการ', P + 12, y + RH / 2, 15, 700, '#3730a3');
+    tx(money2(d.total) + ' บาท', Wd - P - 12, y + RH / 2, 17, 700, '#3730a3', 'right');
+    y += RH + 14;
+    words.forEach(function (l) { tx(l, Wd - P, y + 8, 14, 600, '#334155', 'right'); y += 22; });
+    tx('ราคาประมาณจากราคาล่าสุดในคลัง · ยืนยันราคากับร้านอีกครั้ง', P, Hd - P + 2, 12, 400, '#94a3b8');
+    tx('ทำรูปเมื่อ ' + new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), Wd - P, Hd - P + 2, 12, 400, '#94a3b8', 'right');
+    return cv;
+  }
+  async function podCopy() {
+    if (!POD.cur) return;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': POD.cur.blob })]); podMsg('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย', 'ok'); }
+    catch (e) { podMsg('เบราว์เซอร์นี้คัดลอกรูปไม่ได้ — กด ⬇️ โหลดรูป' + (navigator.canShare ? ' หรือ 📤 แชร์' : '') + ' แทน', 'err'); }
+  }
+  async function podShare() {
+    if (!POD.cur) return;
+    try { await navigator.share({ files: [POD.cur.file], title: POD.cur.name }); podMsg('✓ แชร์แล้ว', 'ok'); }
+    catch (e) { if (e.name !== 'AbortError') podMsg('แชร์ไม่ได้ — กด ⬇️ โหลดรูป แทน', 'err'); }
+  }
+  function podSave() {
+    if (!POD.cur) return;
+    var a = document.createElement('a'); a.href = POD.cur.url; a.download = POD.cur.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    podMsg('✓ โหลดรูปแล้ว', 'ok');
+  }
+  /** หน้า A4 — แบบฟอร์มใบสั่งซื้อ: หัว · ข้อมูลใบ · ตาราง (อย่างน้อย 10 แถว) · รวม + ตัวหนังสือ · ช่องเซ็น 3 ช่อง */
+  function podPrint(d) {
+    var st = PO_TAG[d.status] || ['', ''], cols = d.got ? 8 : 7;
+    var rows = d.lines.map(function (l) {
+      return '<tr><td class="c">' + l.n + '</td><td class="c">' + esc(l.id) + '</td><td>' + esc(l.name) + (l.size ? '<div class="sz">ขนาด ' + esc(l.size) + '</div>' : '') + '</td>' +
+        '<td class="num">' + TS.fmt(l.qty) + '</td><td class="c">' + esc(l.unit) + '</td><td class="num">' + money2(l.price) + '</td><td class="num">' + money2(l.amount) + '</td>' +
+        (d.got ? '<td class="num">' + TS.fmt(l.got) + '</td>' : '') + '</tr>';
+    });
+    for (var k = rows.length; k < 10; k++) rows.push('<tr>' + new Array(cols + 1).join('<td>&nbsp;</td>') + '</tr>');
+    $('print-area').innerHTML = '<div class="pod">' +
+      '<div class="pod-h"><div><div class="pod-t">ใบสั่งซื้อ' + (d.status === 'cancel' ? '<span class="pod-cx">ยกเลิกแล้ว</span>' : '') + '</div><div class="pod-s">Purchase Order · คลังของใช้ ทีม Outbound</div></div>' +
+      '<div class="pod-no"><div>เลขที่ <b>' + esc(d.no) + '</b></div><div>วันที่ ' + esc(TS.thFull(d.day)) + '</div></div></div>' +
+      '<div class="pod-info"><div><span>ร้าน / ผู้ขาย</span>' + esc(d.sup || '—') + '</div><div><span>กำหนดของเข้า</span>' + esc(d.due ? TS.thFull(d.due) : 'ไม่ระบุ') + '</div>' +
+      '<div><span>ผู้ขอซื้อ</span>' + esc(d.by || '—') + '</div><div><span>สถานะ</span>' + esc(st[1]) + '</div>' +
+      (d.note ? '<div class="full"><span>หมายเหตุ</span>' + esc(d.note) + '</div>' : '') + '</div>' +
+      '<table><thead><tr><th style="width:10mm">ที่</th><th style="width:17mm">รหัส</th><th>รายการ</th><th style="width:17mm">จำนวน</th><th style="width:13mm">หน่วย</th><th style="width:21mm">ราคา/หน่วย</th><th style="width:25mm">จำนวนเงิน</th>' +
+      (d.got ? '<th style="width:15mm">รับแล้ว</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody>' +
+      '<tfoot><tr><td colspan="6" style="text-align:right">รวมทั้งสิ้น</td><td class="num">' + money2(d.total) + '</td>' + (d.got ? '<td></td>' : '') + '</tr></tfoot></table>' +
+      '<div class="pod-words">(' + esc(d.words) + ')</div>' +
+      '<div class="pod-sig">' + [['ผู้ขอซื้อ', d.by], ['ผู้ตรวจสอบ', ''], ['ผู้อนุมัติ', '']].map(function (g) {
+        return '<div><div class="ln"></div>(' + (g[1] ? esc(g[1]) : '........................................') + ')<small>' + g[0] + '</small><small>วันที่ ......../......../........</small></div>';
+      }).join('') + '</div>' +
+      '<div class="pod-foot"><span>ราคาประมาณจากราคาล่าสุดในคลังของใช้ · ยืนยันราคากับร้านอีกครั้ง</span><span>พิมพ์เมื่อ ' + esc(new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + '</span></div></div>';
+    setTimeout(function () { window.print(); }, 100);
+  }
+  dlg.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pod]'); if (!b || !POD.doc) return;
+    var a = b.getAttribute('data-pod');
+    if (a === 'print') podPrint(POD.doc); else if (a === 'copy') podCopy(); else if (a === 'share') podShare(); else if (a === 'save') podSave();
+  });
+
   /* ฟอร์มใบสั่ง (หัวหน้า) */
   function poForm(p, lines) {
     var t = today(), cur = p || null;
@@ -1862,6 +2046,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var a = b.getAttribute('data-po'), id = +b.getAttribute('data-id'), B = $('dlg-b');
     var p = D.po.filter(function (x) { return x.id === id; })[0];
     if (a === 'edit') return poForm(p);
+    if (a === 'doc') return poDocOpen(id);
     if (a === 'cancel') {
       var why = await askNote('ยกเลิกใบสั่ง ' + p.no, '<p class="note">ของที่รับแล้วยังอยู่ในสต๊อก · ที่ค้างรับจะไม่รอแล้ว · ใบนี้แก้ไม่ได้อีก</p>', '', 'ยกเลิกใบนี้');
       if (why === null) return;
@@ -1888,6 +2073,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         var r = await api.savePO(po);
         closeDlg(); toast('✓ บันทึกใบสั่ง ' + r.no + ' แล้ว'); UI.o.pick = {}; UI.o.sug = {}; UI.p.pick = {}; UI.p.sug = {};
         await reload();
+        if (!id && r && r.id != null) poDocOpen(r.id);   // ใบใหม่ → เปิดหน้าพิมพ์ / ส่ง LINE ให้เลย
       } catch (e) { dlgErr(errText(e)); } finally { b.disabled = false; }
       return;
     }

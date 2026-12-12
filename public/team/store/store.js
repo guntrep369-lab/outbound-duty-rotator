@@ -20,6 +20,11 @@
  *   promoPlan(items, moves, po, o)    วันโปรวันหนึ่งต้องใช้เท่าไร เหลือพอไหม ต้องสั่งเท่าไร ภายในวันไหน
  *                                     o = {today, day, orders, others:[{date, orders}], rates, from, days}
  *
+ * ใบสั่งซื้อ A4 / รูปส่ง LINE
+ *   bahtText(n)                       จำนวนเงินเป็นตัวหนังสือ (แบบ BAHTTEXT ของ Excel) 10701.5 → หนึ่งหมื่นเจ็ดร้อยเอ็ดบาทห้าสิบสตางค์
+ *   thFull(day)                       '2026-12-12' → '12 ธันวาคม 2569'
+ *   poDoc(po, items)                  ข้อมูลใบสั่งพร้อมพิมพ์ {no, sup, day, due, note, status, by, lines:[{n, id, name, size, unit, qty, price, amount, got}], total, words, got}
+ *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
 (function (G) {
@@ -333,11 +338,52 @@
     });
   }
 
+  /* ══ ใบสั่งซื้อ A4 / รูปส่ง LINE ══ */
+  var TH_D = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'], TH_P = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+  /** ตัวเลขเต็ม (สตริงหลัก) → คำอ่าน · หลักหน่วยเป็น 1 ในเลขที่ยาวกว่าหนึ่งหลัก = เอ็ด */
+  function thWords(s) {
+    s = String(s).replace(/^0+/, '');
+    if (!s) return '';
+    if (s.length > 6) return thWords(s.slice(0, -6)) + 'ล้าน' + thSix(s.slice(-6), true);
+    return thSix(s, s.length > 1);
+  }
+  function thSix(s, big) {
+    var out = '', n = s.length;
+    for (var i = 0; i < n; i++) {
+      var d = +s[i], p = n - i - 1;
+      if (!d) continue;
+      if (p === 0 && d === 1 && big) out += 'เอ็ด';
+      else if (p === 1 && d === 2) out += 'ยี่สิบ';
+      else if (p === 1 && d === 1) out += 'สิบ';
+      else out += TH_D[d] + TH_P[p];
+    }
+    return out;
+  }
+  function bahtText(n) {
+    var x = Math.round(Math.abs(Number(n) || 0) * 100), b = Math.floor(x / 100), st = x % 100;
+    if (!x) return 'ศูนย์บาทถ้วน';
+    return (n < 0 ? 'ลบ' : '') + (b ? thWords(String(b)) + 'บาท' : '') + (st ? thWords(String(st)) + 'สตางค์' : 'ถ้วน');
+  }
+  function thFull(s) { if (!s) return ''; var p = String(s).slice(0, 10).split('-'); return +p[2] + ' ' + TH_MONTH[+p[1] - 1] + ' ' + (+p[0] + 543); }
+  /** ใบสั่งพร้อมพิมพ์ — ชื่อ / ขนาด / หน่วยจากรายการของ (ของที่ลบไปแล้วใช้รหัสแทนชื่อ) */
+  function poDoc(p, items) {
+    var by = {};
+    (items || []).forEach(function (i) { by[i.id] = i; });
+    var lines = (p.lines || []).map(function (l, k) {
+      var i = by[l.item] || {}, pr = l.price || 0;
+      return { n: k + 1, id: l.item, name: i.name || l.item, size: i.size || '', unit: i.unit || '', qty: l.qty, price: pr, amount: r2(l.qty * pr), got: l.got || 0 };
+    });
+    var total = r2(lines.reduce(function (a, l) { return a + l.amount; }, 0));
+    return { no: p.no, sup: p.sup || '', day: p.day, due: p.due || '', note: p.note || '', status: p.status, by: p.by || '',
+      lines: lines, total: total, words: bahtText(total), got: lines.some(function (l) { return l.got > 0; }) };
+  }
+
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
     parseTSV: parseTSV, parseNum: parseNum, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
+    bahtText: bahtText, thFull: thFull, poDoc: poDoc,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
