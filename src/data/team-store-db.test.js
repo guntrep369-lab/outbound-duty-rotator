@@ -182,6 +182,14 @@ async function story({ api, login }) {
   ] }));
   await step('A ใบแบ่งงวด งวดแรกเลยแล้ว', () => api.savePO({ sup: 'ร้านผลิตสมมติ', day: D(-10), lines: [{ item: 'S0002', qty: 20, plan: [{ due: D(-3), qty: 10 }, { due: D(5), qty: 10 }] }] }));
   await step('A สรุป ใบเลยงวด', () => api.summary());
+  const s2 = (plan, short) => api.savePO({ id: 4, lines: [{ item: 'S0002', qty: 20, plan, ...(short === undefined ? {} : { short }) }] });
+  await step('A ย้ายที่ขาด จดไว้', () => s2([{ due: D(5), qty: 20 }], [{ due: D(-3), qty: 10 }]));
+  await step('A แก้ใบที่จดขาด ไม่ส่ง short = เก็บเดิม', () => s2([{ due: D(5), qty: 15 }, { due: D(6), qty: 5 }]));
+  await step('A จดขาด วันว่าง', () => s2([{ due: D(5), qty: 20 }], [{ due: '', qty: 5 }]));
+  await step('A จดขาด ไม่ใช่รายการ', () => s2([{ due: D(5), qty: 20 }], 5));
+  await step('A จดขาด จำนวน 0', () => s2([{ due: D(5), qty: 20 }], [{ due: D(-3), qty: 0 }]));
+  await step('A จดขาด ไม่ใช่ก้อน', () => s2([{ due: D(5), qty: 20 }], ['x']));
+  await step('A ล้างที่จดขาด', () => s2([{ due: D(5), qty: 20 }], []));
   await step('A ยกเลิกใบแบ่งงวด', () => api.cancelPO(3, ''));
   await step('A ยกเลิกใบเลยงวด', () => api.cancelPO(4, ''));
 
@@ -339,6 +347,10 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(at('B รับงวดแรก (งวดยังอยู่)').po).toMatchObject({ status: 'part', lines: [{ item: 'S0001', got: 70.5, plan: [{ due: D(7), qty: 70.5 }, { due: D(14), qty: 30 }] }, {}, {}] });
     expect(at('A ใบแบ่งงวด งวดแรกเลยแล้ว')).toMatchObject({ id: 4, due: D(5), status: 'open' });
     expect(at('A สรุป ใบเลยงวด')).toMatchObject({ po: 3, po_late: 1 });   // ใบ 2 ไม่มีกำหนด · ใบ 3 งวดยังไม่ถึง · ใบ 4 งวดแรกเลยแล้ว (กำหนดใบยังไม่ถึง)
+    expect(at('A ย้ายที่ขาด จดไว้').lines[0]).toEqual({ item: 'S0002', qty: 20, price: 34, got: 0, plan: [{ due: D(5), qty: 20 }], short: [{ due: D(-3), qty: 10 }] });
+    expect(at('A แก้ใบที่จดขาด ไม่ส่ง short = เก็บเดิม').lines[0].short).toEqual([{ due: D(-3), qty: 10 }]);
+    ['A จดขาด วันว่าง', 'A จดขาด ไม่ใช่รายการ', 'A จดขาด จำนวน 0', 'A จดขาด ไม่ใช่ก้อน'].forEach((k) => expect(at(k)).toBe('ERR ข้อมูลไม่ถูกต้อง'));
+    expect(at('A ล้างที่จดขาด').lines[0].short).toBe(undefined);
     const ed = at('A แก้ใบแบ่งงวด ย้ายงวด');
     expect([ed.due, ed.lines[0].plan, ed.lines[0].got, ed.lines[1].plan]).toEqual([D(21), [{ due: D(7), qty: 70.5 }, { due: D(21), qty: 30 }], 70.5, undefined]);
     expect(at('A ยกเลิกใบ')).toMatchObject({ status: 'cancel', note: 'ยกเลิก: ร้านส่งไม่ได้ · แก้จำนวน',

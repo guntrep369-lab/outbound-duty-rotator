@@ -323,7 +323,7 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
     const r = TS.moveShort(p, '2027-01-05');
     expect(r.moved).toEqual([{ item: 'S0001', short: 150, from: ['2027-01-04'], to: '2027-01-11', add: false }]);
     expect(r.lines).toEqual([
-      { item: 'S0001', qty: 1721, price: 4.5, plan: [{ due: '2027-01-04', qty: 400 }, { due: '2027-01-11', qty: 771 }, { due: '2027-01-18', qty: 550 }] },
+      { item: 'S0001', qty: 1721, price: 4.5, plan: [{ due: '2027-01-04', qty: 400 }, { due: '2027-01-11', qty: 771 }, { due: '2027-01-18', qty: 550 }], short: [{ due: '2027-01-04', qty: 150 }] },
       { item: 'S0002', qty: 30, price: 10 },
       { item: 'S0003', qty: 60, price: 32, plan: [{ due: '2027-01-04', qty: 20 }, { due: '2027-01-11', qty: 40 }] },
     ]);
@@ -333,6 +333,11 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
     const r2 = TS.moveShort({ lines: [{ ...p.lines[0], got: 300 }] }, '2027-01-11');
     expect(r2.moved).toEqual([{ item: 'S0001', short: 871, from: ['2027-01-04', '2027-01-11'], to: '2027-01-18', add: false }]);
     expect(r2.lines[0].plan).toEqual([{ due: '2027-01-04', qty: 300 }, { due: '2027-01-18', qty: 1421 }]);
+    expect(r2.lines[0].short).toEqual([{ due: '2027-01-04', qty: 250 }, { due: '2027-01-11', qty: 621 }]);
+    // ย้ายซ้ำ (เช่น กลับรายการรับไปแล้ว) — ที่ขาดวันเดิมรวมกับของเดิม · บรรทัดที่ไม่ขาดก็ส่ง short เดิมไปด้วย
+    const again = TS.moveShort({ lines: [{ ...p.lines[0], got: 300, plan: r.lines[0].plan, short: r.lines[0].short }, { ...p.lines[2], short: [{ due: '2026-12-28', qty: 5 }] }] }, '2027-01-05');
+    expect(again.lines[0].short).toEqual([{ due: '2027-01-04', qty: 250 }]);
+    expect(again.lines[1].short).toEqual([{ due: '2026-12-28', qty: 5 }]);
     // งวดสุดท้ายผ่านไปแล้ว → งวดใหม่วันจันทร์ถัดจากวันนี้
     const r3 = TS.moveShort({ lines: [{ ...p.lines[0], got: 1700 }] }, '2027-01-20');
     expect(r3.moved).toEqual([{ item: 'S0001', short: 21, from: ['2027-01-18'], to: '2027-01-25', add: true }]);
@@ -340,6 +345,45 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
     // ไม่มีอะไรขาด (หรือส่งมาก่อนงวด) = null
     expect(TS.moveShort({ lines: [{ ...p.lines[0], got: 600 }] }, '2027-01-05')).toBe(null);
     expect(TS.moveShort(p, '2027-01-03')).toBe(null);
+  });
+
+  it('supScore: งวดตรงวันครบ · ส่งครบ % · ช้าเฉลี่ย · ค้างอยู่ · ที่ขาดย้ายไปงวดหน้ายังนับว่าไม่ครบ · ยกเลิกนับแค่ก่อนวันยกเลิก · วันนี้ยังไม่นับ', () => {
+    const mv = (po, item, day, qty, kind = 'in') => ({ po, item, day, qty, kind });
+    const po = [
+      // ร้าน ก: 3 งวด — 4 ม.ค. ครบตรงวัน · 11 ม.ค. มาช้า 2 วัน · 18 ม.ค. ขาด 40 ย้ายไปงวด 25 ม.ค. (วันนี้ = 25 ยังไม่นับ)
+      { id: 1, no: 'PO-A', sup: 'ร้าน ก สมมติ', status: 'part', day: '2026-12-28', due: '2027-01-25', closed: null, lines: [
+        { item: 'S0001', qty: 400, price: 1, got: 260, plan: [{ due: '2027-01-04', qty: 100 }, { due: '2027-01-11', qty: 100 }, { due: '2027-01-18', qty: 60 }, { due: '2027-01-25', qty: 140 }], short: [{ due: '2027-01-18', qty: 40 }] },
+      ] },
+      // ร้าน ข: ไม่แบ่งงวด ครบตรงวัน + ใบที่ยังไม่มา (ค้าง) · ใบไม่มีวันของเข้าไม่นับ
+      { id: 2, no: 'PO-B1', sup: 'ร้าน ข สมมติ', status: 'done', day: '2027-01-02', due: '2027-01-08', closed: '2027-01-08T03:00:00Z', lines: [{ item: 'S0002', qty: 10, price: 1, got: 10 }] },
+      { id: 3, no: 'PO-B2', sup: 'ร้าน ข สมมติ', status: 'open', day: '2027-01-10', due: '2027-01-20', closed: null, lines: [{ item: 'S0002', qty: 10, price: 1, got: 0 }] },
+      { id: 4, no: 'PO-B3', sup: 'ร้าน ข สมมติ', status: 'open', day: '2027-01-10', due: null, closed: null, lines: [{ item: 'S0002', qty: 10, price: 1, got: 0 }] },
+      // ยกเลิกวันที่ 15 (เวลาไทย): งวด 12 ม.ค. ไม่มา = นับ (cancel) · งวด 19 ม.ค. หลังยกเลิก = ไม่นับ
+      { id: 5, no: 'PO-C', sup: ' ร้าน ข สมมติ ', status: 'cancel', day: '2027-01-02', due: '2027-01-19', closed: '2027-01-14T18:00:00Z', lines: [
+        { item: 'S0003', qty: 20, price: 1, got: 0, plan: [{ due: '2027-01-12', qty: 10 }, { due: '2027-01-19', qty: 10 }] },
+      ] },
+    ];
+    const moves = [
+      mv(1, 'S0001', '2027-01-04', 100), mv(1, 'S0001', '2027-01-13', 100), mv(1, 'S0001', '2027-01-18', 60),
+      mv(1, 'S0001', '2027-01-18', 5), mv(1, 'S0001', '2027-01-18', -5, 'undo'),   // รับผิดแล้วกลับรายการ = ไม่นับ
+      mv(2, 'S0002', '2027-01-07', 10), mv(null, 'S0002', '2027-01-07', 99), mv(2, 'S0002', '2027-01-09', -3, 'out'),
+    ];
+    const r = TS.supScore(po, moves, '2027-01-01', '2027-01-25');
+    expect(r.rows).toEqual([
+      { sup: 'ร้าน ก สมมติ', po: 1, n: 3, ok: 1, okPct: 33, fill: 53, late: 2, open: 0 },   // ส่งครบ = (1 + 0 + 0.6) ÷ 3 = 53%
+      { sup: 'ร้าน ข สมมติ', po: 3, n: 3, ok: 1, okPct: 33, fill: 33, late: null, open: 1 },
+    ]);
+    expect(r.bad.map((b) => [b.no, b.due, b.ask, b.got, b.cut, b.st, b.late, b.done])).toEqual([
+      ['PO-B2', '2027-01-20', 10, 0, 0, 'open', 5, ''],
+      ['PO-A', '2027-01-18', 100, 60, 40, 'moved', 0, ''],
+      ['PO-C', '2027-01-12', 10, 0, 0, 'cancel', 0, ''],
+      ['PO-A', '2027-01-11', 100, 0, 0, 'late', 2, '2027-01-13'],
+    ]);
+    // ช่วงสั้นลง: เอาแค่ตั้งแต่ 12 ม.ค. — ตรงวัน 0% ทั้งคู่ → งวดเยอะกว่าขึ้นก่อน
+    expect(TS.supScore(po, moves, '2027-01-12', '2027-01-25').rows.map((x) => [x.sup, x.n, x.okPct])).toEqual([['ร้าน ข สมมติ', 2, 0], ['ร้าน ก สมมติ', 1, 0]]);
+    // รับก่อนช่วงที่โหลดมา (got มากกว่าที่เห็นในประวัติ) = ถือว่ามาทัน
+    expect(TS.supScore([po[1]], [], '2027-01-01', '2027-01-25').rows[0]).toMatchObject({ n: 1, ok: 1, okPct: 100, fill: 100 });
+    expect(TS.supScore([], [], '2027-01-01', '2027-01-25')).toEqual({ rows: [], bad: [] });
   });
 });
 
@@ -353,6 +397,16 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("await api.savePO({ id: id, no: p.no, sup: p.sup, day: p.day, due: '', note: p.note, lines: mv.lines });");
     expect(html).toMatch(/if \(isHead\(\)\) moveForm\(np, /);
     expect(html).toContain("poForm(null, ls, nm ? { mode: 'week', ym: ym, wd: nm.wd } : { mode: 'one' });");
+  });
+
+  it('🏅 คะแนนร้าน: ปุ่มที่ 3 ในแท็บสั่งซื้อ (#order/sup) · โหลดย้อนไม่เกิน 400 วัน และครั้งเดียวต่อช่วง (ไม่วนโหลดซ้ำ) · Excel', () => {
+    expect(html).toContain('<button type="button" data-om="sup">🏅 คะแนนร้าน</button>');
+    expect(html).toContain("if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' ? p[1] : 'plan';");
+    expect(html).toContain("cap = TS.addDays(t, -400);");
+    expect(html).toContain("if (RANGE.from > X.need && !spTried[X.need]) {");
+    expect(html).toContain("spBusy = false; spTried[X.need] = true;");
+    expect(html).toContain("S: TS.supScore(D.po, D.moves, from, t)");
+    expect(html).toMatch(/download\('คลังของใช้-คะแนนร้าน-'/);
   });
 
   it('เข้าด้วยบัญชีทีม (team-gate data-page="store") · โครง .wms-shell > เมนู + .wms-main · ที่อยู่ไฟล์สองชั้นขึ้นไป', () => {

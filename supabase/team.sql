@@ -549,7 +549,7 @@ create table if not exists public.store_po (
   day    date not null,
   due    date,
   note   text not null default '' check (length(note) <= 120),
-  lines  jsonb not null default '[]',         -- [{item, qty, price, got, plan?:[{due, qty}]}] · plan = แบ่งส่งเป็นงวด (team_v7)
+  lines  jsonb not null default '[]',         -- [{item, qty, price, got, plan?:[{due, qty}], short?:[{due, qty}]}] · plan = แบ่งส่งเป็นงวด (team_v7) · short = ที่ขาดย้ายไปงวดหน้า (team_v8)
   status text not null default 'open' check (status in ('open', 'part', 'done', 'cancel')),
   at     timestamptz not null default now(),
   by     text not null default '',
@@ -897,13 +897,14 @@ end $$;
 -- เลขใบว่าง = PO-ปปดด-nn ให้เอง · แก้แล้วจำนวนต้องไม่น้อยกว่าที่รับแล้ว · บรรทัดที่รับแล้วลบไม่ได้
 -- plan = แบ่งส่งเป็นงวด (ใบสั่งทั้งเดือน ส่งสัปดาห์ละครั้ง): ไม่เกิน 12 งวด · วันไม่ซ้ำ ไม่ก่อนวันสั่ง · รวมทุกงวด = จำนวนสั่ง
 --   มีงวด = กำหนดของเข้าของใบเป็นงวดสุดท้าย · รับของยังรับรวมต่อบรรทัด (ที่รับแล้วนับเข้างวดแรก ๆ ก่อน ฝั่งหน้าเว็บคิดเอง)
+-- short = ที่ร้านส่งขาดแล้วย้ายไปงวดหน้า [{due, qty}] ไม่เกิน 24 · ไม่ส่งมาตอนแก้ = เก็บของเดิม (คะแนนร้านยังเห็นว่างวดนั้นไม่ครบ)
 create or replace function public.store_po_save(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   who text := public.store_who(true);
   cur public.store_po; hit boolean := false; v_id bigint; v_no text; v_day date; v_due date; v_lines jsonb := '[]';
   l jsonb; i public.store_items; q numeric; pr numeric; g numeric; v_item text; seen text[] := '{}'; k int; old jsonb;
-  r jsonb; v_plan jsonb; rd date; rq numeric; v_sum numeric; v_dates date[]; v_last date;
+  r jsonb; v_plan jsonb; rd date; rq numeric; v_sum numeric; v_dates date[]; v_last date; v_short jsonb;
 begin
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
   if jsonb_typeof(p -> 'id') = 'number' then
@@ -958,8 +959,21 @@ begin
       select jsonb_agg(x order by x ->> 'due') into v_plan from jsonb_array_elements(v_plan) x;
       v_last := greatest(v_last, (select max(d) from unnest(v_dates) d));
     end if;
+    v_short := null;   -- ที่ขาดซึ่งย้ายไปงวดหน้าแล้ว (คะแนนร้าน) · ไม่ส่งมา = เก็บของเดิม (team_v8)
+    if l ? 'short' then
+      if jsonb_typeof(l -> 'short') <> 'array' or jsonb_array_length(l -> 'short') > 24 then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+      for r in select x from jsonb_array_elements(l -> 'short') x loop
+        if jsonb_typeof(r) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+        rd := public.store_date(r ->> 'due'); rq := public.store_num(r -> 'qty');
+        if rd is null or rq is null or rq <= 0 or rq > 1e9 then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+        v_short := coalesce(v_short, '[]'::jsonb) || jsonb_build_object('due', rd, 'qty', rq);
+      end loop;
+    elsif hit then
+      select x -> 'short' into v_short from jsonb_array_elements(cur.lines) x where x ->> 'item' = v_item limit 1;
+    end if;
     v_lines := v_lines || (jsonb_build_object('item', v_item, 'qty', q, 'price', pr, 'got', g)
-      || case when v_plan is null then '{}'::jsonb else jsonb_build_object('plan', v_plan) end);
+      || case when v_plan is null then '{}'::jsonb else jsonb_build_object('plan', v_plan) end
+      || case when v_short is null then '{}'::jsonb else jsonb_build_object('short', v_short) end);
   end loop;
   if v_last is not null then v_due := v_last; end if;   -- แบ่งงวด → ของเข้าครบ = งวดสุดท้าย
   if hit then

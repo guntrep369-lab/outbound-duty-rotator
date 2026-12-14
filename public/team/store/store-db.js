@@ -13,6 +13,7 @@
  *   post(kind 'in'|'out'|'ret'|'count', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
  *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?, plan?:[{due, qty}]}]}) → po                หัวหน้า · plan = แบ่งส่งเป็นงวด
+ *                                     short?:[{due, qty}] = ที่ขาดย้ายไปงวดหน้า (ไม่ส่งมาตอนแก้ = เก็บของเดิม)
  *   receivePO(id, day, [{item, qty, note?}], doc, note) → {batch, moves, items, po}
  *   cancelPO(id, note) → po                                                                                      หัวหน้า
  *   saveEquip([{id?, type, name, model, serial, place, price, bought, note}]) → {equip}                          หัวหน้า
@@ -360,8 +361,8 @@
           if (q == null || q <= 0 || q > 1e9) throw fail('จำนวนของ ' + i.name + ' ไม่ถูกต้อง');
           var pr = has(l, 'price') ? num(l.price) : i.price;
           if (pr == null || pr < 0 || pr > 1e9) throw fail('ราคาของ ' + i.name + ' ไม่ถูกต้อง');
-          var g = 0;
-          if (hit) { var o = cur.lines.filter(function (x) { return x.item === id; })[0]; if (o) g = o.got; }
+          var g = 0, o = hit ? cur.lines.filter(function (x) { return x.item === id; })[0] : null;
+          if (o) g = o.got;
           if (q < g) throw fail(i.name + ' รับแล้ว ' + fmt(g) + ' ' + i.unit + ' สั่งน้อยกว่านี้ไม่ได้');
           var line = { item: id, qty: q, price: pr, got: g };
           if (Array.isArray(l.plan) && l.plan.length) {   // แบ่งส่งเป็นงวด — กฎเดียวกับ store_po_save
@@ -383,6 +384,15 @@
             line.plan = pl.sort(function (a, b) { return cmp(a.due, b.due); });
             pl.forEach(function (r) { if (!last || r.due > last) last = r.due; });
           }
+          if (has(l, 'short')) {   // ที่ขาดซึ่งย้ายไปงวดหน้าแล้ว (คะแนนร้าน) — ไม่ส่งมา = เก็บของเดิม
+            if (!Array.isArray(l.short) || l.short.length > 24) throw fail('ข้อมูลไม่ถูกต้อง');
+            var shs = l.short.map(function (r) {
+              var sd = isObj(r) ? date(jtext(r.due)) : null, sq = isObj(r) ? num(r.qty) : null;
+              if (sd == null || sq == null || sq <= 0 || sq > 1e9) throw fail('ข้อมูลไม่ถูกต้อง');
+              return { due: sd, qty: sq };
+            });
+            if (shs.length) line.short = shs;
+          } else if (o && o.short) line.short = clone(o.short);
           vl.push(line);
         });
         if (last) vdue = last;   // แบ่งงวด → ของเข้าครบ = งวดสุดท้าย

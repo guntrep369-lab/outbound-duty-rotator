@@ -42,6 +42,12 @@
  *   nextMonth(po)                     ทำใบเดือนหน้าจากใบนี้ {ym, wd} — เดือนที่มีงวดมากสุด (เท่ากันเอาเดือนหลัง) + 1 · วันส่งที่ใช้บ่อยสุด · ไม่แบ่งงวด = null
  *   moveShort(po, today)              ย้ายที่ขาดของงวดที่ถึงแล้ว (วันงวด ≤ วันนี้) ไปงวดถัดไป → {lines, moved:[{item, short, from:[วัน], to, add}]} | null
  *                                     งวดที่ถึงแล้วเหลือเท่าที่รับ (รับ 0 = ตัดงวดออก) · ไม่มีงวดหลังวันนี้ = เพิ่มงวดใหม่วันเดิมของสัปดาห์ · จำนวนรวมเท่าเดิม
+ *                                     ที่ขาดจดไว้ในบรรทัด short:[{due, qty}] (งวดเดิมขาดเท่าไร) — คะแนนร้านยังเห็นว่างวดนั้นส่งไม่ครบ
+ *   supScore(po, moves, from, today)  คะแนนร้าน {rows, bad} — งวดที่ถึงกำหนดช่วง from..เมื่อวาน (วันนี้ยังส่งได้ ไม่นับ)
+ *                                     งวด = ใบ + วันส่ง · ตรงวันครบ = ทุกรายการได้ครบภายในวันงวด และไม่มีที่ขาดย้ายออก
+ *                                     ส่งครบ % = เฉลี่ยแต่ละรายการแต่ละงวด (ได้ภายในวันงวด ÷ ที่ขอ) · ช้าเฉลี่ย = วันที่ได้ครบ − วันงวด (เฉพาะที่มาช้า)
+ *                                     ค้างอยู่ = งวดที่เลยแล้วยังมาไม่ครบ · ใบยกเลิกนับเฉพาะงวดก่อนวันยกเลิก · ไม่แบ่งงวด = 1 งวดที่วันของเข้า (ไม่มีวัน = ไม่นับ)
+ *                                     ของเข้า = เบิก/รับ kind in + กลับรายการ undo ที่ผูกใบ (รับก่อนช่วงที่โหลด = ถือว่ามาทัน)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
@@ -473,7 +479,7 @@
       var o = { item: l.item, qty: l.qty, price: l.price };
       if (!(l.plan && l.plan.length)) return o;
       var R = rounds(l), past = R.filter(function (r) { return r.due <= t; }), short = r2(past.reduce(function (a, r) { return a + r.left; }, 0));
-      if (!(short > 0)) { o.plan = l.plan.map(function (r) { return { due: r.due, qty: r.qty }; }); return o; }
+      if (!(short > 0)) { o.plan = l.plan.map(function (r) { return { due: r.due, qty: r.qty }; }); if (l.short && l.short.length) o.short = l.short.slice(); return o; }
       var keep = past.filter(function (r) { return r.got > 0; }).map(function (r) { return { due: r.due, qty: r.got }; });
       var rest = R.filter(function (r) { return r.due > t; }).map(function (r) { return { due: r.due, qty: r.qty }; }), add = !rest.length;
       if (add) {   // ไม่มีงวดหลังวันนี้ → งวดใหม่ วันเดิมของสัปดาห์ (ถัดจากงวดสุดท้าย) หลังวันนี้
@@ -483,10 +489,65 @@
       }
       rest[0].qty = r2(rest[0].qty + short);
       o.plan = keep.concat(rest);
+      var sh = {};   // จดที่ขาดต่องวด (รวมของเดิม) ให้คะแนนร้านยังเห็น
+      (l.short || []).concat(past.filter(function (r) { return r.left > 0; }).map(function (r) { return { due: r.due, qty: r.left }; }))
+        .forEach(function (x) { sh[x.due] = r2((sh[x.due] || 0) + x.qty); });
+      o.short = Object.keys(sh).sort().map(function (d) { return { due: d, qty: sh[d] }; });
       moved.push({ item: l.item, short: short, from: past.filter(function (r) { return r.left > 0; }).map(function (r) { return r.due; }), to: rest[0].due, add: add });
       return o;
     });
     return moved.length ? { lines: lines, moved: moved } : null;
+  }
+  function bkkDay(iso) { var x = Date.parse(iso); return isNaN(x) ? '' : new Date(x + 7 * 3600e3).toISOString().slice(0, 10); }
+  function supScore(po, moves, from, t) {
+    var rec = {};   // ใบ|ของ → {วัน: รับสุทธิ}
+    (moves || []).forEach(function (m) {
+      if (m.po == null || (m.kind !== 'in' && m.kind !== 'undo')) return;
+      var o = rec[m.po + '|' + m.item] || (rec[m.po + '|' + m.item] = {});
+      o[m.day] = r2((o[m.day] || 0) + m.qty);
+    });
+    var S = {}, bad = [];
+    (po || []).forEach(function (p) {
+      var stop = p.status === 'cancel' ? bkkDay(p.closed) || p.day : '', sup = String(p.sup || '').trim() || 'ไม่ระบุร้าน';
+      (p.lines || []).forEach(function (l) {
+        var R = [];
+        if (l.plan && l.plan.length) {
+          var by = {}, at0 = function (d) { return by[d] || (by[d] = { due: d, qty: 0, cut: 0 }); };
+          l.plan.forEach(function (r) { at0(r.due).qty = r2(at0(r.due).qty + r.qty); });
+          (l.short || []).forEach(function (r) { at0(r.due).cut = r2(at0(r.due).cut + r.qty); });
+          R = Object.keys(by).sort().map(function (d) { return by[d]; });
+        } else if (p.due) R = [{ due: p.due, qty: l.qty, cut: 0 }];
+        if (!R.length) return;
+        var days = rec[p.id + '|' + l.item] || {}, ds = Object.keys(days).sort();
+        var pre = Math.max(0, r2((l.got || 0) - ds.reduce(function (a, d) { return a + days[d]; }, 0)));
+        var cum = function (d) { var s = pre; ds.forEach(function (x) { if (x <= d) s += days[x]; }); return r2(s); };
+        var fin = function (need) { var s = pre; if (s >= need) return ''; for (var j = 0; j < ds.length; j++) { s = r2(s + days[ds[j]]); if (s >= need) return ds[j]; } return null; };
+        var C = 0;
+        R.forEach(function (r) {
+          var prev = C; C = r2(C + r.qty);
+          if (r.due < from || r.due >= t || (stop && r.due >= stop)) return;
+          var ask = r2(r.qty + r.cut), got = Math.min(r.qty, Math.max(0, r2(cum(r.due) - prev))), end = r.qty > 0 ? fin(C) : null;
+          var st = !r.cut && r.qty > 0 && got >= r.qty ? 'ok' : r.cut ? 'moved' : end != null ? 'late' : stop ? 'cancel' : 'open';
+          var late = st === 'late' ? dayDiff(r.due, end) : st === 'open' ? dayDiff(r.due, t) : 0;
+          var A = S[sup] || (S[sup] = { sup: sup, pos: {}, del: {}, rs: 0, nl: 0, lates: [] });
+          A.pos[p.id] = 1;
+          var dk = p.id + '|' + r.due, d0 = A.del[dk] || (A.del[dk] = { ok: true, open: false });
+          if (st !== 'ok') d0.ok = false;
+          if (st === 'open') d0.open = true;
+          if (ask > 0) { A.rs += got / ask; A.nl++; }
+          if (st === 'late') A.lates.push(late);
+          if (st !== 'ok') bad.push({ sup: sup, po: p.id, no: p.no, item: l.item, due: r.due, ask: ask, got: got, cut: r.cut, st: st, late: late, done: st === 'late' ? end : '' });
+        });
+      });
+    });
+    var rows = Object.keys(S).map(function (k) {
+      var A = S[k], dl = Object.keys(A.del).map(function (x) { return A.del[x]; }), ok = dl.filter(function (x) { return x.ok; }).length;
+      return { sup: A.sup, po: Object.keys(A.pos).length, n: dl.length, ok: ok, okPct: dl.length ? Math.round(ok / dl.length * 100) : 0,
+        fill: A.nl ? Math.round(A.rs / A.nl * 100) : 0, late: A.lates.length ? r2(A.lates.reduce(function (a, x) { return a + x; }, 0) / A.lates.length) : null,
+        open: dl.filter(function (x) { return x.open; }).length };
+    }).sort(function (a, b) { return a.okPct - b.okPct || b.n - a.n || (a.sup < b.sup ? -1 : 1); });
+    bad.sort(function (a, b) { return a.due < b.due ? 1 : a.due > b.due ? -1 : a.no < b.no ? -1 : 1; });
+    return { rows: rows, bad: bad };
   }
   function arrivals(po, items, skip) {
     var lead = {}, out = [];
@@ -544,6 +605,6 @@
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,
     monthEnd: monthEnd, dowTh: dowTh, weekdays: weekdays, split: split, roundUse: roundUse, rounds: rounds, dueNow: dueNow,
     poRounds: poRounds, nextRound: nextRound, poLate: poLate, arrivals: arrivals, useModel: useModel, project: project, monthNeed: monthNeed,
-    nextMonth: nextMonth, moveShort: moveShort,
+    nextMonth: nextMonth, moveShort: moveShort, supScore: supScore,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

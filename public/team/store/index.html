@@ -232,6 +232,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .po-dacts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
 .po-mv{margin-left:6px;font-weight:600}
 .po-sub{font-size:12px;color:var(--wms-muted);margin-top:2px}
+/* คะแนนร้าน */
+.sp-ok{color:var(--ok);font-weight:700} .sp-mid{color:var(--warn);font-weight:700} .sp-bad{color:var(--bad);font-weight:700}
+.sp-n{color:var(--wms-muted);font-size:12px;margin-left:4px;font-weight:400}
 /* ใบสั่งซื้อ: หน้าต่างดูรูป (ส่ง LINE) + หน้า A4 (#print-area .pod) */
 .pod-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .pod-prev{background:var(--wms-bg);border:1px solid var(--wms-border);border-radius:10px;padding:8px;max-height:58vh;overflow:auto;text-align:center}
@@ -287,6 +290,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 @media(max-width:640px){
   .st-main{padding:10px 10px 30px}
   .hide-sm{display:none}
+  .sp-n{display:none}
+  .sp-t td.nm{white-space:normal;min-width:84px}
   .srch{width:100%}
   .form{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
   .wrap{max-height:none}
@@ -385,13 +390,16 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 <!-- ═══ สั่งซื้อ ═══ -->
 <section id="p-order" class="page">
   <div class="bar">
-    <div class="seg" id="o-mode"><button type="button" data-om="plan" class="on">📦 ใช้ปกติ</button><button type="button" data-om="promo">🎉 วันโปร</button></div>
+    <div class="seg" id="o-mode"><button type="button" data-om="plan" class="on">📦 ใช้ปกติ</button><button type="button" data-om="promo">🎉 วันโปร</button><button type="button" data-om="sup">🏅 คะแนนร้าน</button></div>
     <button type="button" class="ib" data-info="plan" aria-label="คิดยังไง">i</button>
     <span id="o-nudge"></span>
   </div>
   <div id="o-promoinfo" class="note" hidden>ใช้ต่อ 100 ออเดอร์ = (เบิก − คืน) ÷ ออเดอร์ของวันที่กะเช้ากรอกในสมุดกะ × 100 (ย้อน 90 วัน ถึงเมื่อวาน · วันลืมกรอกใช้ค่ากลาง) — หัวหน้าใส่เองได้ ช่องว่าง = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์ ·
     ออเดอร์คาด = เลขเดียวกับ 📣 ขอคน ในสมุดกะ (ไม่ใส่ = เฉลี่ยวันโปรแบบเดียวกัน 3 ครั้งล่าสุด) · โปรลากหลายวัน ใส่ยอดรวมทุกวันเป็นเลขเดียว ·
     เหลือก่อนโปร = คงเหลือ − ใช้ต่อวัน × วันที่เหลือ − ที่วันโปรก่อนหน้าใช้เกินวันปกติ + ใบสั่งที่ของมาถึงก่อนวันโปร · ควรสั่ง = วันโปรใช้ + จุดสั่ง − เหลือก่อนโปร (หลังโปรยังเหลือไม่ต่ำกว่าจุดสั่ง) · สั่งภายใน = วันโปร − วันรอของ − 1</div>
+  <div id="o-supinfo" class="note" hidden>นับงวดส่งที่ถึงกำหนดในช่วงที่เลือก ถึงเมื่อวาน (วันนี้ร้านยังส่งได้ ไม่นับ) · งวด = ใบ + วันส่ง · ใบไม่แบ่งงวดนับ 1 งวดที่วันของเข้า (ไม่ใส่วัน = ไม่นับ) ·
+    ตรงวันครบ = ทุกรายการในงวดได้ครบภายในวันงวด (วันที่รับตามที่กรอกตอนรับของ) · ส่งครบ = เฉลี่ยแต่ละรายการแต่ละงวด ได้ภายในวันงวดกี่ % ของที่ขอ ·
+    ช้าเฉลี่ย = มาครบช้ากว่าวันงวดกี่วัน (เฉพาะที่มาช้า) · ค้างอยู่ = งวดที่เลยแล้วยังมาไม่ครบ · ย้ายที่ขาดไปงวดหน้าแล้ว งวดเดิมยังนับว่าไม่ครบ · ใบยกเลิกนับเฉพาะงวดก่อนวันยกเลิก</div>
   <div id="o-planinfo" class="note" hidden>ใช้ต่อวัน = (เบิก − คืน) ในช่วงที่เลือก ÷ จำนวนวัน · พอใช้ = คงเหลือ ÷ ใช้ต่อวัน · สั่งภายใน = วันที่ของจะลงถึงจุดสั่ง ลบวันรอของ · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ (แก้ตัวเลขได้ก่อนสร้างใบ)</div>
   <div id="o-normal">
   <div class="bar">
@@ -413,6 +421,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       <button type="button" class="btn pri" id="pr-mk" hidden>🛒 สร้างใบสั่งจากที่ติ๊ก</button>
     </div>
     <div id="pr-body"></div>
+  </div>
+  <div id="o-sup" hidden>
+    <div class="bar">
+      <div class="seg" id="sp-per" role="group" aria-label="ช่วงเวลา"><button type="button" data-sp="90" class="on">3 เดือน</button><button type="button" data-sp="180">6 เดือน</button><button type="button" data-sp="365">1 ปี</button></div>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="sp-xls">⬇ Excel</button>
+    </div>
+    <div id="sp-body"></div>
   </div>
   <div class="h3">ใบสั่งซื้อ <span class="sp"></span><button type="button" class="btn" id="o-new" hidden>＋ ใบสั่งใหม่</button></div>
   <div class="bar"><div id="o-pochips" class="chips"></div></div>
@@ -495,6 +511,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     e: { q: '', chip: 'all', type: '' }, eMode: '', check: {}, eedit: null,
     o: { mode: 'plan', chip: 'need', days: 30, cover: 30, pick: {}, sug: {}, po: 'open', open: {} },
     p: { day: '', chip: 'need', pick: {}, sug: {} },
+    sp: { per: 90, open: {} },
     l: { side: 'items', kind: 'all', q: '', from: '', to: '' }, month: '',
   };
   var MV = { kind: 'out', lines: [] };
@@ -756,7 +773,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, '')), p = h.split('/');
     var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : 'stock';
-    if (tab === 'order') UI.o.mode = p[1] === 'promo' ? 'promo' : 'plan';
+    if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' ? p[1] : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
   }
   $('tabs').addEventListener('click', function (e) {
@@ -1620,10 +1637,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   /* ════════ สั่งซื้อ ════════ */
   function renderOrder() {
-    var pm = UI.o.mode === 'promo';
-    [].forEach.call($('o-mode').children, function (b) { b.classList.toggle('on', b.getAttribute('data-om') === UI.o.mode); });
-    $('o-normal').hidden = pm; $('o-promo').hidden = !pm;
-    if (pm) { $('o-nudge').innerHTML = ''; renderPromo(); } else { renderPlan(); renderNudge(); }
+    var pm = UI.o.mode === 'promo', sm = UI.o.mode === 'sup';
+    [].forEach.call($('o-mode').children, function (b) { var on = b.getAttribute('data-om') === UI.o.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('o-normal').hidden = pm || sm; $('o-promo').hidden = !pm; $('o-sup').hidden = !sm;
+    $('o-new').hidden = !isHead();
+    if (pm) { $('o-nudge').innerHTML = ''; renderPromo(); } else if (sm) { $('o-nudge').innerHTML = ''; renderSup(); } else { renderPlan(); renderNudge(); }
     renderPOs();
     prEnsure();
   }
@@ -1833,6 +1851,51 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     $('pr-body').innerHTML = h;
   }
+  /* ══ 🏅 คะแนนร้าน — งวดส่งที่ถึงกำหนดในช่วง (TS.supScore) · ใบ + ประวัติรับของย้อนพอ (ช่วง + 60 วัน ให้ใบทั้งเดือนที่เปิดก่อนช่วงมาด้วย) ══ */
+  var spBusy = false, spTried = {};
+  function spData() {
+    var t = today(), from = TS.addDays(t, -UI.sp.per), need = TS.addDays(from, -60), cap = TS.addDays(t, -400);   // โหลดได้ครั้งละไม่เกิน 400 วัน
+    return { t: t, from: from, need: need < cap ? cap : need, S: TS.supScore(D.po, D.moves, from, t) };
+  }
+  function spPct(x, n) { return '<span class="' + (x >= 90 ? 'sp-ok' : x >= 70 ? 'sp-mid' : 'sp-bad') + '">' + x + '%</span>' + (n || ''); }
+  var SP_ST = { late: 'มาครบช้า', moved: 'ขาด ย้ายไปงวดหน้า', open: 'ยังมาไม่ครบ', cancel: 'ยกเลิกใบ' };
+  function renderSup() {
+    [].forEach.call($('sp-per').children, function (b) { var on = +b.getAttribute('data-sp') === UI.sp.per; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    var X = spData();
+    if (RANGE.from > X.need && !spTried[X.need]) {   // โหลดย้อนครั้งเดียวต่อช่วง — ไม่ได้ก็แสดงเท่าที่มี (ไม่วนโหลดซ้ำ)
+      $('sp-body').innerHTML = '<div class="empty">กำลังโหลดใบสั่งกับประวัติรับของย้อนหลัง…</div>';
+      if (!spBusy) {
+        spBusy = true;
+        ensureFrom(X.need).catch(function (e) { toast('⚠ ' + errText(e), true); }).then(function () { spBusy = false; spTried[X.need] = true; if (UI.tab === 'order' && UI.o.mode === 'sup') renderSup(); });
+      }
+      return;
+    }
+    var R = X.S.rows;
+    $('sp-xls').disabled = !R.length;
+    if (!R.length) { $('sp-body').innerHTML = '<div class="empty"><img src="../art/mascot-ok.webp" alt="">ยังไม่มีงวดส่งที่ถึงกำหนดในช่วงนี้</div>'; return; }
+    var h = '<div class="wrap free"><table class="t sp-t"><thead><tr><th>ร้าน</th><th class="num hide-sm">ใบ</th><th class="num hide-sm">งวด</th><th class="num">ตรงวันครบ</th><th class="num">ส่งครบ</th><th class="num">ช้าเฉลี่ย</th><th class="num">ค้างอยู่</th><th></th></tr></thead><tbody>';
+    R.forEach(function (r) {
+      var open = UI.sp.open[r.sup], bad = X.S.bad.filter(function (b) { return b.sup === r.sup; });
+      h += '<tr><td class="nm">' + esc(r.sup) + '</td><td class="num hide-sm">' + r.po + '</td><td class="num hide-sm">' + r.n + '</td>' +
+        '<td class="num">' + spPct(r.okPct, '<span class="sp-n">' + r.ok + '/' + r.n + '</span>') + '</td><td class="num">' + spPct(r.fill) + '</td>' +
+        '<td class="num">' + (r.late == null ? '—' : f(r.late) + ' วัน') + '</td><td class="num">' + (r.open ? '<span class="neg">' + r.open + ' งวด</span>' : '—') + '</td>' +
+        '<td class="ctr">' + (bad.length ? '<button type="button" class="ib" data-spopen="' + esc(r.sup) + '" aria-expanded="' + !!open + '" aria-label="งวดที่ไม่ครบของ ' + esc(r.sup) + '">i</button>' : '') + '</td></tr>';
+      if (open && bad.length) h += '<tr class="det"><td colspan="8"><table class="t" style="background:transparent"><thead><tr><th>วันงวด</th><th class="hide-sm">ใบ</th><th>ของ</th><th class="num">ขอ</th><th class="num">ได้ในวันงวด</th><th>เป็นยังไง</th></tr></thead><tbody>' +
+        bad.map(function (b) {
+          var i = item(b.item), why = b.st === 'late' ? 'มาครบช้า ' + b.late + ' วัน (' + TS.thDay(b.done, X.t) + ')' : b.st === 'open' ? 'ยังมาไม่ครบ · เลยมา ' + b.late + ' วัน' : b.st === 'moved' ? 'ขาด ' + f(b.cut) + ' ย้ายไปงวดหน้า' : SP_ST[b.st];
+          return '<tr><td>' + TS.dowTh(b.due) + ' ' + TS.thDay(b.due, X.t) + '</td><td class="hide-sm">' + esc(b.no) + '</td><td>' + esc(i ? i.name : b.item) + '</td><td class="num">' + f(b.ask) + '</td>' +
+            '<td class="num">' + f(b.got) + '</td><td class="' + (b.st === 'open' ? 'neg' : '') + '">' + esc(why) + '</td></tr>';
+        }).join('') + '</tbody></table></td></tr>';
+    });
+    $('sp-body').innerHTML = h + '</tbody></table></div><div class="note">' + TS.thDay(X.from, X.t) + ' – เมื่อวาน · กด i ดูงวดที่ไม่ครบ · คิดยังไง กด i ข้างบน</div>';
+  }
+  $('sp-xls').addEventListener('click', function () {
+    var X = spData(), out = [['คะแนนร้าน ' + X.from + ' ถึง ' + TS.addDays(X.t, -1)], ['ร้าน', 'ใบ', 'งวด', 'ตรงวันครบ (งวด)', 'ตรงวันครบ %', 'ส่งครบ %', 'ช้าเฉลี่ย (วัน)', 'ค้างอยู่ (งวด)']];
+    X.S.rows.forEach(function (r) { out.push([r.sup, r.po, r.n, r.ok, r.okPct, r.fill, r.late == null ? '' : r.late, r.open]); });
+    out.push([], ['งวดที่ไม่ครบ'], ['ร้าน', 'วันงวด', 'ใบ', 'ของ', 'ขอ', 'ได้ในวันงวด', 'เป็นยังไง', 'ช้า (วัน)', 'มาครบวันที่', 'ขาดย้ายไปงวดหน้า']);
+    X.S.bad.forEach(function (b) { var i = item(b.item); out.push([b.sup, b.due, b.no, i ? i.name : b.item, b.ask, b.got, SP_ST[b.st], b.late || '', b.done, b.cut || '']); });
+    download('คลังของใช้-คะแนนร้าน-' + X.from + '_' + X.t + '.csv', TS.csv(out));
+  });
   /** ปุ่มในรายละเอียดใบ (หัวหน้า): 📋 ทำใบเดือนหน้า / สั่งซ้ำ · ↪ ย้ายที่ขาดไปงวดหน้า */
   function poDActs(p, hasPlan, t) {
     if (!isHead()) return '';
@@ -1871,7 +1934,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           var i = item(l.item), rs = hasPlan ? '<td>' + TS.rounds(l).map(function (r) {
             var cls = r.left <= 0 ? 'pos' : r.due < t ? 'neg' : '';
             return '<span class="po-rd ' + cls + '">' + TS.thDay(r.due, t) + ' ' + (r.left <= 0 ? '✓ ' + f(r.qty) : f(r.got) + '/' + f(r.qty)) + '</span>';
-          }).join(' · ') + '</td>' : '';
+          }).join(' · ') + (l.short || []).map(function (x) { return '<div class="po-sub">งวด ' + TS.thDay(x.due, t) + ' ขาด ' + f(x.qty) + ' ย้ายไปงวดหน้าแล้ว</div>'; }).join('') + '</td>' : '';
           return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(Math.max(0, TS.r2(l.qty - l.got))) + '</td><td class="num">' + f(l.price) + '</td>' + rs + '</tr>';
         }).join('') +
         '</tbody></table>' + (p.note ? '<div class="note">หมายเหตุ: ' + esc(p.note) + '</div>' : '') + '<div class="note">สร้าง/แก้โดย ' + esc(p.by) + '</div>' + poDActs(p, hasPlan, t) + '</td></tr>';
@@ -2458,7 +2521,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
   $('p-order').addEventListener('click', function (e) {
     var t = e.target, b;
-    if ((b = t.closest('[data-info]'))) { var nt = $(UI.o.mode === 'promo' ? 'o-promoinfo' : 'o-planinfo'); nt.hidden = !nt.hidden; return; }
+    if ((b = t.closest('[data-info]'))) { var nt = $(UI.o.mode === 'promo' ? 'o-promoinfo' : UI.o.mode === 'sup' ? 'o-supinfo' : 'o-planinfo'); nt.hidden = !nt.hidden; return; }
+    if ((b = t.closest('[data-sp]'))) { UI.sp.per = +b.getAttribute('data-sp'); return renderSup(); }
+    if ((b = t.closest('[data-spopen]'))) { var sk = b.getAttribute('data-spopen'); UI.sp.open[sk] = !UI.sp.open[sk]; return renderSup(); }
     if ((b = t.closest('[data-om]'))) return setOMode(b.getAttribute('data-om'));
     if ((b = t.closest('[data-prgo]'))) return setOMode('promo', b.getAttribute('data-prgo'));
     if ((b = t.closest('[data-prday]'))) { UI.p.day = b.getAttribute('data-prday'); UI.p.pick = {}; UI.p.sug = {}; return renderOrder(); }
@@ -2501,10 +2566,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
   $('p-order').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pr-n') { e.preventDefault(); e.target.blur(); } });
   function setOMode(m, day) {
-    UI.o.mode = m === 'promo' ? 'promo' : 'plan';
+    UI.o.mode = m === 'promo' || m === 'sup' ? m : 'plan';
     if (day) { UI.p.day = day; UI.p.chip = 'need'; }
-    $('o-planinfo').hidden = true; $('o-promoinfo').hidden = true;
-    var h = UI.o.mode === 'promo' ? '#order/promo' : '#order';
+    $('o-planinfo').hidden = true; $('o-promoinfo').hidden = true; $('o-supinfo').hidden = true;
+    var h = UI.o.mode === 'plan' ? '#order' : '#order/' + UI.o.mode;
     if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
     renderOrder();
   }
