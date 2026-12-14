@@ -211,6 +211,98 @@ describe('store.js — ใบสั่งซื้อ A4 / รูปส่ง LI
   });
 });
 
+describe('store.js — ใบสั่งทั้งเดือน แบ่งส่งรายสัปดาห์', () => {
+  it('weekdays / monthEnd / dowTh · split เป็นจำนวนเต็มรวมเท่าเดิม (เศษไปงวดที่เศษเยอะ · ทศนิยมไปงวดแรกที่มีน้ำหนัก · น้ำหนัก 0 ทั้งหมด = เท่ากัน)', () => {
+    expect(TS.weekdays('2027-01-01', TS.monthEnd('2027-01'), 1)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25']);
+    expect(TS.weekdays('2027-01-12', '2027-01-31', 5)).toEqual(['2027-01-15', '2027-01-22', '2027-01-29']);
+    expect([TS.monthEnd('2028-02'), TS.monthEnd('2026-12'), TS.dowTh('2027-01-04'), TS.dowTh('2027-01-10')]).toEqual(['2028-02-29', '2026-12-31', 'จ.', 'อา.']);
+    expect(TS.split(1000, [1, 1, 1])).toEqual([334, 333, 333]);
+    expect(TS.split(1000, [1, 1, 3, 1])).toEqual([167, 167, 500, 166]);
+    expect(TS.split(10.5, [0, 1, 1])).toEqual([0, 5.5, 5]);
+    expect(TS.split(7, [0, 0])).toEqual([4, 3]);
+    expect(TS.split(5, [])).toEqual([]);
+  });
+
+  it('roundUse: ใช้ตั้งแต่วันงวดถึงก่อนงวดถัดไป · งวดสุดท้ายถึงสิ้นเดือน', () => {
+    const use = (d) => (d === '2027-01-15' ? 100 : 10);   // 15 ม.ค. วันโปร
+    expect(TS.roundUse(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'], '2027-01-31', use)).toEqual([70, 160, 70, 70]);
+  });
+
+  it('rounds / dueNow / poRounds / nextRound: ที่รับแล้วนับเข้างวดแรกก่อน · ควรรับ = งวดที่ถึงแล้วที่ยังค้าง ไม่มีก็งวดถัดไป', () => {
+    const plan = [{ due: '2027-01-04', qty: 300 }, { due: '2027-01-11', qty: 300 }, { due: '2027-01-18', qty: 400 }];
+    const l = { item: 'S0001', qty: 1000, got: 450, price: 1, plan };
+    expect(TS.rounds(l)).toEqual([
+      { due: '2027-01-04', qty: 300, got: 300, left: 0 }, { due: '2027-01-11', qty: 300, got: 150, left: 150 }, { due: '2027-01-18', qty: 400, got: 0, left: 400 },
+    ]);
+    expect(TS.dueNow(l, '2027-01-12')).toEqual({ qty: 150, due: '2027-01-11', late: true });
+    expect(TS.dueNow(l, '2027-01-18')).toEqual({ qty: 550, due: '2027-01-18', late: true });
+    expect(TS.dueNow({ ...l, got: 300 }, '2027-01-05')).toEqual({ qty: 300, due: '2027-01-11', late: false });
+    expect(TS.dueNow({ item: 'S0002', qty: 50, got: 20, price: 1 }, '2027-01-05')).toEqual({ qty: 30, due: null, late: false });
+    const p = { id: 7, status: 'part', day: '2026-12-28', due: '2027-01-18', lines: [l, { item: 'S0002', qty: 80, got: 0, price: 1, plan: [{ due: '2027-01-25', qty: 80 }] }] };
+    expect(TS.poRounds(p)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25']);
+    expect(TS.nextRound(p, '2027-01-12')).toEqual({ due: '2027-01-11', k: 2, n: 4, late: true });
+    expect(TS.nextRound({ ...p, lines: [{ ...l, got: 1000 }, p.lines[1]] }, '2027-01-12')).toEqual({ due: '2027-01-25', k: 4, n: 4, late: false });
+    expect(TS.nextRound({ id: 8, lines: [{ item: 'S0001', qty: 5, got: 0 }] }, '2027-01-12')).toBe(null);
+    // เลยกำหนด: แบ่งงวด = ที่ควรมาก่อนวันนี้ยังไม่ครบ (กำหนดใบยังไม่ถึงก็เลย) · ไม่แบ่ง = ค้างและเลยกำหนด · ปิดแล้วไม่นับ
+    expect([TS.poLate(p, '2027-01-11'), TS.poLate(p, '2027-01-12'), TS.poLate({ ...p, status: 'cancel' }, '2027-01-12')]).toEqual([false, true, false]);
+    expect([TS.poLate({ status: 'open', due: '2027-01-05', lines: [{ qty: 5, got: 0 }] }, '2027-01-06'), TS.poLate({ status: 'part', due: '2027-01-05', lines: [{ qty: 5, got: 5 }, { qty: 1, got: 0, plan: [{ due: '2027-01-09', qty: 1 }] }] }, '2027-01-06')]).toEqual([true, false]);
+  });
+
+  it('arrivals: แบ่งงวด = งวดที่ค้าง · ไม่แบ่ง = กำหนดส่ง / วันสั่ง + วันรอของ · ใบปิด / ใบที่ข้าม ไม่นับ · promoPlan นับเฉพาะงวดที่มาก่อนวันโปร', () => {
+    const items = [item('S0001', { qty: 100, lead_days: 3 }), item('S0002', { qty: 0, lead_days: 5 })];
+    const po = [
+      { id: 1, status: 'part', day: '2027-01-01', due: '2027-01-18', lines: [{ item: 'S0001', qty: 600, got: 200, price: 1, plan: [{ due: '2027-01-04', qty: 200 }, { due: '2027-01-11', qty: 200 }, { due: '2027-01-18', qty: 200 }] }] },
+      { id: 2, status: 'open', day: '2027-01-02', due: null, lines: [{ item: 'S0002', qty: 40, got: 0, price: 1 }] },
+      { id: 3, status: 'done', day: '2027-01-02', due: null, lines: [{ item: 'S0002', qty: 9, got: 9, price: 1 }] },
+    ];
+    expect(TS.arrivals(po, items)).toEqual([
+      { po: 1, item: 'S0001', at: '2027-01-11', qty: 200 }, { po: 1, item: 'S0001', at: '2027-01-18', qty: 200 }, { po: 2, item: 'S0002', at: '2027-01-07', qty: 40 },
+    ]);
+    expect(TS.arrivals(po, items, 1).map((a) => a.po)).toEqual([2]);
+    const P = TS.promoPlan(items, [], po, { today: '2027-01-05', day: '2027-01-15', orders: 1000, rates: { S0001: 10, S0002: 1 }, days: 30 });
+    expect(P.map((r) => [r.id, r.incoming])).toEqual([['S0001', 200], ['S0002', 40]]);
+  });
+
+  it('useModel: ใช้ต่อ 100 ออเดอร์ × ออเดอร์คาด (วันโปรมากกว่า) · ไม่รู้ออเดอร์ / ไม่รู้อัตรา / ไม่เกี่ยวกับออเดอร์ = ใช้ต่อวันปกติ', () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 500 }), item('S0002', { qty: 50, per100: 2 }), item('S0003', { qty: 50, per100: 0 }), item('S0004', { qty: 9 })];
+    const moves = [];
+    for (let d = 0; d < 10; d++) { moves.push(mv(TS.addDays(T, -d), 'S0001', 'out', -20)); moves.push(mv(TS.addDays(T, -d), 'S0003', 'out', -3)); }
+    const orders = (d) => (d === '2026-12-15' ? 3000 : d === '2026-12-16' ? 0 : 1000);
+    const use = TS.useModel(items, moves, [], { today: T, days: 30, rates: { S0001: 1.5 }, orders });
+    expect([use('S0001', '2026-12-14'), use('S0001', '2026-12-15'), use('S0001', '2026-12-16'), use('S0002', '2026-12-15'), use('S0003', '2026-12-15'), use('S0004', '2026-12-15')])
+      .toEqual([15, 45, 20, 60, 3, 0]);
+    expect(TS.useModel(items, moves, [], { today: T, days: 30, rates: { S0001: 1.5 } })('S0001', '2026-12-15')).toBe(20);   // ไม่มีข้อมูลออเดอร์
+  });
+
+  it('project: คาดคงเหลือก่อน / หลังของแต่ละงวดมา (ใบอื่นที่มาก่อนนับด้วย) · monthNeed: ควรสั่งให้เหลือราวจุดสั่งตอนจบเดือน', () => {
+    const it1 = item('S0001', { qty: 100, min_qty: 50 }), use = () => 10;
+    const arr = [{ po: 9, item: 'S0001', at: '2027-01-06', qty: 30 }, { po: 9, item: 'S0002', at: '2027-01-06', qty: 999 }];
+    // วันนี้ 1 ม.ค. · งวด 4 ม.ค. (ใช้ 1–3 = 30) และ 11 ม.ค. (ใช้ 1–10 = 100 · ใบอื่น 30 · งวดแรก 40)
+    expect(TS.project(it1, ['2027-01-04', '2027-01-11'], [40, 60], { today: '2027-01-01', use, arr })).toEqual([
+      { due: '2027-01-04', before: 70, after: 110 }, { due: '2027-01-11', before: 70, after: 130 },
+    ]);
+    expect(TS.project(it1, ['2026-12-30'], [10], { today: '2027-01-01', use, arr })).toEqual([{ due: '2026-12-30', before: 100, after: 110 }]);   // งวดเลยแล้วยังไม่มา
+    // ใช้ 1–31 ม.ค. = 310 + จุดสั่ง 50 − (คงเหลือ 100 + ใบอื่น 30) = 230
+    expect(TS.monthNeed(it1, '2027-01-04', '2027-01-31', { today: '2027-01-01', use, arr })).toBe(230);
+    expect(TS.monthNeed({ ...it1, qty: 5000 }, '2027-01-04', '2027-01-31', { today: '2027-01-01', use, arr })).toBe(0);
+    // ขาดก่อนงวดแรก (คงเหลือ 10 ใช้ 1–3 = 30) ไม่บวกเพิ่ม: ใช้ 4–31 = 280 + จุดสั่ง 50 − ใบอื่น 30 = 300
+    expect(TS.monthNeed({ ...it1, qty: 10 }, '2027-01-04', '2027-01-31', { today: '2027-01-01', use, arr })).toBe(300);
+  });
+
+  it('poDoc.sched: วันส่งทุกงวดของใบ (เรียงวัน) × ของแต่ละบรรทัด · ใบไม่แบ่งงวด = null', () => {
+    const items = [item('S0001', { name: 'กล่อง A สมมติ', unit: 'ใบ' }), item('S0002', { name: 'เทป สมมติ', unit: 'ม้วน' })];
+    const p = { no: 'PO-2701-01', sup: 'ร้านสมมติ', day: '2026-12-28', due: '2027-01-25', status: 'open', lines: [
+      { item: 'S0001', qty: 1000, got: 0, price: 2, plan: [{ due: '2027-01-11', qty: 500 }, { due: '2027-01-04', qty: 500 }] },
+      { item: 'S0002', qty: 30, got: 0, price: 10, plan: [{ due: '2027-01-25', qty: 30 }] },
+    ] };
+    const d = TS.poDoc(p, items);
+    expect(d.sched.dates).toEqual(['2027-01-04', '2027-01-11', '2027-01-25']);
+    expect(d.sched.rows.map((r) => [r.n, r.name, r.unit, r.q, r.total])).toEqual([[1, 'กล่อง A สมมติ', 'ใบ', [500, 500, 0], 1000], [2, 'เทป สมมติ', 'ม้วน', [0, 0, 30], 30]]);
+    expect(TS.poDoc({ ...p, lines: [{ item: 'S0001', qty: 5, got: 0, price: 1 }] }, items).sched).toBe(null);
+  });
+});
+
 describe('หน้า store/index.html — อยู่ในแอปทีม หน้าตาเดียวกับตารางกะ / สมุดกะ', () => {
   const html = read('team/store/index.html');
   const head = html.slice(0, html.indexOf('</head>'));

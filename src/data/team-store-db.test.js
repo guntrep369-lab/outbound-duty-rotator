@@ -158,6 +158,32 @@ async function story({ api, login }) {
   await step('A ยกเลิกซ้ำ', () => api.cancelPO(1, ''));
   await step('A แก้ใบที่ยกเลิก', () => api.savePO({ id: 1, lines: [{ item: 'S0001', qty: 80 }] }));
   await step('A ใบที่ไม่มี', () => api.receivePO(77, TODAY, [{ item: 'S0001', qty: 1 }], '', ''));
+  // ใบสั่งทั้งเดือน แบ่งส่งเป็นงวด (plan) — รวมต้องเท่าจำนวนสั่ง · วันไม่ซ้ำ ไม่ก่อนวันสั่ง · กำหนดเข้า = งวดสุดท้าย
+  const L1 = (plan) => [{ item: 'S0001', qty: 100, plan }];
+  await step('A แบ่งงวด รวมไม่เท่า', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ due: D(3), qty: 40 }, { due: D(10), qty: 50 }]) }));
+  await step('A แบ่งงวด วันซ้ำ', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ due: D(3), qty: 50 }, { due: D(3), qty: 50 }]) }));
+  await step('A แบ่งงวด ก่อนวันสั่ง', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ due: D(-1), qty: 100 }]) }));
+  await step('A แบ่งงวด ไม่ใส่วัน', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ qty: 100 }]) }));
+  await step('A แบ่งงวด จำนวน 0', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ due: D(3), qty: 0 }, { due: D(10), qty: 100 }]) }));
+  await step('A แบ่งงวด เกิน 12', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1(Array.from({ length: 13 }, (_, k) => ({ due: D(k), qty: k ? 8 : 4 }))) }));
+  await step('A แบ่งงวด วันผิดรูป', () => api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: L1([{ due: '2026-02-30', qty: 100 }]) }));
+  await step('A ใบทั้งเดือน แบ่งงวด', () => api.savePO({ sup: 'ร้านผลิตสมมติ', day: TODAY, due: '', note: 'ทั้งเดือน', lines: [
+    { item: 'S0001', qty: 100.5, plan: [{ due: D(14), qty: 30 }, { due: D(7), qty: 70.5 }] },
+    { item: 'S0002', qty: 20, price: 30, plan: [{ due: D(7), qty: 20 }] },
+    { item: 'S0004', qty: 5, plan: [] },
+  ] }));
+  await login('b');
+  await step('B รับงวดแรก (งวดยังอยู่)', () => api.receivePO(3, TODAY, [{ item: 'S0001', qty: 70.5 }], '', ''));
+  await login('a');
+  await step('A แก้ใบแบ่งงวด ย้ายงวด', () => api.savePO({ id: 3, lines: [
+    { item: 'S0001', qty: 100.5, plan: [{ due: D(7), qty: 70.5 }, { due: D(21), qty: 30 }] },
+    { item: 'S0002', qty: 20, price: 30 },
+    { item: 'S0004', qty: 5 },
+  ] }));
+  await step('A ใบแบ่งงวด งวดแรกเลยแล้ว', () => api.savePO({ sup: 'ร้านผลิตสมมติ', day: D(-10), lines: [{ item: 'S0002', qty: 20, plan: [{ due: D(-3), qty: 10 }, { due: D(5), qty: 10 }] }] }));
+  await step('A สรุป ใบเลยงวด', () => api.summary());
+  await step('A ยกเลิกใบแบ่งงวด', () => api.cancelPO(3, ''));
+  await step('A ยกเลิกใบเลยงวด', () => api.cancelPO(4, ''));
 
   // ── อุปกรณ์ ──
   await login('b');
@@ -297,6 +323,24 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(r2.moves.map((m) => [m.id, m.doc, m.note])).toEqual([[12, 'DO-77', ''], [13, 'DO-77', 'ครบ']]);
     expect(at('B รับใบที่ครบแล้ว')).toBe('ERR ใบนี้รับครบแล้ว');
     expect(at('A กลับรายการรับตามใบ').moves[0]).toMatchObject({ kind: 'undo', qty: -48, po: 1, undo: 13 });
+    expect(at('A แบ่งงวด รวมไม่เท่า')).toBe('ERR งวดส่งของ กล่อง A สมมติ รวม 90 ไม่เท่าจำนวนสั่ง 100');
+    expect(at('A แบ่งงวด วันซ้ำ')).toBe('ERR กล่อง A สมมติ มีงวดส่งวันเดียวกันซ้ำ');
+    expect(at('A แบ่งงวด ก่อนวันสั่ง')).toBe('ERR งวดส่งของ กล่อง A สมมติ ต้องไม่ก่อนวันสั่ง');
+    expect(at('A แบ่งงวด ไม่ใส่วัน')).toBe('ERR งวดส่งของ กล่อง A สมมติ ใส่วันที่ด้วย');
+    expect(at('A แบ่งงวด จำนวน 0')).toBe('ERR จำนวนงวดส่งของ กล่อง A สมมติ ไม่ถูกต้อง');
+    expect(at('A แบ่งงวด เกิน 12')).toBe('ERR กล่อง A สมมติ แบ่งส่งได้ไม่เกิน 12 งวด');
+    expect(at('A แบ่งงวด วันผิดรูป')).toBe('ERR วันที่ไม่ถูกต้อง: 2026-02-30');
+    expect(at('A ใบทั้งเดือน แบ่งงวด')).toMatchObject({ id: 3, status: 'open', day: TODAY, due: D(14), note: 'ทั้งเดือน', lines: [
+      { item: 'S0001', qty: 100.5, got: 0, plan: [{ due: D(7), qty: 70.5 }, { due: D(14), qty: 30 }] },
+      { item: 'S0002', qty: 20, price: 30, got: 0, plan: [{ due: D(7), qty: 20 }] },
+      { item: 'S0004', qty: 5, got: 0 },
+    ] });
+    expect(at('A ใบทั้งเดือน แบ่งงวด').lines[2].plan).toBe(undefined);
+    expect(at('B รับงวดแรก (งวดยังอยู่)').po).toMatchObject({ status: 'part', lines: [{ item: 'S0001', got: 70.5, plan: [{ due: D(7), qty: 70.5 }, { due: D(14), qty: 30 }] }, {}, {}] });
+    expect(at('A ใบแบ่งงวด งวดแรกเลยแล้ว')).toMatchObject({ id: 4, due: D(5), status: 'open' });
+    expect(at('A สรุป ใบเลยงวด')).toMatchObject({ po: 3, po_late: 1 });   // ใบ 2 ไม่มีกำหนด · ใบ 3 งวดยังไม่ถึง · ใบ 4 งวดแรกเลยแล้ว (กำหนดใบยังไม่ถึง)
+    const ed = at('A แก้ใบแบ่งงวด ย้ายงวด');
+    expect([ed.due, ed.lines[0].plan, ed.lines[0].got, ed.lines[1].plan]).toEqual([D(21), [{ due: D(7), qty: 70.5 }, { due: D(21), qty: 30 }], 70.5, undefined]);
     expect(at('A ยกเลิกใบ')).toMatchObject({ status: 'cancel', note: 'ยกเลิก: ร้านส่งไม่ได้ · แก้จำนวน',
       lines: [{ item: 'S0001', qty: 80, got: 80 }, { item: 'S0002', qty: 48, got: 0 }] });
     expect(at('A แก้ใบที่ยกเลิก')).toBe('ERR ใบนี้ปิดแล้ว แก้ไม่ได้');
@@ -321,10 +365,10 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
 
     const L = at('C อ่าน 30 วัน');
     expect(L).toMatchObject({ today: TODAY, from: D(-30), to: TODAY, role: 'viewer', name: 'ซี' });
-    expect(L.items.map((i) => [i.id, i.qty, i.active])).toEqual([['S0001', 131, true], ['S0002', 4, true], ['S0003', 0, false], ['S0004', 0, true]]);
+    expect(L.items.map((i) => [i.id, i.qty, i.active])).toEqual([['S0001', 201.5, true], ['S0002', 4, true], ['S0003', 0, false], ['S0004', 0, true]]);
     expect(L.open).toEqual({ S0001: 0, S0002: 0, S0003: 0, S0004: 0 });
-    expect(L.moves.map((m) => m.id)).toEqual([3, 4, 8, 5, 1, 2, 6, 7, 9, 10, 11, 12, 13, 14]);
-    expect(L.po.map((p) => [p.no, p.status])).toEqual([[`PO-${yymm}-01`, 'cancel'], [`PO-${yymm}-02`, 'open']]);
+    expect(L.moves.map((m) => m.id)).toEqual([3, 4, 8, 5, 1, 2, 6, 7, 9, 10, 11, 12, 13, 14, 15]);
+    expect(L.po.map((p) => [p.no, p.status])).toEqual([[`PO-${yymm}-01`, 'cancel'], [`PO-${yymm}-02`, 'open'], [`PO-${yymm}-03`, 'cancel'], [at('A ใบแบ่งงวด งวดแรกเลยแล้ว').no, 'cancel']]);
     expect(L.elog.map((l) => [l.equip, l.kind, l.st])).toEqual([
       ['PDA-001', 'add', 'ok'], ['PDA-002', 'add', 'ok'], ['PRT-010', 'add', 'ok'], ['PDA-002', 'edit', 'ok'],
       ['PDA-001', 'borrow', 'use'], ['PDA-001', 'return', 'wait'], ['PDA-001', 'fix', 'fix'], ['PDA-001', 'fix', 'ok'],
@@ -335,13 +379,13 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(L.elog[7].info).toEqual({ step: 'done', cost: 450.5 });
     expect(at('C สรุป')).toEqual({ items: 3, out: 1, low: 1, eq: 2, eq_ok: 1, late: 0, fix: 1, po: 1, po_late: 0 });
     // ยอดตั้งต้นลงวันนี้ แต่เบิกย้อนหลังไป 3 วัน — ยอดยกมาตามวันจึงติดลบได้ (ยอดตอนนี้ไม่ติดลบ)
-    expect(at('C อ่านแค่ 2 วัน (ยอดยกมา)')).toEqual({ open: { S0001: 2, S0002: 0, S0003: -1.25, S0004: 0 }, moves: [1, 2, 6, 7, 9, 10, 11, 12, 13, 14] });
+    expect(at('C อ่านแค่ 2 วัน (ยอดยกมา)')).toEqual({ open: { S0001: 2, S0002: 0, S0003: -1.25, S0004: 0 }, moves: [1, 2, 6, 7, 9, 10, 11, 12, 13, 14, 15] });
     expect(at('B ดึงก้อนสำรอง')).toBe('ERR เฉพาะหัวหน้า');
     const months = (pre, ds) => [...new Set(ds.map((d) => pre + d.slice(0, 7)))];
     expect(at('A ก้อนสำรอง').map((r) => r.k)).toEqual([...months('store/elog/', [D(-2), TODAY]), 'store/equip', 'store/items',
       ...months('store/moves/', [D(-3), D(-2), TODAY]), 'store/po'].sort());
     expect(at('A กู้จากไฟล์ที่ไม่มีคลัง')).toBe('ERR ไฟล์นี้ไม่มีข้อมูลคลังของใช้');
-    expect(at('A กู้จากไฟล์')).toEqual({ items: 4, po: 2, equip: 3, moves: 14, elog: 13 });
+    expect(at('A กู้จากไฟล์')).toEqual({ items: 4, po: 4, equip: 3, moves: 15, elog: 13 });
     expect(at('หลังกู้ข้อมูลเท่าเดิม')).toBe(true);
   });
 });
@@ -355,7 +399,7 @@ describe('คลังของใช้ — กันคนนอก / กั�
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'store\\_%' order by 1`);
     expect(rows.filter((r) => r.anon)).toEqual([]);
     expect(rows.filter((r) => !r.auth).map((r) => r.f)).toEqual(['store_date', 'store_day', 'store_eq_do', 'store_num', 'store_po_fix',
-      'store_rows', 'store_st', 'store_str', 'store_today', 'store_txt', 'store_who']);
+      'store_po_late', 'store_rows', 'store_st', 'store_str', 'store_today', 'store_txt', 'store_who']);
   });
 
   it('เขียนตารางตรง ๆ ไม่ได้แม้เป็นหัวหน้า · คนนอกทีมอ่านไม่ได้ · คนไม่ล็อกอินไม่เห็นตาราง', async () => {

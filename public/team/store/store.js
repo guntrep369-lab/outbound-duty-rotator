@@ -23,7 +23,22 @@
  * ใบสั่งซื้อ A4 / รูปส่ง LINE
  *   bahtText(n)                       จำนวนเงินเป็นตัวหนังสือ (แบบ BAHTTEXT ของ Excel) 10701.5 → หนึ่งหมื่นเจ็ดร้อยเอ็ดบาทห้าสิบสตางค์
  *   thFull(day)                       '2026-12-12' → '12 ธันวาคม 2569'
- *   poDoc(po, items)                  ข้อมูลใบสั่งพร้อมพิมพ์ {no, sup, day, due, note, status, by, lines:[{n, id, name, size, unit, qty, price, amount, got}], total, words, got}
+ *   poDoc(po, items)                  ข้อมูลใบสั่งพร้อมพิมพ์ {no, sup, day, due, note, status, by, lines:[{n, id, name, size, unit, qty, price, amount, got}], total, words, got,
+ *                                     sched: null | {dates, rows:[{n, name, unit, q:[ต่องวด], total}]}}
+ *
+ * แบ่งส่งรายสัปดาห์ (ใบสั่งทั้งเดือน) — บรรทัดใบสั่งมี plan = [{due, qty}] ได้ (รวมทุกงวด = จำนวนสั่ง) · ที่รับแล้ว (got) นับเข้างวดแรก ๆ ก่อน
+ *   monthEnd(ym) · dowTh(day) 'จ.' · weekdays(from, to, dow)   วันในสัปดาห์ dow (0 อา … 6 ส) ทุกวันในช่วง
+ *   split(qty, weights)               แบ่งเป็นจำนวนเต็ม รวมเท่าเดิม (เศษไปงวดที่เศษเยอะสุด · ทศนิยมไปงวดแรกที่มีน้ำหนัก) · น้ำหนักรวม 0 = เท่ากัน
+ *   roundUse(dates, end, use)         น้ำหนักต่องวด = ใช้ตั้งแต่วันงวดนั้นถึงก่อนงวดถัดไป (งวดสุดท้ายถึง end) · use(day)
+ *   rounds(line)                      [{due, qty, got, left}] · dueNow(line, today) ควรรับวันนี้ {qty, due, late}
+ *   poRounds(po) · nextRound(po, today)  วันส่งทุกงวดของใบ · งวดค้างที่เร็วสุด {due, k, n, late} (ไม่แบ่งงวด = null)
+ *   poLate(po, today)                 เลยกำหนด (กฎเดียวกับ store_po_late): บรรทัดแบ่งงวด = ที่ควรมาก่อนวันนี้ยังไม่ครบ · ไม่แบ่ง = ค้างและเลยกำหนด
+ *   arrivals(po, items, skipId)       ของที่จะเข้า [{po, item, at, qty}] — แบ่งงวด = งวดที่ค้าง · ไม่แบ่ง = กำหนดส่ง ไม่มีใช้วันสั่ง + วันรอของ
+ *   useModel(items, moves, po, o)     use(id, day) ใช้ต่อวันคาด — ใช้ต่อ 100 ออเดอร์ × ออเดอร์คาดของวันนั้น (วันโปรมากกว่า) · ไม่รู้ = ใช้ต่อวันปกติ
+ *                                     o = {today, from, days, rates, orders(day) → ออเดอร์คาด | null}
+ *   project(item, dates, qtys, o)     คาดคงเหลือตอนของแต่ละงวดจะมา [{due, before, after}] · o = {today, use, arr}
+ *   monthNeed(item, from, end, o)     ควรสั่งทั้งช่วง from..end ให้เหลือราวจุดสั่งตอนจบ · o = {today, use, arr}
+ *                                     ของขาดก่อน from (งวดแรก) ไม่นับรวม — งวดในช่วงนี้แก้ไม่ทันอยู่แล้ว (หน้าฟอร์มเตือนแยก)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
@@ -300,7 +315,7 @@
   /**
    * วันโปร o.day ต้องใช้เท่าไร — ใช้ต่อ 100 ออเดอร์: หัวหน้าใส่เอง (item.per100) ก่อน ไม่ใส่ใช้ o.rates (จาก rates()) · 0 = ไม่เกี่ยวกับออเดอร์
    * เหลือก่อนวันโปร = คงเหลือ − ใช้ต่อวัน (ช่วงปกติ) × วันที่เหลือ − ส่วนที่วันโปรก่อนหน้า (o.others) ใช้เกินวันปกติ + ใบสั่งที่จะมาถึงก่อนวันโปร
-   *   ใบสั่งมาถึง = กำหนดส่ง ไม่มีใช้วันสั่ง + วันรอของ — ถึงก่อนวันโปรอย่างน้อย 1 วันจึงนับ
+   *   ใบสั่งมาถึง = กำหนดส่ง ไม่มีใช้วันสั่ง + วันรอของ · แบ่งงวด = วันส่งแต่ละงวด — ถึงก่อนวันโปรอย่างน้อย 1 วันจึงนับ
    * วันโปรใช้ = ใช้ต่อ 100 × ออเดอร์คาด ÷ 100 · ควรสั่ง = วันโปรใช้ + จุดสั่ง − เหลือก่อนวันโปร (หลังโปรยังไม่ต่ำกว่าจุดสั่ง)
    * สั่งภายใน = วันโปร − วันรอของ − 1 (ของถึงก่อนวันโปร 1 วัน) · เลยแล้ว = late
    * status: skip ไม่เกี่ยว · norate ยังไม่รู้ใช้ต่อ 100 · noord ยังไม่มีออเดอร์คาด · late ไม่ทันแล้ว · short ต้องสั่ง · ok พอ
@@ -309,15 +324,8 @@
     var today = o.today, day = o.day, n = Math.max(0, dayDiff(today, day)), R = o.rates || {};
     var base = {};
     plan(items, moves, po, { today: today, from: o.from, days: o.days, cover: 0 }).forEach(function (r) { base[r.id] = r; });
-    var lead = {}, inc = {};
-    (items || []).forEach(function (i) { lead[i.id] = i.lead_days || 0; });
-    (po || []).forEach(function (p) {
-      if (p.status !== 'open' && p.status !== 'part') return;
-      (p.lines || []).forEach(function (l) {
-        var left = r2(l.qty - l.got), at = p.due || addDays(p.day, lead[l.item] || 0);
-        if (left > 0 && at < day) inc[l.item] = r2((inc[l.item] || 0) + left);
-      });
-    });
+    var inc = {};
+    arrivals(po, items).forEach(function (a) { if (a.at < day) inc[a.item] = r2((inc[a.item] || 0) + a.qty); });   // แบ่งงวด = นับเฉพาะงวดที่มาก่อนวันโปร
     var others = (o.others || []).filter(function (x) { return x.date >= today && x.date < day && x.orders > 0; });
     return (items || []).filter(function (i) { return i.active; }).map(function (i) {
       var set = i.per100 != null && i.per100 !== '', rate = set ? +i.per100 : (R[i.id] == null ? null : R[i.id]);
@@ -373,9 +381,124 @@
       var i = by[l.item] || {}, pr = l.price || 0;
       return { n: k + 1, id: l.item, name: i.name || l.item, size: i.size || '', unit: i.unit || '', qty: l.qty, price: pr, amount: r2(l.qty * pr), got: l.got || 0 };
     });
-    var total = r2(lines.reduce(function (a, l) { return a + l.amount; }, 0));
+    var total = r2(lines.reduce(function (a, l) { return a + l.amount; }, 0)), dates = poRounds(p), sched = null;
+    if (dates.length) {
+      sched = { dates: dates, rows: (p.lines || []).map(function (l, k) {
+        var by2 = {};
+        (l.plan || []).forEach(function (r) { by2[r.due] = r.qty; });
+        return { n: k + 1, name: lines[k].name, unit: lines[k].unit, q: dates.map(function (d) { return by2[d] || 0; }), total: l.qty, plan: !!(l.plan && l.plan.length) };
+      }) };
+    }
     return { no: p.no, sup: p.sup || '', day: p.day, due: p.due || '', note: p.note || '', status: p.status, by: p.by || '',
-      lines: lines, total: total, words: bahtText(total), got: lines.some(function (l) { return l.got > 0; }) };
+      lines: lines, total: total, words: bahtText(total), got: lines.some(function (l) { return l.got > 0; }), sched: sched };
+  }
+
+  /* ══ แบ่งส่งรายสัปดาห์ ══ */
+  var TH_DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  function dow(s) { return new Date(s + 'T00:00:00Z').getUTCDay(); }
+  function dowTh(s) { return TH_DOW[dow(s)]; }
+  function monthEnd(ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+  function weekdays(from, to, wd) {
+    var out = [], d = from;
+    while (d <= to && out.length < 400) { if (dow(d) === wd) { out.push(d); d = addDays(d, 7); } else d = addDays(d, 1); }
+    return out;
+  }
+  function split(qty, w) {
+    var n = (w || []).length;
+    if (!n) return [];
+    var tot = w.reduce(function (a, x) { return a + Math.max(0, x || 0); }, 0);
+    var ws = tot > 0 ? w.map(function (x) { return Math.max(0, x || 0); }) : w.map(function () { return 1; }), T = tot > 0 ? tot : n;
+    var whole = Math.floor(qty + 1e-9), frac = r2(qty - whole);
+    var raw = ws.map(function (x) { return whole * x / T; }), out = raw.map(function (x) { return Math.floor(x + 1e-9); });
+    var left = whole - out.reduce(function (a, x) { return a + x; }, 0);
+    raw.map(function (x, k) { return [x - out[k], k]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; })
+      .slice(0, left).forEach(function (x) { out[x[1]]++; });
+    if (frac) { var f0 = ws.findIndex(function (x) { return x > 0; }); out[f0] = r2(out[f0] + frac); }
+    return out;
+  }
+  function roundUse(dates, end, use) {
+    return dates.map(function (d, k) {
+      var to = k + 1 < dates.length ? addDays(dates[k + 1], -1) : end, s = 0;
+      for (var x = d; x <= to; x = addDays(x, 1)) s += use(x) || 0;
+      return r2(s);
+    });
+  }
+  function rounds(l) {
+    var g = l.got || 0;
+    return (l.plan || []).map(function (r) { var take = Math.min(g, r.qty); g = r2(g - take); return { due: r.due, qty: r.qty, got: take, left: r2(r.qty - take) }; });
+  }
+  function dueNow(l, today) {
+    var R = rounds(l), left = r2(l.qty - (l.got || 0));
+    if (!R.length) return { qty: Math.max(0, left), due: null, late: false };
+    var past = R.filter(function (r) { return r.due <= today && r.left > 0; }), q = r2(past.reduce(function (a, r) { return a + r.left; }, 0));
+    if (q > 0) return { qty: q, due: past[past.length - 1].due, late: past[0].due < today };
+    var nx = R.filter(function (r) { return r.left > 0; })[0];
+    return nx ? { qty: nx.left, due: nx.due, late: false } : { qty: 0, due: null, late: false };
+  }
+  function poRounds(p) {
+    var s = {};
+    (p.lines || []).forEach(function (l) { (l.plan || []).forEach(function (r) { s[r.due] = 1; }); });
+    return Object.keys(s).sort();
+  }
+  function nextRound(p, today) {
+    var ds = poRounds(p);
+    if (!ds.length) return null;
+    var open = {};
+    (p.lines || []).forEach(function (l) { rounds(l).forEach(function (r) { if (r.left > 0) open[r.due] = 1; }); });
+    var nx = ds.filter(function (d) { return open[d]; })[0];
+    return nx ? { due: nx, k: ds.indexOf(nx) + 1, n: ds.length, late: nx < today } : null;
+  }
+  function poLate(p, t) {
+    return (p.status === 'open' || p.status === 'part') && (p.lines || []).some(function (x) {
+      if (x.plan && x.plan.length) return x.plan.reduce(function (a, r) { return r.due < t ? a + r.qty : a; }, 0) > (x.got || 0);
+      return x.qty > (x.got || 0) && !!p.due && p.due < t;
+    });
+  }
+  function arrivals(po, items, skip) {
+    var lead = {}, out = [];
+    (items || []).forEach(function (i) { lead[i.id] = i.lead_days || 0; });
+    (po || []).forEach(function (p) {
+      if ((p.status !== 'open' && p.status !== 'part') || (skip != null && p.id === skip)) return;
+      (p.lines || []).forEach(function (l) {
+        if (l.plan && l.plan.length) rounds(l).forEach(function (r) { if (r.left > 0) out.push({ po: p.id, item: l.item, at: r.due, qty: r.left }); });
+        else { var left = r2(l.qty - l.got); if (left > 0) out.push({ po: p.id, item: l.item, at: p.due || addDays(p.day, lead[l.item] || 0), qty: left }); }
+      });
+    });
+    return out;
+  }
+  function useModel(items, moves, po, o) {
+    var per = {}, rate = {}, R = o.rates || {}, memo = {};
+    plan(items, moves, po, { today: o.today, from: o.from, days: o.days, cover: 0 }).forEach(function (r) { per[r.id] = r.per || 0; });
+    (items || []).forEach(function (i) {
+      var set = i.per100 != null && i.per100 !== '';
+      rate[i.id] = set ? +i.per100 : (R[i.id] == null ? null : R[i.id]);
+    });
+    return function (id, d) {
+      var r = rate[id];
+      if (r === 0) return per[id] || 0;   // ไม่เกี่ยวกับออเดอร์ → ใช้ต่อวันปกติ
+      if (r == null || !o.orders) return per[id] || 0;
+      var k = id + '|' + d;
+      if (!(k in memo)) { var n = o.orders(d); memo[k] = n > 0 ? r2(r * n / 100) : (per[id] || 0); }
+      return memo[k];
+    };
+  }
+  function useSum(use, id, from, to) { var s = 0; for (var x = from; x <= to; x = addDays(x, 1)) s += use(id, x) || 0; return s; }
+  function project(i, dates, qtys, o) {
+    var arr = (o.arr || []).filter(function (a) { return a.item === i.id; }), t = o.today, out = [];
+    dates.forEach(function (d, k) {
+      var mine = 0;
+      for (var j = 0; j < k; j++) mine += qtys[j] || 0;
+      var other = arr.reduce(function (a, x) { return x.at < d ? a + x.qty : a; }, 0);
+      var before = r2(i.qty - (d > t ? useSum(o.use, i.id, t, addDays(d, -1)) : 0) + other + mine);
+      out.push({ due: d, before: before, after: r2(before + (qtys[k] || 0)) });
+    });
+    return out;
+  }
+  function monthNeed(i, from, end, o) {
+    var arr = (o.arr || []).filter(function (a) { return a.item === i.id && a.at <= end; }), t = o.today, s = from > t ? from : t;
+    var have0 = i.qty - (from > t ? useSum(o.use, i.id, t, addDays(from, -1)) : 0) + arr.reduce(function (a, x) { return x.at < from ? a + x.qty : a; }, 0);
+    var have = Math.max(0, have0) + arr.reduce(function (a, x) { return x.at >= from ? a + x.qty : a; }, 0);
+    return Math.max(0, Math.ceil(r2(useSum(o.use, i.id, s, end) + (i.min_qty || 0) - have)));
   }
 
   G.TeamStore = {
@@ -385,5 +508,7 @@
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,
+    monthEnd: monthEnd, dowTh: dowTh, weekdays: weekdays, split: split, roundUse: roundUse, rounds: rounds, dueNow: dueNow,
+    poRounds: poRounds, nextRound: nextRound, poLate: poLate, arrivals: arrivals, useModel: useModel, project: project, monthNeed: monthNeed,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

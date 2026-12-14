@@ -12,7 +12,7 @@
  *     per100 = ใช้ต่อ 100 ออเดอร์ (null / "" = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์)
  *   post(kind 'in'|'out'|'ret'|'count', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
- *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?}]}) → po                                    หัวหน้า
+ *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?, plan?:[{due, qty}]}]}) → po                หัวหน้า · plan = แบ่งส่งเป็นงวด
  *   receivePO(id, day, [{item, qty, note?}], doc, note) → {batch, moves, items, po}
  *   cancelPO(id, note) → po                                                                                      หัวหน้า
  *   saveEquip([{id?, type, name, model, serial, place, price, bought, note}]) → {equip}                          หัวหน้า
@@ -56,6 +56,13 @@
   function nextId(list) { return list.reduce(function (m, x) { return Math.max(m, x.id); }, 0) + 1; }
   function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 
+  /** store_po_late: บรรทัดแบ่งงวด = ของที่ควรมาก่อนวันนี้ยังมาไม่ครบ · บรรทัดไม่แบ่ง = ยังค้างและเลยกำหนดของเข้า */
+  function poLate(p, t) {
+    return (p.status === 'open' || p.status === 'part') && p.lines.some(function (x) {
+      if (Array.isArray(x.plan) && x.plan.length) return x.plan.reduce(function (a, r) { return r.due < t ? a + r.qty : a; }, 0) > x.got;
+      return x.qty > x.got && p.due != null && p.due < t;
+    });
+  }
   /** store_date: 'YYYY-MM-DD' (ปี 20xx) · ว่าง = null · ผิดรูป = แจ้ง */
   function date(s) {
     if (s == null || s === '') return null;
@@ -208,7 +215,7 @@
           eq: e.filter(function (x) { return x.status !== 'off'; }).length, eq_ok: e.filter(function (x) { return x.status === 'ok'; }).length,
           late: e.filter(function (x) { return x.status === 'use' && x.due != null && x.due < t; }).length,
           fix: e.filter(function (x) { return x.status === 'wait' || x.status === 'fix'; }).length,
-          po: open.length, po_late: open.filter(function (p) { return p.due != null && p.due < t; }).length,
+          po: open.length, po_late: open.filter(function (p) { return poLate(p, t); }).length,
         };
       },
       saveItems: async function (rows) {
@@ -341,7 +348,7 @@
         var vno = has(p, 'no') ? txt(p.no, 40) : hit ? cur.no : '';
         if (!Array.isArray(p.lines) || !p.lines.length) throw fail('ใส่ของที่จะสั่งอย่างน้อย 1 รายการ');
         if (p.lines.length > 100) throw fail('ใบเดียวสั่งได้ไม่เกิน 100 รายการ');
-        var seen = {}, vl = [];
+        var seen = {}, vl = [], last = null;
         p.lines.forEach(function (l) {
           if (!isObj(l)) throw fail('ข้อมูลไม่ถูกต้อง');
           var id = txt(l.item, 20), i = byId(D.items, id);
@@ -356,8 +363,29 @@
           var g = 0;
           if (hit) { var o = cur.lines.filter(function (x) { return x.item === id; })[0]; if (o) g = o.got; }
           if (q < g) throw fail(i.name + ' รับแล้ว ' + fmt(g) + ' ' + i.unit + ' สั่งน้อยกว่านี้ไม่ได้');
-          vl.push({ item: id, qty: q, price: pr, got: g });
+          var line = { item: id, qty: q, price: pr, got: g };
+          if (Array.isArray(l.plan) && l.plan.length) {   // แบ่งส่งเป็นงวด — กฎเดียวกับ store_po_save
+            if (l.plan.length > 12) throw fail(i.name + ' แบ่งส่งได้ไม่เกิน 12 งวด');
+            var sum = 0, ds = {}, pl = [];
+            l.plan.forEach(function (r) {
+              if (!isObj(r)) throw fail('ข้อมูลไม่ถูกต้อง');
+              var rd = date(jtext(r.due));
+              if (rd == null) throw fail('งวดส่งของ ' + i.name + ' ใส่วันที่ด้วย');
+              if (rd < vday) throw fail('งวดส่งของ ' + i.name + ' ต้องไม่ก่อนวันสั่ง');
+              if (ds[rd]) throw fail(i.name + ' มีงวดส่งวันเดียวกันซ้ำ');
+              ds[rd] = 1;
+              var rq = num(r.qty);
+              if (rq == null || rq <= 0 || rq > 1e9) throw fail('จำนวนงวดส่งของ ' + i.name + ' ไม่ถูกต้อง');
+              sum = r2(sum + rq);
+              pl.push({ due: rd, qty: rq });
+            });
+            if (sum !== q) throw fail('งวดส่งของ ' + i.name + ' รวม ' + fmt(sum) + ' ไม่เท่าจำนวนสั่ง ' + fmt(q));
+            line.plan = pl.sort(function (a, b) { return cmp(a.due, b.due); });
+            pl.forEach(function (r) { if (!last || r.due > last) last = r.due; });
+          }
+          vl.push(line);
         });
+        if (last) vdue = last;   // แบ่งงวด → ของเข้าครบ = งวดสุดท้าย
         if (hit) {
           var old = cur.lines.filter(function (x) { return x.got > 0 && !seen[x.item]; })[0];
           if (old) throw fail(byId(D.items, old.item).name + ' รับแล้ว ลบออกจากใบไม่ได้');

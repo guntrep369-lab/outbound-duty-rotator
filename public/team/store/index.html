@@ -92,6 +92,7 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 html.tm-dark .seg button.on{background:#4F46E5}
 .inp{font:inherit;font-weight:400;font-size:14px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);color:var(--wms-text);border-radius:8px;padding:7px 10px;min-height:38px}
 .lbl{font-size:12.5px;font-weight:600;color:var(--wms-muted);display:flex;flex-direction:column;gap:5px}
+.lbl[hidden]{display:none}
 .inp,.srch,.t input.cell,.t select.cell{transition:border-color .12s,box-shadow .12s,background-color .12s}
 .inp:hover,.srch:hover,.t input.cell:hover,.t select.cell:hover{border-color:var(--fld-bd-h)}
 .inp:focus,.srch:focus,.t input.cell:focus,.t select.cell:focus{outline:0;border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--fld-ring)}
@@ -206,6 +207,27 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .scan .sbar{display:flex;gap:8px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0F172A;color:#fff;font-size:14px}
 .scan .sbar .btn{background:#1E293B;color:#fff;border-color:#334155}
 
+/* ฟอร์มใบสั่ง: ส่งครั้งเดียว / แบ่งส่งรายสัปดาห์ (ใบสั่งทั้งเดือน) */
+.po-mode{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 6px}
+.po-in{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--wms-muted)}
+.po-in .inp{min-height:34px;padding:5px 8px}
+.po-in select.inp{padding-right:28px}
+.po-dates{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 2px}
+.po-dates[hidden]{display:none}
+.po-d{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--wms-border2);border-radius:9px;padding:2px 2px 2px 8px;font-size:12.5px;background:var(--wms-surface)}
+.po-d b{font-weight:600;color:var(--wms-muted);margin-right:2px}
+.po-d .inp{min-height:30px;padding:3px 6px;border-color:transparent;background:transparent}
+.po-rh small{display:block;font-weight:400;color:var(--wms-muted);font-size:11px;white-space:nowrap}
+.t input.cell.po-r{width:80px}
+.t input.cell.po-neg{border-color:var(--bad);background-color:var(--bad-bg);color:var(--bad);font-weight:600}
+.t input.cell.po-low{border-color:#D97706;background-color:rgba(217,119,6,.08)}
+.po-got{display:block;font-size:11px;color:var(--wms-muted);text-align:right;margin-top:2px}
+.po-warn{font-size:12.5px;line-height:1.6;margin-top:6px}
+.po-warn:empty{display:none}
+.po-warn .bad{color:var(--bad);font-weight:600} .po-warn .low{color:#B45309}
+.po-rd{font-size:12px;color:var(--wms-muted);white-space:nowrap}
+.po-rd.late{color:var(--bad);font-weight:600}
+
 /* ใบสั่งซื้อ: หน้าต่างดูรูป (ส่ง LINE) + หน้า A4 (#print-area .pod) */
 .pod-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .pod-prev{background:var(--wms-bg);border:1px solid var(--wms-border);border-radius:10px;padding:8px;max-height:58vh;overflow:auto;text-align:center}
@@ -236,6 +258,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   .pod td.sz{color:#555;font-size:9pt}
   .pod tfoot td{font-weight:700;background:#f6f6f6}
   .pod-words{margin:2mm 0 0;text-align:right;font-weight:600}
+  .pod-sch{margin-top:6mm;break-inside:avoid}
+  .pod-st{font-weight:700;font-size:11.5pt;margin-bottom:2mm}
+  .pod-st small{font-weight:400;color:#555;font-size:9pt;margin-left:2mm}
+  .pod-sch th small{display:block;font-weight:400;font-size:8.5pt}
+  .pod-sch td.z{color:#aaa;text-align:center}
   .pod-sig{display:grid;grid-template-columns:repeat(3,1fr);gap:10mm;margin-top:16mm;text-align:center;font-size:10pt;break-inside:avoid}
   .pod-sig .ln{border-bottom:1px solid #000;height:14mm;margin-bottom:2mm}
   .pod-sig small{display:block;color:#555}
@@ -490,7 +517,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function openDlg(title, body, foot, o) {
     o = o || {};
     var B = $('dlg-b');
-    B.removeAttribute('data-eq'); B.removeAttribute('data-need'); B._lines = null; B._recv = null;
+    B.removeAttribute('data-eq'); B.removeAttribute('data-need'); B._lines = null; B._recv = null; B._W = null;
     $('dlg-t').textContent = title; B.innerHTML = body; $('dlg-f').innerHTML = foot || '';
     dlg.classList.toggle('wide', !!o.wide);
     dlgOk = o.onClose || null;
@@ -569,7 +596,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var late = D.equip.filter(function (e) { return TS.eqLate(e, t); }).length;
     var op = D.po.filter(function (p) { return p.status === 'open' || p.status === 'part'; });
     var s = { n: out + low + late, late: late, items: a.length, out: out, low: low, eq: eq.length, fix: eq.filter(function (e) { return e.status === 'wait' || e.status === 'fix'; }).length,
-      po: op.length, po_late: op.filter(function (p) { return p.due && p.due < t; }).length, at: Date.now() };
+      po: op.length, po_late: op.filter(function (p) { return TS.poLate(p, t); }).length, at: Date.now() };   // กฎเดียวกับ store_po_late
     try { localStorage.setItem(SUM_KEY, JSON.stringify(s)); } catch (e) {}
     if (window.TeamShell && TeamShell.refresh) TeamShell.refresh();
   }
@@ -1814,19 +1841,27 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!list.length) { $('o-list').innerHTML = '<div class="empty">ไม่มีใบสั่งซื้อ' + (UI.o.po === 'open' ? 'ที่ค้างรับ' : '') + '</div>'; return; }
     var h = '<div class="wrap free"><table class="t"><thead><tr><th>เลขใบ</th><th>ร้าน</th><th class="hide-sm">วันสั่ง</th><th>กำหนดเข้า</th><th class="num hide-sm">รายการ</th><th class="num">รับแล้ว</th><th class="num hide-sm">มูลค่า</th><th>สถานะ</th><th></th><th></th></tr></thead><tbody>';
     list.forEach(function (p) {
-      var q = 0, g = 0, v = 0, late = (p.status === 'open' || p.status === 'part') && p.due && p.due < t;
+      var q = 0, g = 0, v = 0, late = TS.poLate(p, t), nr = TS.nextRound(p, t);
       p.lines.forEach(function (l) { q += l.qty; g += Math.min(l.got, l.qty); v += l.qty * l.price; });
       var st = PO_TAG[p.status], open = UI.o.open[p.id];
       var acts = '<button type="button" class="btn sm" data-po="doc" data-id="' + p.id + '" title="พิมพ์ A4 / รูปส่ง LINE" aria-label="ใบสั่ง ' + esc(p.no) + ' พิมพ์ A4 หรือรูปส่ง LINE">📄</button> ';
       if ((p.status === 'open' || p.status === 'part') && canEdit()) acts += '<button type="button" class="btn sm pri" data-po="recv" data-id="' + p.id + '">รับของ</button> ';
       if ((p.status === 'open' || p.status === 'part') && isHead()) acts += '<button type="button" class="btn sm" data-po="edit" data-id="' + p.id + '">แก้</button> <button type="button" class="btn sm danger" data-po="cancel" data-id="' + p.id + '">ยกเลิก</button>';
       h += '<tr class="' + (p.status === 'cancel' ? 'off' : '') + '"><td class="nm">' + esc(p.no) + '</td><td>' + esc(p.sup) + '</td><td class="hide-sm">' + TS.thDay(p.day, t) + '</td>' +
-        '<td' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (p.due ? TS.thDay(p.due, t) + (late ? ' (เลย)' : '') : '—') + '</td>' +
+        '<td' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (nr && (p.status === 'open' || p.status === 'part') ? '📅 งวด ' + nr.k + '/' + nr.n + ' · ' + TS.thDay(nr.due, t)
+          : p.due ? TS.thDay(p.due, t) : '—') + (late ? ' (เลย)' : '') + '</td>' +
         '<td class="num hide-sm">' + p.lines.length + '</td><td class="num">' + (q ? Math.round(g / q * 100) : 0) + '%</td><td class="num hide-sm">' + TS.money(v) + '</td>' +
         '<td>' + tag(st[0], st[1]) + '</td><td style="white-space:nowrap">' + acts + '</td>' +
         '<td class="ctr"><button type="button" class="ib" data-poopen="' + p.id + '" aria-expanded="' + !!open + '" aria-label="รายการในใบ">i</button></td></tr>';
-      if (open) h += '<tr class="det"><td colspan="10"><table class="t" style="background:transparent"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th><th class="num">ราคา/หน่วย</th></tr></thead><tbody>' +
-        p.lines.map(function (l) { var i = item(l.item); return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(Math.max(0, TS.r2(l.qty - l.got))) + '</td><td class="num">' + f(l.price) + '</td></tr>'; }).join('') +
+      var hasPlan = !!nr || TS.poRounds(p).length > 0;
+      if (open) h += '<tr class="det"><td colspan="10"><table class="t" style="background:transparent"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th><th class="num">ราคา/หน่วย</th>' + (hasPlan ? '<th>งวดส่ง (รับแล้ว / ตามแผน)</th>' : '') + '</tr></thead><tbody>' +
+        p.lines.map(function (l) {
+          var i = item(l.item), rs = hasPlan ? '<td>' + TS.rounds(l).map(function (r) {
+            var cls = r.left <= 0 ? 'pos' : r.due < t ? 'neg' : '';
+            return '<span class="po-rd ' + cls + '">' + TS.thDay(r.due, t) + ' ' + (r.left <= 0 ? '✓ ' + f(r.qty) : f(r.got) + '/' + f(r.qty)) + '</span>';
+          }).join(' · ') + '</td>' : '';
+          return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(Math.max(0, TS.r2(l.qty - l.got))) + '</td><td class="num">' + f(l.price) + '</td>' + rs + '</tr>';
+        }).join('') +
         '</tbody></table>' + (p.note ? '<div class="note">หมายเหตุ: ' + esc(p.note) + '</div>' : '') + '<div class="note">สร้าง/แก้โดย ' + esc(p.by) + '</div></td></tr>';
     });
     $('o-list').innerHTML = h + '</tbody></table></div>';
@@ -1835,6 +1870,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
      A4 = HTML ใน #print-area (พิมพ์ / บันทึก PDF จากเบราว์เซอร์) · LINE = รูป PNG พื้นขาว (คัดลอก / แชร์ / โหลด) แบบเดียวกับรูปของสมุดกะ / ตารางกะ */
   var POD = { seq: 0, cur: null, doc: null }, POD_FONT = "'Inter','Noto Sans Thai',sans-serif";
   function money2(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  /** '4 งวด · 4–25 ม.ค.' (ข้ามเดือน '28 ธ.ค. – 18 ม.ค.') */
+  function schSpan(d) {
+    var s = d.sched.dates, a = s[0], b = s[s.length - 1];
+    return s.length + ' งวด · ' + (s.length === 1 ? TS.thDay(a, a) : a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8, 10) + '–' + TS.thDay(b, b) : TS.thDay(a, a) + ' – ' + TS.thDay(b, b));
+  }
   function podMsg(t, cls) { var m = $('pod-msg'); if (m) { m.textContent = t; m.className = 'pod-msg' + (cls ? ' ' + cls : ''); } }
   function poDocOpen(id) {
     var p = D && D.po.filter(function (x) { return x.id === id; })[0];
@@ -1887,7 +1927,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var cols = [{ t: '#', w: .06 }, { t: 'รายการ', w: d.got ? .34 : .42, al: 'left' }, { t: 'จำนวน', w: .13 }, { t: 'หน่วย', w: .09 }, { t: 'ราคา/หน่วย', w: .14 }, { t: 'รวม (บาท)', w: .16 }];
     if (d.got) cols.splice(4, 0, { t: 'รับแล้ว', w: .08 });
     var note = d.note ? wrap('หมายเหตุ: ' + d.note, CW, 14) : [], words = wrap('(' + d.words + ')', CW, 14, 600);
-    var BH = art ? 110 : 0, Hd = (BH || 70) + P + 84 + 20 + note.length * 22 + (note.length ? 10 : 0) + RH * (d.lines.length + 2) + 14 + words.length * 22 + 40 + P;
+    var SC = d.sched, BH = art ? 110 : 0, Hd = (BH || 70) + P + 84 + 20 + note.length * 22 + (note.length ? 10 : 0) + RH * (d.lines.length + 2) + 14 + words.length * 22 + 40 + P +
+      (SC ? 24 + 34 + RH * (SC.rows.length + 1) + 6 : 0);
     cv.width = Wd * S; cv.height = Hd * S; c.scale(S, S); c.fillStyle = '#fff'; c.fillRect(0, 0, Wd, Hd); c.textBaseline = 'middle';
     var st = PO_TAG[d.status] || ['', ''], title = 'ใบสั่งซื้อ ' + d.no, sub = 'คลังของใช้ · ทีม Outbound' + (d.by ? ' · สร้างโดย ' + d.by : ''), y;
     if (art) { var aw = TeamArt.band(c, art, 0, 0, Wd, BH), x0 = Math.round(aw * 0.34); tx(fit(title, Wd - x0 - 150, 28, 700), x0, BH / 2 - 12, 28, 700, '#fff'); tx(fit(sub, Wd - x0 - 150, 15, 500), x0, BH / 2 + 20, 15, 500, 'rgba(255,255,255,.92)'); y = BH + P; }
@@ -1897,7 +1938,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     c.font = '700 15px ' + F; var sw = c.measureText(st[1]).width + 28, sy = art ? BH / 2 - 17 : P + 2;
     c.fillStyle = sc[0]; c.beginPath(); if (c.roundRect) c.roundRect(Wd - P - sw, sy, sw, 34, 17); else c.rect(Wd - P - sw, sy, sw, 34); c.fill(); tx(st[1], Wd - P - sw / 2, sy + 18, 15, 700, sc[1], 'center');
     // ช่อง 4 ช่อง
-    var tw = (CW - 36) / 4, tiles = [['ร้าน', d.sup || '—'], ['วันที่สั่ง', TS.thFull(d.day)], ['กำหนดของเข้า', d.due ? TS.thFull(d.due) : 'ไม่ระบุ'], ['รวม', money2(d.total) + ' ฿']];
+    var tw = (CW - 36) / 4, tiles = [['ร้าน', d.sup || '—'], ['วันที่สั่ง', TS.thFull(d.day)], SC ? ['แบ่งส่ง (ตามตารางล่าง)', schSpan(d)] : ['กำหนดของเข้า', d.due ? TS.thFull(d.due) : 'ไม่ระบุ'], ['รวม', money2(d.total) + ' ฿']];
     tiles.forEach(function (t, i) {
       var x = P + i * (tw + 12);
       c.fillStyle = '#f8fafc'; c.fillRect(x, y, tw, 84); c.fillStyle = i === 3 ? '#4f46e5' : '#e2e8f0'; c.fillRect(x, y, 4, 84);
@@ -1931,6 +1972,27 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     tx(money2(d.total) + ' บาท', Wd - P - 12, y + RH / 2, 17, 700, '#3730a3', 'right');
     y += RH + 14;
     words.forEach(function (l) { tx(l, Wd - P, y + 8, 14, 600, '#334155', 'right'); y += 22; });
+    if (SC) {   // ตารางแผนส่ง: ของ × วันส่งแต่ละงวด
+      y += 24;
+      tx('📅 แผนส่งของ — ' + SC.dates.length + ' งวด', P, y + 10, 17, 700); tx('ส่งตามวันในตาราง (จำนวนต่องวด)', P + 260, y + 11, 13, 400, '#64748b'); y += 34;
+      var n = SC.dates.length, dw = Math.min(0.12, 0.46 / n), sc = [{ t: '#', w: 0.06 }, { t: 'รายการ', w: 1 - 0.06 - 0.08 - 0.12 - dw * n, al: 'left' }, { t: 'หน่วย', w: 0.08 }]
+        .concat(SC.dates.map(function (x) { return { t: TS.dowTh(x) + ' ' + TS.thDay(x, x), w: dw }; })).concat([{ t: 'รวม', w: 0.12 }]);
+      var sx = [], xx = P;
+      sc.forEach(function (k) { sx.push(xx); xx += k.w * CW; });
+      var sat = function (k, i) { return k.al === 'left' ? sx[i] + 12 : sx[i] + k.w * CW / 2; };
+      c.fillStyle = '#eef2ff'; c.fillRect(P, y, CW, RH);
+      sc.forEach(function (k, i) { tx(fit(k.t, k.w * CW - 8, 13, 700), sat(k, i), y + RH / 2, 13, 700, '#3730a3', k.al === 'left' ? 'left' : 'center'); });
+      SC.rows.forEach(function (r, j) {
+        var yy = y + RH * (j + 1);
+        if (j % 2) { c.fillStyle = '#fafafa'; c.fillRect(P, yy, CW, RH); }
+        c.fillStyle = '#e2e8f0'; c.fillRect(P, yy + RH - 1, CW, 1);
+        [r.n, r.name, r.unit].concat(r.q.map(function (x) { return x ? TS.fmt(x) : '—'; })).concat([TS.fmt(r.total)]).forEach(function (v, i) {
+          var k = sc[i], z = i >= 3 && i < 3 + n && v === '—';
+          tx(fit(v, k.w * CW - 12, 14, i === 1 || i === sc.length - 1 ? 600 : 400), sat(k, i), yy + RH / 2, 14, i === 1 || i === sc.length - 1 ? 600 : 400, z ? '#cbd5e1' : '#0f172a', k.al === 'left' ? 'left' : 'center');
+        });
+      });
+      y += RH * (SC.rows.length + 1) + 6;
+    }
     tx('ราคาประมาณจากราคาล่าสุดในคลัง · ยืนยันราคากับร้านอีกครั้ง', P, Hd - P + 2, 12, 400, '#94a3b8');
     tx('ทำรูปเมื่อ ' + new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), Wd - P, Hd - P + 2, 12, 400, '#94a3b8', 'right');
     return cv;
@@ -1959,22 +2021,34 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         '<td class="num">' + TS.fmt(l.qty) + '</td><td class="c">' + esc(l.unit) + '</td><td class="num">' + money2(l.price) + '</td><td class="num">' + money2(l.amount) + '</td>' +
         (d.got ? '<td class="num">' + TS.fmt(l.got) + '</td>' : '') + '</tr>';
     });
-    for (var k = rows.length; k < 10; k++) rows.push('<tr>' + new Array(cols + 1).join('<td>&nbsp;</td>') + '</tr>');
+    // มีแผนส่ง = แถวว่างน้อยลง ให้ทั้งใบอยู่หน้าเดียว
+    for (var k = rows.length; k < (d.sched ? 4 : 10); k++) rows.push('<tr>' + new Array(cols + 1).join('<td>&nbsp;</td>') + '</tr>');
     $('print-area').innerHTML = '<div class="pod">' +
       '<div class="pod-h"><div><div class="pod-t">ใบสั่งซื้อ' + (d.status === 'cancel' ? '<span class="pod-cx">ยกเลิกแล้ว</span>' : '') + '</div><div class="pod-s">Purchase Order · คลังของใช้ ทีม Outbound</div></div>' +
       '<div class="pod-no"><div>เลขที่ <b>' + esc(d.no) + '</b></div><div>วันที่ ' + esc(TS.thFull(d.day)) + '</div></div></div>' +
-      '<div class="pod-info"><div><span>ร้าน / ผู้ขาย</span>' + esc(d.sup || '—') + '</div><div><span>กำหนดของเข้า</span>' + esc(d.due ? TS.thFull(d.due) : 'ไม่ระบุ') + '</div>' +
+      '<div class="pod-info"><div><span>ร้าน / ผู้ขาย</span>' + esc(d.sup || '—') + '</div><div><span>กำหนดของเข้า</span>' + esc(d.sched ? 'แบ่งส่ง ' + schSpan(d) + ' (ตามแผนส่งด้านล่าง)' : d.due ? TS.thFull(d.due) : 'ไม่ระบุ') + '</div>' +
       '<div><span>ผู้ขอซื้อ</span>' + esc(d.by || '—') + '</div><div><span>สถานะ</span>' + esc(st[1]) + '</div>' +
       (d.note ? '<div class="full"><span>หมายเหตุ</span>' + esc(d.note) + '</div>' : '') + '</div>' +
       '<table><thead><tr><th style="width:10mm">ที่</th><th style="width:17mm">รหัส</th><th>รายการ</th><th style="width:17mm">จำนวน</th><th style="width:13mm">หน่วย</th><th style="width:21mm">ราคา/หน่วย</th><th style="width:25mm">จำนวนเงิน</th>' +
       (d.got ? '<th style="width:15mm">รับแล้ว</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody>' +
       '<tfoot><tr><td colspan="6" style="text-align:right">รวมทั้งสิ้น</td><td class="num">' + money2(d.total) + '</td>' + (d.got ? '<td></td>' : '') + '</tr></tfoot></table>' +
-      '<div class="pod-words">(' + esc(d.words) + ')</div>' +
+      '<div class="pod-words">(' + esc(d.words) + ')</div>' + (d.sched ? podSched(d) : '') +
       '<div class="pod-sig">' + [['ผู้ขอซื้อ', d.by], ['ผู้ตรวจสอบ', ''], ['ผู้อนุมัติ', '']].map(function (g) {
         return '<div><div class="ln"></div>(' + (g[1] ? esc(g[1]) : '........................................') + ')<small>' + g[0] + '</small><small>วันที่ ......../......../........</small></div>';
       }).join('') + '</div>' +
       '<div class="pod-foot"><span>ราคาประมาณจากราคาล่าสุดในคลังของใช้ · ยืนยันราคากับร้านอีกครั้ง</span><span>พิมพ์เมื่อ ' + esc(new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + '</span></div></div>';
     setTimeout(function () { window.print(); }, 100);
+  }
+  /** A4: ตารางแผนส่ง — ของ × วันส่งแต่ละงวด (ร้านส่งตามนี้) */
+  function podSched(d) {
+    var S = d.sched, dw = Math.min(17, Math.floor(93 / S.dates.length));   // ช่องวันกว้างเท่ากัน ชื่อของได้ที่เหลือ (อย่างน้อย ~50 มม.)
+    return '<div class="pod-sch"><div class="pod-st">แผนส่งของ — แบ่งส่ง ' + S.dates.length + ' งวด<small>ส่งตามวันในตาราง · จำนวนต่องวด</small></div>' +
+      '<table><thead><tr><th style="width:10mm">ที่</th><th>รายการ</th><th style="width:13mm">หน่วย</th>' +
+      S.dates.map(function (x, k) { return '<th style="width:' + dw + 'mm">งวด ' + (k + 1) + '<small>' + TS.dowTh(x) + ' ' + esc(TS.thDay(x, x)) + '</small></th>'; }).join('') + '<th style="width:20mm">รวม</th></tr></thead><tbody>' +
+      S.rows.map(function (r) {
+        return '<tr><td class="c">' + r.n + '</td><td>' + esc(r.name) + '</td><td class="c">' + esc(r.unit) + '</td>' +
+          r.q.map(function (x) { return x ? '<td class="num">' + TS.fmt(x) + '</td>' : '<td class="z">—</td>'; }).join('') + '<td class="num"><b>' + TS.fmt(r.total) + '</b></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   dlg.addEventListener('click', function (e) {
     var b = e.target.closest('[data-pod]'); if (!b || !POD.doc) return;
@@ -1982,50 +2056,191 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (a === 'print') podPrint(POD.doc); else if (a === 'copy') podCopy(); else if (a === 'share') podShare(); else if (a === 'save') podSave();
   });
 
-  /* ฟอร์มใบสั่ง (หัวหน้า) */
-  function poForm(p, lines) {
-    var t = today(), cur = p || null;
-    var L = (lines || (cur ? cur.lines : [])).map(function (l) { var i = item(l.item); return { q: i ? i.name : l.item, item: l.item, qty: String(l.qty), price: l.price == null ? '' : String(l.price), got: l.got || 0 }; });
-    L.push({ q: '', item: '', qty: '', price: '', got: 0 });
+  /* ฟอร์มใบสั่ง (หัวหน้า) — ส่งครั้งเดียว หรือ 📅 แบ่งส่งรายสัปดาห์ (เปิดใบเดียวทั้งเดือน ร้านส่งตามงวดที่เราวางไว้)
+     แบ่งงวด: จำนวนรวมเป็นหลัก — พิมพ์รวมแล้วแบ่งให้เอง (ตามยอดใช้คาด / เท่ากัน) · แก้ช่องงวดแล้วรวมเปลี่ยนตาม
+     สีช่องงวด: แดง = ของน่าจะหมดก่อนงวดนี้มา · ส้ม = ต่ำกว่าจุดสั่งก่อนงวดนี้มา (คิดจากคงเหลือ + ใบอื่นที่ค้าง − ใช้ต่อวันคาด) */
+  var PO_PREF = 'wms:team:store:po', WD_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  function poPref() { try { return JSON.parse(localStorage.getItem(PO_PREF) || 'null') || {}; } catch (e) { return {}; } }
+  function poPrefSave(W) { try { localStorage.setItem(PO_PREF, JSON.stringify({ mode: W.mode, wd: W.wd, how: W.how })); } catch (e) {} }
+  function poBlank() { return { q: '', item: '', qty: '', price: '', got: 0, r: [] }; }
+  function poForm(p, lines, opt) {
+    opt = opt || {};
+    var t = today(), cur = p || null, pref = poPref(), ds = cur ? TS.poRounds(cur) : [];
+    var W = { mode: opt.mode || (cur ? (ds.length ? 'week' : 'one') : pref.mode === 'week' ? 'week' : 'one'),
+      wd: ds.length ? new Date(ds[0] + 'T00:00:00Z').getUTCDay() : pref.wd >= 0 && pref.wd <= 6 ? +pref.wd : 1,
+      how: pref.how === 'even' ? 'even' : 'use', ym: ds.length ? ds[0].slice(0, 7) : +t.slice(8, 10) > 20 ? ymAdd(t.slice(0, 7), 1) : t.slice(0, 7),
+      dates: ds.slice(), id: cur ? cur.id : null, use: null, arr: TS.arrivals(D.po, D.items, cur ? cur.id : null) };
+    var L = (lines || (cur ? cur.lines : [])).map(function (l) {
+      var i = item(l.item), by = {};
+      (l.plan || []).forEach(function (r) { by[r.due] = r.qty; });
+      return { q: i ? i.name : l.item, item: l.item, qty: String(l.qty), price: l.price == null ? '' : String(l.price), got: l.got || 0,
+        r: ds.map(function (d) { return by[d] != null ? String(by[d]) : ''; }), planned: !!(l.plan && l.plan.length) };
+    });
     var body = '<div class="form"><label class="lbl">เลขใบ<input class="inp" name="no" maxlength="40" value="' + esc(cur ? cur.no : '') + '" placeholder="ว่าง = ให้เลขเอง"></label>' +
       '<label class="lbl">ร้าน<input class="inp" name="sup" maxlength="60" data-ac="sup" value="' + esc(cur ? cur.sup : '') + '" autocomplete="off"' + (cur ? '' : ' autofocus') + '></label>' +
       '<label class="lbl">วันที่สั่ง<input class="inp" type="date" name="day" value="' + (cur ? cur.day : t) + '"></label>' +
-      '<label class="lbl">กำหนดของเข้า<input class="inp" type="date" name="due" value="' + (cur && cur.due ? cur.due : '') + '"></label>' +
+      '<label class="lbl">กำหนดของเข้า<input class="inp" type="date" name="due" value="' + (cur && cur.due && !ds.length ? cur.due : '') + '"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120" value="' + esc(cur ? cur.note : '') + '"></label></div>' +
-      '<div class="wrap free" style="margin-top:10px"><table class="t" id="po-grid"></table></div><div class="note" id="po-sum"></div><div class="err"></div>';
+      '<div class="po-mode" id="po-mode"></div><div class="po-dates" id="po-dates"></div>' +
+      '<div class="wrap free" style="margin-top:8px"><table class="t" id="po-grid"></table></div><div class="note" id="po-sum"></div><div class="po-warn" id="po-warn" role="status"></div><div class="err"></div>';
     openDlg(cur ? 'แก้ใบสั่ง ' + cur.no : 'ใบสั่งซื้อใหม่', body, '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-po="save" data-id="' + (cur ? cur.id : '') + '">บันทึกใบสั่ง</button>', { wide: true });
-    $('dlg-b')._lines = L;
+    var B = $('dlg-b');
+    B._lines = L; B._W = W;
+    W.use = poUse();
+    if (W.mode === 'week') {
+      if (!W.dates.length) poGenDates();
+      L.forEach(function (l, k) { if (!l.planned) poSplit(k); });
+    }
+    drawPoForm();
+    poLoadUse();
+  }
+  /** ใช้ต่อวันคาด (id, วัน) — ใช้ต่อ 100 ออเดอร์ × ออเดอร์คาด (ยอดคาดในสมุดกะ / วันโปรครั้งก่อน / วันธรรมดาเฉลี่ย) · ไม่รู้ = ใช้ต่อวันปกติ */
+  function poUse() {
+    var t = today(), o = { today: t, from: RANGE.from, days: UI.o.days, rates: {}, orders: null };
+    if (PRD) {
+      var O = TS.ordersOf(PRD.log), st = TS.orderStats(O.orders, t, PRD.extra), R = TS.rates(D.items, D.moves, O.orders, { today: t, days: 90, hol: PRD.hol });
+      Object.keys(R.by).forEach(function (id) { o.rates[id] = R.by[id].rate; });
+      o.orders = function (d) {
+        if (O.fcast[d]) return O.fcast[d];
+        if (TS.proKind(d, PRD.extra)) { var g = st.guess(d); if (g.orders) return g.orders; }
+        return st.normal || null;
+      };
+    }
+    return TS.useModel(D.items, D.moves, D.po, o);
+  }
+  /** ยอดออเดอร์ + เบิกย้อน 90 วันยังไม่มา → โหลดเบื้องหลัง แล้วคิดสีเตือนใหม่ (จำนวนที่แบ่งไว้ไม่เปลี่ยนเอง) */
+  function poLoadUse() {
+    var jobs = [];
+    if (!PRD || Date.now() - PRD.at > 60000) jobs.push(promoData());
+    if (!prWide && RANGE.from > TS.addDays(today(), -90)) { prWide = true; jobs.push(ensureFrom(TS.addDays(today(), -90))); }
+    if (!jobs.length) return;
+    Promise.all(jobs).catch(function () {}).then(function () {
+      var B = $('dlg-b'), W = B._W;
+      if (!dlg.open || !W || !$('po-grid')) return;
+      W.use = poUse(); W.arr = TS.arrivals(D.po, D.items, W.id);
+      poTints();
+    });
+  }
+  function poDay() { var x = $('dlg-b').querySelector('[name="day"]'); return (x && x.value) || today(); }
+  function poGenDates() {
+    var W = $('dlg-b')._W, from = W.ym + '-01', d = poDay();
+    W.dates = TS.weekdays(from < d ? d : from, TS.monthEnd(W.ym), W.wd);
+  }
+  function poEnd() { var W = $('dlg-b')._W, me = TS.monthEnd(W.ym), last = W.dates[W.dates.length - 1]; return last && last > me ? TS.addDays(last, 6) : me; }
+  /** แบ่งจำนวนรวมของบรรทัด k ลงงวด (ตามยอดใช้คาด / เท่ากัน) */
+  function poSplit(k) {
+    var B = $('dlg-b'), W = B._W, l = B._lines[k], q = TS.parseNum(l.qty);
+    if (!W.dates.length || !(q > 0)) { l.r = W.dates.map(function () { return ''; }); return; }
+    var w = W.how === 'use' && l.item ? TS.roundUse(W.dates, poEnd(), function (d) { return W.use(l.item, d); }) : W.dates.map(function () { return 1; });
+    l.r = TS.split(q, w).map(function (x) { return x ? String(x) : ''; });
+  }
+  function poSplitAll() { $('dlg-b')._lines.forEach(function (l, k) { if (l.item) poSplit(k); }); }
+  function drawPoForm() {
+    var B = $('dlg-b'), W = B._W, wk = W.mode === 'week';
+    $('po-mode').innerHTML = '<div class="seg" role="group" aria-label="การส่งของ"><button type="button" data-pm="one" class="' + (wk ? '' : 'on') + '" aria-pressed="' + !wk + '">📦 ส่งครั้งเดียว</button>' +
+      '<button type="button" data-pm="week" class="' + (wk ? 'on' : '') + '" aria-pressed="' + wk + '">📅 แบ่งส่งรายสัปดาห์</button></div>' +
+      (wk ? '<label class="po-in">เดือน<input class="inp" type="month" name="po-ym" value="' + W.ym + '"></label>' +
+        '<label class="po-in">ส่งทุกวัน<select class="inp" name="po-wd">' + WD_TH.map(function (n, k) { return '<option value="' + k + '"' + (k === W.wd ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+        '<span class="po-in">แบ่งตาม<span class="seg" role="group" aria-label="วิธีแบ่งจำนวนลงงวด">' +
+        '<button type="button" data-ph="use" class="' + (W.how === 'use' ? 'on' : '') + '" aria-pressed="' + (W.how === 'use') + '" title="สัปดาห์ที่มีวันโปรได้มากกว่า">ยอดใช้คาด</button>' +
+        '<button type="button" data-ph="even" class="' + (W.how === 'even' ? 'on' : '') + '" aria-pressed="' + (W.how === 'even') + '">เท่ากัน</button></span></span>' +
+        '<button type="button" class="btn" data-pmq title="ใส่จำนวนรวมให้พอใช้ถึงสิ้นเดือน (เหลือราวจุดสั่ง) ทุกบรรทัด">🧮 คิดจำนวนทั้งเดือน</button>' : '');
+    $('po-dates').hidden = !wk;
+    $('po-dates').innerHTML = wk ? W.dates.map(function (d, k) {
+      return '<span class="po-d"><b>งวด ' + (k + 1) + '</b><input class="inp" type="date" data-pd="' + k + '" value="' + d + '" aria-label="วันส่งงวด ' + (k + 1) + '">' +
+        '<button type="button" class="x" data-pdx="' + k + '" aria-label="ลบงวด ' + (k + 1) + '">✕</button></span>';
+    }).join('') + (W.dates.length < 12 ? '<button type="button" class="btn sm" data-pda>＋ งวด</button>' : '') +
+      (W.dates.length ? '' : '<span class="note">ไม่มีวัน' + WD_TH[W.wd] + 'ที่เหลือในเดือนนี้ — เปลี่ยนเดือน / วัน หรือกด ＋ งวด</span>') : '';
+    B.querySelector('[name="due"]').closest('label').hidden = wk;
     drawPoLines();
   }
-  function poVal(l) { var i = l.item ? item(l.item) : null; return (TS.parseNum(l.qty) || 0) * (l.price === '' ? (i ? i.price : 0) : (TS.parseNum(l.price) || 0)); }
+  function poVal(l) { var i = l.item ? item(l.item) : null; return (TS.parseNum(l.qty) || 0) * poPrice(l, i); }
+  function poPrice(l, i) { return l.price === '' ? (i ? i.price : 0) : (TS.parseNum(l.price) || 0); }
   function poSum() {
-    var tot = 0; ($('dlg-b')._lines || []).forEach(function (l) { tot += poVal(l); });
+    var B = $('dlg-b'), W = B._W, tot = 0, per = (W ? W.dates : []).map(function () { return 0; });
+    (B._lines || []).forEach(function (l) {
+      tot += poVal(l);
+      if (W && W.mode === 'week') { var pr = poPrice(l, l.item ? item(l.item) : null); per.forEach(function (x, j) { per[j] += (TS.parseNum(l.r[j] || '') || 0) * pr; }); }
+    });
     $('po-sum').textContent = 'รวมประมาณ ' + TS.money(tot) + ' ฿ · วางจาก Excel ได้ (ของ ⇥ จำนวน ⇥ ราคา)';
+    per.forEach(function (x, j) { var c = B.querySelector('[data-pt="' + j + '"]'); if (c) c.textContent = x ? TS.money(x) : ''; });
   }
   function drawPoLines() {
-    var L = $('dlg-b')._lines;
-    if (!L.length || L[L.length - 1].q.trim()) L.push({ q: '', item: '', qty: '', price: '', got: 0 });
-    $('po-grid').innerHTML = '<thead><tr><th>ของ</th><th class="num" style="width:100px">จำนวน</th><th class="num" style="width:110px">ราคา/หน่วย</th><th class="num">รับแล้ว</th><th class="num">รวม</th><th></th></tr></thead><tbody>' + L.map(function (l, k) {
-      var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i, v = poVal(l);
-      return '<tr><td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-pl="' + k + '" data-pf="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อของ / บาร์โค้ด" autocomplete="off" aria-label="ของ"></td>' +
-        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="qty" value="' + esc(l.qty) + '" aria-label="จำนวน"></td>' +
-        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' +
-        '<td class="num">' + (l.got ? f(l.got) : '') + '</td><td class="num" data-pv="' + k + '">' + (v ? TS.money(v) : '') + '</td>' +
+    var B = $('dlg-b'), L = B._lines, W = B._W, wk = W && W.mode === 'week';
+    if (!L.length || L[L.length - 1].q.trim()) L.push(poBlank());
+    var head = '<th>ของ</th><th class="num" style="width:100px">' + (wk ? 'รวม' : 'จำนวน') + '</th><th class="num" style="width:100px">ราคา/หน่วย</th>' +
+      (wk ? W.dates.map(function (d, k) { return '<th class="num po-rh">งวด ' + (k + 1) + '<small>' + TS.dowTh(d) + ' ' + TS.thDay(d, d) + '</small></th>'; }).join('') : '<th class="num">รับแล้ว</th>') +
+      '<th class="num">รวม ฿</th><th></th>';
+    var rows = L.map(function (l, k) {
+      var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i, v = poVal(l), on = !!l.q.trim();
+      var mid = wk ? W.dates.map(function (d, j) {
+        return '<td><input class="cell num po-r" inputmode="decimal" data-pl="' + k + '" data-pr="' + j + '" value="' + esc(l.r[j] || '') + '" aria-label="งวด ' + (j + 1) + ' ' + esc(l.q) + '"' + (on ? '' : ' disabled') + '></td>';
+      }).join('') : '<td class="num">' + (l.got ? f(l.got) : '') + '</td>';
+      return '<tr><td style="min-width:190px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-pl="' + k + '" data-pf="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อของ / บาร์โค้ด" autocomplete="off" aria-label="ของ"></td>' +
+        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="qty" value="' + esc(l.qty) + '" aria-label="' + (wk ? 'จำนวนรวม' : 'จำนวน') + '">' + (wk && l.got ? '<small class="po-got">รับแล้ว ' + f(l.got) + '</small>' : '') + '</td>' +
+        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' + mid +
+        '<td class="num" data-pv="' + k + '">' + (v ? TS.money(v) : '') + '</td>' +
         '<td>' + (l.q.trim() && !l.got ? '<button type="button" class="x" data-pdel="' + k + '" aria-label="ลบแถว">✕</button>' : '') + '</td></tr>';
-    }).join('') + '</tbody>';
-    poSum();
+    }).join('');
+    var foot = wk && W.dates.length ? '<tfoot><tr><td colspan="3" class="num note">มูลค่าต่องวด ฿</td>' + W.dates.map(function (d, j) { return '<td class="num" data-pt="' + j + '"></td>'; }).join('') + '<td></td><td></td></tr></tfoot>' : '';
+    $('po-grid').innerHTML = '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody>' + foot;
+    poSum(); poTints();
+  }
+  /** บรรทัด k เปลี่ยน → ช่องงวด / รวม / มูลค่า / สี (ไม่วาดทั้งตาราง ช่องที่พิมพ์อยู่ไม่หลุด) */
+  function poRow(k, skipQty) {
+    var B = $('dlg-b'), l = B._lines[k];
+    l.r.forEach(function (x, j) { var c = B.querySelector('[data-pl="' + k + '"][data-pr="' + j + '"]'); if (c && c !== document.activeElement) c.value = x; });
+    if (!skipQty) { var q = B.querySelector('[data-pl="' + k + '"][data-pf="qty"]'); if (q && q !== document.activeElement) q.value = l.qty; }
+    var c = B.querySelector('[data-pv="' + k + '"]'), v = poVal(l); if (c) c.textContent = v ? TS.money(v) : '';
+    poSum(); poTints();
+  }
+  /** สีช่องงวด + รายการเตือนใต้ตาราง */
+  function poTints() {
+    var B = $('dlg-b'), W = B._W, box = $('po-warn');
+    if (!W || !box) return;
+    if (W.mode !== 'week' || !W.dates.length) { box.innerHTML = ''; return; }
+    var t = today(), end = poEnd(), out = [];
+    B._lines.forEach(function (l, k) {
+      var i = l.item ? item(l.item) : null;
+      if (!i) return;
+      var q = W.dates.map(function (d, j) { return TS.parseNum(l.r[j] || '') || 0; }), g = l.got || 0;
+      var left = q.map(function (x) { var take = Math.min(g, x); g -= take; return x - take; });   // ที่รับแล้วอยู่ในคงเหลือแล้ว — นับเฉพาะส่วนที่ยังไม่มา
+      var P = TS.project(i, W.dates, left, { today: t, use: W.use, arr: W.arr }), min = i.min_qty || 0, bad = null;
+      P.forEach(function (x, j) {
+        var c = B.querySelector('[data-pl="' + k + '"][data-pr="' + j + '"]'); if (!c) return;
+        var prev = j ? P[j - 1].after : Infinity;   // ทาสีเฉพาะงวดแรกที่เริ่มขาด — งวดหลังจากนั้นที่ยังไม่ฟื้นไม่ทาซ้ำ
+        var neg = x.before < 0 && x.due > t && prev >= 0, low = !(x.before < 0) && min > 0 && x.before < min && x.due > t && prev >= min;
+        c.classList.toggle('po-neg', neg); c.classList.toggle('po-low', low);
+        c.title = x.due > t ? 'ก่อนงวดนี้มา คาดว่าเหลือ ~' + TS.fmt(Math.round(x.before)) + ' ' + i.unit + (min ? ' (จุดสั่ง ' + TS.fmt(min) + ')' : '') : '';
+        if ((neg || low) && !bad) bad = { j: j, x: x, neg: neg };
+      });
+      if (bad) out.push('<div class="' + (bad.neg ? 'bad' : 'low') + '">' + (bad.neg ? '⛔ ' : '⚠️ ') + esc(i.name) + ': ก่อนงวด ' + (bad.j + 1) + ' (' + TS.thDay(bad.x.due, bad.x.due) + ') ' +
+        (bad.neg ? 'ของน่าจะหมด (ขาด ~' + TS.fmt(Math.ceil(-bad.x.before)) + ' ' + esc(i.unit) + ')' : 'เหลือ ~' + TS.fmt(Math.round(bad.x.before)) + ' ต่ำกว่าจุดสั่ง') + ' — ย้ายจำนวนไปงวดก่อนหน้า หรือเลื่อนวันส่ง</div>');
+      var more = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, arr: W.arr.concat(W.dates.map(function (d, j) { return { item: i.id, at: d, qty: left[j] }; })) });
+      if (more > 0) out.push('<div class="low">⚠️ ' + esc(i.name) + ': ถึง ' + TS.thDay(end, end) + ' น่าจะต่ำกว่าจุดสั่ง — ขาดอีก ~' + TS.fmt(more) + ' ' + esc(i.unit) + '</div>');
+    });
+    box.innerHTML = out.join('');
   }
   $('dlg').addEventListener('change', function (e) {
     var t = e.target; if (!t.matches('[data-pf="q"]')) return;
     var k = t.getAttribute('data-pl'), l = $('dlg-b')._lines[+k]; l.q = t.value; var i = TS.matchItem(D.items, t.value); l.item = i ? i.id : ''; if (i) l.q = i.name;
+    if ($('dlg-b')._W && $('dlg-b')._W.mode === 'week') poSplit(+k);
     drawPoLines();
     var q = i && $('dlg-b').querySelector('[data-pl="' + k + '"][data-pf="qty"]'); if (q) q.focus();
   });
   $('dlg').addEventListener('input', function (e) {
     var t = e.target;
     if (t.matches('[data-pf]') && t.getAttribute('data-pf') !== 'q') {
-      var k = t.getAttribute('data-pl'), l = $('dlg-b')._lines[+k]; l[t.getAttribute('data-pf')] = t.value;
-      var c = $('dlg-b').querySelector('[data-pv="' + k + '"]'), v = poVal(l); if (c) c.textContent = v ? TS.money(v) : ''; poSum();   // ยอดรวมขยับตามที่พิมพ์
+      var k = +t.getAttribute('data-pl'), l = $('dlg-b')._lines[k], pf = t.getAttribute('data-pf'), W = $('dlg-b')._W;
+      l[pf] = t.value;
+      if (pf === 'qty' && W && W.mode === 'week') poSplit(k);   // รวมเป็นหลัก → แบ่งลงงวดใหม่
+      poRow(k, true);   // ยอดรวมขยับตามที่พิมพ์
+    }
+    if (t.matches('[data-pr]')) {   // แก้ช่องงวด → รวมของบรรทัด = ผลรวมงวด
+      var k2 = +t.getAttribute('data-pl'), l2 = $('dlg-b')._lines[k2];
+      l2.r[+t.getAttribute('data-pr')] = t.value;
+      l2.qty = String(TS.r2(l2.r.reduce(function (a, x) { return a + (TS.parseNum(x || '') || 0); }, 0)) || '');
+      poRow(k2);
     }
     if (t.matches('[data-rq]')) { var r = $('dlg-b')._recv; if (r) r[t.getAttribute('data-rq')] = t.value; }
   });
@@ -2039,6 +2254,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var k = k0 + j; while (k >= L.length) L.push({ q: '', item: '', qty: '', price: '', got: 0 });
       var i = TS.matchItem(D.items, r[0]); L[k].q = i ? i.name : r[0]; L[k].item = i ? i.id : '';
       if (r[1] != null) L[k].qty = r[1]; if (r[2] != null) L[k].price = r[2];
+      if ($('dlg-b')._W && $('dlg-b')._W.mode === 'week') poSplit(k);
     });
     drawPoLines();
   });
@@ -2055,22 +2271,37 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (a === 'recv') return recvForm(p);
     if (a === 'save') {
       var v = function (n) { return B.querySelector('[name="' + n + '"]').value.trim(); };
-      var lines = [], bad = [];
+      var lines = [], bad = [], W = B._W, wk = W && W.mode === 'week';
+      if (wk && !W.dates.length) return dlgErr('เพิ่มวันส่งอย่างน้อย 1 งวด');
+      if (wk && W.dates.some(function (d, j) { return W.dates.indexOf(d) !== j; })) return dlgErr('มีงวดวันส่งซ้ำกัน — แก้วันของงวดให้ไม่ซ้ำ');
+      if (wk && W.dates.some(function (d) { return d < v('day'); })) return dlgErr('มีงวดก่อนวันที่สั่ง — แก้วันส่งของงวด');
       B._lines.forEach(function (l) {
         if (!l.q.trim()) return;
         if (!l.item) { bad.push('ไม่พบ ' + l.q); return; }
-        var q = TS.parseNum(l.qty); if (!(q > 0)) { bad.push(item(l.item).name + ' ใส่จำนวน'); return; }
+        var q = TS.parseNum(l.qty), nm = item(l.item).name; if (!(q > 0)) { bad.push(nm + ' ใส่จำนวน'); return; }
         var o = { item: l.item, qty: q };
-        if (String(l.price).trim() !== '') { var pr = TS.parseNum(l.price); if (pr == null || pr < 0) { bad.push(item(l.item).name + ' ราคาไม่ถูก'); return; } o.price = pr; }
+        if (String(l.price).trim() !== '') { var pr = TS.parseNum(l.price); if (pr == null || pr < 0) { bad.push(nm + ' ราคาไม่ถูก'); return; } o.price = pr; }
+        if (wk) {
+          var pl = [], sum = 0, ok = true;
+          W.dates.forEach(function (d, j) {
+            var raw = String(l.r[j] || '').trim(), x = raw === '' ? 0 : TS.parseNum(raw);
+            if (x == null || x < 0) ok = false; else if (x > 0) { pl.push({ due: d, qty: x }); sum += x; }
+          });
+          if (!ok) { bad.push(nm + ' จำนวนงวดไม่ถูก'); return; }
+          if (!pl.length) { bad.push(nm + ' ใส่จำนวนอย่างน้อย 1 งวด'); return; }
+          if (TS.r2(sum) !== q) { bad.push(nm + ' รวมงวด ' + f(sum) + ' ไม่เท่าจำนวนรวม ' + f(q)); return; }
+          o.plan = pl;
+        }
         lines.push(o);
       });
       if (bad.length) return dlgErr(bad.join(' · '));
       if (!lines.length) return dlgErr('ใส่ของที่จะสั่งอย่างน้อย 1 รายการ');
-      var po = { no: v('no'), sup: v('sup'), day: v('day'), due: v('due'), note: v('note'), lines: lines };
+      var po = { no: v('no'), sup: v('sup'), day: v('day'), due: wk ? '' : v('due'), note: v('note'), lines: lines };
       if (id) po.id = id;
       b.disabled = true;
       try {
         var r = await api.savePO(po);
+        if (W) poPrefSave(W);   // ครั้งหน้าเปิดแบบเดิม (ส่งครั้งเดียว / แบ่งรายสัปดาห์ · วันส่ง · วิธีแบ่ง)
         closeDlg(); toast('✓ บันทึกใบสั่ง ' + r.no + ' แล้ว'); UI.o.pick = {}; UI.o.sug = {}; UI.p.pick = {}; UI.p.sug = {};
         await reload();
         if (!id && r && r.id != null) poDocOpen(r.id);   // ใบใหม่ → เปิดหน้าพิมพ์ / ส่ง LINE ให้เลย
@@ -2095,20 +2326,71 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
   }
   function recvForm(p) {
-    var t = today(), rq = {};
+    var t = today(), rq = {}, plan = TS.poRounds(p).length > 0;
     var rows = p.lines.map(function (l) {
-      var i = item(l.item), left = Math.max(0, TS.r2(l.qty - l.got)); rq[l.item] = left ? String(left) : '';
-      return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(left) + '</td>' +
-        '<td style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + left + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
+      var i = item(l.item), left = Math.max(0, TS.r2(l.qty - l.got)), dn = TS.dueNow(l, t), q = l.plan && l.plan.length ? Math.min(left, dn.qty) : left;
+      rq[l.item] = q ? String(q) : '';
+      var rd = !plan ? '' : '<td>' + (l.plan && l.plan.length && dn.due ? '<span class="po-rd' + (dn.late ? ' late' : '') + '">' + TS.dowTh(dn.due) + ' ' + TS.thDay(dn.due, t) + (dn.late ? ' (เลย)' : '') + '</span>' : '') + '</td>';
+      return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(left) + '</td>' + rd +
+        '<td style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + (q || '') + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
     }).join('');
     var body = '<div class="form"><label class="lbl">วันที่รับ<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
       '<label class="lbl">เลขใบส่งของ<input class="inp" name="doc" maxlength="40" placeholder="ว่าง = ใช้เลขใบสั่ง"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120"></label></div>' +
-      '<div class="wrap free" style="margin-top:10px"><table class="t"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th><th class="num">รับครั้งนี้</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="note">ของมาไม่ครบ แก้ตัวเลข "รับครั้งนี้" ได้ · ที่เหลือรับทีหลังได้</div><div class="err"></div>';
+      '<div class="wrap free" style="margin-top:10px"><table class="t"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th>' + (plan ? '<th>ตามงวด</th>' : '') + '<th class="num">รับครั้งนี้</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="note">' + (plan ? 'ใบแบ่งงวด: ใส่ให้ตามงวดที่ถึงแล้ว (ยังไม่ถึงก็งวดถัดไป) · ' : '') + 'ของมาไม่ครบ / มามากกว่างวด แก้ตัวเลข "รับครั้งนี้" ได้ · ที่เหลือรับทีหลังได้</div><div class="err"></div>';
     openDlg('รับของตามใบ ' + p.no + ' · ' + p.sup, body, '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-po="dorecv" data-id="' + p.id + '">รับเข้าสต๊อก</button>', { wide: true });
     $('dlg-b')._recv = rq;
   }
+  $('dlg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pm],[data-ph],[data-pmq],[data-pdx],[data-pda]'), B = $('dlg-b'), W = B._W;
+    if (!b || !W) return;
+    if (b.hasAttribute('data-pm')) {
+      var m = b.getAttribute('data-pm'); if (m === W.mode) return;
+      W.mode = m;
+      if (m === 'week') {
+        if (!W.dates.length) poGenDates();
+        poSplitAll();
+        var nt = B.querySelector('[name="note"]'); if (nt && !nt.value.trim()) nt.value = 'สั่งทั้งเดือน ' + TS.thMonth(W.ym);
+      } else B._lines.forEach(function (l) { l.r = []; });
+    } else if (b.hasAttribute('data-ph')) { W.how = b.getAttribute('data-ph'); poSplitAll(); }
+    else if (b.hasAttribute('data-pmq')) {
+      if (!W.dates.length) return toast('เพิ่มวันส่งอย่างน้อย 1 งวดก่อน', true);
+      var t = today(), end = poEnd(), enough = [];
+      B._lines.forEach(function (l, k) {
+        var i = l.item ? item(l.item) : null; if (!i) return;
+        var need = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, arr: W.arr });
+        l.qty = String(TS.r2((l.got || 0) + need)); poSplit(k);
+        if (!need) enough.push(i.name);
+      });
+      toast(enough.length ? 'ของพอถึง ' + TS.thDay(end, t) + ' แล้ว (จำนวน 0): ' + enough.join(', ') + ' — ลบแถวออกได้' : '✓ ใส่จำนวนให้พอใช้ถึง ' + TS.thDay(end, t) + ' แล้ว', !!enough.length);
+    } else if (b.hasAttribute('data-pdx')) {
+      var j = +b.getAttribute('data-pdx');
+      W.dates.splice(j, 1); B._lines.forEach(function (l) { l.r.splice(j, 1); });
+      poSplitAll();   // จำนวนรวมคงเดิม แบ่งลงงวดที่เหลือ
+    } else if (b.hasAttribute('data-pda')) {
+      var last = W.dates[W.dates.length - 1], d0 = W.ym + '-01';
+      W.dates.push(last ? TS.addDays(last, 7) : (d0 > poDay() ? d0 : poDay()));
+      poSplitAll();
+    }
+    poPrefSave(W);
+    drawPoForm();
+  });
+  $('dlg').addEventListener('change', function (e) {
+    var t = e.target, B = $('dlg-b'), W = B._W;
+    if (!W || !t.matches('[name="po-ym"],[name="po-wd"],[data-pd]')) return;
+    if (t.name === 'po-ym') { if (!/^\d{4}-\d\d$/.test(t.value)) return drawPoForm(); W.ym = t.value; poGenDates(); poSplitAll(); }
+    else if (t.name === 'po-wd') { W.wd = +t.value; poGenDates(); poSplitAll(); poPrefSave(W); }
+    else {   // แก้วันของงวด — จำนวนตามงวดไปด้วย แล้วเรียงวันใหม่
+      var j = +t.getAttribute('data-pd');
+      if (!t.value) return drawPoForm();
+      W.dates[j] = t.value;
+      var ord = W.dates.map(function (d, k) { return k; }).sort(function (a, b) { return W.dates[a] < W.dates[b] ? -1 : W.dates[a] > W.dates[b] ? 1 : a - b; });
+      W.dates = ord.map(function (k) { return W.dates[k]; });
+      B._lines.forEach(function (l) { l.r = ord.map(function (k) { return l.r[k] || ''; }); });
+    }
+    drawPoForm();
+  });
   $('dlg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-pdel]'); if (!b) return;
     $('dlg-b')._lines.splice(+b.getAttribute('data-pdel'), 1); drawPoLines();
@@ -2173,7 +2455,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var r = rows.filter(function (y) { return y.id === id; })[0], q = TS.parseNum(UI.p.sug[id] != null ? UI.p.sug[id] : r ? r.short : 0) || 0;
       return { item: id, qty: q || '', price: item(id).price };
     });
-    poForm(null, lines);
+    poForm(null, lines, { mode: 'one' });   // เตรียมวันโปร = ส่งครั้งเดียวก่อนวันโปร
     var due = TS.addDays(UI.p.day, -1), B = $('dlg-b');
     if (due >= today()) B.querySelector('[name="due"]').value = due;
     B.querySelector('[name="note"]').value = 'เตรียม' + (x ? ' ' + x.label : 'วันโปร');
