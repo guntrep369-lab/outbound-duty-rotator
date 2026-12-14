@@ -301,11 +301,59 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
     expect(d.sched.rows.map((r) => [r.n, r.name, r.unit, r.q, r.total])).toEqual([[1, 'กล่อง A สมมติ', 'ใบ', [500, 500, 0], 1000], [2, 'เทป สมมติ', 'ม้วน', [0, 0, 30], 30]]);
     expect(TS.poDoc({ ...p, lines: [{ item: 'S0001', qty: 5, got: 0, price: 1 }] }, items).sched).toBe(null);
   });
+
+  it('nextMonth: เดือนที่มีงวดมากสุด + 1 (ข้ามปี) · วันส่งที่ใช้บ่อยสุด · ไม่แบ่งงวด = null', () => {
+    const po = (dates) => ({ lines: [{ item: 'S0001', qty: dates.length, got: 0, plan: dates.map((due) => ({ due, qty: 1 })) }] });
+    expect(TS.nextMonth(po(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25']))).toEqual({ ym: '2027-02', wd: 1 });
+    // เริ่มกลางธันวา ไหลไปมกรา: ม.ค. มี 3 งวด > ธ.ค. 1 งวด → ใบถัดไป ก.พ. · วันส่งส่วนใหญ่วันพุธ
+    expect(TS.nextMonth(po(['2026-12-28', '2027-01-06', '2027-01-13', '2027-01-20']))).toEqual({ ym: '2027-02', wd: 3 });
+    expect(TS.nextMonth(po(['2026-12-07', '2026-12-14']))).toEqual({ ym: '2027-01', wd: 1 });
+    // เท่ากัน = เดือนหลัง
+    expect(TS.nextMonth(po(['2027-01-25', '2027-02-01']))).toEqual({ ym: '2027-03', wd: 1 });
+    expect(TS.nextMonth({ lines: [{ item: 'S0001', qty: 5, got: 0 }] })).toBe(null);
+  });
+
+  it('moveShort: ที่ขาดของงวดที่ถึงแล้วไปรวมงวดถัดไป · งวดที่ไม่ได้รับเลยตัดออก · ไม่มีงวดหลังวันนี้ = งวดใหม่ · จำนวนรวมเท่าเดิม', () => {
+    const plan = [{ due: '2027-01-04', qty: 550 }, { due: '2027-01-11', qty: 621 }, { due: '2027-01-18', qty: 550 }];
+    const p = { lines: [
+      { item: 'S0001', qty: 1721, price: 4.5, got: 400, plan },                          // งวด 4 ม.ค. ส่งมา 400 ขาด 150
+      { item: 'S0002', qty: 30, price: 10, got: 0 },                                     // ไม่แบ่งงวด → ไม่แตะ
+      { item: 'S0003', qty: 60, price: 32, got: 20, plan: [{ due: '2027-01-04', qty: 20 }, { due: '2027-01-11', qty: 40 }] },   // ครบงวดแล้ว
+    ] };
+    const r = TS.moveShort(p, '2027-01-05');
+    expect(r.moved).toEqual([{ item: 'S0001', short: 150, from: ['2027-01-04'], to: '2027-01-11', add: false }]);
+    expect(r.lines).toEqual([
+      { item: 'S0001', qty: 1721, price: 4.5, plan: [{ due: '2027-01-04', qty: 400 }, { due: '2027-01-11', qty: 771 }, { due: '2027-01-18', qty: 550 }] },
+      { item: 'S0002', qty: 30, price: 10 },
+      { item: 'S0003', qty: 60, price: 32, plan: [{ due: '2027-01-04', qty: 20 }, { due: '2027-01-11', qty: 40 }] },
+    ]);
+    const sum = (l) => l.plan.reduce((a, x) => a + x.qty, 0);
+    r.lines.filter((l) => l.plan).forEach((l) => expect(sum(l)).toBe(l.qty));
+    // งวดวันนี้นับด้วย (ของมาวันนี้ไม่ครบ) · 2 งวดที่ถึงแล้ว: งวดแรกได้บางส่วน งวดสองไม่ได้เลย → ตัดออก
+    const r2 = TS.moveShort({ lines: [{ ...p.lines[0], got: 300 }] }, '2027-01-11');
+    expect(r2.moved).toEqual([{ item: 'S0001', short: 871, from: ['2027-01-04', '2027-01-11'], to: '2027-01-18', add: false }]);
+    expect(r2.lines[0].plan).toEqual([{ due: '2027-01-04', qty: 300 }, { due: '2027-01-18', qty: 1421 }]);
+    // งวดสุดท้ายผ่านไปแล้ว → งวดใหม่วันจันทร์ถัดจากวันนี้
+    const r3 = TS.moveShort({ lines: [{ ...p.lines[0], got: 1700 }] }, '2027-01-20');
+    expect(r3.moved).toEqual([{ item: 'S0001', short: 21, from: ['2027-01-18'], to: '2027-01-25', add: true }]);
+    expect(r3.lines[0].plan).toEqual([{ due: '2027-01-04', qty: 550 }, { due: '2027-01-11', qty: 621 }, { due: '2027-01-18', qty: 529 }, { due: '2027-01-25', qty: 21 }]);
+    // ไม่มีอะไรขาด (หรือส่งมาก่อนงวด) = null
+    expect(TS.moveShort({ lines: [{ ...p.lines[0], got: 600 }] }, '2027-01-05')).toBe(null);
+    expect(TS.moveShort(p, '2027-01-03')).toBe(null);
+  });
 });
 
 describe('หน้า store/index.html — อยู่ในแอปทีม หน้าตาเดียวกับตารางกะ / สมุดกะ', () => {
   const html = read('team/store/index.html');
   const head = html.slice(0, html.indexOf('</head>'));
+
+  it('ใบแบ่งงวด: 📋 ทำใบเดือนหน้า / สั่งซ้ำ + ↪ ย้ายที่ขาด เฉพาะหัวหน้า · ย้ายแล้วแก้ใบด้วย savePO แล้วเปิดใบให้ส่งร้าน · รับของขาดแล้วถามย้าย', () => {
+    expect(html).toMatch(/function poDActs\(p, hasPlan, t\) \{\s*if \(!isHead\(\)\) return '';/);
+    expect(html).toContain("(late && nr && isHead() ? '<button type=\"button\" class=\"btn sm po-mv\" data-po=\"move\"");
+    expect(html).toContain("await api.savePO({ id: id, no: p.no, sup: p.sup, day: p.day, due: '', note: p.note, lines: mv.lines });");
+    expect(html).toMatch(/if \(isHead\(\)\) moveForm\(np, /);
+    expect(html).toContain("poForm(null, ls, nm ? { mode: 'week', ym: ym, wd: nm.wd } : { mode: 'one' });");
+  });
 
   it('เข้าด้วยบัญชีทีม (team-gate data-page="store") · โครง .wms-shell > เมนู + .wms-main · ที่อยู่ไฟล์สองชั้นขึ้นไป', () => {
     expect(head).toMatch(/<script src="\.\.\/team-shell\.js"><\/script>\s*<script src="\.\.\/team-config\.js"><\/script>\s*<script src="\.\.\/team-db\.js"><\/script>\s*<script src="\.\.\/team-gate\.js" data-page="store"><\/script>/);

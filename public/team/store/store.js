@@ -39,6 +39,9 @@
  *   project(item, dates, qtys, o)     คาดคงเหลือตอนของแต่ละงวดจะมา [{due, before, after}] · o = {today, use, arr}
  *   monthNeed(item, from, end, o)     ควรสั่งทั้งช่วง from..end ให้เหลือราวจุดสั่งตอนจบ · o = {today, use, arr}
  *                                     ของขาดก่อน from (งวดแรก) ไม่นับรวม — งวดในช่วงนี้แก้ไม่ทันอยู่แล้ว (หน้าฟอร์มเตือนแยก)
+ *   nextMonth(po)                     ทำใบเดือนหน้าจากใบนี้ {ym, wd} — เดือนที่มีงวดมากสุด (เท่ากันเอาเดือนหลัง) + 1 · วันส่งที่ใช้บ่อยสุด · ไม่แบ่งงวด = null
+ *   moveShort(po, today)              ย้ายที่ขาดของงวดที่ถึงแล้ว (วันงวด ≤ วันนี้) ไปงวดถัดไป → {lines, moved:[{item, short, from:[วัน], to, add}]} | null
+ *                                     งวดที่ถึงแล้วเหลือเท่าที่รับ (รับ 0 = ตัดงวดออก) · ไม่มีงวดหลังวันนี้ = เพิ่มงวดใหม่วันเดิมของสัปดาห์ · จำนวนรวมเท่าเดิม
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
@@ -454,6 +457,37 @@
       return x.qty > (x.got || 0) && !!p.due && p.due < t;
     });
   }
+  function nextMonth(p) {
+    var ds = poRounds(p);
+    if (!ds.length) return null;
+    var byM = {}, byW = {};
+    ds.forEach(function (d) { byM[d.slice(0, 7)] = (byM[d.slice(0, 7)] || 0) + 1; byW[dow(d)] = (byW[dow(d)] || 0) + 1; });
+    var ym = Object.keys(byM).sort().reduce(function (a, m) { return byM[m] >= byM[a] ? m : a; });
+    var wd = Object.keys(byW).reduce(function (a, w) { return byW[w] > byW[a] ? w : a; });
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    return { ym: m === 12 ? (y + 1) + '-01' : y + '-' + (m < 9 ? '0' : '') + (m + 1), wd: +wd };
+  }
+  function moveShort(p, t) {
+    var moved = [];
+    var lines = (p.lines || []).map(function (l) {
+      var o = { item: l.item, qty: l.qty, price: l.price };
+      if (!(l.plan && l.plan.length)) return o;
+      var R = rounds(l), past = R.filter(function (r) { return r.due <= t; }), short = r2(past.reduce(function (a, r) { return a + r.left; }, 0));
+      if (!(short > 0)) { o.plan = l.plan.map(function (r) { return { due: r.due, qty: r.qty }; }); return o; }
+      var keep = past.filter(function (r) { return r.got > 0; }).map(function (r) { return { due: r.due, qty: r.got }; });
+      var rest = R.filter(function (r) { return r.due > t; }).map(function (r) { return { due: r.due, qty: r.qty }; }), add = !rest.length;
+      if (add) {   // ไม่มีงวดหลังวันนี้ → งวดใหม่ วันเดิมของสัปดาห์ (ถัดจากงวดสุดท้าย) หลังวันนี้
+        var d = R[R.length - 1].due;
+        while (d <= t) d = addDays(d, 7);
+        rest.push({ due: d, qty: 0 });
+      }
+      rest[0].qty = r2(rest[0].qty + short);
+      o.plan = keep.concat(rest);
+      moved.push({ item: l.item, short: short, from: past.filter(function (r) { return r.left > 0; }).map(function (r) { return r.due; }), to: rest[0].due, add: add });
+      return o;
+    });
+    return moved.length ? { lines: lines, moved: moved } : null;
+  }
   function arrivals(po, items, skip) {
     var lead = {}, out = [];
     (items || []).forEach(function (i) { lead[i.id] = i.lead_days || 0; });
@@ -510,5 +544,6 @@
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,
     monthEnd: monthEnd, dowTh: dowTh, weekdays: weekdays, split: split, roundUse: roundUse, rounds: rounds, dueNow: dueNow,
     poRounds: poRounds, nextRound: nextRound, poLate: poLate, arrivals: arrivals, useModel: useModel, project: project, monthNeed: monthNeed,
+    nextMonth: nextMonth, moveShort: moveShort,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

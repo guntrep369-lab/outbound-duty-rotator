@@ -228,6 +228,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .po-rd{font-size:12px;color:var(--wms-muted);white-space:nowrap}
 .po-rd.late{color:var(--bad);font-weight:600}
 
+/* ใบสั่ง: ปุ่มในรายละเอียด (ทำใบเดือนหน้า / ย้ายที่ขาด) */
+.po-dacts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.po-mv{margin-left:6px;font-weight:600}
+.po-sub{font-size:12px;color:var(--wms-muted);margin-top:2px}
 /* ใบสั่งซื้อ: หน้าต่างดูรูป (ส่ง LINE) + หน้า A4 (#print-area .pod) */
 .pod-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .pod-prev{background:var(--wms-bg);border:1px solid var(--wms-border);border-radius:10px;padding:8px;max-height:58vh;overflow:auto;text-align:center}
@@ -1829,6 +1833,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     $('pr-body').innerHTML = h;
   }
+  /** ปุ่มในรายละเอียดใบ (หัวหน้า): 📋 ทำใบเดือนหน้า / สั่งซ้ำ · ↪ ย้ายที่ขาดไปงวดหน้า */
+  function poDActs(p, hasPlan, t) {
+    if (!isHead()) return '';
+    var a = '<button type="button" class="btn sm" data-po="next" data-id="' + p.id + '">📋 ' + (hasPlan ? 'ทำใบเดือนหน้าจากใบนี้' : 'สั่งซ้ำจากใบนี้') + '</button>';
+    if ((p.status === 'open' || p.status === 'part') && TS.moveShort(p, t)) a += '<button type="button" class="btn sm" data-po="move" data-id="' + p.id + '">↪ ย้ายที่ขาดไปงวดหน้า</button>';
+    return '<div class="po-dacts">' + a + '</div>';
+  }
   function renderPOs() {
     var cnt = { open: 0, done: 0, cancel: 0, all: D.po.length };
     D.po.forEach(function (p) { if (p.status === 'open' || p.status === 'part') cnt.open++; else cnt[p.status]++; });
@@ -1849,7 +1860,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if ((p.status === 'open' || p.status === 'part') && isHead()) acts += '<button type="button" class="btn sm" data-po="edit" data-id="' + p.id + '">แก้</button> <button type="button" class="btn sm danger" data-po="cancel" data-id="' + p.id + '">ยกเลิก</button>';
       h += '<tr class="' + (p.status === 'cancel' ? 'off' : '') + '"><td class="nm">' + esc(p.no) + '</td><td>' + esc(p.sup) + '</td><td class="hide-sm">' + TS.thDay(p.day, t) + '</td>' +
         '<td' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (nr && (p.status === 'open' || p.status === 'part') ? '📅 งวด ' + nr.k + '/' + nr.n + ' · ' + TS.thDay(nr.due, t)
-          : p.due ? TS.thDay(p.due, t) : '—') + (late ? ' (เลย)' : '') + '</td>' +
+          : p.due ? TS.thDay(p.due, t) : '—') + (late ? ' (เลย)' : '') +
+          (late && nr && isHead() ? '<button type="button" class="btn sm po-mv" data-po="move" data-id="' + p.id + '" title="ย้ายที่ร้านส่งขาดไปรวมกับงวดถัดไป">↪ ย้ายที่ขาด</button>' : '') + '</td>' +
         '<td class="num hide-sm">' + p.lines.length + '</td><td class="num">' + (q ? Math.round(g / q * 100) : 0) + '%</td><td class="num hide-sm">' + TS.money(v) + '</td>' +
         '<td>' + tag(st[0], st[1]) + '</td><td style="white-space:nowrap">' + acts + '</td>' +
         '<td class="ctr"><button type="button" class="ib" data-poopen="' + p.id + '" aria-expanded="' + !!open + '" aria-label="รายการในใบ">i</button></td></tr>';
@@ -1862,7 +1874,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           }).join(' · ') + '</td>' : '';
           return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(Math.max(0, TS.r2(l.qty - l.got))) + '</td><td class="num">' + f(l.price) + '</td>' + rs + '</tr>';
         }).join('') +
-        '</tbody></table>' + (p.note ? '<div class="note">หมายเหตุ: ' + esc(p.note) + '</div>' : '') + '<div class="note">สร้าง/แก้โดย ' + esc(p.by) + '</div></td></tr>';
+        '</tbody></table>' + (p.note ? '<div class="note">หมายเหตุ: ' + esc(p.note) + '</div>' : '') + '<div class="note">สร้าง/แก้โดย ' + esc(p.by) + '</div>' + poDActs(p, hasPlan, t) + '</td></tr>';
     });
     $('o-list').innerHTML = h + '</tbody></table></div>';
   }
@@ -2063,12 +2075,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function poPref() { try { return JSON.parse(localStorage.getItem(PO_PREF) || 'null') || {}; } catch (e) { return {}; } }
   function poPrefSave(W) { try { localStorage.setItem(PO_PREF, JSON.stringify({ mode: W.mode, wd: W.wd, how: W.how })); } catch (e) {} }
   function poBlank() { return { q: '', item: '', qty: '', price: '', got: 0, r: [] }; }
+  /** เดือนของใบใหม่: หลังวันที่ 20 = เดือนหน้า */
+  function poYm(t) { return +t.slice(8, 10) > 20 ? ymAdd(t.slice(0, 7), 1) : t.slice(0, 7); }
   function poForm(p, lines, opt) {
     opt = opt || {};
     var t = today(), cur = p || null, pref = poPref(), ds = cur ? TS.poRounds(cur) : [];
     var W = { mode: opt.mode || (cur ? (ds.length ? 'week' : 'one') : pref.mode === 'week' ? 'week' : 'one'),
-      wd: ds.length ? new Date(ds[0] + 'T00:00:00Z').getUTCDay() : pref.wd >= 0 && pref.wd <= 6 ? +pref.wd : 1,
-      how: pref.how === 'even' ? 'even' : 'use', ym: ds.length ? ds[0].slice(0, 7) : +t.slice(8, 10) > 20 ? ymAdd(t.slice(0, 7), 1) : t.slice(0, 7),
+      wd: opt.wd != null ? opt.wd : ds.length ? new Date(ds[0] + 'T00:00:00Z').getUTCDay() : pref.wd >= 0 && pref.wd <= 6 ? +pref.wd : 1,
+      how: pref.how === 'even' ? 'even' : 'use', ym: opt.ym || (ds.length ? ds[0].slice(0, 7) : poYm(t)),
       dates: ds.slice(), id: cur ? cur.id : null, use: null, arr: TS.arrivals(D.po, D.items, cur ? cur.id : null) };
     var L = (lines || (cur ? cur.lines : [])).map(function (l) {
       var i = item(l.item), by = {};
@@ -2269,6 +2283,31 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return busy(b, async function () { await api.cancelPO(id, why); toast('✓ ยกเลิกใบ ' + p.no + ' แล้ว'); await reload(); });
     }
     if (a === 'recv') return recvForm(p);
+    if (a === 'move') { if (!moveForm(p)) toast('ใบนี้ไม่มีงวดที่ส่งขาดแล้ว'); return; }
+    if (a === 'next') {   // 📋 ใบใหม่จากใบนี้: ร้าน + ของ + จำนวนเดิม · ใบแบ่งงวด = เดือนถัดไป วันส่งเดิม (ราคาล่าสุดในคลัง)
+      var nm = TS.nextMonth(p), skip = [], ym = nm ? (nm.ym > poYm(today()) ? nm.ym : poYm(today())) : null;
+      var ls = p.lines.filter(function (l) { var i = item(l.item); if (!i || !i.active) { skip.push(i ? i.name : l.item); return false; } return true; })
+        .map(function (l) { return { item: l.item, qty: l.qty, price: item(l.item).price }; });
+      if (!ls.length) return toast('ของในใบนี้เลิกใช้หมดแล้ว', true);
+      poForm(null, ls, nm ? { mode: 'week', ym: ym, wd: nm.wd } : { mode: 'one' });
+      var B2 = $('dlg-b');
+      B2.querySelector('[name="sup"]').value = p.sup;
+      B2.querySelector('[name="note"]').value = nm ? 'สั่งทั้งเดือน ' + TS.thMonth(ym) : p.note;
+      acClose(); var fx = B2.querySelector(nm ? '[name="po-ym"]' : '[name="due"]'); if (fx) fx.focus();   // ร้านใส่ให้แล้ว → ไม่เปิดรายชื่อร้านค้าง ไปที่เดือน / วันของเข้าแทน
+      toast('จำนวนเท่าใบ ' + p.no + (nm ? ' — กด 🧮 ให้คิดใหม่ตามยอดใช้ได้' : '') + (skip.length ? ' · ข้ามของที่เลิกใช้: ' + skip.join(', ') : ''));
+      return;
+    }
+    if (a === 'domove') {
+      var mv = B._move; if (!mv) return;
+      b.disabled = true;
+      try {
+        await api.savePO({ id: id, no: p.no, sup: p.sup, day: p.day, due: '', note: p.note, lines: mv.lines });
+        closeDlg(); toast('✓ ย้ายที่ขาดไปงวดถัดไปแล้ว — ส่งแผนใหม่ให้ร้านได้เลย');
+        await reload();
+        poDocOpen(id);   // แผนส่งเปลี่ยน → เปิดใบให้ส่งรูป / พิมพ์ใหม่ให้ร้าน
+      } catch (e) { dlgErr(errText(e)); } finally { b.disabled = false; }
+      return;
+    }
     if (a === 'save') {
       var v = function (n) { return B.querySelector('[name="' + n + '"]').value.trim(); };
       var lines = [], bad = [], W = B._W, wk = W && W.mode === 'week';
@@ -2322,8 +2361,30 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         var res = await api.receivePO(id, B.querySelector('[name="day"]').value, lines2, B.querySelector('[name="doc"]').value, B.querySelector('[name="note"]').value);
         closeDlg(); toast('✓ รับของตามใบ ' + p.no + ' แล้ว' + (res.po.status === 'done' ? ' · ครบทั้งใบ' : ''));
         await reload();
+        var np = D.po.filter(function (x) { return x.id === id; })[0];   // งวดที่ถึงแล้วยังขาด → ถามย้ายไปงวดหน้า (หัวหน้า)
+        if (np && (np.status === 'open' || np.status === 'part') && TS.moveShort(np, today())) {
+          if (isHead()) moveForm(np, 'งวดนี้ร้านส่งมาไม่ครบ — ย้ายที่ขาดไปรวมกับงวดถัดไปไหม (ร้านส่งเพิ่มงวดหน้า)');
+          else toast('✓ รับแล้ว · งวดนี้ยังขาด — บอกหัวหน้าย้ายที่ขาดไปงวดหน้า');
+        }
       } catch (e) { dlgErr(errText(e)); } finally { b.disabled = false; }
     }
+  }
+  /** ↪ ย้ายที่ขาดไปงวดหน้า — ดูก่อนว่าย้ายอะไรไปไหน แล้วค่อยบันทึก (แก้ใบด้วย store_po_save · จำนวนรวมเท่าเดิม) */
+  function moveForm(p, lead) {
+    var t = today(), r = TS.moveShort(p, t);
+    if (!r) return false;
+    var rows = r.moved.map(function (m) {
+      var i = item(m.item), nl = r.lines.filter(function (l) { return l.item === m.item; })[0], to = nl.plan.filter(function (x) { return x.due === m.to; })[0];
+      return '<tr><td>' + esc(i ? i.name : m.item) + '</td>' +
+        '<td><b class="neg">' + f(m.short) + '</b><div class="po-sub">' + m.from.map(function (d) { return TS.dowTh(d) + ' ' + TS.thDay(d, t); }).join(', ') + '</div></td>' +
+        '<td><b>' + TS.dowTh(m.to) + ' ' + TS.thDay(m.to, t) + '</b>' + (m.add ? ' <small>(งวดใหม่)</small>' : '') + '<div class="po-sub">งวดนั้นเป็น ' + f(to.qty) + '</div></td></tr>';
+    }).join('');
+    var body = (lead ? '<p class="note" style="margin-top:0">' + esc(lead) + '</p>' : '') +
+      '<div class="wrap free"><table class="t"><thead><tr><th>ของ</th><th>ขาด (งวด)</th><th>ย้ายไปงวด</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="note">จำนวนรวมในใบเท่าเดิม · งวดที่ขาดเหลือเท่าที่รับจริง (ไม่ได้รับเลย = ตัดงวดนั้นออก) · ย้ายแล้วเปิดใบให้ส่งแผนใหม่ให้ร้าน</div><div class="err"></div>';
+    openDlg('ย้ายที่ขาดไปงวดหน้า · ' + p.no, body, '<button type="button" class="btn" data-close>ไว้ก่อน</button><button type="button" class="btn pri" data-po="domove" data-id="' + p.id + '">↪ ย้ายไปงวดหน้า</button>', { wide: true });
+    $('dlg-b')._move = r;
+    return true;
   }
   function recvForm(p) {
     var t = today(), rq = {}, plan = TS.poRounds(p).length > 0;
