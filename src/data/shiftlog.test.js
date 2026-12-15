@@ -637,7 +637,7 @@ describe('📦 ออเดอร์ของวัน — กะเช้าก
 describe('หน้าสมุดกะ — ออเดอร์กะเช้ากรอก แถบงานเสร็จไม่มีช่องออเดอร์', () => {
   const html = read('team/shiftlog/index.html');
   it('มีแถบออเดอร์ก่อนแถบงานเสร็จ · บันทึกเป็นรายการ orders-<วันที่>', () => {
-    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n    <div id="ot-bar" class="ox-bar no-print"></div>\n    <div id="done-bar"');
+    expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n      <div id="ot-bar" class="ox-bar no-print"></div>\n      <div id="done-bar"');
     expect(html).toContain("e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};");
     const done = html.slice(html.indexOf('function renderDone(){'), html.indexOf('function doneUndo('));
     expect(done).not.toContain('data-f="orders"');
@@ -989,7 +989,7 @@ describe('สมุดกะ — กรอกแยกฝั่ง กะเช�
   it('แถบ OS เสริม / ออเดอร์ / OT / งานเสร็จ อยู่ในก้อนเดียวที่มีหัวคอลัมน์กะ', () => {
     const i = html.indexOf('<div id="ssplit" class="ssplit no-print" hidden>');
     expect(i).toBeGreaterThan(0);
-    const box = html.slice(i, html.indexOf('<div class="act-bar no-print">', i));
+    const box = html.slice(i, html.indexOf('</details>', i));
     ['ss-h', 'ox-bar', 'ord-bar', 'ot-bar', 'done-bar'].forEach(id => expect(box).toContain('id="' + id + '"'));
   });
   it('คอลัมน์เรียงตามกะของวันนี้ แต่ละรายการลงคอลัมน์ของกะตัวเอง', () => {
@@ -1006,7 +1006,7 @@ describe('สมุดกะ — กรอกแยกฝั่ง กะเช�
     expect(html).toContain('.ss-tab.need:not(.on) .ss-dot{display:inline-block}');
   });
   it('ไม่มีอะไรให้กรอก ซ่อนทั้งก้อน · ทุกแถบเรียก ssMark หลังวาด', () => {
-    expect(html).toContain('w.hidden=!any;if(!any)return;');
+    expect(html).toContain("w.hidden=!any;el('ss-box').hidden=!any;if(!any)return;");
     ['renderOx', 'renderOrd', 'renderOt', 'renderDone'].forEach(fn => {
       const at = html.indexOf('function ' + fn + '(){');
       const body = html.slice(at, html.indexOf('\n}\n', at));
@@ -1058,5 +1058,67 @@ describe('สมุดกะ — ตรวจตามกฎ web-design-guidelin
   it('8 หัวข้อทุกกล่องเป็นหัวข้อจริงสำหรับโปรแกรมอ่านจอ', () => {
     expect(html).not.toContain('<div class="card-title');
     expect((html.match(/<div role="heading" aria-level="3" class="card-title/g) || []).length).toBeGreaterThanOrEqual(21);
+  });
+});
+
+describe('สมุดกะ — มือถือใช้ง่าย: ปุ่มบนสุด · รายกะพับไว้ · ปิดกะแผ่นเดียว · เลือกชื่อครั้งเดียว', () => {
+  const html = read('team/shiftlog/index.html');
+  const fn = (name) => { const at = html.indexOf('function ' + name + '('); return html.slice(at, html.indexOf('\n}\n', at) + 2); };
+  const DEF = [{ from: '2020-01-01', shifts: {
+    morning: { name: 'กะเช้า', start: '07:00', end: '16:00' }, evening: { name: 'กะบ่าย', start: '16:00', end: '24:00' } } }];
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  const target = (log, now) => new Function('L', 'WmsShifts', 'log', 'defs', 'hhmm',
+    'var CS_GRACE=120;' + fn('csSlots') + fn('csTarget') + 'return csTarget;')(
+    L, win.WmsShifts, () => log, () => DEF, (t) => pad(t.getHours()) + ':' + pad(t.getMinutes()))(now);
+  const done = (d, sh, time) => ({ ['done-' + d + '-' + sh]: { kind: 'done', date: d, shift: sh, time } });
+
+  it('ปุ่มบันทึกอยู่ก่อนช่องรายกะ · ช่องรายกะอยู่ใน <details> · ปุ่มปิดกะอยู่ท้ายหน้า', () => {
+    const log = html.slice(html.indexOf('<div id="page-log"'), html.indexOf('<!-- ═══ ย้อนดูรายวัน'));
+    const act = log.indexOf('<div class="act-bar no-print">'), box = log.indexOf('<details id="ss-box"');
+    expect(act).toBeGreaterThan(0);
+    expect(box).toBeGreaterThan(act);
+    expect(log.indexOf('<div id="ssplit"')).toBeGreaterThan(box);
+    expect(log.indexOf('<div id="close-bar"')).toBeGreaterThan(log.indexOf('<div id="open-list">'));
+    expect(log).toContain("errNew('','',{found:'before'})");   // หยิบ/แพ็คผิด กดได้ตั้งแต่ตอนเกิด
+  });
+  it('บรรทัดที่พับบอกว่าลืมกรอกย้อนหลังกี่อย่าง (แถว .miss) · จอคอมกางไว้ · มือถือปุ่มปิดกะอยู่เหนือเมนูล่าง', () => {
+    expect(html).toContain("var miss=w.querySelectorAll('.oxr.miss').length;");
+    ['need miss\':s.got', '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์', '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกด งานเสร็จ']
+      .forEach((x) => expect(html).toContain(x));
+    expect(html).toContain("if(window.matchMedia&&matchMedia('(min-width:1024px)').matches)el('ss-box').open=true;");
+    expect(html).toContain('html.tsh-on .close-bar{bottom:calc(76px + env(safe-area-inset-bottom))}');
+  });
+  it('ปิดกะ: กะที่เพิ่งเลิกไม่เกิน 2 ชม.ก่อน · ไม่มีก็กะที่ยังไม่เลิก · ปิดครบแล้วโชว์กะล่าสุด', () => {
+    const t = (log, h, m) => { const x = target(log, new Date(2026, 11, 15, h, m || 0)); return x.shift + (x.rec ? '✓' : ''); };
+    expect(t({}, 11)).toBe('morning');
+    expect(t({}, 16, 30)).toBe('morning');                       // เพิ่งเลิกกะเช้า ยังไม่ปิด
+    expect(t({}, 18, 30)).toBe('evening');                       // เลิกเกิน 2 ชม. — ปิดย้อนหลังในรายกะ
+    expect(t(done('2026-12-15', 'morning', '16:05'), 16, 30)).toBe('evening');
+    expect(t(done('2026-12-15', 'morning', '15:40'), 12)).toBe('morning✓');
+    // หลังเที่ยงคืนยังเป็นวันทำงานของเมื่อวาน — กะบ่ายเพิ่งเลิก
+    const y = target({}, new Date(2026, 11, 16, 0, 40));
+    expect(y.date + ' ' + y.shift).toBe('2026-12-15 evening');
+  });
+  it('แผ่นปิดกะบันทึกลงที่เดียวกับแถบรายกะ — งานเสร็จ / ออเดอร์ / ไม่มีหยิบผิด / OS เสริม / ส่งต่อ', () => {
+    const save = fn('csSave');
+    ['log()[L.doneId(d,s)]=rec;', 'log()[L.ordersId(d)]=o;', "log()[L.errqId(d,s)]={kind:'errq',date:d,shift:s,ans:'none',by:who,at:at};",
+      "e.got=n;e.gotAt=at;e.gotBy=who;", "log()[L.newId(new Date())]={kind:'handover',date:d,shift:s,text:hand,open:true,by:who,at:at};"]
+      .forEach((x) => expect(save).toContain(x));
+    // หยิบผิดต้องกดตอบ ไม่เลือกไว้ให้ก่อน · มี → เปิดฟอร์มส่งผิด · มี OT → เปิดช่อง OT รายคน
+    expect(save).toContain("if(csHas('cs-err')&&!er){fieldErr('#cs-err-g','กด ไม่มี หรือ มี');return;}");
+    expect(save).toContain("if(er==='yes')errNew(d,s,{found:'before'});");
+    expect(save).toContain("else if(ot==='yes')csOt(d,s);");
+    expect(html).toContain('<div class="sheet-bg no-print" id="cs-sheet" hidden>');
+  });
+  it('บันทึกในชื่อ: ชื่อที่เลือกในเครื่องนี้ก่อน ไม่มีใช้ชื่อบัญชี · ชื่อที่จำไว้ไม่ได้ทำงานกะนั้น ต้องเลือกใหม่', () => {
+    expect(html).toContain("var WHO_KEY='wms:team:slWho';");
+    expect(html).toContain('function author(){return devWho()||acctName();}');
+    expect(fn('csWhoDef')).toContain('return {cur:w,ask:!ppl.some(function(p){return p.work&&whoVal(p)===w;})};');
+    expect(fn('csSave')).toContain("if(wv==='?'){fieldErr('#cs-who','เลือกชื่อคนปิดกะ');return;}");
+  });
+  it('สีโหมดมืดของปุ่มปิดกะ / ไม่มี-มี', () => {
+    const dark = read('team/team-dark.css');
+    expect(dark).toContain('.rc.on[data-g=no]{background:#143A2E');
+    expect(dark).toContain(':is(.close-bar.late,.ss-miss)');
   });
 });

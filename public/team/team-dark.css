@@ -156,6 +156,12 @@ html.tm-dark .rw-prev{background:var(--wms-bg)}
 /* ── สมุดกะ ── */
 html.tm-dark [data-wms-module=shiftlog] :is(.ack-bar.ok,.oxr.ok){border-color:#1F6F5C}
 html.tm-dark [data-wms-module=shiftlog] .oxr.need{background:#3C3328;border-color:#D97706;color:#FCD34D}
+/* ปุ่มปิดกะติดล่าง + แผ่นปิดกะ (ไม่มี = เขียว · มี = เหลือง) */
+html.tm-dark [data-wms-module=shiftlog] :is(.close-bar.late,.ss-miss){background:#3C3328;border-color:#D97706;color:#FCD34D}
+html.tm-dark [data-wms-module=shiftlog] .close-bar{box-shadow:0 -4px 18px rgba(0,0,0,.45)}
+html.tm-dark [data-wms-module=shiftlog] .close-bar.ok{border-color:#1F6F5C}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=no]{background:#143A2E;color:#6EE7B7;border-color:#10B981}
+html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=yes]{background:#3C3328;color:#FCD34D;border-color:#D97706}
 html.tm-dark [data-wms-module=shiftlog] :is(.oxr-in input,.oxr-in select,.ot-ed input[type=number],.ot-add,.dn-i){background:var(--wms-surface)}
 /* ชิปที่ยังไม่เลือก — แยกจากกลุ่มบน (:is นับน้ำหนักเท่าตัวที่หนักสุดในวงเล็บ ถ้ารวมไว้จะชนะสีของชิปที่เลือกแล้ว) */
 html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip:not(.has),.ot-p:not(.has),.dn-chip:not(.on)){background:var(--wms-surface)}

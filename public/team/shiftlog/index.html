@@ -55,7 +55,62 @@
 .btn-add:hover{background:var(--primary-h)}
 .btn-add2{background:var(--surface);color:var(--primary-h);border:1px solid var(--primary);border-radius:var(--radius);padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;min-height:48px}
 .btn-add2:hover{background:var(--primary-l)}
-@media(max-width:560px){.act-bar button{flex:1}}
+/* มือถือ: ออเดอร์ติดปัญหาเต็มแถว ใหญ่ · ที่เหลือสามปุ่มเรียงกันข้างล่าง */
+@media(max-width:560px){
+  .act-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .act-bar .btn-add{grid-column:1/-1;min-height:56px;font-size:17px}
+  .act-bar .btn-add2{padding:8px 4px;font-size:13px;line-height:1.3}
+}
+
+/* ═══ กะตอนนี้ + บันทึกในชื่อใคร — เลือกชื่อเล่นครั้งเดียวต่อเครื่อง (บัญชีที่ใช้ร่วมกันก็รู้ว่าใครกรอก) ═══ */
+.who-bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt2);margin-bottom:10px;min-width:0}
+.who-bar:empty{display:none}
+.who-now{font-weight:700;color:var(--txt);white-space:nowrap}
+.who-sel{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-width:0}
+.sl-main .who-sel select{width:auto;padding:5px 8px;font-size:13px;min-height:36px;max-width:200px}
+
+/* ═══ ช่องกรอกรายกะ พับไว้ — บรรทัดเดียวบอกว่ามีของค้างย้อนหลังกี่อย่าง ═══ */
+.ss-box{margin-bottom:16px}
+.ss-box[hidden]{display:none}
+.ss-box>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none;font-size:13px;color:var(--txt2);
+  padding:8px 12px;border:1px dashed var(--border2);border-radius:var(--radius);min-height:40px}
+.ss-box>summary::-webkit-details-marker{display:none}
+.ss-box>summary::after{content:'▾';margin-left:auto}
+.ss-box[open]>summary::after{content:'▴'}
+.ss-box[open]>summary{margin-bottom:10px}
+.ss-box>summary:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.ss-box .ssplit{margin-bottom:0}
+.ss-miss{background:#fef3c7;color:#92400e;border-radius:20px;padding:1px 9px;font-weight:700;font-size:12px}
+
+/* ═══ 🏁 ปิดกะ — ติดล่างจอเสมอ (มือถืออยู่เหนือเมนูล่าง) กดแล้วเปิดแผ่นปิดกะแผ่นเดียว ═══ */
+.close-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:8px 10px 8px 14px;box-shadow:0 -4px 18px rgba(15,23,42,.14);font-size:14px;color:var(--txt)}
+.close-bar:empty{display:none}
+.close-bar.late{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.close-bar.ok{background:var(--done-bg);border-color:#bbf7d0;color:var(--done)}
+.cb-t{flex:1;min-width:0;line-height:1.4}
+.cb-go{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;min-height:48px;white-space:nowrap}
+.cb-go:hover{background:var(--primary-h)}
+@media(max-width:1023px){html.tsh-on .close-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+/* แผ่นปิดกะ — แถวละเรื่อง ป้ายซ้าย ช่องขวา แบบตาราง */
+.cs-shs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cs-shs:empty{display:none}
+.cs-r{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--border)}
+.cs-r:first-child{border-top:none;padding-top:0}
+.cs-l{font-size:13px;font-weight:600;color:var(--txt2);line-height:1.35}
+.cs-l .hint{display:block}
+.cs-c{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:14px;color:var(--txt)}
+.cs-c input[type=time],.cs-c input[type=number]{border:1px solid var(--border2);border-radius:var(--radius-sm);padding:8px 10px;font-size:16px;font-weight:600;
+  font-family:inherit;background:var(--surface);color:var(--txt);min-height:42px;width:96px}
+.cs-c input:focus{outline:2px solid var(--primary);border-color:transparent}
+.cs-c select{width:auto!important;max-width:100%}
+.cs-n{display:inline-flex;align-items:center;gap:6px}
+.cs-n[hidden]{display:none!important}
+.cs-c .rc{min-height:40px}
+.rc.on[data-g=no]{background:var(--done-bg);color:var(--done);border-color:#86efac}
+.rc.on[data-g=yes]{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.cs-hand{margin-top:12px}
 
 /* ═══ รับทราบงานต่อ — คนเข้ากะกดหลังอ่านงานที่กะก่อนส่งมา ═══ */
 .ack-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;font-size:14px}
@@ -589,19 +644,27 @@ button.rc{font-family:inherit;cursor:pointer}
 
 <!-- ═══ ต่องาน ═══ -->
 <div id="page-log" class="page active">
+  <div id="who-bar" class="who-bar no-print"></div>
   <div id="ack-bar" class="ack-bar no-print" role="status"></div>
-  <div id="ssplit" class="ssplit no-print" hidden>
-    <div id="ss-h" class="ss-h"></div>
-    <div id="ox-bar" class="ox-bar no-print"></div>
-    <div id="ord-bar" class="ox-bar no-print"></div>
-    <div id="ot-bar" class="ox-bar no-print"></div>
-    <div id="done-bar" class="ox-bar no-print"></div>
-  </div>
+  <!-- ปุ่มบันทึกอยู่บนสุด — มือถือเปิดมาเจอทันที ไม่ต้องเลื่อนผ่านช่องกรอกรายกะ -->
   <div class="act-bar no-print">
     <button type="button" class="btn-add" onclick="openForm('order')">＋ ออเดอร์ติดปัญหา</button>
     <button type="button" class="btn-add2" onclick="openForm('handover')">＋ เรื่องอื่น</button>
+    <button type="button" class="btn-add2" onclick="errNew('','',{found:'before'})" title="จับได้ในกะว่าหยิบผิด / แพ็คผิด ก่อนของออก — นับในแท็บ 🎯 ส่งผิด">＋ หยิบ/แพ็คผิด</button>
     <button type="button" class="btn-add2" onclick="errNew('','',{found:'after',noShift:true})" title="Logis แจ้งว่าลูกค้าได้ของผิด — บันทึกตอนได้ยินเรื่อง วางข้อความ LINE ได้">＋ ลูกค้าได้ของผิด</button>
   </div>
+  <!-- ช่องกรอกรายกะ (OS เสริม / ออเดอร์ / OT / งานเสร็จ) พับเป็นบรรทัดเดียว — ปกติกรอกผ่านปุ่ม 🏁 ปิดกะ
+       เปิดดูไว้แก้ย้อนหลัง · จอคอมเปิดไว้ให้ -->
+  <details id="ss-box" class="ss-box no-print">
+    <summary id="ss-sum"></summary>
+    <div id="ssplit" class="ssplit no-print" hidden>
+      <div id="ss-h" class="ss-h"></div>
+      <div id="ox-bar" class="ox-bar no-print"></div>
+      <div id="ord-bar" class="ox-bar no-print"></div>
+      <div id="ot-bar" class="ox-bar no-print"></div>
+      <div id="done-bar" class="ox-bar no-print"></div>
+    </div>
+  </details>
   <section class="card">
     <div role="heading" aria-level="3" class="card-title">
       ค้างอยู่ <span class="cnt" id="open-count">0</span>
@@ -611,6 +674,7 @@ button.rc{font-family:inherit;cursor:pointer}
     </div>
     <div id="open-list"></div>
   </section>
+  <div id="close-bar" class="close-bar no-print"></div>
 </div>
 
 <!-- ═══ ย้อนดูรายวัน ═══ -->
@@ -887,6 +951,25 @@ button.rc{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<!-- ═══ 🏁 ปิดกะ — แผ่นเดียวจบ: ใครปิด · เสร็จกี่โมง · ออเดอร์ (กะแรกของวัน) · หยิบผิดไหม · OS เสริม · OT · ส่งต่อ ═══ -->
+<div class="sheet-bg no-print" id="cs-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title">
+    <div class="sheet-h"><span id="cs-title" tabindex="-1">🏁 ปิดกะ</span><button type="button" class="sheet-x" onclick="csClose()" aria-label="ปิด">✕</button></div>
+    <div class="sheet-b">
+      <div class="cs-shs" id="cs-shs" role="radiogroup" aria-label="ปิดกะไหน"></div>
+      <div id="cs-tbl"></div>
+      <div class="fg cs-hand"><label for="cs-hand">ส่งต่อกะถัดไป <span class="hint">ถ้ามี</span></label>
+        <textarea id="cs-hand" rows="2" placeholder="เช่น รอของเติม SKU นี้ ตอน 17:00"></textarea>
+        <div class="hint" id="cs-open"></div></div>
+    </div>
+    <div class="sheet-f">
+      <span class="sp"></span>
+      <button type="button" class="btn-cancel" onclick="csClose()">ปิด</button>
+      <button type="button" class="btn-ok" onclick="csSave()">✓ บันทึก ปิดกะ</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-bg no-print" id="sheet" hidden>
   <div class="sheet" id="form-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
     <div class="sheet-h"><span id="form-title">ออเดอร์ติดปัญหา</span><button type="button" class="sheet-x" onclick="closeForm()" aria-label="ปิด">✕</button></div>
@@ -982,8 +1065,11 @@ function obj(v){return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}
 function readLocal(){try{return obj(JSON.parse(localStorage.getItem(STORE_KEY)||'null'));}catch(e){return {};}}
 var data=readLocal();
 function log(){if(!data.shiftLog||typeof data.shiftLog!=='object'||Array.isArray(data.shiftLog))data.shiftLog={};return data.shiftLog;}
-// คนที่บันทึก — ชื่อในทีมของบัญชีที่ล็อกอิน (แอปทีม)
-function author(){return (window.TeamGate&&TeamGate.name())||'';}
+// คนที่บันทึก — ชื่อที่เลือกไว้ในเครื่องนี้ (บัญชีที่หลายคนใช้ร่วมกัน) ไม่ได้เลือกใช้ชื่อในทีมของบัญชีที่ล็อกอิน
+var WHO_KEY='wms:team:slWho';
+function devWho(){try{return localStorage.getItem(WHO_KEY)||'';}catch(e){return '';}}
+function acctName(){return (window.TeamGate&&TeamGate.name())||'';}
+function author(){return devWho()||acctName();}
 
 function el(id){return document.getElementById(id);}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -1132,7 +1218,7 @@ function renderOpen(){
   if(g.wait.length)h+=head('รอของ / กำลังตาม',g.wait.length)+orderTable(g.wait,today);
   if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+g.hand.map(function(e){return entHtml(e,today,true);}).join('');
   el('open-list').innerHTML=h||'<div class="empty"><img class="empty-art" src="../art/mascot-ok.webp" alt="" onerror="this.remove()">ไม่มีงานค้าง 👍</div>';
-  renderAck();renderOx();renderOrd();renderOt();renderDone();
+  renderWho();renderAck();renderOx();renderOrd();renderOt();renderDone();renderClose();
 }
 
 /* OS เสริมมาจริง — กะที่ขอคนเสริมไว้ หัวหน้ากะใส่ว่ามาจริงกี่คน ตัวเลขไปขึ้นแถว "มาจริง" ในตารางกะ
@@ -1157,7 +1243,10 @@ function ssShow(i){_ssShow=i;ssMark();}
 /* หัวคอลัมน์ + ซ่อนทั้งก้อนเมื่อไม่มีอะไรให้กรอก + จุดส้มบนแท็บ (จอแคบ) */
 function ssMark(){
   var w=el('ssplit'),any=['ox-bar','ord-bar','ot-bar','done-bar'].some(function(id){return el(id).innerHTML!=='';});
-  w.hidden=!any;if(!any)return;
+  w.hidden=!any;el('ss-box').hidden=!any;if(!any)return;
+  // บรรทัดที่พับไว้ — ลืมกรอกย้อนหลังกี่อย่าง (แถว .miss ของ OS เสริม / ออเดอร์ / งานเสร็จ)
+  var miss=w.querySelectorAll('.oxr.miss').length;
+  el('ss-sum').innerHTML='<span>📋 รายกะ · OS เสริม · ออเดอร์ · OT · งานเสร็จ</span>'+(miss?'<span class="ss-miss">ค้างย้อนหลัง '+miss+'</span>':'');
   var n=nowShift(),ids=ssIds();
   if(_ssShow===null||_ssShow>=ids.length)_ssShow=Math.max(0,ids.indexOf(n.shift));
   w.dataset.show=_ssShow;
@@ -1177,7 +1266,7 @@ function renderOx(){
   bar.innerHTML=ssSplit(L.oxSlots(data.osExtra,new Date(),defs()),function(s){
     var k=jsAttr(s.date)+','+jsAttr(s.shift);
     var t=s.today?'👥 <b>OS เสริม</b> วันนี้':'⚠ ลืมกรอก OS เสริม · '+shortDay(s.date);
-    var h='<div class="oxr '+(s.missing?'need':s.got!==null?'ok':'')+'">'+
+    var h='<div class="oxr '+(s.missing?'need miss':s.got!==null?'ok':'')+'">'+
       '<span class="oxr-t">'+t+' · '+(s.req>0?'ขอ <b>'+s.req+'</b> คน':'ไม่ได้ขอ')+'</span>'+
       '<label class="oxr-in">มาจริง <input type="number" inputmode="numeric" min="0" max="99" step="1" value="'+(s.got===null?'':s.got)+'"'+
         ' data-d="'+esc(s.date)+'" data-s="'+esc(s.shift)+'" aria-label="OS เสริมมาจริง '+esc(L.shiftName(s,defs()))+' '+esc(s.date)+'"> คน</label>';
@@ -1216,7 +1305,7 @@ function renderOrd(){
     var r=s.rec,at=dnAttr(s),num=function(f,v){return '<input type="number" inputmode="numeric" min="0" data-f="'+f+'"'+at+
       ' value="'+(typeof v==='number'?v:'')+'" aria-label="'+(f==='orders'?'ออเดอร์':'ชิ้น')+' '+esc(s.date)+'">';};
     var ins='<label class="oxr-in">ออเดอร์ '+num('orders',r&&r.orders)+'</label><label class="oxr-in">ชิ้น '+num('pieces',r&&r.pieces)+'</label>';
-    if(s.missing)return '<div class="oxr need"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+'</div>';
+    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+'</div>';
     if(!r){
       var late=L.overMin(hhmm(new Date()),WmsShifts.shift(defs(),s.date,s.shift))>0,o=dayOrders(s.date);
       return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">📦 <b>ออเดอร์วันนี้</b> · กรอกหลังจัดงานรอบ cutoff สุดท้าย'+(late?' · <b>ยังไม่กรอก</b>':'')+'</span>'+ins+
@@ -1393,7 +1482,7 @@ function renderDone(){
   var now=new Date(),worked=function(d,sh){var h=headOf(d,sh);return !h||h.total>0;};
   bar.innerHTML=ssSplit(L.doneSlots(log(),now,defs(),2,worked),function(s){
     var sh=WmsShifts.shift(defs(),s.date,s.shift),k=jsAttr(s.date)+','+jsAttr(s.shift),r=s.rec,at=dnAttr(s);
-    if(s.missing)return '<div class="oxr need"><span class="oxr-t">⚠ ลืมกด งานเสร็จ · '+shortDay(s.date)+' · เลิกตามกะ '+esc(sh.end)+'</span>'+
+    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกด งานเสร็จ · '+shortDay(s.date)+' · เลิกตามกะ '+esc(sh.end)+'</span>'+
       '<label class="oxr-in">เสร็จกี่โมง <input type="time" data-f="time"'+at+'></label>'+
       '<label class="oxr-in">เพราะ <select data-f="reason"'+at+'>'+reasonOpts('')+'</select></label>'+
       '<button type="button" class="oxr-full" onclick="doneLate('+k+',this)">บันทึก</button></div>';
@@ -1445,6 +1534,203 @@ el('done-bar').addEventListener('change',function(ev){
 });
 el('done-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.matches('input[data-f]')&&log()[L.doneId(ev.target.dataset.d,ev.target.dataset.s)])ev.target.blur();});
 function renderDoneNow(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();renderDone();}
+
+/* ═══ บันทึกในชื่อใคร — บัญชีเดียวที่หลายคนใช้ (เช่น บัญชีทีม) เลือกชื่อเล่นตัวเองครั้งเดียวต่อเครื่อง ═══
+   ค่าที่เก็บ = ชื่อเล่น (ไม่มีใช้ชื่อจริง) · '' = ใช้ชื่อบัญชี · พนักงานที่มาทำงานกะนั้นขึ้นก่อน ไม่รวม OS
+   ask = ยังไม่รู้ว่าใคร ให้เลือกก่อน (แผ่นปิดกะ: ชื่อที่จำไว้ไม่ได้ทำงานกะนี้ — มือถือเครื่องเดียวส่งต่อกันหลายกะ) */
+function whoVal(p){return p.nick||p.name;}
+function whoOpts(d,sh,cur,ask){
+  var emp=(Array.isArray(data.employees)?data.employees:[]).filter(function(p){return p&&typeof p.name==='string'&&p.name;});
+  if(!emp.length)return '';
+  var on={};
+  ((window.RosterCalc&&RosterCalc.shiftPeople(data,d,sh))||[]).forEach(function(p){if(p.work&&!p.os)on[p.name]=1;});
+  var opt=function(p){var v=whoVal(p);return '<option value="'+esc(v)+'"'+(!ask&&v===cur?' selected':'')+'>'+esc(p.nick?p.nick+' · '+p.name:p.name)+'</option>';};
+  var a=emp.filter(function(p){return on[p.name];}),b=emp.filter(function(p){return !on[p.name];}),acct=acctName();
+  var known=!cur||emp.some(function(p){return whoVal(p)===cur;});
+  return (ask?'<option value="?" selected>— เลือกชื่อ —</option>':'')+
+    '<option value=""'+(!ask&&!cur?' selected':'')+'>'+(acct?esc(acct)+' (ชื่อบัญชี)':'— ไม่ระบุ —')+'</option>'+
+    (known?'':'<option value="'+esc(cur)+'"'+(ask?'':' selected')+'>'+esc(cur)+'</option>')+
+    (a.length?'<optgroup label="มาทำงาน'+esc(L.shiftName({date:d,shift:sh},defs()))+'">'+a.map(opt).join('')+'</optgroup>':'')+
+    (b.length?'<optgroup label="'+(a.length?'คนอื่น':'ทุกคน')+'">'+b.map(opt).join('')+'</optgroup>':'');
+}
+function setWho(v){try{if(v)localStorage.setItem(WHO_KEY,v);else localStorage.removeItem(WHO_KEY);}catch(e){}}
+function renderWho(){
+  var bar=el('who-bar');
+  if(bar.contains(document.activeElement))return;   // กำลังเลือกอยู่ — ไม่วาดทับ
+  var n=nowShift(),o=whoOpts(n.date,n.shift,devWho(),false),now='<span class="who-now">'+(window.WmsShifts&&ssIds().indexOf(n.shift)?'🌙':'☀️')+' '+shName(n)+' · ตอนนี้</span>';
+  if(o)bar.innerHTML=now+'<label class="who-sel" title="บันทึกในชื่อ — เลือกครั้งเดียว เครื่องนี้จำไว้"><span aria-hidden="true">✍️</span><select id="who-sel" aria-label="บันทึกในชื่อ" onchange="setWho(this.value)">'+o+'</select></label>';
+  else bar.innerHTML=author()?now+'<span class="who-sel">✍️ <b>'+esc(author())+'</b></span>':'';
+}
+
+/* ═══ 🏁 ปิดกะ — ปุ่มติดล่างจอ + แผ่นเดียวจบ แทนการไล่กรอกแถบรายกะทีละอัน ═══
+   กะที่ปิด: กะที่เพิ่งเลิกไม่เกิน CS_GRACE นาทีแล้วยังไม่ปิด → กะที่ยังไม่เลิกและใกล้เลิกสุด → กะที่ยังไม่ปิด
+   (ปิดครบทุกกะแล้ว โชว์ว่าปิดกะล่าสุดแล้ว กดแก้ได้) · ในแผ่นเปลี่ยนกะได้ ถ้าวันนั้นมีหลายกะที่เข้างานแล้ว
+   บันทึกที่เดียวกับแถบรายกะ (done / orders / errq / osExtra / handover) แถบเดิมยังแก้ย้อนหลังได้ */
+var CS_GRACE=120,_cs=null,_csDirty=false;
+function csSlots(now){
+  return L.doneSlots(log(),now,defs(),0).map(function(s){
+    var sh=WmsShifts.shift(defs(),s.date,s.shift);
+    return {date:s.date,shift:s.shift,rec:s.rec,sh:sh,over:L.overMin(hhmm(now),sh)};
+  });
+}
+function csTarget(now){
+  var ss=csSlots(now);if(!ss.length)return null;
+  var pend=ss.filter(function(s){return !s.rec;});
+  var recent=pend.filter(function(s){return s.over>=0&&s.over<=CS_GRACE;}).sort(function(a,b){return a.over-b.over;})[0];
+  if(recent)return recent;
+  var open=pend.filter(function(s){return s.over<0;}).sort(function(a,b){return b.over-a.over;})[0];
+  return open||pend[pend.length-1]||ss[ss.length-1];
+}
+function renderClose(){
+  var bar=el('close-bar'),t=csTarget(new Date());
+  if(!t){bar.className='close-bar no-print';bar.innerHTML='';return;}
+  var nm=esc(L.shiftName(t,defs())),k=jsAttr(t.date)+','+jsAttr(t.shift);
+  if(t.rec){
+    bar.className='close-bar ok no-print';
+    bar.innerHTML='<span class="cb-t">✓ <b>ปิด'+nm+'แล้ว</b> · เสร็จ '+esc(t.rec.time)+(t.rec.by?' · '+esc(t.rec.by):'')+'</span>'+
+      '<button type="button" class="btn-s" onclick="csOpen('+k+')">แก้</button>';
+    return;
+  }
+  bar.className='close-bar'+(t.over>0?' late':'')+' no-print';
+  bar.innerHTML='<span class="cb-t"><b>'+nm+'</b> · เลิก '+esc(t.sh.end)+(t.over>0?' · <b>เลยเวลาแล้ว</b>':'')+'</span>'+
+    '<button type="button" class="cb-go" onclick="csOpen('+k+')">🏁 ปิดกะ</button>';
+}
+function csOpen(d,sh){
+  _cs={date:d,shift:sh};csFill();
+  el('cs-sheet').hidden=false;document.body.classList.add('sheet-open');
+  setTimeout(function(){el('cs-title').focus();},30);   // ไม่โฟกัสช่องกรอก — มือถือจะเด้งแป้นพิมพ์บังแผ่น
+}
+function csClose(saved){
+  if(!saved&&_csDirty&&!confirm('ปิดโดยไม่บันทึก?'))return;
+  el('cs-sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();_cs=null;
+}
+function csRow(l,h){return '<div class="cs-r"><div class="cs-l">'+l+'</div><div class="cs-c">'+h+'</div></div>';}
+/* ไม่มี / มี — ไม่มีเป็นสีเขียว มีเป็นสีเหลือง · v = ที่เลือกไว้ ('' = ยังไม่เลือก ต้องกด) */
+function csSeg(n,v,lbl){
+  return '<span class="rg-c" id="'+n+'-g" role="radiogroup" aria-label="'+esc(lbl)+'">'+[['no','✓ ไม่มี'],['yes','มี']].map(function(x){
+    return '<label class="rc'+(v===x[0]?' on':'')+'" data-g="'+x[0]+'"><input type="radio" name="'+n+'" value="'+x[0]+'"'+(v===x[0]?' checked':'')+'>'+x[1]+'</label>';
+  }).join('')+'</span>';
+}
+function csWhoDef(d,sh){
+  var w=devWho();if(!w)return {cur:'',ask:false};
+  var ppl=window.RosterCalc&&RosterCalc.shiftPeople(data,d,sh);
+  if(!ppl||!ppl.some(function(p){return p.work&&!p.os;}))return {cur:w,ask:false};
+  return {cur:w,ask:!ppl.some(function(p){return p.work&&whoVal(p)===w;})};
+}
+function csFill(){
+  var d=_cs.date,s=_cs.shift,sh=WmsShifts.shift(defs(),d,s),now=new Date(),rec=L.doneOf(log(),d,s),rows=[];
+  el('cs-title').textContent='🏁 ปิด'+L.shiftName(_cs,defs())+' · '+shortDay(d);
+  var ss=csSlots(now).filter(function(x){return x.date===d;});
+  el('cs-shs').innerHTML=ss.length>1?ss.map(function(x){
+    return '<label class="rc'+(x.shift===s?' on':'')+'" data-g="other"><input type="radio" name="cs-sh" value="'+esc(x.shift)+'"'+(x.shift===s?' checked':'')+'>'+
+      esc(L.shiftName(x,defs()))+(x.rec?' ✓':'')+'</label>';}).join(''):'';
+  var wd=csWhoDef(d,s),wo=whoOpts(d,s,wd.cur,wd.ask);
+  if(wo)rows.push(csRow('<label for="cs-who">ใครปิดกะ</label>','<select id="cs-who">'+wo+'</select>'));
+  rows.push(csRow('<label for="cs-time">เสร็จกี่โมง</label>','<input type="time" id="cs-time" value="'+esc(rec?rec.time:hhmm(now))+'"><span class="hint">เลิกตามกะ '+esc(sh.end)+'</span>'));
+  rows.push('<div class="cs-r" id="cs-why-r" hidden><div class="cs-l"><label for="cs-why">เลิกช้าเพราะ</label></div><div class="cs-c"><select id="cs-why">'+reasonOpts(rec&&rec.reason||'')+'</select></div></div>');
+  // ออเดอร์ของวัน — กะแรกของวันกรอก (จัดงานรอบ cutoff สุดท้าย) · ยังไม่มีใช้ยอดที่เครื่องนี้ดึงไว้วันนี้
+  if(WmsShifts.order(defs(),d)[0]===s){
+    var o=L.ordersOf(log(),d),pre=o||dayOrders(d),nv=function(v){return typeof v==='number'?v:'';};
+    rows.push(csRow('<label for="cs-ord">ออเดอร์วันนี้</label>',
+      '<input type="number" id="cs-ord" inputmode="numeric" min="0" placeholder="ออเดอร์" value="'+(pre?nv(pre.orders):'')+'">'+
+      '<input type="number" id="cs-pc" inputmode="numeric" min="0" placeholder="ชิ้น" aria-label="ชิ้น" value="'+(pre?nv(pre.pieces):'')+'">'+
+      (!o&&pre?'<span class="hint">จากออเดอร์ที่ดึงไว้</span>':'')));
+  }
+  // หยิบผิด / แพ็คผิดที่จับได้ในกะ — ไม่เลือกไว้ให้ก่อน ต้องกดตอบ
+  var ea=L.errAnswer(log(),d,s);
+  rows.push(ea==='yes'?csRow('หยิบผิด / แพ็คผิด','<span>🎯 จับได้ '+L.errOf(log(),d,s,'before').length+' รายการ</span><span class="hint">กด ＋ หยิบผิด ด้านบนเพื่อเพิ่ม</span>'):
+    csRow('หยิบผิด / แพ็คผิด<span class="hint">ที่จับได้ก่อนส่ง</span>',csSeg('cs-err',ea==='none'?'no':'','หยิบผิด / แพ็คผิดที่จับได้')));
+  if(Array.isArray(data.employees)){
+    // OS เสริม — ขอไว้ต้องตอบ · ไม่ได้ขอตั้งไว้ว่าไม่มี
+    var x=oxMap()[d+'|'+s]||{},req=typeof x.req==='number'?x.req:0,got=typeof x.got==='number'?x.got:null,ov=got!==null?(got>0?'yes':'no'):(req>0?'':'no');
+    rows.push(csRow('OS เสริมมา'+(req>0?'<span class="hint">ขอไว้ '+req+' คน</span>':''),csSeg('cs-ox',ov,'OS เสริมมาไหม')+
+      '<label class="cs-n" id="cs-ox-n"'+(ov==='yes'?'':' hidden')+'><input type="number" id="cs-oxn" inputmode="numeric" min="0" max="99" aria-label="OS เสริมมากี่คน" value="'+(got?got:req||'')+'"> คน</label>'));
+    // OT — กรอกรายคนในแถบ ⏱ OT (กด มี แล้วบันทึก จะเปิดให้)
+    if(window.RosterCalc){
+      var ot=RosterCalc.otOf(data,d,s);
+      rows.push(ot.total?csRow('OT','<span>มี รวม <b>'+ot.total+'</b> ชม. ✓</span><span class="hint">แก้ในรายกะ ▾</span>'):csRow('OT',csSeg('cs-ot','no','มี OT ไหม')));
+    }
+  }
+  el('cs-tbl').innerHTML=rows.join('');
+  el('cs-hand').value='';
+  var n=L.openItems(log(),defs()).length;
+  el('cs-open').textContent=n?'งานค้าง '+n+' รายการส่งต่อให้เอง ไม่ต้องพิมพ์ซ้ำ':'';
+  csWhyShow();_csDirty=false;
+}
+function csWhyShow(){
+  var t=el('cs-time').value,sh=WmsShifts.shift(defs(),_cs.date,_cs.shift);
+  el('cs-why-r').hidden=!(/^\d{1,2}:\d{2}$/.test(t)&&L.overMin(t,sh)>0);
+}
+function csPick(n){var x=document.querySelector('#cs-sheet input[name="'+n+'"]:checked');return x?x.value:'';}
+function csHas(n){return !!document.querySelector('#cs-sheet input[name="'+n+'"]');}
+function csSave(){
+  if(!_cs)return;
+  var d=_cs.date,s=_cs.shift,sh=WmsShifts.shift(defs(),d,s),v=function(id){var x=el(id);return x?x.value.trim():null;};
+  var wv=v('cs-who'),who;
+  if(wv==='?'){fieldErr('#cs-who','เลือกชื่อคนปิดกะ');return;}
+  who=wv===null?doneWho():wv||acctName();
+  if(!who){if(wv!==null)fieldErr('#cs-who','เลือกชื่อคนปิดกะ');return;}
+  var t=v('cs-time');
+  if(!/^\d{1,2}:\d{2}$/.test(t)){fieldErr('#cs-time','ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
+  var ordOn=!!el('cs-ord'),on=v('cs-ord'),pc=v('cs-pc');
+  if(ordOn&&!/^\d{1,6}$/.test(on)){fieldErr('#cs-ord','ใส่ยอดออเดอร์ของวันนี้');return;}
+  if(ordOn&&pc&&!/^\d{1,7}$/.test(pc)){fieldErr('#cs-pc','ใส่จำนวนชิ้นเป็นตัวเลข');return;}
+  var er=csHas('cs-err')?csPick('cs-err'):'';
+  if(csHas('cs-err')&&!er){fieldErr('#cs-err-g','กด ไม่มี หรือ มี');return;}
+  var ox=csHas('cs-ox')?csPick('cs-ox'):'',oxn=v('cs-oxn');
+  if(csHas('cs-ox')&&!ox){fieldErr('#cs-ox-g','กด ไม่มี หรือ มี');return;}
+  if(ox==='yes'&&!/^\d{1,2}$/.test(oxn)){fieldErr('#cs-oxn','ใส่จำนวนคน 0–99');return;}
+  var ot=csHas('cs-ot')?csPick('cs-ot'):'',at=Date.now();
+  if(wv!==null&&wv!==devWho())setWho(wv);   // เลือกชื่อแล้ว เครื่องนี้จำไว้
+  // 🏁 งานเสร็จ
+  var old=L.doneOf(log(),d,s),rec=old?Object.assign({},old):{kind:'done',date:d,shift:s,by:who,at:at},why=v('cs-why');
+  if(old&&old.time!==t){rec.editedAt=at;rec.editedBy=who;}
+  rec.time=t;
+  if(L.overMin(t,sh)>0&&why)rec.reason=why;else delete rec.reason;
+  log()[L.doneId(d,s)]=rec;
+  // 📦 ออเดอร์ของวัน
+  if(ordOn){
+    var o=L.ordersOf(log(),d);
+    if(!o){o={kind:'orders',date:d,shift:s,orders:+on,by:who,at:at};if(pc)o.pieces=+pc;log()[L.ordersId(d)]=o;}
+    else if(o.orders!==+on||(pc?o.pieces!==+pc:typeof o.pieces==='number')){
+      o.orders=+on;if(pc)o.pieces=+pc;else delete o.pieces;o.editedAt=at;o.editedBy=who;
+    }
+  }
+  // 🎯 ไม่มีหยิบผิด (กด มี → เปิดฟอร์มส่งผิดหลังบันทึก)
+  if(er==='no'&&!log()[L.errqId(d,s)])log()[L.errqId(d,s)]={kind:'errq',date:d,shift:s,ans:'none',by:who,at:at};
+  // 👥 OS เสริมมาจริง — ไม่ได้ขอและไม่มีมา ไม่ต้องเขียน
+  if(ox){
+    var m=oxMap(),k=d+'|'+s,e=Object.assign({},m[k]||{}),n=ox==='yes'?+oxn:0;
+    if(e.got!==n&&!(n===0&&!(e.req>0)&&typeof e.got!=='number')){
+      e.got=n;e.gotAt=at;e.gotBy=who;
+      if(oxEmpty(e))delete m[k];else m[k]=e;
+    }
+  }
+  // ส่งต่อกะถัดไป — เป็นเรื่องอื่นที่ค้างอยู่ กะถัดไปเห็นในแถบรับทราบงานต่อ
+  var hand=el('cs-hand').value.trim();
+  if(hand)log()[L.newId(new Date())]={kind:'handover',date:d,shift:s,text:hand,open:true,by:who,at:at};
+  csClose(true);changed();
+  if(er==='yes')errNew(d,s,{found:'before'});
+  else if(ot==='yes')csOt(d,s);
+}
+/* มี OT — กางแถบรายกะ เปิดช่องกรอก OT ของกะนั้น */
+function csOt(d,s){
+  var days=L.otDays(new Date(),defs());
+  if(d!==days.today.date&&d!==days.yday.date)return;
+  _otDay=d===days.today.date?'today':'yday';_otOpen=otKey(d,s);_otDraft=null;_otExtra=[];
+  el('ss-box').open=true;renderOt();ssShow(Math.max(0,ssIds().indexOf(s)));
+  var b=el('ot-bar');if(b.scrollIntoView)b.scrollIntoView({block:'center'});
+}
+el('cs-sheet').addEventListener('change',function(ev){
+  var i=ev.target;_csDirty=true;
+  if(i.name==='cs-sh'){_cs.shift=i.value;csFill();return;}
+  if(i.type==='radio'){
+    document.querySelectorAll('#cs-sheet input[name="'+i.name+'"]').forEach(function(r){r.closest('.rc').classList.toggle('on',r.checked);});
+    if(i.name==='cs-ox'){el('cs-ox-n').hidden=i.value!=='yes';if(i.value==='yes')el('cs-oxn').focus();}
+  }
+  if(i.id==='cs-time')csWhyShow();
+});
+el('cs-sheet').addEventListener('input',function(ev){_csDirty=true;if(ev.target.id==='cs-time')csWhyShow();});
 
 // ── สรุปเดือน: งานเสร็จกี่โมง ทุกกะ (วันละหนึ่งแถวต่อกะ — วันที่ / ออเดอร์ / ชิ้น / ออเดอร์ต่อคนรวมช่องของวัน) ──
 function otOfDay(d,sh){return window.RosterCalc&&Array.isArray(data.employees)?RosterCalc.otOf(data,d,sh):null;}
@@ -2966,6 +3252,8 @@ window.addEventListener('storage',function(e){
 });
 
 // ── เริ่ม ──
+// จอคอม (หัวหน้าเติมย้อนหลัง) กางช่องกรอกรายกะไว้ · มือถือพับเป็นบรรทัดเดียว
+if(window.matchMedia&&matchMedia('(min-width:1024px)').matches)el('ss-box').open=true;
 renderReasons();resetForm();fillSups();render();
 // ปุ่ม "＋ ออเดอร์ติดปัญหา" ในหน้าวันนี้ของแอปทีม (shiftlog/#add) — เปิดฟอร์มให้เลย แล้วล้าง # ออก (รีเฟรชไม่เปิดซ้ำ)
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
@@ -2976,11 +3264,11 @@ if(/^#(day|month|rep|req)$/.test(location.hash))showPage(location.hash.slice(1))
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
-document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('cl-sheet').hidden)clClose();else if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('cl-sheet').hidden)clClose();else if(!el('cs-sheet').hidden)csClose();else if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
 el('cl-sheet').addEventListener('change',function(ev){if(ev.target.name==='cl-res')clMark();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
-setInterval(function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}},60000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAck();renderOx();renderOrd();renderOt();renderDone();}});
+setInterval(function(){if(!document.hidden){renderWho();renderAck();renderOx();renderOrd();renderOt();renderDone();renderClose();}},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderWho();renderAck();renderOx();renderOrd();renderOt();renderDone();renderClose();}});
 if(sync)sync.start();
 // ช่องสต๊อกในตารางงานค้างใช้ยอดของวันนี้ — ยังไม่มีในเครื่องก็ดึงให้ครั้งเดียว
 if(window.WmsStock&&!WmsStock.read()&&WmsStock.savedUrl()&&L.openItems(log(),defs()).some(function(e){return L.itemsOf(e).some(function(i){return i.sku;});})&&WmsGas.firstTry('stock:shiftlog')){
