@@ -2,9 +2,17 @@
  * @file store.js — ตัวคิดของคลังของใช้ทีม (ไม่แตะหน้าจอ ไม่แตะฐาน) — tests: src/data/team-store.test.js
  *
  * ทุกตัวรับข้อมูลรูปเดียวกับ StoreDB.load() คืน (items / open / moves / po / equip)
+ *   kindOf(m)                         ชื่อรายการของแถว (แถวนับตัดเบิก = นับตัดเบิก / นับเกิน / นับตรง)
  *   live(moves)                       แถวที่ยังนับ — ตัดคู่ "กลับรายการ" ออก (แถวเดิม + แถวกลับ ลงวันเดียวกันจึงหักล้างกันพอดี)
  *   onOrder(po)                       {id: ค้างรับ} จากใบสั่งที่ยังเปิด
  *   plan(items, moves, po, o)         ควรสั่งอะไร เท่าไร ภายในวันไหน · o = {today, from, days, cover}
+ *                                     ของที่นับตัดเบิก: ใช้ต่อวันคิดตามรอบนับ (หลังวันนับก่อน .. วันนับล่าสุด) · qty = คงเหลือคาดวันนี้ (book = ในระบบ · last = วันนับล่าสุด)
+ *
+ * นับตัดเบิก (นับสต๊อกแล้วตัดส่วนที่ขาดเป็นใช้ไป — แถวที่มี cnt)
+ *   cutDays(moves)                    {id: [วันนับ เรียง]} จากแถวที่ยังไม่ถูกกลับรายการ
+ *   cutWin(days, end, lookback)       รอบคิดยอดใช้ {s, e}: e = วันนับล่าสุด ≤ end · s = วันนับแรกที่ไม่เก่ากว่า e − lookback (ไม่มีใช้ครั้งก่อนหน้า) · นับครั้งเดียว s = null
+ *   useDays(moves)                    {id: {วัน: ใช้ไป (เบิก − คืน)}} · sumUse(map, a, b) รวมวัน a..b
+ *   costPerOrder(items, moves, orders, o)  ค่าของใช้ต่อออเดอร์ตามรอบนับ (ไม่มีการนับ = สัปดาห์ จ.–อา.) · o = {start, end, today, hol}
  *   needsOrder(row)                   แถวของ plan ที่ต้องสั่งจริง (ของที่สั่งไว้แล้วพอ ไม่นับ)
  *   month(items, open, moves, o)      สรุปเดือน: ยกมา รับ เบิก คืน ปรับ คงเหลือ มูลค่า รายวัน ใครเบิก · o = {from (วันแรกที่โหลด), start, end}
  *   running(open, moves)              {moveId: คงเหลือหลังแถวนั้น} เรียงตามวันแล้วตามเลข
@@ -17,6 +25,7 @@
  *   ordersOf(log)                     {orders: {วัน: ออเดอร์}, fcast: {วัน: ยอดคาด}} จาก shiftLog ของสมุดกะ (orders-<วัน> · fcast-<วัน>)
  *   orderStats(orders, today, extra)  ออเดอร์วันธรรมดาเฉลี่ย 30 วัน + วันโปรแบบเดียวกันครั้งก่อน (guess(day))
  *   rates(items, moves, orders, o)    ใช้ต่อ 100 ออเดอร์จากของจริง = (เบิก − คืน) ÷ ออเดอร์ในช่วงเดียวกัน × 100 · o = {today, days, hol}
+ *                                     ของที่นับตัดเบิก = ช่วงตามรอบนับ (by[id].win = {start, end, orders})
  *   promoPlan(items, moves, po, o)    วันโปรวันหนึ่งต้องใช้เท่าไร เหลือพอไหม ต้องสั่งเท่าไร ภายในวันไหน
  *                                     o = {today, day, orders, others:[{date, orders}], rates, from, days}
  *
@@ -69,6 +78,11 @@
   function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
   function byDay(a, b) { return cmp(a.day, b.day) || a.id - b.id; }
 
+  /** ชื่อรายการของแถว — แถวจากนับตัดเบิก: นับตัดเบิก / นับเกิน / นับตรง */
+  function kindOf(m) {
+    if (m.cnt != null && m.kind !== 'undo') return m.kind === 'out' ? 'นับตัดเบิก' : m.qty > 0 ? 'นับเกิน' : 'นับตรง';
+    return KIND[m.kind] || m.kind;
+  }
   /** แถวที่ยังนับ (ตัดแถวที่ถูกกลับรายการ + แถวกลับรายการ) · undone = เลขแถวที่ถูกกลับแล้ว */
   function live(moves) {
     var undone = {};
@@ -97,6 +111,42 @@
     return u;
   }
 
+  /** วันนับตัดเบิกของแต่ละของ (แถวที่มี cnt และยังไม่ถูกกลับรายการ) {id: [วัน เรียง]} */
+  function cutDays(moves) {
+    var c = {};
+    live(moves).list.forEach(function (m) {
+      if (m.cnt == null) return;
+      var a = c[m.item] = c[m.item] || [];
+      if (a.indexOf(m.day) < 0) a.push(m.day);
+    });
+    Object.keys(c).forEach(function (k) { c[k].sort(); });
+    return c;
+  }
+  /** รอบคิดยอดใช้ของของที่นับตัดเบิก {s (ไม่รวมวันนี้), e} · e = วันนับล่าสุด ≤ end · นับครั้งเดียว = s null · ไม่เคยนับ = null */
+  function cutWin(days, end, lookback) {
+    var a = (days || []).filter(function (d) { return d <= end; });
+    if (!a.length) return null;
+    var e = a[a.length - 1], lim = addDays(e, -(lookback || 30)), s = null;
+    for (var k = 0; k < a.length - 1; k++) if (a[k] >= lim) { s = a[k]; break; }
+    if (s == null && a.length > 1) s = a[a.length - 2];   // รอบเดียวยาวกว่า lookback — ใช้รอบนั้นทั้งรอบ
+    return { s: s, e: e };
+  }
+  /** ใช้ไปต่อของต่อวัน (เบิก − คืน รวมที่นับตัด) {id: {วัน: จำนวน}} */
+  function useDays(moves) {
+    var u = {};
+    live(moves).list.forEach(function (m) {
+      if (m.kind !== 'out' && m.kind !== 'ret') return;
+      var x = u[m.item] = u[m.item] || {};
+      x[m.day] = r2((x[m.day] || 0) - m.qty);
+    });
+    return u;
+  }
+  function sumUse(map, a, b) {
+    var t = 0;
+    Object.keys(map || {}).forEach(function (d) { if (d >= a && d <= b) t += map[d]; });
+    return r2(t);
+  }
+
   /**
    * ควรสั่ง: ใช้ต่อวันจาก o.days วันล่าสุด (ไม่ก่อนวันแรกที่มีข้อมูล · อย่างน้อย 7 วันกันวันเดียวเบิกเยอะแล้วตกใจ)
    * พอใช้อีกกี่วัน · สั่งภายในวันไหน (ก่อนของจะต่ำกว่าจุดสั่ง − วันรอของ) · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ
@@ -110,17 +160,27 @@
     if (o.from && o.from > start) start = o.from;
     if (first && first > start) start = first;
     var span = Math.max(7, dayDiff(start, today) + 1);
-    var u = used(moves, start, today), oo = onOrder(po);
+    var u = used(moves, start, today), oo = onOrder(po), C = cutDays(moves), U = null;
+    var a0 = o.from && first && o.from > first ? o.from : (first || start);   // นับครั้งเดียว: ยอดที่ตัดครั้งแรกนับตั้งแต่มีข้อมูล
     return (items || []).filter(function (i) { return i.active; }).map(function (i) {
-      var per = r2(Math.max(0, u[i.id] || 0) / span), on = oo[i.id] || 0, min = i.min_qty || 0, lead = i.lead_days || 0;
-      var left = per > 0 ? i.qty / per : null;
-      var toMin = per > 0 ? (i.qty + on - min) / per : null;
+      var per = r2(Math.max(0, u[i.id] || 0) / span), sp = span, q = i.qty, w = cutWin(C[i.id], today, days);
+      if (w) {   // นับตัดเบิก — ใช้ต่อวันตามรอบนับ · คงเหลือคาด = ในระบบ − ที่คาดว่าใช้ไปหลังวันนับ (ส่วนที่ยังไม่ได้ลงเบิก)
+        U = U || useDays(moves);
+        var a = w.s ? addDays(w.s, 1) : a0;
+        sp = w.s ? dayDiff(w.s, w.e) : Math.max(7, dayDiff(a, w.e) + 1);
+        per = r2(Math.max(0, sumUse(U[i.id], a, w.e)) / sp);
+        var rec = Math.max(0, sumUse(U[i.id], addDays(w.e, 1), today));
+        q = r2(Math.min(i.qty, Math.max(0, i.qty - Math.max(0, per * dayDiff(w.e, today) - rec))));
+      }
+      var on = oo[i.id] || 0, min = i.min_qty || 0, lead = i.lead_days || 0;
+      var left = per > 0 ? q / per : null;
+      var toMin = per > 0 ? (q + on - min) / per : null;
       var by = toMin == null ? null : addDays(today, Math.floor(toMin - lead));
       var target = per > 0 ? per * (lead + cover) + min : (min > 0 ? min * 2 : 0);
-      var sug = Math.max(0, Math.ceil(r2(target - i.qty - on)));
-      var st = i.qty <= 0 ? 'out' : min > 0 && i.qty <= min ? 'low' : (by && by <= today && sug > 0) ? 'order' : 'ok';
-      if ((st === 'low' || st === 'out') && i.qty + on > min && on > 0) st = st === 'out' ? 'out' : 'wait';   // ของกำลังมา
-      return { id: i.id, item: i, qty: i.qty, per: per, left: left == null ? null : Math.floor(left), onOrder: on, by: by, suggest: sug, status: st, span: span };
+      var sug = Math.max(0, Math.ceil(r2(target - q - on)));
+      var st = q <= 0 ? 'out' : min > 0 && q <= min ? 'low' : (by && by <= today && sug > 0) ? 'order' : 'ok';
+      if ((st === 'low' || st === 'out') && q + on > min && on > 0) st = st === 'out' ? 'out' : 'wait';   // ของกำลังมา
+      return { id: i.id, item: i, qty: q, book: i.qty, last: w ? w.e : null, per: per, left: left == null ? null : Math.floor(left), onOrder: on, by: by, suggest: sug, status: st, span: sp };
     });
   }
 
@@ -150,8 +210,8 @@
       if (m.kind === 'in') { r.in = r2(r.in + m.qty); r.inValue = r2(r.inValue + m.qty * price[m.item]); d.in = r2(d.in + m.qty * price[m.item]); }
       else if (m.kind === 'out') {
         r.out = r2(r.out - m.qty); r.outValue = r2(r.outValue - m.qty * price[m.item]); d.out = r2(d.out - m.qty * price[m.item]);
-        var w = m.who || '—'; who[w] = who[w] || { who: w, value: 0, n: 0 }; who[w].value = r2(who[w].value - m.qty * price[m.item]);
-        if (!batches[m.batch]) { batches[m.batch] = 1; nOut++; who[w].n++; }
+        var w = m.cnt != null ? '🔢 นับตัดเบิก' : m.who || '—'; who[w] = who[w] || { who: w, value: 0, n: 0 }; who[w].value = r2(who[w].value - m.qty * price[m.item]);
+        if (!batches[m.batch]) { batches[m.batch] = 1; if (m.cnt == null) nOut++; who[w].n++; }
       } else if (m.kind === 'ret') r.ret = r2(r.ret + m.qty);
       else if (m.kind === 'adj') r.adj = r2(r.adj + m.qty);
     });
@@ -314,10 +374,16 @@
     }
     var med = median(rec) || 0, tot = r2(rec.reduce(function (a, v) { return a + v; }, 0) + med * miss);
     var ok = !!fm && !!fo && span >= 14 && rec.length >= 7 && tot > 0;
-    var u = ok ? used(moves, start, end) : {}, by = {};
+    var u = ok ? used(moves, start, end) : {}, by = {}, C = ok ? cutDays(moves) : {}, U = null;
     (items || []).forEach(function (i) {
-      var x = Math.max(0, u[i.id] || 0);
-      by[i.id] = { used: r2(x), rate: ok ? r2(x / tot * 100) : null };
+      var x = Math.max(0, u[i.id] || 0), w = ok ? cutWin(C[i.id], end, o.days || 90) : null;
+      if (!w) { by[i.id] = { used: r2(x), rate: ok ? r2(x / tot * 100) : null }; return; }
+      // นับตัดเบิก — ยอดใช้กับออเดอร์ช่วงเดียวกันตามรอบนับ (ถึงวันนับล่าสุด ไม่ใช่ถึงเมื่อวาน)
+      U = U || useDays(moves);
+      var a = w.s ? addDays(w.s, 1) : start, n = 0, od = 0;
+      for (var d2 = a; d2 <= w.e; d2 = addDays(d2, 1)) { n++; if (orders && orders[d2] != null) od += orders[d2]; else if (!hol[d2]) od += med; }
+      x = Math.max(0, sumUse(U[i.id], a, w.e));
+      by[i.id] = { used: r2(x), rate: n >= 7 && od > 0 ? r2(x / od * 100) : null, win: { start: a, end: w.e, orders: r2(od) } };
     });
     return { start: start, end: end, span: span, have: rec.length, missing: miss, orders: tot, ok: ok, by: by };
   }
@@ -344,7 +410,7 @@
       r.late = r.by < today;
       if (rate === 0) { r.status = 'skip'; return r; }
       if (rate != null) others.forEach(function (x) { r.extra = r2(r.extra + Math.max(0, rate * x.orders / 100 - per)); });
-      r.before = r2(i.qty - per * n - r.extra + r.incoming);
+      r.before = r2((b.qty == null ? i.qty : b.qty) - per * n - r.extra + r.incoming);   // คงเหลือคาด (นับตัดเบิก)
       if (rate == null) return r;
       if (!(o.orders > 0)) { r.status = 'noord'; return r; }
       r.need = r2(rate * o.orders / 100);
@@ -577,6 +643,8 @@
       return memo[k];
     };
   }
+  /** คงเหลือตอนนี้ — o.have = {id: คงเหลือคาด} จาก plan() (ของที่นับตัดเบิก) ไม่มีใช้ในระบบ */
+  function haveNow(i, o) { return o.have && o.have[i.id] != null ? o.have[i.id] : i.qty; }
   function useSum(use, id, from, to) { var s = 0; for (var x = from; x <= to; x = addDays(x, 1)) s += use(id, x) || 0; return s; }
   function project(i, dates, qtys, o) {
     var arr = (o.arr || []).filter(function (a) { return a.item === i.id; }), t = o.today, out = [];
@@ -584,16 +652,57 @@
       var mine = 0;
       for (var j = 0; j < k; j++) mine += qtys[j] || 0;
       var other = arr.reduce(function (a, x) { return x.at < d ? a + x.qty : a; }, 0);
-      var before = r2(i.qty - (d > t ? useSum(o.use, i.id, t, addDays(d, -1)) : 0) + other + mine);
+      var before = r2(haveNow(i, o) - (d > t ? useSum(o.use, i.id, t, addDays(d, -1)) : 0) + other + mine);
       out.push({ due: d, before: before, after: r2(before + (qtys[k] || 0)) });
     });
     return out;
   }
   function monthNeed(i, from, end, o) {
     var arr = (o.arr || []).filter(function (a) { return a.item === i.id && a.at <= end; }), t = o.today, s = from > t ? from : t;
-    var have0 = i.qty - (from > t ? useSum(o.use, i.id, t, addDays(from, -1)) : 0) + arr.reduce(function (a, x) { return x.at < from ? a + x.qty : a; }, 0);
+    var have0 = haveNow(i, o) - (from > t ? useSum(o.use, i.id, t, addDays(from, -1)) : 0) + arr.reduce(function (a, x) { return x.at < from ? a + x.qty : a; }, 0);
     var have = Math.max(0, have0) + arr.reduce(function (a, x) { return x.at >= from ? a + x.qty : a; }, 0);
     return Math.max(0, Math.ceil(r2(useSum(o.use, i.id, s, end) + (i.min_qty || 0) - have)));
+  }
+
+  /**
+   * ค่าของใช้ต่อออเดอร์ — รอบ = วันที่มีการนับตัดเบิก (ของใดก็ได้) · รอบแรกยังไม่รู้ว่าเริ่มเมื่อไร (first) ไม่คิด
+   *   ไม่มีการนับเลย = สัปดาห์ จ.–อา. ในเดือน ถึงเมื่อวาน (mode 'week')
+   * แต่ละรอบ (หลังวันนับก่อน .. วันนับนี้]: ใช้ไป (เบิก − คืน รวมที่นับตัด) × ราคาต่อหน่วยปัจจุบัน ÷ ออเดอร์วันเดียวกัน
+   *   วันที่กะเช้าไม่กรอกออเดอร์ (ไม่ใช่วันหยุด) ใช้ค่ากลาง → miss บอกว่ากี่วัน
+   * รอบนับเป็นของเดือนที่วันนับอยู่ · o = {start, end, today, hol}
+   * คืน {mode, weeks:[{start, e, days, value, orders, have, miss, per, first}], value, orders, miss, per}
+   */
+  function costPerOrder(items, moves, orders, o) {
+    var price = {}, hol = {}, U = useDays(moves), rd = {}, y = addDays(o.today, -1);
+    (items || []).forEach(function (i) { price[i.id] = i.price || 0; });
+    (o.hol || []).forEach(function (h) { hol[h && h.date ? h.date : h] = 1; });
+    live(moves).list.forEach(function (m) { if (m.cnt != null) rd[m.day] = 1; });
+    var R = Object.keys(rd).sort(), mode = R.length ? 'cut' : 'week', wins = [];
+    if (mode === 'cut') R.forEach(function (e, k) { if (e >= o.start && e <= o.end) wins.push({ s: k ? R[k - 1] : null, e: e }); });
+    else {
+      var last = o.end < y ? o.end : y;
+      for (var a = o.start; a <= last;) {
+        var b = addDays(a, (7 - new Date(a + 'T00:00:00Z').getUTCDay()) % 7);
+        if (b > last) b = last;
+        wins.push({ s: addDays(a, -1), e: b });
+        a = addDays(b, 1);
+      }
+    }
+    var rec = Object.keys(orders || {}).filter(function (d) { return d <= o.today; }).map(function (d) { return orders[d]; });
+    var med = median(rec) || 0, T = { value: 0, orders: 0, miss: 0 };
+    var weeks = wins.map(function (w) {
+      var r = { start: w.s ? addDays(w.s, 1) : null, e: w.e, days: w.s ? dayDiff(w.s, w.e) : null, value: 0, orders: 0, have: 0, miss: 0, per: null, first: !w.s };
+      if (r.first) return r;
+      Object.keys(U).forEach(function (id) { r.value += Math.max(0, sumUse(U[id], r.start, w.e)) * (price[id] || 0); });
+      for (var d = r.start; d <= w.e; d = addDays(d, 1)) {
+        if (orders && orders[d] != null) { r.orders += orders[d]; r.have++; } else if (!hol[d]) { r.orders += med; r.miss++; }
+      }
+      r.value = r2(r.value); r.orders = Math.round(r.orders);
+      r.per = r.orders > 0 ? r2(r.value / r.orders) : null;
+      T.value += r.value; T.orders += r.orders; T.miss += r.miss;
+      return r;
+    });
+    return { mode: mode, weeks: weeks, value: r2(T.value), orders: T.orders, miss: T.miss, per: T.orders > 0 ? r2(T.value / T.orders) : null };
   }
 
   G.TeamStore = {
@@ -606,5 +715,6 @@
     monthEnd: monthEnd, dowTh: dowTh, weekdays: weekdays, split: split, roundUse: roundUse, rounds: rounds, dueNow: dueNow,
     poRounds: poRounds, nextRound: nextRound, poLate: poLate, arrivals: arrivals, useModel: useModel, project: project, monthNeed: monthNeed,
     nextMonth: nextMonth, moveShort: moveShort, supScore: supScore,
+    kindOf: kindOf, cutDays: cutDays, cutWin: cutWin, useDays: useDays, sumUse: sumUse, costPerOrder: costPerOrder,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

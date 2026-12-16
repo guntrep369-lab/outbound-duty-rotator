@@ -10,7 +10,8 @@
  *   summary() → {items, out, low, eq, eq_ok, late, fix, po, po_late}
  *   saveItems([{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, per100, sort, note, active, qty?}]) → {items, moves}   หัวหน้า
  *     per100 = ใช้ต่อ 100 ออเดอร์ (null / "" = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์)
- *   post(kind 'in'|'out'|'ret'|'count', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
+ *   post(kind 'in'|'out'|'ret'|'count'|'cut', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
+ *     cut = นับตัดเบิก: ทุกบรรทัดเป็นแถว cnt = ยอดที่นับ · ขาด → out · เกิน → adj · ตรง → adj 0 (หลักรอบนับ) · ต้องมีชื่อคนนับ
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
  *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?, plan?:[{due, qty}]}]}) → po                หัวหน้า · plan = แบ่งส่งเป็นงวด
  *                                     short?:[{due, qty}] = ที่ขาดย้ายไปงวดหน้า (ไม่ส่งมาตอนแก้ = เก็บของเดิม)
@@ -115,7 +116,7 @@
     }
     function newMove(D, o, by) {
       var m = { id: nextId(D.moves), day: o.day, at: now(), item: o.item, kind: o.kind, qty: o.qty, who: o.who || '', doc: o.doc || '',
-        note: o.note || '', po: o.po == null ? null : o.po, undo: o.undo == null ? null : o.undo, batch: 0, by: by };
+        note: o.note || '', po: o.po == null ? null : o.po, undo: o.undo == null ? null : o.undo, batch: 0, by: by, cnt: o.cnt == null ? null : o.cnt };
       m.batch = o.batch == null ? m.id : o.batch;
       D.moves.push(m);
       return m;
@@ -282,12 +283,13 @@
       post: async function (kind, d0, ls, w, doc, note) {
         var by = await who(false);
         ls = clone(ls);
-        if (['in', 'out', 'ret', 'count'].indexOf(kind) < 0) throw fail('ไม่รู้จักรายการนี้');
+        if (['in', 'out', 'ret', 'count', 'cut'].indexOf(kind) < 0) throw fail('ไม่รู้จักรายการนี้');
         var d = day(d0 == null ? null : String(d0)), vw = str(w, 60), vd = str(doc, 40), vn = str(note, 120);
         lines(ls, 100);
         if (kind === 'out' && !vw) throw fail('ใส่ชื่อคนเบิก');
         if (kind === 'ret' && !vw) throw fail('ใส่ชื่อคนคืน');
-        var D = clone(S), seen = {};
+        if (kind === 'cut' && !vw) throw fail('ใส่ชื่อคนนับ');
+        var D = clone(S), seen = {}, cnt = kind === 'count' || kind === 'cut';
         ls.forEach(function (l) {
           if (!isObj(l)) throw fail('ข้อมูลไม่ถูกต้อง');
           var id = txt(l.item, 20), i = byId(D.items, id);
@@ -296,15 +298,16 @@
           if (seen[id]) throw fail(i.name + ' ซ้ำในใบเดียวกัน');
           seen[id] = 1;
           var q = num(l.qty);
-          if (q == null || q > 1e9 || (kind === 'count' && q < 0) || (kind !== 'count' && q <= 0)) throw fail('จำนวนของ ' + i.name + ' ไม่ถูกต้อง');
+          if (q == null || q > 1e9 || (cnt && q < 0) || (!cnt && q <= 0)) throw fail('จำนวนของ ' + i.name + ' ไม่ถูกต้อง');
           if (kind === 'out' && q > i.qty) throw fail('ของไม่พอ: ' + i.name + ' เหลือ ' + fmt(i.qty) + ' ' + i.unit);
         });
         var bat = null, outM = [], outI = [];
         ls.forEach(function (l) {
           var i = byId(D.items, txt(l.item, 20)), q = num(l.qty);
-          var dq = kind === 'out' ? -q : kind === 'count' ? r2(q - i.qty) : q;
-          if (dq === 0) return;
-          var mv = newMove(D, { day: d, item: i.id, kind: kind === 'count' ? 'adj' : kind, qty: dq, who: vw, doc: vd, note: txt(l.note, 120) || vn, batch: bat }, by);
+          var dq = kind === 'out' ? -q : cnt ? r2(q - i.qty) : q;
+          if (dq === 0 && kind !== 'cut') return;
+          var k2 = kind === 'count' ? 'adj' : kind === 'cut' ? (dq < 0 ? 'out' : 'adj') : kind;
+          var mv = newMove(D, { day: d, item: i.id, kind: k2, qty: dq, who: vw, doc: vd, note: txt(l.note, 120) || vn, batch: bat, cnt: kind === 'cut' ? q : null }, by);
           if (bat == null) bat = mv.id;
           var pr = kind === 'in' ? num(l.price) : null;
           i.qty = r2(i.qty + dq);
@@ -322,7 +325,7 @@
         if (D.moves.some(function (x) { return x.undo === m.id; })) throw fail('รายการนี้กลับรายการไปแล้ว');
         var i = byId(D.items, m.item);
         if (r2(i.qty - m.qty) < 0) throw fail('กลับรายการไม่ได้ — ' + i.name + ' จะติดลบ (เหลือ ' + fmt(i.qty) + ' ' + i.unit + ')');
-        var mv = newMove(D, { day: m.day, item: m.item, kind: 'undo', qty: -m.qty, who: m.who, doc: m.doc, note: str(note, 120), po: m.po, undo: m.id }, by);
+        var mv = newMove(D, { day: m.day, item: m.item, kind: 'undo', qty: r2(-m.qty), who: m.who, doc: m.doc, note: str(note, 120), po: m.po, undo: m.id, cnt: m.cnt }, by);
         i.qty = r2(i.qty - m.qty);
         if (m.po != null) {
           var p = byId(D.po, m.po);

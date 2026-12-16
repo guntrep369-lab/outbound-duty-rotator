@@ -576,6 +576,11 @@ create table if not exists public.store_moves (
 );
 create index if not exists store_moves_day on public.store_moves (day);
 create index if not exists store_moves_item on public.store_moves (item, day);
+-- team_v9_store_cut: นับตัดเบิก — แถวจากการนับเก็บยอดที่นับได้ (cnt) · นับตรงกับระบบก็จดแถว 0 ไว้เป็นหลักรอบนับ
+--   (คิดยอดใช้ตามรอบนับ: หลังวันนับครั้งก่อน .. วันนับครั้งนี้ · ไม่มี cnt = แถวทั่วไป)
+alter table public.store_moves add column if not exists cnt numeric(14,2) check (cnt is null or cnt between 0 and 1e9);
+alter table public.store_moves drop constraint if exists store_moves_qty_check;
+alter table public.store_moves add constraint store_moves_qty_check check (qty <> 0 or cnt is not null);
 
 -- สถานะ: ok พร้อมใช้ · use ยืมอยู่ · wait รอซ่อม · fix ส่งซ่อม · bad เสีย · lost หาย · off ปลดระวาง
 create table if not exists public.store_equip (
@@ -808,6 +813,7 @@ end $$;
 
 -- ── เบิก / รับ / คืน / นับ (หัวหน้ากะขึ้นไป) ─────────────────────────────────────
 -- p_kind: in รับเข้า · out เบิก (ต้องมีชื่อคนเบิก ของต้องพอ) · ret คืน (ต้องมีชื่อ) · count นับ (qty = ยอดที่นับได้ → แถว adj ส่วนต่าง)
+--   cut นับตัดเบิก (ต้องมีชื่อคนนับ): ทุกบรรทัดเป็นแถว cnt = ยอดที่นับ · ขาด → out (ใช้ไป) · เกิน → adj · ตรง → adj 0 (หลักรอบนับ)
 -- p_lines = [{item, qty, note?, price?}] ไม่เกิน 100 บรรทัด ของละบรรทัด · price ของ in = ราคาล่าสุดของของนั้น
 -- ตรวจครบทุกบรรทัดก่อนบันทึก ผิดบรรทัดเดียวไม่บันทึกสักบรรทัด · คืน {batch, moves, items:[{id, qty}]}
 create or replace function public.store_post(p_kind text, p_day text, p_lines jsonb, p_who text, p_doc text, p_note text) returns jsonb
@@ -818,7 +824,7 @@ declare
   l jsonb; i public.store_items; q numeric; dq numeric; pr numeric; v_item text; seen text[] := '{}'; k int;
   mv public.store_moves; n bigint; bat bigint; out_moves jsonb := '[]'; out_items jsonb := '[]';
 begin
-  if p_kind is null or p_kind not in ('in', 'out', 'ret', 'count') then raise exception 'ไม่รู้จักรายการนี้' using errcode = 'P0001'; end if;
+  if p_kind is null or p_kind not in ('in', 'out', 'ret', 'count', 'cut') then raise exception 'ไม่รู้จักรายการนี้' using errcode = 'P0001'; end if;
   d := public.store_day(p_day);
   if jsonb_typeof(p_lines) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
   k := jsonb_array_length(p_lines);
@@ -826,6 +832,7 @@ begin
   if k > 100 then raise exception 'ส่งทีละไม่เกิน 100 รายการ' using errcode = 'P0001'; end if;
   if p_kind = 'out' and v_who = '' then raise exception 'ใส่ชื่อคนเบิก' using errcode = 'P0001'; end if;
   if p_kind = 'ret' and v_who = '' then raise exception 'ใส่ชื่อคนคืน' using errcode = 'P0001'; end if;
+  if p_kind = 'cut' and v_who = '' then raise exception 'ใส่ชื่อคนนับ' using errcode = 'P0001'; end if;
   for l in select x from jsonb_array_elements(p_lines) x loop
     if jsonb_typeof(l) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
     v_item := public.store_txt(l -> 'item', 20);
@@ -835,7 +842,7 @@ begin
     if v_item = any (seen) then raise exception '% ซ้ำในใบเดียวกัน', i.name using errcode = 'P0001'; end if;
     seen := seen || v_item;
     q := public.store_num(l -> 'qty');
-    if q is null or q > 1e9 or (p_kind = 'count' and q < 0) or (p_kind <> 'count' and q <= 0) then
+    if q is null or q > 1e9 or (p_kind in ('count', 'cut') and q < 0) or (p_kind not in ('count', 'cut') and q <= 0) then
       raise exception 'จำนวนของ % ไม่ถูกต้อง', i.name using errcode = 'P0001';
     end if;
     if p_kind = 'out' and q > i.qty then
@@ -845,13 +852,14 @@ begin
   for l in select x from jsonb_array_elements(p_lines) x loop
     select * into i from public.store_items where id = public.store_txt(l -> 'item', 20);
     q := public.store_num(l -> 'qty');
-    dq := case p_kind when 'out' then -q when 'count' then q - i.qty else q end;
-    if dq <> 0 then
+    dq := case p_kind when 'out' then -q when 'count' then q - i.qty when 'cut' then q - i.qty else q end;
+    if dq <> 0 or p_kind = 'cut' then
       select coalesce(max(id), 0) + 1 into n from public.store_moves;
       bat := coalesce(bat, n);
-      insert into public.store_moves (id, day, item, kind, qty, who, doc, note, batch, by, uid)
-      values (n, d, i.id, case when p_kind = 'count' then 'adj' else p_kind end, dq, v_who, v_doc,
-        coalesce(nullif(public.store_txt(l -> 'note', 120), ''), v_note), bat, who, auth.uid())
+      insert into public.store_moves (id, day, item, kind, qty, who, doc, note, batch, by, uid, cnt)
+      values (n, d, i.id, case when p_kind = 'count' then 'adj' when p_kind = 'cut' then case when dq < 0 then 'out' else 'adj' end else p_kind end,
+        dq, v_who, v_doc, coalesce(nullif(public.store_txt(l -> 'note', 120), ''), v_note), bat, who, auth.uid(),
+        case when p_kind = 'cut' then q end)
       returning * into mv;
       pr := case when p_kind = 'in' then public.store_num(l -> 'price') end;
       update public.store_items set qty = qty + dq, price = case when pr > 0 and pr <= 1e9 then pr else price end
@@ -877,8 +885,8 @@ begin
     raise exception 'กลับรายการไม่ได้ — % จะติดลบ (เหลือ % %)', i.name, trim_scale(i.qty), i.unit using errcode = 'P0001';
   end if;
   select coalesce(max(id), 0) + 1 into n from public.store_moves;
-  insert into public.store_moves (id, day, item, kind, qty, who, doc, note, po, undo, batch, by, uid)
-  values (n, m.day, m.item, 'undo', -m.qty, m.who, m.doc, public.store_str(p_note, 120), m.po, m.id, n, who, auth.uid())
+  insert into public.store_moves (id, day, item, kind, qty, who, doc, note, po, undo, batch, by, uid, cnt)   -- cnt ตามแถวเดิม (กลับแถวนับตรง 0 ได้ = ยกเลิกรอบนับ)
+  values (n, m.day, m.item, 'undo', -m.qty, m.who, m.doc, public.store_str(p_note, 120), m.po, m.id, n, who, auth.uid(), m.cnt)
   returning * into mv;
   update public.store_items set qty = qty - m.qty where id = m.item returning * into i;
   if m.po is not null then

@@ -163,6 +163,12 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .tile small{display:block;font-size:12px;color:var(--wms-muted)}
 .tile b{font-size:20px;font-variant-numeric:tabular-nums}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* ค่าของใช้ต่อออเดอร์ */
+.cpo-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cpo-big{font-size:13px;color:var(--wms-muted);margin:6px 0 8px}
+.cpo-big b{font-size:26px;color:var(--wms-text);font-variant-numeric:tabular-nums;margin-right:4px}
+.cpo-up{color:var(--bad);font-weight:700} .cpo-dn{color:var(--ok);font-weight:700}
+.cpo-gray{color:var(--wms-faint)}
 @media(max-width:900px){.two{grid-template-columns:1fr}}
 
 /* หน้าต่าง (dialog) */
@@ -866,7 +872,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     h += '</tbody></table></div><div class="note">' + list.length + ' รายการ · ใช้/วัน คิดจาก ' + r0(rows) + ' วันล่าสุด (ตั้งที่แท็บสั่งซื้อ)</div>';
     $('s-body').innerHTML = h;
   }
-  function r0(rows) { return rows.length ? rows[0].span : UI.o.days; }
+  function r0(rows) { var x = rows.filter(function (r) { return !r.last; })[0]; return x ? x.span : UI.o.days; }   // ของที่นับตัดเบิกคิดตามรอบนับ (span ของตัวเอง)
+  /** คงเหลือในตารางควรสั่ง — ของที่นับตัดเบิกแสดงคงเหลือคาด ≈ (ในระบบยังไม่หักที่ใช้หลังวันนับ) */
+  function qtyCell(r) {
+    var u = esc(r.item.unit);
+    if (!r.last || r.qty === r.book) return f(r.qty) + ' ' + u;
+    return '<span title="ในระบบ ' + f(r.book) + ' · นับล่าสุด ' + esc(TS.thDay(r.last, today())) + ' · คาดว่าใช้ไปแล้ว ' + f(TS.r2(r.book - r.qty)) + '">≈ ' + f(r.qty) + ' ' + u + '</span>' +
+      '<span class="sub">ในระบบ ' + f(r.book) + '</span>';
+  }
   function itemDetail(i, r) {
     var last = D.moves.filter(function (m) { return m.item === i.id; }).sort(function (a, b) { return b.day < a.day ? -1 : b.day > a.day ? 1 : b.id - a.id; }).slice(0, 6);
     return '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">' +
@@ -874,7 +887,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<dl class="kv"><dt>รหัส</dt><dd>' + esc(i.id) + '</dd><dt>บาร์โค้ด</dt><dd>' + (esc(i.barcode) || '—') + '</dd><dt>ราคา / หน่วย</dt><dd>' + f(i.price) + ' ฿</dd>' +
       '<dt>รอของ</dt><dd>' + i.lead_days + ' วัน</dd><dt>สั่งภายใน</dt><dd>' + (r.by ? TS.thDay(r.by, today()) : '—') + '</dd>' + (i.note ? '<dt>หมายเหตุ</dt><dd>' + esc(i.note) + '</dd>' : '') + '</dl>' +
       '<div style="min-width:240px;flex:1"><b style="font-size:12px" class="muted">ล่าสุด</b><ul class="hist">' + (last.length ? last.map(function (m) {
-        return '<li><span class="d">' + TS.thDay(m.day, today()) + '</span><span>' + esc(TS.KIND[m.kind]) + ' <b class="' + (m.qty > 0 ? 'pos' : 'neg') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</b> ' + esc(m.who) + '</span></li>';
+        return '<li><span class="d">' + TS.thDay(m.day, today()) + '</span><span>' + esc(TS.kindOf(m)) + ' <b class="' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</b> ' + esc(m.who) + '</span></li>';
       }).join('') : '<li class="faint">ยังไม่มีในช่วงที่โหลด</li>') + '</ul></div>' +
       (canEdit() ? '<div class="acts"><button type="button" class="btn sm" data-go="out" data-id="' + esc(i.id) + '">− เบิก</button><button type="button" class="btn sm" data-go="in" data-id="' + esc(i.id) + '">＋ รับเข้า</button></div>' : '') + '</div>';
   }
@@ -885,29 +898,45 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     download('คลังของใช้-สต๊อก-' + today() + '.csv', TS.csv(out));
   }
 
-  /* นับสต๊อก — ใส่ยอดที่นับได้ บันทึกเป็นแถวปรับส่วนต่าง */
+  /* นับสต๊อก — 🔢 นับตัดเบิก (ปกติ: ส่วนที่ขาด = ใช้ไป ลงเป็นเบิก · นับตรงก็จดเป็นรอบนับ) · ✏ ปรับยอด (แก้ยอดที่ลงผิด ไม่นับเป็นใช้ไป) */
   function renderCount(rows) {
     if (!UI.cday) UI.cday = today();
+    var cut = UI.cmode !== 'adj', C = TS.cutDays(D.moves), t = today();
     $('s-mode').hidden = false;
-    $('s-mode').innerHTML = '🔢 <b>นับสต๊อก</b> — ใส่จำนวนที่นับได้จริง ช่องที่ว่าง = ไม่ได้นับ · บันทึกแล้วระบบปรับยอดให้เท่าที่นับ (มีประวัติ ใครนับ เมื่อไร)';
-    var list = stockFilter(rows), nDiff = 0;
-    var h = '<div class="bar"><label class="lbl" style="flex-direction:row;align-items:center;gap:6px">วันที่นับ<input id="c-day" class="inp" type="date" value="' + UI.cday + '" min="' + TS.addDays(today(), -62) + '" max="' + today() + '"></label></div>' +
-      '<div class="wrap"><table class="t" id="c-grid"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="num">ในระบบ</th><th class="num" style="width:120px">นับได้</th><th class="num">ต่าง</th></tr></thead><tbody>';
+    $('s-mode').innerHTML = cut
+      ? '🔢 <b>นับตัดเบิก</b> — ใส่จำนวนที่นับได้ ช่องว่าง = ไม่ได้นับ · <b>ส่วนที่ขาดจากในระบบ = ใช้ไป</b> (ลงเป็นเบิก ไม่ต้องลงเบิกเอง) · ยอดใช้ / บาทต่อออเดอร์คิดตามรอบนับ'
+      : '✏ <b>ปรับยอด</b> — ใช้แก้ยอดที่ลงผิดเท่านั้น ส่วนต่างลงเป็น "ปรับ" <b>ไม่นับเป็นใช้ไป</b> · นับประจำสัปดาห์ใช้ 🔢 นับตัดเบิก';
+    var list = stockFilter(rows);
+    var h = '<div class="bar"><div class="seg" id="c-mode" role="group" aria-label="แบบการนับ"><button type="button" data-cm="cut" class="' + (cut ? 'on' : '') + '" aria-pressed="' + cut + '">🔢 นับตัดเบิก</button><button type="button" data-cm="adj" class="' + (cut ? '' : 'on') + '" aria-pressed="' + !cut + '">✏ ปรับยอด</button></div>' +
+      '<label class="lbl" style="flex-direction:row;align-items:center;gap:6px">วันที่นับ<input id="c-day" class="inp" type="date" value="' + UI.cday + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label></div>' +
+      '<div class="wrap"><table class="t" id="c-grid"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="hide-sm">นับล่าสุด</th><th class="num">ในระบบ</th><th class="num" style="width:120px">นับได้</th><th class="num">' + (cut ? 'ใช้ไป' : 'ต่าง') + '</th></tr></thead><tbody>';
     list.forEach(function (r) {
-      var i = r.item, v = UI.count[i.id], c = TS.parseNum(v), dif = c == null ? null : TS.r2(c - i.qty);
-      if (dif) nDiff++;
-      h += '<tr><td><span class="nm">' + esc(i.name) + '</span></td><td class="hide-sm">' + esc(i.place) + '</td><td class="num">' + f(i.qty) + ' ' + esc(i.unit) + '</td>' +
+      var i = r.item, v = UI.count[i.id], c = TS.parseNum(v), lc = C[i.id] && C[i.id][C[i.id].length - 1];
+      h += '<tr><td><span class="nm">' + esc(i.name) + '</span></td><td class="hide-sm">' + esc(i.place) + '</td>' +
+        '<td class="hide-sm faint">' + (lc ? TS.thDay(lc, t) + ' · ' + TS.dayDiff(lc, t) + ' วันก่อน' : 'ยังไม่เคย') + '</td><td class="num">' + f(i.qty) + ' ' + esc(i.unit) + '</td>' +
         '<td><input class="cell num" inputmode="decimal" data-c="' + esc(i.id) + '" value="' + esc(v == null ? '' : v) + '" aria-label="นับได้ ' + esc(i.name) + '"></td>' +
-        '<td class="num" data-dif="' + esc(i.id) + '">' + (dif == null ? '' : dif === 0 ? '<span class="pos">ตรง</span>' : '<span class="' + (dif > 0 ? 'pos' : 'neg') + '">' + (dif > 0 ? '+' : '') + f(dif) + '</span>') + '</td></tr>';
+        '<td class="num" data-dif="' + esc(i.id) + '">' + difHtml(v, i) + '</td></tr>';
     });
     h += '</tbody></table></div><div class="foot sticky-foot"><span class="muted" id="c-sum">' + countSum() + '</span><span class="sp"></span>' +
-      '<button type="button" class="btn" data-s="cancel">ยกเลิก</button><button type="button" class="btn pri" data-s="savecount">บันทึกผลนับ</button></div>';
+      '<button type="button" class="btn" data-s="cancel">ยกเลิก</button><button type="button" class="btn pri" data-s="savecount">' + (cut ? 'บันทึก นับตัดเบิก' : 'บันทึก ปรับยอด') + '</button></div>';
     $('s-body').innerHTML = h;
   }
+  /** ช่องผลต่างของแถวนับ — นับตัดเบิก: ขาด = ใช้ไป · เกิน = +เกิน */
+  function difHtml(v, i) {
+    if (v == null || String(v).trim() === '') return '';
+    var c = TS.parseNum(v); if (c == null || c < 0) return '<span class="neg">?</span>';
+    var dif = TS.r2(c - i.qty);
+    if (dif === 0) return '<span class="pos">ตรง</span>';
+    if (UI.cmode !== 'adj') return dif < 0 ? '<b>' + f(-dif) + '</b>' : '<span class="pos">เกิน +' + f(dif) + '</span>';
+    return '<span class="' + (dif > 0 ? 'pos' : 'neg') + '">' + (dif > 0 ? '+' : '') + f(dif) + '</span>';
+  }
   function countSum() {
-    var n = 0, d = 0;
-    Object.keys(UI.count).forEach(function (k) { var c = TS.parseNum(UI.count[k]), i = item(k); if (c == null || !i) return; n++; if (TS.r2(c - i.qty)) d++; });
-    return 'นับแล้ว ' + n + ' รายการ · ต่างจากระบบ ' + d + ' รายการ';
+    var n = 0, d = 0, v = 0;
+    Object.keys(UI.count).forEach(function (k) {
+      var c = TS.parseNum(UI.count[k]), i = item(k); if (c == null || !i) return;
+      n++; var x = TS.r2(c - i.qty); if (x) d++; if (x < 0) v += -x * (i.price || 0);
+    });
+    return UI.cmode !== 'adj' ? 'นับแล้ว ' + n + ' รายการ · ใช้ไป ' + d + ' รายการ ≈ ' + TS.money(TS.r2(v)) + ' ฿' : 'นับแล้ว ' + n + ' รายการ · ต่างจากระบบ ' + d + ' รายการ';
   }
   async function saveCount(btn) {
     var lines = [], bad = [];
@@ -918,14 +947,16 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
     if (bad.length) return toast('⚠ จำนวนไม่ถูกต้อง: ' + bad.join(', '), true);
     if (!lines.length) return toast('ยังไม่ได้ใส่ยอดที่นับ', true);
+    var cut = UI.cmode !== 'adj';
     await busy(btn, async function () {
-      var diff = 0;
+      var diff = 0, used = 0;
       for (var i = 0; i < lines.length; i += 100) {
-        var r = await api.post('count', UI.cday, lines.slice(i, i + 100), G.name(), '', 'นับสต๊อก');
-        diff += r.moves.length;
+        var r = await api.post(cut ? 'cut' : 'count', UI.cday, lines.slice(i, i + 100), G.name(), '', cut ? 'นับตัดเบิก' : 'ปรับยอดจากการนับ');
+        r.moves.forEach(function (m) { if (m.qty) diff++; if (m.kind === 'out') used += -m.qty * ((item(m.item) || {}).price || 0); });
       }
       UI.count = {}; UI.sMode = '';
-      toast(diff ? '✓ บันทึกผลนับ ' + lines.length + ' รายการ · ปรับยอด ' + diff + ' รายการ' : '✓ นับ ' + lines.length + ' รายการ ตรงกับระบบทุกรายการ');
+      toast(cut ? '✓ นับตัดเบิก ' + lines.length + ' รายการ' + (diff ? ' · ใช้ไป ≈ ' + TS.money(TS.r2(used)) + ' ฿' : ' · ตรงกับระบบทุกรายการ')
+        : diff ? '✓ บันทึกผลนับ ' + lines.length + ' รายการ · ปรับยอด ' + diff + ' รายการ' : '✓ นับ ' + lines.length + ' รายการ ตรงกับระบบทุกรายการ');
       await reload();
     });
   }
@@ -1053,9 +1084,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var x = UI.edit[ri]; UI.edit[ri] = UI.edit[to]; UI.edit[to] = x;
       return renderEdit();
     }
+    if ((b = t.closest('[data-cm]'))) { UI.cmode = b.getAttribute('data-cm'); return renderStock(); }
     if (!(b = t.closest('[data-s]'))) return;
     var a = b.getAttribute('data-s');
-    if (a === 'count') { UI.sMode = 'count'; UI.count = {}; UI.cday = today(); return renderStock(); }
+    if (a === 'count') { UI.sMode = 'count'; UI.count = {}; UI.cday = today(); UI.cmode = 'cut'; return renderStock(); }
     if (a === 'edit') { startEdit(); return renderStock(); }
     if (a === 'csv') return stockCsv();
     if (a === 'cancel') {
@@ -1074,10 +1106,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('p-stock').addEventListener('input', function (e) {
     var t = e.target;
     if (t.matches('[data-c]')) {
-      var id = t.getAttribute('data-c'), i = item(id), c = TS.parseNum(t.value), dif = c == null ? null : TS.r2(c - i.qty);
+      var id = t.getAttribute('data-c'), i = item(id);
       UI.count[id] = t.value;
       var td = $('p-stock').querySelector('[data-dif="' + CSS.escape(id) + '"]');
-      if (td) td.innerHTML = t.value.trim() === '' ? '' : c == null ? '<span class="neg">?</span>' : dif === 0 ? '<span class="pos">ตรง</span>' : '<span class="' + (dif > 0 ? 'pos' : 'neg') + '">' + (dif > 0 ? '+' : '') + f(dif) + '</span>';
+      if (td) td.innerHTML = difHtml(t.value, i);
       $('c-sum').textContent = countSum();
     } else if (t.matches('#ed-grid input.cell')) {
       var r = UI.edit[+t.getAttribute('data-r')], col = EDIT_COLS[+t.getAttribute('data-ci')];
@@ -1179,8 +1211,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('m-today').innerHTML = '<div class="wrap free"><table class="t"><thead><tr><th>เวลา</th><th>รายการ</th><th>ของ</th><th class="hide-sm">คน / ร้าน</th><th class="hide-sm">บันทึกโดย</th></tr></thead><tbody>' + ks.map(function (k) {
       var ms = g[k], m = ms[0], gone = ms.every(function (x) { return undone[x.id]; });
       return '<tr class="' + (gone ? 'gone' : '') + '"><td>' + hhmm(m.at) + (m.day !== t ? '<span class="sub">ลงวันที่ ' + TS.thDay(m.day, t) + '</span>' : '') + '</td>' +
-        '<td>' + tag(m.kind === 'out' ? 'warn' : m.kind === 'undo' ? 'mute' : m.kind === 'adj' ? 'info' : 'ok', TS.KIND[m.kind]) + '</td>' +
-        '<td class="wrapc">' + ms.map(function (x) { var i = item(x.item); return esc(i ? i.name : x.item) + ' <b class="' + (x.qty > 0 ? 'pos' : 'neg') + '">' + (x.qty > 0 ? '+' : '') + f(x.qty) + '</b>'; }).join(' · ') + '</td>' +
+        '<td>' + tag(m.kind === 'out' ? 'warn' : m.kind === 'undo' ? 'mute' : m.kind === 'adj' ? 'info' : 'ok', TS.kindOf(m)) + '</td>' +
+        '<td class="wrapc">' + ms.map(function (x) { var i = item(x.item); return esc(i ? i.name : x.item) + ' <b class="' + (x.qty > 0 ? 'pos' : x.qty < 0 ? 'neg' : '') + '">' + (x.qty > 0 ? '+' : '') + f(x.qty) + '</b>'; }).join(' · ') + '</td>' +
         '<td class="hide-sm">' + esc(m.who) + '</td><td class="hide-sm faint">' + esc(m.by) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
@@ -1665,7 +1697,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         if (UI.o.pick[i.id]) tot += v;
         h += '<tr>' + (isHead() ? '<td class="ctr"><input type="checkbox" data-pick="' + esc(i.id) + '"' + (UI.o.pick[i.id] ? ' checked' : '') + ' aria-label="เลือก ' + esc(i.name) + '"></td>' : '') +
           '<td><span class="nm">' + esc(i.name) + '</span> ' + tag(ST_TAG[r.status][0], ST_TAG[r.status][1]) + '</td>' +
-          '<td class="num">' + f(i.qty) + ' ' + esc(i.unit) + '</td><td class="num hide-sm">' + (r.per ? f(r.per) : '—') + '</td>' +
+          '<td class="num">' + qtyCell(r) + '</td><td class="num hide-sm">' + (r.per ? f(r.per) : '—') + '</td>' +
           '<td class="num hide-sm">' + (r.left == null ? '—' : r.left + ' วัน') + '</td><td class="num hide-sm">' + i.lead_days + ' วัน</td>' +
           '<td class="num hide-sm">' + (r.onOrder ? f(r.onOrder) : '') + '</td>' +
           '<td class="hide-sm"' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (r.by ? (late ? 'สั่งเลย' : TS.thDay(r.by, today())) : '—') + '</td>' +
@@ -1674,7 +1706,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       });
       h += '</tbody></table></div>';
       var np = Object.keys(UI.o.pick).filter(function (k) { return UI.o.pick[k]; }).length;
-      if (isHead()) h += '<div class="note">ติ๊กแล้ว ' + np + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ใช้/วัน คิดจาก ' + r0(rows) + ' วัน</div>';
+      var nc = rows.filter(function (r) { return r.last; }).length;
+      if (isHead()) h += '<div class="note">ติ๊กแล้ว ' + np + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ใช้/วัน คิดจาก ' + r0(rows) + ' วัน' +
+        (nc ? ' · ของที่นับตัดเบิก ' + nc + ' รายการ คิดตามรอบนับ · ≈ = คงเหลือคาดวันนี้ (ในระบบ − ที่คาดว่าใช้ไปหลังวันนับ)' : '') + '</div>';
     }
     $('o-plan').innerHTML = h;
   }
@@ -2163,7 +2197,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     openDlg(cur ? 'แก้ใบสั่ง ' + cur.no : 'ใบสั่งซื้อใหม่', body, '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-po="save" data-id="' + (cur ? cur.id : '') + '">บันทึกใบสั่ง</button>', { wide: true });
     var B = $('dlg-b');
     B._lines = L; B._W = W;
-    W.use = poUse();
+    W.use = poUse(); W.have = poHave();
     if (W.mode === 'week') {
       if (!W.dates.length) poGenDates();
       L.forEach(function (l, k) { if (!l.planned) poSplit(k); });
@@ -2185,6 +2219,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     return TS.useModel(D.items, D.moves, D.po, o);
   }
+  /** คงเหลือคาดวันนี้ของของที่นับตัดเบิก (ในระบบยังไม่หักที่ใช้หลังวันนับ) {id: จำนวน} */
+  function poHave() { var h = {}; planRows().forEach(function (r) { if (r.last) h[r.id] = r.qty; }); return h; }
   /** ยอดออเดอร์ + เบิกย้อน 90 วันยังไม่มา → โหลดเบื้องหลัง แล้วคิดสีเตือนใหม่ (จำนวนที่แบ่งไว้ไม่เปลี่ยนเอง) */
   function poLoadUse() {
     var jobs = [];
@@ -2194,7 +2230,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     Promise.all(jobs).catch(function () {}).then(function () {
       var B = $('dlg-b'), W = B._W;
       if (!dlg.open || !W || !$('po-grid')) return;
-      W.use = poUse(); W.arr = TS.arrivals(D.po, D.items, W.id);
+      W.use = poUse(); W.have = poHave(); W.arr = TS.arrivals(D.po, D.items, W.id);
       poTints();
     });
   }
@@ -2282,7 +2318,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (!i) return;
       var q = W.dates.map(function (d, j) { return TS.parseNum(l.r[j] || '') || 0; }), g = l.got || 0;
       var left = q.map(function (x) { var take = Math.min(g, x); g -= take; return x - take; });   // ที่รับแล้วอยู่ในคงเหลือแล้ว — นับเฉพาะส่วนที่ยังไม่มา
-      var P = TS.project(i, W.dates, left, { today: t, use: W.use, arr: W.arr }), min = i.min_qty || 0, bad = null;
+      var P = TS.project(i, W.dates, left, { today: t, use: W.use, arr: W.arr, have: W.have }), min = i.min_qty || 0, bad = null;
       P.forEach(function (x, j) {
         var c = B.querySelector('[data-pl="' + k + '"][data-pr="' + j + '"]'); if (!c) return;
         var prev = j ? P[j - 1].after : Infinity;   // ทาสีเฉพาะงวดแรกที่เริ่มขาด — งวดหลังจากนั้นที่ยังไม่ฟื้นไม่ทาซ้ำ
@@ -2293,7 +2329,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       });
       if (bad) out.push('<div class="' + (bad.neg ? 'bad' : 'low') + '">' + (bad.neg ? '⛔ ' : '⚠️ ') + esc(i.name) + ': ก่อนงวด ' + (bad.j + 1) + ' (' + TS.thDay(bad.x.due, bad.x.due) + ') ' +
         (bad.neg ? 'ของน่าจะหมด (ขาด ~' + TS.fmt(Math.ceil(-bad.x.before)) + ' ' + esc(i.unit) + ')' : 'เหลือ ~' + TS.fmt(Math.round(bad.x.before)) + ' ต่ำกว่าจุดสั่ง') + ' — ย้ายจำนวนไปงวดก่อนหน้า หรือเลื่อนวันส่ง</div>');
-      var more = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, arr: W.arr.concat(W.dates.map(function (d, j) { return { item: i.id, at: d, qty: left[j] }; })) });
+      var more = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, have: W.have, arr: W.arr.concat(W.dates.map(function (d, j) { return { item: i.id, at: d, qty: left[j] }; })) });
       if (more > 0) out.push('<div class="low">⚠️ ' + esc(i.name) + ': ถึง ' + TS.thDay(end, end) + ' น่าจะต่ำกว่าจุดสั่ง — ขาดอีก ~' + TS.fmt(more) + ' ' + esc(i.unit) + '</div>');
     });
     box.innerHTML = out.join('');
@@ -2483,7 +2519,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var t = today(), end = poEnd(), enough = [];
       B._lines.forEach(function (l, k) {
         var i = l.item ? item(l.item) : null; if (!i) return;
-        var need = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, arr: W.arr });
+        var need = TS.monthNeed(i, W.dates[0], end, { today: t, use: W.use, arr: W.arr, have: W.have });
         l.qty = String(TS.r2((l.got || 0) + need)); poSplit(k);
         if (!need) enough.push(i.name);
       });
@@ -2639,15 +2675,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var can = isHead() && !gone && m.kind !== 'undo';
       return '<tr class="' + (gone ? 'gone' : '') + '">' + (isHead() ? '<td>' + (can ? '<button type="button" class="btn sm" data-undo="' + m.id + '" title="กลับรายการที่ลงผิด (แถวใหม่หักล้าง ลงวันเดียวกัน)" aria-label="กลับรายการ">↶</button>' : '') + '</td>' : '') +
         '<td>' + TS.thDay(m.day, t) + '</td><td class="hide-sm faint">' + hhmm(m.at) + '</td>' +
-        '<td>' + tag(kc, TS.KIND[m.kind]) + (gone ? ' <span class="sub" style="display:inline">กลับแล้ว</span>' : '') + '</td>' +
-        '<td>' + esc(i ? i.name : m.item) + '</td><td class="num ' + (m.qty > 0 ? 'pos' : 'neg') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</td>' +
+        '<td>' + tag(kc, TS.kindOf(m)) + (gone ? ' <span class="sub" style="display:inline">กลับแล้ว</span>' : '') + '</td>' +
+        '<td>' + esc(i ? i.name : m.item) + '</td><td class="num ' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</td>' +
         '<td class="num hide-sm">' + f(run[m.id]) + '</td><td>' + esc(m.who) + '</td><td class="hide-sm">' + esc(m.doc) + '</td><td class="hide-sm wrapc">' + esc(m.note) + '</td>' +
         '<td class="hide-sm faint">' + esc(m.by) + '</td></tr>';
     }).join('') + '</tbody></table></div><div class="note">' + ms.length + ' รายการ · คงเหลือ = หลังแถวนั้น เรียงตามวัน' + (isHead() ? ' · ↶ กลับ = ลงผิด ทำแถวหักล้าง (ลบไม่ได้ ประวัติอยู่ครบ)' : '') + '</div>';
   }
   async function undo(btn, id) {
     var m = D.moves.filter(function (x) { return x.id === id; })[0], i = item(m.item);
-    var why = await askNote('กลับรายการ', '<p><b>' + esc(TS.KIND[m.kind]) + ' ' + esc(i ? i.name : m.item) + ' <span class="' + (m.qty > 0 ? 'pos' : 'neg') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</span></b> · ' + TS.thDay(m.day, today()) + (m.who ? ' · ' + esc(m.who) : '') + '</p>' +
+    var why = await askNote('กลับรายการ', '<p><b>' + esc(TS.kindOf(m)) + ' ' + esc(i ? i.name : m.item) + ' <span class="' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</span></b> · ' + TS.thDay(m.day, today()) + (m.who ? ' · ' + esc(m.who) : '') + '</p>' +
       '<p class="note">ระบบลงแถวหักล้างในวันเดียวกัน ยอดกลับเป็นเหมือนไม่ได้ลง · แถวเดิมยังอยู่ในประวัติ (ขีดฆ่า) ลบไม่ได้</p>', 'ลงผิด', '↶ กลับรายการ');
     if (why === null) return;
     await busy(btn, async function () { await api.undo(id, why); toast('✓ กลับรายการแล้ว'); await reload(); });
@@ -2661,7 +2697,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     var run = TS.running(D.open, D.moves), undone = TS.live(D.moves).undone;
     var rows = [['วันที่', 'เวลา', 'รายการ', 'รหัส', 'ของ', 'จำนวน', 'หน่วย', 'คงเหลือ', 'คน / ร้าน', 'เอกสาร', 'หมายเหตุ', 'ใบสั่ง', 'บันทึกโดย', 'กลับแล้ว']];
-    (UI.l.rows || []).slice().reverse().forEach(function (m) { var i = item(m.item); rows.push([m.day, m.at ? new Date(m.at).toLocaleTimeString('th-TH') : '', TS.KIND[m.kind], m.item, i ? i.name : '', m.qty, i ? i.unit : '', run[m.id], m.who, m.doc, m.note, m.po || '', m.by, undone[m.id] ? 'ใช่' : '']); });
+    (UI.l.rows || []).slice().reverse().forEach(function (m) { var i = item(m.item); rows.push([m.day, m.at ? new Date(m.at).toLocaleTimeString('th-TH') : '', TS.kindOf(m), m.item, i ? i.name : '', m.qty, i ? i.unit : '', run[m.id], m.who, m.doc, m.note, m.po || '', m.by, undone[m.id] ? 'ใช่' : '']); });
     download('คลังของใช้-ประวัติ-' + UI.l.from + '_' + UI.l.to + '.csv', TS.csv(rows));
   }
   $('l-q').addEventListener('input', function () { UI.l.q = this.value; renderLog(); });
@@ -2689,6 +2725,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (end > t) end = t;
     $('mo-label').textContent = TS.thMonth(UI.month);
     $('mo-next').disabled = UI.month >= t.slice(0, 7);
+    var need = TS.addDays(monthStart(start, 1), -35), cap = TS.addDays(t, -399);   // เดือนก่อน + รอบนับก่อนหน้า (บาทต่อออเดอร์) · โหลดได้ไม่เกิน 400 วัน
+    if (need < cap) need = cap;
+    if (need < RANGE.from && !moTried[need]) { moTried[need] = 1; $('mo-body').innerHTML = '<div class="empty">⏳ กำลังโหลดเดือนนี้…</div>'; load(need, RANGE.to); return; }
     if (start < RANGE.from) { $('mo-body').innerHTML = '<div class="empty">⏳ กำลังโหลดเดือนนี้…</div>'; load(start, RANGE.to); return; }
     var M = TS.month(D.items, D.open, D.moves, { from: RANGE.from, start: start, end: end });
     var el = D.elog.filter(function (l) { return l.day >= start && l.day <= end; });
@@ -2711,6 +2750,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<div class="tile"><small>อุปกรณ์ ยืม (ครั้ง)</small><b>' + eqB + '</b></div>' +
       '<div class="tile"><small>อุปกรณ์เสีย / ไม่ผ่าน</small><b>' + eqR + '</b>' + (cost ? ' · ค่าซ่อม ' + TS.money(cost) + ' ฿' : '') + '</div>' +
       '<div class="tile"><small>คืนช้า (ครั้ง)</small><b>' + late + '</b></div></div>' +
+      cpoBox(start, end) +
       '<div class="box"><b style="font-size:13px">มูลค่าเบิกรายวัน (บาท)</b>' + (max ? bars : '<div class="empty">เดือนนี้ยังไม่มีการเบิก</div>') + '</div>' +
       '<div class="two"><div class="box"><b style="font-size:13px">ใช้มากสุด 5 อันดับ</b><table class="t" style="margin-top:6px"><tbody>' +
       (M.top.length ? M.top.map(function (r, k) { return '<tr><td>' + (k + 1) + '. ' + esc(r.item.name) + '</td><td class="num">' + f(r.out) + ' ' + esc(r.item.unit) + '</td><td class="num">' + TS.money(r.outValue) + ' ฿</td></tr>'; }).join('') : '<tr><td class="faint">—</td></tr>') +
@@ -2726,12 +2766,67 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('mo-body').innerHTML = h;
     UI.mdata = { M: M, start: start, end: end };
   }
+  /* ── 💰 ค่าของใช้ต่อออเดอร์ (TS.costPerOrder) — ออเดอร์จากสมุดกะ: PRD (เดือนนี้ −3 … +2) + ก้อนเดือนเก่าที่โหลดเพิ่ม (MOC) ── */
+  var moTried = {}, MOC = {}, moBusy = false, cpoInfo = false;
+  function moOrders(yms) {
+    var ym0 = today().slice(0, 7), miss = yms.filter(function (m) { return m < ymAdd(ym0, -3) && !(m in MOC); });
+    if (!PRD || Date.now() - PRD.at > 60000 || miss.length) {
+      if (!moBusy) {
+        moBusy = true;
+        Promise.all([PRD && Date.now() - PRD.at <= 60000 ? null : promoData(), miss.length && TDB && TDB.kvGet ? TDB.kvGet(miss.map(function (m) { return 'roster/shiftLog/' + m; })) : null])
+          .then(function (r) {
+            miss.forEach(function (m) { MOC[m] = {}; });
+            (r[1] || []).forEach(function (x) { if (x && x.v != null) MOC[x.k.slice(16)] = asMap(x.v); });
+          }, function (e) { miss.forEach(function (m) { MOC[m] = {}; }); toast('⚠ โหลดออเดอร์ไม่ได้ — ' + errText(e), true); })
+          .then(function () { moBusy = false; if (UI.tab === 'month') renderMonth(); });
+      }
+      if (!PRD) return null;
+    }
+    var log = Object.assign({}, PRD.log);
+    yms.forEach(function (m) { Object.assign(log, MOC[m] || {}); });
+    return { orders: TS.ordersOf(log).orders, hol: PRD.hol };
+  }
+  function per2(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function cpoBox(start, end) {
+    var t = today(), ym = start.slice(0, 7), pv = monthStart(start, 1), O = moOrders([pv.slice(0, 7), ym]);
+    var head = '<div class="cpo-h"><b style="font-size:13px">💰 ค่าของใช้ต่อออเดอร์</b><button type="button" class="ib" data-cpoinfo aria-expanded="' + cpoInfo + '" aria-label="คิดยังไง">i</button></div>' +
+      (cpoInfo ? '<div class="note">รอบ = วันที่นับตัดเบิก (แท็บสต๊อก › 🔢 นับสต๊อก) · ใช้ไป = เบิก − คืน รวมที่นับตัด ระหว่างวันหลังนับครั้งก่อน ถึงวันนับนี้ × ราคาต่อหน่วยปัจจุบัน ÷ ออเดอร์ที่กะเช้ากรอกในสมุดกะวันเดียวกัน · ' +
+        'วันที่ไม่ได้กรอก (ไม่ใช่วันหยุด) ใช้ค่ากลาง ตัวเลขเป็นสีเทา · รอบเป็นของเดือนที่วันนับอยู่ · นับครั้งแรกยังไม่รู้ว่าเริ่มใช้เมื่อไร ไม่คิด · ของที่ไม่มีราคาไม่นับ · ยังไม่มีการนับเลย = คิดรายสัปดาห์ จ.–อา. จากที่ลงเบิก</div>' : '');
+    if (!O) return '<div class="box">' + head + '<div class="empty">⏳ กำลังโหลดออเดอร์จากสมุดกะ…</div></div>';
+    var C = TS.costPerOrder(D.items, D.moves, O.orders, { start: start, end: end, today: t, hol: O.hol });
+    var P = TS.costPerOrder(D.items, D.moves, O.orders, { start: pv, end: monthEnd(pv), today: t, hol: O.hol });
+    UI.cpo = { C: C, P: P };
+    var cmp = '';
+    if (C.per != null && P.per) {
+      var d = Math.round((C.per - P.per) / P.per * 100);
+      cmp = ' · เดือนก่อน ' + per2(P.per) + ' ฿ ' + (d > 0 ? '<span class="cpo-up">▲ ' + d + '%</span>' : d < 0 ? '<span class="cpo-dn">▼ ' + (-d) + '%</span>' : 'เท่าเดิม');
+    }
+    var big = C.per == null ? '<div class="cpo-big">' + (C.weeks.some(function (w) { return !w.first; }) ? 'ยังไม่มียอดออเดอร์ในสมุดกะของรอบเหล่านี้' : C.mode === 'cut' ? 'เดือนนี้มีแค่การนับครั้งแรก — นับรอบหน้าแล้วจะเริ่มคิดได้' : 'เดือนนี้ยังไม่มีการเบิก') + '</div>'
+      : '<div class="cpo-big"><b>' + per2(C.per) + '</b>฿ / ออเดอร์ · ใช้ไป ' + TS.money(C.value) + ' ฿ ÷ ' + f(C.orders) + ' ออเดอร์' + cmp +
+        (C.miss ? ' · <span class="cpo-gray">กะเช้าไม่กรอก ' + C.miss + ' วัน (ใช้ค่ากลาง)</span>' : '') + '</div>';
+    var rows = C.weeks.map(function (w) {
+      var lab = w.first ? TS.thDay(w.e, t) : TS.thDay(w.start, t) + ' – ' + TS.thDay(w.e, t);
+      if (w.first) return '<tr><td>' + lab + '</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="faint">นับครั้งแรก = จุดเริ่ม ยังไม่คิด</td></tr>';
+      return '<tr><td>' + lab + '</td><td class="num">' + w.days + '</td><td class="num">' + TS.money(w.value) + '</td><td class="num' + (w.miss ? ' cpo-gray' : '') + '">' + f(w.orders) + '</td>' +
+        '<td class="num nm' + (w.miss ? ' cpo-gray' : '') + '">' + (w.per == null ? '—' : per2(w.per)) + '</td><td class="faint">' + (w.miss ? 'กะเช้าไม่กรอก ' + w.miss + ' วัน (ใช้ค่ากลาง)' : '') + '</td></tr>';
+    }).join('');
+    return '<div class="box">' + head + big + (rows ? '<div class="wrap free"><table class="t"><thead><tr><th>' + (C.mode === 'cut' ? 'รอบนับ' : 'สัปดาห์') + '</th><th class="num">วัน</th><th class="num">ใช้ไป (฿)</th><th class="num">ออเดอร์</th><th class="num">฿/ออเดอร์</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+      (C.mode === 'week' ? '<div class="note">ยังไม่มีการนับตัดเบิก — คิดรายสัปดาห์จากที่ลงเบิก · นับกล่องทุกสัปดาห์ให้ใช้ 🔢 นับสต๊อก › นับตัดเบิก</div>' : '') + '</div>';
+  }
+  $('mo-body').addEventListener('click', function (e) { if (e.target.closest('[data-cpoinfo]')) { cpoInfo = !cpoInfo; renderMonth(); } });
+
   function monthCsv() {
     var m = UI.mdata; if (!m) return;
     var out = [['สรุปเดือน ' + TS.thMonth(UI.month)], [], ['รหัส', 'ของ', 'หน่วย', 'ยกมา', 'รับ', 'เบิก', 'คืน', 'ปรับ', 'คงเหลือ', 'ราคา/หน่วย', 'มูลค่าเบิก', 'มูลค่ารับ']];
     m.M.rows.forEach(function (r) { out.push([r.id, r.item.name, r.item.unit, r.open, r.in, r.out, r.ret, r.adj, r.close, r.item.price, r.outValue, r.inValue]); });
     out.push([], ['รวม', '', '', '', '', '', '', '', '', '', m.M.outValue, m.M.inValue], [], ['วันที่', 'มูลค่าเบิก', 'มูลค่ารับ']);
     m.M.days.forEach(function (d) { out.push([d.day, d.out, d.in]); });
+    if (UI.cpo) {
+      var C = UI.cpo.C;
+      out.push([], ['ค่าของใช้ต่อออเดอร์ (' + (C.mode === 'cut' ? 'ตามรอบนับตัดเบิก' : 'รายสัปดาห์') + ')', 'ทั้งเดือน', C.per == null ? '' : C.per, 'เดือนก่อน', UI.cpo.P.per == null ? '' : UI.cpo.P.per],
+        ['ตั้งแต่', 'ถึง', 'วัน', 'ใช้ไป (บาท)', 'ออเดอร์', 'บาท/ออเดอร์', 'กะเช้าไม่กรอก (วัน)']);
+      C.weeks.forEach(function (w) { out.push(w.first ? ['', w.e, '', '', '', '', 'นับครั้งแรก'] : [w.start, w.e, w.days, w.value, w.orders, w.per == null ? '' : w.per, w.miss]); });
+    }
     download('คลังของใช้-สรุป-' + UI.month + '.csv', TS.csv(out));
   }
   function monthPrint() {

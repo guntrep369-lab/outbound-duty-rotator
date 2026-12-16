@@ -259,6 +259,20 @@ async function story({ api, login }) {
   await step('A กู้จากไฟล์', () => api.restore(rows));
   await login('c');
   await step('หลังกู้ข้อมูลเท่าเดิม', async () => JSON.stringify(norm(await api.load(D(-30), TODAY))) === JSON.stringify(norm(L)));
+
+  // ── นับตัดเบิก (team_v9) — ทุกบรรทัดเป็นแถว cnt · ขาด = ใช้ไป (out) · เกิน = ปรับ (adj) · ตรง = แถว 0 ไว้เป็นหลักรอบนับ ──
+  await login('b');
+  const Q = Object.fromEntries((await api.load(TODAY, TODAY)).items.map((i) => [i.id, i.qty]));
+  out.push(['ยอดก่อนนับตัดเบิก', Q]);
+  await step('B นับตัดเบิก ไม่มีชื่อ', () => api.post('cut', D(-1), [{ item: 'S0001', qty: 1 }], '', '', ''));
+  await step('B นับตัดเบิก ติดลบ', () => api.post('cut', D(-1), [{ item: 'S0001', qty: -1 }], 'บี', '', ''));
+  await step('B นับตัดเบิก', () => api.post('cut', D(-1), [{ item: 'S0001', qty: Q.S0001 - 2 }, { item: 'S0002', qty: Q.S0002 }, { item: 'S0004', qty: Q.S0004 + 1.5 }], 'บี', '', 'นับประจำสัปดาห์'));
+  await login('a');
+  const cutRows = (await api.load(D(-1), D(-1))).moves.filter((m) => m.cnt != null);
+  await step('A กลับรายการนับตรง (ยกเลิกรอบนับ)', () => api.undo(cutRows.find((m) => m.qty === 0).id, 'นับผิดวัน'));
+  await step('A กลับรายการที่ตัดเบิก', () => api.undo(cutRows.find((m) => m.kind === 'out').id, ''));
+  await login('c');
+  await step('C อ่านแถวนับตัดเบิก', async () => (await api.load(D(-1), D(-1))).moves.filter((m) => m.cnt != null || m.kind === 'undo').map((m) => [m.item, m.kind, m.qty, m.cnt, m.who, m.note]));
   return out;
 }
 
@@ -399,6 +413,21 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(at('A กู้จากไฟล์ที่ไม่มีคลัง')).toBe('ERR ไฟล์นี้ไม่มีข้อมูลคลังของใช้');
     expect(at('A กู้จากไฟล์')).toEqual({ items: 4, po: 4, equip: 3, moves: 15, elog: 13 });
     expect(at('หลังกู้ข้อมูลเท่าเดิม')).toBe(true);
+    const Q = at('ยอดก่อนนับตัดเบิก');
+    expect(at('B นับตัดเบิก ไม่มีชื่อ')).toBe('ERR ใส่ชื่อคนนับ');
+    expect(at('B นับตัดเบิก ติดลบ')).toBe('ERR จำนวนของ กล่อง A สมมติ ไม่ถูกต้อง');
+    expect(at('B นับตัดเบิก').moves.map((m) => [m.item, m.kind, m.qty, m.cnt, m.who, m.note, m.day])).toEqual([
+      ['S0001', 'out', -2, Q.S0001 - 2, 'บี', 'นับประจำสัปดาห์', D(-1)],
+      ['S0002', 'adj', 0, Q.S0002, 'บี', 'นับประจำสัปดาห์', D(-1)],
+      ['S0004', 'adj', 1.5, Q.S0004 + 1.5, 'บี', 'นับประจำสัปดาห์', D(-1)],
+    ]);
+    expect(at('B นับตัดเบิก').items).toEqual([{ id: 'S0001', qty: Q.S0001 - 2 }, { id: 'S0002', qty: Q.S0002 }, { id: 'S0004', qty: Q.S0004 + 1.5 }]);
+    expect(at('A กลับรายการนับตรง (ยกเลิกรอบนับ)').moves[0]).toMatchObject({ kind: 'undo', qty: 0, cnt: Q.S0002, note: 'นับผิดวัน' });
+    expect(at('A กลับรายการที่ตัดเบิก').items).toEqual([{ id: 'S0001', qty: Q.S0001 }]);
+    expect(at('C อ่านแถวนับตัดเบิก').map((r) => r.slice(0, 4))).toEqual([
+      ['S0001', 'out', -2, Q.S0001 - 2], ['S0002', 'adj', 0, Q.S0002], ['S0004', 'adj', 1.5, Q.S0004 + 1.5],
+      ['S0002', 'undo', 0, Q.S0002], ['S0001', 'undo', 2, Q.S0001 - 2],
+    ]);
   });
 });
 

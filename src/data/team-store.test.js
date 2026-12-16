@@ -387,6 +387,86 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
   });
 });
 
+describe('store.js — นับตัดเบิก (นับสต๊อกสัปดาห์ละครั้ง ส่วนที่ขาด = ใช้ไป)', () => {
+  const D = (n) => TS.addDays(T, n);   // T = ศ. 11 ธ.ค.
+  // กล่อง: รับ 500 · นับตัดทุกศุกร์ (ตัด 100 / 70 / 84) · รอบที่ยกเลิกแล้วไม่นับ · ถุงมือนับตรง (แถว 0) · เทปนับครั้งเดียว + เบิกปกติหลังนับ
+  const fixture = () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 246, price: 5 }), item('S0002', { qty: 30, price: 1 }), item('S0003', { qty: 75, price: 2 })];
+    const moves = [
+      mv(D(-30), 'S0001', 'in', 500), mv(D(-30), 'S0002', 'in', 30), mv(D(-30), 'S0003', 'in', 100),
+      mv(D(-21), 'S0001', 'out', -100, { cnt: 400 }), mv(D(-14), 'S0001', 'out', -70, { cnt: 330 }), mv(D(-14), 'S0002', 'adj', 0, { cnt: 30 }),
+      mv(D(-7), 'S0001', 'out', -84, { cnt: 246 }), mv(D(-7), 'S0002', 'adj', 0, { cnt: 30 }), mv(D(-7), 'S0003', 'out', -20, { cnt: 80 }),
+      mv(D(-3), 'S0001', 'out', -10, { cnt: 236 }),
+      mv(D(-2), 'S0003', 'out', -5, { who: 'สมมติ' }),
+    ];
+    moves.push(mv(D(-3), 'S0001', 'undo', 10, { undo: 10, cnt: 236 }));   // นับวันที่ 8 ผิด กลับรายการแล้ว
+    return { items, moves };
+  };
+
+  it('cutDays: วันนับของแต่ละของ ไม่เอารอบที่กลับรายการ · cutWin: รอบล่าสุด ย้อนได้ราว lookback วัน', () => {
+    const { moves } = fixture();
+    const C = TS.cutDays(moves);
+    expect(C).toEqual({ S0001: [D(-21), D(-14), D(-7)], S0002: [D(-14), D(-7)], S0003: [D(-7)] });
+    expect(TS.cutWin(C.S0001, T, 30)).toEqual({ s: D(-21), e: D(-7) });
+    expect(TS.cutWin(C.S0001, T, 7)).toEqual({ s: D(-14), e: D(-7) });
+    expect(TS.cutWin(C.S0001, T, 3)).toEqual({ s: D(-14), e: D(-7) });   // รอบเดียวยาวกว่า lookback ใช้ทั้งรอบ
+    expect(TS.cutWin(C.S0001, D(-10), 30)).toEqual({ s: D(-21), e: D(-14) });
+    expect(TS.cutWin(C.S0003, T, 30)).toEqual({ s: null, e: D(-7) });
+    expect(TS.cutWin(undefined, T, 30)).toBe(null);
+  });
+
+  it('plan: ใช้ต่อวันตามรอบนับ · คงเหลือคาด = ในระบบ − ที่คาดว่าใช้หลังวันนับ (หักที่เบิกปกติแล้ว) · นับครั้งเดียว = นับตั้งแต่มีข้อมูล', () => {
+    const { items, moves } = fixture();
+    const P = Object.fromEntries(TS.plan(items, moves, [], { today: T, from: D(-60), days: 30, cover: 30 }).map((r) => [r.id, r]));
+    expect(P.S0001).toMatchObject({ per: 11, span: 14, book: 246, qty: 169, last: D(-7), left: 15 });   // (70+84) ÷ 14 · 246 − 11×7
+    const P7 = Object.fromEntries(TS.plan(items, moves, [], { today: T, from: D(-60), days: 7, cover: 30 }).map((r) => [r.id, r]));
+    expect(P7.S0001).toMatchObject({ per: 12, span: 7, qty: 162 });
+    expect(P.S0002).toMatchObject({ per: 0, qty: 30, book: 30, last: D(-7) });
+    expect(P.S0003).toMatchObject({ per: 0.83, span: 24, book: 75, qty: 74.19, last: D(-7) });   // 20 ÷ 24 วัน · คาดใช้ 5.81 เบิกลงแล้ว 5
+    expect(TS.plan(items, moves, [], { today: D(-7), from: D(-60), days: 30, cover: 30 }).find((r) => r.id === 'S0001')).toMatchObject({ qty: 246, book: 246 });   // วันนับ = ในระบบ
+  });
+
+  it('rates: ของที่นับตัดเบิก ใช้ต่อ 100 ออเดอร์ตามรอบนับ (ออเดอร์วันเดียวกัน) · promoPlan / project ใช้คงเหลือคาด', () => {
+    const { items, moves } = fixture();
+    const orders = {};
+    for (let d = -40; d <= -1; d++) orders[D(d)] = 100;
+    const R = TS.rates(items, moves, orders, { today: T, days: 90, hol: [] });
+    expect(R.by.S0001).toEqual({ used: 154, rate: 11, win: { start: D(-20), end: D(-7), orders: 1400 } });
+    expect(R.by.S0003.win).toEqual({ start: R.start, end: D(-7), orders: 100 * (TS.dayDiff(R.start, D(-7)) + 1) });
+    const pp = TS.promoPlan(items, moves, [], { today: T, day: D(4), orders: 1000, others: [], rates: { S0001: 11 }, from: D(-60), days: 30 });
+    expect(pp.find((r) => r.id === 'S0001')).toMatchObject({ before: 125, need: 110 });   // 169 − 11×4
+    expect(TS.project(items[0], [D(2)], [0], { today: T, use: () => 11, arr: [], have: { S0001: 169 } })[0].before).toBe(147);
+    expect(TS.monthNeed(items[0], D(2), D(10), { today: T, use: () => 11, arr: [], have: { S0001: 169 } })).toBe(0);   // 169 − 11×10 = 59
+  });
+
+  it('costPerOrder: รอบนับ (หลังวันนับก่อน .. วันนับนี้] × ราคา ÷ ออเดอร์วันเดียวกัน · รอบแรกไม่คิด · วันไม่กรอกใช้ค่ากลาง', () => {
+    const { items, moves } = fixture();
+    const orders = {};
+    for (let d = -13; d <= -7; d++) if (d !== -10) orders[D(d)] = 100;   // 1 ธ.ค. ลืมกรอก
+    const dec = TS.costPerOrder(items, moves, orders, { start: '2026-12-01', end: '2026-12-31', today: T, hol: [] });
+    expect(dec.mode).toBe('cut');
+    expect(dec.weeks).toEqual([{ start: D(-13), e: D(-7), days: 7, value: 460, orders: 700, have: 6, miss: 1, per: 0.66, first: false }]);   // 84×5 + 20×2
+    expect(dec).toMatchObject({ value: 460, orders: 700, miss: 1, per: 0.66 });
+    const nov = TS.costPerOrder(items, moves, orders, { start: '2026-11-01', end: '2026-11-30', today: T, hol: [{ date: D(-17) }] });
+    expect(nov.weeks.map((w) => [w.e, w.first, w.value, w.miss])).toEqual([[D(-21), true, 0, 0], [D(-14), false, 350, 6]]);   // วันหยุดไม่นับว่าลืม
+    expect(nov.per).toBe(0.58);   // 350 ÷ (100 × 6)
+  });
+
+  it('costPerOrder: ไม่มีการนับเลย = สัปดาห์ จ.–อา. ถึงเมื่อวาน · month(): ที่นับตัดเบิกรวมเป็น "🔢 นับตัดเบิก" ไม่นับเป็นครั้งเบิก', () => {
+    seq = 0;
+    const items = [item('S0001', { price: 2 })];
+    const moves = [mv('2026-12-02', 'S0001', 'out', -10, { who: 'สมมติ' }), mv('2026-12-08', 'S0001', 'out', -5, { who: 'สมมติ' }), mv('2026-12-09', 'S0001', 'ret', 1, { who: 'สมมติ' })];
+    const W = TS.costPerOrder(items, moves, { '2026-12-02': 40 }, { start: '2026-12-01', end: '2026-12-31', today: T, hol: [] });
+    expect(W.mode).toBe('week');
+    expect(W.weeks.map((w) => [w.start, w.e, w.value, w.orders, w.miss])).toEqual([['2026-12-01', '2026-12-06', 20, 240, 5], ['2026-12-07', '2026-12-10', 8, 160, 4]]);
+    const f = fixture();
+    const M = TS.month(f.items, { S0001: 0, S0002: 0, S0003: 0 }, f.moves, { from: D(-30), start: '2026-12-01', end: T });
+    expect(M.outCount).toBe(1);
+    expect(M.who).toEqual([{ who: '🔢 นับตัดเบิก', value: 460, n: 2 }, { who: 'สมมติ', value: 10, n: 1 }]);
+  });
+});
+
 describe('หน้า store/index.html — อยู่ในแอปทีม หน้าตาเดียวกับตารางกะ / สมุดกะ', () => {
   const html = read('team/store/index.html');
   const head = html.slice(0, html.indexOf('</head>'));
@@ -407,6 +487,18 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("spBusy = false; spTried[X.need] = true;");
     expect(html).toContain("S: TS.supScore(D.po, D.moves, from, t)");
     expect(html).toMatch(/download\('คลังของใช้-คะแนนร้าน-'/);
+  });
+
+  it('🔢 นับสต๊อก: ค่าเริ่มเป็นนับตัดเบิก (post cut) · ✏ ปรับยอดแยกไว้แก้ยอดผิด · ควรสั่งแสดงคงเหลือคาด ≈ · สรุปเดือนมีค่าของใช้ต่อออเดอร์', () => {
+    expect(html).toContain("UI.cday = today(); UI.cmode = 'cut';");
+    expect(html).toContain("await api.post(cut ? 'cut' : 'count', UI.cday,");
+    expect(html).toContain('data-cm="adj"');
+    expect(html).toContain("'<td class=\"num\">' + qtyCell(r) + '</td>");
+    expect(html).toContain('W.use = poUse(); W.have = poHave();');
+    expect(html).toContain('{ today: t, use: W.use, arr: W.arr, have: W.have }');
+    expect(html).toContain('cpoBox(start, end) +');
+    expect(html).toContain("TS.costPerOrder(D.items, D.moves, O.orders, { start: start, end: end, today: t, hol: O.hol })");
+    expect(html).not.toContain('TS.KIND[m.kind]');
   });
 
   it('เข้าด้วยบัญชีทีม (team-gate data-page="store") · โครง .wms-shell > เมนู + .wms-main · ที่อยู่ไฟล์สองชั้นขึ้นไป', () => {
