@@ -899,7 +899,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     if (s.fix) sub.push('รอซ่อม ' + s.fix);
     if (s.po) sub.push('ใบสั่งค้างรับ ' + s.po + (s.po_late ? ' (เลยกำหนด ' + s.po_late + ')' : ''));
     return '<a class="td-tile' + (s.out || s.late ? ' warn' : '') + '" href="store/' + Q + (need ? '#order' : s.late ? '#eq' : '') + '"><div><small>คลังของใช้ · ต้องสั่ง</small><b>' + need + '</b>' +
-      '<div class="td-sub">' + (sub.length ? sub.join(' · ') : 'ของพอ · อุปกรณ์ครบ') + '</div></div>' + (sub.length ? '' : img('mascot-ok')) + '</a>';
+      '<div class="td-sub">' + (sub.length ? sub.join(' · ') : 'ของพอ · อุปกรณ์ครบ') + '</div></div>' + (need ? img('st-reorder') : sub.length ? '' : img('mascot-ok')) + '</a>';
   }
   /** ถามตัวเลขคลังจากฐานไม่เกินนาทีละครั้ง (เปิดหน้าแรก / ทุกนาที) — เปลี่ยนแล้ววาดใหม่ + เลขบนเมนูตาม */
   async function storeSum() {

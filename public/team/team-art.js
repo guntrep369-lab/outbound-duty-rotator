@@ -23,6 +23,8 @@
     'st-saved', 'st-offline', 'st-sync', 'st-locked',
     'badge-gold', 'badge-silver', 'badge-bronze',
     'hr-banner', 'logis-banner', 'line-week', 'line-month',
+    // คลังของใช้ (store/)
+    'ic-store', 'st-count', 'st-counted', 'st-delivery', 'st-reorder', 'st-promo', 'st-cpo-wait', 'empty-shelf', 'empty-tools', 'empty-po',
   ];
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

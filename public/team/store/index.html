@@ -153,6 +153,10 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .h3{font-size:14px;font-weight:700;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
 .empty{text-align:center;padding:30px 10px;color:var(--wms-muted);font-size:13px}
 .empty img{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 6px}
+.empty.sm img{width:72px;height:72px}
+.mode-art{width:46px;height:46px;object-fit:contain;float:left;margin:-2px 10px 2px 0}
+.cpo-wait{display:flex;align-items:center;gap:12px}
+.cpo-wait img{width:72px;height:72px;object-fit:contain;flex-shrink:0}
 .spark{display:block}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
 .kv dt{color:var(--wms-muted)} .kv dd{margin:0}
@@ -194,6 +198,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 /* แจ้งผล */
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;display:none}
 .toast.on{display:block}
+.toast.on.art{display:flex;align-items:center;gap:10px;padding:6px 16px 6px 8px}
+.toast img{width:44px;height:44px;object-fit:contain;flex-shrink:0}
 .toast.bad{background:#9F1239}
 /* มือถือ / แท็บเล็ต: เมนูของแอปอยู่ล่าง (team-shell.js) — ป้ายแจ้งผล + แถบปุ่มบันทึกยกขึ้นเหนือเมนู */
 @media(max-width:1023px){
@@ -315,7 +321,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div class="mod-head">
     <div class="st-headrow">
       <div class="mod-title">
-        <div class="ic"><img src="../../icons/package.png" alt="" width="38" height="38"></div>
+        <div class="ic"><img src="../art/ic-store.webp" alt="" width="38" height="38" onerror="this.onerror=null;this.src='../../icons/package.png'"></div>
         <div>
           <h2>คลังของใช้</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
@@ -531,8 +537,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   /* ── แจ้งผล / ปุ่มกำลังทำ / หน้าต่าง ── */
   var toastT = 0;
-  function toast(msg, bad) {
-    var t = $('toast'); t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+  /** art = ชื่อรูปน้องกล่อง (../art/<art>.webp) ขึ้นข้างข้อความ — โหลดไม่ขึ้นก็เหลือแต่ข้อความ */
+  function toast(msg, bad, art) {
+    var t = $('toast');
+    t.innerHTML = (art ? '<img src="../art/' + art + '.webp" alt="" onerror="this.remove()">' : '') + '<span>' + esc(msg) + '</span>';
+    t.className = 'toast on' + (bad ? ' bad' : '') + (art ? ' art' : '');
     clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3200);
   }
   async function busy(btn, fn) {
@@ -848,14 +857,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (UI.sMode === 'count') return renderCount(rows);
     if (UI.sMode === 'edit') return renderEdit();
     if (!D.items.length) {
-      $('s-body').innerHTML = '<div class="empty"><img src="../art/mascot-empty.webp" alt="">ยังไม่มีของในคลัง' +
+      $('s-body').innerHTML = '<div class="empty"><img src="../art/empty-shelf.webp" alt="" onerror="this.remove()">ยังไม่มีของในคลัง' +
         (isHead() ? '<br>กด ✏ แก้รายการ แล้วพิมพ์ หรือวางรายการจาก Excel ได้เลย' + (G.demo() ? '<br><br><button type="button" class="btn" data-s="seed">ใส่ของตัวอย่าง (ข้อมูลสมมติ ลองระบบ)</button>' : '') : '<br>รอหัวหน้าใส่รายการของ') + '</div>';
       return;
     }
     var list = stockFilter(rows);
     var h = '<div class="wrap"><table class="t"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="num">คงเหลือ</th><th class="num hide-sm">จุดสั่ง</th>' +
       '<th class="num hide-sm">ใช้/วัน</th><th class="num hide-sm">พอใช้</th><th class="hide-sm num">ค้างรับ</th><th>สถานะ</th><th></th></tr></thead><tbody>';
-    if (!list.length) h += '<tr><td colspan="9" class="empty">ไม่มีของที่ตรงกับที่เลือก</td></tr>';
+    if (!list.length) h += '<tr><td colspan="9" class="empty sm"><img src="../art/empty-shelf.webp" alt="" onerror="this.remove()">ไม่มีของที่ตรงกับที่เลือก</td></tr>';
     list.forEach(function (r) {
       var i = r.item, st = ST_TAG[r.status], open = UI.s.open[i.id];
       h += '<tr><td><span class="nm">' + esc(i.name) + '</span>' + (i.size || i.cat ? '<span class="sub">' + esc([i.size, i.cat].filter(Boolean).join(' · ')) + '</span>' : '') + '</td>' +
@@ -904,7 +913,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var cut = UI.cmode !== 'adj', C = TS.cutDays(D.moves), t = today();
     $('s-mode').hidden = false;
     $('s-mode').innerHTML = cut
-      ? '🔢 <b>นับตัดเบิก</b> — ใส่จำนวนที่นับได้ ช่องว่าง = ไม่ได้นับ · <b>ส่วนที่ขาดจากในระบบ = ใช้ไป</b> (ลงเป็นเบิก ไม่ต้องลงเบิกเอง) · ยอดใช้ / บาทต่อออเดอร์คิดตามรอบนับ'
+      ? '<img class="mode-art" src="../art/st-count.webp" alt="" onerror="this.remove()">🔢 <b>นับตัดเบิก</b> — ใส่จำนวนที่นับได้ ช่องว่าง = ไม่ได้นับ · <b>ส่วนที่ขาดจากในระบบ = ใช้ไป</b> (ลงเป็นเบิก ไม่ต้องลงเบิกเอง) · ยอดใช้ / บาทต่อออเดอร์คิดตามรอบนับ'
       : '✏ <b>ปรับยอด</b> — ใช้แก้ยอดที่ลงผิดเท่านั้น ส่วนต่างลงเป็น "ปรับ" <b>ไม่นับเป็นใช้ไป</b> · นับประจำสัปดาห์ใช้ 🔢 นับตัดเบิก';
     var list = stockFilter(rows);
     var h = '<div class="bar"><div class="seg" id="c-mode" role="group" aria-label="แบบการนับ"><button type="button" data-cm="cut" class="' + (cut ? 'on' : '') + '" aria-pressed="' + cut + '">🔢 นับตัดเบิก</button><button type="button" data-cm="adj" class="' + (cut ? '' : 'on') + '" aria-pressed="' + !cut + '">✏ ปรับยอด</button></div>' +
@@ -956,7 +965,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       }
       UI.count = {}; UI.sMode = '';
       toast(cut ? '✓ นับตัดเบิก ' + lines.length + ' รายการ' + (diff ? ' · ใช้ไป ≈ ' + TS.money(TS.r2(used)) + ' ฿' : ' · ตรงกับระบบทุกรายการ')
-        : diff ? '✓ บันทึกผลนับ ' + lines.length + ' รายการ · ปรับยอด ' + diff + ' รายการ' : '✓ นับ ' + lines.length + ' รายการ ตรงกับระบบทุกรายการ');
+        : diff ? '✓ บันทึกผลนับ ' + lines.length + ' รายการ · ปรับยอด ' + diff + ' รายการ' : '✓ นับ ' + lines.length + ' รายการ ตรงกับระบบทุกรายการ', false, 'st-counted');
       await reload();
     });
   }
@@ -1234,7 +1243,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (MV.kind !== 'in' && !who) { $('m-who').focus(); return toast('⚠ ใส่ชื่อ' + (MV.kind === 'out' ? 'คนเบิก' : 'คนคืน'), true); }
     await busy(btn, async function () {
       var r = await api.post(MV.kind, $('m-day').value, lines, who, $('m-doc').value, $('m-note').value);
-      toast('✓ ' + ({ out: 'เบิก', in: 'รับเข้า', ret: 'คืน' })[MV.kind] + 'แล้ว ' + r.moves.length + ' รายการ');
+      toast('✓ ' + ({ out: 'เบิก', in: 'รับเข้า', ret: 'คืน' })[MV.kind] + 'แล้ว ' + r.moves.length + ' รายการ', false, MV.kind === 'in' ? 'st-delivery' : '');
       MV.lines = []; $('m-doc').value = ''; $('m-note').value = '';
       await reload();
       var first = $('m-grid').querySelector('[data-f="q"]'); if (first) first.focus();
@@ -1401,12 +1410,12 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (UI.eMode === 'check') return renderCheck();
     if (UI.eMode === 'edit') return renderEqEdit();
     if (!all.length) {
-      $('e-body').innerHTML = '<div class="empty"><img src="../art/mascot-empty.webp" alt="">ยังไม่มีอุปกรณ์' + (isHead() ? '<br>กด ✏ แก้รายการ แล้วพิมพ์ หรือวางรายการจาก Excel' : '') + '</div>';
+      $('e-body').innerHTML = '<div class="empty"><img src="../art/empty-tools.webp" alt="" onerror="this.remove()">ยังไม่มีอุปกรณ์' + (isHead() ? '<br>กด ✏ แก้รายการ แล้วพิมพ์ หรือวางรายการจาก Excel' : '') + '</div>';
       return;
     }
     var list = eqFilter();
     var h = '<div class="wrap"><table class="t"><thead><tr><th>รหัส</th><th>ชื่อ · รุ่น</th><th class="hide-sm">S/N</th><th class="hide-sm">ที่เก็บ</th><th>สถานะ</th><th>คนยืม · คืน</th><th class="hide-sm">ตรวจล่าสุด</th><th></th><th></th></tr></thead><tbody>';
-    if (!list.length) h += '<tr><td colspan="9" class="empty">ไม่มีอุปกรณ์ที่ตรงกับที่เลือก</td></tr>';
+    if (!list.length) h += '<tr><td colspan="9" class="empty sm"><img src="../art/empty-tools.webp" alt="" onerror="this.remove()">ไม่มีอุปกรณ์ที่ตรงกับที่เลือก</td></tr>';
     list.forEach(function (e) {
       var late = TS.eqLate(e, t), due = TS.eqCheckDue(e, t, 30);
       h += '<tr class="' + (e.status === 'off' ? 'off' : '') + '"><td class="nm">' + esc(e.id) + '</td>' +
@@ -1687,7 +1696,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('o-mk').hidden = !isHead();
     $('o-new').hidden = !isHead();
     var h;
-    if (!list.length) h = '<div class="empty"><img src="../art/mascot-ok.webp" alt="">' + (rows.length ? 'ยังไม่มีอะไรต้องสั่ง' : 'ยังไม่มีของในคลัง') + '</div>';
+    if (!list.length) h = '<div class="empty"><img src="../art/' + (rows.length ? 'mascot-ok' : 'empty-shelf') + '.webp" alt="" onerror="this.remove()">' + (rows.length ? 'ยังไม่มีอะไรต้องสั่ง' : 'ยังไม่มีของในคลัง') + '</div>';
     else {
       h = '<div class="wrap"><table class="t"><thead><tr>' + (isHead() ? '<th></th>' : '') + '<th>ของ</th><th class="num">คงเหลือ</th><th class="num hide-sm">ใช้/วัน</th><th class="num hide-sm">พอใช้</th><th class="num hide-sm">รอของ</th>' +
         '<th class="num hide-sm">ค้างรับ</th><th class="hide-sm">สั่งภายใน</th><th class="num">แนะนำสั่ง</th><th class="num hide-sm">มูลค่า</th></tr></thead><tbody>';
@@ -1819,7 +1828,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         (x.kind === 'double' ? '🎉 ' : '') + esc(x.label) + '<small>' + inDays(x.date, t) + '</small> ' + badge + '</button>';
     }).join('');
     var d = UI.p.day, x = C.days.filter(function (y) { return y.date === d; })[0];
-    if (!x) { $('pr-fc').innerHTML = ''; $('pr-chips').innerHTML = ''; $('pr-body').innerHTML = '<div class="empty">ไม่มีวันโปรใน 45 วันข้างหน้า</div>'; return; }
+    if (!x) { $('pr-fc').innerHTML = ''; $('pr-chips').innerHTML = ''; $('pr-body').innerHTML = '<div class="empty"><img src="../art/st-promo.webp" alt="" onerror="this.remove()">ไม่มีวันโปรใน 45 วันข้างหน้า</div>'; return; }
     var f = C.fc(d), R = C.R;
     var src = f.src === 'set' ? 'ใส่แล้ว' + (f.by ? ' โดย ' + esc(f.by) : '') + ' · เลขเดียวกับ 📣 ขอคน ในสมุดกะ'
       : f.src === 'guess' ? 'ยังไม่มีใครใส่ — ใช้เฉลี่ย' + PR_KIND[x.kind] + ' ' + f.g.last.length + ' ครั้งล่าสุด (' +
@@ -1849,7 +1858,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }).sort(function (a, b) { return PR_RANK[a.status] - PR_RANK[b.status] || a.item.sort - b.item.sort || (a.id < b.id ? -1 : 1); });
     var h;
     if (!list.length) {
-      h = '<div class="empty"><img src="../art/mascot-ok.webp" alt="">' + (!rows.length ? 'ยังไม่มีของในคลัง'
+      h = '<div class="empty"><img src="../art/' + (!rows.length ? 'empty-shelf' : 'mascot-ok') + '.webp" alt="" onerror="this.remove()">' + (!rows.length ? 'ยังไม่มีของในคลัง'
         : UI.p.chip === 'norate' ? 'รู้ใช้ต่อ 100 ออเดอร์ครบทุกรายการแล้ว'
         : !f.n ? 'ใส่ออเดอร์คาดของ ' + esc(x.label) + ' ก่อน แล้วตารางจะคิดให้'
         : cnt.norate === rows.length ? 'ยังไม่รู้ว่าของแต่ละอย่างใช้ต่อออเดอร์เท่าไร — ดูที่ "ยังไม่รู้ใช้เท่าไร"'
@@ -1946,7 +1955,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var t = today(), list = D.po.filter(function (p) {
       return UI.o.po === 'all' || (UI.o.po === 'open' ? p.status === 'open' || p.status === 'part' : p.status === UI.o.po);
     }).sort(function (a, b) { return b.id - a.id; });
-    if (!list.length) { $('o-list').innerHTML = '<div class="empty">ไม่มีใบสั่งซื้อ' + (UI.o.po === 'open' ? 'ที่ค้างรับ' : '') + '</div>'; return; }
+    if (!list.length) {
+      // ไม่มีใบค้างรับ แต่มีของต้องสั่ง → น้องกล่องชูป้ายเตือน · ไม่มีอะไรค้าง → นั่งพัก
+      var nn = UI.o.po === 'open' && D.items.length ? planRows().filter(TS.needsOrder).length : 0;
+      $('o-list').innerHTML = '<div class="empty"><img src="../art/' + (nn ? 'st-reorder' : 'empty-po') + '.webp" alt="" onerror="this.remove()">ไม่มีใบสั่งซื้อ' + (UI.o.po === 'open' ? 'ที่ค้างรับ' : '') +
+        (nn ? '<br><b>แต่มีของต้องสั่ง ' + nn + ' รายการ</b> — ติ๊กในตารางข้างบน แล้วกด "สร้างใบสั่งจากที่ติ๊ก"' : '') + '</div>';
+      return;
+    }
     var h = '<div class="wrap free"><table class="t"><thead><tr><th>เลขใบ</th><th>ร้าน</th><th class="hide-sm">วันสั่ง</th><th>กำหนดเข้า</th><th class="num hide-sm">รายการ</th><th class="num">รับแล้ว</th><th class="num hide-sm">มูลค่า</th><th>สถานะ</th><th></th><th></th></tr></thead><tbody>';
     list.forEach(function (p) {
       var q = 0, g = 0, v = 0, late = TS.poLate(p, t), nr = TS.nextRound(p, t);
@@ -2458,7 +2473,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       b.disabled = true;
       try {
         var res = await api.receivePO(id, B.querySelector('[name="day"]').value, lines2, B.querySelector('[name="doc"]').value, B.querySelector('[name="note"]').value);
-        closeDlg(); toast('✓ รับของตามใบ ' + p.no + ' แล้ว' + (res.po.status === 'done' ? ' · ครบทั้งใบ' : ''));
+        closeDlg(); toast('✓ รับของตามใบ ' + p.no + ' แล้ว' + (res.po.status === 'done' ? ' · ครบทั้งใบ' : ''), false, 'st-delivery');
         await reload();
         var np = D.po.filter(function (x) { return x.id === id; })[0];   // งวดที่ถึงแล้วยังขาด → ถามย้ายไปงวดหน้า (หัวหน้า)
         if (np && (np.status === 'open' || np.status === 'part') && TS.moveShort(np, today())) {
@@ -2801,7 +2816,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var d = Math.round((C.per - P.per) / P.per * 100);
       cmp = ' · เดือนก่อน ' + per2(P.per) + ' ฿ ' + (d > 0 ? '<span class="cpo-up">▲ ' + d + '%</span>' : d < 0 ? '<span class="cpo-dn">▼ ' + (-d) + '%</span>' : 'เท่าเดิม');
     }
-    var big = C.per == null ? '<div class="cpo-big">' + (C.weeks.some(function (w) { return !w.first; }) ? 'ยังไม่มียอดออเดอร์ในสมุดกะของรอบเหล่านี้' : C.mode === 'cut' ? 'เดือนนี้มีแค่การนับครั้งแรก — นับรอบหน้าแล้วจะเริ่มคิดได้' : 'เดือนนี้ยังไม่มีการเบิก') + '</div>'
+    var big = C.per == null ? '<div class="cpo-big cpo-wait"><img src="../art/st-cpo-wait.webp" alt="" onerror="this.remove()"><span>' + (C.weeks.some(function (w) { return !w.first; }) ? 'ยังไม่มียอดออเดอร์ในสมุดกะของรอบเหล่านี้' : C.mode === 'cut' ? 'เดือนนี้มีแค่การนับครั้งแรก — นับรอบหน้าแล้วจะเริ่มคิดได้' : 'เดือนนี้ยังไม่มีการเบิก') + '</span></div>'
       : '<div class="cpo-big"><b>' + per2(C.per) + '</b>฿ / ออเดอร์ · ใช้ไป ' + TS.money(C.value) + ' ฿ ÷ ' + f(C.orders) + ' ออเดอร์' + cmp +
         (C.miss ? ' · <span class="cpo-gray">กะเช้าไม่กรอก ' + C.miss + ' วัน (ใช้ค่ากลาง)</span>' : '') + '</div>';
     var rows = C.weeks.map(function (w) {

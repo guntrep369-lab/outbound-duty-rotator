@@ -36,8 +36,23 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(24);
+    expect(A.NAMES).toHaveLength(34);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
+  });
+
+  it('คลังของใช้: รูปที่หน้า store/ เรียก (../art/*.webp) มีไฟล์ครบ อยู่ใน NAMES และโหลดไม่ขึ้นก็ไม่ค้างกรอบเปล่า', () => {
+    const page = read('team/store/index.html');
+    const used = [...new Set([...page.matchAll(/\.\.\/art\/([a-z0-9-]+)\.webp/g)].map((m) => m[1]))];
+    for (const n of ['ic-store', 'st-count', 'st-cpo-wait', 'empty-shelf', 'empty-tools', 'st-promo']) expect(used).toContain(n);
+    // รูปข้างข้อความแจ้งผล: นับเสร็จ / รับของเข้า
+    expect(page).toContain("MV.kind === 'in' ? 'st-delivery' : ''");
+    expect(page).toContain("(res.po.status === 'done' ? ' · ครบทั้งใบ' : ''), false, 'st-delivery');");
+    expect(page).toContain("(nn ? 'st-reorder' : 'empty-po')");
+    for (const n of used) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
+    for (const n of ['ic-store', 'st-count', 'st-counted', 'st-delivery', 'st-reorder', 'st-promo', 'st-cpo-wait', 'empty-shelf', 'empty-tools', 'empty-po']) expect(A.NAMES).toContain(n);
+    expect(page).toContain("toast(cut ? '✓ นับตัดเบิก '");
+    expect(page).toContain("false, 'st-counted');");
+    expect(page).toContain("'<img src=\"../art/' + art + '.webp\" alt=\"\" onerror=\"this.remove()\">'");
   });
 });
 
