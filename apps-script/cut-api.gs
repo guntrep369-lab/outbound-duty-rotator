@@ -1719,10 +1719,17 @@ function arcCopy_(keep, by) {
   if (!st) {
     var plan = arcPlan_(keep);
     if (!plan.ok) throw new Error(plan.msg);
-    var file = DriveApp.getFileById(main.getId());
-    var parents = file.getParents();
     var name = main.getName() + ' · เก็บ ' + plan.from + ' ถึง ' + plan.to;
-    var made = parents.hasNext() ? file.makeCopy(name, parents.next()) : file.makeCopy(name);
+    if (driveGranted_() === false) throw new Error(DRIVE_HELP);
+    var made;
+    try {
+      var file = DriveApp.getFileById(main.getId());
+      var parents = file.getParents();
+      made = parents.hasNext() ? file.makeCopy(name, parents.next()) : file.makeCopy(name);
+    } catch (e) {
+      if (/auth\/drive|permission|อนุญาต|สิทธิ์/i.test(String(e && e.message))) throw new Error(DRIVE_HELP);
+      throw e;
+    }
     st = { keep: keep, from: plan.from, to: plan.to, file: made.getId(), name: name, by: by, started: Date.now(), stage: 'cut', i: 0, freeze: [], check: [] };
     arcSave_(st);
   }
@@ -2060,14 +2067,43 @@ function shrink_() {
   return out;
 }
 
+var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+var DRIVE_HELP = 'สคริปต์ยังไม่ได้สิทธิ์ทำสำเนาไฟล์ใน Google Drive ยังไม่ได้แตะอะไรในไฟล์'
+  + ' · วิธีแก้: ส่วนขยาย → Apps Script เลือกฟังก์ชัน allowArchive แล้วกด Run ถ้าขึ้นหน้าต่างขอสิทธิ์ ให้ติ๊กข้อ Google Drive ด้วยแล้วกดอนุญาต'
+  + ' แล้วกด Run อีกครั้ง จนบันทึกด้านล่างขึ้นว่า "สิทธิ์ Google Drive ครบ"'
+  + ' · ถ้าขึ้นครบแล้วยังไม่ได้ ให้ดู Deploy → Manage deployments ว่า Execute as เป็นบัญชีเดียวกับที่กด Run';
+
 /**
- * กดรันครั้งเดียวจากหน้าแก้สคริปต์หลังวางโค้ดรุ่นที่มีไฟล์เก็บ Google จะขอสิทธิ์ทำสำเนาไฟล์และเปิดไฟล์เก็บ
- * ถ้าไม่กด เว็บแอปจะตอบว่ายังไม่ได้รับอนุญาตตอนกดย้ายครั้งแรก
+ * ได้สิทธิ์ Google Drive แบบแก้ไขไฟล์แล้วหรือยัง ของบัญชีที่สคริปต์ทำงานในนามอยู่ (เว็บแอปคือบัญชีที่ Deploy)
+ * ระบบที่ถามรายการสิทธิ์ไม่ได้คืน null แล้วปล่อยให้ลองทำต่อ
+ */
+function driveGranted_() {
+  try {
+    var info = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
+    if (typeof info.getAuthorizedScopes !== 'function') return null;
+    return (info.getAuthorizedScopes() || []).indexOf(DRIVE_SCOPE) >= 0;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * กดรันจากหน้าแก้สคริปต์หลังวางโค้ดรุ่นที่มีไฟล์เก็บ ให้ Google ขอสิทธิ์ทำสำเนาไฟล์และเปิดไฟล์เก็บ
+ * หน้าขอสิทธิ์ของ Google ให้ติ๊กอนุญาตทีละข้อได้ ถ้าเคยไม่ติ๊กข้อ Google Drive ไว้ Google จะไม่ถามซ้ำเอง
+ * requireAllScopes บังคับให้ขึ้นหน้าขอสิทธิ์ข้อที่ยังขาด (อนุญาตแล้วต้องกด Run อีกครั้ง)
+ * ผลพิมพ์ลงบันทึกการดำเนินการด้วย console.log เพราะค่าที่ return ไม่แสดงในบันทึก
  */
 function allowArchive() {
+  if (typeof ScriptApp.requireAllScopes === 'function') ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   var ss = main_();
   DriveApp.getFileById(ss.getId()).getName();
   var list = books_();
   if (list.length) SpreadsheetApp.openById(list[0].id).getName();
-  return 'พร้อมย้ายเดือนเก่าแล้ว มีไฟล์เก็บ ' + list.length + ' ไฟล์';
+  var drive = driveGranted_();
+  var msg = drive === false
+    ? 'ยังไม่ได้สิทธิ์แก้ไฟล์ใน Google Drive — กด Run อีกครั้ง แล้วติ๊กข้อ Google Drive ก่อนกดอนุญาต'
+    : 'พร้อมย้ายเดือนเก่าแล้ว' + (drive ? ' สิทธิ์ Google Drive ครบ' : '') + ' มีไฟล์เก็บ ' + list.length + ' ไฟล์'
+      + ' · ถ้าหน้าเว็บยังขึ้นว่าไม่ได้รับอนุญาต ให้ดู Deploy → Manage deployments ว่า Execute as เป็นบัญชีเดียวกับที่กด Run อยู่นี้';
+  console.log(msg);
+  return msg;
 }

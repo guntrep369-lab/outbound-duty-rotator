@@ -1358,9 +1358,18 @@ file. Nothing is lost, and the page can still open the old months.
   counts as done. The script opens only files listed in that tab.
 
 **Updating to the version with archive files:** paste the new `cut-api.gs`, choose `allowArchive` in the
-function list at the top of the editor and press Run once. Google asks for permission to copy the file and to
-open archive files. Then Deploy → Manage deployments → pencil icon → Version: New version → Deploy. Until
-then, the page doesn't show 📁 เดือนเก่า.
+function list at the top of the editor and press Run. Then Deploy → Manage deployments → pencil icon →
+Version: New version → Deploy. Until then, the page doesn't show 📁 เดือนเก่า.
+
+- Google's permission screen lets you tick each permission separately. If Google Drive was left unticked
+  once, Google doesn't ask again on its own, and the copy step fails with "ไม่ได้รับอนุญาต … auth/drive".
+  `allowArchive` forces the screen for any missing permission. Tick Google Drive, allow, then press Run again.
+- The execution log shows `สิทธิ์ Google Drive ครบ` when it's done. A function's return value doesn't show in
+  that log, so the script prints the result.
+- The web app runs as the account that deployed it (Execute as: Me). If the log says the permission is
+  complete but the page still can't copy, check that Execute as in Manage deployments is the same account
+  that pressed Run.
+- The copy step checks the permission before it touches anything, and explains the fix in Thai.
 
 ---
 

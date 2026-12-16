@@ -182,6 +182,7 @@ function harness(o = {}) {
             return { hasNext: () => !used, next: () => { used = true; return { name: 'โฟลเดอร์สมมติ' }; } };
           },
           makeCopy: (name, folder) => {
+            if (o.copyFails) throw new Error(o.copyFails);
             const id2 = `COPYFILE0000000000000000${next++}`;
             books[id2] = cloneBook(ss, id2, name);
             copies.push({ id: id2, folder: folder && folder.name });
@@ -193,8 +194,9 @@ function harness(o = {}) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) },
     ContentService: { createTextOutput: (s) => ({ text: s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    ...(o.env || {}),
   };
-  const gs = new Function(...Object.keys(env), `${src}\nreturn { doGet: doGet, doPost: doPost };`)(...Object.values(env));
+  const gs = new Function(...Object.keys(env), `${src}\nreturn { doGet: doGet, doPost: doPost, allowArchive: allowArchive };`)(...Object.values(env));
   const get = (p) => JSON.parse(gs.doGet({ parameter: p }).text);
   const post = (body) => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(body) } }).text);
   const arc = (step, keep = KEEP) => post({ op: 'archive', step, keep, by: 'สมมติ' });
@@ -206,7 +208,7 @@ function harness(o = {}) {
     }
     throw new Error('ไม่จบสักที');
   };
-  return { main, books, opened, copies, sm, get, post, arc, until };
+  return { main, books, opened, copies, sm, gs, get, post, arc, until };
 }
 
 const datesIn = (sh, col) => sh.rows.slice(1).filter((r) => r.some((v) => !empty(v))).map((r) => {
@@ -581,5 +583,47 @@ describe('cut-api.gs — ช่องในไฟล์ และสูตรแ
     expect(s.tabs.find((x) => x.key === 'tx')).toMatchObject({ odd: true, free: 0 });
     h.arc('shrink');
     expect([t.maxRows, t.maxCols]).toEqual([13, 26]);
+  });
+});
+
+describe('cut-api.gs — สิทธิ์ Google Drive', () => {
+  const DRIVE = 'https://www.googleapis.com/auth/drive';
+  /** ScriptApp ที่บอกรายการสิทธิ์ที่บัญชีอนุญาตไว้ได้ แบบ Google หลังเปิดให้ติ๊กอนุญาตทีละข้อ */
+  const scripted = (h0, scopes, seen = {}) => ({
+    ...h0.env.ScriptApp,
+    AuthMode: { FULL: 'FULL' },
+    requireAllScopes: (m) => { seen.required = m; },
+    getAuthorizationInfo: () => ({ getAuthorizedScopes: () => scopes }),
+  });
+
+  it('บัญชีที่ Deploy ยังไม่ได้อนุญาต Google Drive บอกวิธีแก้ ยังไม่ทำสำเนา ไม่มีงานค้าง', () => {
+    const sm = sharedMocks();
+    const h = harness({ env: { ScriptApp: scripted(sm, ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive.readonly']) } });
+    const r = h.arc('copy');
+    expect(r.error).toContain('allowArchive');
+    expect(r.error).toContain('ติ๊กข้อ Google Drive');
+    expect(h.copies).toEqual([]);
+    expect(h.sm.store['arc-run']).toBeUndefined();
+    expect(h.sm.store['arc-busy']).toBeUndefined();
+  });
+
+  it('Google ตอบว่าไม่ได้รับอนุญาตตอนทำสำเนา แปลเป็นวิธีแก้ ไม่ทิ้งงานค้าง', () => {
+    const h = harness({ copyFails: `คุณไม่ได้รับอนุญาตให้เรียกใช้ DriveApp.File.makeCopy สิทธิ์ที่จำเป็นคือ ${DRIVE}` });
+    const r = h.arc('copy');
+    expect(r.error).toContain('allowArchive');
+    expect(h.sm.store['arc-run']).toBeUndefined();
+    expect(h.arc('plan').run).toBeNull();
+  });
+
+  it('allowArchive บังคับขอสิทธิ์ที่ขาด แล้วพิมพ์ผลลงบันทึก', () => {
+    const sm = sharedMocks();
+    const seen = {};
+    const logs = [];
+    const ok = harness({ env: { ScriptApp: scripted(sm, [DRIVE], seen), console: { log: (m) => logs.push(m) } } });
+    expect(ok.gs.allowArchive()).toContain('สิทธิ์ Google Drive ครบ');
+    expect(seen.required).toBe('FULL');
+    expect(logs[0]).toContain('สิทธิ์ Google Drive ครบ');
+    const no = harness({ env: { ScriptApp: scripted(sm, ['https://www.googleapis.com/auth/drive.readonly']), console: { log: () => {} } } });
+    expect(no.gs.allowArchive()).toContain('ยังไม่ได้สิทธิ์แก้ไฟล์');
   });
 });
