@@ -399,8 +399,10 @@
    * @param {Array} log   log จาก cut-fixlog เรียงตามที่บันทึก
    * @param {Object} seen เวลาที่ได้ข้อมูลของแต่ละระบบ { s, x, t } เป็นเวลาของสคริปต์ เทียบกับเวลาที่กดได้ตรง
    * @param {boolean} [capped] สคริปต์ส่งรายการไม่ครบบางประเภท รายการที่หายไปอาจแค่ไม่ได้ส่งมา ยังบอกไม่ได้ว่าหาย
+   * @param {{from:string, to:string}} [range] ช่วงวันที่ของผลตรวจที่ดูอยู่ (period ของ Report) รายการนอกช่วงไม่ได้หาย
+   *   แค่ไม่อยู่ในไฟล์นี้ เช่นเดือนที่ย้ายไปไฟล์เก็บแล้ว หรือกำลังดูไฟล์เก็บของเดือนเก่า จึงไม่ตัดสินและไม่ขึ้นในประวัติ
    */
-  function fixState(fx, log, seen, capped) {
+  function fixState(fx, log, seen, capped, range) {
     var last = {}, fixed = {};
     (log || []).forEach(function (r) {
       last[r.key] = r;
@@ -419,9 +421,10 @@
         by[key] = { state: state, mark: m };
       });
     });
+    var outside = function (d) { return !!range && !!range.from && !!d && (d < range.from || (!!range.to && d > range.to)); };
     Object.keys(last).forEach(function (key) {
       var m = last[key];
-      if (here[key]) return;
+      if (here[key] || outside(m.date)) return;
       if (m.act === 'ตรวจแล้วหาย') done.push(fixed[key] || m);
       else if (m.act === 'แก้แล้ว' && fx[m.k] && seen[m.k] > m.at && !capped) { gone.push(m); done.push(m); }
     });

@@ -21,12 +21,18 @@
  *                                  พร้อมเลขคำสั่งซื้อออนไลน์กับบริษัทขนส่งของแต่ละออเดอร์ ให้ไฟล์ส่งออกรายออเดอร์
  * ?api=cut-fixlog  บันทึกการแก้ทั้งหมด (รายการที่กดแก้แล้ว ยกเลิก หรือตรวจแล้วหาย)
  * ?api=shared-at   เวลาของผลตรวจชุดกลางล่าสุด (ดูส่วน "ข้อมูลกลาง" ท้ายไฟล์)
+ * ?api=cut-books   ไฟล์เก็บของเดือนเก่าทั้งหมด กับงานย้ายที่ค้างอยู่ (ดูส่วน "ไฟล์เก็บ")
+ * ?api=cut-check&book=<เลขไฟล์>  ตรวจไฟล์เก็บไฟล์นั้นแทนไฟล์นี้ ต้องเป็นไฟล์ที่อยู่ในแท็บไฟล์เก็บเท่านั้น
  * POST {op:'fix-log'}  เพิ่มแถวในบันทึกการแก้
- * POST {op:'shared-fresh'}  ตรวจใหม่แล้วเก็บเป็นผลกลางให้ทุกเครื่องเห็นชุดเดียวกัน (ปุ่มตรวจใหม่บนหน้าเว็บ)
- * POST {op:'report-rows', refs:[...]}  แถวใน Report ทุกคอลัมน์ของออเดอร์ที่ติ๊กไว้ ให้ปุ่ม Export บนหน้าเว็บ (อ่านอย่างเดียว)
+ * POST {op:'shared-fresh'}  ตรวจใหม่แล้วเก็บเป็นผลกลางให้ทุกเครื่องเห็นชุดเดียวกัน (ปุ่มตรวจใหม่บนหน้าเว็บ) ใส่ book ได้
+ * POST {op:'report-rows', refs:[...]}  แถวใน Report ทุกคอลัมน์ของออเดอร์ที่ติ๊กไว้ ให้ปุ่ม Export บนหน้าเว็บ (อ่านอย่างเดียว) ใส่ book ได้
+ * POST {op:'archive', step, keep}  ย้ายเดือนเก่าออกไปไฟล์เก็บ (ดูส่วน "ย้ายเดือนเก่าออก")
  * ไม่ใส่ api        บอกแค่ว่าเป็นสคริปต์นี้ ให้หน้าตั้งค่าเช็คว่าใส่ URL ถูกตัว
  *
  * ผลตรวจชุดกลางเก็บเป็นไฟล์ JSON ในโฟลเดอร์ "WMS ข้อมูลกลาง" ใน Drive ของเจ้าของสคริปต์ ไม่ได้เขียนลงไฟล์ชีต
+ *
+ * Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง ไฟล์นี้จึงถือข้อมูลได้ราวเดือนเดียว เดือนที่ปิดแล้วย้ายไปไฟล์เก็บ
+ * (ทำสำเนา → เช็คว่าสำเนามีครบ → ค่อยลบออกจากไฟล์นี้) แล้วหน้าเว็บยังเปิดดูเดือนเก่าได้ผ่าน book
  */
 
 var TAB_TX = 'ตัดสต๊อกระบบ Transaction';
@@ -61,9 +67,11 @@ var KINDS = ['over', 'wrong', 'ghost', 'cancel', 'under', 'blankCut', 'transferD
 function doGet(e) {
   var p = (e && e.parameter) || {};
   try {
+    if (p.api === 'cut-check' && p.book) return out_(bookCheck_(String(p.book), !!p.shared, null));
     if (p.api === 'cut-check') return out_(p.shared ? sharedRead_('cut-check', null, check_) : check_());
     if (p.api === 'cut-orders') return out_(orders_(String(p.from || ''), String(p.to || '')));
     if (p.api === 'cut-fixlog') return out_(fixLog_());
+    if (p.api === 'cut-books') return out_(booksOut_());
     if (p.api === 'shared-at') return out_(sharedAt_());
   } catch (err) {
     return out_({ error: String(err && err.message || err) });
@@ -74,6 +82,17 @@ function doGet(e) {
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
+
+/*
+ * ไฟล์ที่การตรวจกำลังอ่าน ปกติคือไฟล์ที่ผูกสคริปต์นี้ (ไฟล์หลัก)
+ * ดูเดือนเก่าใน book_ ตั้ง BOOK เป็นไฟล์เก็บชั่วคราวแล้วคืนค่าเดิมทุกครั้ง
+ * บันทึกการแก้ ทะเบียนไฟล์เก็บ และเวลาทำงาน อยู่ที่ไฟล์หลักเสมอ จึงใช้ main_() ไม่ใช่ ss_()
+ */
+var BOOK = null;
+
+function ss_() { return BOOK || SpreadsheetApp.getActiveSpreadsheet(); }
+
+function main_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 
 /* ── อ่านชีต ───────────────────────────────────────────────────────────── */
 
@@ -781,8 +800,15 @@ function info_(w, list, buckets) {
 
 function warnings_(w) {
   var out = [], tx = w.tabs.tx, tr = w.tabs.tr, jst = w.tabs.jst, crm = w.tabs.crm, tf = w.tabs.tf;
-  if (tx.lastRow >= CHUNK_ROWS && tx.lastRow % CHUNK_ROWS === 0) {
-    out.push('แท็บ Transaction เต็มพอดีที่แถว ' + tx.lastRow.toLocaleString('en-US') + ' สูตรดึงข้อมูลน่าจะตัดแถวหลังจากนี้ทิ้ง ให้ขยายช่วงในสูตรของแท็บนี้ก่อนตรวจรอบถัดไป');
+  /*
+   * แถวสุดท้ายลงตัวพอดีกับปลายก้อนในสูตร แปลว่าข้อมูลน่าจะยาวกว่าที่สูตรดึง อ่านปลายก้อนจากสูตรจริง
+   * สูตรที่ตัดก้อนต้นออกแล้ว (ดู formulaTip_) ปลายก้อนไม่ใช่ 20,000 ลงตัวอีกต่อไป สูตรแบบอื่นใช้กฎ 20,000 แบบเดิม
+   */
+  var ends = tx.ends || [];
+  var full = ends.length ? ends.indexOf(tx.lastRow) >= 0 : tx.lastRow >= CHUNK_ROWS && tx.lastRow % CHUNK_ROWS === 0;
+  if (full) {
+    out.push('แท็บ Transaction เต็มพอดีที่แถว ' + tx.lastRow.toLocaleString('en-US') + ' สูตรดึงข้อมูลน่าจะตัดแถวหลังจากนี้ทิ้ง ให้'
+      + (ends.length && tx.lastRow === ends[ends.length - 1] ? 'เพิ่มก้อนต่อท้ายในสูตร' : 'ขยายช่วงในสูตร') + 'ของแท็บนี้ก่อนตรวจรอบถัดไป');
   }
   if (tx.to && tx.to < w.period.to) {
     out.push('แท็บ Transaction มีข้อมูลถึงวันที่ ' + tx.to + ' แต่ Report ถึง ' + w.period.to + ' ออเดอร์หลังจากนั้นจะขึ้นเป็นยังไม่ตัด');
@@ -818,25 +844,43 @@ function txTab_(ss) {
  * ไฟล์ส่งออกรายออเดอร์ต้องมีเลขคำสั่งซื้อออนไลน์กับบริษัทขนส่ง (ผู้ใช้ขอ 2026-11-06) เอาจากแท็บเดียวกัน คอลัมน์ Sup คือขนส่ง
  *   refs = { เลขออเดอร์: [เลขคำสั่งซื้อออนไลน์, ลำดับขนส่งใน sups (-1 = ว่าง)] } เลขภายในหนึ่งเลขมีเลขออนไลน์เลขเดียว
  *   online = แท็บมีคอลัมน์เลขคำสั่งซื้อออนไลน์ไหม, rounded = ออเดอร์ที่เลขออนไลน์ถูกชีตปัดเป็นเลขยกกำลัง (ดู online_)
+ *
+ * เดือนที่ย้ายไปไฟล์เก็บแล้วอ่านจากไฟล์เก็บ วันหนึ่งวันมีเจ้าของไฟล์เดียว (ดู owners_) ช่วงที่ทับกันจึงไม่นับซ้ำ
+ * ไฟล์ที่ไม่มีวันไหนอยู่ในช่วงที่ขอไม่ต้องเปิด
  */
 function orders_(from, to) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var tz = ss.getSpreadsheetTimeZone();
-  var tx = txTab_(ss);
   var out = {
     app: 'cut', at: Date.now(), from: from, to: to, span: { from: '', to: '' },
     skipped: { rows: 0, qty: 0 }, days: [], skus: [], srcs: [], lines: [],
-    online: tx.at.online >= 0, refs: {}, sups: [], rounded: 0,
+    online: false, refs: {}, sups: [], rounded: 0,
   };
-  var dayIdx = {}, skuIdx = {}, srcIdx = {}, supIdx = {}, at = {};
-  function no(idx, list, v, item) {
-    if (idx[v] === undefined) { idx[v] = list.length; list.push(item === undefined ? v : item); }
-    return idx[v];
+  var idx = { day: {}, sku: {}, src: {}, sup: {}, at: {} };
+  owners_().forEach(function (o) {
+    if ((to && o.lo && o.lo > to) || (from && o.hi && o.hi < from)) return;
+    ordersOf_(out, idx, o.book ? SpreadsheetApp.openById(o.book.id) : main_(), o.lo, o.hi, from, to, !o.book);
+  });
+  out.lines = out.lines.filter(function (l) { return l[3] !== 0; });
+  return out;
+}
+
+/**
+ * อ่านแถวตัดของแท็บ Transaction ไฟล์หนึ่ง เฉพาะวันที่ไฟล์นี้เป็นเจ้าของ (lo ถึง hi ค่าว่างคือไม่มีขอบด้านนั้น)
+ * แถวที่ไม่มีวันที่นับเป็นแถวที่ข้ามเฉพาะในไฟล์หลัก ไฟล์เก็บเป็นสำเนาของไฟล์หลัก แถวพวกนี้จึงมีซ้ำอยู่ทั้งสองที่
+ */
+function ordersOf_(out, idx, ss, lo, hi, from, to, isMain) {
+  var tz = ss.getSpreadsheetTimeZone();
+  var tx = txTab_(ss);
+  if (tx.at.online >= 0) out.online = true;
+  function no(map, list, v, item) {
+    if (map[v] === undefined) { map[v] = list.length; list.push(item === undefined ? v : item); }
+    return map[v];
   }
   eachRow_(tx, function (row, c) {
     var ref = ref_(row[c.ref]), sku = code_(row[c.sku]), q = num_(row[c.qty]);
     if (!ref && !sku && !q) return;
     var d = plainDate_(row[c.date], tz);
+    if (d && ((lo && d < lo) || (hi && d > hi))) return;
+    if (!d && !isMain) return;
     stretch_(out.span, d);
     if (!d || !ref || !sku) {
       out.skipped.rows++;
@@ -849,18 +893,16 @@ function orders_(from, to) {
       info[0] = online_(row[c.online]);
       if (/E\+/i.test(info[0])) out.rounded++;
     }
-    if (info[1] < 0 && text_(row[c.sup])) info[1] = no(supIdx, out.sups, text_(row[c.sup]));
+    if (info[1] < 0 && text_(row[c.sup])) info[1] = no(idx.sup, out.sups, text_(row[c.sup]));
     var k = d + '|' + ref + '|' + sku;
-    var l = at[k];
+    var l = idx.at[k];
     if (!l) {
       var name = (text_(row[c.brand]) + ' ' + text_(row[c.size])).trim();
-      l = at[k] = [no(dayIdx, out.days, d), ref, no(skuIdx, out.skus, sku, [sku, name]), 0, no(srcIdx, out.srcs, text_(row[c.src]))];
+      l = idx.at[k] = [no(idx.day, out.days, d), ref, no(idx.sku, out.skus, sku, [sku, name]), 0, no(idx.src, out.srcs, text_(row[c.src]))];
       out.lines.push(l);
     }
     l[3] += q;
   });
-  out.lines = out.lines.filter(function (l) { return l[3] !== 0; });
-  return out;
 }
 
 /**
@@ -889,7 +931,7 @@ function check_() {
 }
 
 function readAll_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   var tz = ss.getSpreadsheetTimeZone();
   var w = newWork_();
 
@@ -921,6 +963,8 @@ function readAll_() {
 
   var tx = txTab_(ss);
   w.tabs.tx.lastRow = tx.lastRow;
+  var f = formulaOf_(tx.sh);
+  w.tabs.tx.ends = f ? f.ends : null;
   eachRow_(tx, function (row, at) { addCut_(w, row, at, tz); });
 
   var tr = tab_(ss, TAB_TR, {
@@ -960,7 +1004,7 @@ function reportRows_(req) {
   }
   if (!n) throw new Error('ยังไม่ได้เลือกออเดอร์');
 
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   var tz = ss.getSpreadsheetTimeZone();
   var out = { app: 'cut', refs: n, cut: false, tabs: [] };
   var total = 0;
@@ -1011,7 +1055,8 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     if (req.op === 'fix-log') return out_(fixAdd_(req));
     if (req.op === 'shared-fresh') return out_(sharedPress_(req));
-    if (req.op === 'report-rows') return out_(reportRows_(req));
+    if (req.op === 'report-rows') return out_(req.book ? inBook_(String(req.book), function () { return reportRows_(req); }) : reportRows_(req));
+    if (req.op === 'archive') return out_(archive_(req));
     return out_({ error: 'ไม่รู้จักคำสั่งนี้' });
   } catch (err) {
     return out_({ error: String(err && err.message || err) });
@@ -1199,7 +1244,7 @@ function sharedSave_(name, params, data, meta) {
       } else {
         var it = DriveApp.getFoldersByName(SHARED_FOLDER);
         var folder = it.hasNext() ? it.next() : DriveApp.createFolder(SHARED_FOLDER);
-        file = folder.createFile(name + ' · ' + SpreadsheetApp.getActiveSpreadsheet().getName() + '.json', text, 'text/plain');
+        file = folder.createFile(name + ' · ' + ss_().getName() + '.json', text, 'text/plain');
       }
       var keep = { file: file.getId(), size: text.length };
       Object.keys(pub).forEach(function (k) { keep[k] = pub[k]; });
@@ -1254,7 +1299,9 @@ function sharedRead_(name, params, compute) {
 /** ปุ่มตรวจใหม่ ชื่อคนกดมาจากเว็บ ตัดตัวที่ทำให้กลายเป็นสูตรออกเหมือนข้อความอื่นจากเว็บ */
 function sharedPress_(req) {
   if (req.api !== 'cut-check') return { error: 'ไม่รู้จักข้อมูลชุดนี้' };
-  return sharedFresh_('cut-check', null, { by: plain_(req.by, 60), auto: false }, check_);
+  var who = { by: plain_(req.by, 60), auto: false };
+  if (req.book) return bookCheck_(String(req.book), true, who);
+  return sharedFresh_('cut-check', null, who, check_);
 }
 
 /**
@@ -1314,4 +1361,713 @@ function stopShared() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'sharedTick') ScriptApp.deleteTrigger(t);
   });
+}
+
+/* ── ไฟล์เก็บ ───────────────────────────────────────────────────────────── */
+
+/*
+ * Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง (นับช่องว่างด้วย) ไฟล์ตัดสต๊อกเต็มในราวสองเดือนครึ่ง
+ * เดือนที่ปิดแล้วจึงย้ายไปไฟล์เก็บ ไฟล์หลักจดไว้ในแท็บ TAB_ARC ว่าเดือนไหนอยู่ไฟล์ไหน หน้าเว็บจึงยังเปิดดูได้
+ *
+ * แท็บนี้สคริปต์สร้างเองตอนย้ายครั้งแรก ถ้าทำสำเนาเก็บเองด้วยมือ เติมแถวเองได้: ตั้งแต่, ถึง, ชื่อ, ลิงก์
+ * สถานะว่างนับว่าย้ายเสร็จแล้ว
+ *
+ * วันหนึ่งวันอ่านจากไฟล์เดียว คือไฟล์เก็บที่ "ถึง" เร็วสุดที่ไม่ก่อนวันนั้น ถ้าไม่มีคือไฟล์หลัก (owners_)
+ * ไม่ใช้ "ตั้งแต่" แบ่ง เพราะแท็บตัดสต๊อกเก็บช่วงทับกันไว้ (ARC_OVERLAP_DAYS) และแท็บที่ดึงด้วยสูตรไม่ถูกลบ
+ * "ตั้งแต่" มีไว้บอกคนดูว่าไฟล์เริ่มเดือนไหน
+ *
+ * เปิดได้เฉพาะไฟล์ที่อยู่ในแท็บนี้ คนที่มี URL ของเว็บแอปจะส่งเลขไฟล์อื่นมาให้สคริปต์เปิดแทนไม่ได้
+ */
+var TAB_ARC = 'ไฟล์เก็บ';
+var ARC_HEAD = ['ตั้งแต่', 'ถึง', 'ชื่อไฟล์', 'ลิงก์', 'ย้ายเมื่อ', 'คนกด', 'สถานะ', 'แถวที่ย้าย'];
+var ARC_DONE = 'ย้ายแล้ว';
+
+/** เลขไฟล์จากลิงก์ของ Google Sheet หรือเลขไฟล์ล้วน */
+function fileId_(v) {
+  var s = text_(v);
+  var m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(s) || /^([A-Za-z0-9_-]{20,})$/.exec(s);
+  return m ? m[1] : '';
+}
+
+function urlOf_(id) { return 'https://docs.google.com/spreadsheets/d/' + id + '/edit'; }
+
+/** วันที่แบบ yyyy-mm-dd บวกลบวัน คิดเองไม่ต้องถาม Utilities */
+function addDays_(ymd, n) {
+  var p = String(ymd).split('-');
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+
+/** ทุกแถวในแท็บไฟล์เก็บที่มีลิงก์กับวันที่ถึง เรียงตามวันที่ถึง */
+function books_() {
+  var ss = main_();
+  var sh = ss.getSheetByName(TAB_ARC);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var tz = ss.getSpreadsheetTimeZone();
+  return sh.getRange(2, 1, sh.getLastRow() - 1, ARC_HEAD.length).getValues().map(function (c) {
+    return {
+      from: plainDate_(c[0], tz), to: plainDate_(c[1], tz), name: text_(c[2]), id: fileId_(c[3]),
+      at: c[4] && typeof c[4].getTime === 'function' ? c[4].getTime() : 0, by: text_(c[5]),
+      state: text_(c[6]) || ARC_DONE, moved: text_(c[7]),
+    };
+  }).filter(function (b) { return b.id && b.to; })
+    .sort(function (a, b) { return a.to < b.to ? -1 : a.to > b.to ? 1 : 0; });
+}
+
+function pub_(b) {
+  return { id: b.id, from: b.from, to: b.to, name: b.name, url: urlOf_(b.id), at: b.at, by: b.by, moved: b.moved };
+}
+
+/**
+ * ใครเป็นเจ้าของวันไหน [{ book, lo, hi }] book = null คือไฟล์หลัก lo หรือ hi ว่างคือไม่มีขอบด้านนั้น
+ * ไฟล์เก็บไฟล์แรกเป็นเจ้าของทุกวันจนถึงวันที่ถึงของมัน ไฟล์ถัดไปต่อจากวันนั้น ไฟล์หลักเป็นเจ้าของที่เหลือ
+ */
+function owners_() {
+  var out = [], lo = '';
+  books_().forEach(function (b) {
+    if (b.state !== ARC_DONE || (lo && b.to < lo)) return;
+    out.push({ book: b, lo: lo, hi: b.to });
+    lo = addDays_(b.to, 1);
+  });
+  out.push({ book: null, lo: lo, hi: '' });
+  return out;
+}
+
+/** ไฟล์เก็บที่ย้ายเสร็จแล้ว เปิดได้เฉพาะไฟล์ในแท็บไฟล์เก็บ */
+function book_(id) {
+  var list = books_();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id !== id) continue;
+    if (list[i].state !== ARC_DONE) throw new Error('ไฟล์เก็บนี้ยังย้ายไม่เสร็จ');
+    return { ss: SpreadsheetApp.openById(id), info: pub_(list[i]) };
+  }
+  throw new Error('ไม่พบไฟล์นี้ในแท็บ "' + TAB_ARC + '" ของไฟล์หลัก');
+}
+
+/** อ่านไฟล์เก็บแทนไฟล์หลักระหว่าง fn แล้วคืน BOOK เป็นค่าเดิมเสมอ แม้ fn ล้ม */
+function inBook_(id, fn) {
+  var b = book_(id);
+  BOOK = b.ss;
+  try {
+    var r = fn(b.info);
+    if (r && typeof r === 'object') r.book = b.info;
+    return r;
+  } finally {
+    BOOK = null;
+  }
+}
+
+/**
+ * ตรวจไฟล์เก็บ ผลเก็บเป็นชุดกลางแยกของแต่ละไฟล์ ไฟล์เก็บไม่เปลี่ยนแล้ว ตรวจครั้งเดียวใช้ได้ตลอด
+ * who = กดตรวจใหม่ (มีชื่อคนกด), shared = อ่านชุดที่เก็บไว้ (ยังไม่มีก็ตรวจแล้วเก็บ), ไม่ใส่ทั้งคู่ = ตรวจใหม่ไม่เก็บ
+ */
+function bookCheck_(id, shared, who) {
+  return inBook_(id, function (info) {
+    var name = 'cut-check:' + info.id;
+    var compute = function () { var r = check_(); r.book = info; return r; };
+    if (who) return sharedFresh_(name, null, who, compute);
+    return shared ? sharedRead_(name, null, compute) : compute();
+  });
+}
+
+/** รายการไฟล์เก็บให้หน้าเว็บ main.from = วันแรกที่ไฟล์หลักเป็นเจ้าของ run = งานย้ายที่ค้างอยู่ */
+function booksOut_() {
+  var ss = main_();
+  var st = arcState_();
+  return {
+    app: 'cut',
+    at: Date.now(),
+    books: books_().filter(function (b) { return b.state === ARC_DONE; }).map(pub_),
+    main: { name: ss.getName(), url: ss.getUrl(), from: owners_().pop().lo, cells: cellsOf_(ss), limit: CELL_LIMIT },
+    run: st ? arcPub_(st) : null,
+  };
+}
+
+/* ── ย้ายเดือนเก่าออก ───────────────────────────────────────────────────── */
+
+/*
+ * กดจากหน้าเว็บทีละขั้น ข้อมูลไม่หาย เพราะลบในไฟล์หลักเป็นขั้นสุดท้าย และลบเฉพาะแถวที่เช็คแล้วว่ามีในสำเนาครบ
+ *
+ *   plan    นับว่าแต่ละแท็บจะย้ายกี่แถว ยังไม่แตะอะไร
+ *   copy    ทำสำเนาทั้งไฟล์ → ในสำเนาลบเดือนที่ยังอยู่ในไฟล์หลักทิ้ง → แท็บที่ดึงด้วยสูตรเขียนเป็นค่าคงที่
+ *           → นับเทียบกับไฟล์หลักทีละวัน ไฟล์ใหญ่ทำไม่จบในรอบเดียว ตอบ more ให้หน้าเว็บกดต่อ ทำต่อจากที่ค้าง (ARC_PROP)
+ *   trim    นับเทียบอีกรอบ ตรงทุกวันค่อยลบแถวเดือนเก่าในไฟล์หลัก แล้วจดในแท็บไฟล์เก็บว่าย้ายแล้ว
+ *   cancel  เลิกงานที่ยังไม่ได้ลบอะไรในไฟล์หลัก ไฟล์สำเนายังอยู่ใน Drive สคริปต์ไม่ลบไฟล์ของใคร
+ *
+ * keep คือวันที่ 1 ของเดือนแรกที่ยังอยู่ในไฟล์หลัก ย้ายได้เฉพาะเดือนที่จบแล้ว
+ * แท็บ Report ตัดที่ keep พอดี แท็บตัดสต๊อกเก็บช่วงทับกัน ARC_OVERLAP_DAYS วันไว้ทั้งสองไฟล์
+ * ออเดอร์ที่ตัดปลายเดือนแต่ขึ้น Report ต้นเดือนถัดไป (หรือกลับกัน) จึงยังจับคู่เจอ ไม่ขึ้นเป็นยังไม่ตัดผิดๆ
+ * แถวตัดในช่วงทับที่ออเดอร์ไม่อยู่ใน Report ของไฟล์นั้น การตรวจนับเป็นตัดนอกช่วง (outside_) ไม่ขึ้นเป็นรายการผิด
+ *
+ * แท็บที่ดึงด้วยสูตร (เช่น IMPORTRANGE) ลบแถวในไฟล์หลักไม่ได้ จึงไม่แตะ แต่ในสำเนาเขียนเป็นค่าคงที่
+ * ไม่งั้นสำเนาจะดึงข้อมูลสดจากต้นทางต่อไป ต้นทางเปลี่ยนเมื่อไร ไฟล์เก็บจะเปลี่ยนตาม
+ * แถวที่อ่านวันที่ไม่ได้ไม่ลบจากไฟล์หลัก และยังอยู่ในสำเนาด้วย
+ */
+var ARC_OVERLAP_DAYS = 7;
+var ARC_BUDGET_MS = 240000;   // รอบละไม่เกินราว 4 นาที Apps Script ตัดจบที่ 6 นาที
+var ARC_RUNS_MAX = 300;       // แถวที่ต้องลบกระจายเป็นกี่ช่วง เกินนี้ให้เรียงแท็บตามวันที่ก่อน ลบทีละช่วงช้าเกิน
+var ARC_PROP = 'arc-run';
+var ARC_BUSY = 'arc-busy';
+var ARC_TABS = [
+  { key: 'jst', name: TAB_JST, date: /^วันที่ออกจากคลัง/, cut: false },
+  { key: 'crm', name: TAB_CRM, date: /^วันที่/, cut: false },
+  { key: 'tf', name: TAB_TF, date: /^วันที่จัดส่ง/, cut: false, opt: true },
+  { key: 'tx', name: TAB_TX, date: /^Date$/i, cut: true },
+  { key: 'tr', name: TAB_TR, date: /^วันที่/, cut: true },
+];
+
+/** แถวที่วันที่ก่อนค่านี้ย้ายออกจากไฟล์หลัก */
+function mainCut_(spec, keep) { return spec.cut ? addDays_(keep, -ARC_OVERLAP_DAYS) : keep; }
+
+/** แถวที่วันที่ตั้งแต่ค่านี้ไม่อยู่ในสำเนา */
+function copyCut_(spec, keep) { return spec.cut ? addDays_(keep, ARC_OVERLAP_DAYS) : keep; }
+
+/** มีสูตรในสองแถวบน คือแท็บที่ดึงข้อมูลด้วยสูตร ลบแถวในแท็บแบบนี้ไม่ได้ สูตรจะดึงกลับมาใหม่ */
+function hasFormula_(sh) {
+  var rows = Math.min(2, Math.max(1, sh.getLastRow())), cols = Math.min(30, Math.max(1, sh.getLastColumn()));
+  return sh.getRange(1, 1, rows, cols).getFormulas().some(function (r) {
+    return r.some(function (x) { return !!x; });
+  });
+}
+
+/**
+ * วันที่ของทุกแถวในแท็บ (ตัวที่ 0 คือแถว 2) ค่าว่างคืออ่านวันที่ไม่ได้
+ * ไม่มีแท็บที่ไม่บังคับ หรือแท็บนั้นยังว่าง คืน null
+ */
+function datesOf_(ss, spec, tz) {
+  var sh = ss.getSheetByName(spec.name);
+  if (!sh || (spec.opt && sh.getLastRow() < 2)) {
+    if (spec.opt) return null;
+    throw new Error('ไม่พบแท็บ "' + spec.name + '" ในไฟล์นี้');
+  }
+  var t = tab_(ss, spec.name, { date: spec.date });
+  var days = [];
+  for (var from = 2; from <= t.lastRow; from += READ_ROWS) {
+    var n = Math.min(READ_ROWS, t.lastRow - from + 1);
+    var col = sh.getRange(from, t.at.date + 1, n, 1).getValues();
+    for (var i = 0; i < n; i++) days.push(plainDate_(col[i][0], tz));
+  }
+  return { sh: sh, lastRow: t.lastRow, lastCol: t.lastCol, col: t.at.date, days: days, formula: hasFormula_(sh) };
+}
+
+/** ช่วงแถวติดกันที่ตรงเงื่อนไข [[แถวแรก, จำนวน], ...] เรียงจากบนลงล่าง */
+function runs_(days, hit) {
+  var out = [], cur = null;
+  for (var i = 0; i < days.length; i++) {
+    if (!hit(days[i])) continue;
+    if (cur && cur[0] + cur[1] === i + 2) cur[1]++;
+    else out.push(cur = [i + 2, 1]);
+  }
+  return out;
+}
+
+/** จำนวนแถวต่อวัน เฉพาะแถวที่มีวันที่และตรงเงื่อนไข */
+function perDay_(days, hit) {
+  var out = {};
+  days.forEach(function (d) { if (d && hit(d)) out[d] = (out[d] || 0) + 1; });
+  return out;
+}
+
+/** วันแรกที่จำนวนแถวไม่เท่ากัน ตรงทุกวันได้ค่าว่าง */
+function dayDiff_(a, b) {
+  var all = {};
+  Object.keys(a).forEach(function (d) { all[d] = 1; });
+  Object.keys(b).forEach(function (d) { all[d] = 1; });
+  var list = Object.keys(all).sort();
+  for (var i = 0; i < list.length; i++) {
+    if ((a[list[i]] || 0) !== (b[list[i]] || 0)) return list[i];
+  }
+  return '';
+}
+
+/** วันแรกที่ a มีแถวมากกว่า b ไม่มีได้ค่าว่าง */
+function dayMore_(a, b) {
+  var list = Object.keys(a).sort();
+  for (var i = 0; i < list.length; i++) {
+    if (a[list[i]] > (b[list[i]] || 0)) return list[i];
+  }
+  return '';
+}
+
+function sumOf_(o) { return Object.keys(o).reduce(function (s, k) { return s + o[k]; }, 0); }
+
+/**
+ * ลบแถวตามช่วงจากล่างขึ้นบน แถวข้างบนจะได้ไม่เลื่อนที่
+ * ลบหมดทุกแถวข้อมูล เหลือแถวว่างไว้หนึ่งแถว เพราะชีตไม่ให้ลบแถวที่ไม่ได้ตรึงจนหมด
+ */
+function dropRuns_(sh, runs, lastRow) {
+  for (var i = runs.length - 1; i >= 0; i--) {
+    var start = runs[i][0], n = runs[i][1];
+    if (start === 2 && n === lastRow - 1) {
+      if (n > 1) sh.deleteRows(3, n - 1);
+      sh.getRange(2, 1, 1, Math.max(1, sh.getLastColumn())).clearContent();
+    } else {
+      sh.deleteRows(start, n);
+    }
+  }
+}
+
+function arcState_() { return sharedProp_(ARC_PROP); }
+
+function arcSave_(st) { PropertiesService.getScriptProperties().setProperty(ARC_PROP, JSON.stringify(st)); }
+
+function arcPub_(st) {
+  return {
+    keep: st.keep, from: st.from, to: st.to, stage: st.stage, name: st.name, url: st.file ? urlOf_(st.file) : '',
+    by: st.by, started: st.started, tab: st.tab || '', done: st.src || 0, of: st.of || 0,
+    check: st.check || [], cut: st.cut || [], frozen: st.freeze || [], msg: st.msg || '',
+  };
+}
+
+function arcOut_(st) {
+  return { app: 'cut', run: arcPub_(st), more: ['ready', 'failed'].indexOf(st.stage) < 0 };
+}
+
+/** ห้ามสองเครื่องทำงานย้ายพร้อมกัน ป้ายค้างเกินเวลาที่ Apps Script ตัดจบคือรอบที่ตายไปแล้ว */
+function arcGuard_(fn) {
+  var props = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var busy = Number(props.getProperty(ARC_BUSY) || 0);
+    if (busy && Date.now() - busy < SHARED_BUSY_MS) {
+      var st = arcState_();
+      return { app: 'cut', busy: true, run: st ? arcPub_(st) : null };
+    }
+    props.setProperty(ARC_BUSY, String(Date.now()));
+  } finally {
+    lock.releaseLock();
+  }
+  try {
+    return fn();
+  } finally {
+    props.deleteProperty(ARC_BUSY);
+  }
+}
+
+function archive_(req) {
+  var step = String(req.step || '');
+  var keep = String(req.keep || '');
+  var by = plain_(req.by, 60);
+  if (step === 'plan') return arcPlan_(keep);
+  if (step === 'copy') return arcGuard_(function () { return arcCopy_(keep, by); });
+  if (step === 'trim') return arcGuard_(function () { return arcTrim_(keep, by); });
+  if (step === 'cancel') return arcGuard_(arcCancel_);
+  if (step === 'space') return space_(true);
+  if (step === 'shrink') return arcGuard_(shrink_);
+  return { error: 'ไม่รู้จักขั้นนี้' };
+}
+
+/** keep ต้องเป็นวันที่ 1 ของเดือนที่ยังไม่ย้าย และไม่เลยเดือนนี้ */
+function keepOk_(keep) {
+  if (!/^\d{4}-\d{2}-01$/.test(keep)) throw new Error('เลือกเดือนแรกที่จะเก็บไว้ในไฟล์หลักก่อน');
+  var month = Utilities.formatDate(new Date(), main_().getSpreadsheetTimeZone(), 'yyyy-MM-dd').slice(0, 7);
+  if (keep.slice(0, 7) > month) throw new Error('ย้ายได้เฉพาะเดือนที่จบแล้ว');
+  var lo = owners_().pop().lo;
+  if (lo && keep <= lo) throw new Error('ข้อมูลก่อนวันที่ ' + lo + ' ย้ายไปไฟล์เก็บแล้ว');
+}
+
+/** นับอย่างเดียว ยังไม่แตะไฟล์ */
+function arcPlan_(keep) {
+  keepOk_(keep);
+  var ss = main_(), tz = ss.getSpreadsheetTimeZone();
+  var first = '', tabs = [];
+  ARC_TABS.forEach(function (spec) {
+    var t = datesOf_(ss, spec, tz);
+    if (!t) return;
+    var mc = mainCut_(spec, keep), cc = copyCut_(spec, keep);
+    var old = 0, blank = 0, from = '';
+    t.days.forEach(function (d) {
+      if (!d) { blank++; return; }
+      if (d < mc) old++;
+      if (!from || d < from) from = d;
+    });
+    if (!spec.cut && from && from < keep && (!first || from < first)) first = from;
+    tabs.push({
+      key: spec.key, tab: TAB_SHORT[spec.name], rows: t.days.length, old: old, move: t.formula ? 0 : old, blank: blank,
+      cut: mc, formula: t.formula,
+      runs: t.formula ? 0 : runs_(t.days, function (d) { return d && d < mc; }).length,
+      copyRuns: t.formula ? 0 : runs_(t.days, function (d) { return d && d >= cc; }).length,
+    });
+  });
+  var mixed = tabs.filter(function (t) { return t.runs > ARC_RUNS_MAX || t.copyRuns > ARC_RUNS_MAX; });
+  var msg = '';
+  if (mixed.length) {
+    msg = 'แท็บ ' + mixed.map(function (t) { return t.tab; }).join(', ') + ' วันที่สลับไปมา ให้เรียงแท็บนั้นตามคอลัมน์วันที่ก่อน แล้วกดใหม่';
+  } else if (!first) {
+    msg = 'แท็บ Report ไม่มีข้อมูลก่อนวันที่ ' + keep + ' ไม่มีอะไรให้ย้าย';
+  }
+  return {
+    app: 'cut', keep: keep, from: first, to: addDays_(keep, -1), overlap: ARC_OVERLAP_DAYS, tabs: tabs,
+    ok: !msg, msg: msg, run: arcState_() ? arcPub_(arcState_()) : null,
+  };
+}
+
+/**
+ * ทำสำเนา ทีละหน่วยงาน (แท็บหนึ่ง หรือก้อนหนึ่งของแท็บที่ดึงด้วยสูตร) เวลาใกล้หมดเก็บว่าทำถึงไหนแล้วตอบ more
+ *   cut     ในสำเนา ลบแถวที่ยังอยู่ในไฟล์หลัก (วันที่ตั้งแต่ copyCut_) แท็บที่ดึงด้วยสูตรข้ามไปทำขั้น freeze
+ *   freeze  เขียนแถวของแท็บที่ดึงด้วยสูตรจากไฟล์หลักลงสำเนาเป็นค่าคงที่ เฉพาะวันที่ก่อน copyCut_ และแถวที่ไม่มีวันที่
+ *   verify  นับแถวต่อวันที่ก่อน mainCut_ ในไฟล์หลักกับสำเนา ต้องเท่ากันทุกวันทุกแท็บ
+ */
+function arcCopy_(keep, by) {
+  var t0 = Date.now();
+  var st = arcState_();
+  if (st && st.keep !== keep) throw new Error('มีงานย้ายข้อมูลก่อนวันที่ ' + st.keep + ' ค้างอยู่ ทำให้จบหรือกดยกเลิกก่อน');
+  if (st && st.stage === 'trim') throw new Error('กำลังลบเดือนเก่าในไฟล์หลักอยู่ กดลบต่อให้จบ');
+  if (st && (st.stage === 'ready' || st.stage === 'failed')) return arcOut_(st);
+  var main = main_(), tz = main.getSpreadsheetTimeZone();
+  if (!st) {
+    var plan = arcPlan_(keep);
+    if (!plan.ok) throw new Error(plan.msg);
+    var file = DriveApp.getFileById(main.getId());
+    var parents = file.getParents();
+    var name = main.getName() + ' · เก็บ ' + plan.from + ' ถึง ' + plan.to;
+    var made = parents.hasNext() ? file.makeCopy(name, parents.next()) : file.makeCopy(name);
+    st = { keep: keep, from: plan.from, to: plan.to, file: made.getId(), name: name, by: by, started: Date.now(), stage: 'cut', i: 0, freeze: [], check: [] };
+    arcSave_(st);
+  }
+  var copy = SpreadsheetApp.openById(st.file);
+  /* ทำอย่างน้อยหนึ่งหน่วยทุกครั้งที่กด งานจะได้เดินหน้าเสมอแม้รอบก่อนใช้เวลาไปหมดแล้ว */
+  for (var first = true; ['ready', 'failed'].indexOf(st.stage) < 0 && (first || Date.now() - t0 < ARC_BUDGET_MS); first = false) {
+    if (st.stage === 'cut') arcCutCopy_(st, main, copy, tz);
+    else if (st.stage === 'freeze') arcFreeze_(st, main, copy, tz, t0);
+    else if (st.stage === 'verify') arcVerify_(st, main, copy, tz);
+    arcSave_(st);
+  }
+  return arcOut_(st);
+}
+
+function arcCutCopy_(st, main, copy, tz) {
+  if (st.i === 0) {
+    /* ทะเบียนไฟล์เก็บอยู่ที่ไฟล์หลักที่เดียว สำเนาไม่ต้องมี */
+    var reg = copy.getSheetByName(TAB_ARC);
+    if (reg) copy.deleteSheet(reg);
+  }
+  var spec = ARC_TABS[st.i];
+  var sh = main.getSheetByName(spec.name);
+  if (sh && !(spec.opt && sh.getLastRow() < 2)) {
+    st.tab = TAB_SHORT[spec.name];
+    if (hasFormula_(sh)) {
+      st.freeze.push(spec.key);
+    } else {
+      var t = datesOf_(copy, spec, tz);
+      var cc = copyCut_(spec, st.keep);
+      if (t) dropRuns_(t.sh, runs_(t.days, function (d) { return d && d >= cc; }), t.lastRow);
+    }
+  }
+  st.i++;
+  if (st.i >= ARC_TABS.length) {
+    st.i = 0;
+    st.src = 0;
+    st.stage = st.freeze.length ? 'freeze' : 'verify';
+  }
+}
+
+function specOf_(key) {
+  for (var i = 0; i < ARC_TABS.length; i++) if (ARC_TABS[i].key === key) return ARC_TABS[i];
+  return null;
+}
+
+function arcFreeze_(st, main, copy, tz, t0) {
+  var spec = specOf_(st.freeze[st.i]);
+  var from = tab_(main, spec.name, { date: spec.date });
+  var to = copy.getSheetByName(spec.name);
+  var width = from.lastCol;
+  var cc = copyCut_(spec, st.keep);
+  st.tab = TAB_SHORT[spec.name];
+  st.of = Math.max(0, from.lastRow - 1);
+  if (!st.src) {
+    to.clearContents();
+    to.getRange(1, 1, 1, width).setValues(from.sh.getRange(1, 1, 1, width).getValues());
+    st.src = 2;
+    st.dst = 2;
+  }
+  for (var first = true; st.src <= from.lastRow && (first || Date.now() - t0 < ARC_BUDGET_MS); first = false) {
+    var n = Math.min(READ_ROWS, from.lastRow - st.src + 1);
+    var rows = from.sh.getRange(st.src, 1, n, width).getValues().filter(function (r) {
+      if (!r.some(function (v) { return text_(v) !== ''; })) return false;
+      var d = plainDate_(r[from.at.date], tz);
+      return !d || d < cc;
+    });
+    if (rows.length) {
+      var short = st.dst + rows.length - 1 - to.getMaxRows();
+      if (short > 0) to.insertRowsAfter(to.getMaxRows(), short);
+      to.getRange(st.dst, 1, rows.length, width).setValues(rows);
+    }
+    st.src += n;
+    st.dst += rows.length;
+    arcSave_(st);
+  }
+  if (st.src <= from.lastRow) return;
+  st.i++;
+  st.src = 0;
+  if (st.i >= st.freeze.length) {
+    st.i = 0;
+    st.stage = 'verify';
+  }
+}
+
+/** นับแถวต่อวันเทียบกันทีละแท็บ แท็บที่ดึงด้วยสูตรในไฟล์หลักก็นับ ไฟล์เก็บต้องมีครบเหมือนกัน */
+function arcVerify_(st, main, copy, tz) {
+  var spec = ARC_TABS[st.i];
+  var m = datesOf_(main, spec, tz);
+  if (m) {
+    var mc = mainCut_(spec, st.keep);
+    var c = datesOf_(copy, spec, tz);
+    var hit = function (d) { return d < mc; };
+    var a = perDay_(m.days, hit), b = perDay_(c ? c.days : [], hit);
+    var bad = dayDiff_(a, b);
+    st.tab = TAB_SHORT[spec.name];
+    st.check.push({ key: spec.key, tab: st.tab, rows: sumOf_(a), copy: sumOf_(b), ok: !bad, day: bad, formula: m.formula });
+    if (bad) {
+      st.stage = 'failed';
+      st.msg = 'แท็บ ' + st.tab + ' วันที่ ' + bad + ' ในไฟล์หลักมี ' + (a[bad] || 0) + ' แถว แต่ในสำเนามี ' + (b[bad] || 0)
+        + ' แถว ยังไม่ได้ลบอะไรในไฟล์หลัก กดยกเลิกแล้วเริ่มใหม่';
+      return;
+    }
+  }
+  st.i++;
+  if (st.i >= ARC_TABS.length) {
+    st.i = 0;
+    st.stage = 'ready';
+  }
+}
+
+/**
+ * ลบเดือนเก่าในไฟล์หลักทีละแท็บ นับเทียบกับสำเนาอีกรอบก่อนลบทุกแท็บ ระหว่างขั้นสำเนากับขั้นนี้อาจมีคนวางข้อมูลเพิ่ม
+ * แท็บที่ดึงด้วยสูตรไม่แตะ ลบครบทุกแท็บแล้วจดในแท็บไฟล์เก็บ ตอนนั้นไฟล์มีที่ว่างแล้ว จึงสร้างแท็บใหม่ได้
+ */
+function arcTrim_(keep, by) {
+  var t0 = Date.now();
+  var st = arcState_();
+  if (!st || st.keep !== keep) throw new Error('ยังไม่ได้ทำสำเนาของช่วงนี้');
+  if (st.stage === 'ready') {
+    st.stage = 'trim';
+    st.i = 0;
+    st.cut = [];
+    arcSave_(st);
+  }
+  if (st.stage !== 'trim') throw new Error(st.msg || 'สำเนายังไม่พร้อม ทำขั้นสำเนาให้จบก่อน');
+  var main = main_(), tz = main.getSpreadsheetTimeZone();
+  var copy = SpreadsheetApp.openById(st.file);
+  for (var first = true; st.i < ARC_TABS.length && (first || Date.now() - t0 < ARC_BUDGET_MS); first = false) {
+    var spec = ARC_TABS[st.i];
+    var m = datesOf_(main, spec, tz);
+    if (m && !m.formula) {
+      var mc = mainCut_(spec, keep);
+      var hit = function (d) { return d < mc; };
+      var c = datesOf_(copy, spec, tz);
+      var a = perDay_(m.days, hit);
+      /*
+       * ไฟล์หลักมีมากกว่าสำเนาแม้วันเดียวคือมีแถวที่ยังไม่อยู่ในสำเนา ห้ามลบ
+       * น้อยกว่าได้ คือรอบก่อนลบไปแล้วบางส่วนแล้วสคริปต์ถูกตัดจบ แถวพวกนั้นอยู่ในสำเนาแล้ว ลบส่วนที่เหลือต่อได้
+       */
+      var bad = dayMore_(a, perDay_(c ? c.days : [], hit));
+      if (bad) {
+        throw new Error('แท็บ ' + TAB_SHORT[spec.name] + ' วันที่ ' + bad + ' ในไฟล์หลักมีแถวมากกว่าสำเนา'
+          + ' (อาจมีคนวางข้อมูลเพิ่มระหว่างนี้) แท็บนี้ยังไม่ได้ลบ เช็คแล้วกดลบต่ออีกครั้ง');
+      }
+      st.dropping = spec.key;
+      arcSave_(st);
+      dropRuns_(m.sh, runs_(m.days, function (d) { return d && d < mc; }), m.lastRow);
+      st.cut.push({ key: spec.key, tab: TAB_SHORT[spec.name], rows: sumOf_(a) });
+      st.dropping = '';
+    }
+    st.i++;
+    arcSave_(st);
+  }
+  if (st.i < ARC_TABS.length) return arcOut_(st);
+  var info = arcFinish_(st, by);
+  return { app: 'cut', done: true, book: info, cut: st.cut, frozen: st.freeze };
+}
+
+/** "JST 120,345 · CRM 20,100 · TRcloud 150,222 · Transaction ดึงด้วยสูตร ไม่ได้ลบ" */
+function movedText_(st) {
+  var parts = (st.cut || []).map(function (c) { return c.tab + ' ' + c.rows.toLocaleString('en-US'); });
+  (st.freeze || []).forEach(function (k) { parts.push(TAB_SHORT[specOf_(k).name] + ' ดึงด้วยสูตร ไม่ได้ลบ'); });
+  return parts.join(' · ');
+}
+
+function arcSheet_() {
+  var ss = main_();
+  var sh = ss.getSheetByName(TAB_ARC);
+  if (sh) return sh;
+  sh = ss.insertSheet(TAB_ARC, ss.getSheets().length);
+  /* แท็บใหม่มีให้ 1,000 แถว 26 คอลัมน์ ใช้จริงไม่กี่แถว คืนที่ให้ไฟล์ */
+  if (sh.getMaxColumns() > ARC_HEAD.length) sh.deleteColumns(ARC_HEAD.length + 1, sh.getMaxColumns() - ARC_HEAD.length);
+  if (sh.getMaxRows() > 50) sh.deleteRows(51, sh.getMaxRows() - 50);
+  sh.getRange(1, 1, 1, ARC_HEAD.length).setValues([ARC_HEAD]);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function arcFinish_(st, by) {
+  var sh = arcSheet_();
+  var at = sh.getLastRow() + 1;
+  if (at > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
+  sh.getRange(at, 1, 1, 4).setNumberFormat('@');
+  sh.getRange(at, 5).setNumberFormat('yyyy-mm-dd hh:mm');
+  sh.getRange(at, 6, 1, 3).setNumberFormat('@');
+  var row = [st.from, st.to, st.name, urlOf_(st.file), new Date(), by || st.by, ARC_DONE, movedText_(st)];
+  sh.getRange(at, 1, 1, ARC_HEAD.length).setValues([row]);
+  PropertiesService.getScriptProperties().deleteProperty(ARC_PROP);
+  return pub_({ id: st.file, from: st.from, to: st.to, name: st.name, at: Date.now(), by: row[5], moved: row[7] });
+}
+
+/** เลิกงานที่ยังไม่ได้ลบในไฟล์หลัก ไฟล์สำเนาไม่ลบ บอกลิงก์ให้ไปลบเองถ้าไม่ต้องการ */
+function arcCancel_() {
+  var st = arcState_();
+  if (!st) return { app: 'cut', run: null };
+  if (st.stage === 'trim' && ((st.cut && st.cut.length) || st.dropping)) {
+    throw new Error('ลบเดือนเก่าในไฟล์หลักไปแล้วบางแท็บ ยกเลิกไม่ได้ ให้กดลบต่อให้จบ');
+  }
+  PropertiesService.getScriptProperties().deleteProperty(ARC_PROP);
+  return { app: 'cut', run: null, left: { name: st.name, url: urlOf_(st.file) } };
+}
+
+/* ── ช่องในไฟล์ ───────────────────────────────────────────────────────── */
+
+/*
+ * Google นับ 10 ล้านช่องจากขนาดตารางของทุกแท็บ (แถว × คอลัมน์) ช่องว่างก็นับ
+ * ย้ายเดือนเก่าออกแล้ว ช่องว่างยังค้างได้สองที่:
+ *   - คอลัมน์ว่างทางขวา และแถวว่างท้ายแท็บที่วาง Report / TRcloud
+ *   - แท็บ Transaction ที่ดึงด้วยสูตร สูตรยังดึงตั้งแต่แถว 1 ของต้นทาง ต้องแก้สูตรให้เริ่มที่ก้อนที่ยังใช้ (formulaTip_)
+ *     แก้สูตรแล้วแถวที่สูตรเคยใช้ยังค้างเป็นแถวว่าง ต้องคืนช่องว่าง (shrink_) ไฟล์ถึงจะเล็กลงจริง
+ * คืนเฉพาะแถวและคอลัมน์ที่เลยข้อมูลสุดท้ายไปแล้ว แท็บที่ดึงด้วยสูตรเก็บไว้เท่าที่สูตรดึงได้มากสุดเสมอ ข้อมูลไม่หาย
+ * แท็บวางมือเหลือแถวว่างไว้ ARC_SPARE_ROWS แถว วางข้อมูลยาวกว่านั้น ชีตเพิ่มแถวให้เอง
+ */
+var CELL_LIMIT = 10000000;
+var ARC_SPARE_ROWS = 1000;
+var IMPORT_RE = /IMPORTRANGE\(\s*"([^"]*)"\s*,\s*"([^"!]+)!([A-Z]+)(\d+):([A-Z]+)(\d+)"\s*\)/gi;
+
+function cellsOf_(ss) {
+  return ss.getSheets().reduce(function (n, sh) { return n + sh.getMaxRows() * sh.getMaxColumns(); }, 0);
+}
+
+function colNo_(s) {
+  var n = 0;
+  for (var i = 0; i < s.length; i++) n = n * 26 + s.charCodeAt(i) - 64;
+  return n;
+}
+
+/**
+ * สูตรในช่อง A1 ที่ต่อ IMPORTRANGE เป็นก้อน ๆ
+ * list = ก้อนตามลำดับ, rows / cols = แถวและคอลัมน์มากสุดที่สูตรดึงได้, ends = แถวสุดท้ายของแต่ละก้อนในแท็บนี้
+ * สูตรแบบอื่นได้ null
+ */
+function formulaOf_(sh) {
+  var text = String(sh.getRange(1, 1).getFormula() || '');
+  var re = new RegExp(IMPORT_RE.source, 'gi');
+  var list = [], m;
+  while ((m = re.exec(text))) list.push({ id: m[1], tab: m[2], c1: m[3], a: +m[4], c2: m[5], b: +m[6], text: m[0] });
+  if (!list.length) return null;
+  var rows = 0, cols = 0, ends = [];
+  list.forEach(function (c) {
+    rows += c.b - c.a + 1;
+    ends.push(rows);
+    cols = Math.max(cols, colNo_(c.c2) - colNo_(c.c1) + 1);
+  });
+  return { text: text, list: list, rows: rows, cols: cols, ends: ends };
+}
+
+/**
+ * สูตรใหม่ของแท็บ Transaction ที่ไม่ดึงก้อนที่ย้ายไปไฟล์เก็บแล้ว ให้คนคัดลอกไปวางเอง สคริปต์ไม่แก้สูตรให้
+ * keep = วันแรกที่ไฟล์หลักเป็นเจ้าของ ไฟล์หลักต้องมีแถวตัดตั้งแต่ keep - ARC_OVERLAP_DAYS วัน
+ * แถวแรกที่วันที่ถึงช่วงนั้นอยู่ก้อนไหน เก็บตั้งแต่ก้อนนั้น บวกก้อนหัวตาราง (แถว 1 ของต้นทาง)
+ * ก้อนเต็มคืนแถวเท่าขนาดก้อน แถวในแท็บจึงเทียบกับก้อนได้ตรง ๆ
+ */
+function formulaTip_(ss, keep, tz) {
+  var spec = specOf_('tx');
+  var t = datesOf_(ss, spec, tz);
+  if (!t || !t.formula) return null;
+  var mc = mainCut_(spec, keep);
+  var first = -1, old = 0;
+  for (var i = 0; i < t.days.length; i++) {
+    if (t.days[i] && t.days[i] >= mc) { if (first < 0) first = i; }
+    else if (t.days[i]) old++;
+  }
+  var tip = { tab: TAB_SHORT[spec.name], keep: keep, cut: mc, row: first < 0 ? 0 : first + 2, date: first < 0 ? '' : t.days[first], old: old, drop: 0, formula: '' };
+  var f = formulaOf_(t.sh);
+  if (!f || first < 0) return tip;
+  var head = f.list[0].a === 1 && f.list[0].b === 1 ? 1 : 0;
+  var k = 0;
+  while (k < f.ends.length - 1 && f.ends[k] < tip.row) k++;
+  if (k <= head || f.list[0].a !== 1) return tip;   // ก้อนแรกที่ต้องใช้คือก้อนแรกอยู่แล้ว หรือสูตรไม่ได้เริ่มที่หัวตาราง
+  var c0 = f.list[0];
+  var header = 'IMPORTRANGE("' + c0.id + '","' + c0.tab + '!' + c0.c1 + '1:' + c0.c2 + '1")';
+  tip.drop = f.ends[k - 1] - 1;
+  tip.formula = '=VSTACK(\n ' + [header].concat(f.list.slice(k).map(function (c) { return c.text; })).join(',\n ') + '\n)';
+  return tip;
+}
+
+/** แถวและคอลัมน์ที่ต้องเก็บไว้ของแท็บข้อมูล null = ไม่แตะแท็บนี้ (สูตรแบบอื่นที่ไม่รู้ว่าดึงได้มากสุดเท่าไร) */
+function keepGrid_(sh) {
+  var rows = sh.getLastRow(), cols = sh.getLastColumn();
+  if (hasFormula_(sh)) {
+    var f = formulaOf_(sh);
+    if (!f) return null;
+    rows = Math.max(rows, f.rows + 1);
+    cols = Math.max(cols, f.cols);
+  } else {
+    rows += ARC_SPARE_ROWS;
+  }
+  return {
+    rows: Math.max(rows, sh.getFrozenRows() + 1, 2),
+    cols: Math.max(cols, sh.getFrozenColumns() + 1, 1),
+  };
+}
+
+/** ช่องของทุกแท็บ คืนได้เท่าไร (เฉพาะแท็บข้อมูล) tip = สูตรใหม่ของแท็บ Transaction เมื่อย้ายเดือนเก่าไปแล้ว */
+function space_(withTip) {
+  var ss = main_(), tz = ss.getSpreadsheetTimeZone();
+  var data = {};
+  ARC_TABS.forEach(function (spec) { data[spec.name] = spec.key; });
+  var tabs = ss.getSheets().map(function (sh) {
+    var name = sh.getName(), rows = sh.getMaxRows(), cols = sh.getMaxColumns();
+    var row = { tab: TAB_SHORT[name] || name, key: data[name] || '', rows: rows, cols: cols, cells: rows * cols, free: 0, used: 0 };
+    if (!row.key) return row;
+    var g = keepGrid_(sh);
+    if (!g) { row.odd = true; return row; }
+    row.used = Math.min(rows, g.rows) * Math.min(cols, g.cols);
+    row.free = row.cells - row.used;
+    return row;
+  });
+  var lo = owners_().pop().lo;
+  return {
+    app: 'cut', at: Date.now(), limit: CELL_LIMIT, main: { from: lo },
+    cells: tabs.reduce(function (n, t) { return n + t.cells; }, 0),
+    free: tabs.reduce(function (n, t) { return n + t.free; }, 0),
+    tabs: tabs,
+    tip: withTip && lo ? formulaTip_(ss, lo, tz) : null,
+  };
+}
+
+/** ลบคอลัมน์ว่างทางขวาและแถวว่างท้ายแท็บข้อมูล เฉพาะที่เลยข้อมูลและที่สูตรดึงได้ไปแล้ว */
+function shrink_() {
+  var ss = main_();
+  var before = cellsOf_(ss);
+  ARC_TABS.forEach(function (spec) {
+    var sh = ss.getSheetByName(spec.name);
+    if (!sh) return;
+    var g = keepGrid_(sh);
+    if (!g) return;
+    var cols = sh.getMaxColumns(), rows = sh.getMaxRows();
+    if (cols > g.cols) sh.deleteColumns(g.cols + 1, cols - g.cols);
+    if (rows > g.rows) sh.deleteRows(g.rows + 1, rows - g.rows);
+  });
+  var out = space_(false);
+  out.freed = before - out.cells;
+  return out;
+}
+
+/**
+ * กดรันครั้งเดียวจากหน้าแก้สคริปต์หลังวางโค้ดรุ่นที่มีไฟล์เก็บ Google จะขอสิทธิ์ทำสำเนาไฟล์และเปิดไฟล์เก็บ
+ * ถ้าไม่กด เว็บแอปจะตอบว่ายังไม่ได้รับอนุญาตตอนกดย้ายครั้งแรก
+ */
+function allowArchive() {
+  var ss = main_();
+  DriveApp.getFileById(ss.getId()).getName();
+  var list = books_();
+  if (list.length) SpreadsheetApp.openById(list[0].id).getName();
+  return 'พร้อมย้ายเดือนเก่าแล้ว มีไฟล์เก็บ ' + list.length + ' ไฟล์';
 }

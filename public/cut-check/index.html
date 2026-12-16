@@ -229,7 +229,52 @@ button.tx-more{cursor:pointer}
 .pop-res small{display:block;font-size:12px;font-weight:400;color:var(--wms-muted)}
 html.pop-open{overflow:hidden}
 
+/* ── ไฟล์เก็บของเดือนเก่า ปุ่มเลือกไฟล์หน้าตาเป็นป้ายเหมือนป้ายข้างๆ ไม่แย่งสายตาจากปุ่มตรวจใหม่ ── */
+.tx-src button.pill-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+  border:1px solid var(--wms-border);background:var(--wms-surface);font-size:12px;color:var(--wms-muted)}
+.tx-src button.pill-btn b{color:var(--wms-text);font-weight:600}
+.tx-src button.pill-btn.book{background:#EEF2FF;border-color:#C7D2FE;color:#3730A3}
+.tx-src button.pill-btn.book b{color:#312E81}
+.tx-src button.pill-btn.warn{background:#FEF3C7;border-color:#FDE68A;color:#92400E}
+.bk-list{display:grid;gap:8px}
+.bk-item{display:flex;align-items:center;gap:10px;padding:4px 12px 4px 4px;border:1px solid var(--wms-border);
+  border-radius:var(--wms-radius-sm);background:var(--wms-surface)}
+.bk-item.on{border-color:var(--wms-primary);background:var(--wms-primary-light)}
+.bk-pick{flex:1;min-width:0;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;
+  font-family:var(--wms-font);text-align:left;color:var(--wms-text);cursor:pointer}
+.bk-pick:hover{background:var(--wms-surface2)}
+.bk-pick b{display:block;font-size:14px;font-weight:700}
+.bk-pick small{display:block;font-size:12px;color:var(--wms-muted);line-height:1.5}
+.bk-open{flex-shrink:0;font-size:13px;white-space:nowrap}
+.bk-sep{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--wms-border)}
+.arc-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0}
+.arc-row select{min-height:36px;padding:4px 10px;border:1px solid var(--wms-border2);border-radius:8px;
+  background:var(--wms-surface);font-family:var(--wms-font);font-size:14px;color:var(--wms-text)}
+.arc-steps{display:grid;gap:6px;margin:0 0 12px;padding:0;list-style:none;font-size:13px;color:#334155}
+.arc-steps li{display:flex;gap:8px;line-height:1.5}
+.arc-steps li i{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--wms-surface2);
+  font-style:normal;font-size:12px;font-weight:700;line-height:22px;text-align:center;color:var(--wms-muted)}
+.arc-steps li.now i{background:var(--wms-primary);color:#fff}
+.arc-steps li.done i{background:#DCFCE7;color:#166534}
+.arc-danger{padding:7px 16px;border-radius:999px;border:1px solid #DC2626;background:#DC2626;color:#fff;
+  font-family:var(--wms-font);font-size:13px;font-weight:600;cursor:pointer}
+.arc-danger:hover:not(:disabled){filter:brightness(1.08)}
+.arc-danger:disabled{opacity:.6;cursor:default}
+.arc-wait{font-size:13px;font-weight:600;color:var(--wms-primary-dark)}
+.sp-meter{margin:0 0 12px}
+.sp-meter b{font-size:15px}
+.sp-bar{height:8px;margin-top:6px;border-radius:999px;background:var(--wms-surface2);overflow:hidden}
+.sp-fill{height:100%;border-radius:999px;background:var(--wms-primary)}
+.sp-fill.warn{background:#F59E0B}
+.sp-fill.full{background:#DC2626}
+.sp-tip{margin:14px 0;padding:11px 13px;border:1px solid #BFDBFE;border-radius:var(--wms-radius-sm);background:#EFF6FF;font-size:13px;line-height:1.6}
+.sp-tip textarea{display:block;width:100%;min-height:118px;margin:8px 0;padding:8px 10px;box-sizing:border-box;border:1px solid var(--wms-border2);
+  border-radius:8px;background:var(--wms-surface);font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--wms-text);resize:vertical}
+.sp-tip ol{margin:6px 0 0;padding-left:20px}
+
 @media (max-width:640px){
+  .tx-src button.pill-btn{grid-column:1;grid-row:auto;justify-self:start;align-self:auto;min-height:36px;padding:4px 11px;font-size:12px}
+  .arc-row select,.arc-danger{min-height:44px}
   .tx-body{padding:12px 12px 60px}
   .tx-src,.tx-sum,.tx-tabs{padding-left:12px;padding-right:12px}
   .modal-overlay{padding:8px}
@@ -454,6 +499,18 @@ let ARMED = 0;           // กดแก้แล้วทั้งชุดค�
 let CLOSING = false;
 /* ข้อมูลกลาง (wms-shared.js): cut / tx = คนที่กำลังตรวจใหม่หรือดึงยอดขายชุดใหม่อยู่ fresh = เวลาที่ป้าย "อัปเดตแล้ว" ยังขึ้นอยู่ */
 const SH = { cut: null, tx: null, err: null, fresh: 0 };
+/*
+ * ไฟล์เก็บของเดือนเก่า (cut-api.gs ?api=cut-books) ไฟล์ชีตรับได้ 10 ล้านช่อง เดือนที่ปิดแล้วจึงย้ายไปไฟล์เก็บ
+ * BOOK = เลขไฟล์เก็บที่เปิดดูอยู่ ค่าว่างคือไฟล์หลัก ระหว่างดูไฟล์เก็บ ผลตรวจไม่ทับ CACHE ที่หน้าอื่นอ่าน
+ */
+let BOOKS = null;         // { books, main, run } null = ยังไม่ได้ถาม
+let BOOKS_OLD = false;    // สคริปต์รุ่นที่ยังไม่มีไฟล์เก็บ
+let BOOK = '';
+let MAIN = null;          // ผลกับยอดขายของไฟล์หลัก เก็บไว้ตอนสลับไปดูไฟล์เก็บ กลับมาไม่ต้องโหลดใหม่
+let ARC = null;           // งานย้ายเดือนเก่า { keep, plan, run, busy, err, armed, done, left }
+let SPACE = null;         // ช่องในไฟล์หลัก { data, busy, err, freed, copied }
+let SWITCHING = false;    // กำลังสลับระหว่างไฟล์หลักกับไฟล์เก็บ ไม่ต้องบอกว่าที่ต้องแก้ลดลง
+const BOOK_CACHE = (id) => `wms:cut:result:book:${id}`;   // ขึ้นต้นด้วย wms:cut:result ไฟล์สำรองข้ามให้เอง
 
 function readCache() {
   try {
@@ -494,6 +551,7 @@ function renderSrc() {
   if (!BUSY && !SH.cut && SH.err && SH.err.at > WmsShared.stamp(RAW)) {
     html += `<span class="pill warn" id="errPill" role="button" tabindex="0" style="cursor:pointer" title="${esc(SH.err.msg)}">⚠️ ${SH.err.auto ? 'รอบอัตโนมัติ' : 'ตรวจ'}ไม่สำเร็จ ${esc(atText(SH.err.at))} ⓘ</span>`;
   }
+  html += bookPill();
   html += `<span class="sp"></span>`;
   if (url) {
     const wait = BUSY || SH.cut;
@@ -536,6 +594,7 @@ function tookText(r) {
  */
 async function run() {
   const url = WmsSettings.cutUrl();
+  if (BOOK) { loadBook(true); return; }
   if (BUSY || SH.cut || !url) return;
   ERR = '';
   VERIFIED = 0;
@@ -555,6 +614,7 @@ async function run() {
       SH.cut = r.busy;
       BUSY = '';
       BEFORE = null;
+      SWITCHING = false;
       render();
       WATCH.soon();
       return;
@@ -570,6 +630,7 @@ async function run() {
     ERR = e.message;
     BUSY = '';
     BEFORE = null;
+    SWITCHING = false;
     render();
     WATCH.now();   // หน้าเว็บเลิกรอไปก่อนก็ได้ ถามสคริปต์ว่ารอบนั้นจบยังไง ยังตรวจอยู่ ได้ผลแล้ว หรือล้มเพราะอะไร
     return;
@@ -632,7 +693,10 @@ async function loadLedger(fresh) {
       const period = { from: RAW.period.from, to: RAW.period.to };
       const api = `tx-daily&from=${period.from}&to=${period.to}`;
       let r;
-      if (fresh === true) {
+      if (BOOK) {
+        /* เดือนเก่าอ่านตรงไม่ผ่านชุดกลาง ไม่งั้นยอดขายชุดกลางของเดือนนี้จะถูกแทนด้วยเดือนเก่า ทุกเครื่องต้องดึงใหม่ */
+        r = await WmsGas.json(url, api, { retries: 1, timeoutMs: TIMEOUT, onProgress: say });
+      } else if (fresh === true) {
         r = await WmsShared.press(url, 'tx-daily', period, { onProgress: say });
         if (r && r.error === WmsShared.OLD) r = await WmsGas.json(url, api, { retries: 1, onProgress: say });
       } else {
@@ -649,7 +713,7 @@ async function loadLedger(fresh) {
         DAILY = null;
         CELLS = null;
         FIX = null;
-        saveCache(LEDGER_CACHE, r);
+        if (!BOOK) saveCache(LEDGER_CACHE, r);
       }
     } catch (e) {
       LEDGER_ERR = e.message;
@@ -662,7 +726,9 @@ async function loadLedger(fresh) {
 function finish() {
   BUSY = '';
   render();
-  afterCheck(BEFORE);
+  /* สลับไฟล์ไม่ใช่การตรวจรอบใหม่ของไฟล์เดิม ตัวเลขต่างกันไม่ได้แปลว่าแก้ไปได้ */
+  afterCheck(SWITCHING ? null : BEFORE);
+  SWITCHING = false;
   BEFORE = null;
   loadFixLog();
 }
@@ -681,7 +747,7 @@ function flashFresh() {
  */
 async function checkShared() {
   const cutUrl = WmsSettings.cutUrl(), txUrl = WmsSettings.txUrl();
-  if (!cutUrl || BUSY) return false;
+  if (!cutUrl || BUSY || BOOK) return false;
   const [cs, ts] = await Promise.all([WmsShared.status(cutUrl), txUrl ? WmsShared.status(txUrl) : null]);
   const okC = WmsShared.knows(cs, 'cut'), okT = WmsShared.knows(ts, 'transaction');
   const run = { cut: okC ? WmsShared.running(cs, 'cut-check') : null, tx: okT ? WmsShared.running(ts, 'tx-daily') : null };
@@ -757,7 +823,7 @@ function logState() {
   if (!FIXLOG || !RAW) return null;
   const ms = (v) => (v ? +new Date(v) : 0);
   const capped = Object.keys(RAW.kinds).some((k) => RAW.kinds[k].shown < RAW.kinds[k].total);
-  return WmsCut.fixState(fixResult(), FIXLOG.log, { s: ms(LEDGER && LEDGER.at), x: ms(RAW.at), t: ms(RAW.at) }, capped);
+  return WmsCut.fixState(fixResult(), FIXLOG.log, { s: ms(LEDGER && LEDGER.at), x: ms(RAW.at), t: ms(RAW.at) }, capped, RAW.period);
 }
 
 /** แท็บเดียว อ่านเร็ว อ่านทุกครั้งที่เปิดหน้าและหลังตรวจ จะได้เห็นที่คนอื่นกดไว้ */
@@ -1005,7 +1071,7 @@ function xlsxLib() {
 async function reportRows(refs, say) {
   const url = WmsSettings.cutUrl();
   if (!url) throw new Error('ยังไม่ได้ตั้ง URL ของสคริปต์ cut-api.gs');
-  const r = await WmsGas.post(url, { op: 'report-rows', refs }, { timeoutMs: TIMEOUT, onProgress: say });
+  const r = await WmsGas.post(url, BOOK ? { op: 'report-rows', refs, book: BOOK } : { op: 'report-rows', refs }, { timeoutMs: TIMEOUT, onProgress: say });
   if (r && r.error === 'ไม่รู้จักคำสั่งนี้') return null;
   if (!r || r.error) throw new Error(r ? r.error : 'สคริปต์ไม่ตอบ');
   return Array.isArray(r.tabs) ? r : null;
@@ -1704,16 +1770,24 @@ function popCell(c, r) {
 
 function renderPop() {
   const box = $('pop');
-  const c = POP && (TAB === 'daily' || TAB === 'sys') ? dailyResult() : null;
-  const day = c && POP.day ? c.days.find((d) => d.date === POP.day) : null;
-  const row = c && POP.cell ? c.rows.find((r) => `${r.date}|${r.sku}` === POP.cell) : null;
-  const view = row ? popCell(c, row) : day ? popDay(c, day) : null;
+  let view = null, back = '';
+  if (POP && POP.books) view = popBooks();
+  else if (POP && POP.arc) view = ARC ? popArc() : null;
+  else if (POP && POP.space) view = SPACE ? popSpace() : null;
+  else {
+    const c = POP && (TAB === 'daily' || TAB === 'sys') ? dailyResult() : null;
+    const day = c && POP.day ? c.days.find((d) => d.date === POP.day) : null;
+    const row = c && POP.cell ? c.rows.find((r) => `${r.date}|${r.sku}` === POP.cell) : null;
+    view = row ? popCell(c, row) : day ? popDay(c, day) : null;
+    back = row && day ? `<button class="pop-back" data-back>← กลับไปรายการ SKU ของวันที่ ${esc(dm(day.date))}</button>` : '';
+  }
   /* ข้อมูลชุดใหม่อาจไม่มีวันหรือ SKU ที่เปิดค้างไว้แล้ว ปิดไปเลย */
   if (!view) POP = null;
   document.documentElement.classList.toggle('pop-open', !!view);
   box.classList.toggle('open', !!view);
   if (!view) { box.innerHTML = ''; return; }
-  const back = row && day ? `<button class="pop-back" data-back>← กลับไปรายการ SKU ของวันที่ ${esc(dm(day.date))}</button>` : '';
+  /* หน้าต่างย้ายเดือนเก่าวาดใหม่ทุกวินาทีระหว่างรอ อย่าดึงเคอร์เซอร์ออกจากช่องที่คนกำลังเลือกอยู่ */
+  const had = box.contains(document.activeElement);
   box.innerHTML = `<div class="modal-box">
       <div class="modal-header">
         <div>${back}<h3 id="popTitle">${esc(view.title)}</h3><p>${esc(view.sub)}</p></div>
@@ -1721,7 +1795,7 @@ function renderPop() {
       </div>
       <div class="modal-body">${view.body}</div>
     </div>`;
-  box.querySelector('[data-close]').focus();
+  if (!had || !(POP && (POP.arc || POP.space))) box.querySelector('[data-close]').focus();
 }
 
 /** at = จุดที่กด หน้าต่างขยายออกจากตรงนั้น เปลี่ยนเนื้อหาระหว่างเปิดอยู่ไม่ขยายซ้ำ */
@@ -2102,6 +2176,395 @@ async function markAll() {
   await saveLog('แก้แล้ว', sysRows().opens.map((e) => logItem(WHO, e)));
 }
 
+/* ── ไฟล์เก็บของเดือนเก่า ───────────────────────────────────────────────── */
+
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const yy = (d) => String((+String(d).slice(0, 4) + 543) % 100).padStart(2, '0');
+const monthText = (d) => (d ? `${MONTHS[+String(d).slice(5, 7) - 1]} ${yy(d)}` : '');
+const rangeText = (from, to) => (from ? `${dm(from)}/${yy(from)}` : '') + '–' + (to ? `${dm(to)}/${yy(to)}` : '');
+const bookInfo = (id) => (BOOKS ? BOOKS.books.find((b) => b.id === id) : null) || null;
+
+/** ป้ายเลือกไฟล์ ดูไฟล์เก็บอยู่บอกช่วงวันที่ ไฟล์หลักมีป้ายเปิดรายการไฟล์เก็บ (สคริปต์รุ่นเก่าไม่มีป้ายนี้) */
+function bookPill() {
+  if (BOOK) {
+    const b = bookInfo(BOOK);
+    return `<button class="pill-btn book" data-books>📁 ไฟล์เก็บ <b>${esc(b ? rangeText(b.from, b.to) : '')}</b> ▾</button>`
+      + `<button class="pill-btn" data-book="">← กลับไฟล์หลัก</button>`;
+  }
+  if (!BOOKS) return '';
+  const n = BOOKS.books.length;
+  return (BOOKS.run ? `<button class="pill-btn warn" data-arc-open>📦 ย้ายเดือนเก่าค้างอยู่ — กดดู</button>` : '')
+    + `<button class="pill-btn" data-books>📁 ${n ? `เดือนเก่า <b>${n}</b> ไฟล์` : 'เดือนเก่า'}</button>`;
+}
+
+/** ถามรายการไฟล์เก็บ เงียบ ๆ ไม่ขึ้นสายพานรอ สคริปต์รุ่นก่อนตอบแค่ app จึงรู้ว่ายังไม่มีไฟล์เก็บ */
+async function loadBooks() {
+  const url = WmsSettings.cutUrl();
+  if (!url) return;
+  try {
+    const r = await WmsGas.json(url, 'cut-books', { retries: 1, timeoutMs: 60000 });
+    if (r.error) throw new Error(r.error);
+    if (r.app !== 'cut') return;
+    BOOKS_OLD = !r.books;
+    BOOKS = r.books ? r : null;
+    if (ARC && r.books && !ARC.busy && !ARC.done) ARC.run = r.run;
+  } catch (e) {
+    console.warn('อ่านรายการไฟล์เก็บไม่สำเร็จ —', e.message);
+  }
+  renderSrc();
+  if (POP && (POP.books || POP.arc)) renderPop();
+}
+
+function clearViews() {
+  DAILY = null;
+  CELLS = null;
+  FIX = null;
+  KIND = '';
+  TDIR = '';
+  Q = '';
+  GAIN = 0;
+  VERIFIED = 0;
+  PICK.clear();
+  TPICK.clear();
+  PICK_MSG = null;
+  TPICK_MSG = null;
+}
+
+function readBookCache(id) {
+  try {
+    const r = JSON.parse(localStorage.getItem(BOOK_CACHE(id)) || 'null');
+    return r && r.app === 'cut' && r.kinds && r.recon ? r : null;
+  } catch (e) { return null; }
+}
+
+/** สลับไปดูไฟล์เก็บ ผลที่เคยโหลดอยู่ในเครื่องเปิดทันที ไฟล์เก็บไม่เปลี่ยนแล้ว ไม่ต้องถามใหม่ */
+async function openBook(id) {
+  if (BUSY || id === BOOK) { POP = null; renderPop(); return; }
+  if (!id) { closeBook(); return; }
+  if (!BOOK) MAIN = { raw: RAW, ledger: LEDGER };
+  BOOK = id;
+  SWITCHING = true;
+  BEFORE = null;
+  ERR = '';
+  POP = null;
+  RAW = readBookCache(id);
+  LEDGER = null;
+  clearViews();
+  render();
+  scrollTo(0, 0);
+  if (!RAW) { await loadBook(false); return; }
+  await loadLedger();
+}
+
+function closeBook() {
+  BOOK = '';
+  ERR = '';
+  POP = null;
+  RAW = MAIN ? MAIN.raw : null;
+  LEDGER = MAIN ? MAIN.ledger : null;
+  MAIN = null;
+  if (!RAW) readCache();
+  clearViews();
+  render();
+  loadFixLog();
+  WATCH.now();
+}
+
+/** fresh = กดตรวจไฟล์เก็บใหม่ ไม่ใส่ = อ่านผลที่เก็บไว้ (ครั้งแรกสคริปต์ตรวจให้แล้วเก็บ อาจใช้เวลาไม่กี่นาที) */
+async function loadBook(fresh) {
+  const url = WmsSettings.cutUrl();
+  const id = BOOK;
+  if (!url || !id || BUSY) return;
+  ERR = '';
+  if (fresh) { SWITCHING = false; BEFORE = snapshot(); }
+  const say = (sec) => { BUSY = `กำลังเปิดไฟล์เก็บ${fresh ? ' ตรวจใหม่' : ''}… ${sec ? `${sec} วินาที` : ''}`; renderSrc(); };
+  say(0);
+  renderBody();
+  try {
+    const opts = { retries: fresh ? 0 : 1, timeoutMs: TIMEOUT, onProgress: say };
+    const r = fresh
+      ? await WmsShared.press(url, 'cut-check', { book: id }, opts)
+      : await WmsShared.read(url, `cut-check&book=${encodeURIComponent(id)}`, opts);
+    if (r.busy && !r.kinds) throw new Error('มีคนกำลังตรวจไฟล์เก็บนี้อยู่ ลองใหม่อีกครู่');
+    if (r.error) throw new Error(r.error);
+    if (r.app !== 'cut' || !r.kinds) throw new Error('คำตอบไม่ใช่ของสคริปต์เช็คตัดสต๊อก');
+    if (BOOK !== id) return;
+    RAW = r;
+    clearViews();
+    saveCache(BOOK_CACHE(id), r);
+  } catch (e) {
+    if (BOOK !== id) return;
+    ERR = e.message;
+    BUSY = '';
+    BEFORE = null;
+    SWITCHING = false;
+    render();
+    return;
+  }
+  await loadLedger();
+}
+
+/* ── ย้ายเดือนเก่าออก ── */
+
+/** เดือนที่เลือกเก็บไว้ในไฟล์หลักได้: ตั้งแต่เดือนถัดจากเดือนแรกที่มีข้อมูล ถึงเดือนนี้ */
+function keepMonths() {
+  const first = (BOOKS && BOOKS.main.from) || (RAW && !BOOK ? RAW.period.from : '');
+  const now = new Date();
+  const end = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  if (!first) return [end];
+  const out = [];
+  let y = +first.slice(0, 4), m = +first.slice(5, 7) + 1;
+  for (;;) {
+    if (m > 12) { m = 1; y++; }
+    const d = `${y}-${String(m).padStart(2, '0')}-01`;
+    if (d > end) break;
+    out.push(d);
+    m++;
+  }
+  return out.length ? out : [end];
+}
+
+function openArc() {
+  if (!ARC) {
+    const run = BOOKS && BOOKS.run;
+    const months = keepMonths();
+    ARC = { keep: run ? run.keep : months[months.length - 1], plan: null, run: run || null, busy: '', err: '', armed: false, done: null, left: null };
+  }
+  POP = { arc: true };
+  renderPop();
+}
+
+async function arcCall(step, onProgress) {
+  const url = WmsSettings.cutUrl();
+  const r = await WmsGas.post(url, { op: 'archive', step, keep: ARC.keep, by: me() }, { timeoutMs: TIMEOUT, onProgress });
+  if (r && r.error === 'ไม่รู้จักคำสั่งนี้') throw new Error('สคริปต์ cut-api.gs ยังเป็นรุ่นเก่า ให้วางโค้ดใหม่แล้ว Deploy เป็น New version');
+  if (!r || r.error) throw new Error(r ? r.error : 'สคริปต์ไม่ตอบ');
+  return r;
+}
+
+/** ทำทีละขั้น สคริปต์ทำได้รอบละราว 4 นาที ยังไม่จบตอบ more ก็ส่งต่อ หน้าต่างปิดไปก็ยังทำต่อ เปิดมาเห็นความคืบหน้า */
+async function arcStep(step) {
+  if (!ARC || ARC.busy) return;
+  ARC.err = '';
+  ARC.armed = false;
+  const label = { plan: 'กำลังนับแถวในไฟล์หลัก', copy: 'กำลังทำสำเนาไฟล์เก็บ', trim: 'กำลังลบเดือนเก่าออกจากไฟล์หลัก', cancel: 'กำลังยกเลิก' }[step];
+  const tick = (sec) => { ARC.busy = `${label}… ${sec ? `${sec} วินาที` : ''}`; if (POP && POP.arc) renderPop(); };
+  tick(0);
+  try {
+    for (let round = 0; round < 40; round++) {
+      const r = await arcCall(step, tick);
+      if (step === 'plan') { ARC.plan = r; if (r.run) ARC.run = r.run; break; }
+      if (step === 'cancel') { ARC.run = null; ARC.plan = null; ARC.left = r.left || null; break; }
+      if (r.busy) { ARC.run = r.run || ARC.run; await new Promise((ok) => setTimeout(ok, 20000)); continue; }
+      if (r.done) { ARC.done = r; ARC.run = null; break; }
+      ARC.run = r.run;
+      if (!r.more) break;
+      if (POP && POP.arc) renderPop();
+    }
+  } catch (e) {
+    ARC.err = e.message;
+  }
+  ARC.busy = '';
+  if (POP && POP.arc) renderPop();
+  if (step !== 'plan') await loadBooks();
+  /* ไฟล์หลักเหลือแค่เดือนใหม่แล้ว ตรวจใหม่ให้เลย ผลชุดเดิมยังมีเดือนเก่าปนอยู่ */
+  if (ARC && ARC.done && !BOOK) {
+    /* รายการที่หายไปคือรายการของเดือนที่ย้ายออก ไม่ใช่รายการที่แก้แล้ว ไม่ต้องบอกว่าที่ต้องแก้ลดลง */
+    SWITCHING = true;
+    run();
+  }
+}
+
+function stepItem(n, text, state) {
+  return `<li class="${state}"><i>${state === 'done' ? '✓' : n}</i><span>${text}</span></li>`;
+}
+
+function arcCheckTable(list) {
+  if (!list || !list.length) return '';
+  return `<div class="tx-wrap"><table class="tx-tbl">
+    <thead><tr><th>แท็บ</th><th class="num">แถวเดือนเก่าในไฟล์หลัก</th><th class="num">ในไฟล์เก็บ</th><th>ผล</th></tr></thead>
+    <tbody>${list.map((c) => `<tr><td class="nw">${esc(c.tab)}</td><td class="num">${f(c.rows)}</td><td class="num">${f(c.copy)}</td>
+      <td>${c.ok ? '<span class="tx-ok">ครบ</span>' : `<span class="tx-neg">ไม่ตรงวันที่ ${esc(dm(c.day))}</span>`}${c.formula ? '<span class="tx-sub">ดึงด้วยสูตร ในไฟล์หลักไม่ลบ</span>' : ''}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function popArc() {
+  const a = ARC;
+  const run = a.run;
+  const stage = a.done ? 'done' : run ? run.stage : 'new';
+  const keepLabel = `ย้ายข้อมูลก่อน 1 ${monthText(a.keep)}`;
+  const steps = `<ol class="arc-steps">
+    ${stepItem(1, 'นับว่าแต่ละแท็บมีเดือนเก่ากี่แถว — ยังไม่แตะไฟล์', stage === 'new' ? 'now' : 'done')}
+    ${stepItem(2, 'ทำสำเนาทั้งไฟล์เป็นไฟล์เก็บ แล้วเช็คว่าสำเนามีครบทุกวัน — ไฟล์หลักยังไม่ถูกลบอะไร', stage === 'new' ? '' : ['ready', 'trim', 'done'].includes(stage) ? 'done' : 'now')}
+    ${stepItem(3, 'ลบเดือนเก่าออกจากไฟล์หลัก — เช็คซ้ำอีกรอบก่อนลบทุกแท็บ', stage === 'done' ? 'done' : ['ready', 'trim'].includes(stage) ? 'now' : '')}
+  </ol>`;
+  let body = '';
+  if (a.busy) body += `<p class="arc-wait">⏳ ${esc(a.busy)}</p><p class="tx-note">ปิดหน้าต่างนี้ได้ งานยังทำต่อ แต่อย่าปิดหน้าเว็บนี้จนกว่าจะเสร็จ</p>`;
+  if (a.err) body += `<div class="tx-err" style="margin:8px 0">${esc(a.err)}</div>`;
+
+  if (stage === 'done') {
+    const d = a.done;
+    body += `<div class="why-box why-stock"><p class="why-say">✓ ย้ายเสร็จแล้ว ไฟล์หลักเริ่มตั้งแต่ 1 ${esc(monthText(a.keep))}</p>
+      <ul class="why-pts">
+        <li>ลบจากไฟล์หลัก: ${esc(d.cut.map((c) => `${c.tab} ${f(c.rows)} แถว`).join(' · ') || '—')}</li>
+        ${d.frozen && d.frozen.length ? `<li>แท็บที่ดึงด้วยสูตรไม่ได้ลบ ข้อมูลเดือนเก่าของแท็บนั้นยังอยู่ในไฟล์หลัก ในไฟล์เก็บเป็นค่าคงที่</li>` : ''}
+        <li>ไฟล์เก็บ: <a href="${esc(d.book.url)}" target="_blank" rel="noopener">${esc(d.book.name)} ↗</a></li>
+        <li>ดูเดือนเก่าได้ที่ป้าย 📁 เดือนเก่า บนแถบด้านบน หน้า LOT/PO ขายออกเลือกเดือนเก่าได้ตามเดิม</li>
+      </ul></div>
+      ${d.frozen && d.frozen.length ? `<p class="tx-note"><b>ยังเหลืออีกขั้น:</b> แท็บ Transaction ยังดึงเดือนเก่าด้วยสูตร ไฟล์จึงยังไม่เล็กลงเท่าที่ควร
+        กดปุ่มด้านล่าง จะได้สูตรใหม่ไปวาง แล้วคืนช่องว่าง</p>` : ''}
+      <div class="arc-row">${d.frozen && d.frozen.length ? '<button class="pk-go" data-space>🧹 แก้สูตร Transaction + คืนช่องว่าง →</button>' : ''}
+        <button class="${d.frozen && d.frozen.length ? 'tx-opt' : 'pk-go'}" data-book="${esc(d.book.id)}">ดูไฟล์เก็บนี้</button><button class="tx-opt" data-close>ปิด</button></div>`;
+    return { title: '📦 ย้ายเดือนเก่าออก', sub: keepLabel, body: steps + body };
+  }
+
+  if (stage === 'new') {
+    const months = keepMonths();
+    body += `<p class="tx-note" style="margin-top:0">Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง ย้ายเดือนที่ปิดแล้วไปไฟล์เก็บ ข้อมูลไม่หาย และยังเปิดดูในหน้านี้ได้
+      · แท็บ Report ตัดที่วันที่ 1 พอดี ส่วน TRcloud กับ Transaction เก็บช่วงทับกันไว้ ${a.plan ? a.plan.overlap : 7} วันทั้งสองไฟล์ ออเดอร์คาบเดือนจะได้ยังจับคู่เจอ</p>
+      <div class="arc-row"><label for="arcKeep">เก็บไว้ในไฟล์หลักตั้งแต่</label>
+        <select id="arcKeep" ${a.busy ? 'disabled' : ''}>${months.map((m) => `<option value="${m}" ${m === a.keep ? 'selected' : ''}>1 ${monthText(m)}</option>`).join('')}</select>
+        <button class="tx-opt" data-arc="plan" ${a.busy ? 'disabled' : ''}>นับก่อน</button></div>`;
+    if (a.left) body += `<p class="tx-note">ยกเลิกแล้ว ไฟล์สำเนาที่ทำไว้ยังอยู่ใน Drive: <a href="${esc(a.left.url)}" target="_blank" rel="noopener">${esc(a.left.name)} ↗</a> ไม่ใช้แล้วลบเองได้</p>`;
+    const p = a.plan && a.plan.keep === a.keep ? a.plan : null;
+    if (p) {
+      body += `<div class="tx-wrap"><table class="tx-tbl">
+        <thead><tr><th>แท็บ</th><th class="num">ทั้งหมด</th><th class="num">ย้ายออก</th><th class="num">เหลือในไฟล์หลัก</th><th>หมายเหตุ</th></tr></thead>
+        <tbody>${p.tabs.map((t) => `<tr><td class="nw">${esc(t.tab)}</td><td class="num">${f(t.rows)}</td><td class="num">${f(t.move)}</td><td class="num">${f(t.rows - t.move)}</td>
+          <td>${t.formula ? `ดึงด้วยสูตร ลบในไฟล์หลักไม่ได้ (${f(t.old)} แถวเดือนเก่าค้างอยู่) · ในไฟล์เก็บจะเป็นค่าคงที่`
+            : `ย้ายแถวก่อน ${esc(dm(t.cut))}/${esc(yy(t.cut))}${t.blank ? ` · ${f(t.blank)} แถวไม่มีวันที่ ไม่ย้าย` : ''}`}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+      if (p.msg) body += `<div class="tx-err" style="margin:8px 0">${esc(p.msg)}</div>`;
+      else body += `<p class="tx-note">ไฟล์เก็บจะชื่อ "… · เก็บ ${esc(p.from)} ถึง ${esc(p.to)}" อยู่โฟลเดอร์เดียวกับไฟล์หลัก</p>`;
+      body += `<div class="arc-row"><button class="pk-go" data-arc="copy" ${!p.ok || a.busy ? 'disabled' : ''}>② ทำสำเนาไฟล์เก็บ</button></div>`;
+    }
+    return { title: '📦 ย้ายเดือนเก่าออก', sub: keepLabel, body: steps + body };
+  }
+
+  /* มีงานค้างอยู่ (ของเครื่องนี้หรือเครื่องอื่น) */
+  if (run.url) body += `<p class="tx-note" style="margin-top:0">ไฟล์เก็บ: <a href="${esc(run.url)}" target="_blank" rel="noopener">${esc(run.name)} ↗</a>${run.by ? ` · เริ่มโดย ${esc(run.by)}` : ''}</p>`;
+  if (['cut', 'freeze', 'verify'].includes(stage)) {
+    const what = { cut: 'ลบเดือนใหม่ออกจากสำเนา', freeze: 'เขียนแท็บที่ดึงด้วยสูตรเป็นค่าคงที่', verify: 'เช็คว่าสำเนามีครบทุกวัน' }[stage];
+    body += `<p>ทำถึง: <b>${esc(what)}</b>${run.tab ? ` · แท็บ ${esc(run.tab)}` : ''}${stage === 'freeze' && run.of ? ` · ${f(Math.max(0, run.done - 2))} / ${f(run.of)} แถว` : ''}</p>
+      <div class="arc-row"><button class="pk-go" data-arc="copy" ${a.busy ? 'disabled' : ''}>ทำต่อ</button>
+      <button class="tx-opt" data-arc="cancel" ${a.busy ? 'disabled' : ''}>ยกเลิก</button></div>`;
+  } else if (stage === 'failed') {
+    body += arcCheckTable(run.check);
+    body += `<div class="tx-err" style="margin:8px 0">${esc(run.msg)}</div>
+      <div class="arc-row"><button class="tx-opt" data-arc="cancel" ${a.busy ? 'disabled' : ''}>ยกเลิก แล้วเริ่มใหม่</button></div>`;
+  } else {
+    body += arcCheckTable(run.check);
+    if (stage === 'trim' && run.cut && run.cut.length) body += `<p class="tx-note">ลบไปแล้ว: ${esc(run.cut.map((c) => `${c.tab} ${f(c.rows)} แถว`).join(' · '))}</p>`;
+    body += `<p class="tx-note">สำเนามีครบทุกวันแล้ว เปิดดูไฟล์เก็บก่อนก็ได้ ขั้นต่อไปลบเดือนเก่าออกจากไฟล์หลัก (สคริปต์เช็คซ้ำก่อนลบทุกแท็บ ถ้าไม่ตรงจะไม่ลบ)</p>
+      <div class="arc-row">
+        <button class="arc-danger" data-arc="${a.armed ? 'trim' : 'arm'}" ${a.busy ? 'disabled' : ''}>${a.armed ? 'กดอีกครั้งเพื่อยืนยัน ลบเลย' : stage === 'trim' ? '③ ลบต่อให้จบ' : '③ ลบเดือนเก่าออกจากไฟล์หลัก'}</button>
+        ${stage === 'ready' ? `<button class="tx-opt" data-arc="cancel" ${a.busy ? 'disabled' : ''}>ยกเลิก</button>` : ''}
+      </div>`;
+  }
+  return { title: '📦 ย้ายเดือนเก่าออก', sub: `ย้ายข้อมูลก่อน 1 ${monthText(run.keep)}`, body: steps + body };
+}
+
+const millions = (n) => (n < 1e5 ? f(n) : `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '')} ล้าน`);
+
+function openSpace() {
+  if (!SPACE) SPACE = { data: null, busy: '', err: '', freed: null, copied: false };
+  POP = { space: true };
+  renderPop();
+  if (!SPACE.data && !SPACE.busy) spaceStep('space');
+}
+
+/** space = นับช่องทุกแท็บและทำสูตรแนะนำ (อ่านอย่างเดียว) shrink = ลบแถวและคอลัมน์ว่างท้ายแท็บข้อมูล */
+async function spaceStep(step) {
+  const url = WmsSettings.cutUrl();
+  if (!url || !SPACE || SPACE.busy) return;
+  SPACE.err = '';
+  const label = step === 'shrink' ? 'กำลังคืนช่องว่าง' : 'กำลังนับช่องในไฟล์หลัก';
+  const tick = (sec) => { SPACE.busy = `${label}… ${sec ? `${sec} วินาที` : ''}`; if (POP && POP.space) renderPop(); };
+  tick(0);
+  try {
+    const r = await WmsGas.post(url, { op: 'archive', step, by: me() }, { timeoutMs: TIMEOUT, onProgress: tick });
+    if (r && r.error === 'ไม่รู้จักขั้นนี้') throw new Error('สคริปต์ cut-api.gs ยังเป็นรุ่นเก่า ให้วางโค้ดใหม่แล้ว Deploy เป็น New version');
+    if (r && r.busy) throw new Error('มีคนกำลังย้ายเดือนเก่าหรือคืนช่องว่างอยู่ ลองใหม่อีกครู่');
+    if (!r || r.error) throw new Error(r ? r.error : 'สคริปต์ไม่ตอบ');
+    /* คืนช่องว่างไม่ได้ทำสูตรแนะนำใหม่ ใช้อันเดิม */
+    if (step === 'shrink') { SPACE.freed = r.freed; r.tip = SPACE.data ? SPACE.data.tip : null; }
+    SPACE.data = r;
+    if (BOOKS) BOOKS.main.cells = r.cells;
+  } catch (e) {
+    SPACE.err = e.message;
+  }
+  SPACE.busy = '';
+  if (POP && (POP.space || POP.books)) renderPop();
+  renderSrc();
+}
+
+function popSpace() {
+  const sp = SPACE;
+  const d = sp.data;
+  let body = '';
+  if (sp.busy) body += `<p class="arc-wait">⏳ ${esc(sp.busy)}</p>`;
+  if (sp.err) body += `<div class="tx-err" style="margin:8px 0">${esc(sp.err)}</div>`;
+  if (!d) return { title: '🧹 ช่องในไฟล์หลัก', sub: 'Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง ช่องว่างก็นับ', body };
+  const pct = Math.min(100, (d.cells / d.limit) * 100);
+  body += `<div class="sp-meter">ใช้ไป <b>${millions(d.cells)}</b> จาก ${millions(d.limit)} ช่อง (${pct.toFixed(0)}%)
+    ${d.free ? ` · คืนช่องว่างได้อีกราว <b>${millions(d.free)}</b> ช่อง` : ''}
+    <div class="sp-bar"><div class="sp-fill ${pct >= 95 ? 'full' : pct >= 85 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div></div>`;
+  if (sp.freed != null) body += `<p class="tx-ok">✓ คืนช่องว่างแล้ว ${sp.freed > 0 ? `${millions(sp.freed)} ช่อง` : '— ไม่มีช่องว่างให้คืนแล้ว'}</p>`;
+
+  const t = d.tip;
+  if (t && t.formula) {
+    body += `<div class="sp-tip"><b>แก้สูตรแท็บ Transaction</b><br>
+      เดือนก่อน 1 ${esc(monthText(t.keep))} อยู่ในไฟล์เก็บแล้ว แต่สูตรยังดึงตั้งแต่แถวแรกของต้นทาง
+      แถวแรกที่ยังต้องใช้คือแถว ${f(t.row)} (วันที่ ${esc(dm(t.date))}/${esc(yy(t.date))}) สูตรใหม่ไม่ดึง ${f(t.drop)} แถวแรก แต่ยังดึงหัวตารางเหมือนเดิม
+      <textarea readonly id="spFormula" aria-label="สูตรใหม่ของแท็บ Transaction">${esc(t.formula)}</textarea>
+      <div class="arc-row" style="margin:0"><button class="pk-go" data-copy-formula>${sp.copied ? '✓ คัดลอกแล้ว' : '📋 คัดลอกสูตร'}</button></div>
+      <ol>
+        <li>เปิดไฟล์หลัก แท็บ <b>ตัดสต๊อกระบบ Transaction</b> คลิกช่อง A1 แล้ววางทับสูตรเดิม</li>
+        <li>รอจนข้อมูลขึ้นครบ (แถวบนสุดเป็นหัวตาราง Date, Sup, …)</li>
+        <li>กลับมากด <b>นับใหม่</b> แล้วกด <b>🧹 คืนช่องว่าง</b> ไฟล์จึงจะเล็กลงจริง</li>
+      </ol></div>`;
+  } else if (t && t.row) {
+    body += `<p class="tx-note">สูตรแท็บ Transaction เริ่มจากก้อนที่ยังใช้อยู่แล้ว ไม่ต้องแก้</p>`;
+  }
+
+  const rows = d.tabs.slice().sort((a, b) => b.cells - a.cells);
+  body += `<div class="tx-wrap"><table class="tx-tbl">
+    <thead><tr><th>แท็บ</th><th class="num">แถว × คอลัมน์</th><th class="num">ช่อง</th><th class="num">คืนได้</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td class="nw">${esc(r.tab)}${!r.key ? '<span class="tx-sub">ไม่ใช่แท็บข้อมูล ไม่แตะ</span>' : r.odd ? '<span class="tx-sub">สูตรแบบอื่น ไม่แตะ</span>' : ''}</td>
+      <td class="num">${f(r.rows)} × ${f(r.cols)}</td><td class="num">${f(r.cells)}</td><td class="num">${r.free ? f(r.free) : '—'}</td></tr>`).join('')}</tbody>
+  </table></div>
+  <p class="tx-note">คืนเฉพาะคอลัมน์ว่างทางขวาและแถวว่างท้ายแท็บข้อมูล ข้อมูลไม่หาย แท็บที่วางเองเหลือแถวว่างไว้ 1,000 แถว วางยาวกว่านั้นชีตเพิ่มแถวให้เอง
+    แท็บที่ดึงด้วยสูตรเก็บแถวไว้เท่าที่สูตรดึงได้มากสุด</p>
+  <div class="arc-row">
+    <button class="pk-go" data-space-go ${!d.free || sp.busy ? 'disabled' : ''}>🧹 คืนช่องว่าง</button>
+    <button class="tx-opt" data-space-reload ${sp.busy ? 'disabled' : ''}>นับใหม่</button>
+  </div>`;
+  return { title: '🧹 ช่องในไฟล์หลัก', sub: 'Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง ช่องว่างก็นับ', body };
+}
+
+function popBooks() {
+  const list = BOOKS ? BOOKS.books : [];
+  const main = BOOKS ? BOOKS.main : null;
+  const item = (id, title, sub, url) => `<div class="bk-item ${id === BOOK ? 'on' : ''}">
+      <button class="bk-pick" data-book="${esc(id)}"><b>${title}</b><small>${sub}</small></button>
+      ${url ? `<a class="bk-open" href="${esc(url)}" target="_blank" rel="noopener">เปิดไฟล์ ↗</a>` : ''}
+    </div>`;
+  let body = `<div class="bk-list">
+    ${item('', '📄 ไฟล์หลัก', main && main.from ? `ตั้งแต่ ${esc(rangeText(main.from, ''))} ถึงปัจจุบัน · ข้อมูลอัปเดตทุกวัน` : 'ข้อมูลอัปเดตทุกวัน', main ? main.url : '')}
+    ${list.slice().reverse().map((b) => item(b.id, `📁 ${esc(monthText(b.from))} – ${esc(monthText(b.to))}`,
+      `${esc(rangeText(b.from, b.to))}${b.at ? ` · ย้ายเมื่อ ${esc(atText(b.at))}` : ''}${b.by ? ` โดย ${esc(b.by)}` : ''}${b.moved ? `<br>${esc(b.moved)}` : ''}`, b.url)).join('')}
+  </div>`;
+  if (!list.length) body += `<p class="tx-note">ยังไม่มีไฟล์เก็บ เดือนเก่าทั้งหมดยังอยู่ในไฟล์หลัก</p>`;
+  if (!BOOK) {
+    const cells = main && main.cells ? `ตอนนี้ไฟล์หลักใช้ไป <b>${millions(main.cells)}</b> จาก ${millions(main.limit)} ช่อง · ` : '';
+    body += `<div class="bk-sep"><b>ไฟล์ใกล้เต็ม?</b><p class="tx-note" style="margin-top:4px">${cells}Google Sheet หนึ่งไฟล์รับได้ 10 ล้านช่อง ช่องว่างก็นับ พอเต็มจะวาง Report เพิ่มไม่ได้
+      ย้ายเดือนที่ปิดแล้วไปไฟล์เก็บ ข้อมูลไม่หาย และการตรวจจะเร็วขึ้น</p>
+      <div class="arc-row"><button class="pk-go" data-arc-open>📦 ย้ายเดือนเก่าออก…</button>
+        <button class="tx-opt" data-space>🧹 ช่องในไฟล์ / คืนช่องว่าง</button></div></div>`;
+  }
+  return { title: '📁 เดือนเก่า', sub: 'เลือกไฟล์ที่จะดู ไฟล์เก็บอ่านอย่างเดียว ข้อมูลไม่เปลี่ยนแล้ว', body };
+}
+
 /* ── รวมหน้า ────────────────────────────────────────────────────────────── */
 
 function renderBody() {
@@ -2155,6 +2618,26 @@ $('sum').addEventListener('click', (e) => {
 $('pop').addEventListener('click', (e) => {
   /* กดที่พื้นหลังนอกกล่องก็ปิด */
   if (e.target === e.currentTarget || e.target.closest('[data-close]')) { closePop(); return; }
+  const book = e.target.closest('[data-book]');
+  if (book) { openBook(book.dataset.book); return; }
+  if (e.target.closest('[data-arc-open]')) { openArc(); return; }
+  if (e.target.closest('[data-space]')) { openSpace(); return; }
+  if (e.target.closest('[data-space-go]')) { spaceStep('shrink'); return; }
+  if (e.target.closest('[data-space-reload]')) { SPACE.freed = null; spaceStep('space'); return; }
+  if (e.target.closest('[data-copy-formula]') && SPACE && SPACE.data && SPACE.data.tip) {
+    copyText(SPACE.data.tip.formula).then((ok) => {
+      if (!ok) { const ta = $('spFormula'); if (ta) { ta.focus(); ta.select(); } return; }
+      SPACE.copied = true;
+      renderPop();
+    });
+    return;
+  }
+  const arc = e.target.closest('[data-arc]');
+  if (arc && ARC) {
+    if (arc.dataset.arc === 'arm') { ARC.armed = true; renderPop(); return; }
+    arcStep(arc.dataset.arc);
+    return;
+  }
   if (e.target.closest('[data-back]')) { openPop({ day: POP.day, cell: '' }); return; }
   if (e.target.closest('[data-why]')) { loadWhy(false); return; }
   if (e.target.closest('[data-why-reload]')) { loadWhy(true); return; }
@@ -2172,6 +2655,22 @@ $('pop').addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && POP) closePop();
+});
+
+$('pop').addEventListener('change', (e) => {
+  if (e.target.id !== 'arcKeep' || !ARC) return;
+  ARC.keep = e.target.value;
+  ARC.plan = null;
+  ARC.left = null;
+  renderPop();
+});
+
+/* ป้ายเลือกไฟล์บนแถบด้านบน วาดใหม่บ่อย จึงฟังที่กล่องแถบแทนการผูกทีละปุ่ม */
+$('src').addEventListener('click', (e) => {
+  if (e.target.closest('[data-books]')) { openPop({ books: true }, tapAt(e, e.target.closest('[data-books]'))); return; }
+  if (e.target.closest('[data-arc-open]')) { openArc(); return; }
+  const book = e.target.closest('[data-book]');
+  if (book) openBook(book.dataset.book);
 });
 
 $('body').addEventListener('change', (e) => {
@@ -2281,6 +2780,7 @@ $('body').addEventListener('input', (e) => {
 readCache();
 render();
 loadFixLog();
+loadBooks();
 /* เปิดหน้าแล้วถามทันทีว่ามีผลตรวจชุดกลางที่ใหม่กว่าในเครื่องนี้ไหม จากนั้นถามทุกนาที */
 const WATCH = WmsShared.watch(checkShared);
 WATCH.now();

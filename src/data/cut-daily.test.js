@@ -533,6 +533,18 @@ describe('wms-cut.js — บันทึกการแก้', () => {
     expect(st.done.map((m) => m.key).sort()).toEqual([KX, `t|${D}|R9|${B}|`].sort());
   });
 
+  it('รายการนอกช่วงของผลตรวจที่ดูอยู่ (เดือนที่ย้ายไปไฟล์เก็บ) ไม่ตัดสินว่าหาย และไม่ขึ้นในประวัติ', () => {
+    const OLD = '2026-02-20';
+    const kOld = `x|${OLD}|R1|${A}|`;
+    const log = [mark(KX, 100), mark(kOld, 100, { date: OLD }), { ...mark(`t|${OLD}|R9|${B}|`, 300, { date: OLD }), act: 'ตรวจแล้วหาย' }];
+    const st = WmsCut.fixState({ s: [], x: [], t: [] }, log, { x: 500, t: 500, s: 500 }, false, { from: '2026-03-01', to: '2026-03-31' });
+    expect(st.gone.map((m) => m.key)).toEqual([KX]);
+    expect(st.done.map((m) => m.key)).toEqual([KX]);
+    /* ดูไฟล์เก็บของกุมภา รายการของมีนาไม่เกี่ยว */
+    const feb = WmsCut.fixState({ s: [], x: [], t: [] }, log, { x: 500, t: 500, s: 500 }, false, { from: '2026-02-01', to: '2026-02-28' });
+    expect(feb.gone.map((m) => m.key)).toEqual([kOld]);
+  });
+
   it('ยังไม่ได้ตรวจหลังกด รายการไม่ครบ หรือยังไม่รู้รายการของระบบนั้น ไม่ตัดสินว่าหาย', () => {
     const log = [mark(KX, 100), mark(`s|${D}||${B}|`, 100)];
     expect(WmsCut.fixState({ s: [], x: [], t: [] }, log, { x: 50, t: 50, s: 50 }).gone).toEqual([]);

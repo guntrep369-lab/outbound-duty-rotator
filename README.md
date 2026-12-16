@@ -1243,8 +1243,9 @@ These aren't errors, so they appear only under ที่มาของยอด
 - TRcloud rows from department `IV`, which adjust stock and have nothing to do with orders.
 - Cuts that were reversed back to zero.
 
-The page warns when the Transaction tab ends on an exact multiple of 20,000 rows, because the tab's
-formula joins chunks of that size and may be cutting off newer rows. It also warns when a cut tab stops
+The page warns when the Transaction tab ends exactly where a chunk of its formula ends, because the
+formula may be cutting off newer rows. The script reads the chunks from the IMPORTRANGE calls in A1. For a
+formula it can't read, it falls back to an exact multiple of 20,000 rows. It also warns when a cut tab stops
 before the report does, since those orders would otherwise all look uncut.
 
 **Setup (once):**
@@ -1304,6 +1305,62 @@ script times itself:
   you can tell how close the file is to the limit.
 - Dates are formatted once per 15 minutes of clock time, not once per row. Formatting a date is a call to a
   Google service, which is slow when made for each of several hundred thousand rows.
+
+**When the file is full (old months to an archive file).** A Google Sheet holds 10 million cells, blank cells
+included. Once the file is full, no more report rows can be pasted. The page moves closed months to an archive
+file. Nothing is lost, and the page can still open the old months.
+
+- Press **📁 เดือนเก่า** on the bar at the top, then **📦 ย้ายเดือนเก่าออก…**. Pick the first month to keep in
+  the main file. It must be the 1st of a month that has ended, or of the current month.
+- The page works in three steps, and the main file is only touched in the last one:
+  1. **นับก่อน** counts the rows to move in each tab. Nothing changes.
+  2. **ทำสำเนาไฟล์เก็บ** copies the whole file into the same Drive folder, named `… · เก็บ <first day> ถึง <last
+     day>`. In the copy it removes the months that stay in the main file. It then counts rows per day in both
+     files, and every day must match. A large file takes several rounds of about 4 minutes. The page presses on
+     by itself, and a round that stops resumes where it left off.
+  3. **ลบเดือนเก่าออกจากไฟล์หลัก** needs two presses. It counts again for each tab first. A tab where the main
+     file has more rows than the copy for any day is not touched, because someone may have pasted rows in the
+     meantime. When every tab is done, the script adds a row to a new tab named `ไฟล์เก็บ` in the main file.
+- Report tabs are cut exactly on the 1st. The TRcloud and Transaction tabs keep 7 days on both sides of that date
+  in both files, so an order cut on the last days of a month and reported early in the next one (or the other
+  way round) still matches. The extra cut rows in each file count as `ตัดนอกช่วง`, not as mistakes.
+- A tab fed by a formula (the Transaction tab joins chunks with a formula) can't be cut in the main file,
+  because the formula would bring the rows back. The main file keeps it as it is. In the archive file it is
+  written as fixed values, so it no longer changes when the source does. To make that tab smaller, change its
+  formula to start from the first month that stays, as described in the next item. Change the formula only
+  after the move. If you change it first, the archive file gets no Transaction rows for the old months.
+- **🧹 ช่องในไฟล์ / คืนช่องว่าง** (in 📁 เดือนเก่า, and offered when a move finishes) shows how many of the 10
+  million cells each tab takes.
+  - After a move, it gives the new Transaction formula with a copy button. The new formula keeps the header
+    row (`A1:J1` of the source) and the chunks from the one that holds the first row still needed (7 days before
+    the first kept day). It drops the earlier chunks. The script reads the chunks from the formula in A1. It
+    never writes the formula: you paste it into A1 yourself.
+  - Changing the formula doesn't shrink the file by itself, because the rows the old formula filled stay as
+    empty rows. Press **นับใหม่**, then **🧹 คืนช่องว่าง**. This deletes empty columns on the right and empty
+    rows at the bottom of the five data tabs:
+    - Pasted tabs keep 1,000 spare rows. Pasting more rows than that makes the sheet add rows by itself.
+    - A formula tab keeps as many rows as its formula can return, so it never cuts off rows the formula fills.
+    - A formula the script can't read (not chunked IMPORTRANGE calls) is left alone, and so are all other tabs.
+- The warning that the Transaction tab is full now reads the chunk ends from the formula, so it still works
+  after the first chunks are dropped. When the tab ends exactly at the last chunk, add the next chunk at the end
+  of the formula.
+- A tab whose dates go back and forth (more than 300 separate blocks to delete) has to be sorted by its date
+  column first. The count step says which one.
+- **ยกเลิก** is allowed until the first tab of the main file is cut. It never deletes the copy and shows its link
+  instead, so you can delete it yourself.
+- To view an old month, press **📁 เดือนเก่า** and pick the archive file. The first open checks it once (a few
+  minutes). The result is saved for every device, because an archive file doesn't change. Export, the daily
+  comparison and the fix log work the same as for the main file. Fix-log items from other months are left as
+  they are and not marked as gone.
+- The Lot & PO Out page reads across files by itself. Each day comes from one file only, so the 7-day overlap
+  isn't counted twice.
+- An archive made by hand can be added to the `ไฟล์เก็บ` tab: first day, last day, name, link. A blank status
+  counts as done. The script opens only files listed in that tab.
+
+**Updating to the version with archive files:** paste the new `cut-api.gs`, choose `allowArchive` in the
+function list at the top of the editor and press Run once. Google asks for permission to copy the file and to
+open archive files. Then Deploy → Manage deployments → pencil icon → Version: New version → Deploy. Until
+then, the page doesn't show 📁 เดือนเก่า.
 
 ---
 

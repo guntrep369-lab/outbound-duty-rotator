@@ -48,7 +48,10 @@ function sheet(rows) {
     getLastColumn: () => (rows[0] ? rows[0].length : 0),
     getRange: (r, c, nr, nc) => {
       if (r + nr - 1 > rows.length || c + nc - 1 > rows[0].length) throw new Error(`อ่านเกินขอบชีต ${r},${c},${nr},${nc}`);
-      return { getValues: () => rows.slice(r - 1, r - 1 + nr).map((x) => x.slice(c - 1, c - 1 + nc)) };
+      return {
+        getValues: () => rows.slice(r - 1, r - 1 + nr).map((x) => x.slice(c - 1, c - 1 + nc)),
+        getFormula: () => (r === 1 && c === 1 && rows.formula) || '',
+      };
     },
   };
 }
@@ -578,6 +581,19 @@ describe('cut-api.gs — คำเตือน', () => {
     expect(run(fine('5001')).warnings).toEqual([]);
   });
 
+  it('สูตรที่ตัดก้อนต้นออกแล้ว (หัวตาราง + ก้อนหลัง) เตือนตามปลายก้อนในสูตร ไม่ใช่ 20,000 ลงตัว', () => {
+    const SRC = (a, b) => `IMPORTRANGE("ต้นทางสมมติ","Upload!A${a}:J${b}")`;
+    const at = (n) => {
+      const b = bookOf({ jst: [jst('5001', A, 1)], tx: [tx('5001', A, 1), ...Array.from({ length: n - 2 }, () => blank)], tr: [tr('5001', A, 1)] });
+      b[NAMES.tx].formula = `=VSTACK(\n ${SRC(1, 1)},\n ${SRC(140001, 160000)},\n ${SRC(160001, 180000)}\n)`;
+      return JSON.parse(api(b).doGet({ parameter: { api: 'cut-check' } }).text);
+    };
+    expect(at(40001).warnings.join()).toContain('เพิ่มก้อนต่อท้าย');
+    expect(at(40000).warnings).toEqual([]);
+    expect(at(20001).warnings.join()).toContain('20,001');
+    expect(at(20001).warnings.join()).toContain('ขยายช่วง');
+  });
+
   it('ข้อมูลตัดสต๊อกสั้นกว่า Report ต้องบอก ไม่งั้นจะดูเหมือนยังไม่ตัดทั้งหมด', () => {
     const r = run({ jst: [jst('5001', A, 1), jst('5002', A, 1, { date: when('2026-03-20') })], tx: [tx('5001', A, 1)], tr: [tr('5001', A, 1)] });
     expect(r.warnings).toHaveLength(2);
@@ -640,12 +656,28 @@ describe('cut-api.gs — อ่านชีต', () => {
     expect(r.rows).toEqual([]);
   });
 
-  it('ส่วนที่อ่านแท็บข้อมูลไม่มีคำสั่งเขียนลงชีต ที่เขียนมีแค่ส่วนบันทึกการแก้ และไม่ลบหรือแก้แถวเดิม', () => {
+  it('ส่วนที่อ่านแท็บข้อมูลไม่มีคำสั่งเขียนลงชีต บันทึกการแก้ไม่ลบหรือแก้แถวเดิม ลบแถวได้ที่เดียวคือส่วนย้ายเดือนเก่าออก', () => {
     const at = GS.indexOf('/* ── บันทึกการแก้');
+    const arc = GS.indexOf('/* ── ย้ายเดือนเก่าออก');
     expect(at).toBeGreaterThan(0);
+    expect(arc).toBeGreaterThan(at);
     expect(GS.slice(0, at)).not.toMatch(/\.(setValue|setValues|appendRow|insertSheet|deleteRow|deleteRows|clear|clearContent|setFormula)\b/);
     expect(GS.slice(0, at)).not.toMatch(/function doPost/);
-    expect(GS.slice(at)).not.toMatch(/\.(setValue|deleteRow|deleteRows|clear|clearContent|setFormula)\b/);
+    expect(GS.slice(at, arc)).not.toMatch(/\.(setValue|deleteRow|deleteRows|deleteSheet|clear|clearContent|clearContents|setFormula)\b/);
+    /*
+     * ในส่วนย้ายเดือนเก่า แถวข้อมูลถูกลบผ่าน dropRuns_ ที่เดียว (เรียกหลังนับเทียบแล้ว)
+     * shrink_ ลบได้เฉพาะแถวและคอลัมน์ว่างที่เลยข้อมูลไปแล้ว (เทสต์ใน cut-archive.test.js) ที่เหลือทำกับสำเนาหรือแท็บไฟล์เก็บที่เพิ่งสร้าง
+     */
+    const rest = GS.slice(arc);
+    const allowed = { deleteRows: ['dropRuns_', 'arcSheet_', 'shrink_'], clearContent: ['dropRuns_'], clearContents: ['arcFreeze_'], deleteSheet: ['arcCutCopy_'], deleteColumns: ['arcSheet_', 'shrink_'] };
+    const seen = [];
+    for (const m of rest.matchAll(/\.(deleteRows|deleteRow|clearContents|clearContent|clear|deleteSheet|deleteColumns|setFormula)\(/g)) {
+      const fns = rest.slice(0, m.index).match(/function (\w+)\(/g) || [];
+      const fn = (fns[fns.length - 1] || '').replace(/^function |\($/g, '');
+      seen.push(`${m[1]}@${fn}`);
+      expect(allowed[m[1]] || [], `${m[1]} ใน ${fn}`).toContain(fn);
+    }
+    expect(seen.length).toBeGreaterThan(0);
   });
 
   it('ไม่ส่งเลขคำสั่งซื้อออนไลน์กับเลขพัสดุออกไป ไม่จำเป็นต่อการเทียบ', () => {
@@ -678,6 +710,7 @@ describe('cut-api.gs — จับเวลาและไฟล์ใหญ่'
               if (r > 1) vi.setSystemTime(Date.now() + readMs);
               return sh.getRange(r, ...rest).getValues();
             },
+            getFormula: () => sh.getRange(r, ...rest).getFormula(),
           }),
         };
       },
@@ -1039,6 +1072,7 @@ describe('cut-api.gs — ข้อมูลกลาง', () => {
               if (r > 1 && slow.readMs) vi.setSystemTime(Date.now() + slow.readMs);
               return sh.getRange(r, ...rest).getValues();
             },
+            getFormula: () => sh.getRange(r, ...rest).getFormula(),
           }),
         };
       },
