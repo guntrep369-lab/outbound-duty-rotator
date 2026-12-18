@@ -10,7 +10,10 @@ export const SQL = readFileSync(new URL('../../supabase/team.sql', import.meta.u
 export const STUB = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz);
+create schema extensions;
+create function extensions.gen_salt(text) returns text language sql as $$ select '$2a$06$salt' $$;
+create function extensions.crypt(text, text) returns text language sql as $$ select '$2a$06$' || md5($1) $$;
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as

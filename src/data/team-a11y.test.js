@@ -86,11 +86,13 @@ describe('ตารางกะ', () => {
 describe('หน้าแรก / สมาชิก / ตั้งค่า / งานหัวหน้า', () => {
   const html = read('index.html');
   it('ข้อความแจ้งผล 9 จุด โปรแกรมอ่านจออ่านให้ (role=status)', () => {
-    ['load', 'auth', 'first', 'join', 'tk', 'team', 'imp', 'bk', 'share'].forEach(k =>
+    ['load', 'auth', 'first', 'join', 'pw', 'tk', 'team', 'imp', 'bk', 'share'].forEach(k =>
       expect(html, k).toMatch(new RegExp(`id="${k}-msg" role="status"`)));
   });
   it('ช่องในตารางสมาชิกมีชื่อช่อง', () => {
-    expect(html).toContain(`value="' + esc(m.name) + '" aria-label="ชื่อ"></td>`);
+    expect(html).toContain(`value="' + esc(m.name) + '" aria-label="ชื่อ">' + pend + '</td>'`);
+    expect(html).toContain(`'<select ' + attr + ' aria-label="เป็นใครในตารางกะ">`);
+    expect(html).toContain('<label for="pw-new">รหัสผ่านใหม่</label>');
     expect(html).toContain(`return '<select ' + attr + ' aria-label="บทบาท">'`);
   });
 });

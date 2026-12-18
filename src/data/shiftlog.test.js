@@ -1039,8 +1039,9 @@ describe('สมุดกะ — ตรวจตามกฎ web-design-guidelin
   it('6 กรอกผิด = ข้อความแดงใต้ช่อง แทนกล่องเด้ง · ปิดฟอร์มแล้วหาย (ตัวช่วยอยู่ใน team-ui.js ใช้ทุกหน้า)', () => {
     expect(html).toContain('<script src="../team-ui.js"></script>');
     expect(html).not.toContain('function fieldErr(');
-    // เหลือกล่องเด้งแค่รายการถูกคนอื่นลบไปแล้ว
-    expect((html.match(/alert\(/g) || []).length).toBe(1);
+    // เหลือกล่องเด้งแค่รายการถูกคนอื่นลบไปแล้ว + พนักงานกดลบรายการของคนอื่น (ไม่มีช่องให้ขึ้นข้อความใต้)
+    expect((html.match(/alert\(/g) || []).length).toBe(2);
+    expect(html).toContain("alert('ลบได้เฉพาะรายการที่คุณบันทึกเอง");
     ['ใส่เลขออเดอร์', 'เลือกว่าติดเพราะอะไร', 'ใส่เรื่องที่ต้องตามต่อ', 'เลือกว่าผิดแบบไหน', 'ใส่เวลาที่งานเสร็จ เช่น 23:10', 'ใส่เป็นจำนวนคน 0–99']
       .forEach(m => expect(html).toContain("'" + m + "');"));
     ['function closeForm(saved)', 'function clClose()', 'function errClose(saved)'].forEach(fn => {
@@ -1112,9 +1113,17 @@ describe('สมุดกะ — มือถือใช้ง่าย: ปุ
   });
   it('บันทึกในชื่อ: ชื่อที่เลือกในเครื่องนี้ก่อน ไม่มีใช้ชื่อบัญชี · ชื่อที่จำไว้ไม่ได้ทำงานกะนั้น ต้องเลือกใหม่', () => {
     expect(html).toContain("var WHO_KEY='wms:team:slWho';");
-    expect(html).toContain('function author(){return devWho()||acctName();}');
+    expect(html).toContain('function author(){return isStaff()?acctName():(devWho()||acctName());}');
     expect(fn('csWhoDef')).toContain('return {cur:w,ask:!ppl.some(function(p){return p.work&&whoVal(p)===w;})};');
     expect(fn('csSave')).toContain("if(wv==='?'){fieldErr('#cs-who','เลือกชื่อคนปิดกะ');return;}");
+  });
+  it('บัญชีพนักงาน: บันทึกในชื่อบัญชีเสมอ ไม่มีช่องเลือกชื่อ · ลบได้แค่ของตัวเอง · รู้บัญชีแล้ววาดแถบชื่อใหม่', () => {
+    expect(fn('whoOpts')).toContain("if(isStaff())return '';");
+    expect(fn('mayDelete')).toContain("if(!isStaff()||String((e&&e.by)||'')===acctName())return true;");
+    expect(fn('delEntry')).toContain('if(!e||!mayDelete(e))return;');
+    expect(fn('errDel')).toContain('!mayDelete(log()[_errEdit])');
+    expect(html).toContain('TeamGate.ready.then(function(){renderWho();renderClose();});');
+    expect(html).toContain("txt=info.staff?'พนักงานแก้ได้แค่สมุดกะ");
   });
   it('สีโหมดมืดของปุ่มปิดกะ / ไม่มี-มี', () => {
     const dark = read('team/team-dark.css');

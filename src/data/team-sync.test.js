@@ -326,6 +326,40 @@ describe('สิทธิ์และเน็ต', () => {
     expect(db.saves).toEqual([]);
   });
 
+  it('พนักงาน (staff) — ส่งแค่ก้อนสมุดกะ / OT · แก้ตารางกะในเครื่องถูกคืนเป็นของทีม', async () => {
+    const db = await backend();
+    const a = device(db, { data: DATA });
+    await a.sync.importData(DATA, { from: 'sheet' });
+    db.saves.length = 0;
+    const s = device(db, { role: 'staff', me: 'ต้น' });
+    await s.sync.sync();
+    await s.edit((d) => {
+      d.overrides['2026-12-09|สมชาย'] = 'W';
+      d.shiftLog = d.shiftLog || {};
+      d.shiftLog.z1 = { kind: 'order', date: '2026-12-18', by: 'ต้น', open: true };
+      d.ot['2026-12-18|สมชาย'] = 2;
+    });
+    await s.sync.sync();
+    expect(db.saves).toEqual([['roster/ot/2026-12', 'roster/shiftLog/2026-12']]);
+    expect(s.data.overrides['2026-12-09|สมชาย']).toBe(norm(DATA).overrides['2026-12-09|สมชาย']);
+    expect(s.last()).toBe('saved');
+    // แก้แต่ตารางกะ = ไม่ส่งอะไร บอกว่าพนักงานแก้ได้แค่สมุดกะ
+    db.saves.length = 0;
+    await s.edit((d) => { d.overrides['2026-12-10|สมชาย'] = 'L'; });
+    await s.sync.sync();
+    expect(db.saves).toEqual([]);
+    expect(s.log[s.log.length - 1]).toEqual(['readonly', { staff: true }]);
+    expect(s.data.overrides['2026-12-10|สมชาย']).toBe(norm(DATA).overrides['2026-12-10|สมชาย']);
+    // หน้าเติมค่าตั้งต้นกลับทันทีหลังคืนก้อน (เช่น วันหยุด) — ก็ยังไม่ส่งก้อนนั้น
+    const extra = [{ date: '2026-12-31', name: 'เติมเอง' }];
+    await s.edit((d) => { d.holidays = extra; });
+    await s.sync.sync();
+    s.data.holidays = extra;
+    s.sync.changed();
+    await s.sync.sync();
+    expect(db.saves).toEqual([]);
+  });
+
   it('เน็ตหลุด — บอกว่าต่อไม่ได้ ของยังอยู่ในเครื่อง ต่อได้แล้วส่งขึ้นเอง', async () => {
     const db = await backend();
     const a = device(db, { data: DATA });

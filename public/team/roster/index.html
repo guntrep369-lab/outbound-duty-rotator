@@ -2099,7 +2099,7 @@ function syncStatus(state,info){
   else if(state==='empty'){cls='err';
     if(info.head){txt='⚠ แอปทีมยังไม่มีตารางกะ · กดเพื่อยกข้อมูลเดิมขึ้น';act=function(){location.href='../'+TeamGate.q()+'#import';};}
     else txt='แอปทีมยังไม่มีตารางกะ — รอหัวหน้ายกข้อมูลเดิมขึ้น (ที่แก้ตอนนี้อยู่แค่เครื่องนี้)';}
-  else if(state==='readonly')txt='ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
+  else if(state==='readonly')txt=info.staff?'พนักงานแก้ได้แค่สมุดกะ — ที่แก้ตรงนี้ไม่ถูกเก็บ ใช้ฉบับของทีม':'ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
   else if(state==='login'){cls='err';txt='⚠ หมดเวลาล็อกอิน · กดเพื่อล็อกอินใหม่';act=function(){TeamGate.signOut();};}
   else if(state==='offline'){cls='err';txt='⚠ ต่อแอปทีมไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';act=function(){sync.retry();};}
   else if(state==='error'){cls='err';txt='⚠ '+(info.error||'บันทึกขึ้นแอปทีมไม่สำเร็จ')+' · กดเพื่อลองใหม่';act=function(){sync.retry();};}

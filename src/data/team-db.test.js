@@ -11,7 +11,10 @@ const SQL = readFileSync(new URL('../../supabase/team.sql', import.meta.url), 'u
 const STUB = `
 create role anon nologin; create role authenticated nologin;
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz);
+create schema extensions;
+create function extensions.gen_salt(text) returns text language sql as $$ select '$2a$06$salt' $$;
+create function extensions.crypt(text, text) returns text language sql as $$ select '$2a$06$' || md5($1) $$;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 grant usage on schema auth to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
@@ -52,9 +55,11 @@ function pgApi(db) {
     request: (nm) => act('select public.team_request($1)', [nm]),
     members: () => run('select * from public.team_members order by at'),
     requests: () => run('select * from public.team_requests order by at'),
-    approve: (u, r) => act('select public.team_approve($1, $2)', [u, r]),
+    approve: (u, r, e) => act('select public.team_approve($1, $2, $3)', [u, r, e == null ? null : e]),
     reject: (u) => act('select public.team_reject($1)', [u]),
-    setMember: (u, r, a, nm) => act('select public.team_set_member($1, $2, $3, $4)', [u, r, a, nm]),
+    setMember: (u, r, a, nm, e) => act('select public.team_set_member($1, $2, $3, $4, $5)', [u, r, a, nm, e == null ? null : e]),
+    resetPw: (u) => rpc1('select public.team_reset_pw($1) r', [u]),
+    pwDone: () => act('select public.team_pw_done()'),
     kvGet: (keys) => run('select * from public.team_kv where k = any($1::text[]) order by k', [keys]),
     kvSince: (rev) => run('select * from public.team_kv where rev > $1 order by rev', [rev || 0]),
     kvSave: (items, by) => rpc1('select public.kv_save($1::jsonb, $2) r', [JSON.stringify(items), by || '']),
@@ -82,7 +87,7 @@ async function story(api) {
     return x;
   }));
   const login = async (email) => { const s = await api.signIn(email, 'pass123'); uid[email] = s.uid; };
-  for (const e of ['a@t.test', 'b@t.test', 'c@t.test']) { const s = await api.signUp(e, 'pass123'); uid[e] = s.uid; }
+  for (const e of ['a@t.test', 'b@t.test', 'c@t.test', 'd@t.test']) { const s = await api.signUp(e, 'pass123'); uid[e] = s.uid; }
 
   await login('a@t.test');
   await step('A me ทีมว่าง', () => api.me());
@@ -150,6 +155,30 @@ async function story(api) {
   await step('A สถานะหลังสำรอง', async () => (await api.shareState()).backup);
   await step('A สร้างรหัสสำรองใหม่ = ลืมเวลาสำรอง', async () => { await api.shareSet('backup', CODE.split('').reverse().join('')); return (await api.shareState()).backup; });
   await step('สำรองด้วยรหัสเดิม', () => api.backup(CODE));
+  // พนักงาน (staff): ผูกคนในตารางกะ · เห็นแค่ของตัวเอง · บันทึกได้แค่สมุดกะ · ชื่อคนบันทึกเป็นชื่อบัญชี
+  await login('d@t.test');
+  await step('D ขอเข้าทีม', () => api.request('ดี'));
+  await login('a@t.test');
+  await step('A งานหัวหน้า', () => api.kvSave([{ k: 'roster/headTasks', v: [{ id: 'x' }], base: 0 }]));
+  await step('A พนักงานไม่ผูกคน', () => api.approve(uid['d@t.test'], 'staff'));
+  await step('A ผูกคนที่ไม่มี', () => api.approve(uid['d@t.test'], 'staff', 'ไม่มีคนนี้'));
+  await step('A อนุมัติ D เป็นพนักงาน', () => api.approve(uid['d@t.test'], 'staff', 'สมหญิง'));
+  await step('A ผูก C ซ้ำคน', () => api.setMember(uid['c@t.test'], 'staff', true, '', 'สมหญิง'));
+  await login('d@t.test');
+  await step('D อ่านคน', () => api.members());
+  await step('D อ่านข้อมูล', async () => (await api.kvSince(0)).map((r) => r.k).sort());
+  await step('D อ่านงานหัวหน้า', () => api.kvGet(['roster/headTasks']));
+  await step('D แก้รายชื่อ', () => api.kvSave([{ k: 'roster/employees', v: [], base: 0 }]));
+  await step('D ลงสมุดกะ', () => api.kvSave([{ k: 'roster/shiftLog/2026-12', v: { o1: { kind: 'order', date: '2026-12-18', by: 'สมหญิง' }, o2: { kind: 'order', date: '2026-12-18', by: 'คนอื่น' } }, base: 0 }], 'แอบ'));
+  await step('D เห็นชื่อตัวเอง', async () => (await api.kvGet(['roster/shiftLog/2026-12'])).map((r) => r.by));
+  const sl = (await api.kvGet(['roster/shiftLog/2026-12']))[0].rev;
+  await step('D ลบของคนอื่น', () => api.kvSave([{ k: 'roster/shiftLog/2026-12', v: { o1: { by: 'สมหญิง' } }, base: sl }]));
+  await step('D ลบของตัวเอง', () => api.kvSave([{ k: 'roster/shiftLog/2026-12', v: { o2: { kind: 'order', date: '2026-12-18', by: 'คนอื่น' } }, base: sl }]));
+  await step('D รีเซ็ตรหัสไม่ได้', () => api.resetPw(uid['c@t.test']));
+  await login('a@t.test');
+  await step('A รีเซ็ตรหัสตัวเอง', () => api.resetPw(uid['a@t.test']));
+  await step('A รีเซ็ตรหัส D', async () => /^\d{6}$/.test(await api.resetPw(uid['d@t.test'])));
+  await step('A เห็น D รอตั้งรหัส', async () => (await api.members()).filter((m) => m.role === 'staff').map((m) => [m.name, m.emp, m.pw_temp]));
   await step('A ลดตัวเอง (หัวหน้าคนเดียว)', () => api.setMember(uid['a@t.test'], 'lead', true, ''));
   await step('A ปิด B', () => api.setMember(uid['b@t.test'], 'lead', false, 'บี (พัก)'));
   await login('b@t.test');
@@ -190,6 +219,20 @@ describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริ
     expect(at('B me').member).toMatchObject({ active: false, name: 'บี (พัก)' });
     expect(at('C อ่านเฉพาะก้อน')).toEqual([['roster/employees', [{ name: 'สมชาย' }, { name: 'สมหญิง' }]], ['roster/ot/2026-12', { x: 2 }]]);
     expect(at('B ถูกปิด อ่านไม่ได้')).toEqual([]);
+    expect(at('A พนักงานไม่ผูกคน')).toBe('ERR พนักงานต้องเลือกว่าเป็นใครในตารางกะ');
+    expect(at('A ผูกคนที่ไม่มี')).toBe('ERR ไม่พบชื่อนี้ในตารางกะ');
+    expect(at('A ผูก C ซ้ำคน')).toBe('ERR คนนี้มีบัญชีในทีมแล้ว — ปิดบัญชีเดิมก่อน');
+    expect(at('D อ่านคน').map((m) => [m.email, m.name, m.role, m.emp])).toEqual([['d@t.test', 'สมหญิง', 'staff', 'สมหญิง']]);
+    expect(at('D อ่านข้อมูล')).not.toContain('roster/headTasks');
+    expect(at('D อ่านงานหัวหน้า')).toEqual([]);
+    expect(at('D แก้รายชื่อ')).toBe('ERR พนักงานบันทึกได้เฉพาะสมุดกะ (ออเดอร์ติดปัญหา ปิดกะ OT)');
+    expect(at('D เห็นชื่อตัวเอง')).toEqual(['สมหญิง']);
+    expect(at('D ลบของคนอื่น')).toBe('ERR ลบได้เฉพาะรายการที่คุณบันทึกเอง — ให้หัวหน้าลบให้');
+    expect(at('D ลบของตัวเอง')).toMatchObject({ revs: ['roster/shiftLog/2026-12'] });
+    expect(at('D รีเซ็ตรหัสไม่ได้')).toBe('ERR เฉพาะหัวหน้า');
+    expect(at('A รีเซ็ตรหัสตัวเอง')).toBe('ERR รีเซ็ตรหัสของตัวเองไม่ได้');
+    expect(at('A รีเซ็ตรหัส D')).toBe(true);
+    expect(at('A เห็น D รอตั้งรหัส')).toEqual([['สมหญิง', 'สมหญิง', true]]);
     expect(at('B ตั้งรหัส HR ไม่ได้')).toBe('ERR เฉพาะหัวหน้า');
     expect(at('A เช็คก่อนตั้ง')).toBe('ERR ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม');
     expect(at('A รหัสสั้น')).toBe('ERR รหัสต้องยาวอย่างน้อย 8 ตัว');

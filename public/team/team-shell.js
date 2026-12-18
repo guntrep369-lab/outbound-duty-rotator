@@ -58,11 +58,11 @@
     { id: 'home', label: 'วันนี้', icon: 'sun', tip: 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้' },
     { id: 'roster', label: 'ตารางกะ', icon: 'calendar', page: 'roster/', tip: 'กะ · คาบ · วันลา · OS เสริม · KPI' },
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
-    { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
+    { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', noStaff: true, tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'skill', label: 'พาสปอร์ตทักษะ', icon: 'award', page: 'skill/', tip: 'ใครทำงานไหนเป็น · แสตมป์ · แต้มแลกของ' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { sep: true },
-    { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
+    { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
   var DATA_KEY = 'wms:team:roster';
@@ -154,13 +154,15 @@
     return n ? '<b class="sysmod-badge' + (cls ? ' ' + cls : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (n > 99 ? '99+' : n) + '</b>' : '';
   }
 
+  /** เมนูนี้คนนี้เห็นไหม — งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม */
+  function shown(it, o) { return (!it.head || o.head) && !(it.noStaff && o.role === 'staff'); }
   function html(o) {
     var base = o.base || './', q = o.q || '', logo = o.logo || new URL('../wms-logo.png', base).href;
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), tc = o.head ? taskCount() : { n: 0, late: 0 };
     drawn = sig(o);
     var rows = ITEMS.map(function (it) {
       if (it.sep) return '<div class="tsh-sep" role="separator"></div>';
-      if (it.head && !o.head) return '';
+      if (!shown(it, o)) return '';
       // หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
       var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
@@ -216,7 +218,7 @@
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
     // ทุกเมนูที่ไม่อยู่ในเมนูล่าง (คลังของใช้ · งานหัวหน้า · ทีม · ตั้งค่า)
     var sc = storeCount();
-    var rows = ITEMS.filter(function (it) { return !it.sep && TABS.indexOf(it) < 0 && (!it.head || o.head); }).map(function (it) {
+    var rows = ITEMS.filter(function (it) { return !it.sep && TABS.indexOf(it) < 0 && shown(it, o); }).map(function (it) {
       return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
         (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : it.id === 'store' ? tbadge(sc.n, !!sc.late) : '') + '</a>';
     }).join('');

@@ -8,7 +8,10 @@ const SQL = readFileSync(new URL('../../supabase/team.sql', import.meta.url), 'u
 const STUB = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz);
+create schema extensions;
+create function extensions.gen_salt(text) returns text language sql as $$ select '$2a$06$salt' $$;
+create function extensions.crypt(text, text) returns text language sql as $$ select '$2a$06$' || md5($1) $$;
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as
@@ -57,9 +60,9 @@ describe('supabase/team.sql — Postgres จริง', () => {
       has_function_privilege('authenticated', p.oid, 'execute') auth
       from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'team_%' or p.proname = 'kv_save') order by 1`);
     expect(rows.filter((r) => r.anon).map((r) => r.f)).toEqual(['team_backup', 'team_ping', 'team_share_hr', 'team_share_logis', 'team_share_skill']);
-    expect(rows.filter((r) => !r.auth).map((r) => r.f)).toEqual(['team_by_name', 'team_hash', 'team_hr_osextra', 'team_hr_people',
+    expect(rows.filter((r) => !r.auth).map((r) => r.f)).toEqual(['team_by_name', 'team_emp_label', 'team_hash', 'team_hr_osextra', 'team_hr_people',
       'team_keep_head', 'team_need_head', 'team_pick', 'team_roster_at', 'team_roster_list', 'team_roster_map',
-      'team_share_used', 'team_shift_defs', 'team_str', 'team_truthy']);
+      'team_share_used', 'team_shift_defs', 'team_staff_key', 'team_str', 'team_truthy']);
   });
 
   it('ทีมยังว่าง: ใครก็อ่านไม่ได้ · คนนอกไม่ล็อกอินเรียกได้แค่ ping', async () => {

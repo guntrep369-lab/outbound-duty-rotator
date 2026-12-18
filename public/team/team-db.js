@@ -8,7 +8,12 @@
  * ทุกคำสั่งเป็น async · ผิดกฎ / ล็อกอินไม่ได้ = throw Error ข้อความภาษาไทยพร้อมแสดงให้คนอ่าน
  *   signUp(email, pw) signIn(email, pw) signOut() session() → {uid, email} | null
  *   me() → {empty, member, request} · claimHead(name) · request(name)
- *   members() requests() · approve(uid, role) reject(uid) setMember(uid, role, active, name)
+ *   members() requests() · approve(uid, role, emp?) reject(uid) setMember(uid, role, active, name, emp?)
+ *     emp = เป็นใครในตารางกะ (name ใน roster/employees) — พนักงาน (staff) ต้องมี ชื่อในทีม = ชื่อเล่นของคนนั้น
+ *     setMember emp: undefined/null = ไม่เปลี่ยน · '' = ไม่ผูก
+ *   resetPw(uid) → รหัสชั่วคราว 6 ตัว (หัวหน้า · ไม่ใช่ตัวเอง / หัวหน้า) · setPassword(pw) ตั้งรหัสใหม่ของตัวเอง · pwDone()
+ *   staff = พนักงาน: เห็นแถวสมาชิกของตัวเอง · ไม่เห็น KPI / งานหัวหน้า (hidden) · บันทึกได้แค่สมุดกะ OT OS ที่มาจริง (staffKey)
+ *     ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ · ลบรายการสมุดกะได้เฉพาะที่ตัวเองบันทึก
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
  *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) บันทึกได้เฉพาะหัวหน้า
@@ -24,8 +29,11 @@
 (function (G) {
   'use strict';
 
-  var ROLES = ['head', 'lead', 'viewer'];
-  var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', viewer: 'ดูอย่างเดียว' };
+  var ROLES = ['head', 'lead', 'staff', 'viewer'];
+  var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
+  /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
+  function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
+  function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
   var KEY_RE = /^[a-z][a-z0-9_-]*(\/[A-Za-z0-9_.:-]+)*$/;
   var DEMO_KEY = 'wms:team:demo';
 
@@ -59,6 +67,7 @@
     if (/email.*(invalid|valid)|invalid.*email/i.test(m)) return 'รูปแบบอีเมลไม่ถูก';
     if (/email not confirmed/i.test(m)) return 'อีเมลนี้ยังไม่ได้ยืนยัน — หัวหน้าต้องปิด "Confirm email" ใน Supabase (คู่มือข้อ 4)';
     if (/check constraint|team_kv_k_check/i.test(m)) return 'ชื่อก้อนข้อมูลไม่ถูกต้อง';
+    if (/different from the old password/i.test(m)) return 'รหัสใหม่ต้องไม่ซ้ำกับรหัสเดิม';
     if (/rate limit|too many/i.test(m)) return 'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่';
     if (/failed to fetch|network|load failed|fetch/i.test(m)) return 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง';
     if (/jwt|not authenticated|auth session missing/i.test(m)) return 'หมดเวลาล็อกอิน — ล็อกอินใหม่';
@@ -87,6 +96,13 @@
       if (any && !head) throw fail('ต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คน');
     }
     function checkRole(r) { if (ROLES.indexOf(r) < 0) throw fail('สิทธิ์ไม่ถูกต้อง'); }
+    /** team_emp_label — ชื่อเล่นของคนนั้นในตารางกะ (ไม่มี = ชื่อ) · ไม่พบ = null */
+    function label(emp) {
+      var l = S.kv['roster/employees'], p = (l && Array.isArray(l.v) ? l.v : []).filter(function (x) { return x && x.name === emp; })[0];
+      return p ? String(p.nick || p.name).slice(0, 60) : null;
+    }
+    function empTaken(e, u) { return Object.keys(S.members).some(function (k) { var m = S.members[k]; return k !== u && m.active && m.emp === e; }); }
+    function visible(k) { return role() !== 'staff' || !hidden(k); }
     var api = {
       mode: 'demo',
       signUp: async function (email, pw) {
@@ -115,7 +131,7 @@
       claimHead: async function (name) {
         var id = uid();
         if (Object.keys(S.members).length) throw fail('ทีมนี้มีหัวหน้าแล้ว — ขอเข้าทีมแทน');
-        S.members[id] = { user_id: id, email: me.email, name: trim60(name), role: 'head', active: true, at: now(), by: 'คนแรก' };
+        S.members[id] = { user_id: id, email: me.email, name: trim60(name), role: 'head', active: true, at: now(), by: 'คนแรก', emp: null, pw_temp: false };
         delete S.requests[id]; keep();
       },
       request: async function (name) {
@@ -127,50 +143,95 @@
       members: async function () {
         uid();
         if (!role()) return [];
-        return Object.keys(S.members).map(function (k) { return clone(S.members[k]); });
+        return Object.keys(S.members).filter(function (k) { return role() !== 'staff' || k === me.uid; }).map(function (k) { return clone(S.members[k]); });
       },
       requests: async function () {
         var id = uid(), head = role() === 'head';
         return Object.keys(S.requests).filter(function (k) { return head || k === id; }).map(function (k) { return clone(S.requests[k]); });
       },
-      approve: async function (u, r) {
+      approve: async function (u, r, emp) {
         var who = needHead(); checkRole(r);
-        var q = S.requests[u];
+        var q = S.requests[u], e = String(emp == null ? '' : emp).trim() || null, nm;
         if (!q) throw fail('ไม่พบคำขอนี้');
-        S.members[u] = { user_id: u, email: q.email, name: q.name, role: r, active: true, at: now(), by: who };
+        if (r === 'staff' && !e) throw fail('พนักงานต้องเลือกว่าเป็นใครในตารางกะ');
+        nm = q.name;
+        if (e) {
+          nm = label(e);
+          if (nm === null) throw fail('ไม่พบชื่อนี้ในตารางกะ');
+          if (empTaken(e, u)) throw fail('คนนี้มีบัญชีในทีมแล้ว — ปิดบัญชีเดิมก่อน');
+        }
+        S.members[u] = { user_id: u, email: q.email, name: nm, role: r, active: true, at: now(), by: who, emp: e, pw_temp: false };
         delete S.requests[u]; keep();
       },
       reject: async function (u) { needHead(); delete S.requests[u]; keep(); },
-      setMember: async function (u, r, active, name) {
+      setMember: async function (u, r, active, name, emp) {
         var who = needHead(); checkRole(r);
         if (!S.members[u]) throw fail('ไม่พบคนนี้ในทีม');
         var next = clone(S.members), m = next[u];
-        m.role = r; m.active = !!active; if (trim60(name)) m.name = trim60(name); m.at = now(); m.by = who;
+        var e = emp == null ? (m.emp || null) : (String(emp).trim() || null);
+        if (r === 'staff' && !e) throw fail('พนักงานต้องเลือกว่าเป็นใครในตารางกะ');
+        var nm = trim60(name) || m.name;
+        if (e) {
+          nm = label(e); if (nm === null && e === m.emp) nm = m.name;
+          if (nm === null) throw fail('ไม่พบชื่อนี้ในตารางกะ');
+          if (active && empTaken(e, u)) throw fail('คนนี้มีบัญชีในทีมแล้ว — ปิดบัญชีเดิมก่อน');
+        }
+        m.role = r; m.active = !!active; m.name = nm; m.emp = e; m.at = now(); m.by = who;
         keepHead(next);
         S.members = next; keep();
       },
+      resetPw: async function (u) {
+        var who = needHead(), m = S.members[u];
+        if (!m) throw fail('ไม่พบคนนี้ในทีม');
+        if (u === me.uid) throw fail('รีเซ็ตรหัสของตัวเองไม่ได้');
+        if (m.role === 'head') throw fail('รีเซ็ตรหัสหัวหน้าไม่ได้');
+        var code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+        Object.keys(S.users).forEach(function (em) { if (S.users[em].uid === u) S.users[em].pw = code; });
+        m.pw_temp = true; m.at = now(); m.by = who; keep();
+        return code;
+      },
+      setPassword: async function (pw) {
+        uid();
+        if (String(pw || '').length < 6) throw fail('รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
+        S.users[me.email].pw = String(pw); keep();
+      },
+      pwDone: async function () { var m = S.members[uid()]; if (m) { m.pw_temp = false; keep(); } },
       kvGet: async function (keys) {
         uid();
         if (!role()) return [];
-        return (Array.isArray(keys) ? keys : []).filter(function (k) { return S.kv[k]; }).sort().map(function (k) { return clone(S.kv[k]); });
+        return (Array.isArray(keys) ? keys : []).filter(function (k) { return S.kv[k] && visible(k); }).sort().map(function (k) { return clone(S.kv[k]); });
       },
       kvSince: async function (rev) {
         uid();
         if (!role()) return [];
-        return Object.keys(S.kv).map(function (k) { return S.kv[k]; }).filter(function (x) { return x.rev > (rev || 0); })
+        return Object.keys(S.kv).map(function (k) { return S.kv[k]; }).filter(function (x) { return x.rev > (rev || 0) && visible(x.k); })
           .sort(function (a, b) { return a.rev - b.rev; }).map(clone);
       },
       kvSave: async function (items, by) {
         uid();
         var r = role();
-        if (!r || (r !== 'head' && r !== 'lead')) throw fail('ไม่มีสิทธิ์บันทึก');
+        if (!r || (r !== 'head' && r !== 'lead' && r !== 'staff')) throw fail('ไม่มีสิทธิ์บันทึก');
         if (!Array.isArray(items) || !items.length) throw fail('ไม่มีอะไรให้บันทึก');
         if (items.length > 50) throw fail('ส่งทีละไม่เกิน 50 ก้อน');
+        if (r === 'staff') {
+          if (items.some(function (it) { var v = it && it.v; return !staffKey(it && it.k) || !v || typeof v !== 'object' || Array.isArray(v); })) throw fail('พนักงานบันทึกได้เฉพาะสมุดกะ (ออเดอร์ติดปัญหา ปิดกะ OT)');
+          by = S.members[me.uid].name || '';
+        }
         if (r !== 'head' && items.some(function (it) { return /^skill\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้');
         items.forEach(function (it) { if (typeof it.k !== 'string' || it.k.length > 120 || !KEY_RE.test(it.k)) throw fail('ชื่อก้อนข้อมูลไม่ถูกต้อง'); });
         var bad = items.filter(function (it) { var c = S.kv[it.k]; return c ? c.rev !== (it.base || 0) : (it.base || 0) !== 0; })
           .map(function (it) { return clone(S.kv[it.k]) || { k: it.k, v: null, rev: 0 }; });
         if (bad.length) return { conflict: bad };
+        if (r === 'staff') {
+          var mine = S.members[me.uid].name || '';
+          items.forEach(function (it) {
+            var c = S.kv[it.k];
+            if (!/^roster\/shiftLog\//.test(it.k) || !c || !c.v || typeof c.v !== 'object' || Array.isArray(c.v)) return;
+            Object.keys(c.v).forEach(function (id) {
+              if (!Object.prototype.hasOwnProperty.call(it.v, id) && String((c.v[id] && c.v[id].by) || '') !== mine) throw fail('ลบได้เฉพาะรายการที่คุณบันทึกเอง — ให้หัวหน้าลบให้');
+            });
+          });
+        }
         var who = trim60(by) || (S.members[me.uid].name || ''), revs = {}, rows = [];
         items.forEach(function (it) {
           var row = { k: it.k, v: it.v === undefined ? null : clone(it.v), rev: ++S.rev, at: now(), by: who };
@@ -282,9 +343,16 @@
       request: function (name) { return rpc('team_request', { p_name: name }); },
       members: function () { return rows(c.from('team_members').select('*').order('at')); },
       requests: function () { return rows(c.from('team_requests').select('*').order('at')); },
-      approve: function (u, r) { return rpc('team_approve', { p_user: u, p_role: r }); },
+      approve: function (u, r, e) { return rpc('team_approve', { p_user: u, p_role: r, p_emp: e == null ? null : String(e) }); },
       reject: function (u) { return rpc('team_reject', { p_user: u }); },
-      setMember: function (u, r, a, n) { return rpc('team_set_member', { p_user: u, p_role: r, p_active: !!a, p_name: n || '' }); },
+      setMember: function (u, r, a, n, e) { return rpc('team_set_member', { p_user: u, p_role: r, p_active: !!a, p_name: n || '', p_emp: e == null ? null : String(e) }); },
+      resetPw: function (u) { return rpc('team_reset_pw', { p_user: u }); },
+      setPassword: async function (pw) {
+        if (String(pw || '').length < 6) throw fail('รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
+        var r = await c.auth.updateUser({ password: String(pw) });
+        if (r.error) throw fail(thai(r.error));
+      },
+      pwDone: function () { return rpc('team_pw_done'); },
       kvGet: function (keys) { return rows(c.from('team_kv').select('*').in('k', Array.isArray(keys) ? keys : []).order('k')); },
       kvSince: function (rev) { return rows(c.from('team_kv').select('*').gt('rev', rev || 0).order('rev')); },
       kvSave: function (items, by) { return rpc('kv_save', { p_items: items, p_by: by || '' }); },
@@ -345,5 +413,5 @@
   }
 
   G.TeamDB = { open: open, mem: mem, supa: supa, thai: thai, configured: configured, pickMode: pickMode,
-    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND };
+    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden };
 })(typeof window !== 'undefined' ? window : globalThis);

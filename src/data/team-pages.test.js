@@ -286,6 +286,34 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(html).toContain('<div class="tm-gate" id="gate">');
   });
 
+  it('พนักงาน (staff): เมนูไม่มีคลังของใช้ / สมาชิกทีม / งานหัวหน้า / ตั้งค่า · มือถือก็ไม่มี', () => {
+    const { S } = shell();
+    const h = S.html({ base: BASE, q: '', active: 'home', role: 'staff', roleLabel: 'พนักงาน' });
+    ['store', 'team', 'tasks', 'setup'].forEach((m) => expect(h, m).not.toContain('data-mod="' + m + '"'));
+    ['home', 'roster', 'shiftlog', 'skill'].forEach((m) => expect(h, m).toContain('data-mod="' + m + '"'));
+    expect(h).not.toContain('>คลังของใช้</span>');
+    expect(h).not.toContain('>สมาชิกทีม</span>');
+    const lead = S.html({ base: BASE, q: '', active: 'home', role: 'lead' });
+    expect(lead).toContain('data-mod="store"');
+    expect(lead).toContain('data-mod="team"');
+  });
+
+  it('หน้าแรกแอปทีม: พนักงานมีการ์ดของฉัน · ตั้งรหัสใหม่ก่อนเข้า · หัวหน้าผูกคนในตารางกะ + รีเซ็ตรหัส', () => {
+    const html = read('team/index.html');
+    expect(html).toContain("var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'pw', 'app'];");
+    expect(html).toContain('if (me.member && me.member.active && me.member.pw_temp) {');
+    expect(html).toContain('try { await db.setPassword(a); await db.pwDone(); }');
+    expect(html).toContain("(isStaff() ? myCard(t, d, now) : '')");
+    expect(html).toContain("await db.approve(u, tr.querySelector('[data-f=role]').value, tr.querySelector('[data-f=emp]').value);");
+    expect(html).toContain('await db.setMember(u, role, active, name, emp);');
+    expect(html).toContain('var code = await db.resetPw(u);');
+    expect(html).toContain("if (t !== 'team') hidePw();");
+    expect(html).toContain('<script src="skill/skill.js"></script>');
+    expect(html).toContain("roleSelect('staff', 'data-f=\"role\"')");
+    // gate: ต้องตั้งรหัสใหม่ = กลับไปหน้าแอปทีม
+    expect(read('team/team-gate.js')).toContain('if (m.pw_temp) return toTeam();');
+  });
+
   it('เมนู: หน้าที่เปิดอยู่ไม่ใช่ลิงก์ · ลิงก์คิดจากโฟลเดอร์แอปทีม · ตั้งค่าเฉพาะหัวหน้า', () => {
     const { S } = shell();
     const h = S.html({ base: BASE, q: '?team=demo', active: 'roster' });

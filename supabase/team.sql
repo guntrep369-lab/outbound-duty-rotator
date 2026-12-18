@@ -18,11 +18,18 @@ create table if not exists public.team_members (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email   text not null,
   name    text not null default '',
-  role    text not null check (role in ('head', 'lead', 'viewer')),
+  role    text not null check (role in ('head', 'lead', 'viewer', 'staff')),
   active  boolean not null default true,
   at      timestamptz not null default now(),
-  by      text not null default ''
+  by      text not null default '',
+  emp     text,                                  -- เป็นใครในตารางกะ (name ใน roster/employees) · พนักงานต้องมี (team_v10)
+  pw_temp boolean not null default false         -- หัวหน้ารีเซ็ตรหัสให้ ยังไม่ได้ตั้งรหัสใหม่ (team_v10)
 );
+-- team_v10_staff: บัญชีพนักงานรายคน — สิทธิ์ staff · ผูกกับชื่อในตารางกะ · หัวหน้ารีเซ็ตรหัสในแอป
+alter table public.team_members add column if not exists emp text;
+alter table public.team_members add column if not exists pw_temp boolean not null default false;
+alter table public.team_members drop constraint if exists team_members_role_check;
+alter table public.team_members add constraint team_members_role_check check (role in ('head', 'lead', 'viewer', 'staff'));
 
 create table if not exists public.team_requests (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -71,18 +78,33 @@ language sql stable security definer set search_path = public as $$
   select role from public.team_members where user_id = auth.uid() and active
 $$;
 
+-- ก้อนที่พนักงาน (staff) ไม่เห็น: KPI รายคน · รายการงานหัวหน้า · ติ๊กงานหัวหน้า
+create or replace function public.team_staff_hidden(p_k text) returns boolean
+language sql immutable set search_path = public as $$
+  select p_k like 'roster/kpiData/%' or p_k = 'roster/headTasks' or p_k like 'roster/headDone/%'
+$$;
+-- ก้อนที่พนักงาน (staff) บันทึกได้: สมุดกะ · OT · OS เสริมที่มาจริง (ของเดือนนั้น)
+create or replace function public.team_staff_key(p_k text) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_k ~ '^roster/(shiftLog|ot|osExtra)/[0-9]{4}-[0-9]{2}$', false)
+$$;
+
 -- ── ใครอ่านอะไรได้ ───────────────────────────────────────────────────────────
+-- พนักงาน (staff) เห็นแค่แถวของตัวเอง — ไม่เห็นอีเมลคนอื่น
 drop policy if exists team_members_read on public.team_members;
 create policy team_members_read on public.team_members for select to authenticated
-  using (public.team_role() is not null);
+  using ((select public.team_role()) in ('head', 'lead', 'viewer')
+    or ((select public.team_role()) = 'staff' and user_id = (select auth.uid())));
 
 drop policy if exists team_requests_read on public.team_requests;
 create policy team_requests_read on public.team_requests for select to authenticated
   using (user_id = auth.uid() or public.team_role() = 'head');
 
+-- พนักงาน (staff) ไม่เห็น KPI รายคน กับงานหัวหน้า
 drop policy if exists team_kv_read on public.team_kv;
 create policy team_kv_read on public.team_kv for select to authenticated
-  using (public.team_role() is not null);
+  using ((select public.team_role()) is not null
+    and ((select public.team_role()) <> 'staff' or not public.team_staff_hidden(k)));
 
 drop policy if exists team_kv_log_read on public.team_kv_log;
 create policy team_kv_log_read on public.team_kv_log for select to authenticated
@@ -149,15 +171,35 @@ begin
   return coalesce(nullif(n, ''), 'หัวหน้า');
 end $$;
 
-create or replace function public.team_approve(p_user uuid, p_role text) returns void
+-- พนักงาน: ชื่อที่ใช้ในทีม = ชื่อเล่น (ไม่มี = ชื่อ) ของคนนั้นในตารางกะ — ตรงกับชื่อที่สมุดกะใช้ (whoVal)
+create or replace function public.team_emp_label(p_emp text) returns text
+language sql stable security definer set search_path = public as $$
+  select left(coalesce(nullif(e ->> 'nick', ''), e ->> 'name'), 60)
+  from public.team_kv kv, jsonb_array_elements(case when jsonb_typeof(kv.v) = 'array' then kv.v else '[]'::jsonb end) e
+  where kv.k = 'roster/employees' and e ->> 'name' = p_emp
+  limit 1
+$$;
+
+-- p_emp = เป็นใครในตารางกะ (name ใน roster/employees) · พนักงานต้องมี · คนละบัญชีห้ามซ้ำคน
+drop function if exists public.team_approve(uuid, text);
+create or replace function public.team_approve(p_user uuid, p_role text, p_emp text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare who text := public.team_need_head(); r public.team_requests;
+declare who text := public.team_need_head(); r public.team_requests; e text := nullif(trim(coalesce(p_emp, '')), ''); nm text;
 begin
-  if p_role not in ('head', 'lead', 'viewer') then raise exception 'สิทธิ์ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if p_role not in ('head', 'lead', 'viewer', 'staff') then raise exception 'สิทธิ์ไม่ถูกต้อง' using errcode = 'P0001'; end if;
   select * into r from public.team_requests where user_id = p_user;
   if not found then raise exception 'ไม่พบคำขอนี้' using errcode = 'P0001'; end if;
-  insert into public.team_members (user_id, email, name, role, by) values (r.user_id, r.email, r.name, p_role, who)
-  on conflict (user_id) do update set role = excluded.role, active = true, at = now(), by = who;
+  if p_role = 'staff' and e is null then raise exception 'พนักงานต้องเลือกว่าเป็นใครในตารางกะ' using errcode = 'P0001'; end if;
+  nm := r.name;
+  if e is not null then
+    nm := public.team_emp_label(e);
+    if nm is null then raise exception 'ไม่พบชื่อนี้ในตารางกะ' using errcode = 'P0001'; end if;
+    if exists (select 1 from public.team_members where emp = e and active and user_id <> p_user) then
+      raise exception 'คนนี้มีบัญชีในทีมแล้ว — ปิดบัญชีเดิมก่อน' using errcode = 'P0001';
+    end if;
+  end if;
+  insert into public.team_members (user_id, email, name, role, by, emp) values (r.user_id, r.email, nm, p_role, who, e)
+  on conflict (user_id) do update set role = excluded.role, active = true, name = excluded.name, emp = excluded.emp, at = now(), by = who;
   delete from public.team_requests where user_id = p_user;
 end $$;
 
@@ -168,16 +210,51 @@ begin
   delete from public.team_requests where user_id = p_user;
 end $$;
 
-create or replace function public.team_set_member(p_user uuid, p_role text, p_active boolean, p_name text) returns void
+-- p_emp: null = ไม่เปลี่ยน · '' = ไม่ผูก · ผูกกับคนในตารางกะแล้ว ชื่อในทีมตามชื่อเล่นของคนนั้นเสมอ
+drop function if exists public.team_set_member(uuid, text, boolean, text);
+create or replace function public.team_set_member(p_user uuid, p_role text, p_active boolean, p_name text, p_emp text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare who text := public.team_need_head();
+declare who text := public.team_need_head(); cur public.team_members; e text; nm text;
 begin
-  if p_role not in ('head', 'lead', 'viewer') then raise exception 'สิทธิ์ไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  update public.team_members set role = p_role, active = p_active,
-    name = coalesce(left(nullif(trim(p_name), ''), 60), name), at = now(), by = who
-  where user_id = p_user;
+  if p_role not in ('head', 'lead', 'viewer', 'staff') then raise exception 'สิทธิ์ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select * into cur from public.team_members where user_id = p_user;
   if not found then raise exception 'ไม่พบคนนี้ในทีม' using errcode = 'P0001'; end if;
+  e := case when p_emp is null then cur.emp else nullif(trim(p_emp), '') end;
+  if p_role = 'staff' and e is null then raise exception 'พนักงานต้องเลือกว่าเป็นใครในตารางกะ' using errcode = 'P0001'; end if;
+  nm := coalesce(left(nullif(trim(p_name), ''), 60), cur.name);
+  if e is not null then
+    nm := coalesce(public.team_emp_label(e), case when e = cur.emp then cur.name end);
+    if nm is null then raise exception 'ไม่พบชื่อนี้ในตารางกะ' using errcode = 'P0001'; end if;
+    if p_active and exists (select 1 from public.team_members where emp = e and active and user_id <> p_user) then
+      raise exception 'คนนี้มีบัญชีในทีมแล้ว — ปิดบัญชีเดิมก่อน' using errcode = 'P0001';
+    end if;
+  end if;
+  update public.team_members set role = p_role, active = p_active, name = nm, emp = e, at = now(), by = who
+  where user_id = p_user;
 end $$;
+
+-- หัวหน้ารีเซ็ตรหัสให้คนในทีม (ไม่ใช่หัวหน้า ไม่ใช่ตัวเอง) — ได้รหัสชั่วคราว 6 ตัวครั้งเดียว
+-- เข้าด้วยรหัสนี้แล้วแอปบังคับตั้งรหัสใหม่ก่อน (pw_temp) · ฐานเก็บแค่ค่าแฮชแบบเดียวกับ Supabase Auth
+create or replace function public.team_reset_pw(p_user uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare who text := public.team_need_head(); m public.team_members; code text;
+begin
+  select * into m from public.team_members where user_id = p_user;
+  if not found then raise exception 'ไม่พบคนนี้ในทีม' using errcode = 'P0001'; end if;
+  if p_user = auth.uid() then raise exception 'รีเซ็ตรหัสของตัวเองไม่ได้' using errcode = 'P0001'; end if;
+  if m.role = 'head' then raise exception 'รีเซ็ตรหัสหัวหน้าไม่ได้' using errcode = 'P0001'; end if;
+  code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 7))::bit(28)::int) % 1000000)::text, 6, '0');
+  update auth.users set encrypted_password = extensions.crypt(code, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
+  if not found then raise exception 'ไม่พบบัญชีนี้' using errcode = 'P0001'; end if;
+  update public.team_members set pw_temp = true, at = now(), by = who where user_id = p_user;
+  return code;
+end $$;
+
+-- ตั้งรหัสใหม่แล้ว (หลังเข้าด้วยรหัสชั่วคราว)
+create or replace function public.team_pw_done() returns void
+language sql security definer set search_path = public as $$
+  update public.team_members set pw_temp = false where user_id = auth.uid()
+$$;
 
 -- ── บันทึกข้อมูล: ทั้งชุดผ่าน หรือไม่ผ่านเลย ────────────────────────────────────
 -- p_items = [{"k": ชื่อก้อน, "v": ค่า (null = ลบ), "base": rev ที่เครื่องนี้รู้จัก (0 = ก้อนใหม่)}]
@@ -190,9 +267,17 @@ declare
   it jsonb; cur public.team_kv; hit boolean; bad jsonb := '[]'::jsonb; revs jsonb := '{}'::jsonb; nrev bigint; base bigint;
   who text := left(coalesce(nullif(trim(p_by), ''), (select name from public.team_members where user_id = auth.uid()), ''), 60);
 begin
-  if my_role is null or my_role not in ('head', 'lead') then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
+  if my_role is null or my_role not in ('head', 'lead', 'staff') then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'ไม่มีอะไรให้บันทึก' using errcode = 'P0001'; end if;
   if jsonb_array_length(p_items) > 50 then raise exception 'ส่งทีละไม่เกิน 50 ก้อน' using errcode = 'P0001'; end if;
+  -- พนักงาน: บันทึกได้แค่สมุดกะ / OT / OS ที่มาจริง · ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ (ไม่รับชื่อที่เครื่องส่งมา)
+  if my_role = 'staff' then
+    if exists (select 1 from jsonb_array_elements(p_items) x
+               where not public.team_staff_key(x ->> 'k') or jsonb_typeof(x -> 'v') is distinct from 'object') then
+      raise exception 'พนักงานบันทึกได้เฉพาะสมุดกะ (ออเดอร์ติดปัญหา ปิดกะ OT)' using errcode = 'P0001';
+    end if;
+    who := left(coalesce((select name from public.team_members where user_id = auth.uid()), ''), 60);
+  end if;
   -- พาสปอร์ตทักษะ (skill/…) — แสตมป์ / แต้ม / ของรางวัล ให้ได้เฉพาะหัวหน้า
   if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'skill/%') then
     raise exception 'เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้' using errcode = 'P0001';
@@ -205,6 +290,10 @@ begin
     hit := found;
     if (hit and cur.rev <> base) or (not hit and base <> 0) then
       bad := bad || case when hit then to_jsonb(cur) else jsonb_build_object('k', it ->> 'k', 'v', null, 'rev', 0) end;
+    -- พนักงานลบรายการในสมุดกะได้เฉพาะที่ตัวเองบันทึก (แก้ / ปิดงานของคนอื่นได้ตามปกติ)
+    elsif my_role = 'staff' and hit and (it ->> 'k') like 'roster/shiftLog/%' and jsonb_typeof(cur.v) = 'object'
+      and exists (select 1 from jsonb_each(cur.v) o where not ((it -> 'v') ? o.key) and coalesce(o.value ->> 'by', '') <> who) then
+      raise exception 'ลบได้เฉพาะรายการที่คุณบันทึกเอง — ให้หัวหน้าลบให้' using errcode = 'P0001';
     end if;
   end loop;
   if jsonb_array_length(bad) > 0 then return jsonb_build_object('conflict', bad); end if;
@@ -225,14 +314,17 @@ language sql stable security invoker set search_path = public as $$ select now()
 
 -- ── ใครเรียกฟังก์ชันไหนได้ ───────────────────────────────────────────────────
 revoke execute on function public.team_role(), public.team_me(), public.team_claim_first_head(text), public.team_request(text),
-  public.team_need_head(), public.team_approve(uuid, text), public.team_reject(uuid), public.team_set_member(uuid, text, boolean, text),
-  public.kv_save(jsonb, text), public.team_ping(), public.team_keep_head() from public, anon;
+  public.team_need_head(), public.team_approve(uuid, text, text), public.team_reject(uuid), public.team_set_member(uuid, text, boolean, text, text),
+  public.kv_save(jsonb, text), public.team_ping(), public.team_keep_head(), public.team_staff_hidden(text), public.team_staff_key(text),
+  public.team_emp_label(text), public.team_reset_pw(uuid), public.team_pw_done() from public, anon;
 grant execute on function public.team_role(), public.team_me(), public.team_claim_first_head(text), public.team_request(text),
-  public.team_approve(uuid, text), public.team_reject(uuid), public.team_set_member(uuid, text, boolean, text),
-  public.kv_save(jsonb, text), public.team_ping() to authenticated;
+  public.team_approve(uuid, text, text), public.team_reject(uuid), public.team_set_member(uuid, text, boolean, text, text),
+  public.kv_save(jsonb, text), public.team_ping(), public.team_reset_pw(uuid), public.team_pw_done(),
+  public.team_staff_hidden(text) to authenticated;   -- team_staff_hidden ใช้ในกฎอ่าน team_kv (กฎเรียกด้วยสิทธิ์ของคนอ่าน)
 grant execute on function public.team_ping() to anon;
--- Supabase ให้สิทธิ์ทุกฟังก์ชันใหม่กับคนล็อกอินโดยตรง — สองตัวนี้ใช้ภายในเท่านั้น
-revoke execute on function public.team_need_head(), public.team_keep_head() from authenticated;
+-- Supabase ให้สิทธิ์ทุกฟังก์ชันใหม่กับคนล็อกอินโดยตรง — ตัวเหล่านี้ใช้ภายในเท่านั้น
+revoke execute on function public.team_need_head(), public.team_keep_head(), public.team_emp_label(text),
+  public.team_staff_key(text) from authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  หน้าดูของ HR (roster/hr.html) และ Logis (shiftlog/logis.html) — เปิดด้วยรหัส ไม่ต้องมีบัญชีทีม

@@ -171,7 +171,8 @@
 
   /**
    * @param {object} o
-   *   ready: Promise<{db, role}>   db = TeamDB ที่ล็อกอินแล้ว · role ของคนนี้ (head lead viewer)
+   *   ready: Promise<{db, role}>   db = TeamDB ที่ล็อกอินแล้ว · role ของคนนี้ (head lead staff viewer)
+   *     staff (พนักงาน) ส่งได้แค่ก้อนสมุดกะ / OT / OS ที่มาจริง (TeamDB.staffKey) — ก้อนอื่นที่แก้ในเครื่องคืนเป็นของแอปทีม
    *   project()                    Supabase ไหน (เปลี่ยนโปรเจกต์ = เริ่มนับใหม่)
    *   store, key                   ที่เก็บสถานะการซิงก์ของเครื่องนี้
    *   get() put(data) → {migrated} me()   เหมือน RosterSync
@@ -195,7 +196,28 @@
     function keep() { try { o.store.setItem(o.key, JSON.stringify(st)); } catch (e) {} }
     function say(state, info) { if (o.status) o.status(state, info || {}); }
     function baseBuckets() { var b = {}; for (var k in st.base) if (st.base[k].v !== null) b[k] = st.base[k].v; return b; }
-    function canWrite() { return role === 'head' || role === 'lead'; }
+    function canWrite() { return role === 'head' || role === 'lead' || role === 'staff'; }
+    /** ก้อนนี้คนนี้ส่งได้ไหม — พนักงานได้แค่ก้อนของสมุดกะ (กฎเดียวกับ kv_save) */
+    function mayWrite(k) {
+      if (role !== 'staff') return true;
+      var T = G.TeamDB;
+      return T && T.staffKey ? T.staffKey(k) : /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(k);
+    }
+    /** พนักงานแก้ก้อนที่ส่งไม่ได้ (เช่น ตารางกะ) — คืนก้อนนั้นเป็นฉบับของแอปทีม เหลือแต่ที่ส่งได้ @returns true = มีที่คืน */
+    function keepAllowed() {
+      if (role !== 'staff') return false;
+      var mine = mineOf(), back = false, keys = {};
+      Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
+      Object.keys(keys).forEach(function (k) {
+        if (mayWrite(k)) return;
+        var b = st.base[k] ? st.base[k].v : null;
+        if (json(mine[k] === undefined ? null : mine[k]) === json(b)) return;
+        if (b === null) delete mine[k]; else mine[k] = clone(b);
+        back = true;
+      });
+      if (back) o.put(join(mine));
+      return back;
+    }
     /**
      * ก้อนของเครื่องนี้ — ส่วนที่ไม่มีในข้อมูลเครื่องเลย (ไม่ใช่ว่าง) ถือว่าไม่ได้แก้ ใช้ฉบับล่าสุดที่รู้จัก
      * หน้ารุ่นก่อนที่เปิดค้างอีกแท็บไม่รู้จักส่วนใหม่ (เช่น headDone) บันทึกทีไรส่วนนั้นหลุดจากเครื่อง
@@ -287,6 +309,7 @@
       var mine = mineOf(), items = [], keys = {};
       Object.keys(mine).concat(Object.keys(st.base)).forEach(function (k) { if (kind(k) === 'list' || kind(k) === 'map') keys[k] = 1; });
       Object.keys(keys).sort().forEach(function (k) {
+        if (!mayWrite(k)) return;      // พนักงาน: ก้อนอื่นไม่ส่ง (หน้าอาจเติมค่าตั้งต้นกลับมาหลังคืนก้อน)
         var cur = mine[k] === undefined ? null : mine[k], b = st.base[k];
         if (json(cur) !== json(b ? b.v : null)) items.push({ k: k, v: cur, base: b ? b.rev : 0 });
       });
@@ -329,7 +352,9 @@
           say('readonly');
           return;
         }
+        var back = keepAllowed();
         var s = await push();
+        if (back && s === 'clean') { say('readonly', { staff: true }); return; }
         if (s === 'wait') return;
         if (s === 'again') continue;
         if (!st.dirty) { say('saved', st.last || {}); return; }

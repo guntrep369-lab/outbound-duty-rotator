@@ -6,13 +6,14 @@
  * ลิงก์ทุกตัว (หน้าแรกแอปทีม เมนู โลโก้) คิดจากที่อยู่ของไฟล์นี้เอง หน้าอยู่ลึกแค่ไหนก็ถูก
  * ปิดเนื้อหาไว้จนรู้ว่าเป็นใคร · เมนูข้างแบบ WMS (team-shell.js ลงใน <div data-team-bar>) ขึ้นก่อนเลย
  * ด้วยชื่อที่จำไว้ในเครื่อง เปลี่ยนหน้าแล้วเมนูไม่หาย แล้ววาดใหม่เมื่อเช็คบัญชีเสร็จ
- *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน → ไปหน้าแอปทีม (team/?next=roster) ล็อกอินแล้วกลับมาเอง
+ *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน / ต้องตั้งรหัสใหม่ (pw_temp) → ไปหน้าแอปทีม (team/?next=roster) แล้วกลับมาเอง
  *   เน็ตหลุด แต่เครื่องนี้เคยเข้าด้วยบัญชีนี้ → เปิดได้ด้วยสิทธิ์ที่จำไว้ แก้แล้วเก็บในเครื่อง ส่งขึ้นทีหลัง
  * การกันจริงอยู่ที่ฐานข้อมูล (RLS ใน supabase/team.sql) — ตัวนี้แค่ไม่เปิดหน้าให้คนที่ยังไม่ได้ล็อกอิน
  *
  * window.TeamGate
  *   ready   Promise<{db, role, member}> — ได้เมื่อต่อฐานได้ (TeamSync รอตัวนี้)
- *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย")   role()  head | lead | viewer
+ *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย" · พนักงาน = ชื่อเล่นในตารางกะ)   role()  head | lead | staff | viewer
+ *   emp()   พนักงาน: ชื่อเต็มในตารางกะ (name ใน roster/employees) · คนที่ไม่ได้ผูก = ''
  *   demo()  โหมดซ้อม   q()  '?team=demo' ในโหมดซ้อมบังคับ ไว้ต่อท้ายลิงก์   signOut()
  */
 (function (G) {
@@ -129,8 +130,9 @@
     }
     var m = me && me.member;
     if (!m || !m.active) { forget(); return toTeam(); }
+    if (m.pw_temp) return toTeam();      // หัวหน้ารีเซ็ตรหัสให้ — ตั้งรหัสใหม่ที่หน้าแอปทีมก่อน
     net = true;
-    remember({ uid: sess.uid, email: sess.email, name: m.name || sess.email, role: m.role, mode: mode });
+    remember({ uid: sess.uid, email: sess.email, name: m.name || sess.email, role: m.role, emp: m.emp || '', mode: mode });
     pass(m.role, m);
   }
 
@@ -147,6 +149,7 @@
     ready: ready,
     name: function () { return who ? who.name || '' : ''; },
     role: function () { return who ? who.role : null; },
+    emp: function () { return who ? who.emp || '' : ''; },
     demo: function () { return mode === 'demo'; },
     q: function () { return Q; },
     signOut: signOut,

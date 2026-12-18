@@ -187,7 +187,8 @@ describe('หน้าแรกแอปทีมใช้หน้าวัน�
   });
 
   it('ดึงของล่าสุดจากแอปทีมเฉพาะตอนแท็บวันนี้ / งานหัวหน้าเปิดอยู่ (ตัวซิงก์เดียวกับสองหน้า)', () => {
-    expect(PAGE).toContain("if (homeBusy || !db || $('v-app').hidden || (tab !== 'home' && tab !== 'tasks') || !myMember()) return;");
+    // + แท็บทีมของหัวหน้า (ต้องมีรายชื่อในตารางกะไว้ผูกบัญชีพนักงาน)
+    expect(PAGE).toContain("if (homeBusy || !db || $('v-app').hidden || (tab !== 'home' && tab !== 'tasks' && !(tab === 'team' && isHead())) || !myMember()) return;");
     expect(PAGE).toContain('status: syncStatus,');
   });
 });

@@ -1069,7 +1069,15 @@ function log(){if(!data.shiftLog||typeof data.shiftLog!=='object'||Array.isArray
 var WHO_KEY='wms:team:slWho';
 function devWho(){try{return localStorage.getItem(WHO_KEY)||'';}catch(e){return '';}}
 function acctName(){return (window.TeamGate&&TeamGate.name())||'';}
-function author(){return devWho()||acctName();}
+/** บัญชีพนักงาน (staff) — ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ ไม่มีช่องเลือกชื่อ (ฐานข้อมูลก็ใส่ชื่อบัญชีให้เอง) */
+function isStaff(){return !!(window.TeamGate&&TeamGate.role&&TeamGate.role()==='staff');}
+function author(){return isStaff()?acctName():(devWho()||acctName());}
+/** พนักงานลบได้เฉพาะรายการที่ตัวเองบันทึก (กฎเดียวกับ kv_save) */
+function mayDelete(e){
+  if(!isStaff()||String((e&&e.by)||'')===acctName())return true;
+  alert('ลบได้เฉพาะรายการที่คุณบันทึกเอง\n\nถ้าผิด ให้หัวหน้าลบ — หรือกดปิดงานแทน');
+  return false;
+}
 
 function el(id){return document.getElementById(id);}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -1540,6 +1548,7 @@ function renderDoneNow(){document.activeElement&&document.activeElement.blur&&do
    ask = ยังไม่รู้ว่าใคร ให้เลือกก่อน (แผ่นปิดกะ: ชื่อที่จำไว้ไม่ได้ทำงานกะนี้ — มือถือเครื่องเดียวส่งต่อกันหลายกะ) */
 function whoVal(p){return p.nick||p.name;}
 function whoOpts(d,sh,cur,ask){
+  if(isStaff())return '';
   var emp=(Array.isArray(data.employees)?data.employees:[]).filter(function(p){return p&&typeof p.name==='string'&&p.name;});
   if(!emp.length)return '';
   var on={};
@@ -1559,7 +1568,7 @@ function renderWho(){
   if(bar.contains(document.activeElement))return;   // กำลังเลือกอยู่ — ไม่วาดทับ
   var n=nowShift(),o=whoOpts(n.date,n.shift,devWho(),false),now='<span class="who-now">'+(window.WmsShifts&&ssIds().indexOf(n.shift)?'🌙':'☀️')+' '+shName(n)+' · ตอนนี้</span>';
   if(o)bar.innerHTML=now+'<label class="who-sel" title="บันทึกในชื่อ — เลือกครั้งเดียว เครื่องนี้จำไว้"><span aria-hidden="true">✍️</span><select id="who-sel" aria-label="บันทึกในชื่อ" onchange="setWho(this.value)">'+o+'</select></label>';
-  else bar.innerHTML=author()?now+'<span class="who-sel">✍️ <b>'+esc(author())+'</b></span>':'';
+  else bar.innerHTML=author()?now+'<span class="who-sel"'+(isStaff()?' title="บัญชีของคุณ — บันทึกในชื่อนี้เสมอ"':'')+'>✍️ <b>'+esc(author())+'</b>'+(isStaff()?' <span aria-hidden="true">🔒</span>':'')+'</span>':'';
 }
 
 /* ═══ 🏁 ปิดกะ — ปุ่มติดล่างจอ + แผ่นเดียวจบ แทนการไล่กรอกแถบรายกะทีละอัน ═══
@@ -2404,7 +2413,7 @@ function addUpdate(id){
   changed();
 }
 function delEntry(id){
-  var e=log()[id];if(!e)return;
+  var e=log()[id];if(!e||!mayDelete(e))return;
   if(!confirm('ลบรายการนี้ทิ้ง?\n\n'+(e.order?e.order+' — ':'')+flat(e.text||L.reasonLabel(e.reason)).slice(0,80)+
     '\n\nถ้าส่งออกได้แล้วหรือออเดอร์ถูกยกเลิก ให้ปิดงานแทน สรุปเดือนจะได้นับถูก'))return;
   delete log()[id];if(_editId===id)closeForm(true);changed();
@@ -2532,7 +2541,7 @@ function errSave(){
   errClose(true);changed();
 }
 function errDel(){
-  if(!_errEdit||!confirm('ลบรายการส่งผิดนี้?'))return;
+  if(!_errEdit||!mayDelete(log()[_errEdit])||!confirm('ลบรายการส่งผิดนี้?'))return;
   delete log()[_errEdit];errClose(true);changed();
 }
 el('err-sheet').addEventListener('change',function(ev){errMark();_errDirty=true;if(ev.target.id==='er-date')errShiftSel();});
@@ -3201,6 +3210,8 @@ function showPage(id,btn){
   if(id==='month')renderMonth();else render();
 }
 
+// รู้แล้วว่าเป็นบัญชีอะไร (เปิดครั้งแรกในเครื่องนี้ยังไม่รู้) — วาดแถบชื่อ / ปุ่มปิดกะใหม่ พนักงานจะได้ไม่เห็นช่องเลือกชื่อ
+if(window.TeamGate&&TeamGate.ready)TeamGate.ready.then(function(){renderWho();renderClose();});
 // ── เก็บบนแอปทีม (Supabase ของทีม) ชุดเดียวกับตารางกะ — ทุกกะทุกเครื่องเห็นสมุดเดียวกัน ──
 // แก้แล้วเก็บในเครื่องก่อนเสมอ ส่งขึ้นเฉพาะก้อนเดือนที่แก้ (team-sync.js) · เน็ตหลุดก็ใช้ต่อได้ ส่งทีหลัง
 var sync=window.TeamSync&&window.TeamGate?TeamSync.create({
@@ -3227,7 +3238,7 @@ function syncStatus(state,info){
   else if(state==='empty'){cls='err';
     if(info.head){txt='⚠ แอปทีมยังไม่มีข้อมูล · กดเพื่อยกข้อมูลเดิมขึ้น';act=function(){location.href='../'+TeamGate.q()+'#import';};}
     else txt='แอปทีมยังไม่มีข้อมูล — รอหัวหน้ายกข้อมูลเดิมขึ้น (ที่บันทึกตอนนี้อยู่แค่เครื่องนี้)';}
-  else if(state==='readonly')txt='ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
+  else if(state==='readonly')txt=info.staff?'พนักงานแก้ได้แค่สมุดกะ — ที่แก้ตรงนี้ไม่ถูกเก็บ ใช้ฉบับของทีม':'ดูอย่างเดียว — แก้แล้วไม่ถูกเก็บ ใช้ฉบับของทีม';
   else if(state==='login'){cls='err';txt='⚠ หมดเวลาล็อกอิน · กดเพื่อล็อกอินใหม่';act=function(){TeamGate.signOut();};}
   else if(state==='offline'){cls='err';txt='⚠ ต่อแอปทีมไม่ได้ เก็บในเครื่องไว้ก่อน · กดเพื่อลองใหม่';act=function(){sync.retry();};}
   else if(state==='error'){cls='err';txt='⚠ '+(info.error||'บันทึกขึ้นแอปทีมไม่สำเร็จ')+' · กดเพื่อลองใหม่';act=function(){sync.retry();};}

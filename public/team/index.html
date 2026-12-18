@@ -395,6 +395,17 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .tm-warn{color:#B45309;font-weight:600}
 /* 3 บรรทัดให้วางในสคริปต์สำรอง — ขึ้นครั้งเดียวหลังสร้างรหัส */
 .tm-code{background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:10px 12px;margin:-6px 0 12px;font-size:12px;color:#92400E;line-height:1.6}
+.pw-code{font:700 28px/1.2 ui-monospace,Consolas,monospace;letter-spacing:6px;color:var(--wms-text);margin:6px 0 8px}
+.tm-pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:#FEF3C7;color:#92400E;margin-left:6px;white-space:nowrap}
+/* พนักงาน: การ์ด "ของฉัน" บนสุดของหน้าวันนี้ */
+.td-me{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--wms-border);border-radius:12px;background:var(--wms-surface);padding:10px 14px;margin-bottom:12px}
+.td-me.warn{border-color:#FCD34D;background:#FFFBEB}
+.td-me-h b{font-size:15px}
+.td-me-h div{font-size:12px;color:var(--wms-muted);margin-top:2px}
+.td-me-n{display:flex;gap:8px;flex-wrap:wrap}
+.td-me-n span{display:flex;flex-direction:column;min-width:78px;padding:5px 10px;border-radius:8px;background:var(--wms-surface2);font-size:11px;color:var(--wms-muted)}
+.td-me-n b{font-size:16px;color:var(--wms-text)}
+.td-me-go{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:var(--wms-primary);color:#fff;font-weight:600;text-decoration:none;font-size:13px}
 .tm-code textarea{display:block;width:100%;margin:6px 0 8px;padding:6px 8px;border:1px solid var(--wms-border2);border-radius:6px;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--wms-text);background:#fff;resize:none;white-space:pre;overflow-x:auto}
 </style>
 <link rel="stylesheet" href="team-dark.css">
@@ -479,6 +490,17 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       <h2>บัญชีนี้ถูกปิดใช้งาน</h2>
       <p class="hint"><span id="off-email"></span> อยู่ในรายชื่อทีมแต่หัวหน้าปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง</p>
     </section>
+
+    <form id="v-pw" class="card" hidden>
+      <div class="tm-big">🔑</div>
+      <h2>ตั้งรหัสผ่านใหม่</h2>
+      <p class="hint">หัวหน้ารีเซ็ตรหัสให้แล้ว — ตั้งรหัสของตัวเองก่อนเข้าใช้ (6 ตัวขึ้นไป) ครั้งหน้าเข้าด้วยรหัสนี้</p>
+      <input type="email" id="pw-email" autocomplete="username" hidden>
+      <div class="fg"><label for="pw-new">รหัสผ่านใหม่</label><input id="pw-new" type="password" autocomplete="new-password" minlength="6" required></div>
+      <div class="fg"><label for="pw-again">พิมพ์อีกครั้ง</label><input id="pw-again" type="password" autocomplete="new-password" minlength="6" required></div>
+      <button type="submit" class="btn pri" id="pw-go">บันทึกรหัสใหม่</button>
+      <p class="tm-msg" id="pw-msg" role="status"></p>
+    </form>
   </main>
 </div>
 
@@ -555,12 +577,18 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     <div id="t-team" hidden>
       <div id="req-box" hidden>
         <div class="tm-bar"><h3>คำขอเข้าทีม <span class="tm-faint" id="req-count"></span></h3></div>
-        <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>ขอเมื่อ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
+        <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
       </div>
       <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3></div>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th>แก้ล่าสุด</th></tr></thead><tbody id="mem-tb"></tbody></table></div>
+      <p class="tm-data warn" id="emp-miss" hidden></p>
+      <div class="tm-code" id="pw-box" hidden>
+        <b id="pw-for"></b> — บอกน้องเอง (อย่าส่งในกลุ่ม LINE) · เข้าด้วยรหัสนี้แล้วแอปให้ตั้งรหัสใหม่ทันที · ขึ้นครั้งเดียว ปิดแล้วดูอีกไม่ได้
+        <div class="pw-code" id="pw-code" aria-live="polite"></div>
+        <button type="button" class="btn pri" id="pw-copy">คัดลอก</button> <button type="button" class="btn" id="pw-hide">ปิด</button>
+      </div>
+      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>เป็นใครในตารางกะ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th title="กด 🏁 ปิดกะในสมุดกะเดือนนี้">ปิดกะเดือนนี้</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="mem-tb"></tbody></table></div>
       <p class="tm-msg" id="team-msg" role="status"></p>
-      <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
+      <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · พนักงาน = ลงสมุดกะ ปิดกะ OT ได้ ชื่อติดไปเอง แก้ตารางกะไม่ได้ ไม่เห็น KPI · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>พนักงานต้องเลือกว่าเป็นใครในตารางกะ ชื่อในทีมเป็นชื่อเล่นของคนนั้นเอง · ลืมรหัส = กด 🔑 รีเซ็ตรหัส ได้รหัสชั่วคราวบอกน้อง<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
     </div>
 
     <div id="t-setup" hidden>
@@ -612,6 +640,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 <script src="team-today.js"></script>
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
+<script src="skill/skill.js"></script>
 <script>
 (function () {
   'use strict';
@@ -621,7 +650,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster', SYNC_KEY = 'wms:team:sync', meta = null, metaKnown = false, shares = null;
   var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode', skill: 'wms:team:skillCode' };
   if (TS) TS.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์ (ข้อมูลอยู่ใน wms:roster) ย้ายมาก่อนอ่าน
-  var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'app'];
+  var VIEWS = ['load', 'auth', 'first', 'join', 'wait', 'off', 'pw', 'app'];
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function errText(e) { return e && e.team ? e.message : T.thai(e); }
@@ -667,6 +696,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   }
   function myMember() { return me && me.member && me.member.active ? me.member : null; }
   function isHead() { var m = myMember(); return !!(m && m.role === 'head'); }
+  function isStaff() { var m = myMember(); return !!(m && m.role === 'staff'); }
 
   /** ปุ่มกดแล้วรอ — กันกดซ้ำระหว่างรอเน็ต */
   async function busy(btn, fn) {
@@ -696,6 +726,10 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     }
     renderWho();
     if (!sess) return show('auth');
+    if (me.member && me.member.active && me.member.pw_temp) {
+      $('pw-email').value = sess.email; $('pw-new').value = $('pw-again').value = ''; say('pw-msg', '');
+      return show('pw');
+    }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
       var nx = /[?&]next=(roster|shiftlog|skill)(?:&|$)/.exec(location.search);
@@ -802,6 +836,19 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     });
   });
   $('wait-re').addEventListener('click', function () { busy($('wait-re'), route); });
+  /* หัวหน้ารีเซ็ตรหัสให้ — ตั้งรหัสใหม่ของตัวเองก่อนเข้าแอป */
+  $('v-pw').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var a = $('pw-new').value, b = $('pw-again').value;
+    if (a.length < 6) { say('pw-msg', 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว'); return; }
+    if (a !== b) { say('pw-msg', 'สองช่องไม่ตรงกัน — พิมพ์ใหม่อีกครั้ง'); return; }
+    busy($('pw-go'), async function () {
+      try { await db.setPassword(a); await db.pwDone(); }
+      catch (e) { say('pw-msg', errText(e)); return; }
+      $('pw-new').value = $('pw-again').value = '';
+      await route();
+    });
+  });
   $('wait-edit').addEventListener('click', function () {
     clearTimeout(waitTimer);
     $('join-name').value = (me && me.request && me.request.name) || '';
@@ -812,8 +859,9 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   window.addEventListener('hashchange', function () { if (!$('v-app').hidden) openTab(tabFromHash()); });
   async function openTab(t) {
     tab = t;
-    if ((t === 'setup' || t === 'tasks') && !isHead()) t = tab = 'home';
+    if (((t === 'setup' || t === 'tasks') && !isHead()) || (t === 'team' && isStaff())) t = tab = 'home';
     if (t !== 'setup') hideCode();      // รหัสสำรองขึ้นครั้งเดียว ออกจากแท็บแล้วไม่ค้างบนจอ
+    if (t !== 'team') hidePw();          // รหัสชั่วคราวก็เหมือนกัน
     $('t-home').hidden = t !== 'home'; $('t-team').hidden = t !== 'team'; $('t-setup').hidden = t !== 'setup'; $('t-tasks').hidden = t !== 'tasks';
     var h = HEAD[t];
     $('head-ic').innerHTML = artIcon(HEAD_ART[t], h[0]);
@@ -822,7 +870,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     shell();
     if (t === 'home') renderHome();
     if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); }
-    await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' || t === 'tasks' ? homeSync() : null]);
+    await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' || t === 'tasks' || t === 'team' ? homeSync() : null]);
   }
   async function loadLists() {
     try {
@@ -845,12 +893,43 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
     $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '');
-    $('td-body').innerHTML = t ? shiftCards(t) + todayTiles(t)
+    $('td-body').innerHTML = t ? (isStaff() ? myCard(t, d, now) : '') + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
-    storeSum();
+    storeSum(); loadPts();
+  }
+  /** พนักงาน: กะของฉันวันนี้ · ปิดกะหรือยัง · OT / ปิดกะ / แต้มพาสปอร์ต เดือนนี้ — เหตุผลให้เปิดแอปทุกวัน */
+  var myPts = null, ptsAt = 0;
+  function myCard(t, d, now) {
+    var m = myMember(), emp = m.emp || '', sh = null, lv = null;
+    t.shifts.forEach(function (s) { if (s.people.some(function (p) { return p.name === emp; })) sh = s; });
+    t.leave.forEach(function (x) { if (x.name === emp) lv = x; });
+    var ym = ymOf(now);
+    var ot = 0, ots = d && d.ot && typeof d.ot === 'object' ? d.ot : {};
+    Object.keys(ots).forEach(function (k) { var i = k.indexOf('|'); if (k.slice(0, 7) === ym && k.slice(i + 1) === emp) ot += Number(ots[k]) || 0; });
+    var todo = sh && !sh.done && (sh.ended || sh.now);
+    var head = !emp ? 'บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ — บอกหัวหน้า'
+      : lv ? 'วันนี้คุณ' + esc(lv.label) : sh ? 'วันนี้คุณเข้า' + esc(sh.name) + ' ' + esc(sh.time) : 'วันนี้ไม่มีกะของคุณ';
+    var sub = sh && sh.done ? '✓ ปิด' + esc(sh.name) + 'แล้ว ' + esc(sh.done.time) + (sh.done.by ? ' · ' + esc(sh.done.by) : '')
+      : todo && sh.ended ? 'เลยเวลาเลิก' + esc(sh.name) + 'แล้ว ยังไม่มีใครกดปิดกะ' : todo ? 'จบงานแล้วกด 🏁 ปิดกะ ในสมุดกะ' : '';
+    function n(v) { return Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }); }
+    return '<div class="td-me' + (todo && sh.ended ? ' warn' : '') + '"><div class="td-me-h"><b>' + head + '</b>' + (sub ? '<div>' + sub + '</div>' : '') + '</div>' +
+      '<div class="td-me-n"><span>OT เดือนนี้<b>' + n(ot) + ' ชม.</b></span><span>ปิดกะเดือนนี้<b>' + closeCount(m.name) + ' ครั้ง</b></span>' +
+      '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span></div>' +
+      (todo ? '<a class="td-me-go" href="shiftlog/' + Q + '">🏁 ไปปิดกะ</a>' : '') + '</div>';
+  }
+  /** แต้มพาสปอร์ตของฉัน — อ่านสมุดแต้มไม่เกินนาทีละครั้ง */
+  async function loadPts() {
+    var m = myMember();
+    if (!isStaff() || !m.emp || !window.TeamSkill || !db || Date.now() - ptsAt < 60000) return;
+    ptsAt = Date.now();
+    try {
+      var r = await TeamSkill.store(db, '').load(new Date());
+      var v = TeamSkill.build(r.cfg, r.list, []).pts(m.emp);
+      if (v !== myPts) { myPts = v; if (tab === 'home') renderHome(); }
+    } catch (e) { /* อ่านไม่ได้ — โชว์ – ไว้ */ }
   }
   /** การ์ดกะของวันนี้ เรียงตามเวลาเข้า — กะที่ทำงานอยู่ขอบสีม่วง · กะที่เลยเวลาเลิกแล้วยังไม่กด 🏁 เตือน */
   function shiftCards(t) {
@@ -890,6 +969,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   var STORE_SUM = 'wms:team:store:sum', storeAt = 0;
   function readSum() { try { var d = JSON.parse(localStorage.getItem(STORE_SUM) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
   function storeTile() {
+    if (isStaff()) return '';
     var s = readSum();
     if (!s || !(s.items || s.eq)) return '';
     var need = (s.out || 0) + (s.low || 0), sub = [];
@@ -903,7 +983,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   }
   /** ถามตัวเลขคลังจากฐานไม่เกินนาทีละครั้ง (เปิดหน้าแรก / ทุกนาที) — เปลี่ยนแล้ววาดใหม่ + เลขบนเมนูตาม */
   async function storeSum() {
-    if (!window.StoreDB || !db || Date.now() - storeAt < 60000) return;
+    if (!window.StoreDB || !db || isStaff() || Date.now() - storeAt < 60000) return;
     storeAt = Date.now();
     try {
       var r = await StoreDB.open(db).summary(), old = readSum() || {};
@@ -948,14 +1028,18 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   }
   var homeBusy = false;
   async function homeSync() {
-    if (homeBusy || !db || $('v-app').hidden || (tab !== 'home' && tab !== 'tasks') || !myMember()) return;
+    // แท็บทีม: หัวหน้าต้องมีรายชื่อในตารางกะ ไว้ผูกบัญชีพนักงาน
+    if (homeBusy || !db || $('v-app').hidden || (tab !== 'home' && tab !== 'tasks' && !(tab === 'team' && isHead())) || !myMember()) return;
     homeBusy = true;
     try { await teamSync().sync(); } catch (e) {} finally { homeBusy = false; }
     if ($('v-app').hidden) return;
     if (tab === 'home') renderHome();
     else if (tab === 'tasks' && !tkTyping()) renderTasks();
+    else if (tab === 'team' && !teamTyping()) renderTeam();
     shell();
   }
+  /** กำลังแก้ชื่อ / เลือกในตารางสมาชิกอยู่ — อย่าวาดทับ */
+  function teamTyping() { var a = document.activeElement; return !!(a && $('t-team').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
   setInterval(function () { if (!document.hidden) homeSync(); }, 60000);
 
   /* ── งานหัวหน้า (#tasks): งานประจำที่มีกำหนด ติ๊กว่าทำแล้ว (team-tasks.js) ──
@@ -1500,25 +1584,72 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
     }).join('') + '</select>';
   }
+  /** รายชื่อพนักงานในตารางกะ (เครื่องหัวหน้ามีข้อมูลตารางกะอยู่แล้ว) */
+  function emps() { var d = localAll(); return (Array.isArray(d.employees) ? d.employees : []).filter(function (p) { return p && typeof p.name === 'string' && p.name; }); }
+  function empShort(p) { return p.nick ? p.nick + ' · ' + p.name : p.name; }
+  /** เลือกคนในตารางกะ — คนที่มีบัญชีใช้งานอยู่แล้ว (ของคนอื่น) เลือกไม่ได้ · ผูกไว้แต่ไม่อยู่ในตารางกะแล้ว = ยังโชว์ */
+  function empSelect(cur, uid, attr) {
+    var taken = {};
+    lists.members.forEach(function (m) { if (m.active && m.emp && m.user_id !== uid) taken[m.emp] = m.name; });
+    var l = emps(), has = !cur || l.some(function (p) { return p.name === cur; });
+    return '<select ' + attr + ' aria-label="เป็นใครในตารางกะ"><option value="">— ไม่ผูก —</option>' +
+      (has ? '' : '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (ไม่อยู่ในตารางกะแล้ว)</option>') +
+      l.map(function (p) {
+        var t = taken[p.name];
+        return '<option value="' + esc(p.name) + '"' + (p.name === cur ? ' selected' : '') + (t ? ' disabled' : '') + '>' + esc(empShort(p)) + (t ? ' (มีบัญชีแล้ว)' : '') + '</option>';
+      }).join('') + '</select>';
+  }
+  /** คำขอเข้าทีม: เดาคนในตารางกะจากชื่อที่พิมพ์มา (ตรงชื่อเล่น / มีชื่อจริงอยู่ในนั้น) */
+  function guessEmp(nm) {
+    var n = String(nm || '').replace(/\s+/g, ' ').trim(), taken = {};
+    lists.members.forEach(function (m) { if (m.active && m.emp) taken[m.emp] = 1; });
+    var hit = emps().filter(function (p) {
+      if (taken[p.name]) return false;
+      var first = p.name.replace(/^(นางสาว|นาย|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0];
+      return (p.nick && (n === p.nick || n.indexOf('(' + p.nick + ')') >= 0)) || n.indexOf(p.name) >= 0 || (first && n.indexOf(first) === 0);
+    });
+    return hit.length === 1 ? hit[0].name : '';
+  }
+  /** ปี-เดือน ตามเวลาเครื่อง ('2026-12') */
+  function ymOf(t) { var m = t.getMonth() + 1; return t.getFullYear() + '-' + (m < 10 ? '0' : '') + m; }
+  /** กด 🏁 ปิดกะเดือนนี้กี่ครั้ง (ตามชื่อในทีม) */
+  function closeCount(name) {
+    var log = localAll().shiftLog, ym = ymOf(new Date()), n = 0;
+    if (!name || !log || typeof log !== 'object') return 0;
+    Object.keys(log).forEach(function (k) { var e = log[k]; if (e && e.kind === 'done' && e.by === name && String(e.date).slice(0, 7) === ym) n++; });
+    return n;
+  }
   function renderTeam() {
     var head = isHead(), mine = sess && sess.uid;
     $('req-box').hidden = !head || !lists.requests.length;
     $('req-count').textContent = lists.requests.length + ' คน';
     $('req-tb').innerHTML = lists.requests.map(function (q) {
       return '<tr data-u="' + esc(q.user_id) + '"><td>' + esc(q.name) + '</td><td>' + esc(q.email) + '</td><td class="tm-faint">' + when(q.at) + '</td>' +
-        '<td>' + roleSelect('lead', 'data-f="role"') + '</td>' +
+        '<td>' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + '</td>' +
+        '<td>' + roleSelect('staff', 'data-f="role"') + '</td>' +
         '<td><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
     }).join('');
     var ms = lists.members.slice().sort(function (a, b) { return (b.active - a.active) || T.ROLES.indexOf(a.role) - T.ROLES.indexOf(b.role) || String(a.name).localeCompare(String(b.name), 'th'); });
     $('mem-n').textContent = ms.length + ' คน';
+    // คนในตารางกะที่ยังไม่มีบัญชี — หัวหน้าตามให้สมัคร
+    var linked = {};
+    ms.forEach(function (m) { if (m.active && m.emp) linked[m.emp] = 1; });
+    var miss = emps().filter(function (p) { return !linked[p.name]; });
+    $('emp-miss').hidden = !head || !emps().length || !miss.length;
+    $('emp-miss').textContent = 'ยังไม่มีบัญชี ' + miss.length + ' คน: ' + miss.map(function (p) { return p.nick || p.name; }).join(' · ') + ' — ส่งลิงก์แอปทีมให้สมัคร แล้วอนุมัติเป็นพนักงาน';
     $('mem-tb').innerHTML = ms.map(function (m) {
       var cls = (m.active ? '' : 'off') + (m.user_id === mine ? ' me' : '');
       var by = '<td class="tm-faint">' + when(m.at) + (m.by ? ' · ' + esc(m.by) : '') + '</td>';
+      var pend = m.pw_temp ? '<span class="tm-pill">รอตั้งรหัสใหม่</span>' : '';
+      var cc = '<td class="end">' + (m.role === 'head' || m.role === 'viewer' ? '' : closeCount(m.name)) + '</td>';
       if (!head) {
-        return '<tr class="' + cls + '"><td>' + esc(m.name) + '</td><td>' + esc(m.email) + '</td><td>' + T.ROLE_LABEL[m.role] + '</td><td>' + (m.active ? '✓' : 'ปิด') + '</td>' + by + '</tr>';
+        return '<tr class="' + cls + '"><td>' + esc(m.name) + '</td><td>' + esc(m.emp || '') + '</td><td>' + esc(m.email) + '</td><td>' + T.ROLE_LABEL[m.role] + '</td><td>' + (m.active ? '✓' : 'ปิด') + '</td>' + cc + by + '<td></td></tr>';
       }
-      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '"><td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '" aria-label="ชื่อ"></td><td>' + esc(m.email) + '</td>' +
-        '<td>' + roleSelect(m.role, 'data-f="role"') + '</td><td><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + by + '</tr>';
+      var nm = m.emp ? '<td><b>' + esc(m.name) + '</b>' + pend + '</td>'
+        : '<td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '" aria-label="ชื่อ">' + pend + '</td>';
+      var pw = m.user_id !== mine && m.role !== 'head' ? '<button type="button" class="btn" data-act="pw" title="ได้รหัสชั่วคราว 6 ตัวให้บอกน้อง">🔑 รีเซ็ตรหัส</button>' : '';
+      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">' + nm + '<td>' + empSelect(m.emp || '', m.user_id, 'data-f="emp"') + '</td><td>' + esc(m.email) + '</td>' +
+        '<td>' + roleSelect(m.role, 'data-f="role"') + '</td><td><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + cc + by + '<td>' + pw + '</td></tr>';
     }).join('');
   }
 
@@ -1528,7 +1659,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     var tr = b.closest('tr'), u = tr.getAttribute('data-u');
     busy(b, async function () {
       try {
-        if (b.getAttribute('data-act') === 'ok') { await db.approve(u, tr.querySelector('[data-f=role]').value); say('team-msg', 'อนุมัติแล้ว', true); }
+        if (b.getAttribute('data-act') === 'ok') { await db.approve(u, tr.querySelector('[data-f=role]').value, tr.querySelector('[data-f=emp]').value); say('team-msg', 'อนุมัติแล้ว', true); }
         else { await db.reject(u); say('team-msg', 'ไม่รับคำขอนี้แล้ว', true); }
       } catch (e) { say('team-msg', errText(e)); }
       await loadLists();
@@ -1539,14 +1670,36 @@ a.td-tile:hover{border-color:var(--wms-primary)}
   $('mem-tb').addEventListener('change', async function (ev) {
     var tr = ev.target.closest('tr[data-u]'); if (!tr) return;
     var u = tr.getAttribute('data-u');
-    var role = tr.querySelector('[data-f=role]').value, active = tr.querySelector('[data-f=active]').checked, name = tr.querySelector('[data-f=name]').value.trim();
+    var nmEl = tr.querySelector('[data-f=name]');
+    var role = tr.querySelector('[data-f=role]').value, active = tr.querySelector('[data-f=active]').checked, name = nmEl ? nmEl.value.trim() : '';
+    var emp = tr.querySelector('[data-f=emp]').value;
     say('team-msg', 'กำลังบันทึก…', true);
     try {
-      await db.setMember(u, role, active, name);
+      await db.setMember(u, role, active, name, emp);
       say('team-msg', 'บันทึกแล้ว', true);
       if (u === sess.uid) return route();      // แก้ตัวเอง → สิทธิ์ในหน้านี้อาจเปลี่ยน
     } catch (e) { say('team-msg', errText(e)); }
     await loadLists();
+  });
+  /* 🔑 รีเซ็ตรหัส — รหัสชั่วคราวขึ้นครั้งเดียว · หัวหน้าบอกน้องเอง */
+  $('mem-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act=pw]'); if (!b) return;
+    var tr = b.closest('tr[data-u]'), u = tr.getAttribute('data-u'), nm = tr.getAttribute('data-n');
+    if (!confirm('รีเซ็ตรหัสของ ' + nm + '?\n\nรหัสเดิมใช้ไม่ได้ทันที · ได้รหัสชั่วคราว 6 ตัวให้บอกน้อง แล้วน้องตั้งรหัสใหม่เอง')) return;
+    busy(b, async function () {
+      try {
+        var code = await db.resetPw(u);
+        $('pw-for').textContent = 'รหัสชั่วคราวของ ' + nm; $('pw-code').textContent = code; $('pw-box').hidden = false;
+        say('team-msg', '');
+      } catch (e) { say('team-msg', errText(e)); }
+      await loadLists();
+    });
+  });
+  function hidePw() { $('pw-box').hidden = true; $('pw-code').textContent = ''; }
+  $('pw-hide').addEventListener('click', hidePw);
+  $('pw-copy').addEventListener('click', function () {
+    var t = $('pw-code').textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { say('team-msg', 'คัดลอกแล้ว', true); }, function () {});
   });
   $('team-re').addEventListener('click', function () { busy($('team-re'), function () { return openTab(tab); }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('v-app').hidden) { loadLists(); homeSync(); } });

@@ -344,7 +344,7 @@ describe('หน้าในแอป', () => {
 
   it('แท็บงานหัวหน้า (#tasks) เฉพาะหัวหน้า · โหลด team-tasks.js หลัง roster-calc', () => {
     expect(PAGE).toContain("h === '#tasks' ? 'tasks'");
-    expect(PAGE).toContain("if ((t === 'setup' || t === 'tasks') && !isHead()) t = tab = 'home';");
+    expect(PAGE).toContain("if (((t === 'setup' || t === 'tasks') && !isHead()) || (t === 'team' && isStaff())) t = tab = 'home';");
     expect(PAGE).toContain('<div id="t-tasks" hidden>');
     const i = (s) => PAGE.indexOf('<script src="' + s + '">');
     expect(i('roster/roster-calc.js')).toBeGreaterThan(0);
