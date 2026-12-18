@@ -162,14 +162,12 @@ html.tm-dark [data-wms-module=shiftlog] .close-bar{box-shadow:0 -4px 18px rgba(0
 html.tm-dark [data-wms-module=shiftlog] .close-bar.ok{border-color:#1F6F5C}
 html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=no]{background:#143A2E;color:#6EE7B7;border-color:#10B981}
 html.tm-dark [data-wms-module=shiftlog] .rc.on[data-g=yes]{background:#3C3328;color:#FCD34D;border-color:#D97706}
-html.tm-dark [data-wms-module=shiftlog] :is(.oxr-in input,.oxr-in select,.ot-ed input[type=number],.ot-add,.dn-i){background:var(--wms-surface)}
+html.tm-dark [data-wms-module=shiftlog] :is(.oxr-in input,.oxr-in select,.dn-i){background:var(--wms-surface)}
 /* ชิปที่ยังไม่เลือก — แยกจากกลุ่มบน (:is นับน้ำหนักเท่าตัวที่หนักสุดในวงเล็บ ถ้ารวมไว้จะชนะสีของชิปที่เลือกแล้ว) */
 html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip:not(.has),.ot-p:not(.has),.dn-chip:not(.on)){background:var(--wms-surface)}
 html.tm-dark [data-wms-module=shiftlog] .oxr-short{background:#592935;color:#FECACA}
-html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip.has,.ot-p.has){background:#372A5E;border-color:#A855F7;color:#E9D5FF}
-html.tm-dark [data-wms-module=shiftlog] .ot-ed{background:#222242;border-color:#7E22CE}
+html.tm-dark [data-wms-module=shiftlog] :is(.ot-chip.has,.ot-p.has,.who-ot,.ot-qk .rc.on[data-g=ot]){background:#372A5E;border-color:#A855F7;color:#E9D5FF}
 html.tm-dark [data-wms-module=shiftlog] .ot-p i{background:#13414B;color:#99F6E4}
-html.tm-dark [data-wms-module=shiftlog] .ot-os{border-top-color:#4C3F94}
 html.tm-dark [data-wms-module=shiftlog] .ot-x:hover{color:#FCA5A5}
 html.tm-dark [data-wms-module=shiftlog] .mtbl td.dn-over{background:#3B2332;color:#FCA5A5}
 html.tm-dark [data-wms-module=shiftlog] :is(.mtbl th,.otbl th,.mtbl tr.dn-ot-x td,.mtbl tr.dn-foot td,.dn-plan-note,.kchip,.stk,.g-other){background:var(--wms-surface2)}

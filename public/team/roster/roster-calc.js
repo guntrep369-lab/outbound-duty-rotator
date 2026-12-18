@@ -118,20 +118,31 @@
 
   function r2(v) { return Math.round(v * 100) / 100; }
   /**
-   * OT ของ OS เสริม — osExtra['วัน|กะ'].ot = [{n: กี่คน, h: กี่ชั่วโมง}] (OS เสริมไม่มีชื่อ จึงเก็บเป็นกลุ่ม)
-   * คืน {groups, people, hours} เฉพาะกลุ่มที่ตัวเลขถูก
+   * OT ของ OS เสริม — osExtra['วัน|กะ'].ot = [{name, n: 1, h}] ใส่ชื่อทีละคน · [{n: กี่คน, h}] กลุ่มแบบเก่า (ไม่มีชื่อ)
+   * แถวที่มีชื่อเก็บ n: 1 ไว้ด้วย — ที่ยังอ่านแบบเก่า (หน้า HR ผ่านฐานข้อมูล / roster-api.gs / แอปรุ่นเก่า) นับเป็น 1 คน × ชม. ได้ถูก
+   * คืน {names:[{name, h}], groups:[{n, h}], people, hours} เฉพาะแถวที่ตัวเลขถูก
    */
   function osOt(entry) {
-    var gs = (entry && Array.isArray(entry.ot) ? entry.ot : []).filter(function (x) {
-      return x && typeof x.n === 'number' && typeof x.h === 'number' && x.n > 0 && x.h > 0;
+    var names = [], groups = [];
+    (entry && Array.isArray(entry.ot) ? entry.ot : []).forEach(function (x) {
+      if (!x || typeof x.h !== 'number' || !(x.h > 0)) return;
+      var nm = typeof x.name === 'string' ? x.name.trim() : '';
+      if (nm) names.push({ name: nm, h: x.h });
+      else if (typeof x.n === 'number' && x.n > 0) groups.push({ n: x.n, h: x.h });
     });
-    return { groups: gs, people: gs.reduce(function (a, x) { return a + x.n; }, 0), hours: r2(gs.reduce(function (a, x) { return a + x.n * x.h; }, 0)) };
+    var gp = groups.reduce(function (a, x) { return a + x.n; }, 0), gh = groups.reduce(function (a, x) { return a + x.n * x.h; }, 0);
+    return { names: names, groups: groups, people: names.length + gp, hours: r2(names.reduce(function (a, x) { return a + x.h; }, gh)) };
+  }
+  /** OT OS เสริมเป็นข้อความสั้น — "สมชาย 3 · มานี 2.5 · 2 คน × 3" (ชั่วโมง) */
+  function osOtText(o) {
+    return o.names.map(function (x) { return x.name + ' ' + x.h; })
+      .concat(o.groups.map(function (g) { return g.n + ' คน × ' + g.h; })).join(' · ');
   }
   /**
    * OT ของกะ shift วัน d — พนักงาน / OS ประจำรายคน (ot['วัน|ชื่อ'] ชั่วโมง) กับ OS เสริม (osExtra)
    * คนเป็นของกะตามกลุ่มวันนั้น เว้นแต่หัวหน้ากะไหนกรอกให้ในสมุดกะ (osExtra['วัน|กะ'].otWho[ชื่อ] = คนกรอก)
    * เช่นคนกะเช้าอยู่ต่อช่วงกะบ่าย หัวหน้ากะบ่ายกรอก — นับเป็น OT ของกะบ่าย
-   * คืน {people:[{name, nick, os, h, by}], staffH, os:{groups, people, hours}, total, note, by, at}
+   * คืน {people:[{name, nick, os, h, by}], staffH, os:{names, groups, people, hours}, total, note, by, at}
    */
   function otOf(data, d, shift) {
     var X = data.osExtra || {}, ids = G.WmsShifts.IDS, e = X[d + '|' + shift] || {}, pa = perAt(data, d), out = [];
@@ -161,6 +172,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, osOt: osOt, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

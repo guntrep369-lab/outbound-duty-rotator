@@ -535,16 +535,17 @@
     return out;
   }
   /**
-   * OT รายคนของเดือน — list = [{date, shift, name (ชื่อกะ), people:[{name, nick, os, h}], osH, osN}] หนึ่งรายการต่อวันต่อกะ
-   *   (people จาก RosterCalc.otOf — คนหนึ่งเป็นของกะเดียวต่อวัน) · osH / osN = OS เสริม ชั่วโมงรวม / คน-ครั้ง (ไม่มีชื่อ)
+   * OT รายคนของเดือน — list = [{date, shift, name (ชื่อกะ), people:[{name, nick, os, h}], osH, osN, osNames}] หนึ่งรายการต่อวันต่อกะ
+   *   (people จาก RosterCalc.otOf — คนหนึ่งเป็นของกะเดียวต่อวัน) · osH / osN = OS เสริม ชั่วโมงรวม / คน-ครั้ง
+   *   osNames = OS เสริมที่ใส่ชื่อ [{name, h}] (รวมอยู่ใน osH แล้ว — แยกไว้ดูรายชื่อ)
    * คืน {people:[{name, nick, os, hours, days, streak, week, weekStart, share, shifts:[ชื่อกะ]}] ชั่วโมงมากสุดก่อน,
-   *      staffH, os:{hours, days, people}, total, top3, over:[ชื่อ]}
+   *      staffH, os:{hours, days, people, names:[{name, hours, days}]}, total, top3, over:[ชื่อ]}
    * streak = ทำ OT ติดกันกี่วันมากสุด · week = สัปดาห์ (จันทร์–อาทิตย์) ที่ OT รวมมากสุด นับเฉพาะวันในรายการ
    * share = % ของ OT รายคน · top3 = % ที่ 3 คนแรกทำ (มีมากกว่า 3 คน) · over = คนที่สัปดาห์ไหนเกิน OT_WEEK_MAX
    */
   var OT_WEEK_MAX = 36;   // กฎหมายแรงงาน: OT + OT วันหยุด รวมไม่เกินสัปดาห์ละ 36 ชม.
   function otMonth(list) {
-    var r2 = function (v) { return Math.round(v * 100) / 100; }, P = {}, os = { hours: 0, days: {}, people: 0 };
+    var r2 = function (v) { return Math.round(v * 100) / 100; }, P = {}, N = {}, os = { hours: 0, days: {}, people: 0 };
     (list || []).forEach(function (x) {
       (x.people || []).forEach(function (p) {
         if (!(p.h > 0)) return;
@@ -553,7 +554,14 @@
         if (o.shifts.indexOf(x.name) < 0) o.shifts.push(x.name);
       });
       if (x.osH > 0) { os.hours += x.osH; os.days[x.date] = 1; os.people += x.osN || 0; }
+      (x.osNames || []).forEach(function (p) {
+        if (!p || !(p.h > 0) || typeof p.name !== 'string') return;
+        var o = N[p.name] || (N[p.name] = { name: p.name, hours: 0, d: {} });
+        o.hours += p.h; o.d[x.date] = 1;
+      });
     });
+    var names = Object.keys(N).map(function (k) { return { name: k, hours: r2(N[k].hours), days: Object.keys(N[k].d).length }; })
+      .sort(function (a, b) { return b.hours - a.hours || b.days - a.days || (a.name < b.name ? -1 : 1); });
     var people = Object.keys(P).map(function (k) {
       var o = P[k], ds = Object.keys(o.byDate).sort(), wk = {}, run = 0, best = 0, prev = null;
       ds.forEach(function (d) {
@@ -570,7 +578,7 @@
     var staffH = r2(people.reduce(function (a, p) { return a + p.hours; }, 0));
     people.forEach(function (p) { p.share = staffH ? Math.round(p.hours / staffH * 100) : 0; });
     var top = people.slice(0, 3).reduce(function (a, p) { return a + p.hours; }, 0);
-    return { people: people, staffH: staffH, os: { hours: r2(os.hours), days: Object.keys(os.days).length, people: os.people },
+    return { people: people, staffH: staffH, os: { hours: r2(os.hours), days: Object.keys(os.days).length, people: os.people, names: names },
       total: r2(staffH + os.hours), top3: people.length > 3 && staffH ? Math.round(top / staffH * 100) : null,
       over: people.filter(function (p) { return p.week > OT_WEEK_MAX; }).map(function (p) { return p.name; }) };
   }

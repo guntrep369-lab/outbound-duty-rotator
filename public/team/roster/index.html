@@ -841,9 +841,9 @@ function oxOtEdited(d,nm,v){
     if(v===null){delete e.otWho[nm];if(!Object.keys(e.otWho).length)delete e.otWho;if(RC.oxEmpty(e))delete osExtra[k];}
     else e.otWho[nm]=(window.TeamGate&&TeamGate.name())||'หน้าตารางกะ';});
 }
-/* OT OS เสริมของกะ — คำอธิบายช่อง: กลุ่ม หมายเหตุ คนกรอก */
+/* OT OS เสริมของกะ — คำอธิบายช่อง: ชื่อ / กลุ่มแบบเก่า หมายเหตุ คนกรอก */
 function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
-  return oo.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
+  return RC.osOtText(oo)+(oo.hours?' ชม.':'')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
 var _osMigrated=useData(D);
 
 function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}

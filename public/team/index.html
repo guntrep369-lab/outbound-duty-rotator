@@ -920,10 +920,12 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     var go = todo ? '<a class="td-me-go" href="shiftlog/' + Q + '">🏁 ไปปิดกะ</a>' : '';
     // เครื่องนี้ยังไม่เปิดรับเตือนปิดกะ — ชวนเปิด (ครั้งเดียวต่อเครื่อง)
     var rm = rmAsk ? '<a class="td-me-rm" href="remind/' + Q + '">🔔 เปิดรับเตือนปิดกะ</a>' : '';
+    // ลง OT ของตัวเอง — เปิดแผ่น ⏱ OT ในสมุดกะเลย
+    var otb = emp ? '<a class="td-me-rm" href="shiftlog/' + Q + '#ot">⏱ ลง OT</a>' : '';
     return '<div class="td-me' + (todo && sh.ended ? ' warn' : '') + '"><div class="td-me-h"><b>' + head + '</b>' + (sub ? '<div>' + sub + '</div>' : '') + '</div>' +
       '<div class="td-me-n"><span>OT เดือนนี้<b>' + n(ot) + ' ชม.</b></span><span>ปิดกะเดือนนี้<b>' + closeCount(m.name) + ' ครั้ง</b></span>' +
       '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span></div>' +
-      (go || rm ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + go + rm + '</div>' : '') + '</div>';
+      (go || rm || otb ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + go + otb + rm + '</div>' : '') + '</div>';
   }
   /** เตือนปิดกะ: เครื่องนี้เปิดรับหรือยัง (ชวนในการ์ดของฉัน) · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือน — ไม่เกินนาทีละครั้ง */
   var rmAsk = false, rmAt = 0;

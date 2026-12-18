@@ -535,9 +535,9 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
   it('OT รายคน — มากสุดก่อน · ติดกันกี่วัน · สัปดาห์หนักสุด (จันทร์–อาทิตย์) · % ของรายคน · OS เสริมแยก', () => {
     const P = (name, h, os) => ({ name, nick: 'น' + name.length, os: !!os, h });
     const o = L.otMonth([
-      { date: '2026-12-01', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 3), P('มานี', 2)], osH: 4, osN: 2 },
+      { date: '2026-12-01', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 3), P('มานี', 2)], osH: 4, osN: 2, osNames: [{ name: 'แดง', h: 3 }] },
       { date: '2026-12-02', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 3)], osH: 0, osN: 0 },
-      { date: '2026-12-03', shift: 'morning', name: 'กะเช้า', people: [P('มานะ', 4), P('สมชาย', 1)], osH: 2, osN: 1 },
+      { date: '2026-12-03', shift: 'morning', name: 'กะเช้า', people: [P('มานะ', 4), P('สมชาย', 1)], osH: 2, osN: 1, osNames: [{ name: 'แดง', h: 1 }, { name: 'ดำ', h: 0 }] },
       { date: '2026-12-05', shift: 'evening', name: 'กะบ่าย', people: [P('มานะ', 2), P('โอหนึ่ง', 2, 1)] },
       { date: '2026-12-07', shift: 'evening', name: 'กะบ่าย', people: [P('มานี', 1), P('สมชาย', 0)] },
     ]);
@@ -546,7 +546,8 @@ describe('🏁 งานเสร็จ — ทุกกะกดว่าเส
       ['มานี', 3, 2, 1, 2, '2026-11-30', 17, 'กะบ่าย', false],   // 1 ธ.ค. 2 ชม. สัปดาห์แรก · 7 ธ.ค. 1 ชม. สัปดาห์ถัดไป
       ['โอหนึ่ง', 2, 1, 1, 2, '2026-11-30', 11, 'กะบ่าย', true],
       ['สมชาย', 1, 1, 1, 1, '2026-11-30', 6, 'กะเช้า', false]]);
-    expect([o.staffH, o.os, o.total, o.top3, o.over]).toEqual([18, { hours: 6, days: 2, people: 3 }, 24, 94, []]);
+    // OS เสริมที่ใส่ชื่อ — รวมอยู่ใน OS เสริมแล้ว แยกรายชื่อไว้ดู (ไม่เข้าอันดับ / % ของพนักงาน)
+    expect([o.staffH, o.os, o.total, o.top3, o.over]).toEqual([18, { hours: 6, days: 2, people: 3, names: [{ name: 'แดง', hours: 4, days: 2 }] }, 24, 94, []]);
     // สัปดาห์เดียวเกิน 36 ชม. — ขึ้นเตือน
     const heavy = L.otMonth(['07', '08', '09', '10', '11', '12'].map((d) => ({ date: '2026-12-' + d, shift: 'morning', name: 'กะเช้า', people: [P('มานะ', 6.5)] })));
     expect([heavy.people[0].week, heavy.people[0].weekStart, heavy.people[0].streak, heavy.over, heavy.top3]).toEqual([39, '2026-12-07', 6, ['มานะ'], null]);
@@ -668,13 +669,37 @@ describe('⏱ OT — แถบในสมุดกะกับตาราง�
   });
 });
 
-describe('หน้าสมุดกะ — แถบ ⏱ OT', () => {
-  const html = read('team/shiftlog/index.html');
-  it('OT รายคนลงช่องเดียวกับหน้าตารางกะ · คนเดียววันเดียวเป็นของกะที่กรอกล่าสุด · OS เสริมเป็นกลุ่ม', () => {
-    expect(html).toContain("if(v===null)delete data.ot[ok];else data.ot[ok]=v;");
-    expect(html).toContain("e.otWho[i.dataset.p]=who;");
-    expect(html).toContain("if(gs.length)e.ot=gs;else delete e.ot;");
+describe('หน้าสมุดกะ — แผ่น ⏱ OT', () => {
+  const html = read('team/shiftlog/index.html').replace(/\r\n/g, '\n'), home = read('team/index.html');
+  const fn = (name) => { const i = html.indexOf('function ' + name + '('); return html.slice(i, html.indexOf('\n}\n', i) + 2); };
+  it('OT รายคนลงช่องเดียวกับหน้าตารางกะ · คนเดียววันเดียวเป็นของกะที่กรอกล่าสุด', () => {
+    const set = fn('otSetH');
+    expect(set).toContain('if(v===null)delete data.ot[ok];else data.ot[ok]=v;');
+    expect(set).toContain('delete x.otWho[name];');
+    expect(set).toContain('if(v!==null){var e=otEntry(k,true);e.otWho=e.otWho||{};e.otWho[name]=who;}');
     expect(html).toContain("doneData(ym){return L.doneMonth(log(),ym,defs(),{head:headOf,ot:otOfDay,");
+  });
+  it('ฉันลง OT ตัวเองได้ — บัญชีพนักงาน = คนที่ผูกไว้ · บัญชีที่ใช้ร่วมกัน = ชื่อที่เลือกในเครื่อง · กดตัวเลขเดียวจบ', () => {
+    expect(fn('otMe')).toContain('return isStaff()?by(e):(by(devWho())||by(e)||by(acctName()));');
+    expect(html).toContain("if(b.dataset.me!==undefined){var me=otMe(),v=+b.dataset.me;if(me)otSetH(me.name,v>0?v:null);return;}");
+    expect(html).toContain('<button type="button" class="who-ot');            // ปุ่ม ⏱ OT ของฉัน บนแถบชื่อ
+    expect(home).toContain("'<a class=\"td-me-rm\" href=\"shiftlog/' + Q + '#ot\">⏱ ลง OT</a>'");
+    expect(html).toContain("if(location.hash==='#ot'){history.replaceState(null,'',location.pathname+location.search);otOpen();}");
+  });
+  it('บัญชีพนักงานกรอกได้แค่ของตัวเอง + OS ประจำ + OS เสริม — พนักงานคนอื่นลงเอง', () => {
+    expect(fn('otFill')).toContain('var may=function(p){return !(me&&p.name===me.name)&&(!staff||p.os);};');
+  });
+  it('OS เสริมใส่ชื่อทีละคน {name, n: 1, h} — ชื่อซ้ำในกะ = แก้ชั่วโมงคนเดิม · ที่อ่านแบบเก่ายังนับ 1 คน × ชม.', () => {
+    const add = fn('otxAdd');
+    expect(add).toContain('if(i>=0)rows[i]={name:n,n:1,h:h};else rows.push({name:n,n:1,h:h});');
+    expect(add).toContain('e.ot=rows;e.otBy=who;e.otAt=Date.now();');
+    expect(fn('otxSet')).toContain('if(oxEmpty(e))delete oxMap()[k];');
+    expect(html).toContain('<input type="text" id="otx-n" list="otx-names"');   // ชื่อที่เคยใส่ขึ้นให้เลือก
+  });
+  it('แผ่นแยกจากแถบรายกะ — Esc ปิด · ช่องที่พิมพ์ค้างบันทึกก่อนปิด', () => {
+    expect(html).toContain('<div class="sheet-bg no-print" id="ot-sheet" hidden>');
+    expect(html).toContain("else if(!el('ot-sheet').hidden)otClose();");
+    expect(fn('otClose')).toContain("if(a&&a.blur&&el('ot-sheet').contains(a))a.blur();");
   });
 });
 
@@ -725,6 +750,14 @@ describe('คนมาทำงาน (RosterCalc.headcount) — นับแบ
     expect(eve.people.map((p) => [p.name, p.h, p.os, p.by])).toEqual([['ก', 2, false, ''], ['ค', 1.5, false, 'นี'], ['โอ', 1, true, '']]);
     expect([eve.staffH, eve.os.hours, eve.os.people, eve.total, eve.note, eve.by]).toEqual([4.5, 4.5, 3, 9, 'บัตร 1-3', 'นี']);
     expect(w.RosterCalc.otOf(X, '2026-12-04', 'morning')).toMatchObject({ people: [], total: 0 });
+  });
+
+  it('OT OS เสริมใส่ชื่อ — {name, n: 1, h} นับคนละ 1 · กลุ่มแบบเก่ายังนับ · ข้อความสั้นมีชื่อก่อน', () => {
+    const o = w.RosterCalc.osOt({ ot: [{ name: ' แดง ', n: 1, h: 3 }, { name: 'ดำ', h: 2.5 }, { n: 2, h: 1 }, { name: 'ขาว', n: 1, h: 0 }, null] });
+    expect(o).toEqual({ names: [{ name: 'แดง', h: 3 }, { name: 'ดำ', h: 2.5 }], groups: [{ n: 2, h: 1 }], people: 4, hours: 7.5 });
+    expect(w.RosterCalc.osOtText(o)).toBe('แดง 3 · ดำ 2.5 · 2 คน × 1');
+    const X = { ...D, osExtra: { '2026-12-04|evening': { ot: [{ name: 'แดง', n: 1, h: 4 }] } } };
+    expect(w.RosterCalc.otOf(X, '2026-12-04', 'evening')).toMatchObject({ total: 4, os: { people: 1, hours: 4, names: [{ name: 'แดง', h: 4 }] } });
   });
 
   it('ช่อง osExtra ว่าง — ไม่มีขอ มาจริง OT หมายเหตุ หรือคนกรอก OT', () => {
@@ -997,7 +1030,7 @@ describe('สมุดกะ — กรอกแยกฝั่ง กะเช�
     expect(html).toContain("var by={};slots.forEach(function(s){by[s.shift]=(by[s.shift]||'')+fn(s);});");
     ['L.oxSlots(', 'L.ordersSlots(', 'L.doneSlots('].forEach(f => expect(html).toContain('bar.innerHTML=ssSplit(' + f));
     // OT กางช่องกรอกในฝั่งของกะนั้น
-    expect(html).toContain("swap+'</div>'+(on?otEditor(k):'');");
+    expect(html).toContain("onclick=\"otOpen('+jsAttr(dy.date)+','+jsAttr(id)+')\"");
   });
   it('จอแคบเหลือฝั่งเดียว เปิดที่กะตอนนี้ กดหัวกะสลับ · จุดส้มบอกว่าอีกฝั่งยังมีช่องค้าง', () => {
     expect(html).toContain('@container (max-width:620px)');
@@ -1108,7 +1141,7 @@ describe('สมุดกะ — มือถือใช้ง่าย: ปุ
     // หยิบผิดต้องกดตอบ ไม่เลือกไว้ให้ก่อน · มี → เปิดฟอร์มส่งผิด · มี OT → เปิดช่อง OT รายคน
     expect(save).toContain("if(csHas('cs-err')&&!er){fieldErr('#cs-err-g','กด ไม่มี หรือ มี');return;}");
     expect(save).toContain("if(er==='yes')errNew(d,s,{found:'before'});");
-    expect(save).toContain("else if(ot==='yes')csOt(d,s);");
+    expect(save).toContain("else if(ot==='yes')otOpen(d,s);");
     expect(html).toContain('<div class="sheet-bg no-print" id="cs-sheet" hidden>');
   });
   it('บันทึกในชื่อ: ชื่อที่เลือกในเครื่องนี้ก่อน ไม่มีใช้ชื่อบัญชี · ชื่อที่จำไว้ไม่ได้ทำงานกะนั้น ต้องเลือกใหม่', () => {

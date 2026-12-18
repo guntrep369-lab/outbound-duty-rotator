@@ -63,7 +63,7 @@
 }
 
 /* ═══ กะตอนนี้ + บันทึกในชื่อใคร — เลือกชื่อเล่นครั้งเดียวต่อเครื่อง (บัญชีที่ใช้ร่วมกันก็รู้ว่าใครกรอก) ═══ */
-.who-bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt2);margin-bottom:10px;min-width:0}
+.who-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--txt2);margin-bottom:10px;min-width:0}
 .who-bar:empty{display:none}
 .who-now{font-weight:700;color:var(--txt);white-space:nowrap}
 .who-sel{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-width:0}
@@ -162,26 +162,43 @@
 .oxr-in input[type=time]{width:auto;font-size:14px}
 .oxr-in select{padding:6px 8px;font-size:13px;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:#fff;color:var(--wms-text)}
 
-/* ═══ ⏱ OT — หัวหน้ากะกรอกชั่วโมง OT รายคน กับ OS เสริมเป็นกลุ่ม (คน × ชม.) ═══ */
+/* ═══ ⏱ OT — แต่ละคนลง OT ตัวเอง · OS ประจำรายคน · OS เสริมใส่ชื่อทีละคน (แผ่น ⏱ OT) ═══ */
 .ot-chip{border:1px solid var(--wms-border2);background:#fff;color:var(--txt2);border-radius:20px;padding:5px 12px;font-size:13px;font-family:inherit;cursor:pointer;min-height:32px}
 .ot-chip.has{background:#f3e8ff;border-color:#c084fc;color:#6b21a8}
-.ot-chip.on{outline:2px solid var(--wms-primary);outline-offset:1px}
-.ot-ed{border:1px solid #c084fc;border-radius:var(--radius);background:#faf5ff;padding:10px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--txt2)}
-.ot-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ot-h .oxr-by{flex:1}
-.ot-grid{display:flex;flex-wrap:wrap;gap:6px}
-.ot-p{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--wms-border);border-radius:var(--radius-sm);padding:3px 4px 3px 9px;font-weight:600}
+/* ⏱ OT ของฉัน — ปุ่มบนแถบชื่อ กดแล้วเปิดแผ่น OT */
+.who-ot{border:1px solid #c084fc;background:#faf5ff;color:#6b21a8;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;min-height:36px;white-space:nowrap}
+.who-ot.has{background:#f3e8ff}
+/* แผ่น ⏱ OT — ของฉัน · พนักงาน / OS ประจำ · OS เสริมใส่ชื่อ · กดแล้วบันทึกทันที */
+.ot-pick .rc{font-family:inherit;cursor:pointer;min-height:40px}
+.ot-sec{padding:12px 0;border-top:1px solid var(--border)}
+.ot-sec:first-child{border-top:none;padding-top:0}
+.ot-st{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;font-size:14px;font-weight:700;color:var(--txt);margin-bottom:8px}
+.ot-st .hint{font-weight:400}
+.ot-qk{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ot-qk .rc{font-family:inherit;cursor:pointer;min-width:52px;min-height:44px;justify-content:center;font-size:15px}
+.ot-qk .rc.on[data-g=ot]{background:#f3e8ff;color:#6b21a8;border-color:#c084fc}
+.ot-qk .rc.on[data-g=no]{background:var(--done-bg);color:var(--done);border-color:#86efac}
+.ot-o{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--txt2)}
+.ot-in{width:72px;padding:8px 6px;font-size:16px;font-weight:700;text-align:center;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt);min-height:44px}
+.ot-in:focus,.ot-add input:focus,.ot-nt input:focus,.ot-pp:focus{outline:2px solid var(--primary);border-color:transparent}
+.ot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ot-p{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:3px 3px 3px 10px;font-weight:600;font-size:14px;min-width:0}
+.ot-p>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ot-p.has{border-color:#c084fc;background:#f3e8ff;color:#6b21a8}
 .ot-p i{font-style:normal;font-size:10px;background:#ccfbf1;color:#0f766e;border-radius:4px;padding:0 4px}
-.ot-ed input[type=number]{width:56px;padding:5px 6px;font-size:14px;font-weight:700;text-align:center;border:1px solid var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:#fff;color:var(--wms-text)}
-.ot-ed input:focus,.ot-ed select:focus{outline:2px solid var(--wms-primary);border-color:transparent}
-.ot-add{padding:5px 8px;font-size:13px;border:1px dashed var(--wms-border2);border-radius:var(--radius-sm);font-family:inherit;background:#fff;color:var(--txt2)}
-.ot-os{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px dashed #e9d5ff;padding-top:8px}
-.ot-l{font-weight:700;color:var(--txt)}
-.ot-g{display:flex;align-items:center;gap:4px}
-.ot-x{border:none;background:none;color:var(--txt3);font-size:16px;cursor:pointer;padding:0 4px}
+.ot-pp{padding:8px;font-size:14px;border:1px dashed var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt2);min-height:48px}
+.ot-xr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--border)}
+.ot-xn{flex:1;min-width:0;font-weight:600;font-size:15px;color:var(--txt);overflow:hidden;text-overflow:ellipsis}
+.ot-xr.old .ot-xn{font-weight:400;font-size:14px;color:var(--txt2)}
+.ot-x{border:none;background:none;color:var(--txt3);font-size:18px;cursor:pointer;min-width:44px;min-height:44px;font-family:inherit}
 .ot-x:hover{color:#991b1b}
-.ot-note{width:200px!important;text-align:left!important;font-weight:400!important;font-size:13px!important}
+.ot-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.ot-add input[type=text]{flex:1 1 140px;min-width:0;padding:8px 10px;font-size:16px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt);min-height:44px}
+.ot-add .btn-s{min-height:44px}
+.ot-add .ot-qk{flex-basis:100%}
+.ot-nt{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--txt2)}
+.ot-nt input{flex:1;min-width:0;padding:8px 10px;font-size:16px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--txt);min-height:44px}
+.ot-sum{font-size:13px;color:var(--txt2)}
 
 /* ═══ 🏁 งานเสร็จ — หัวหน้าทุกกะกดตอนงานชิ้นสุดท้ายของกะเสร็จ · สรุปเดือนให้เจ้านายดูว่าคนกับงานพอดีกันไหม ═══ */
 .dn-go{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;min-height:44px}
@@ -970,6 +987,23 @@ button.rc{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<!-- ═══ ⏱ OT — ของฉัน · พนักงาน / OS ประจำ รายคน · OS เสริมใส่ชื่อทีละคน · กดแล้วบันทึกทันที ═══ -->
+<div class="sheet-bg no-print" id="ot-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ot-title">
+    <div class="sheet-h"><span id="ot-title" tabindex="-1">⏱ OT</span><button type="button" class="sheet-x" onclick="otClose()" aria-label="ปิด">✕</button></div>
+    <div class="sheet-b">
+      <div class="cs-shs ot-pick" id="ot-pick" role="group" aria-label="วันไหน กะไหน"></div>
+      <div id="ot-body"></div>
+      <datalist id="otx-names"></datalist>
+    </div>
+    <div class="sheet-f">
+      <span class="ot-sum" id="ot-sum" role="status"></span>
+      <span class="sp"></span>
+      <button type="button" class="btn-ok" onclick="otClose()">เสร็จ</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-bg no-print" id="sheet" hidden>
   <div class="sheet" id="form-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
     <div class="sheet-h"><span id="form-title">ออเดอร์ติดปัญหา</span><button type="button" class="sheet-x" onclick="closeForm()" aria-label="ปิด">✕</button></div>
@@ -1355,114 +1389,223 @@ function ordText(d){
     :'<span class="oxr-by">ออเดอร์: กะเช้ายังไม่กรอก</span>';
 }
 
-/* ⏱ OT — หัวหน้ากะกรอกว่าใครทำ OT กี่ชั่วโมง ตัวเลขลงช่องเดียวกับหน้าตารางกะ (ot['วัน|ชื่อ'])
-   จึงไปขึ้นจุด OT ในตาราง แท็บ ลา · ขาด · สาย · OT, KPI OT Rate และหน้า HR เอง
-   OS เสริมไม่มีชื่อ — กรอกเป็นกลุ่ม คน × ชม. ใน osExtra['วัน|กะ'].ot · คนกรอกเก็บใน otWho / otBy
-   แถบย่อเป็นปุ่มกะละปุ่ม (รวมกี่ ชม.) กดแล้วกางช่องกรอก · ◀ เมื่อวาน แก้ย้อนหลังได้หนึ่งวัน */
-var _otDay='today',_otOpen=null,_otDraft=null,_otExtra=[];
+/* ⏱ OT — แต่ละคนลง OT ของตัวเอง · OS ประจำ ใส่ชั่วโมงรายคน · OS เสริมใส่ชื่อทีละคนตามจริง — แผ่น ⏱ OT แผ่นเดียว (มือถือ)
+   ชั่วโมงพนักงาน / OS ประจำ ลงช่องเดียวกับหน้าตารางกะ (ot['วัน|ชื่อ']) จึงขึ้นจุด OT ในตาราง แท็บ ลา · ขาด · สาย · OT, KPI และหน้า HR เอง
+   คนเดียววันเดียวเป็นของกะเดียว — กะที่กรอกล่าสุด (osExtra['วัน|กะ'].otWho[ชื่อ] = คนกรอก)
+   OS เสริม: osExtra['วัน|กะ'].ot = [{name, n: 1, h}] (กลุ่ม คน × ชม. แบบเก่ายังเห็น / ลบได้) · คนกรอกเก็บใน otBy
+   บัญชีพนักงานกรอกได้แค่ของตัวเอง + OS · กดแล้วบันทึกทันที ไม่มีปุ่มบันทึก · ย้อนได้หนึ่งวัน (เมื่อวาน)
+   แถบรายกะ (พับไว้) เหลือปุ่มรวมกี่ ชม. กดแล้วเปิดแผ่นนี้ */
+var _otDay='today',_ot=null,_otExtra=[],_otWant=false;
+var OT_QUICK=[1,1.5,2,3,4];
 function otPeople(){return (data.employees||[]).map(function(p){return {name:p.name,nick:p.nick||'',os:false};})
   .concat((data.outsource||[]).map(function(p){return {name:p.name,nick:p.nick||'',os:true};})).filter(function(p){return typeof p.name==='string'&&p.name;});}
 function otTip(o){
-  return o.people.map(function(p){return (p.nick||p.name)+' '+p.h;}).concat(o.os.hours?['OS เสริม '+o.os.groups.map(function(g){return g.n+'×'+g.h;}).join(' + ')]:[]).join(' · ');
+  return o.people.map(function(p){return (p.nick||p.name)+' '+p.h;}).concat(o.os.hours?['OS เสริม '+RosterCalc.osOtText(o.os)]:[]).join(' · ');
 }
 function otKey(d,sh){return d+'|'+sh;}
 function otEntry(k,make){var m=oxMap();if(!m[k]&&make)m[k]={};return m[k]||null;}
-function renderOt(){
-  var bar=el('ot-bar'),a=document.activeElement;
-  if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&bar.contains(a))return;   // กำลังกรอกอยู่ — ไม่วาดทับ
-  if(!Array.isArray(data.employees)||!window.RosterCalc){bar.innerHTML='';ssMark();return;}
-  var days=L.otDays(new Date(),defs()),dy=_otDay==='yday'?days.yday:days.today;
-  if(_otOpen&&!dy.shifts.some(function(id){return otKey(dy.date,id)===_otOpen;})){_otOpen=null;_otDraft=null;_otExtra=[];}
-  var lbl=_otDay==='yday'?'เมื่อวาน '+shortDay(dy.date):'วันนี้',
-    swap='<button type="button" class="btn-s" onclick="otSwap()">'+(_otDay==='yday'?'วันนี้ ▶':'◀ เมื่อวาน')+'</button>';
-  // แต่ละกะอยู่ฝั่งของตัวเอง — ช่องกรอกกางใต้ปุ่มในฝั่งนั้น
-  bar.innerHTML=dy.shifts.length?ssCells(function(id){
-    if(dy.shifts.indexOf(id)<0)return '';
-    var o=RosterCalc.otOf(data,dy.date,id),k=otKey(dy.date,id),on=_otOpen===k;
-    return '<div class="oxr"><span class="oxr-t">⏱ <b>OT</b> · '+lbl+'</span>'+
-      '<button type="button" class="ot-chip'+(on?' on':'')+(o.total?' has':'')+'" onclick="otToggle('+jsAttr(dy.date)+','+jsAttr(id)+')" title="'+esc(o.total?otTip(o):'ยังไม่มี OT — กดเพื่อกรอก')+'">'+
-        (o.total?'รวม <b>'+o.total+'</b> ชม.':'ยังไม่มี')+(on?' ▴':' ✎')+'</button>'+swap+'</div>'+(on?otEditor(k):'');
-  }):'';
-  ssMark();
+function otReady(){return Array.isArray(data.employees)&&!!window.RosterCalc;}
+/* ฉันเป็นใครในตารางกะ — บัญชีพนักงาน = คนที่ผูกไว้ · บัญชีอื่น = ชื่อที่เลือกในเครื่องนี้ ไม่ได้เลือกใช้ชื่อบัญชี · ไม่รู้ = null */
+function otMe(){
+  var emp=(Array.isArray(data.employees)?data.employees:[]).filter(function(p){return p&&typeof p.name==='string'&&p.name;});
+  var by=function(v){return v?emp.find(function(p){return p.name===v;})||emp.find(function(p){return p.nick&&p.nick===v;})||null:null;};
+  var e=window.TeamGate&&TeamGate.emp?TeamGate.emp():'';
+  return isStaff()?by(e):(by(devWho())||by(e)||by(acctName()));
 }
-function otEditor(k){
-  var d=k.slice(0,10),sh=k.slice(11),o=RosterCalc.otOf(data,d,sh),ppl=RosterCalc.shiftPeople(data,d,sh)||[],got={};
+function otHOf(d,name){var v=Number((data.ot||{})[d+'|'+name]);return v>0?v:0;}
+/* OT ของคนนี้วัน d นับเป็นของกะไหน — กะที่มีคนกรอกชื่อไว้ ไม่มีใช้กะของกลุ่มวันนั้น · ไม่รู้ = '' */
+function otShiftOf(d,name){
+  var X=oxMap(),ids=WmsShifts.IDS;
+  for(var i=0;i<ids.length;i++){var w=(X[otKey(d,ids[i])]||{}).otWho;if(w&&w[name])return ids[i];}
+  var pa=RosterCalc.perAt(data,d),p=otPeople().find(function(x){return x.name===name;}),src=p&&(p.os?data.outsource:data.employees).find(function(x){return x&&x.name===name;});
+  return pa&&src?RosterCalc.shiftOf(pa.p,RosterPeople.at(src,d).group)||'':'';
+}
+/* วัน / กะที่เปิดแผ่นได้ — วันนี้ (กะที่เข้างานแล้ว) กับเมื่อวาน */
+function otSlots(){
+  var days=L.otDays(new Date(),defs()),out=[];
+  [[days.today,'วันนี้'],[days.yday,'เมื่อวาน']].forEach(function(x){x[0].shifts.forEach(function(id){out.push({date:x[0].date,shift:id,lbl:x[1]});});});
+  return out;
+}
+/* เปิดแผ่น OT — ไม่ส่งวัน/กะ = วันนี้ กะที่ OT ของฉันนับอยู่ (ไม่รู้ใช้กะตอนนี้) */
+function otOpen(d,sh){
+  if(!otReady()){_otWant=true;return;}
+  var ss=otSlots();if(!ss.length)return;
+  var has=function(a,b){return ss.some(function(x){return x.date===a&&x.shift===b;});};
+  if(!d||!ss.some(function(x){return x.date===d;}))d=ss[0].date;
+  if(!sh||!has(d,sh)){
+    var me=otMe(),m=me?otShiftOf(d,me.name):'',n=nowShift(),day=ss.filter(function(x){return x.date===d;});
+    sh=m&&has(d,m)?m:n.date===d&&has(d,n.shift)?n.shift:day[day.length-1].shift;
+  }
+  _ot={date:d,shift:sh};_otExtra=[];otFill();
+  el('ot-sheet').hidden=false;document.body.classList.add('sheet-open');
+  setTimeout(function(){el('ot-title').focus();},30);   // ไม่โฟกัสช่องกรอก — มือถือจะเด้งแป้นพิมพ์บังแผ่น
+}
+function otGo(d,sh){if(!_ot)return;_ot={date:d,shift:sh};_otExtra=[];otFill();}
+function otClose(){
+  var a=document.activeElement;if(a&&a.blur&&el('ot-sheet').contains(a))a.blur();   // ช่องที่ยังพิมพ์ค้าง บันทึกก่อนปิด
+  el('ot-sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();_ot=null;_otExtra=[];renderOt();renderWho();
+}
+/* ชื่อ OS เสริมที่เคยใส่ 60 วันหลัง — ล่าสุดก่อน พิมพ์ไม่กี่ตัวก็เลือกได้ */
+function otxNames(){
+  var since=ymdOf(new Date(Date.now()-60*864e5)),X=oxMap(),seen={},out=[];
+  Object.keys(X).filter(function(k){return k.slice(0,10)>=since;}).sort().reverse().forEach(function(k){
+    (Array.isArray(X[k].ot)?X[k].ot:[]).forEach(function(x){var n=x&&typeof x.name==='string'?x.name.trim():'';if(n&&!seen[n]){seen[n]=1;out.push(n);}});
+  });
+  return out.slice(0,80);
+}
+function ymdOf(t){return t.getFullYear()+'-'+pad2(t.getMonth()+1)+'-'+pad2(t.getDate());}
+/* วาดแผ่น — ช่องที่โฟกัสอยู่ / ชื่อที่พิมพ์ค้างในช่องเพิ่ม OS เสริม กลับมาเหมือนเดิม */
+function otFill(){
+  if(!_ot)return;
+  var body=el('ot-body'),a=document.activeElement,foc='';
+  if(a&&body.contains(a))foc=a.id?'#'+a.id:a.dataset.p?'[data-p="'+cssq(a.dataset.p)+'"]':a.dataset.x!==undefined?'[data-x="'+a.dataset.x+'"]':a.dataset.f?'[data-f="'+a.dataset.f+'"]':'';
+  var keep={n:el('otx-n')?el('otx-n').value:'',h:el('otx-h')?el('otx-h').value:''};
+  var d=_ot.date,sh=_ot.shift,o=RosterCalc.otOf(data,d,sh),me=otMe(),staff=isStaff();
+  el('ot-title').textContent='⏱ OT · '+L.shiftName(_ot,defs())+' '+shortDay(d);
+  el('ot-pick').innerHTML=otSlots().map(function(x){var on=x.date===d&&x.shift===sh;
+    return '<button type="button" class="rc'+(on?' on':'')+'" data-g="other" aria-pressed="'+on+'" onclick="otGo('+jsAttr(x.date)+','+jsAttr(x.shift)+')">'+x.lbl+' '+shName(x)+'</button>';}).join('');
+  var h='';
+  // 1) ของฉัน — กดตัวเลขเดียวจบ
+  if(me){
+    var mh=otHOf(d,me.name),mine=o.people.some(function(p){return p.name===me.name;}),at=mh&&!mine?otShiftOf(d,me.name):'';
+    h+='<div class="ot-sec"><div class="ot-st">OT ของฉัน · '+esc(me.nick||me.name)+
+      (at?'<span class="hint">ตอนนี้นับอยู่'+shName({date:d,shift:at})+' '+mh+' ชม. — กดใหม่ = ย้ายมากะนี้</span>':'')+'</div>'+
+      '<div class="ot-qk" role="group" aria-label="OT ของฉัน (ชั่วโมง)">'+
+      [0].concat(OT_QUICK).map(function(v){var on=v?mine&&mh===v:!mh;
+        return '<button type="button" class="rc'+(on?' on':'')+'" data-g="'+(v?'ot':'no')+'" data-me="'+v+'" aria-pressed="'+on+'">'+(v?v+' ชม.':'ไม่มี')+'</button>';}).join('')+
+      '<label class="ot-o">อื่น <input type="number" class="ot-in" inputmode="decimal" min="0" max="24" step="0.5" data-p="'+esc(me.name)+'" value="'+(mine&&OT_QUICK.indexOf(mh)<0?mh:'')+'" aria-label="OT ของฉัน ชั่วโมงอื่น"> ชม.</label></div></div>';
+  }
+  // 2) พนักงาน / OS ประจำ ในกะ — บัญชีพนักงานกรอกได้แค่ OS ประจำ (พนักงานคนอื่นลงของตัวเอง)
+  var ppl=RosterCalc.shiftPeople(data,d,sh)||[],got={};
   o.people.forEach(function(p){got[p.name]=p;});
-  // คนที่มาทำงานกะนี้ + คนที่มี OT นับเป็นของกะนี้ + คนที่เพิ่งเลือกจาก + คนอื่น
-  var list=ppl.filter(function(p){return p.work||got[p.name];}),inL=function(n){return list.some(function(x){return x.name===n;});};
-  o.people.forEach(function(p){if(!inL(p.name))list.push(p);});
-  _otExtra.forEach(function(n){if(!inL(n)){var p=otPeople().find(function(x){return x.name===n;});if(p)list.push(p);}});
+  var may=function(p){return !(me&&p.name===me.name)&&(!staff||p.os);};
+  var list=ppl.filter(function(p){return may(p)&&(p.work||got[p.name]);}),inL=function(n){return list.some(function(x){return x.name===n;});};
+  o.people.forEach(function(p){if(may(p)&&!inL(p.name))list.push(p);});
+  _otExtra.forEach(function(n){if(!inL(n)){var p=otPeople().find(function(x){return x.name===n;});if(p&&may(p))list.push(p);}});
   var cells=list.map(function(p){var g=got[p.name];
     return '<label class="ot-p'+(g?' has':'')+'"'+(g&&g.by?' title="กรอกโดย '+esc(g.by)+'"':'')+'><span>'+esc(p.nick||p.name)+(p.os?' <i>OS</i>':'')+'</span>'+
-      '<input type="number" inputmode="decimal" min="0" max="24" step="0.5" data-p="'+esc(p.name)+'" value="'+(g?g.h:'')+'" aria-label="OT '+esc(p.name)+' (ชม.)"></label>';}).join('');
-  var others=otPeople().filter(function(p){return !inL(p.name);}).map(function(p){return '<option value="'+esc(p.name)+'">'+esc(p.nick?p.nick+' · '+p.name:p.name)+(p.os?' (OS)':'')+'</option>';}).join('');
-  if(!_otDraft)_otDraft=o.os.groups.map(function(g){return {n:String(g.n),h:String(g.h)};});
-  if(!_otDraft.length)_otDraft.push({n:'',h:''});
-  var rows=_otDraft.map(function(r,i){
-    return '<span class="ot-g"><input type="number" inputmode="numeric" min="1" max="99" step="1" data-g="'+i+'" data-f="n" value="'+esc(r.n)+'" aria-label="OS เสริม กลุ่ม '+(i+1)+' กี่คน"> คน ×'+
-      ' <input type="number" inputmode="decimal" min="0" max="24" step="0.5" data-g="'+i+'" data-f="h" value="'+esc(r.h)+'" aria-label="OS เสริม กลุ่ม '+(i+1)+' กี่ชั่วโมง"> ชม.'+
-      (_otDraft.length>1||r.n||r.h?'<button type="button" class="ot-x" onclick="otDelGroup('+i+')" title="ลบกลุ่มนี้" aria-label="ลบกลุ่มนี้">×</button>':'')+'</span>';
-  }).join('');
-  return '<div class="ot-ed">'+
-    '<div class="ot-h"><span><b>'+shName({date:d,shift:sh})+'</b> '+shortDay(d)+' · รวม <b>'+o.total+'</b> ชม.'+(o.os.hours?' (พนักงาน '+o.staffH+' + OS เสริม '+o.os.hours+')':'')+'</span>'+
-      '<span class="oxr-by">พิมพ์ชั่วโมงแล้ว Enter = บันทึก · ลบให้ว่าง = ไม่มี OT</span><button type="button" class="btn-s" onclick="otClose()">ปิด</button></div>'+
-    '<div class="ot-grid">'+(cells||'<span class="oxr-by">ไม่มีคนในกะนี้วันนี้</span>')+
-      (others?'<select class="ot-add" aria-label="เพิ่มคนที่ไม่ได้อยู่กะนี้"><option value="">+ คนอื่น</option>'+others+'</select>':'')+'</div>'+
-    '<div class="ot-os"><span class="ot-l">OS เสริม</span>'+rows+'<button type="button" class="btn-s" onclick="otAddGroup()">+ อีกกลุ่ม</button>'+
-      '<label class="oxr-in">หมายเหตุ <input type="text" class="ot-note" data-f="note" maxlength="120" value="'+esc(o.note)+'" placeholder="เช่น ชื่อเล่น / เลขบัตรเอเจนซี่"></label>'+
-      (o.by?'<span class="oxr-by">'+esc(o.by)+' '+hm(o.at)+'</span>':'')+'</div>'+
-  '</div>';
+      '<input type="number" class="ot-in" inputmode="decimal" min="0" max="24" step="0.5" data-p="'+esc(p.name)+'" value="'+(g?g.h:'')+'" aria-label="OT '+esc(p.nick||p.name)+' (ชม.)"></label>';}).join('');
+  var others=otPeople().filter(function(p){return may(p)&&!inL(p.name);}).map(function(p){return '<option value="'+esc(p.name)+'">'+esc(p.nick?p.nick+' · '+p.name:p.name)+(p.os?' (OS)':'')+'</option>';}).join('');
+  var self=staff?o.people.filter(function(p){return !p.os&&!(me&&p.name===me.name);}):[];
+  h+='<div class="ot-sec"><div class="ot-st">'+(staff?'OS ประจำ':'พนักงาน / OS ประจำ')+'<span class="hint">ใส่ชั่วโมง · ลบให้ว่าง = ไม่มี</span></div>'+
+    '<div class="ot-grid">'+cells+(others?'<select class="ot-pp" aria-label="เพิ่มคนที่ไม่ได้อยู่กะนี้"><option value="">+ คนอื่น</option>'+others+'</select>':'')+'</div>'+
+    (!cells&&!others?'<div class="hint">ไม่มี'+(staff?' OS ประจำ':'คน')+'ในกะนี้</div>':'')+
+    (self.length?'<div class="hint" style="margin-top:6px">พนักงานลงเอง: '+esc(self.map(function(p){return (p.nick||p.name)+' '+p.h;}).join(' · '))+'</div>':'')+'</div>';
+  // 3) OS เสริม — ใส่ชื่อทีละคนตามจริง
+  var oe=otEntry(otKey(d,sh),false)||{},rows=Array.isArray(oe.ot)?oe.ot:[];
+  h+='<div class="ot-sec"><div class="ot-st">OS เสริม<span class="hint">ใส่ชื่อทีละคน + ชั่วโมงจริงของคนนั้น</span></div>'+
+    rows.map(function(x,i){
+      if(!x||typeof x.h!=='number'||!(x.h>0))return '';
+      var nm=typeof x.name==='string'?x.name.trim():'';
+      if(nm)return '<div class="ot-xr"><span class="ot-xn">'+esc(nm)+'</span>'+
+        '<input type="number" class="ot-in" inputmode="decimal" min="0" max="24" step="0.5" data-x="'+i+'" value="'+x.h+'" aria-label="OT '+esc(nm)+' (ชม.)"> ชม.'+
+        '<button type="button" class="ot-x" data-del="'+i+'" aria-label="ลบ '+esc(nm)+'">✕</button></div>';
+      if(!(x.n>0))return '';
+      return '<div class="ot-xr old"><span class="ot-xn">'+x.n+' คน × '+x.h+' ชม. <span class="hint">แบบเก่า ไม่มีชื่อ</span></span>'+
+        '<button type="button" class="ot-x" data-del="'+i+'" aria-label="ลบกลุ่ม '+x.n+' คน">✕</button></div>';
+    }).join('')+
+    '<div class="ot-add"><input type="text" id="otx-n" list="otx-names" maxlength="40" placeholder="ชื่อ OS เสริม" autocomplete="off" enterkeyhint="next" aria-label="ชื่อ OS เสริม">'+
+      '<input type="number" id="otx-h" class="ot-in" inputmode="decimal" min="0" max="24" step="0.5" placeholder="ชม." enterkeyhint="done" aria-label="ชั่วโมง OT ของคนนี้">'+
+      '<button type="button" class="btn-s" onclick="otxAdd()">＋ เพิ่ม</button>'+
+      '<div class="ot-qk" role="group" aria-label="ใส่ชื่อแล้วกดชั่วโมง = เพิ่มเลย"><span class="hint">ใส่ชื่อแล้วกด</span>'+
+        OT_QUICK.map(function(v){return '<button type="button" class="rc" data-g="ot" data-xh="'+v+'">'+v+' ชม.</button>';}).join('')+'</div></div>'+
+    '<label class="ot-nt">หมายเหตุ <input type="text" data-f="note" maxlength="120" value="'+esc(o.note)+'" placeholder="เช่น เอเจนซี่ / เลขบัตร"></label>'+
+    (o.by?'<div class="hint" style="margin-top:6px">OS เสริมล่าสุด: '+esc(o.by)+' '+hm(o.at)+'</div>':'')+'</div>';
+  body.innerHTML=h;
+  el('otx-names').innerHTML=otxNames().map(function(n){return '<option value="'+esc(n)+'">';}).join('');
+  el('otx-n').value=keep.n;el('otx-h').value=keep.h;
+  el('ot-sum').innerHTML='รวม <b>'+o.total+'</b> ชม.'+(o.os.hours?' · OS เสริม '+o.os.hours+' ชม. '+o.os.people+' คน':'');
+  if(foc){var f=body.querySelector(foc);if(f)f.focus();}
 }
-function otToggle(d,sh){var k=otKey(d,sh);if(_otOpen===k){otClose();return;}_otOpen=k;_otDraft=null;_otExtra=[];renderOtNow();}
-function otClose(){_otOpen=null;_otDraft=null;_otExtra=[];renderOtNow();}
-function otSwap(){_otDay=_otDay==='yday'?'today':'yday';_otOpen=null;_otDraft=null;_otExtra=[];renderOtNow();}
-function otAddGroup(){if(_otDraft)_otDraft.push({n:'',h:''});renderOtNow();var g=el('ot-bar').querySelectorAll('input[data-f="n"]');if(g.length)g[g.length-1].focus();}
-function otDelGroup(i){if(!_otDraft)return;_otDraft.splice(i,1);otSaveGroups();renderOtNow();}
-function renderOtNow(){var a=document.activeElement;if(a&&a.blur&&el('ot-bar').contains(a))a.blur();renderOt();}
+function cssq(v){return String(v).replace(/["\\]/g,'\\$&');}
 /* ชั่วโมง OT ที่รับ — มากกว่า 0 ไม่เกิน 24 ปัดสองตำแหน่ง · null = ว่าง · false = ผิด */
 function otHours(t){if(t==='')return null;var v=parseFloat(t);return v>0&&v<=24?Math.round(v*100)/100:false;}
-/* กลุ่ม OS เสริมที่ครบทั้งคนและชั่วโมง ลงข้อมูล — แถวที่ยังกรอกไม่ครบรอไว้ในร่าง */
-function otSaveGroups(){
-  var k=_otOpen;if(!k||!_otDraft)return;
-  var gs=_otDraft.map(function(r){var n=+r.n,h=otHours(String(r.h).trim());return n>=1&&n<=99&&n===Math.floor(n)&&h?{n:n,h:h}:null;}).filter(Boolean);
-  var e=otEntry(k,true),before=JSON.stringify(Array.isArray(e.ot)?e.ot:[]);
-  if(JSON.stringify(gs)===before){if(oxEmpty(e))delete oxMap()[k];return;}
-  var who=doneWho();if(!who){if(oxEmpty(e))delete oxMap()[k];return;}
-  if(gs.length)e.ot=gs;else delete e.ot;
+/* ชั่วโมงของพนักงาน / OS ประจำ (null = ไม่มี) — นับเป็นของกะที่เปิดอยู่ ลบออกจากกะอื่นของวันนั้น */
+function otSetH(name,v){
+  if(!_ot)return;
+  var d=_ot.date,k=otKey(d,_ot.shift),who=doneWho();if(!who){otFill();return;}
+  if(!data.ot||typeof data.ot!=='object'||Array.isArray(data.ot))data.ot={};
+  var ok=d+'|'+name,m=oxMap();
+  if(v===null)delete data.ot[ok];else data.ot[ok]=v;
+  WmsShifts.IDS.forEach(function(id){var x=m[otKey(d,id)];if(x&&x.otWho){delete x.otWho[name];if(!Object.keys(x.otWho).length)delete x.otWho;if(oxEmpty(x))delete m[otKey(d,id)];}});
+  if(v!==null){var e=otEntry(k,true);e.otWho=e.otWho||{};e.otWho[name]=who;}
+  changed();otFill();
+}
+/* OS เสริม — เพิ่มชื่อ (ชื่อซ้ำในกะเดียวกัน = แก้ชั่วโมงของคนเดิม) */
+function otxAdd(){
+  if(!_ot)return;
+  var n=el('otx-n').value.trim().replace(/\s+/g,' ').slice(0,40),h=otHours(el('otx-h').value.trim());
+  if(!n){fieldErr('#otx-n','ใส่ชื่อ OS เสริมก่อน');return;}
+  if(!h){fieldErr('#otx-h','ใส่ชั่วโมง OT เช่น 2 หรือ 1.5 (ไม่เกิน 24)');return;}
+  var who=doneWho();if(!who)return;
+  var k=otKey(_ot.date,_ot.shift),e=otEntry(k,true),rows=Array.isArray(e.ot)?e.ot.slice():[];
+  var i=rows.findIndex(function(x){return x&&typeof x.name==='string'&&x.name.trim()===n;});
+  if(i>=0)rows[i]={name:n,n:1,h:h};else rows.push({name:n,n:1,h:h});
+  e.ot=rows;e.otBy=who;e.otAt=Date.now();
+  el('otx-n').value='';el('otx-h').value='';
+  changed();otFill();el('otx-n').focus();   // แป้นพิมพ์ค้างไว้ ใส่คนถัดไปได้เลย
+}
+/* OS เสริม — แก้ชั่วโมง (h) หรือลบ (h = null) แถวที่ i */
+function otxSet(i,h){
+  if(!_ot)return;
+  var k=otKey(_ot.date,_ot.shift),e=otEntry(k,false);if(!e||!Array.isArray(e.ot)||!e.ot[i])return;
+  var who=doneWho();if(!who){otFill();return;}
+  var rows=e.ot.slice();
+  if(h===null)rows.splice(i,1);else rows[i]=Object.assign({},rows[i],{h:h});
+  if(rows.length)e.ot=rows;else delete e.ot;
   e.otBy=who;e.otAt=Date.now();
   if(oxEmpty(e))delete oxMap()[k];
-  changed();
+  changed();otFill();
 }
-el('ot-bar').addEventListener('change',function(ev){
-  var i=ev.target,k=_otOpen;if(!k)return;
-  var d=k.slice(0,10),sh=k.slice(11),t=i.value.trim();
-  if(i.matches('select.ot-add')){if(t&&_otExtra.indexOf(t)<0)_otExtra.push(t);renderOtNow();var f=el('ot-bar').querySelector('input[data-p="'+t.replace(/"/g,'\\"')+'"]');if(f)f.focus();return;}
-  if(i.dataset.p){
-    var v=otHours(t);
-    if(v===false){i.value='';fieldErr(i,'ใส่ชั่วโมง OT เช่น 2 หรือ 1.5 (ไม่เกิน 24)');return;}
-    var who=doneWho();if(!who){renderOtNow();return;}
-    if(!data.ot||typeof data.ot!=='object'||Array.isArray(data.ot))data.ot={};
-    var ok=d+'|'+i.dataset.p,m=oxMap();
-    if(v===null)delete data.ot[ok];else data.ot[ok]=v;
-    // คนเดียววันเดียวนับเป็นของกะเดียว — กะที่กรอกล่าสุด
-    WmsShifts.IDS.forEach(function(id){var x=m[otKey(d,id)];if(x&&x.otWho){delete x.otWho[i.dataset.p];if(!Object.keys(x.otWho).length)delete x.otWho;if(oxEmpty(x))delete m[otKey(d,id)];}});
-    if(v!==null){var e=otEntry(k,true);e.otWho=e.otWho||{};e.otWho[i.dataset.p]=who;}
-    changed();return;
+el('ot-sheet').addEventListener('click',function(ev){
+  var b=ev.target.closest('button');if(!b||!_ot)return;
+  if(b.dataset.me!==undefined){var me=otMe(),v=+b.dataset.me;if(me)otSetH(me.name,v>0?v:null);return;}
+  if(b.dataset.del!==undefined){otxSet(+b.dataset.del,null);return;}
+  if(b.dataset.xh!==undefined){el('otx-h').value=b.dataset.xh;otxAdd();}
+});
+el('ot-sheet').addEventListener('change',function(ev){
+  var i=ev.target;if(!_ot)return;
+  var t=i.value.trim();
+  if(i.matches('select.ot-pp')){
+    if(t&&_otExtra.indexOf(t)<0)_otExtra.push(t);otFill();
+    var f=el('ot-body').querySelector('input[data-p="'+cssq(t)+'"]');if(f)f.focus();return;
   }
-  if(i.dataset.g!==undefined){var r=_otDraft&&_otDraft[+i.dataset.g];if(!r)return;r[i.dataset.f]=t;otSaveGroups();return;}
+  if(i.dataset.p){var v=otHours(t);if(v===false){i.value='';fieldErr(i,'ใส่ชั่วโมง OT เช่น 2 หรือ 1.5 (ไม่เกิน 24)');return;}otSetH(i.dataset.p,v);return;}
+  if(i.dataset.x!==undefined){var h=otHours(t);if(h===false){fieldErr(i,'ใส่ชั่วโมง เช่น 2 หรือ 1.5 · ลบคนนี้กด ✕');otFill();return;}otxSet(+i.dataset.x,h);return;}
   if(i.dataset.f==='note'){
-    var e2=otEntry(k,true),cur=e2.otNote||'';
+    var k=otKey(_ot.date,_ot.shift),e2=otEntry(k,true),cur=e2.otNote||'';
     if(t===cur){if(oxEmpty(e2))delete oxMap()[k];return;}
     var w=doneWho();if(!w){i.value=cur;if(oxEmpty(e2))delete oxMap()[k];return;}
     if(t)e2.otNote=t.slice(0,120);else delete e2.otNote;
     e2.otBy=w;e2.otAt=Date.now();
     if(oxEmpty(e2))delete oxMap()[k];
-    changed();
+    changed();otFill();
   }
 });
-el('ot-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.tagName==='INPUT')ev.target.blur();});
-// Tab ไปช่องถัดไประหว่างกรอก ตัวเลขรวมยังไม่วาดใหม่ — ออกจากแถบแล้วค่อยวาด
-el('ot-bar').addEventListener('focusout',function(){setTimeout(function(){if(!el('ot-bar').contains(document.activeElement))renderOt();},0);});
+el('ot-sheet').addEventListener('keydown',function(ev){
+  if(ev.key!=='Enter'||ev.target.tagName!=='INPUT')return;
+  var i=ev.target;ev.preventDefault();
+  if(i.id==='otx-n')el('otx-h').focus();else if(i.id==='otx-h')otxAdd();else i.blur();
+});
+/* แถบรายกะ (พับไว้) — ปุ่มละกะ รวมกี่ ชม. กดแล้วเปิดแผ่น OT · ◀ เมื่อวาน */
+function renderOt(){
+  var bar=el('ot-bar');
+  if(!otReady()){bar.innerHTML='';ssMark();return;}
+  if(_otWant){_otWant=false;otOpen();}
+  var days=L.otDays(new Date(),defs()),dy=_otDay==='yday'?days.yday:days.today;
+  var lbl=_otDay==='yday'?'เมื่อวาน '+shortDay(dy.date):'วันนี้',
+    swap='<button type="button" class="btn-s" onclick="otSwap()">'+(_otDay==='yday'?'วันนี้ ▶':'◀ เมื่อวาน')+'</button>';
+  bar.innerHTML=dy.shifts.length?ssCells(function(id){
+    if(dy.shifts.indexOf(id)<0)return '';
+    var o=RosterCalc.otOf(data,dy.date,id);
+    return '<div class="oxr"><span class="oxr-t">⏱ <b>OT</b> · '+lbl+'</span>'+
+      '<button type="button" class="ot-chip'+(o.total?' has':'')+'" onclick="otOpen('+jsAttr(dy.date)+','+jsAttr(id)+')" title="'+esc(o.total?otTip(o):'ยังไม่มี OT — กดเพื่อกรอก')+'">'+
+        (o.total?'รวม <b>'+o.total+'</b> ชม.':'ยังไม่มี')+' ✎</button>'+swap+'</div>';
+  }):'';
+  ssMark();
+  if(_ot&&!el('ot-sheet').contains(document.activeElement))otFill();   // ข้อมูลจากเครื่องอื่นเข้ามา — วาดแผ่นใหม่ถ้าไม่ได้พิมพ์อยู่
+}
+function otSwap(){_otDay=_otDay==='yday'?'today':'yday';renderOt();}
 
 /* 🏁 งานเสร็จ — หัวหน้าแต่ละกะกดตอนงานชิ้นสุดท้ายของกะตัวเองเสร็จ ระบบจดเวลาให้ (กะสายที่ทับกะเช้าก็เห็นทั้งคู่)
    กะเลยเวลาเลิกแล้วยังไม่กด ใส่เวลาที่เสร็จจริงเองได้ · คนทำงานนับจากตารางกะตอนดูสรุป (แก้ลา / OS เสริมทีหลังก็ตามไปเอง) · ออเดอร์ของวันกะเช้ากรอกในแถบ 📦 */
@@ -1567,6 +1710,9 @@ function renderWho(){
   var bar=el('who-bar');
   if(bar.contains(document.activeElement))return;   // กำลังเลือกอยู่ — ไม่วาดทับ
   var n=nowShift(),o=whoOpts(n.date,n.shift,devWho(),false),now='<span class="who-now">'+(window.WmsShifts&&ssIds().indexOf(n.shift)?'🌙':'☀️')+' '+shName(n)+' · ตอนนี้</span>';
+  // ⏱ OT ของฉัน — กดแล้วเปิดแผ่น OT (ไม่รู้ว่าเป็นใคร = ปุ่ม OT ของกะ)
+  if(otReady()){var me=otMe(),mh=me?otHOf(L.otDays(new Date(),defs()).today.date,me.name):0;
+    now+='<button type="button" class="who-ot'+(mh?' has':'')+'" onclick="otOpen()">⏱ OT'+(me?' ของฉัน'+(mh?' <b>'+mh+'</b> ชม.':''):'')+'</button>';}
   if(o)bar.innerHTML=now+'<label class="who-sel" title="บันทึกในชื่อ — เลือกครั้งเดียว เครื่องนี้จำไว้"><span aria-hidden="true">✍️</span><select id="who-sel" aria-label="บันทึกในชื่อ" onchange="setWho(this.value)">'+o+'</select></label>';
   else bar.innerHTML=author()?now+'<span class="who-sel"'+(isStaff()?' title="บัญชีของคุณ — บันทึกในชื่อนี้เสมอ"':'')+'>✍️ <b>'+esc(author())+'</b>'+(isStaff()?' <span aria-hidden="true">🔒</span>':'')+'</span>':'';
 }
@@ -1654,10 +1800,10 @@ function csFill(){
     var x=oxMap()[d+'|'+s]||{},req=typeof x.req==='number'?x.req:0,got=typeof x.got==='number'?x.got:null,ov=got!==null?(got>0?'yes':'no'):(req>0?'':'no');
     rows.push(csRow('OS เสริมมา'+(req>0?'<span class="hint">ขอไว้ '+req+' คน</span>':''),csSeg('cs-ox',ov,'OS เสริมมาไหม')+
       '<label class="cs-n" id="cs-ox-n"'+(ov==='yes'?'':' hidden')+'><input type="number" id="cs-oxn" inputmode="numeric" min="0" max="99" aria-label="OS เสริมมากี่คน" value="'+(got?got:req||'')+'"> คน</label>'));
-    // OT — กรอกรายคนในแถบ ⏱ OT (กด มี แล้วบันทึก จะเปิดให้)
+    // OT — กด มี แล้วบันทึก จะเปิดแผ่น ⏱ OT ให้ใส่รายคน / ชื่อ OS เสริม
     if(window.RosterCalc){
       var ot=RosterCalc.otOf(data,d,s);
-      rows.push(ot.total?csRow('OT','<span>มี รวม <b>'+ot.total+'</b> ชม. ✓</span><span class="hint">แก้ในรายกะ ▾</span>'):csRow('OT',csSeg('cs-ot','no','มี OT ไหม')));
+      rows.push(ot.total?csRow('OT','<span>มี รวม <b>'+ot.total+'</b> ชม. ✓</span><span class="hint">แก้ที่ปุ่ม ⏱ OT ด้านบน</span>'):csRow('OT',csSeg('cs-ot','no','มี OT ไหม')));
     }
   }
   el('cs-tbl').innerHTML=rows.join('');
@@ -1720,15 +1866,7 @@ function csSave(){
   if(hand)log()[L.newId(new Date())]={kind:'handover',date:d,shift:s,text:hand,open:true,by:who,at:at};
   csClose(true);changed();
   if(er==='yes')errNew(d,s,{found:'before'});
-  else if(ot==='yes')csOt(d,s);
-}
-/* มี OT — กางแถบรายกะ เปิดช่องกรอก OT ของกะนั้น */
-function csOt(d,s){
-  var days=L.otDays(new Date(),defs());
-  if(d!==days.today.date&&d!==days.yday.date)return;
-  _otDay=d===days.today.date?'today':'yday';_otOpen=otKey(d,s);_otDraft=null;_otExtra=[];
-  el('ss-box').open=true;renderOt();ssShow(Math.max(0,ssIds().indexOf(s)));
-  var b=el('ot-bar');if(b.scrollIntoView)b.scrollIntoView({block:'center'});
+  else if(ot==='yes')otOpen(d,s);
 }
 el('cs-sheet').addEventListener('change',function(ev){
   var i=ev.target;_csDirty=true;
@@ -1793,7 +1931,7 @@ function renderDoneMonth(ym){
 function otList(dm){
   return dm.rows.filter(function(r){return r.ot>0;}).map(function(r){
     var o=otOfDay(r.date,r.shift)||{people:[],os:{hours:0,people:0}};
-    return {date:r.date,shift:r.shift,name:r.name,people:o.people,osH:o.os.hours,osN:o.os.people};});
+    return {date:r.date,shift:r.shift,name:r.name,people:o.people,osH:o.os.hours,osN:o.os.people,osNames:o.os.names||[]};});
 }
 function otSumText(o){
   return 'OT รวม '+o.total+' ชม. · รายคน '+o.staffH+' ชม. '+o.people.length+' คน'+(o.os.hours?' · OS เสริม '+o.os.hours+' ชม. ('+o.os.people+' คน-ครั้ง)':'')+
@@ -1814,7 +1952,8 @@ function renderOtMonth(dm){
       return '<tr><td class="n">'+(i+1)+'</td><td class="dn-l">'+esc(p.name)+(p.nick?' <span class="hint">'+esc(p.nick)+'</span>':'')+(p.os?'<span class="dn-ot-os">OS</span>':'')+'</td>'+
         '<td class="dn-l">'+esc(p.shifts.join(' / '))+'</td><td class="n">'+p.hours+'</td><td class="n">'+p.days+'</td><td class="n">'+p.streak+'</td>'+
         '<td class="n'+(p.week>L.OT_WEEK_MAX?' dn-bad':'')+'" title="'+esc(otWeekTip(p))+'">'+p.week+'</td><td class="n">'+p.share+'%</td></tr>';}).join('')+
-    (o.os.hours?'<tr class="dn-ot-x"><td></td><td class="dn-l">OS เสริม (ไม่มีชื่อ)</td><td></td><td class="n">'+o.os.hours+'</td><td class="n">'+o.os.days+'</td><td></td><td></td><td class="n">'+o.os.people+' คน-ครั้ง</td></tr>':'')+'</tbody>';
+    (o.os.hours?'<tr class="dn-ot-x"><td></td><td class="dn-l">OS เสริม รวม</td><td></td><td class="n">'+o.os.hours+'</td><td class="n">'+o.os.days+'</td><td></td><td></td><td class="n">'+o.os.people+' คน-ครั้ง</td></tr>':'')+
+    o.os.names.map(function(x){return '<tr class="dn-ot-x"><td></td><td class="dn-l">· '+esc(x.name)+'<span class="dn-ot-os">OS เสริม</span></td><td></td><td class="n">'+x.hours+'</td><td class="n">'+x.days+'</td><td></td><td></td><td></td></tr>';}).join('')+'</tbody>';
 }
 /* เทียบเดือนก่อน — ตามปุ่มเลือกกะ (เลือกกะไว้ = เทียบเฉพาะกะนั้น) · ต่อวันเทียบได้แม้เดือนนี้ยังไม่จบ */
 var MON_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -1917,7 +2056,8 @@ function doneXlsx(){
     var ot=L.otMonth(otList(t.dm)),oa=[['OT รายคน · '+ym+(nm?' · '+nm:'')]];
     if(!ot.total)oa.push(['เดือนนี้ยังไม่มี OT']);
     else{oa=oa.concat([[otSumText(ot)],[],OT_HEAD.concat(['สัปดาห์หนักสุดเริ่ม'])],otRows(ot).map(function(r,i){var p=ot.people[i];r[7]=p.share;return r.concat([L.dayText(p.weekStart)]);}));
-      if(ot.os.hours)oa.push(['','OS เสริม (ไม่มีชื่อ)','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง']);
+      if(ot.os.hours)oa.push(['','OS เสริม รวม','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง']);
+      ot.os.names.forEach(function(x){oa.push(['','· '+x.name+' (OS เสริม)','',x.hours,x.days]);});
       oa.push([],['% ของรายคน = ชั่วโมงของคนนั้น ÷ OT รายคนทั้งหมด · กฎหมายแรงงานให้ OT รวมไม่เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์ (สัปดาห์ = จันทร์–อาทิตย์ นับเฉพาะวันในเดือน)']);}
     var ws3=X.utils.aoa_to_sheet(oa);ws3['!cols']=[6,26,14,9,6,12,14,10,18].map(function(w){return {wch:w};});
     X.utils.book_append_sheet(wb,ws3,'OT รายคน');
@@ -2005,7 +2145,7 @@ async function doneImage(){
         tx(v,i===1?x+8:x+OW[i]/2,yy+RH/2,12,i===3||red?700:400,red?'#991b1b':'#0f172a',i===1?'left':'center');x+=OW[i];});
       c.fillStyle='#e2e8f0';c.fillRect(P,yy+RH-1,OT2,1);yy+=RH;});
     if(oxs){c.fillStyle='#f8fafc';c.fillRect(P,yy,OT2,RH);x=P;
-      ['','OS เสริม (ไม่มีชื่อ)','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง'].forEach(function(v,i){tx(v,i===1?x+8:x+OW[i]/2,yy+RH/2,12,400,'#475569',i===1?'left':'center');x+=OW[i];});
+      ['','OS เสริม รวม','',ot.os.hours,ot.os.days,'','',ot.os.people+' คน-ครั้ง'].forEach(function(v,i){tx(v,i===1?x+8:x+OW[i]/2,yy+RH/2,12,400,'#475569',i===1?'left':'center');x+=OW[i];});
       yy+=RH;}
     if(ot.people.length>10){tx('และอีก '+(ot.people.length-10)+' คน — ดูครบใน Excel',P,yy+10,11,400,'#94a3b8');yy+=20;}
   }
@@ -3270,12 +3410,14 @@ renderReasons();resetForm();fillSups();render();
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
 if(location.hash==='#err')showPage('err');
+// ปุ่ม "⏱ ลง OT" ในการ์ดของฉันหน้าวันนี้ (shiftlog/#ot) — เปิดแผ่น OT (ยังไม่มีตารางกะในเครื่อง เปิดเมื่อโหลดเสร็จ) แล้วล้าง #
+if(location.hash==='#ot'){history.replaceState(null,'',location.pathname+location.search);otOpen();}
 // ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep) · 📊 สรุปเดือน (#month) · 📣 ขอคน (#req) — งานหัวหน้าลิงก์มาที่นี่
 if(/^#(day|month|rep|req)$/.test(location.hash))showPage(location.hash.slice(1));
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});
-document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('cl-sheet').hidden)clClose();else if(!el('cs-sheet').hidden)csClose();else if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(!el('cl-sheet').hidden)clClose();else if(!el('ot-sheet').hidden)otClose();else if(!el('cs-sheet').hidden)csClose();else if(!el('err-sheet').hidden)errClose();else if(!el('sheet').hidden)closeForm();});
 el('cl-sheet').addEventListener('change',function(ev){if(ev.target.name==='cl-res')clMark();});
 // เปิดค้างไว้ข้ามเวลาเข้ากะ (ตามค่าตั้งกะ) — แถบรับทราบต้องเปลี่ยนเป็นของกะใหม่เอง
 setInterval(function(){if(!document.hidden){renderWho();renderAck();renderOx();renderOrd();renderOt();renderDone();renderClose();}},60000);

@@ -63,7 +63,7 @@ const FULL = {
     '2026-11-16|morning': { req: 2 }, '2026-11-16|evening': { req: 3, got: 2, note: 'x' }, bad: { req: 1 }, '2026-11-17|morning': { req: '4' },
     '2026-11-20|evening': { got: 4, gotBy: 'นี', ot: [{ n: 3, h: 2 }, { n: 1, h: 1.5, x: 1 }, { n: 0, h: 2 }, { n: '2', h: 1 }],
       otNote: 'บัตร 101-104', otBy: 'นี', otAt: 1, otWho: { 'สมชาย ทดสอบ': 'นี' } },
-    '2026-11-21|morning': { ot: [{ n: 2, h: 3 }] },
+    '2026-11-21|morning': { ot: [{ n: 2, h: 3 }, { name: 'เสริมทดสอบ', n: 1, h: 2.5 }] },   // แถวใส่ชื่อ (สมุดกะรุ่นใหม่)
     '2026-11-22|morning': { otWho: { 'สมชาย ทดสอบ': 'นี' } },
     '2026-11-23|evening': { otNote: 'ย'.repeat(150) },
   },
@@ -156,6 +156,9 @@ describe('คัดข้อมูลเหมือนสคริปต์ช�
     const text = JSON.stringify(r);
     for (const no of ['pickRate', 'CR-1', 'คนไม่พอ', 'คนที่ลาออกแล้ว', 'salary', '08x', 'otWho', 'gotBy']) expect(text).not.toContain(no);
     expect(r.data.osExtra['2026-11-23|evening'].otNote).toHaveLength(120);
+    // OS เสริมที่ใส่ชื่อ — HR ได้เป็น 1 คน × ชม. ไม่เห็นชื่อ (ฐานข้อมูลไม่ต้องแก้)
+    expect(r.data.osExtra['2026-11-21|morning'].ot).toEqual([{ n: 2, h: 3 }, { n: 1, h: 2.5 }]);
+    expect(text).not.toContain('เสริมทดสอบ');
   });
 
   it('HR: ยังไม่มีข้อมูลในแอปทีม = ได้ข้อมูลว่างแบบเดียวกับชีตว่าง', async () => {

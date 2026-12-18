@@ -307,9 +307,9 @@ function showTab(t){
 function render(){if(!D)return;if(TAB==='lv')renderLeave();else if(TAB==='ox')renderOx();else renderSchedule();}
 /* แผน OS เสริม ของวัน d กะ sh — f = 'req' ขอกี่คน / 'got' มาจริงกี่คน · null = ไม่ได้ใส่ */
 function oxVal(d,sh,f){var e=D.osExtra[d+'|'+sh];return e&&typeof e[f]==='number'?e[f]:null;}
-/* OT OS เสริมของกะ (คน × ชม.) — ทีม Outbound กรอกในสมุดกะ · ต้องใช้ roster-api.gs ที่ส่ง ot มาด้วย */
+/* OT OS เสริมของกะ — ทีม Outbound กรอกในสมุดกะ (ฐานข้อมูลส่งมาเป็น คน × ชม. ไม่มีชื่อ) */
 function oxOt(d,sh){var e=D.osExtra[d+'|'+sh]||{},o=RC.osOt(e);
-  o.tip=o.groups.map(function(g){return g.n+' คน × '+g.h+' ชม.';}).join(' + ')+(e.otNote?' · '+e.otNote:'');return o;}
+  o.tip=RC.osOtText(o)+(o.hours?' ชม.':'')+(e.otNote?' · '+e.otNote:'');return o;}
 /* ค้นหาชื่อ / ชื่อเล่น — ว่าง = ทุกคน */
 function match(p){var q=el('q').value.trim().toLowerCase();return !q||(p.name+' '+(p.nick||'')).toLowerCase().indexOf(q)>=0;}
 
