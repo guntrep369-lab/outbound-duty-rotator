@@ -1488,6 +1488,18 @@ describe('count.html — ปุ่มเปลี่ยนทีม/โหลด
     expect(HTML).not.toMatch(/<div class="ct-foot"><button[^>]*data-act="who"/);
     expect(HTML).toContain("case 'who-cancel':");
   });
+  /* คนนับหาที่เลือกชื่อไม่เจอ (อยู่ใต้การ์ดทีมทั้งหมด) และไม่รู้ว่ากลับไปเปลี่ยนทีมตรงไหน (2026-12-19) */
+  it('ปุ่มบนแถบบนมีคำว่า "เปลี่ยน" ชัด ๆ · เลือกทีมแล้วขึ้นหน้าชื่อทันที มีปุ่มเลือกทีมอื่น', () => {
+    expect(top).toContain('<span class="chg">เปลี่ยน</span>');
+    const who = HTML.slice(HTML.indexOf('function whoView('), HTML.indexOf('\n}\n', HTML.indexOf('function whoView(')));
+    const step2 = who.indexOf('if (t) {'), step1 = who.indexOf('เลือกทีมของคุณ');
+    expect(step2).toBeGreaterThan(0);
+    expect(step1).toBeGreaterThan(step2);   // หน้าชื่อคืนก่อน ไม่วาดการ์ดทีมทั้งหมดซ้อนข้างบน
+    expect(who.slice(step2, step1)).toContain('data-act="team-other"');
+    expect(who.slice(step2, step1)).toContain('data-act="who-ok"');
+    expect(who.slice(step1)).not.toContain('data-act="who-ok"');
+    expect(HTML).toContain("case 'team-other': PICK = { team: '', who: '' };");
+  });
 });
 
 /* หน้างานเดินไม่ตรงลำดับในรายการ: เสร็จโลแล้วกลับไปรายการให้เลือกโลต่อเอง ระบบไม่เปิดโลถัดไปให้ */

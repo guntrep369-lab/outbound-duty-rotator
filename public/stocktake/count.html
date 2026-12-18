@@ -38,9 +38,11 @@ button,input{font-family:inherit}
   background:linear-gradient(90deg,#6366F1,#8B5CF6 55%,#22C55E);transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .ct-top .who{flex:1;min-width:0;font-size:13px;color:var(--wms-muted);line-height:1.35}
 .ct-top .who b{display:block;font-size:15px;color:var(--wms-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ct-top .sw{display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:4px 0;margin:-4px 0;border:0;background:none;
-  font:inherit;font-size:13px;font-weight:600;color:var(--wms-primary);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ct-top .sw span{font-size:11px}
+.ct-top .sw{display:inline-flex;align-items:center;gap:6px;max-width:100%;margin-top:3px;padding:3px 3px 3px 10px;border:1px solid var(--wms-primary);
+  border-radius:999px;background:var(--wms-primary-light);font:inherit;font-size:13px;font-weight:600;color:var(--wms-primary);cursor:pointer;white-space:nowrap}
+.ct-top .sw .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ct-top .sw .chg{flex:none;padding:2px 10px;border-radius:999px;background:var(--wms-primary);color:#fff;font-size:12px}
+.ct-top .sw:active{transform:scale(.97)}
 .ct-ico{flex:none;width:38px;height:36px;display:grid;place-items:center;padding:0;border:1px solid var(--wms-border);border-radius:10px;
   background:var(--wms-surface);color:var(--wms-muted);cursor:pointer}
 .ct-ico:active{transform:scale(.94)}
@@ -84,6 +86,10 @@ button,input{font-family:inherit}
 .ct-team small{display:block;font-size:12.5px;font-weight:400;color:var(--wms-muted);margin-top:2px}
 .ct-team .k{margin-left:auto;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--wms-surface2);color:var(--wms-muted)}
 .ct-team.on{border-color:var(--wms-primary);background:var(--wms-primary-light)}
+.ct-chosen{cursor:default}
+.ct-hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ct-other{flex:none;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--wms-primary);background:var(--wms-surface);
+  font:inherit;font-size:13px;font-weight:600;color:var(--wms-primary);cursor:pointer}
 .ct-names{display:flex;flex-wrap:wrap;gap:8px}
 .ct-name{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--wms-border2);background:var(--wms-surface);font-size:15px;cursor:pointer}
 .ct-name.on{border-color:var(--wms-primary);background:var(--wms-primary);color:#fff;font-weight:600}
@@ -720,7 +726,7 @@ function paintTop() {
   /* เปลี่ยนทีม/ชื่อ กับ โหลดรายการใหม่ อยู่แถบบนที่ติดจอ ไม่ต้องเลื่อนลงไปหา · ในหน้าโลซ่อน กันแตะพลาดระหว่างกรอก */
   const me = t ? `${esc(t.name)} · ${esc(ME.who)}` : esc(CFG.round);
   const html = `<div class="who"><b>${esc(RD ? RD.round.name : 'นับสต๊อก')}</b>${t && VIEW === 'list'
-      ? `<button type="button" class="sw" data-act="who" aria-label="เปลี่ยนทีมหรือชื่อ">${me}<span aria-hidden="true">▾</span></button>` : me}</div>` +
+      ? `<button type="button" class="sw" data-act="who" aria-label="เปลี่ยนทีมหรือชื่อ"><span class="nm">${me}</span><span class="chg">เปลี่ยน</span></button>` : me}</div>` +
     (RD && VIEW !== 'loc' ? `<button type="button" class="ct-ico ${NET.loading ? 'spin' : ''}" data-act="reload" aria-label="โหลดรายการใหม่" title="โหลดรายการใหม่">${RELOAD_ICON}</button>` : '') +
     `<button class="ct-net ${net[0]}" data-act="net" aria-label="สถานะการส่ง">${esc(net[1])}</button>`;
   if (box._html === html) return;      // ไม่วาดซ้ำ เครื่องหมายถูกที่กำลังวาดตัวเองจะได้ไม่หาย
@@ -831,25 +837,33 @@ function whoView() {
   if (!list.length) return `<div class="ct-msg">${mas('look')}<b>ยังไม่มีทีมในรอบนี้</b><br>รอหัวหน้าแบ่งทีมก่อน แล้วกดลองใหม่<br><br><button class="ct-btn" data-act="reload">ลองใหม่</button></div>`;
   const sel = PICK || (ME ? { team: ME.team, who: ME.who } : { team: '', who: '' });
   PICK = sel;
-  const card = (t, i) => {
+  const inner = (t) => {
     const n = ST.teamLocs(t, RD.locs).length;
     const p = t.kind === 'Audit' && pass < 2 && ST.pairOf ? ST.pairOf(RD.teams, pass)[t.id] : null;
     const z = pass >= 2 ? `รอบ ${pass} นับซ้ำ` : p ? `เดินคู่ ${p.name}` : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
-    return `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}"><span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${esc(ST.kindName ? ST.kindName(t.kind) : t.kind)}</span></button>`;
+    return `<span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${esc(ST.kindName ? ST.kindName(t.kind) : t.kind)}</span>`;
   };
+  const card = (t, i) => `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}">${inner(t)}</button>`;
   const inv = list.filter(t => t.kind !== 'Audit'), aud = list.filter(t => t.kind === 'Audit');
   const t = list.find(x => x.id === sel.team);
   const hi = pass >= 2 ? [`รอบ ${pass} มาช่วยนับซ้ำกัน`, 'นับให้ละเอียดเหมือนรอบแรกนะ'] : ['สวัสดี มานับสต๊อกกัน', 'เลือกทีมกับชื่อ แล้วกดเริ่มนับ'];
   /* เข้ามาจากชื่อบนแถบบน (มีทีมอยู่แล้ว) กลับไปนับต่อได้โดยไม่ต้องเลือกใหม่ */
   const back = ME && team() ? '<button type="button" class="ct-btn sm" style="margin-bottom:10px" data-act="who-cancel">‹ กลับไปนับต่อ</button>' : '';
+  const foot = `<div class="ct-foot">เครื่องนี้: ${esc(DEV)} · ผลนับทุกแถวบันทึกชื่อ ทีม และเวลา</div>`;
+  /* ขั้น 2: เลือกทีมแล้ว = ทีมที่เลือกอยู่บนสุด ชื่อกับปุ่มเริ่มนับอยู่ใต้ทันที ไม่ต้องเลื่อนหาใต้การ์ดทีมอื่น */
+  if (t) {
+    return oldBand() + lineBand() + back +
+      `<div class="ct-h ct-hrow">ทีมของคุณ <button type="button" class="ct-other" data-act="team-other">‹ เลือกทีมอื่น</button></div>
+      <div class="ct-team on ct-chosen">${inner(t)}</div>
+      <div class="ct-h">ชื่อคุณ</div>
+      ${t.members.length ? `<div class="ct-names">${t.members.map(m => `<button class="ct-name ${sel.who === m ? 'on' : ''}" data-name="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
+      <input class="ct-in" id="whoIn" style="margin-top:8px" maxlength="40" placeholder="${t.members.length ? 'หรือพิมพ์ชื่อ' : 'พิมพ์ชื่อคุณ'}" value="${esc(t.members.includes(sel.who) ? '' : sel.who)}" autocomplete="name">
+      <button class="ct-btn p w" style="margin-top:12px" data-act="who-ok">เริ่มนับ</button>` + foot;
+  }
+  /* ขั้น 1: เลือกทีม */
   return oldBand() + lineBand() + back + `<div class="ct-hi"><img src="${MAS.walk}" alt="" width="58" height="58"><span><b>${hi[0]}</b>${hi[1]}</span></div>` +
     `<div class="ct-h">เลือกทีมของคุณ</div><div class="ct-pick">${inv.map(card).join('')}</div>` +
-    (aud.length ? `<div class="ct-h">บัญชี</div><div class="ct-pick">${aud.map(card).join('')}</div>` : '') +
-    (t ? `<div class="ct-h">ชื่อคุณ</div>
-      ${t.members.length ? `<div class="ct-names">${t.members.map(m => `<button class="ct-name ${sel.who === m ? 'on' : ''}" data-name="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
-      <input class="ct-in" id="whoIn" style="margin-top:8px" maxlength="40" placeholder="หรือพิมพ์ชื่อ" value="${esc(t.members.includes(sel.who) ? '' : sel.who)}" autocomplete="name">
-      <button class="ct-btn p w" style="margin-top:12px" data-act="who-ok">เริ่มนับ</button>` : '') +
-    `<div class="ct-foot">เครื่องนี้: ${esc(DEV)} · ผลนับทุกแถวบันทึกชื่อ ทีม และเวลา</div>`;
+    (aud.length ? `<div class="ct-h">บัญชี</div><div class="ct-pick">${aud.map(card).join('')}</div>` : '') + foot;
 }
 
 /* ── รายการ Location ของทีม ──────────────────────────────────────────── */
@@ -1808,7 +1822,7 @@ document.addEventListener('click', (e) => {
     PICK = { team: d.team, who: '' };
     const tm = RD.teams.find(x => x.id === d.team);
     if (tm && tm.members.length === 1) PICK.who = tm.members[0];
-    paintMain();
+    paintMain(); window.scrollTo(0, 0);
     return;
   }
   if (d.name) { PICK.who = d.name; paintMain(); return; }
@@ -1824,6 +1838,7 @@ document.addEventListener('click', (e) => {
     case 'net': flush(); pull(); break;
     case 'who': PICK = null; VIEW = 'who'; GO = 'fwd'; paint(); window.scrollTo(0, 0); break;
     case 'who-cancel': PICK = null; VIEW = 'list'; GO = 'back'; paint(); break;
+    case 'team-other': PICK = { team: '', who: '' }; paintMain(); window.scrollTo(0, 0); break;
     case 'who-ok': {
       const typed = ($('whoIn') && $('whoIn').value.trim()) || '';
       const who = typed || PICK.who;
