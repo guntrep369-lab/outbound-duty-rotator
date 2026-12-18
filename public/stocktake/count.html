@@ -498,6 +498,10 @@ if (MINE && (!CFG || !ME || MINE.round !== CFG.round || MINE.team !== ME.team)) 
 
 function team() { return RD && ME ? RD.teams.find(t => t.id === ME.team && t.pass === ME.pass) : null; }
 function isAudit() { const t = team(); return !!t && t.kind === 'Audit'; }
+/** บัญชีเดินคู่ทีม Inventory (ได้แถวเหมือนกันทุกแถว): นับทุกโลไปพร้อมกัน · wms-stocktake.js รุ่นเก่าในแคช = ถือว่าสุ่มเอง */
+function pairInv() { const t = team(); return t && t.kind === 'Audit' && RD && ST.pairOf ? ST.pairOf(RD.teams, t.pass)[t.id] || null : null; }
+/** บัญชีที่สุ่มโลเอง (ไม่ได้เดินคู่) ข้อความบนจอพูดเรื่องสุ่ม · เดินคู่ = เหมือนทีม Inventory */
+function isSample() { return isAudit() && !pairInv(); }
 function myLocs() { return team() ? ST.teamLocs(team(), RD.locs) : []; }
 function pending() { const s = new Set(BOX.out.map(i => i.uid)); return s; }
 /** แถวทั้งหมดของทีมนี้: ที่ชีตรับแล้ว + ที่ยังรอส่งในเครื่อง */
@@ -829,7 +833,8 @@ function whoView() {
   PICK = sel;
   const card = (t, i) => {
     const n = ST.teamLocs(t, RD.locs).length;
-    const z = pass >= 2 ? `รอบ ${pass} นับซ้ำ` : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
+    const p = t.kind === 'Audit' && pass < 2 && ST.pairOf ? ST.pairOf(RD.teams, pass)[t.id] : null;
+    const z = pass >= 2 ? `รอบ ${pass} นับซ้ำ` : p ? `เดินคู่ ${p.name}` : t.zones.length > 3 ? `${t.zones[0]} … ${t.zones[t.zones.length - 1]} (${t.zones.length} แถว)` : t.zones.join(', ');
     return `<button class="ct-team ${sel.team === t.id ? 'on' : ''}" style="--i:${Math.min(i, 12)}" data-team="${esc(t.id)}"><span>${esc(t.name)}<small>${esc(z)} · ${f(n)} โล</small></span><span class="k">${esc(ST.kindName ? ST.kindName(t.kind) : t.kind)}</span></button>`;
   };
   const inv = list.filter(t => t.kind !== 'Audit'), aud = list.filter(t => t.kind === 'Audit');
@@ -875,7 +880,8 @@ function listView() {
   const st = {};
   locs.forEach(l => { st[l.loc] = locState(l.loc, pend); });
   const done = locs.filter(l => st[l.loc]).length;
-  const audit = isAudit();
+  const audit = isSample();
+  const pair = pairInv();
   const min = RD.round.auditMin || ST.AUDIT_MIN;
   const q = ST.up(Q);
   const left = locs.length - done;
@@ -930,6 +936,7 @@ function listView() {
     ${hintOld() ? '<div class="ct-band warn">ยังไม่มีคำใบ้ว่าแต่ละโลควรมี SKU อะไร · แจ้งหัวหน้าให้ Deploy สคริปต์นับสต๊อกรุ่นใหม่ · นับต่อได้ตามปกติ</div>' : ''}
     ${dayBand}
     ${audit ? `<div class="ct-band info">บัญชีเลือกโลสุ่มตรวจเอง อย่างน้อย ${min}% ของแต่ละแถว · ไม่เห็นตัวเลขของทีม Inventory</div>` : ''}
+    ${pair ? `<div class="ct-band info">บัญชีเดินคู่ <b>${esc(pair.name)}</b> · นับทุกโลไปพร้อมกัน จดยอดของบัญชีเอง · ไม่เห็นตัวเลขของทีม Inventory</div>` : ''}
     <div class="ct-qrow"><input class="ct-in" id="locQ" placeholder="${bySku ? 'ค้นหา SKU หรือโล' : 'ค้นหาโล'}" value="${esc(Q)}" autocapitalize="characters" autocomplete="off" spellcheck="false">${ME.pass < 2 ? '<button type="button" class="ct-btn" data-act="addloc">+ เพิ่มโล</button>' : ''}</div>
     ${typed ? `<button class="ct-btn w" style="margin-top:8px" data-act="addloc">+ เพิ่มโล ${esc(q)} (นอกรายการ)</button>` : ''}
     <div class="ct-list" style="margin-top:10px">${rows || `<div class="ct-msg">${FILTER === 'left' && !q
@@ -1378,7 +1385,7 @@ function cheer(loc, before) {
   if (banned(loc) || !atLoc(loc).length) return;
   const locs = myLocs(), done = doneN(locs);
   const left = locs.length - done;
-  const audit = isAudit();
+  const audit = isSample();
   const all = !audit && locs.length > 0 && left === 0;
   const fresh = before != null && done > before;
   const mile = !audit && !all && fresh ? MILES.filter(m => before * 100 < m[0] * locs.length && done * 100 >= m[0] * locs.length).pop() : null;

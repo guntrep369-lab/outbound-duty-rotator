@@ -943,9 +943,11 @@ function draftFrom(h) {
   t1.forEach(t => t.zones.forEach(z => { if (t.kind === 'Audit') aud[z] = t.id; else inv[z] = t.id; }));
   ((h.round.settings && h.round.settings.skip) || []).forEach(z => { inv[z] = ST.SKIP; });
   const locs = h.locs.map(l => ({ loc: l[0], zone: l[1], group: l[2], src: l[3] }));
-  /* แร็คแยกชั้นบน: ดูจากรายการโลที่บันทึกไว้ · ทีมรถยก = ทีมที่ได้แถวชั้นบน (ไม่ได้เก็บแยก) */
+  /* แร็คแยกชั้นบน: ดูจากรายการโลที่บันทึกไว้ · ทีมรถยก = ทีมที่ได้แถวชั้นบน (ไม่ได้เก็บแยก)
+     บัญชีเดินคู่ = บัญชีที่ได้แถวเหมือนทีม Inventory ทุกแถว (ไม่ได้เก็บแยกเหมือนกัน) */
+  const pairs = ST.pairOf ? ST.pairOf(h.teams, 1) : {};
   return {
-    teams: t1.map(t => ({ id: t.id, kind: t.kind, name: t.name, members: t.members.join(', '), lift: t.kind !== 'Audit' && t.zones.some(ST.isHiGroup) })),
+    teams: t1.map(t => ({ id: t.id, kind: t.kind, name: t.name, members: t.members.join(', '), lift: t.kind !== 'Audit' && t.zones.some(ST.isHiGroup), pair: pairs[t.id] ? pairs[t.id].id : '' })),
     inv, aud, locs, hi: ST.hiOf(locs),
     day2: (d2 => d2 ? { zones: d2.zones.slice(), open: !!d2.openToo, on: d2.on } : null)(ST.day2Of(h.round.settings)),
     dirty: 0,
@@ -985,12 +987,18 @@ function teamsView() {
   const hiBadN = gl.filter(hiBad).reduce((s, g) => s + g.n, 0);
   const lvText = (g) => !hi || g.zone !== 'R' ? '' : ST.isHiGroup(g.group) ? `ชั้น ${hi}+` : hi === 2 ? 'ชั้น 1' : `ชั้น 1–${hi - 1}`;
 
+  /* บัญชีเดินคู่: ทีม Inventory → บัญชีที่เดินด้วย · แถวของทีมนั้นช่องบัญชีเลือกไม่ได้ (ตามคู่) */
+  const pairBy = {};
+  audT.forEach(t => { if (t.pair) pairBy[t.pair] = t; });
+  const pairCell = (t, i) => !audT.length ? '' : t.kind === 'Audit'
+    ? `<td><select class="st-in" data-pair="${i}" aria-label="${esc(t.name || t.id)} เดินคู่ทีม"><option value="">สุ่มเอง</option>${invT.map(x => `<option value="${esc(x.id)}" ${t.pair === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td>`
+    : `<td class="mu">${pairBy[t.id] ? esc(pairBy[t.id].name || pairBy[t.id].id) : ''}</td>`;
   const teamRows = d.teams.map((t, i) => `<tr>
       <td class="k">${esc(t.id)}</td><td class="mu">${esc(ST.kindName(t.kind))}</td>
       <td><input class="st-in" data-team="${i}" data-f="name" value="${esc(t.name)}" maxlength="60"></td>
       <td><input class="st-in" data-team="${i}" data-f="members" value="${esc(t.members)}" placeholder="${t.kind === 'Audit' ? 'ชื่อคนบัญชี' : 'สมชาย, สมหญิง'}"></td>
       ${hi ? `<td class="c">${t.kind === 'Audit' ? '' : `<input type="checkbox" data-lift="${i}" ${t.lift ? 'checked' : ''} aria-label="${esc(t.name)} มีรถยก">`}</td>` : ''}
-      <td class="num">${f(t.kind === 'Audit' ? cnt(d.aud, t.id) : cnt(d.inv, t.id))}</td>
+      ${pairCell(t, i)}<td class="num">${f(t.kind === 'Audit' ? cnt(d.aud, t.id) : cnt(d.inv, t.id))}</td>
       <td><button class="st-x" data-del-team="${i}" aria-label="ลบทีม ${esc(t.name)}">×</button></td></tr>`).join('');
   const hiBar = !hasR && !hi ? '' : `<div class="st-bar">
       <span class="st-sub">แร็ค</span>
@@ -1033,19 +1041,21 @@ function teamsView() {
       const zg = gl.filter(x => x.zone === zone);
       rows += `<tr class="z"><td>โซน ${esc(zone)}</td><td class="num">${f(zg.reduce((s, x) => s + x.n, 0))}</td><td class="num">${f(zg.reduce((s, x) => s + gp[x.group], 0))}</td>${dz ? '<td></td>' : ''}
         <td><select class="st-in" data-zone-inv="${esc(zone)}" aria-label="ทีม Inventory ทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${invT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่นับ</option></select></td>
-        <td><select class="st-in" data-zone-aud="${esc(zone)}" aria-label="บัญชีทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${audT.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่มี</option></select></td></tr>`;
+        <td><select class="st-in" data-zone-aud="${esc(zone)}" aria-label="บัญชีทั้งโซน ${esc(zone)}"><option value="">ทั้งโซน…</option>${audT.filter(t => !t.pair).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="${ST.SKIP}">ไม่มี</option></select></td></tr>`;
     }
     const iv = d.inv[g.group] || '';
     const lv = lvText(g);
     rows += `<tr><td class="k">${esc(g.group)}${lv ? ` <small class="mu">${lv}</small>` : ''}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
       <td><select class="st-in ${!iv || hiBad(g) ? 'none' : iv === ST.SKIP ? 'skip' : ''}" data-inv="${esc(g.group)}" aria-label="ทีม Inventory แถว ${esc(g.group)}">${opt(invT, iv === ST.SKIP ? '' : iv, 'ยังไม่มีทีม')}<option value="${ST.SKIP}" ${iv === ST.SKIP ? 'selected' : ''}>ไม่นับ</option></select></td>
-      <td><select class="st-in" data-aud="${esc(g.group)}" aria-label="บัญชีแถว ${esc(g.group)}">${opt(audT, d.aud[g.group] || '', '—')}</select></td></tr>`;
+      <td>${pairBy[iv] ? `<span class="mu" title="บัญชีเดินคู่ทีมนี้ เปลี่ยนที่ช่องเดินคู่ในตารางทีม">${esc(pairBy[iv].name || pairBy[iv].id)} · เดินคู่</span>`
+        : `<select class="st-in" data-aud="${esc(g.group)}" aria-label="บัญชีแถว ${esc(g.group)}">${opt(audT.filter(t => !t.pair), d.aud[g.group] || '', '—')}</select>`}</td></tr>`;
   });
 
-  return `<div class="st-h">ทีม <span class="st-sub">Inventory นับทุกโลในแถวที่ได้ · บัญชีหนึ่งแถวต่อหนึ่งคน เลือกโลสุ่มตรวจเอง อย่างน้อย ${auditMin()}% ต่อแถว</span></div>
-    <div class="st-wrap"><table class="st-xl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>ชื่อทีม</th><th>คนนับ (คั่นด้วย ,)</th>${hi ? '<th class="c" title="ทีมที่มีรถยก นับชั้นบนได้">🚜 รถยก</th>' : ''}<th class="num">โล</th><th></th></tr></thead>
+  return `<div class="st-h">ทีม <span class="st-sub">Inventory นับทุกโลในแถวที่ได้ · บัญชีเดินคู่ทีม Inventory = ได้โลเดียวกัน เดินไปด้วยกัน จดยอดแยก · หรือสุ่มเอง อย่างน้อย ${auditMin()}% ต่อแถว</span></div>
+    <div class="st-wrap"><table class="st-xl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>ชื่อทีม</th><th>คนนับ (คั่นด้วย ,)</th>${hi ? '<th class="c" title="ทีมที่มีรถยก นับชั้นบนได้">🚜 รถยก</th>' : ''}${audT.length ? '<th title="บัญชีเดินไปกับทีม Inventory ไหน ได้โลเดียวกันทุกโล">เดินคู่</th>' : ''}<th class="num">โล</th><th></th></tr></thead>
       <tbody>${teamRows || `<tr><td colspan="${hi ? 7 : 6}" class="mu">ยังไม่มีทีม — กดเพิ่มข้างล่าง</td></tr>`}</tbody></table></div>
-    <div class="st-bar" style="margin-top:6px"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button><button class="st-btn" data-add-team="Audit">+ บัญชี</button></div>
+    <div class="st-bar" style="margin-top:6px"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button><button class="st-btn" data-add-team="Audit">+ บัญชี</button>
+      <button class="st-btn" data-auto="pair" ${audT.length && invT.length ? '' : 'disabled'} title="บัญชีคนที่ 1 เดินคู่ทีม Inventory ทีมที่ 1 ตามลำดับในตาราง · เปลี่ยนคู่ได้ที่ช่องเดินคู่">บัญชีเดินคู่ทีม INV ทุกทีม</button></div>
 
     ${dayBar}
     <div class="st-h">แบ่งแถว <span class="st-sub">${f(d.locs.length)} โล · วางรายการ Location ด้วย Ctrl+V เพื่อเพิ่มโลที่ไม่มีในสมุด</span></div>
@@ -1060,7 +1070,7 @@ function teamsView() {
       <span class="sp"></span>
       <input class="st-add" id="addLoc" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่ม Location">
       <button class="st-btn" data-auto="inv" ${invT.length ? '' : 'disabled'}>แบ่ง Inventory อัตโนมัติ</button>
-      <button class="st-btn" data-auto="aud" ${audT.length ? '' : 'disabled'}>แบ่งบัญชีอัตโนมัติ</button>
+      <button class="st-btn" data-auto="aud" ${audT.some(t => !t.pair) ? '' : 'disabled'}>แบ่งบัญชีสุ่มอัตโนมัติ</button>
     </div>
     ${TOAST ? `<div class="st-toast">${esc(TOAST)}</div>` : ''}
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>แถว</th><th class="num">โล</th><th class="num">กองในสมุด</th>${dz ? '<th>วันนับ</th>' : ''}<th>ทีม Inventory</th><th>บัญชี</th></tr></thead>
@@ -1070,7 +1080,16 @@ function teamsView() {
       <button class="st-btn p" data-act="teams-save" ${S.busy ? 'disabled' : ''}>บันทึกทีม/โซน</button></div>`;
 }
 
-function touch(msg) { D().dirty++; TOAST = msg || ''; paintBody(); paintTabs(); }
+/** บัญชีเดินคู่ทีม Inventory: แถวของบัญชี = แถวของทีมคู่เสมอ (แก้แถวทีม Inventory แล้วบัญชีตามไปเอง) */
+function syncPairs(d) {
+  const pairs = d.teams.filter(t => t.kind === 'Audit' && t.pair && d.teams.some(x => x.id === t.pair));
+  if (!pairs.length) return;
+  const ids = new Set(pairs.map(t => t.id));
+  Object.keys(d.aud).forEach(g => { if (ids.has(d.aud[g])) delete d.aud[g]; });
+  pairs.forEach(t => Object.keys(d.inv).forEach(g => { if (d.inv[g] === t.pair) d.aud[g] = t.id; }));
+}
+
+function touch(msg) { syncPairs(D()); D().dirty++; TOAST = msg || ''; paintBody(); paintTabs(); }
 
 /**
  * แร็คแยกชั้นบน: n = ชั้นแรกของชั้นบน (0 = ทีมเดียวนับทุกชั้น)
@@ -3082,15 +3101,27 @@ document.addEventListener('click', (e) => {
     if (!confirm(`ลบ ${t.name || t.id}? แถวที่ทีมนี้ได้จะกลับเป็นยังไม่มีทีม`)) return;
     D().teams.splice(+d.delTeam, 1);
     [D().inv, D().aud].forEach(m => Object.keys(m).forEach(g => { if (m[g] === t.id) delete m[g]; }));
+    /* ลบทีม Inventory ที่มีบัญชีเดินคู่: บัญชีคนนั้นไม่มีคู่ แถวที่เคยได้ล้างออก (ทีมนั้นไม่ได้นับแล้ว) */
+    D().teams.forEach(x => { if (x.pair === t.id) { x.pair = ''; Object.keys(D().aud).forEach(g => { if (D().aud[g] === x.id) delete D().aud[g]; }); } });
     touch();
     return;
   }
   if (d.auto) {
     const dd = D();
     const gl = ST.groups(dd.locs).filter(g => dd.inv[g.group] !== ST.SKIP);
-    const ids = dd.teams.filter(t => t.kind === (d.auto === 'aud' ? 'Audit' : 'Inventory')).map(t => t.id);
+    if (d.auto === 'pair') {
+      const iv = dd.teams.filter(t => t.kind === 'Inventory'), au = dd.teams.filter(t => t.kind === 'Audit');
+      const n = Math.min(iv.length, au.length);
+      au.forEach((t, i) => { t.pair = i < n ? iv[i].id : ''; });
+      const restI = iv.slice(n).map(t => t.name).join(', '), restA = au.slice(n).map(t => t.name || t.id).join(', ');
+      touch(`✓ บัญชี ${n} คน เดินคู่ทีม Inventory ตามลำดับในตาราง ได้โลเดียวกัน${restI ? ` · ทีมที่ยังไม่มีบัญชี: ${restI}` : ''}${restA ? ` · บัญชีที่ยังไม่มีคู่: ${restA}` : ''} · เปลี่ยนคู่ที่ช่องเดินคู่ ตรวจแล้วกดบันทึก`);
+      return;
+    }
+    /* บัญชีสุ่ม: แบ่งเฉพาะคนที่ไม่ได้เดินคู่ ไม่แบ่งแถวของทีมที่มีบัญชีเดินคู่อยู่แล้ว */
+    const paired = new Set(dd.teams.filter(t => t.kind === 'Audit' && t.pair).map(t => t.pair));
+    const ids = dd.teams.filter(t => t.kind === (d.auto === 'aud' ? 'Audit' : 'Inventory') && !(d.auto === 'aud' && t.pair)).map(t => t.id);
     /* แร็คแยกชั้นบน: ชั้นบนแบ่งให้ทีม 🚜 ชั้นอื่นแบ่งให้ทีมที่เหลือ · บัญชีไม่แบ่งชั้นบน (ขึ้นไปสุ่มไม่ได้) */
-    const hiG = dd.hi ? gl.filter(g => ST.isHiGroup(g.group)) : [], loG = gl.filter(g => !hiG.includes(g));
+    const hiG = dd.hi ? gl.filter(g => ST.isHiGroup(g.group)) : [], loG = gl.filter(g => !hiG.includes(g) && !(d.auto === 'aud' && paired.has(dd.inv[g.group])));
     const lift = dd.teams.filter(t => t.kind === 'Inventory' && t.lift).map(t => t.id);
     if (d.auto === 'hi') {
       Object.assign(dd.inv, ST.autoSplit(hiG, lift));
@@ -3289,6 +3320,15 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (d.aud !== undefined) { D().aud[d.aud] = t.value; if (!t.value) delete D().aud[d.aud]; touch(); return; }
+  if (d.pair !== undefined) {
+    const dd = D(), tm = dd.teams[+d.pair];
+    if (!tm) return;
+    /* ทีม Inventory หนึ่งทีมมีบัญชีเดินคู่คนเดียว · เลือกสุ่มเอง = แถวที่ได้ยังอยู่ แก้ต่อในตารางแถวได้ */
+    if (t.value) dd.teams.forEach(x => { if (x !== tm && x.pair === t.value) x.pair = ''; });
+    tm.pair = t.value;
+    touch(t.value ? `✓ ${tm.name || tm.id} เดินคู่ ${teamName(t.value)} · ได้โลเดียวกันทุกโล` : `✓ ${tm.name || tm.id} สุ่มเอง · เลือกแถวให้ในตารางข้างล่าง`);
+    return;
+  }
   if (d.zoneInv !== undefined || d.zoneAud !== undefined) {
     if (!t.value) return;
     const dd = D(), zone = d.zoneInv ?? d.zoneAud, map = d.zoneInv !== undefined ? dd.inv : dd.aud;

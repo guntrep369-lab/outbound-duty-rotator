@@ -626,6 +626,20 @@
   }
 
   /**
+   * บัญชีเดินคู่ทีม Inventory: บัญชีที่ได้แถวเหมือนทีม Inventory ทีมหนึ่งทุกแถว เดินไปด้วยกัน จดยอดแยกกัน
+   * ไม่ได้เก็บแยกในชีต ดูจากแถวที่ได้ (สคริปต์ไม่ต้องเปลี่ยน) · แถวไม่ตรงกันทุกแถว = บัญชีสุ่มเอง ไม่อยู่ในผล
+   * คืน {รหัสทีมบัญชี: ทีม Inventory ที่เดินคู่}
+   */
+  function pairOf(teams, pass) {
+    var list = teamsOf(teams, pass);
+    var key = function (t) { return (t.zones || []).map(up).sort().join('|'); };
+    var inv = {}, out = {};
+    list.forEach(function (t) { if (t.kind !== 'Audit' && (t.zones || []).length && !inv[key(t)]) inv[key(t)] = t; });
+    list.forEach(function (t) { if (t.kind === 'Audit' && (t.zones || []).length && inv[key(t)]) out[t.id] = inv[key(t)]; });
+    return out;
+  }
+
+  /**
    * โลที่พิมพ์ในช่อง "เพิ่มโล" (ของวางผิดที่ / โลที่ไม่มีในรายการ) อยู่ตรงไหนของรอบนับ
    *   mine  = อยู่ในรายการของทีมนี้อยู่แล้ว
    *   other = มีในคลัง แต่อยู่ในรายการทีมอื่น (team = ชื่อทีม) หรือยังไม่มีทีมไหนได้ (team = '')
@@ -3455,7 +3469,7 @@
     baseline: baseline, ledgerCheck: ledgerCheck, LEDGER: LEDGER, deviceWatch: deviceWatch, locations: locations, parseLocList: parseLocList, groups: groups, autoSplit: autoSplit,
     fromRow: fromRow, effective: effective, atLoc: atLoc, history: history, historyText: historyText, historySheet: historySheet, thaiTime: thaiTime, uid: uid, deviceId: deviceId,
     batch: batch, ack: ack, merge: merge,
-    teamsOf: teamsOf, teamLocs: teamLocs, locCheck: locCheck, scanSku: scanSku, progress: progress,
+    teamsOf: teamsOf, teamLocs: teamLocs, pairOf: pairOf, locCheck: locCheck, scanSku: scanSku, progress: progress,
     skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty, dupPile: dupPile,
     qtyOf: qtyOf, poChoices: poChoices, lotChoices: lotChoices,
     movesAfter: movesAfter, countLink: countLink, parseLink: parseLink,

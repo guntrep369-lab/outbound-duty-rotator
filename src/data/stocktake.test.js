@@ -644,6 +644,58 @@ describe('WmsStocktake — บันทึกนับในเครื่อ�
   it('ทีมเห็นเฉพาะโลในแถวของตัวเอง เรียงตามทางเดิน', () => {
     expect(S.teamLocs(TEAMS[1], [['A-01-02', 'A-01'], ['R1-01-01', 'R1'], ['A-01-01', 'A-01']]).map((l) => l.loc)).toEqual(['A-01-01', 'A-01-02']);
   });
+
+  it('บัญชีเดินคู่ทีม Inventory = ได้แถวเหมือนกันทุกแถว (ไม่ได้เก็บแยกในชีต)', () => {
+    const teams = [
+      { id: 'INV1', kind: 'Inventory', name: 'ทีม 1', zones: ['R1', 'R1 บน'], pass: 1 },
+      { id: 'INV2', kind: 'Inventory', name: 'ทีม 2', zones: ['A-01', 'A-02'], pass: 1 },
+      { id: 'AUD1', kind: 'Audit', name: 'บัญชี ก', zones: ['r1 บน', 'R1'], pass: 1 },   // ลำดับ/ตัวพิมพ์ต่างกันได้
+      { id: 'AUD2', kind: 'Audit', name: 'บัญชี ข', zones: ['A-01'], pass: 1 },          // ได้ไม่ครบทุกแถว = สุ่มเอง
+      { id: 'AUD3', kind: 'Audit', name: 'บัญชี ค', zones: [], pass: 1 },
+      { id: 'INV9', kind: 'Inventory', name: 'ทีมรอบ 2', zones: ['A-01'], pass: 2 },
+    ];
+    const p = S.pairOf(teams, 1);
+    expect(Object.keys(p)).toEqual(['AUD1']);
+    expect(p.AUD1.id).toBe('INV1');
+    /* รอบ 2 ดูเฉพาะทีมรอบ 2 */
+    expect(S.pairOf(teams.concat([{ id: 'AUD9', kind: 'Audit', name: 'x', zones: ['A-01'], pass: 2 }]), 2).AUD9.id).toBe('INV9');
+    /* บัญชีเดินคู่เห็นโลเดียวกับทีมคู่ เรียงทางเดินเหมือนกัน */
+    const list = [['R1-01-02', 'R1'], ['R1-03-01', 'R1 บน'], ['R1-01-01', 'R1'], ['A-01-01', 'A-01']];
+    expect(S.teamLocs(teams[2], list)).toEqual(S.teamLocs(teams[0], list));
+  });
+});
+
+describe('บัญชีเดินคู่ทีม Inventory — สคริปต์ หน้าหัวหน้า หน้ากรอก', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+
+  it('บันทึกทีมแบบเดินคู่ผ่านสคริปต์ตัวจริง แล้วหน้ากรอกอ่านคู่ได้ (ไม่ต้องเปลี่ยนสคริปต์)', () => {
+    const api = loadStocktake();
+    const id = ready(api, { start: false });
+    const teams = TEAMS.slice(0, 2).concat([
+      { id: 'AUD1', kind: 'Audit', name: 'บัญชี ก', members: ['บัญชี ก'], zones: ['R1'], locs: 2 },
+      { id: 'AUD2', kind: 'Audit', name: 'บัญชี ข', members: ['บัญชี ข'], zones: ['A-01'], locs: 2 },
+    ]);
+    expect(api.post({ op: 'st-teams', t: HEAD, round: id, pass: 1, teams, locs: LOCS }).error).toBeUndefined();
+    const h = api.get({ api: 'st-head', t: HEAD, round: id });
+    const p = S.pairOf(h.teams, 1);
+    expect([p.AUD1.id, p.AUD2.id]).toEqual(['INV1', 'INV2']);
+  });
+
+  it('หน้าหัวหน้ามีปุ่มเดินคู่ ช่องเดินคู่ต่อคน และแถวของทีมคู่ตามคู่เสมอ', () => {
+    expect(IDX).toContain('data-auto="pair"');
+    expect(IDX).toContain('data-pair="${i}"');
+    expect(IDX).toContain('function syncPairs(d)');
+    expect(IDX).toContain("function touch(msg) { syncPairs(D());");
+    expect(IDX).toContain('pair: pairs[t.id] ? pairs[t.id].id');
+  });
+
+  it('หน้ากรอก: บัญชีเดินคู่นับทุกโลเหมือนทีม Inventory ไม่ใช่ข้อความสุ่ม', () => {
+    expect(CNT).toContain('function pairInv()');
+    expect(CNT).toContain('function isSample() { return isAudit() && !pairInv(); }');
+    expect(CNT).toContain('บัญชีเดินคู่ <b>${esc(pair.name)}</b>');
+    expect(CNT).not.toMatch(/const audit = isAudit\(\);/);
+  });
 });
 
 describe('WmsStocktake — ช่องพิมพ์และลิงก์', () => {
