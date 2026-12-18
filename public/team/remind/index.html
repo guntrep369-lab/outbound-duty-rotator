@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>เตือนปิดกะ — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="remind"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../team-today.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<script src="../team-remind.js"></script>
+<!-- เตือนปิดกะบนมือถือ — ฐานข้อมูล team_remind_cfg / team_plan / team_push_* (supabase/team.sql) · ตัวคิด team-remind.js -->
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{ --ok:#047857; --ok-bg:#ECFDF5; --warn:#B45309; --warn-bg:#FFFBEB; --mute:#64748B; --mute-bg:#F1F5F9; --head-bg:#F8FAFC;
+  --fld-bg:#FFFFFF; --fld-bd:#BFC9D9; --fld-ring:rgba(79,70,229,.18) }
+html.tm-dark{ --ok:#34D399; --ok-bg:#12302B; --warn:#FBBF24; --warn-bg:#332E29; --mute:#94A3B8; --mute-bg:#1A2438; --head-bg:#1A2438;
+  --fld-bg:#182235; --fld-bd:#3B4B69; --fld-ring:rgba(129,140,248,.30) }
+body{font-family:var(--wms-font);color:var(--wms-text)}
+.rm-headrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rm-headrow .mod-title{flex:1;min-width:200px}
+.rm-state{font-size:12px;color:var(--wms-muted)}
+.rm-state.err{color:var(--wms-danger);font-weight:600}
+.rm-main{padding:14px 20px 40px;max-width:760px}
+.muted{color:var(--wms-muted)} .faint{color:var(--wms-faint)}
+.btn{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:36px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff;font-weight:600}
+.btn.pri:hover{background:var(--wms-primary-dark);border-color:var(--wms-primary-dark);color:#fff}
+.btn.big{min-height:52px;font-size:16px;padding:10px 18px;border-radius:12px}
+.btn.sm{min-height:30px;padding:3px 9px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:default}
+.inp{font:inherit;font-weight:400;font-size:14px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);color:var(--wms-text);border-radius:8px;padding:7px 10px;min-height:38px;width:100%}
+.inp:focus{outline:0;border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--fld-ring)}
+html.tm-dark .inp{color-scheme:dark}
+.lbl{font-size:12.5px;font-weight:600;color:var(--wms-muted);display:flex;flex-direction:column;gap:5px}
+.box{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:14px;margin-bottom:12px}
+.h3{font-size:14px;font-weight:700;margin:18px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.h3 small{font-weight:400;font-size:12.5px;color:var(--wms-muted)}
+.note{font-size:12.5px;color:var(--wms-muted);margin:6px 0 0;line-height:1.6}
+.banner{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px;line-height:1.5}
+.err{color:var(--wms-danger);font-size:13px;font-weight:600}
+.img-gone{display:none!important}
+/* เครื่องนี้ */
+.push{display:flex;gap:12px;align-items:flex-start}
+.push .ico{font-size:30px;line-height:1}
+.push b{display:block;font-size:15px}
+.push p{margin:4px 0 10px;font-size:13px;color:var(--wms-muted);line-height:1.6}
+.push .acts{display:flex;gap:6px;flex-wrap:wrap}
+.on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:middle}
+.push.on b{color:var(--ok)}
+/* จะเตือนตอนไหน */
+.when{list-style:none;margin:0;padding:0}
+.when li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--wms-border);font-size:13.5px}
+.when li:last-child{border-bottom:0}
+.when .t{font-weight:700;font-variant-numeric:tabular-nums;min-width:48px}
+.when .d{color:var(--wms-muted);font-size:12.5px;white-space:nowrap}
+/* ตั้งค่า */
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+/* ใครเปิดแล้ว */
+.wrap{overflow:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:10px}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.t th{position:sticky;top:0;background:var(--head-bg);color:var(--wms-muted);font-weight:600;font-size:12px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.t td{padding:6px 8px;border-bottom:1px solid var(--wms-border);background:var(--wms-surface);white-space:nowrap}
+.t tr:last-child td{border-bottom:0}
+.t .nm{font-weight:600}
+.t .sub{display:block;font-size:11.5px;color:var(--wms-faint);font-weight:400}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:var(--mute-bg);color:var(--mute)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;display:none}
+.toast.on{display:block}
+.toast.bad{background:#9F1239}
+@media(max-width:1023px){ .inp{font-size:16px} html.tsh-on .toast{bottom:calc(84px + env(safe-area-inset-bottom))} }
+@media(max-width:640px){ .rm-main{padding:10px 10px 30px} .t td,.t th{padding:6px 6px} }
+</style>
+<link rel="stylesheet" href="../team-dark.css">
+</head>
+<body data-wms-module="remind">
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+  <div class="mod-head">
+    <div class="rm-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/mascot-hello.webp" alt="" width="38" height="38" onerror="this.classList.add('img-gone')"></div>
+        <div>
+          <h2>เตือนปิดกะ</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>เปิดรับเตือนครั้งเดียวต่อเครื่อง แล้วมือถือจะเด้งบอกแม้ไม่ได้เปิดแอป: ใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ (ถึงทุกคนในกะ) · เลยเวลาเลิกแล้วยังไม่ปิด (ถึงหัวหน้ากะ — กะที่ไม่มีหัวหน้ากะ ถึงหัวหน้า) · แต่ละเรื่องเตือนครั้งเดียวต่อกะ · ปิดกะแล้วไม่เตือน · ข้อความไม่มีชื่อคน · ระบบรู้ว่าใครอยู่กะไหนจากตารางกะ (เข้างานใช้แอปของบริษัทเหมือนเดิม)</p>
+        </div>
+      </div>
+      <span id="rm-state" class="rm-state" role="status"></span>
+      <button type="button" class="btn" id="b-reload" aria-label="โหลดใหม่">↻</button>
+    </div>
+  </div>
+  <div class="rm-main" role="main" data-main>
+    <div id="banner"></div>
+    <div class="box" id="push"></div>
+
+    <div id="when-wrap" hidden>
+      <div class="h3">จะเตือนตอนไหน <small>กะของคุณ วันนี้ – พรุ่งนี้ · ถ้ามีคนปิดกะแล้วจะไม่เตือน</small></div>
+      <div class="box"><ul class="when" id="when"></ul></div>
+    </div>
+
+    <div id="head" hidden>
+      <div class="h3">ตั้งค่า <small>หัวหน้าเท่านั้น · ใส่ 0 = ไม่เตือนเรื่องนั้น</small></div>
+      <div class="box">
+        <div class="form">
+          <label class="lbl">เตือนทุกคนในกะ ก่อนเลิกกี่นาที<input class="inp" id="s-before" type="number" min="0" max="120" step="1" inputmode="numeric"></label>
+          <label class="lbl">เตือนหัวหน้ากะ หลังเลิกกี่นาที (ถ้ายังไม่ปิด)<input class="inp" id="s-lead" type="number" min="0" max="240" step="1" inputmode="numeric"></label>
+        </div>
+        <div class="foot">
+          <button type="button" class="btn pri" id="s-save">บันทึกตั้งค่า</button>
+          <span class="err" id="s-err" role="alert"></span>
+        </div>
+      </div>
+
+      <div class="h3">ใครเปิดรับเตือนแล้ว <small id="s-who-n"></small></div>
+      <div class="wrap" id="s-who"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">import { mountMotion } from '../../wms-motion.js'; mountMotion(document, '../../');</script>
+<script>
+(function () {
+  'use strict';
+  var RM = window.TeamRemind, G = window.TeamGate;
+  var ROSTER_KEY = 'wms:team:roster', SYNC_KEY = 'wms:team:sync';
+  var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var DAY = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function errText(e) { return e && e.team ? e.message : (window.TeamDB ? TeamDB.thai(e) : String(e && e.message || e)); }
+  function dday(s) { var p = String(s).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return DAY[d.getDay()] + ' ' + (+p[2]) + ' ' + MON[+p[1] - 1]; }
+  function hhmm(ts) { return new Date(ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }); }
+
+  var db = null, role = null, member = null, api = null, sync = null, R = null, CFG = null, cfgOk = false;
+  function isHead() { return role === 'head'; }
+  function isLead() { return role === 'head' || role === 'lead'; }
+
+  var toastT = 0;
+  function toast(msg, bad) {
+    var t = $('toast'); t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3200);
+  }
+  async function busy(btn, fn) {
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    try { return await fn(); } finally { if (btn) btn.disabled = false; }
+  }
+  function state(t, bad) { var el = $('rm-state'); el.textContent = t; el.className = 'rm-state' + (bad ? ' err' : ''); }
+  function readRoster() { try { var d = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+
+  async function reload() {
+    if (!api) return;
+    state('⏳ กำลังโหลด…');
+    try {
+      CFG = await api.get(); cfgOk = true;
+      state('☁ ล่าสุด ' + hhmm(Date.now()));
+    } catch (e) { state('⚠ ' + errText(e) + ' · กด ↻ ลองใหม่', true); }
+    render();
+    planUp();
+  }
+  /** หัวหน้า / หัวหน้ากะ: ส่งแผนกะ (ใครเข้ากะไหน) ให้ตัวเตือน — เฉพาะเมื่อตารางกะเปลี่ยน หรือครบ 6 ชม. */
+  var planBusy = false;
+  function planUp() {
+    if (!api || !R || planBusy || !isLead()) return;
+    planBusy = true;
+    RM.syncPlan(api, R, role, localStorage).catch(function () {}).then(function () { planBusy = false; });
+  }
+
+  /* ── จะเตือนตอนไหน — กะของฉันวันนี้ / พรุ่งนี้ ที่ยังไม่จบ ── */
+  function renderWhen() {
+    var emp = member && member.emp, list = [];
+    if (emp && R) {
+      var t = RM.today(), now = Date.now();
+      [t, RM.addDays(t, 1)].forEach(function (d) {
+        window.WmsShifts.order(R.shiftDefs, d).forEach(function (id) {
+          if (!RM.people(R, d, id).some(function (p) { return p.name === emp; })) return;
+          var sp = RM.span(R, d, id), w = RM.when(sp, CFG);
+          if (now > Date.parse(sp.end_at) + 3 * 3600e3) return;
+          var lab = dday(d) + (d === t ? ' (วันนี้)' : '') + ' · ' + sp.name + ' ' + sp.start + '–' + sp.end;
+          if (w.end) list.push('<li><span class="t">' + esc(w.end) + '</span><span>ถ้ายังไม่มีใครปิดกะ เตือนทุกคนในกะ<br><span class="d">' + esc(lab) + '</span></span></li>');
+          if (w.late && role === 'lead') list.push('<li><span class="t">' + esc(w.late) + '</span><span>ถ้ายังไม่ปิด เตือนหัวหน้ากะ (คุณ)<br><span class="d">' + esc(lab) + '</span></span></li>');
+        });
+      });
+    }
+    $('when').innerHTML = list.join('') || '<li class="muted">ไม่มีกะของคุณวันนี้ – พรุ่งนี้</li>';
+    $('when-wrap').hidden = !emp || !CFG;
+  }
+
+  function render() {
+    $('banner').innerHTML = cfgOk && !CFG ? '<div class="banner">' + (isHead()
+      ? 'ยังไม่เปิดใช้ — ตรวจตัวเลขในตั้งค่าด้านล่าง แล้วกด "บันทึกตั้งค่า" ครั้งแรก ระบบจึงเริ่มเตือน'
+      : 'หัวหน้ายังไม่เปิดใช้ — เปิดรับไว้ก่อนได้ พอหัวหน้าเปิดแล้วจะเริ่มเตือนเอง') + '</div>' : '';
+    renderWhen();
+    $('head').hidden = !isHead();
+    if (isHead()) {
+      var c = CFG || RM.DEF;
+      if (document.activeElement !== $('s-before')) $('s-before').value = c.before_end;
+      if (document.activeElement !== $('s-lead')) $('s-lead').value = c.lead_after;
+      renderWho();
+    }
+  }
+
+  /* ── เครื่องนี้รับเตือนไหม ── */
+  var PUSH = { st: null, dev: null, err: '' };
+  function swReady() {
+    return navigator.serviceWorker.register('../sw.js', { scope: '../' }).then(function () {
+      return Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) {
+        setTimeout(function () { no(new Error('เปิดตัวรับเตือนไม่สำเร็จ ลองโหลดหน้าใหม่')); }, 10000);
+      })]);
+    });
+  }
+  function unb64(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function b64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function label() { var ua = navigator.userAgent; return /iphone/i.test(ua) ? 'iPhone' : /ipad/i.test(ua) ? 'iPad' : /android/i.test(ua) ? 'Android' : 'คอมพิวเตอร์'; }
+  async function saveSub(sub) {
+    var j = sub.toJSON ? sub.toJSON() : sub;
+    await api.pushSave({ endpoint: j.endpoint, p256dh: j.keys && j.keys.p256dh, auth: j.keys && j.keys.auth, label: label() });
+  }
+  async function pushOn() {
+    if (G.demo()) { await api.pushSave({}); try { localStorage.setItem(RM.DEMO_PUSH, '1'); } catch (e) {} return; }
+    var sup = RM.support(false);
+    if (sup !== 'ok') throw new Error(sup === 'denied' ? 'เครื่องนี้ปิดเตือนของแอปไว้ — เปิดในการตั้งค่าเบราว์เซอร์ก่อน' : 'เครื่องนี้รับเตือนไม่ได้');
+    var key = await api.pushKey();
+    if (!key) throw new Error('ระบบส่งเตือนยังตั้งค่าไม่เสร็จ — บอกหัวหน้า');
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'ถูกปิดเตือนไว้ — เปิดในการตั้งค่าเบราว์เซอร์ก่อน' : 'ยังไม่ได้กดอนุญาต');
+    var reg = await swReady(), sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && b64(sub.options.applicationServerKey) !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
+    await saveSub(sub);
+  }
+  async function pushOff() {
+    if (G.demo()) { try { localStorage.removeItem(RM.DEMO_PUSH); } catch (e) {} await api.pushDelete(''); return; }
+    var sub = await RM.device(false, '../');
+    if (!sub || !sub.endpoint) return;
+    var ep = sub.endpoint;
+    await sub.unsubscribe();
+    await api.pushDelete(ep);
+  }
+  async function pushLoad() {
+    try {
+      PUSH.st = await api.pushStatus();
+      PUSH.dev = await RM.device(G.demo(), '../');
+      // เครื่องนี้สมัครไว้แล้ว แต่ฐานไม่มี (ล้างไปเพราะส่งไม่ถึง 5 ครั้ง / เปลี่ยนบัญชี) — ส่งขึ้นใหม่เงียบ ๆ
+      if (PUSH.dev && PUSH.dev.endpoint && PUSH.st && !PUSH.st.devices) { await saveSub(PUSH.dev); PUSH.st = await api.pushStatus(); }
+    } catch (e) { PUSH.err = errText(e); }
+    renderPush();
+  }
+  function renderPush() {
+    var el = $('push'), sup = RM.support(G.demo()), on = !!PUSH.dev, h;
+    var what = 'มือถือเด้งบอกแม้ไม่ได้เปิดแอป เมื่อใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ' + (isLead() ? ' · และเมื่อเลยเวลาเลิกแล้วยังไม่ปิด (หัวหน้ากะ)' : '');
+    if (sup === 'ios-install') h = '<p>บน iPhone / iPad ต้องติดตั้งแอปลงหน้าจอโฮมก่อน (iOS 16.4 ขึ้นไป) แล้วเปิดจากไอคอน "Outbound" จึงเปิดรับเตือนได้ — กด "ฉัน" → "ติดตั้งแอปบนมือถือ"</p>';
+    else if (sup === 'none') h = '<p>เบราว์เซอร์นี้รับเตือนไม่ได้ ลองเปิดใน Chrome</p>';
+    else if (sup === 'denied') h = '<p>เครื่องนี้ปิดเตือนของแอปไว้ — แตะไอคอนข้างที่อยู่เว็บ → การแจ้งเตือน → อนุญาต แล้วกลับมาหน้านี้</p>';
+    else if (on) h = '<p><span class="on-dot" aria-hidden="true"></span>เครื่องนี้รับเตือนอยู่' + (G.demo() ? ' (โหมดซ้อม — ไม่ส่งจริง)' : '') + '</p>' +
+      '<div class="acts"><button type="button" class="btn sm" id="push-test">🔔 ลองส่งหาตัวเอง</button><button type="button" class="btn sm" id="push-off">ปิดในเครื่องนี้</button></div>';
+    else h = '<p>' + esc(what) + '</p><div class="acts"><button type="button" class="btn pri big" id="push-on">🔔 เปิดรับเตือนในเครื่องนี้</button></div>' +
+      (PUSH.st && PUSH.st.ready === false && !G.demo() ? '<p class="faint">ระบบส่งเตือนยังตั้งค่าไม่เสร็จ</p>' : '');
+    el.innerHTML = '<div class="push' + (on ? ' on' : '') + '"><div class="ico" aria-hidden="true">🔔</div><div style="flex:1"><b>' + (on ? 'เปิดรับเตือนแล้ว' : 'เตือนบนมือถือ') + '</b>' + h +
+      (PUSH.err ? '<p class="err">⚠ ' + esc(PUSH.err) + '</p>' : '') + '</div></div>';
+  }
+  $('push').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    PUSH.err = '';
+    busy(b, async function () {
+      try {
+        if (b.id === 'push-on') { await pushOn(); toast('✓ เปิดรับเตือนแล้ว'); }
+        else if (b.id === 'push-off') { await pushOff(); toast('ปิดเตือนในเครื่องนี้แล้ว'); }
+        else if (b.id === 'push-test') {
+          var ok = await api.pushTest();
+          toast(ok ? (G.demo() ? 'โหมดซ้อม — ไม่ส่งจริง' : 'ส่งแล้ว — รอสักครู่ เดี๋ยวเด้ง') : 'เครื่องของคุณยังไม่ได้เปิดรับ', !ok);
+        }
+      } catch (x) { PUSH.err = errText(x); }
+      await pushLoad();
+      if (isHead()) renderWho();
+    });
+  });
+
+  /* ── ตั้งค่า + ใครเปิดแล้ว (หัวหน้า) ── */
+  $('s-save').addEventListener('click', function () {
+    var b = this, p = {}, f = [['s-before', 'before_end', 120], ['s-lead', 'lead_after', 240]];
+    $('s-err').textContent = '';
+    for (var i = 0; i < f.length; i++) {
+      var el = $(f[i][0]), v = el.value === '' ? NaN : Number(el.value);
+      if (!(v >= 0 && v <= f[i][2]) || Math.round(v) !== v) { $('s-err').textContent = '⚠ ' + el.parentNode.firstChild.textContent.trim() + ' ต้องเป็นเลขเต็ม 0–' + f[i][2]; el.focus(); return; }
+      p[f[i][1]] = v;
+    }
+    busy(b, async function () {
+      try { CFG = await api.set(p); toast('✓ บันทึกตั้งค่าแล้ว'); render(); }
+      catch (x) { $('s-err').textContent = '⚠ ' + errText(x); }
+    });
+  });
+  var whoBusy = false;
+  async function renderWho() {
+    if (!isHead() || whoBusy) return;
+    whoBusy = true;
+    try {
+      var who = await api.pushWho(), ms = (await db.members()).filter(function (m) { return m.active; }), on = 0;
+      ms.sort(function (a, b) { return (who[b.user_id] ? 1 : 0) - (who[a.user_id] ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'th'); });
+      $('s-who').innerHTML = '<table class="t"><thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th>เตือนบนมือถือ</th></tr></thead><tbody>' + ms.map(function (m) {
+        var n = who[m.user_id] || 0; if (n) on++;
+        return '<tr><td><span class="nm">' + esc(m.name || m.email) + '</span>' + (m.emp ? '' : '<span class="sub">ยังไม่ผูกชื่อในตารางกะ — ไม่ได้รับเตือนตามกะ</span>') + '</td><td>' + esc((TeamDB.ROLE_LABEL || {})[m.role] || m.role) + '</td>' +
+          '<td>' + (n ? '<span class="pill ok">✓ เปิดแล้ว' + (n > 1 ? ' ' + n + ' เครื่อง' : '') + '</span>' : '<span class="pill">ยังไม่เปิด</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+      $('s-who-n').textContent = on + '/' + ms.length + ' คน · ยังไม่เปิด = บอกให้เข้าหน้านี้ แล้วกด "เปิดรับเตือนในเครื่องนี้"';
+    } catch (x) { $('s-who').innerHTML = '<p class="note" style="padding:10px">⚠ ' + esc(errText(x)) + '</p>'; }
+    whoBusy = false;
+  }
+
+  $('b-reload').addEventListener('click', function () { reload(); pushLoad(); if (sync) sync.poll(); });
+
+  /* ── เริ่ม ── */
+  state('⏳ กำลังต่อแอปทีม…');
+  G.ready.then(function (r) {
+    db = r.db; role = r.role; member = r.member || null;
+    api = RM.open(db);
+    R = readRoster();
+    // ตารางกะ (ใครเข้ากะไหน) — ดึงก้อนที่เปลี่ยนลงเครื่อง ไว้คิดเวลาเตือน + ส่งแผนกะ (หน้านี้ไม่แก้ตารางกะ)
+    if (window.TeamSync) {
+      sync = TeamSync.create({
+        ready: G.ready,
+        project: function () { return G.demo() ? 'demo' : ((window.TEAM_CONFIG && TEAM_CONFIG.url) || ''); },
+        key: SYNC_KEY,
+        store: { getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                 setItem: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } },
+        me: function () { return G.name(); },
+        get: function () { return readRoster() || {}; },
+        put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(o)); } catch (e) {} R = o; render(); planUp(); return {}; },
+        ask: function (m) { return confirm(m); },
+        canApply: function () { return true; },
+        status: function () {},
+      });
+      sync.poll();
+    }
+    reload();
+    pushLoad();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { pushLoad(); if (sync) sync.poll(); } });
+  });
+  window.addEventListener('storage', function (e) { if (e.key === ROSTER_KEY) { R = readRoster(); render(); } });
+})();
+</script>
+</body>
+</html>

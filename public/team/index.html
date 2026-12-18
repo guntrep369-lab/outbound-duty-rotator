@@ -406,10 +406,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .td-me-n span{display:flex;flex-direction:column;min-width:78px;padding:5px 10px;border-radius:8px;background:var(--wms-surface2);font-size:11px;color:var(--wms-muted)}
 .td-me-n b{font-size:16px;color:var(--wms-text)}
 .td-me-go{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:var(--wms-primary);color:#fff;font-weight:600;text-decoration:none;font-size:13px}
-.td-me-go.ci{background:#047857}
-.td-me-ci{font-size:12px;color:#047857;font-weight:600;margin-top:2px}
-.td-ci{font-size:12px;color:var(--wms-muted);margin-top:4px}
-.td-ci b{color:var(--wms-text)}
+.td-me-rm{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--wms-primary);color:var(--wms-primary);font-weight:600;text-decoration:none;font-size:13px;background:var(--wms-surface)}
 .tm-code textarea{display:block;width:100%;margin:6px 0 8px;padding:6px 8px;border:1px solid var(--wms-border2);border-radius:6px;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--wms-text);background:#fff;resize:none;white-space:pre;overflow-x:auto}
 </style>
 <link rel="stylesheet" href="team-dark.css">
@@ -645,7 +642,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
-<script src="team-checkin.js"></script>
+<script src="team-remind.js"></script>
 <script>
 (function () {
   'use strict';
@@ -736,8 +733,8 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       return show('pw');
     }
     if (me.member && me.member.active) {
-      // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เช็คอิน (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|checkin)(?:&|$)/.exec(location.search);
+      // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
+      var nx = /[?&]next=(roster|shiftlog|skill|remind)(?:&|$)/.exec(location.search);
       if (nx) { location.replace(nx[1] + '/' + Q); return; }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); return openTab(tabFromHash());
@@ -903,7 +900,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
-    storeSum(); loadPts(); ciLoad();
+    storeSum(); loadPts(); rmLoad();
   }
   /** พนักงาน: กะของฉันวันนี้ · ปิดกะหรือยัง · OT / ปิดกะ / แต้มพาสปอร์ต เดือนนี้ — เหตุผลให้เปิดแอปทุกวัน */
   var myPts = null, ptsAt = 0;
@@ -920,28 +917,27 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     var sub = sh && sh.done ? '✓ ปิด' + esc(sh.name) + 'แล้ว ' + esc(sh.done.time) + (sh.done.by ? ' · ' + esc(sh.done.by) : '')
       : todo && sh.ended ? 'เลยเวลาเลิก' + esc(sh.name) + 'แล้ว ยังไม่มีใครกดปิดกะ' : todo ? 'จบงานแล้วกด 🏁 ปิดกะ ในสมุดกะ' : '';
     function n(v) { return Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }); }
-    // เช็คอินกะวันนี้ (หน้า checkin/) — ยังไม่เช็คอินแล้วกะยังไม่จบ = ปุ่มเขียว
-    var ci = sh && ciRows ? ciRows.filter(function (r) { return r.day === t.date && r.shift === sh.id && r.emp === emp; })[0] : null;
-    var ciGo = sh && ciRows && !ci && !sh.ended && !sh.done;
-    return '<div class="td-me' + (todo && sh.ended ? ' warn' : '') + '"><div class="td-me-h"><b>' + head + '</b>' + (sub ? '<div>' + sub + '</div>' : '') +
-      (ci ? '<div class="td-me-ci">📍 เช็คอินแล้ว ' + esc(TeamCheckin.hm(ci.at)) + '</div>' : '') + '</div>' +
+    var go = todo ? '<a class="td-me-go" href="shiftlog/' + Q + '">🏁 ไปปิดกะ</a>' : '';
+    // เครื่องนี้ยังไม่เปิดรับเตือนปิดกะ — ชวนเปิด (ครั้งเดียวต่อเครื่อง)
+    var rm = rmAsk ? '<a class="td-me-rm" href="remind/' + Q + '">🔔 เปิดรับเตือนปิดกะ</a>' : '';
+    return '<div class="td-me' + (todo && sh.ended ? ' warn' : '') + '"><div class="td-me-h"><b>' + head + '</b>' + (sub ? '<div>' + sub + '</div>' : '') + '</div>' +
       '<div class="td-me-n"><span>OT เดือนนี้<b>' + n(ot) + ' ชม.</b></span><span>ปิดกะเดือนนี้<b>' + closeCount(m.name) + ' ครั้ง</b></span>' +
       '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span></div>' +
-      (todo ? '<a class="td-me-go" href="shiftlog/' + Q + '">🏁 ไปปิดกะ</a>' : ciGo ? '<a class="td-me-go ci" href="checkin/' + Q + '">📍 เช็คอิน</a>' : '') + '</div>';
+      (go || rm ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + go + rm + '</div>' : '') + '</div>';
   }
-  /** เช็คอินเมื่อวาน–วันนี้ (การ์ดของฉัน + "เช็คอิน 7/9" ในการ์ดกะ) — อ่านไม่เกินนาทีละครั้ง · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือนด้วย */
-  var ciRows = null, ciCfg = null, ciAt = 0;
-  async function ciLoad() {
-    var m = myMember();
-    if (!window.TeamCheckin || !db || !m || Date.now() - ciAt < 60000) return;
-    ciAt = Date.now();
-    var CI = window.TeamCheckin, api = CI.open(db);
-    if (m.role === 'head' || m.role === 'lead') { var d = readKey(STORE_KEY); if (d) CI.syncPlan(api, d, m.role, localStorage).catch(function () {}); }
+  /** เตือนปิดกะ: เครื่องนี้เปิดรับหรือยัง (ชวนในการ์ดของฉัน) · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือน — ไม่เกินนาทีละครั้ง */
+  var rmAsk = false, rmAt = 0;
+  async function rmLoad() {
+    var m = myMember(), RM = window.TeamRemind;
+    if (!RM || !db || !m || Date.now() - rmAt < 60000) return;
+    rmAt = Date.now();
+    var api = RM.open(db), demo = db.mode === 'demo';
+    if (m.role === 'head' || m.role === 'lead') { var d = readKey(STORE_KEY); if (d) RM.syncPlan(api, d, m.role, localStorage).catch(function () {}); }
     try {
-      var r = await api.load(CI.addDays(CI.today(), -1), CI.today()), old = JSON.stringify([ciRows, ciCfg]);
-      ciRows = r.rows || []; ciCfg = r.cfg || null;
-      if (JSON.stringify([ciRows, ciCfg]) !== old && tab === 'home') renderHome();
-    } catch (e) { /* ยังไม่ได้ลงฐานเช็คอิน / เน็ตหลุด — ไม่โชว์ */ }
+      var sup = RM.support(demo), dev = sup === 'ok' ? await RM.device(demo, './') : null;
+      var ask = (sup === 'ok' || sup === 'ios-install') && !dev && !!m.emp;
+      if (ask !== rmAsk) { rmAsk = ask; if (tab === 'home') renderHome(); }
+    } catch (e) { /* เบราว์เซอร์ไม่ให้ดู — ไม่ชวน */ }
   }
   /** แต้มพาสปอร์ตของฉัน — อ่านสมุดแต้มไม่เกินนาทีละครั้ง */
   async function loadPts() {
@@ -965,9 +961,6 @@ a.td-tile:hover{border-color:var(--wms-primary)}
         ? '<div class="td-ppl">' + s.people.slice(0, max).map(function (p) { return '<span' + (p.os ? ' class="os" title="OS ประจำ"' : '') + '>' + esc(TD.short(p)) + '</span>'; }).join('') +
           (s.people.length > max ? '<span>+' + (s.people.length - max) + '</span>' : '') + '</div>'
         : '<div class="td-sub">' + (t.noPeriod ? 'ยังไม่มีคาบที่มีวันนี้ — ตั้งในตารางกะ แท็บคาบเปลี่ยนกะ' : 'ไม่มีใครเข้ากะนี้วันนี้') + '</div>';
-      // เช็คอิน: เปิดใช้แล้ว (หัวหน้าบันทึกตั้งค่า / มีคนเช็คอิน) ถึงขึ้น · กะที่ยังไม่เข้าไม่ต้องบอก
-      var cb = ciRows && (ciCfg || ciRows.length) && (s.now || s.ended) && window.TeamCheckin ? TeamCheckin.board(readKey(STORE_KEY), t.date, s.id, ciRows, ciCfg, lists.members) : null;
-      if (cb && cb.n.total) done += '<div class="td-ci">📍 เช็คอิน <b>' + cb.n.in + '/' + cb.n.total + '</b>' + (cb.n.late ? ' · สาย ' + cb.n.late : '') + '</div>';
       return '<a class="td-shift' + (s.now ? ' now' : '') + '" href="roster/' + Q + '">' +
         '<div class="td-band ' + s.art + '">' + img('shift-' + s.art) + (s.now ? '<span class="td-badge">ตอนนี้</span>' : '') + '</div>' +
         '<div class="td-sb"><div class="td-sh"><b>' + esc(s.name) + '</b><span>' + esc(s.time) + '</span></div>' +

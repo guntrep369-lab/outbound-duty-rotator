@@ -1492,16 +1492,15 @@ begin
 end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
---  เช็คอินเข้ากะ + เตือนบนมือถือ (team_v11_checkin) — หน้า public/team/checkin/
---   • เช็คอิน: แต่ละคนกดเองจากมือถือ (สแกน QR ที่ผนัง หรือเปิดแอป) · เวลาเป็นของฐานข้อมูล ไม่ใช่นาฬิกามือถือ
---     ไม่เก็บพิกัด: ฐานคิดว่าห่างคลังกี่เมตรแล้วเก็บแค่ตัวเลขนั้น · อยู่นอกคลังบอกเหตุผลได้ (เติมน้ำมัน ส่งของ …)
---     ใช้ดูกันในทีม ไม่ได้แทนเครื่องสแกนนิ้วของ HR · มาสาย = หัวหน้ากดใส่ตารางกะเองหลังดูแล้ว
---   • แผนกะ (team_plan): เครื่องหัวหน้า / หัวหน้ากะคิดจากตารางกะ (ใครเข้ากะไหน กี่โมง) แล้วส่งขึ้นมา — ตัวเตือนใช้ตัวนี้
---   • เตือน: ทุก 5 นาที team_private.tick() (ตั้งใน supabase/team-server.sql) ดูแผนกะ → เข้าคิว team_push_outbox
---     → ตัวส่ง supabase/functions/team-notify ส่งถึงมือถือ (Web Push เข้ารหัสถึงเครื่องตรง)
---       ใกล้เลิกกะยังไม่มีใครกด 🏁 ปิดกะ → ทุกคนในกะ · เลยเวลาเลิกแล้วยังไม่ปิด → หัวหน้ากะในกะนั้น (ไม่มี = หัวหน้า)
---       เข้ากะแล้วยังไม่เช็คอิน → คนนั้น · แต่ละเรื่องเตือนครั้งเดียว
---     หัวหน้ายังไม่บันทึกตั้งค่า (team_ci_cfg) = ไม่เตือนเลย · ข้อความเตือนไม่มีชื่อคน (คนอื่นเห็นจอล็อกได้)
+--  เตือนปิดกะบนมือถือ (team_v11_remind) — หน้า public/team/remind/
+--   • มือถือเด้งเตือน แม้ไม่ได้เปิดแอป (Web Push เข้ารหัสถึงเครื่องตรง):
+--       ใกล้เลิกกะแล้วยังไม่มีใครกด 🏁 ปิดกะ → ทุกคนในกะที่เปิดรับเตือน
+--       เลยเวลาเลิกแล้วยังไม่ปิด → หัวหน้ากะที่อยู่ในกะนั้น (ไม่มี = หัวหน้า)
+--     แต่ละเรื่องเตือนครั้งเดียวต่อกะ · ข้อความไม่มีชื่อคน (คนอื่นเห็นจอล็อกได้)
+--   • ไม่มีเช็คอิน — เข้างานใช้แอปของบริษัทอยู่แล้ว ตรงนี้รู้ว่าใครอยู่กะไหนจากตารางกะ
+--   • แผนกะ (team_plan): เครื่องหัวหน้า / หัวหน้ากะคิดจากตารางกะ (ใครเข้ากะไหน กี่โมง) แล้วส่งขึ้นมาให้ตัวเตือน
+--   • ทุก 5 นาที team_private.tick() (ตั้งใน supabase/team-server.sql) ดูแผนกะ → เข้าคิว team_push_outbox
+--     → ตัวส่ง supabase/functions/team-notify ส่งถึงมือถือ · หัวหน้ายังไม่บันทึกตั้งค่า (team_remind_cfg) = ไม่เตือนเลย
 --   • กุญแจส่ง (VAPID) ตัวส่งสร้างเองครั้งแรก เก็บใน team_private ซึ่งไม่มีใครอ่านผ่านเว็บได้
 -- ════════════════════════════════════════════════════════════════════════════
 create schema if not exists team_private;
@@ -1518,17 +1517,11 @@ create table if not exists team_private.push_config (
 );
 revoke all on team_private.push_config from public;
 
--- ตั้งค่าเช็คอิน + เตือน (แถวเดียว · หัวหน้าตั้ง) · นาทีเป็น 0 = ไม่เตือนเรื่องนั้น
-create table if not exists public.team_ci_cfg (
+-- ตั้งค่าเตือน (แถวเดียว · หัวหน้าตั้ง) · 0 = ไม่เตือนเรื่องนั้น
+create table if not exists public.team_remind_cfg (
   id         smallint primary key default 1 check (id = 1),
-  lat        double precision check (lat between -90 and 90),      -- ที่ตั้งคลัง (ไม่ตั้ง = ไม่ดูว่าอยู่ในคลังไหม)
-  lng        double precision check (lng between -180 and 180),
-  radius_m   integer not null default 300 check (radius_m between 50 and 5000),   -- ห่างไม่เกินนี้ = อยู่ในคลัง
-  late_min   integer not null default 5 check (late_min between 0 and 120),       -- เกินเวลาเข้ากี่นาทีนับว่าสาย
-  before_end integer not null default 15 check (before_end between 0 and 120),    -- เตือนคนในกะก่อนเลิก
-  lead_after integer not null default 15 check (lead_after between 0 and 240),    -- เตือนหัวหน้ากะหลังเลิก
-  nock_min   integer not null default 10 check (nock_min between 0 and 240),      -- เตือนคนที่ยังไม่เช็คอินหลังเข้ากะ
-  offsite    text[] not null default '{}',             -- งานนอกคลังประจำ (name ในตารางกะ) — ไม่ถามเหตุผล
+  before_end integer not null default 15 check (before_end between 0 and 120),    -- เตือนคนในกะก่อนเลิก (นาที)
+  lead_after integer not null default 15 check (lead_after between 0 and 240),    -- เตือนหัวหน้ากะหลังเลิก (นาที)
   at         timestamptz not null default now(),
   by         text not null default ''
 );
@@ -1546,22 +1539,6 @@ create table if not exists public.team_plan (
   check (end_at > start_at and end_at <= start_at + interval '24 hours')
 );
 
--- เช็คอิน: คนละครั้งต่อกะ · at = เวลาของฐานข้อมูล · dist_m = ห่างคลังกี่เมตร (ไม่ให้ตำแหน่ง / ยังไม่ตั้งคลัง = null)
-create table if not exists public.team_checkin (
-  day     date not null,
-  shift   text not null check (shift in ('morning', 'evening')),
-  emp     text not null check (length(emp) between 1 and 120),
-  user_id uuid references auth.users (id) on delete set null,
-  at      timestamptz not null default now(),
-  dist_m  integer,
-  acc_m   integer,
-  why     text not null default '' check (why in ('', 'fuel', 'deliver', 'errand', 'other')),
-  note    text not null default '' check (length(note) <= 120),
-  by      text not null default '',
-  primary key (day, shift, emp)
-);
-create index if not exists team_checkin_user on public.team_checkin (user_id);
-
 -- เครื่องที่รับเตือน (แต่ละเครื่องสมัครเอง) · คิวข้อความ
 create table if not exists public.team_push_subs (
   id       uuid primary key default gen_random_uuid(),
@@ -1578,7 +1555,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'nock', 'test')),
+  kind    text not null check (kind in ('end', 'late', 'test')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1592,37 +1569,18 @@ create index if not exists team_push_outbox_user on public.team_push_outbox (use
 -- เรื่องเดียวกันเตือนคนเดียวกันครั้งเดียว (tag มีวัน + กะอยู่แล้ว)
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
 
-alter table public.team_ci_cfg enable row level security;
+alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
-alter table public.team_checkin enable row level security;
 alter table public.team_push_subs enable row level security;
 alter table public.team_push_outbox enable row level security;
-revoke all on public.team_ci_cfg, public.team_plan, public.team_checkin, public.team_push_subs, public.team_push_outbox from anon;
-revoke insert, update, delete, truncate on public.team_ci_cfg, public.team_plan, public.team_checkin from authenticated;
-revoke all on public.team_push_subs, public.team_push_outbox from authenticated;
-grant select on public.team_ci_cfg, public.team_plan, public.team_checkin to authenticated;
-
--- ทุกคนในทีมเห็นตั้งค่า + ใครเช็คอินแล้ว (เหมือนตารางกะที่เห็นวันลา / มาสายของทุกคนอยู่แล้ว) · แผนกะ: ไม่ใช่พนักงาน
-drop policy if exists team_ci_cfg_read on public.team_ci_cfg;
-create policy team_ci_cfg_read on public.team_ci_cfg for select to authenticated using ((select public.team_role()) is not null);
-drop policy if exists team_checkin_read on public.team_checkin;
-create policy team_checkin_read on public.team_checkin for select to authenticated using ((select public.team_role()) is not null);
-drop policy if exists team_plan_read on public.team_plan;
-create policy team_plan_read on public.team_plan for select to authenticated using ((select public.team_role()) in ('head', 'lead', 'viewer'));
+-- อ่าน / เขียนผ่านฟังก์ชันด้านล่างเท่านั้น
+revoke all on public.team_remind_cfg, public.team_plan, public.team_push_subs, public.team_push_outbox from anon, authenticated;
 
 -- ── ตัวช่วยภายใน (team_private — เรียกผ่านเว็บไม่ได้) ─────────────────────────
 create or replace function team_private.bkk(p timestamptz) returns date
 language sql stable set search_path = '' as $$ select ((p at time zone 'UTC') + interval '7 hours')::date $$;
 create or replace function team_private.hm(p timestamptz) returns text
 language sql stable set search_path = '' as $$ select to_char((p at time zone 'UTC') + interval '7 hours', 'HH24:MI') $$;
-
-/** ระยะห่าง (เมตร) สองจุดบนผิวโลก — สูตร haversine */
-create or replace function team_private.dist_m(a_lat double precision, a_lng double precision, b_lat double precision, b_lng double precision) returns integer
-language sql immutable set search_path = '' as $$
-  select round(2 * 6371000 * asin(least(1, sqrt(
-    power(sin(radians(b_lat - a_lat) / 2), 2) +
-    cos(radians(a_lat)) * cos(radians(b_lat)) * power(sin(radians(b_lng - a_lng) / 2), 2)))))::integer
-$$;
 
 /** ตัวเลขจาก JSON ที่หัวหน้าตั้ง — ไม่มีช่องนั้น = ค่าเดิม · ไม่ใช่ตัวเลข / เกินช่วง = บอกว่าช่องไหนผิด */
 create or replace function team_private.cfg_int(p jsonb, k text, cur integer, lo integer, hi integer, what text) returns integer
@@ -1695,19 +1653,18 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_now timestamptz := coalesce(p_now, now());
   t date := team_private.bkk(coalesce(p_now, now()));
-  c public.team_ci_cfg; r public.team_plan; u record; n integer := 0; got boolean;
+  c public.team_remind_cfg; r public.team_plan; u record; n integer := 0; got boolean;
 begin
   perform set_config('team.no_kick', '1', true);
   delete from public.team_push_outbox where (sent_at is not null and sent_at < v_now - interval '7 days') or at < v_now - interval '2 days';
   delete from public.team_push_subs where fails >= 5;
   delete from public.team_plan where day < t - 7;
-  delete from public.team_checkin where day < t - 400;
-  select * into c from public.team_ci_cfg where id = 1;
+  select * into c from public.team_remind_cfg where id = 1;
   if found then
     for r in select * from public.team_plan where day between t - 1 and t + 1 and cardinality(emps) > 0 order by start_at loop
+      continue when team_private.closed(r.day, r.shift);
       -- ใกล้เลิกกะ ยังไม่มีใครปิด → ทุกคนในกะ
-      if c.before_end > 0 and v_now >= r.end_at - make_interval(mins => c.before_end) and v_now < r.end_at + interval '10 minutes'
-         and not team_private.closed(r.day, r.shift) then
+      if c.before_end > 0 and v_now >= r.end_at - make_interval(mins => c.before_end) and v_now < r.end_at + interval '10 minutes' then
         for u in select m.user_id from public.team_members m where m.active and m.emp = any (r.emps) loop
           got := team_private.notify(u.user_id, 'end', 'ยังไม่ปิด' || r.name,
             'เลิกกะ ' || team_private.hm(r.end_at) || ' · ยังไม่มีใครกด 🏁 ปิดกะ — แตะเพื่อไปปิดกะ', 'shiftlog/',
@@ -1716,8 +1673,7 @@ begin
         end loop;
       end if;
       -- เลยเวลาเลิกแล้วยังไม่ปิด → หัวหน้ากะที่อยู่ในกะนั้น (ไม่มีก็หัวหน้า)
-      if c.lead_after > 0 and v_now >= r.end_at + make_interval(mins => c.lead_after) and v_now < r.end_at + interval '3 hours'
-         and not team_private.closed(r.day, r.shift) then
+      if c.lead_after > 0 and v_now >= r.end_at + make_interval(mins => c.lead_after) and v_now < r.end_at + interval '3 hours' then
         for u in select m.user_id from public.team_members m where m.active and m.role = 'lead' and m.emp = any (r.emps)
                  union
                  select m.user_id from public.team_members m where m.active and m.role = 'head'
@@ -1725,16 +1681,6 @@ begin
           got := team_private.notify(u.user_id, 'late', r.name || 'เลยเวลาเลิกแล้ว',
             'เลิก ' || team_private.hm(r.end_at) || ' · ยังไม่มีใครปิดกะ (ในกะ ' || cardinality(r.emps) || ' คน)', 'shiftlog/',
             'late|' || r.day || '|' || r.shift);
-          if got then n := n + 1; end if;
-        end loop;
-      end if;
-      -- เข้ากะแล้วยังไม่เช็คอิน → คนนั้น
-      if c.nock_min > 0 and v_now >= r.start_at + make_interval(mins => c.nock_min) and v_now < least(r.end_at, r.start_at + interval '3 hours') then
-        for u in select m.user_id from public.team_members m where m.active and m.emp = any (r.emps)
-                   and not exists (select 1 from public.team_checkin k where k.day = r.day and k.shift = r.shift and k.emp = m.emp) loop
-          got := team_private.notify(u.user_id, 'nock', 'ยังไม่ได้เช็คอิน' || r.name,
-            'เข้ากะ ' || team_private.hm(r.start_at) || ' — แตะเพื่อเช็คอิน', 'checkin/',
-            'nock|' || r.day || '|' || r.shift);
           if got then n := n + 1; end if;
         end loop;
       end if;
@@ -1747,98 +1693,25 @@ begin
 end $$;
 
 -- ── ที่หน้าเว็บเรียก ────────────────────────────────────────────────────────────
--- ตั้งค่า + เช็คอินของช่วงวัน (ไม่เกิน 62 วัน) · ทุกคนในทีม
-create or replace function public.team_ci_load(p_from date, p_to date) returns jsonb
+-- ตั้งค่าเตือน (null = หัวหน้ายังไม่บันทึก → ยังไม่เตือน) · ทุกคนในทีม
+create or replace function public.team_remind_get() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
   if public.team_role() is null then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
-  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 62 then raise exception 'ช่วงวันไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  return jsonb_build_object(
-    'today', team_private.bkk(now()), 'now', now(),
-    'cfg', (select to_jsonb(c) from public.team_ci_cfg c where c.id = 1),
-    'rows', coalesce((select jsonb_agg(to_jsonb(k) - 'user_id' order by k.day, k.at, k.emp)
-                        from public.team_checkin k where k.day between p_from and p_to), '[]'::jsonb));
+  return (select to_jsonb(c) from public.team_remind_cfg c where c.id = 1);
 end $$;
 
--- เช็คอินของตัวเอง p = {day, shift, lat?, lng?, acc?, why?, note?} — เช็คอินซ้ำ = แก้เหตุผล / หมายเหตุ (เวลาเดิม)
-create or replace function public.team_checkin_do(p jsonb) returns jsonb
+-- หัวหน้าตั้งค่า p = {before_end, lead_after} — ส่งเฉพาะช่องที่แก้
+create or replace function public.team_remind_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare
-  m public.team_members; c public.team_ci_cfg; r public.team_checkin; t date := team_private.bkk(now()); d date;
-  la double precision; lo double precision; ac double precision; v_dist integer; v_acc integer; v_why text; v_note text;
-begin
-  select * into m from public.team_members where user_id = auth.uid() and active;
-  if not found then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
-  if m.emp is null then raise exception 'บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ — บอกหัวหน้า' using errcode = 'P0001'; end if;
-  if jsonb_typeof(p) is distinct from 'object' or coalesce(p ->> 'day', '') !~ '^\d{4}-\d{2}-\d{2}$' then
-    raise exception 'เช็คอินได้เฉพาะกะของวันนี้' using errcode = 'P0001';
-  end if;
-  begin d := (p ->> 'day')::date; exception when others then d := null; end;
-  if d is null or d < t - 1 or d > t then raise exception 'เช็คอินได้เฉพาะกะของวันนี้' using errcode = 'P0001'; end if;
-  if coalesce(p ->> 'shift', '') not in ('morning', 'evening') then raise exception 'กะไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  if jsonb_typeof(p -> 'lat') = 'number' and jsonb_typeof(p -> 'lng') = 'number' then
-    la := (p ->> 'lat')::double precision; lo := (p ->> 'lng')::double precision;
-    if la not between -90 and 90 or lo not between -180 and 180 then raise exception 'ตำแหน่งไม่ถูกต้อง' using errcode = 'P0001'; end if;
-    if jsonb_typeof(p -> 'acc') = 'number' then ac := (p ->> 'acc')::double precision; v_acc := least(greatest(round(ac), 0), 100000)::integer; end if;
-    select * into c from public.team_ci_cfg where id = 1;
-    if found and c.lat is not null and c.lng is not null then v_dist := team_private.dist_m(c.lat, c.lng, la, lo); end if;
-  end if;
-  v_why := coalesce(p ->> 'why', '');
-  if v_why not in ('', 'fuel', 'deliver', 'errand', 'other') then v_why := ''; end if;
-  v_note := left(trim(coalesce(p ->> 'note', '')), 120);
-  insert into public.team_checkin as k (day, shift, emp, user_id, dist_m, acc_m, why, note, by)
-  values (d, p ->> 'shift', m.emp, auth.uid(), v_dist, case when v_dist is null then null else v_acc end, v_why, v_note, left(m.name, 60))
-  on conflict (day, shift, emp) do update set
-    why    = case when excluded.why <> '' then excluded.why else k.why end,
-    note   = case when excluded.note <> '' then excluded.note else k.note end,
-    acc_m  = case when k.dist_m is null then excluded.acc_m else k.acc_m end,
-    dist_m = coalesce(k.dist_m, excluded.dist_m)
-  returning * into r;
-  return to_jsonb(r) - 'user_id';
-end $$;
-
--- หัวหน้าลบเช็คอินที่ผิด (กดผิดกะ ฯลฯ)
-create or replace function public.team_checkin_del(p_day date, p_shift text, p_emp text) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  perform public.team_need_head();
-  delete from public.team_checkin where day = p_day and shift = p_shift and emp = p_emp;
-end $$;
-
--- หัวหน้าตั้งค่า p = {lat, lng (null = ไม่ดูตำแหน่ง), radius_m, late_min, before_end, lead_after, nock_min, offsite: [name…]} — ส่งเฉพาะช่องที่แก้
-create or replace function public.team_ci_cfg_set(p jsonb) returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare who text := public.team_need_head(); c public.team_ci_cfg; v_off text[];
+declare who text := public.team_need_head(); c public.team_remind_cfg;
 begin
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'ตั้งค่าไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  insert into public.team_ci_cfg (id) values (1) on conflict (id) do nothing;
-  select * into c from public.team_ci_cfg where id = 1 for update;
-  if p ? 'lat' or p ? 'lng' then
-    if jsonb_typeof(p -> 'lat') = 'number' and jsonb_typeof(p -> 'lng') = 'number'
-       and (p ->> 'lat')::double precision between -90 and 90 and (p ->> 'lng')::double precision between -180 and 180 then
-      c.lat := (p ->> 'lat')::double precision; c.lng := (p ->> 'lng')::double precision;
-    elsif jsonb_typeof(p -> 'lat') is not distinct from 'null' and jsonb_typeof(p -> 'lng') is not distinct from 'null' then
-      c.lat := null; c.lng := null;
-    else
-      raise exception 'ตำแหน่งคลังไม่ถูกต้อง' using errcode = 'P0001';
-    end if;
-  end if;
-  c.radius_m   := team_private.cfg_int(p, 'radius_m', c.radius_m, 50, 5000, 'ระยะที่นับว่าอยู่ในคลัง');
-  c.late_min   := team_private.cfg_int(p, 'late_min', c.late_min, 0, 120, 'นาทีที่นับว่าสาย');
+  insert into public.team_remind_cfg (id) values (1) on conflict (id) do nothing;
+  select * into c from public.team_remind_cfg where id = 1 for update;
   c.before_end := team_private.cfg_int(p, 'before_end', c.before_end, 0, 120, 'นาทีเตือนก่อนเลิกกะ');
   c.lead_after := team_private.cfg_int(p, 'lead_after', c.lead_after, 0, 240, 'นาทีเตือนหัวหน้ากะ');
-  c.nock_min   := team_private.cfg_int(p, 'nock_min', c.nock_min, 0, 240, 'นาทีเตือนคนที่ยังไม่เช็คอิน');
-  if p ? 'offsite' then
-    if jsonb_typeof(p -> 'offsite') is distinct from 'array' or jsonb_array_length(p -> 'offsite') > 200
-       or exists (select 1 from jsonb_array_elements(p -> 'offsite') x where jsonb_typeof(x) <> 'string' or length(x #>> '{}') > 120) then
-      raise exception 'รายชื่องานนอกคลังไม่ถูกต้อง' using errcode = 'P0001';
-    end if;
-    select coalesce(array_agg(distinct x order by x), '{}') into v_off
-      from (select trim(e) x from jsonb_array_elements_text(p -> 'offsite') e) z where x <> '';
-    c.offsite := v_off;
-  end if;
-  update public.team_ci_cfg set lat = c.lat, lng = c.lng, radius_m = c.radius_m, late_min = c.late_min, before_end = c.before_end,
-    lead_after = c.lead_after, nock_min = c.nock_min, offsite = c.offsite, at = now(), by = who
+  update public.team_remind_cfg set before_end = c.before_end, lead_after = c.lead_after, at = now(), by = who
   where id = 1 returning * into c;
   return to_jsonb(c);
 end $$;
@@ -1873,7 +1746,7 @@ begin
   return n;
 end $$;
 
--- ── เตือนบนมือถือ: เครื่องสมัคร / เลิกรับ / ทดสอบ ─────────────────────────────────
+-- ── เครื่องสมัคร / เลิกรับ / ทดสอบ ─────────────────────────────────────────────
 -- กุญแจสาธารณะไว้ให้เครื่องสมัครรับ (null = ตัวส่งยังไม่เคยทำงาน)
 create or replace function public.team_push_key() returns text
 language sql stable security definer set search_path = public as $$
@@ -1920,7 +1793,7 @@ begin
   if (select count(*) from public.team_push_outbox where user_id = auth.uid() and kind = 'test' and at > now() - interval '10 minutes') >= 3 then
     raise exception 'ทดสอบบ่อยไป รอสัก 10 นาที' using errcode = 'P0001';
   end if;
-  return team_private.notify(auth.uid(), 'test', 'Outbound', 'ทดสอบเตือน — เครื่องนี้รับได้แล้ว', 'checkin/', 'test');
+  return team_private.notify(auth.uid(), 'test', 'Outbound', 'ทดสอบเตือน — เครื่องนี้รับได้แล้ว', 'remind/', 'test');
 end $$;
 
 -- หัวหน้า: ใครเปิดรับเตือนแล้ว {user_id: จำนวนเครื่อง}
@@ -1935,20 +1808,11 @@ end $$;
 
 -- ── ใครเรียกได้ (คนนอกไม่ได้สักตัว · ตัวช่วยใน team_private ไม่มีใครเรียกผ่านเว็บได้) ───
 revoke all on all functions in schema team_private from public;
-revoke execute on function public.team_ci_load(date, date), public.team_checkin_do(jsonb), public.team_checkin_del(date, text, text),
-  public.team_ci_cfg_set(jsonb), public.team_plan_set(jsonb), public.team_push_key(), public.team_push_save(jsonb),
-  public.team_push_delete(text), public.team_push_status(), public.team_push_test(), public.team_push_who() from public, anon;
-grant execute on function public.team_ci_load(date, date), public.team_checkin_do(jsonb), public.team_checkin_del(date, text, text),
-  public.team_ci_cfg_set(jsonb), public.team_plan_set(jsonb), public.team_push_key(), public.team_push_save(jsonb),
-  public.team_push_delete(text), public.team_push_status(), public.team_push_test(), public.team_push_who() to authenticated;
-
--- หัวหน้าเห็นคนเช็คอินเข้ามาทันที (Realtime ตามสิทธิ์อ่านด้านบน)
-do $$
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and
-     not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'team_checkin') then
-    alter publication supabase_realtime add table public.team_checkin;
-  end if;
-end $$;
+revoke execute on function public.team_remind_get(), public.team_remind_set(jsonb), public.team_plan_set(jsonb),
+  public.team_push_key(), public.team_push_save(jsonb), public.team_push_delete(text), public.team_push_status(),
+  public.team_push_test(), public.team_push_who() from public, anon;
+grant execute on function public.team_remind_get(), public.team_remind_set(jsonb), public.team_plan_set(jsonb),
+  public.team_push_key(), public.team_push_save(jsonb), public.team_push_delete(text), public.team_push_status(),
+  public.team_push_test(), public.team_push_who() to authenticated;
 
 select 'Outbound Team พร้อมใช้ ✓' as result;

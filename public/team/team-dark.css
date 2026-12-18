@@ -56,7 +56,7 @@ html.tm-dark .tm-demo .btn{background:var(--wms-surface)}
 html.tm-dark .tm-pane .tm-demo{border-color:#7C5A1C}
 
 /* ── วันนี้ / สมาชิกทีม / ตั้งค่า ── */
-html.tm-dark .tm-tile.warn,html.tm-dark .td-tile.warn{background:#332E29;border-color:#7C5A1C}
+html.tm-dark .tm-tile.warn,html.tm-dark .td-tile.warn,html.tm-dark .td-me.warn{background:#332E29;border-color:#7C5A1C}
 html.tm-dark .tm-tile.warn b,html.tm-dark .td-tile.warn b{color:#FBBF24}
 html.tm-dark .tm-tile.bad{background:#3B2332;border-color:#7F2F3A}
 html.tm-dark .tm-tile.bad b{color:#FCA5A5}

@@ -1,7 +1,7 @@
 /* sw.js — รับเตือนบนมือถือของแอป Outbound Team (scope = team/)
  * ไม่เก็บไฟล์แอปไว้ในเครื่อง (ไม่มี fetch — เปิดแอปได้เมื่อมีเน็ตเหมือนเดิม) มีไว้รับเตือนอย่างเดียว
  * ข้อความเข้ารหัสมาจากตัวส่ง (supabase/functions/team-notify) · มีแค่หัวข้อสั้น ๆ ไม่มีชื่อคน (คนอื่นเห็นจอล็อกได้)
- *   ใกล้เลิกกะยังไม่ปิดกะ → แตะแล้วไปสมุดกะ · ยังไม่เช็คอิน → แตะแล้วไปหน้าเช็คอิน
+ *   ใกล้เลิกกะ / เลยเวลาเลิกแล้วยังไม่ปิดกะ → แตะแล้วไปสมุดกะ
  */
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
