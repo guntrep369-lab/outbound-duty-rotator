@@ -3527,3 +3527,32 @@ describe('หน้าตั้งรอบ: แถบช่วงงาน ข�
     expect(IDX).toMatch(/@media \(min-width:641px\) and \(max-width:1440px\)\{\s*\.tx-tabs\{padding:0 10px\}\s*\.tx-tab\{padding:9px 6px;gap:5px\}/);
   });
 });
+
+describe('แท็บทีม/โซน: ทีมนับ → วิธีนับ → ระบายสีแถว', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+
+  it('3 ขั้น · ตารางเดิมยังเปิดได้ แก้ร่างเดียวกัน', () => {
+    expect(IDX).toMatch(/if \(TZ_TABLE\) return [\s\S]{0,200}\+ teamsTable\(\);/);
+    expect(IDX).toContain('function teamsTable() {');
+    expect(IDX).toContain('<span class="tz-no">1</span>ทีมนับ');
+    expect(IDX).toContain('<span class="tz-no">2</span>วิธีนับ');
+    expect(IDX).toContain('<span class="tz-no">3</span>แบ่งแถว');
+    expect(IDX).toContain('data-act="tz-table">ดูแบบตาราง');
+  });
+
+  it('ระบายสี: กดสีแล้วกดแถว · กดซ้ำล้าง · ทั้งโซนไม่ทับชั้นบนของทีมที่ไม่มีรถยก', () => {
+    expect(IDX).toContain("if (!k) { TOAST = 'กดสีทีมด้านบนก่อน แล้วค่อยกดแถว'");
+    expect(IDX).toContain('if (!whole && dd.inv[list[0]] === k) setInv(dd, list[0], \'\');');
+    expect(IDX).toMatch(/whole && dd\.hi && ST\.isHiGroup\(g\) && k !== ST\.SKIP && !lift\.has\(k\)/);
+    /* ไม่นับ = ทั้งแร็ค ใช้กฎเดียวกับตารางเดิม */
+    expect(IDX).toContain("if (d.inv !== undefined) { setInv(D(), d.inv, t.value); touch(); return; }");
+  });
+
+  it('บัญชีสุ่มที่ได้แถวตรงกับทีม: เตือนในขั้น 1 และถามก่อนบันทึก · เลิกคู่แล้วล้างแถว', () => {
+    expect(IDX).toContain('function tzSame(d, a)');
+    expect(IDX).toContain('มือถือจะให้นับทุกโลเหมือนเดินคู่ทีมนั้น');
+    expect(IDX).toContain('function unpairAud(dd, a)');
+    expect(IDX).toContain("if (!t.value && tm.pair) unpairAud(dd, tm);");
+    expect(IDX).toContain('data-pair-inv="${esc(t.id)}"');
+  });
+});

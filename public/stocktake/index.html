@@ -144,6 +144,68 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-chip.green b{color:#047857}
 .st-chip.plain{cursor:default}
 .st-chip.plain:hover{border-color:var(--wms-border)}
+/* ── แท็บทีม/โซน: 3 ขั้น (ทีมนับ → วิธีนับ → แบ่งแถว) · แถวเป็นกล่องระบายสีตามทีม แดง = ยังไม่มีทีม ── */
+.tz-sec{max-width:1180px;margin-bottom:10px;padding:10px 14px 12px;border:1px solid var(--wms-border2);border-radius:8px;background:var(--wms-surface)}
+.tz-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:14px;font-weight:700;color:var(--wms-text)}
+.tz-hd .sp,.tz-foot .sp{flex:1}
+.tz-no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--wms-primary-light);color:var(--wms-primary-dark);font-size:12px}
+.tz-info{margin:0 0 8px;padding:7px 10px;border-radius:6px;background:#F8FAFC;font-size:12.5px;line-height:1.7;color:var(--wms-muted)}
+.tz-info b{color:var(--wms-text)}
+.tz-info.warn{margin-top:6px;background:#FFFBEB;color:#92400E}
+.tz-teams{width:100%;border-collapse:collapse;font-size:13px}
+.tz-teams td{height:34px;padding:0 4px;border-top:1px solid #EEF2F6;white-space:nowrap}
+.tz-teams tr:first-child td{border-top:0}
+.tz-teams td.dot{width:18px}
+.tz-teams td.dot i{display:block;width:14px;height:14px;border:1.5px solid;border-radius:999px}
+.tz-teams td.nm{width:150px}
+.tz-teams td.nm .st-in{font-weight:700}
+.tz-teams td.lf{width:76px}
+.tz-teams td.pr{width:180px}
+.tz-teams td.num{width:72px;text-align:right;color:var(--wms-muted);font-variant-numeric:tabular-nums}
+.tz-teams td.num b{color:var(--wms-text)}
+.tz-teams td.x{width:26px}
+.tz-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 0;font-size:12.5px}
+.tz-line .lb{width:76px;flex:none;font-weight:600;color:var(--wms-text)}
+.tz-auds{margin-top:4px;padding-top:8px;border-top:1px solid #EEF2F6}
+.tz-aud{display:inline-flex;align-items:center;gap:4px;padding:1px 4px 1px 2px;border:1px solid #FDE68A;border-radius:999px;background:#FFFBEB}
+.tz-aud .st-in{width:110px;min-width:0;height:26px;font-weight:600}
+.tz-aud small{font-size:11.5px;color:#92400E;white-space:nowrap}
+.tz-aud.warn{border-color:#F87171;background:#FEF2F2}
+.tz-warn{color:#B91C1C;font-size:12px}
+.tz-ok{color:#047857;font-size:12px}
+.tz-lv{width:auto;border-color:var(--wms-border)}
+.tz-empty{margin:4px 0;font-size:12.5px;color:var(--wms-muted)}
+.tz-pals{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.tz-pal{display:inline-flex;align-items:baseline;gap:5px;padding:4px 12px;border:2px solid transparent;border-radius:999px;background:#F1F5F9;
+  font-family:var(--wms-font);font-size:12.5px;font-weight:600;color:var(--wms-text);cursor:pointer}
+.tz-pal b{font-variant-numeric:tabular-nums}
+.tz-pal.skip{color:var(--wms-muted)}
+.tz-pal.aud{border:2px dashed #FCD34D;background:#FFFBEB;color:#92400E}
+.tz-pal.on{border:2px solid var(--wms-text);box-shadow:inset 0 0 0 2px var(--wms-surface)}
+.tz-map{display:flex;flex-direction:column}
+.tz-zone{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:start;padding:5px 0;border-top:1px solid #EEF2F6}
+.tz-zone:first-child{border-top:0}
+.tz-zl{display:flex;flex-direction:column;align-items:flex-start;padding:4px 6px;border:1px dashed transparent;border-radius:6px;background:none;
+  font-family:var(--wms-font);font-size:13px;font-weight:700;color:var(--wms-text);cursor:pointer;text-align:left}
+.tz-zl small{font-size:11px;font-weight:400;color:var(--wms-muted)}
+.tz-zl:hover{border-color:var(--wms-primary)}
+.tz-tiles{display:flex;flex-wrap:wrap;gap:5px}
+.tz-tile{display:flex;flex-direction:column;align-items:flex-start;min-width:78px;padding:4px 8px 5px;border:1.5px solid transparent;border-radius:6px;
+  font-family:var(--wms-font);font-size:12px;line-height:1.35;text-align:left;cursor:pointer}
+.tz-tile b{font-size:12.5px}
+.tz-tile small{font-size:10.5px;opacity:.8}
+.tz-tile span{font-size:11px;opacity:.85}
+.tz-tile em{margin-top:2px;padding:0 5px;border-radius:4px;font-style:normal;font-size:10.5px;font-weight:600}
+.tz-tile em.a{background:#FEF3C7;color:#92400E}
+.tz-tile em.d{background:rgba(255,255,255,.75);color:#334155}
+.tz-tile:hover{border-color:currentColor}
+.tz-tile.none{background:#FEF2F2;color:#B91C1C;border:1.5px dashed #F87171}
+.tz-tile.skip{background:#F1F5F9;color:#94A3B8}
+.tz-tile.skip b{text-decoration:line-through}
+.tz-tile.bad{border:1.5px solid #DC2626}
+.tz-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #EEF2F6}
+.tz-foot .st-add{width:170px}
+
 
 /* ── ขั้นตอนของรอบ: วงกลมเลข เขียว ✓ = เสร็จ · แถวม่วง = ทำตอนนี้ · จาง = ยังไม่ถึง · ปุ่มต่อท้ายข้อความ ── */
 .st-steps td.nb{width:40px;text-align:center}
@@ -1083,7 +1145,206 @@ function nextId(kind) {
 }
 function teamName(id) { const t = D().teams.find(x => x.id === id); return t ? t.name : id; }
 
+/* ── แท็บทีม/โซน: 3 ขั้น ทีมนับ → วิธีนับ → ระบายสีแถวตามทีม ─────────────
+   แต่ละแถวเป็นกล่องสีของทีม กดสีทีมแล้วกดแถว (หรือกดชื่อโซน = ทั้งโซน) แดง = ยังไม่มีทีม
+   ตารางเดิมที่เลือกทีละแถว (teamsTable) ยังเปิดได้ที่ "ดูแบบตาราง" ทั้งสองแบบแก้ร่างเดียวกัน บันทึกแบบเดียวกัน */
+const TZ_COL = [['#E0E7FF', '#3730A3'], ['#D1FAE5', '#065F46'], ['#FFEDD5', '#9A3412'], ['#FCE7F3', '#9D174D'],
+  ['#E0F2FE', '#075985'], ['#ECFCCB', '#3F6212'], ['#F3E8FF', '#6B21A8'], ['#FEF3C7', '#92400E']];
+let TZ_TABLE = false;   // เปิดตารางแบบเดิมอยู่
+let PAINT = '';         // สีที่ถือไว้ระบาย: รหัสทีม Inventory / ST.SKIP (ไม่นับ) / 'a:'+รหัสบัญชีสุ่ม · '' = ยังไม่เลือก
+
+function tzCol(d, id) {
+  const i = d.teams.filter(t => t.kind !== 'Audit').findIndex(t => t.id === id);
+  return i < 0 ? null : TZ_COL[i % TZ_COL.length];
+}
+/** แถวที่นับจริงของทีม (ไม่รวมแถวไม่นับ) เรียงแล้ว ใช้เทียบว่าบัญชีได้แถวตรงกับทีมไหน */
+function tzRows(d, map, id) {
+  return ST.groups(d.locs).filter(g => map[g.group] === id && d.inv[g.group] !== ST.SKIP).map(g => g.group).sort().join('|');
+}
+/**
+ * บัญชีที่ตั้งเป็นสุ่มเอง แต่ได้แถวตรงกับทีม Inventory ทีมไหนครบทุกแถวพอดี
+ * มือถือดูคู่จากแถวที่ได้ (ไม่ได้เก็บคู่ไว้แยก) จะถือว่าเดินคู่ทีมนั้น ให้นับทุกโลแทนสุ่ม
+ */
+function tzSame(d, a) {
+  if (a.pair) return null;
+  const k = tzRows(d, d.aud, a.id);
+  return k ? d.teams.find(t => t.kind !== 'Audit' && tzRows(d, d.inv, t.id) === k) || null : null;
+}
+
+/** ตั้งทีม Inventory ของแถว · แร็คแยกชั้นบน: ไม่นับ = ไม่นับทั้งแร็ค (ชั้นล่างกับชั้นบนไปด้วยกัน) */
+function setInv(dd, g, v) {
+  const was = dd.inv[g];
+  if (v) dd.inv[g] = v; else delete dd.inv[g];
+  if (dd.hi && ST.zoneOfGroup(g) === 'R' && (v === ST.SKIP || was === ST.SKIP)) {
+    const pair = ST.isHiGroup(g) ? ST.baseGroup(g) : g + ST.HI_TAG;
+    if (dd.locs.some(l => l.group === pair)) { if (v === ST.SKIP) dd.inv[pair] = ST.SKIP; else if (dd.inv[pair] === ST.SKIP) delete dd.inv[pair]; }
+  }
+}
+
+/**
+ * ระบายสีที่ถืออยู่ลงแถว · กดแถวเดียวที่เป็นสีนี้อยู่แล้ว = ล้างออก (กดผิดกดซ้ำได้)
+ * whole = กดชื่อโซน: ทั้งโซนเป็นสีนี้ · ทีมที่ไม่มีรถยกไม่ทับแถวชั้นบน (ต้องเป็นทีมรถยก) · ไม่นับ = ทั้งโซนรวมชั้นบน
+ */
+function tzPaint(list, whole) {
+  const dd = D(), k = PAINT;
+  if (!k) { TOAST = 'กดสีทีมด้านบนก่อน แล้วค่อยกดแถว'; paintBody(); return; }
+  if (k.startsWith('a:')) {
+    const id = k.slice(2), a = dd.teams.find(t => t.id === id);
+    if (!a) return;
+    /* บัญชีสุ่มลงได้เฉพาะแถวที่นับ และทีมของแถวนั้นไม่มีบัญชีเดินคู่ (แถวนั้นบัญชีคู่ตามไปแล้ว) */
+    const paired = new Set(dd.teams.filter(t => t.kind === 'Audit' && t.pair).map(t => t.pair));
+    const ok = list.filter(g => dd.inv[g] && dd.inv[g] !== ST.SKIP && !paired.has(dd.inv[g]));
+    if (!ok.length) { TOAST = 'แถวนี้ยังไม่มีทีม ไม่นับ หรือทีมนี้มีบัญชีเดินคู่อยู่แล้ว · บัญชีสุ่มลงได้เฉพาะแถวอื่น'; paintBody(); return; }
+    const off = !whole && dd.aud[ok[0]] === id;
+    ok.forEach(g => { if (off) delete dd.aud[g]; else dd.aud[g] = id; });
+    touch(off ? `ล้างบัญชี ${a.name || a.id} ออกจาก ${ok[0]} แล้ว` : '');
+    return;
+  }
+  const lift = new Set(dd.teams.filter(t => t.kind !== 'Audit' && t.lift).map(t => t.id));
+  let kept = 0;
+  if (!whole && dd.inv[list[0]] === k) setInv(dd, list[0], '');
+  else list.forEach(g => {
+    if (whole && dd.hi && ST.isHiGroup(g) && k !== ST.SKIP && !lift.has(k)) { kept++; return; }
+    setInv(dd, g, k);
+  });
+  touch(kept ? `ชั้นบน ${kept} แถวไม่เปลี่ยน (ต้องเป็นทีมรถยก)` : '');
+}
+
+/** แบ่งให้อัตโนมัติทีเดียว: ทีม Inventory (ชั้นบนให้ทีมรถยก) แล้วบัญชีสุ่มในแถวของทีมที่ไม่มีบัญชีเดินคู่ */
+function tzAuto() {
+  const dd = D();
+  const gl = ST.groups(dd.locs).filter(g => dd.inv[g.group] !== ST.SKIP);
+  const ids = dd.teams.filter(t => t.kind !== 'Audit').map(t => t.id);
+  if (!ids.length) { TOAST = 'เพิ่มทีม Inventory ในขั้น 1 ก่อน'; paintBody(); return; }
+  if (gl.some(g => dd.inv[g.group]) && !confirm('แบ่งใหม่ทั้งหมด?\nแถวที่เลือกทีมไว้แล้วจะถูกแบ่งใหม่ (แถวไม่นับยังไม่นับเหมือนเดิม)\nยังไม่บันทึกจนกว่าจะกดบันทึก')) return;
+  const lift = dd.teams.filter(t => t.kind !== 'Audit' && t.lift).map(t => t.id);
+  const hiG = dd.hi ? gl.filter(g => ST.isHiGroup(g.group)) : [];
+  const loG = gl.filter(g => !hiG.includes(g));
+  const rest = ids.filter(id => !lift.includes(id));
+  if (hiG.length && lift.length) Object.assign(dd.inv, ST.autoSplit(hiG, lift), ST.autoSplit(loG, rest.length ? rest : ids));
+  else Object.assign(dd.inv, ST.autoSplit(gl, ids));
+  syncPairs(dd);
+  /* บัญชีสุ่ม: ไม่แบ่งชั้นบน (ขึ้นไปสุ่มไม่ได้) และไม่แบ่งแถวของทีมที่มีบัญชีเดินคู่ */
+  const paired = new Set(dd.teams.filter(t => t.kind === 'Audit' && t.pair).map(t => t.pair));
+  const rand = dd.teams.filter(t => t.kind === 'Audit' && !t.pair).map(t => t.id);
+  Object.keys(dd.aud).forEach(g => { if (rand.includes(dd.aud[g])) delete dd.aud[g]; });
+  if (rand.length) Object.assign(dd.aud, ST.autoSplit(loG.filter(g => !paired.has(dd.inv[g.group])), rand));
+  const same = dd.teams.filter(t => t.kind === 'Audit').map(a => [a, tzSame(dd, a)]).filter(x => x[1]);
+  touch(`✓ แบ่งแล้ว ${ids.length} ทีม${hiG.length ? lift.length ? ` · ชั้นบนให้ทีมรถยก ${lift.length} ทีม` : ' · ยังไม่ได้ติ๊กรถยก ชั้นบนแบ่งรวมทุกทีม' : ''}${rand.length ? ` · บัญชีสุ่ม ${rand.length} คน` : ''}` +
+    (same.length ? ` · ⚠ ${same.map(x => `${x[0].name || x[0].id} ได้แถวตรงกับ ${x[1].name}`).join(', ')} ดูคำเตือนในขั้น 1` : '') + ' · ตรวจแล้วกดบันทึก');
+}
+
 function teamsView() {
+  if (TZ_TABLE) return `<div class="st-bar"><button class="st-btn" data-act="tz-map">‹ กลับไปแบบระบายสี</button><span class="st-sub">ตารางเดิม เลือกทีมทีละแถว · แก้ร่างเดียวกัน</span></div>` + teamsTable();
+  const d = D();
+  const gl = ST.groups(d.locs);
+  const invT = d.teams.map((t, i) => ({ t, i })).filter(x => x.t.kind !== 'Audit');
+  const audT = d.teams.map((t, i) => ({ t, i })).filter(x => x.t.kind === 'Audit');
+  const cnt = (map, id) => gl.filter(g => map[g.group] === id && d.inv[g.group] !== ST.SKIP).reduce((s, g) => s + g.n, 0);
+  const none = gl.filter(g => !d.inv[g.group]).reduce((s, g) => s + g.n, 0);
+  const skipN = gl.filter(g => d.inv[g.group] === ST.SKIP).reduce((s, g) => s + g.n, 0);
+  const hi = d.hi || 0;
+  const hasR = gl.some(g => g.zone === 'R');
+  const lift = new Set(invT.filter(x => x.t.lift).map(x => x.t.id));
+  const hiN = gl.filter(g => ST.isHiGroup(g.group) && d.inv[g.group] !== ST.SKIP).reduce((s, g) => s + g.n, 0);
+  const hiBad = (g) => ST.isHiGroup(g.group) && d.inv[g.group] && d.inv[g.group] !== ST.SKIP && !lift.has(d.inv[g.group]);
+  const hiBadN = gl.filter(hiBad).reduce((s, g) => s + g.n, 0);
+  const lvText = (g) => !hi || g.zone !== 'R' ? '' : ST.isHiGroup(g.group) ? `ชั้น ${hi}+` : hi === 2 ? 'ชั้น 1' : `ชั้น 1–${hi - 1}`;
+  const ib = (k, label) => `<button class="st-i ${OPEN.has(k) ? 'on' : ''}" data-open="${k}" aria-label="${label}">i</button>`;
+
+  /* ① ทีมนับ: ทีม Inventory แถวละทีม เลือกบัญชีเดินคู่ในแถวทีมเลย · บัญชีทุกคนอยู่บรรทัดล่าง */
+  const teamRow = ({ t, i }) => {
+    const c = tzCol(d, t.id);
+    return `<tr><td class="dot"><i style="background:${c[0]};border-color:${c[1]}"></i></td>
+      <td class="nm"><input class="st-in" data-team="${i}" data-f="name" value="${esc(t.name)}" maxlength="60" aria-label="ชื่อทีม ${esc(t.id)}"></td>
+      <td><input class="st-in" data-team="${i}" data-f="members" value="${esc(t.members)}" placeholder="ชื่อคนนับ คั่นด้วย , เช่น สมชาย, สมหญิง" aria-label="คนนับ ${esc(t.name)}"></td>
+      ${hi ? `<td class="lf"><label class="st-ck"><input type="checkbox" data-lift="${i}" ${t.lift ? 'checked' : ''}> รถยก</label></td>` : ''}
+      ${audT.length ? `<td class="pr"><select class="st-in" data-pair-inv="${esc(t.id)}" aria-label="บัญชีเดินคู่ ${esc(t.name)}"><option value="">บัญชีเดินคู่: ไม่มี</option>${audT.map(a => `<option value="${esc(a.t.id)}" ${a.t.pair === t.id ? 'selected' : ''}>คู่: ${esc(a.t.name || a.t.id)}</option>`).join('')}</select></td>` : ''}
+      <td class="num"><b>${f(cnt(d.inv, t.id))}</b> โล</td>
+      <td class="x"><button class="st-x" data-del-team="${i}" aria-label="ลบ ${esc(t.name)}">×</button></td></tr>`;
+  };
+  const audItem = ({ t, i }) => {
+    const same = tzSame(d, t);
+    const st = t.pair ? `คู่ ${esc(teamName(t.pair))}` : same ? `<b class="tz-warn">⚠ ได้แถวตรงกับ ${esc(same.name)} ทุกแถว มือถือจะให้นับทุกโล</b>` : `สุ่มใน ${f(cnt(d.aud, t.id))} โล`;
+    return `<span class="tz-aud ${same ? 'warn' : ''}"><input class="st-in" data-team="${i}" data-f="name" value="${esc(t.name)}" placeholder="ชื่อคนบัญชี" maxlength="60" aria-label="ชื่อบัญชี ${esc(t.id)}"><small>${st}</small><button class="st-x" data-del-team="${i}" aria-label="ลบบัญชี ${esc(t.name || t.id)}">×</button></span>`;
+  };
+  const sameAny = audT.some(x => tzSame(d, x.t));
+  const s1 = `<section class="tz-sec"><div class="tz-hd"><span class="tz-no">1</span>ทีมนับ<span class="st-sub">Inventory นับทุกโลในแถวที่ได้</span>${ib('tz:team', 'อธิบายทีม')}</div>
+    ${OPEN.has('tz:team') ? `<div class="tz-info">บัญชีเดินคู่ = เดินไปกับทีม Inventory ได้โลเดียวกันทุกโล จดยอดแยก · บัญชีสุ่ม = สุ่มนับเองอย่างน้อย <b>${auditMin()}%</b> ของโลในแต่ละแถวที่ได้ (ตั้ง % ที่แท็บตั้งรอบ)</div>` : ''}
+    ${invT.length ? `<table class="tz-teams"><tbody>${invT.map(teamRow).join('')}</tbody></table>` : '<p class="tz-empty">ยังไม่มีทีม — กด + ทีม Inventory</p>'}
+    <div class="tz-line"><button class="st-btn" data-add-team="Inventory">+ ทีม Inventory</button></div>
+    <div class="tz-line tz-auds"><span class="lb">บัญชี</span>${audT.map(audItem).join('') || '<span class="st-sub">ยังไม่มี</span>'}
+      <button class="st-btn" data-add-team="Audit">+ บัญชี</button>
+      ${audT.length && invT.length ? '<button class="st-btn" data-auto="pair" title="บัญชีคนที่ 1 เดินคู่ทีมที่ 1 ตามลำดับ">จับคู่ทุกทีมตามลำดับ</button>' : ''}</div>
+    ${sameAny ? '<div class="tz-info warn">มือถือดูว่าบัญชีเดินคู่ทีมไหนจากแถวที่ได้ ถ้าแถวตรงกับทีมไหนครบทุกแถว จะถือว่าเดินคู่ (นับทุกโล) · อยากให้สุ่ม: ระบายแถวของบัญชีให้ต่างจากทีมอย่างน้อย 1 แถว · อยากให้นับทุกโล: เลือกเดินคู่ทีมนั้นไปเลย</div>' : ''}
+  </section>`;
+
+  /* ② วิธีนับ: วันนับ + แร็คชั้นบน */
+  const dz = d.day2;
+  const zl = [...new Set(gl.map(g => g.zone))];
+  const openLoc = new Set((S.head ? S.head.piles : []).filter(p => p[7]).map(p => ST.up(p[0])));
+  const openIn = (g) => g.locs.filter(l => openLoc.has(ST.up(l))).length;
+  const day2N = (g) => !dz || d.inv[g.group] === ST.SKIP ? 0 : dz.zones.includes(g.zone) ? g.n : dz.open ? openIn(g) : 0;
+  const n2 = gl.reduce((a, g) => a + day2N(g), 0);
+  const nAll = gl.filter(g => d.inv[g.group] !== ST.SKIP).reduce((a, g) => a + g.n, 0);
+  const openOther = dz ? gl.filter(g => !dz.zones.includes(g.zone) && d.inv[g.group] !== ST.SKIP).reduce((a, g) => a + openIn(g), 0) : 0;
+  const lock = dz && dz.on ? 'disabled' : '';
+  const s2 = `<section class="tz-sec"><div class="tz-hd"><span class="tz-no">2</span>วิธีนับ</div>
+    <div class="tz-line"><span class="lb">วันนับ</span>
+      ${dz && dz.on ? '<span class="st-chip plain green">นับ 2 วัน · เปิดวันที่ 2 แล้ว</span>'
+        : `<button class="st-chip ${dz ? '' : 'on'}" data-day2="off">วันเดียว</button><button class="st-chip ${dz ? 'on' : ''}" data-day2="on">2 วัน</button>`}
+      ${dz ? `<span class="st-sub">วันที่ 2 นับโซน</span>${zl.map(z => `<button class="st-chip ${dz.zones.includes(z) ? 'on' : ''}" data-day2z="${esc(z)}" ${lock}>${esc(z)}</button>`).join('')}
+        <label class="st-ck"><input type="checkbox" data-day2open ${dz.open ? 'checked' : ''} ${lock}> + โลเปิดขายในโซนอื่น <b>${f(openOther)}</b></label>
+        <span class="st-sub">วันแรก <b>${f(nAll - n2)}</b> · วันที่ 2 <b>${f(n2)}</b> โล</span>` : ''}
+      ${ib('tz:day', 'อธิบายวันนับ')}</div>
+    ${OPEN.has('tz:day') ? '<div class="tz-info">นับ 2 วัน = วันแรกนับโลที่ไม่มีของขายออก · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก ตอนสต๊อกนิ่งแล้ว (ตัดยอดเช้าวันที่ 2) · กล่องแถวที่นับวันที่ 2 มีป้าย "วัน 2"</div>' : ''}
+    ${!hasR && !hi ? '' : `<div class="tz-line"><span class="lb">แร็คชั้นบน</span>
+      <button class="st-chip ${hi ? '' : 'on'}" data-hi="0">ทีมเดียวนับทุกชั้น</button><button class="st-chip ${hi ? 'on' : ''}" data-hi="${hi || ST.HI_DEF}">แยกให้ทีมรถยก</button>
+      ${hi ? `<select class="st-in tz-lv" id="hiLv" aria-label="ชั้นบนเริ่มที่ชั้น">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === hi ? 'selected' : ''}>ชั้น ${n} ขึ้นไป</option>`).join('')}</select>
+        <span class="st-sub">ชั้นบน <b>${f(hiN)}</b> โล</span>
+        ${lift.size ? '' : '<b class="tz-warn">ติ๊ก "รถยก" ให้ทีมที่มีรถยกในขั้น 1</b>'}` : ''}</div>`}
+  </section>`;
+
+  /* ③ แบ่งแถว: จานสี + กล่องแถวแยกโซน */
+  const randA = audT.filter(x => !x.t.pair);
+  if (PAINT && PAINT !== ST.SKIP && !d.teams.some(t => t.id === (PAINT.startsWith('a:') ? PAINT.slice(2) : PAINT))) PAINT = '';
+  const pal = (key, label, n, c, cls) => `<button class="tz-pal ${PAINT === key ? 'on' : ''} ${cls || ''}" data-paint="${esc(key)}" ${c ? `style="background:${c[0]};color:${c[1]}"` : ''}>${esc(label)} <b>${f(n)}</b></button>`;
+  const tile = (g) => {
+    const iv = d.inv[g.group] || '';
+    const c = iv && iv !== ST.SKIP ? tzCol(d, iv) : null;
+    const a = iv && iv !== ST.SKIP && d.aud[g.group] ? d.teams.find(t => t.id === d.aud[g.group]) : null;
+    const lv = lvText(g);
+    const day = !dz || iv === ST.SKIP ? '' : dz.zones.includes(g.zone) ? '<em class="d">วัน 2</em>' : dz.open && openIn(g) ? `<em class="d">${f(openIn(g))} โล วัน 2</em>` : '';
+    const tip = `${g.group} · ${iv === ST.SKIP ? 'ไม่นับ' : iv ? teamName(iv) : 'ยังไม่มีทีม'}${a ? ` · บัญชี ${a.name || a.id}${a.pair ? ' (เดินคู่)' : ' (สุ่ม)'}` : ''}${hiBad(g) ? ' · ชั้นบนแต่ทีมนี้ไม่ได้ติ๊กรถยก' : ''}`;
+    return `<button class="tz-tile ${!iv ? 'none' : iv === ST.SKIP ? 'skip' : ''} ${hiBad(g) ? 'bad' : ''}" data-tile="${esc(g.group)}" ${c ? `style="background:${c[0]};color:${c[1]}"` : ''} title="${esc(tip)}">
+      <b>${esc(g.group)}</b>${lv ? `<small>${lv}</small>` : ''}<span>${f(g.n)} โล</span>${a && !a.pair ? `<em class="a">${esc(a.name || a.id)}</em>` : ''}${day}</button>`;
+  };
+  let zones = '';
+  zl.forEach(z => {
+    const zg = gl.filter(g => g.zone === z);
+    zones += `<div class="tz-zone"><button class="tz-zl" data-tz-zone="${esc(z)}" title="ระบายทั้งโซน ${esc(z)} ด้วยสีที่เลือก">โซน ${esc(z)}<small>${f(zg.reduce((s, g) => s + g.n, 0))} โล</small></button>
+      <div class="tz-tiles">${zg.map(tile).join('')}</div></div>`;
+  });
+  const s3 = `<section class="tz-sec"><div class="tz-hd"><span class="tz-no">3</span>แบ่งแถว<span class="st-sub">กดสีทีม แล้วกดแถว · กดชื่อโซน = ทั้งโซน · กดซ้ำ = ล้าง</span><span class="sp"></span>
+      <button class="st-btn ${none && invT.length ? 'p' : ''}" data-act="tz-auto">แบ่งให้อัตโนมัติ</button></div>
+    <div class="tz-pals">${invT.map(x => pal(x.t.id, x.t.name || x.t.id, cnt(d.inv, x.t.id), tzCol(d, x.t.id))).join('')}${pal(ST.SKIP, 'ไม่นับ', skipN, null, 'skip')}
+      ${randA.length ? `<span class="st-sub">บัญชีสุ่ม</span>${randA.map(x => pal('a:' + x.t.id, x.t.name || x.t.id, cnt(d.aud, x.t.id), null, 'aud')).join('')}` : ''}</div>
+    ${TOAST ? `<div class="st-toast">${esc(TOAST)}</div>` : ''}
+    <div class="tz-map">${zones || '<p class="tz-empty">ยังไม่มีโล — ดึงยอดตั้งต้นที่แท็บตั้งรอบก่อน</p>'}</div>
+    <div class="tz-foot">${none ? `<b class="tz-warn">ยังไม่มีทีม ${f(none)} โล (กล่องแดง)</b>` : gl.length ? '<b class="tz-ok">✓ ทุกแถวมีทีมแล้ว</b>' : ''}
+      ${hiBadN ? `<b class="tz-warn">ชั้นบน ${f(hiBadN)} โล ให้ทีมที่ไม่ได้ติ๊กรถยก (ขอบแดง)</b>` : ''}
+      <span class="st-sub">${f(d.locs.length)} โล</span><span class="sp"></span>
+      <input class="st-add" id="addLoc" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่ม Location" title="เพิ่มโลที่ไม่มีในสมุด · วางรายการด้วย Ctrl+V ก็ได้">
+      <button class="st-btn" data-act="tz-table">ดูแบบตาราง</button></div>
+  </section>`;
+
+  return s1 + s2 + s3 + `<div class="st-save"><span>${d.dirty ? `<b>แก้แล้ว ${d.dirty} อย่าง ยังไม่บันทึก</b>` : 'บันทึกแล้ว'}</span><span class="sp"></span>
+      ${d.dirty ? '<button class="st-btn" data-act="undo">ยกเลิกที่แก้</button>' : ''}
+      <button class="st-btn p" data-act="teams-save" ${S.busy ? 'disabled' : ''}>บันทึกทีม/โซน</button></div>`;
+}
+
+/** ตารางแบบเดิม: เลือกทีมทีละแถว (เปิดจาก "ดูแบบตาราง") */
+function teamsTable() {
   const d = D();
   const gl = ST.groups(d.locs);
   const pile = pilesByLoc();
@@ -1210,6 +1471,12 @@ function syncPairs(d) {
   pairs.forEach(t => Object.keys(d.inv).forEach(g => { if (d.inv[g] === t.pair) d.aud[g] = t.id; }));
 }
 
+/** บัญชีเลิกเดินคู่: แถวที่ได้ตามคู่ล้างออก (ถ้าค้างไว้ แถวยังตรงกับทีมเดิม มือถือจะถือว่ายังเดินคู่) */
+function unpairAud(dd, a) {
+  a.pair = '';
+  Object.keys(dd.aud).forEach(g => { if (dd.aud[g] === a.id) delete dd.aud[g]; });
+}
+
 function touch(msg) { syncPairs(D()); D().dirty++; TOAST = msg || ''; paintBody(); paintTabs(); }
 
 /**
@@ -1254,6 +1521,10 @@ async function saveTeams() {
   const lift = new Set(d.teams.filter(t => t.kind === 'Inventory' && t.lift).map(t => t.id));
   const hiBad = gl.filter(g => ST.isHiGroup(g.group) && d.inv[g.group] && d.inv[g.group] !== ST.SKIP && !lift.has(d.inv[g.group]));
   if (hiBad.length && !confirm(`ชั้นบน ${hiBad.map(g => g.group).join(', ')} ให้ทีมที่ไม่ได้ติ๊ก 🚜 รถยก\nทีมนี้ขึ้นชั้นบนได้จริงไหม? บันทึกเลยไหม?`)) return;
+  /* บัญชีสุ่มที่ได้แถวตรงกับทีมไหนครบทุกแถว มือถือจะถือว่าเดินคู่ (นับทุกโล) ไม่ปล่อยให้เปลี่ยนเงียบ ๆ */
+  const same = d.teams.filter(t => t.kind === 'Audit').map(a => [a, tzSame(d, a)]).filter(x => x[1]);
+  if (same.length && !confirm(same.map(x => `${x[0].name || x[0].id} (บัญชีสุ่ม) ได้แถวตรงกับ ${x[1].name} ทุกแถว`).join('\n') +
+    '\nมือถือจะให้นับทุกโลเหมือนเดินคู่ทีมนั้น\n\nตกลง = บันทึกแบบนี้ (นับทุกโล)\nยกเลิก = กลับไปแก้ ระบายแถวของบัญชีให้ต่างจากทีมอย่างน้อย 1 แถว')) return;
   const teams = d.teams.map(t => {
     const map = t.kind === 'Audit' ? d.aud : d.inv;
     /* แถวที่ไม่นับไม่ส่งให้ใคร แม้จะเคยแบ่ง Audit ไว้ก่อนตั้งไม่นับ หน้ากรอกจะได้ไม่มีโลที่ไม่ต้องไป */
@@ -3260,6 +3531,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (d.hi !== undefined) { setHi(+d.hi); return; }
+  if (d.paint !== undefined) { PAINT = PAINT === d.paint ? '' : d.paint; TOAST = ''; paintBody(); return; }
+  if (d.tile !== undefined) { tzPaint([d.tile], false); return; }
+  if (d.tzZone !== undefined) { tzPaint(ST.groups(D().locs).filter(g => g.zone === d.tzZone).map(g => g.group), true); return; }
   if (d.day2) {
     const dd = D();
     if (dd.day2 && dd.day2.on) return;
@@ -3291,6 +3565,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'pause') { if (confirm('กลับไปตั้งค่า? คนนับจะยังส่งผลที่ค้างในเครื่องได้ แต่หน้ากรอกจะขึ้นว่ายังไม่เปิดนับ')) setStatus('ตั้งค่า'); }
   else if (act === 'round-save') saveRound();
   else if (act === 'teams-save') saveTeams();
+  else if (act === 'tz-auto') tzAuto();
+  else if (act === 'tz-table' || act === 'tz-map') { TZ_TABLE = act === 'tz-table'; FILTER = ''; TOAST = ''; paintBody(); }
   else if (act === 'undo') { DRAFT = null; TOAST = ''; paint(); }
   else if (act === 'cfg') saveCfg();
   else if (act === 'moves') checkMoves(true);
@@ -3420,17 +3696,7 @@ document.addEventListener('change', (e) => {
     paintBody(); paintSrc();
     return;
   }
-  if (d.inv !== undefined) {
-    const dd = D(), g = d.inv, was = dd.inv[g];
-    if (t.value) dd.inv[g] = t.value; else delete dd.inv[g];
-    /* แร็คแยกชั้นบน: ไม่นับ = ไม่นับทั้งแร็ค (ชั้นล่างกับชั้นบนไปด้วยกัน) */
-    if (dd.hi && ST.zoneOfGroup(g) === 'R' && (t.value === ST.SKIP || was === ST.SKIP)) {
-      const pair = ST.isHiGroup(g) ? ST.baseGroup(g) : g + ST.HI_TAG;
-      if (dd.locs.some(l => l.group === pair)) { if (t.value === ST.SKIP) dd.inv[pair] = ST.SKIP; else if (dd.inv[pair] === ST.SKIP) delete dd.inv[pair]; }
-    }
-    touch();
-    return;
-  }
+  if (d.inv !== undefined) { setInv(D(), d.inv, t.value); touch(); return; }
   if (t.id === 'hiLv') { setHi(+t.value); return; }
   if (d.lift !== undefined) { const tm = D().teams[+d.lift]; if (tm) { tm.lift = t.checked; touch(); } return; }
   if (d.hiAll !== undefined) {
@@ -3446,8 +3712,20 @@ document.addEventListener('change', (e) => {
     if (!tm) return;
     /* ทีม Inventory หนึ่งทีมมีบัญชีเดินคู่คนเดียว · เลือกสุ่มเอง = แถวที่ได้ยังอยู่ แก้ต่อในตารางแถวได้ */
     if (t.value) dd.teams.forEach(x => { if (x !== tm && x.pair === t.value) x.pair = ''; });
+    if (!t.value && tm.pair) unpairAud(dd, tm);
     tm.pair = t.value;
     touch(t.value ? `✓ ${tm.name || tm.id} เดินคู่ ${teamName(t.value)} · ได้โลเดียวกันทุกโล` : `✓ ${tm.name || tm.id} สุ่มเอง · เลือกแถวให้ในตารางข้างล่าง`);
+    return;
+  }
+  /* แบบระบายสี: เลือกบัญชีเดินคู่จากแถวทีม Inventory · ทีมหนึ่งมีบัญชีคู่คนเดียว บัญชีหนึ่งคู่ได้ทีมเดียว */
+  if (d.pairInv !== undefined) {
+    const dd = D(), inv = d.pairInv;
+    dd.teams.forEach(x => { if (x.kind === 'Audit' && x.pair === inv) unpairAud(dd, x); });
+    const a = t.value ? dd.teams.find(x => x.id === t.value) : null;
+    const was = a && a.pair;
+    if (a) { unpairAud(dd, a); a.pair = inv; }
+    touch(a ? `✓ ${a.name || a.id} เดินคู่ ${teamName(inv)} · ได้โลเดียวกันทุกโล${was ? ` · ${teamName(was)} ไม่มีบัญชีคู่แล้ว` : ''}`
+      : `✓ ${teamName(inv)} ไม่มีบัญชีเดินคู่ · บัญชีที่เคยคู่เป็นสุ่ม ยังไม่มีแถว`);
     return;
   }
   if (d.zoneInv !== undefined || d.zoneAud !== undefined) {
@@ -3480,6 +3758,7 @@ document.addEventListener('input', (e) => {
   const d = e.target.dataset;
   if (d.team === undefined) return;
   const team = D().teams[+d.team];
+  if (team.kind === 'Audit' && d.f === 'name' && (!team.members.trim() || team.members.trim() === team.name.trim())) team.members = e.target.value;
   team[d.f] = e.target.value;
   if (!D().dirtyTyping) { D().dirtyTyping = 1; D().dirty++; }
   const bar = document.querySelector('.st-save span');
