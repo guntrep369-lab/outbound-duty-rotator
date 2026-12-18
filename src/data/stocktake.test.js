@@ -3495,3 +3495,35 @@ describe('stocktake-api.gs — ประวัติหัวหน้า (ใ�
     ]);
   });
 });
+
+describe('หน้าตั้งรอบ: แถบช่วงงาน ขั้นที่ทำตอนนี้ ปุ่มอยู่ในแถว', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+
+  it('แถบช่วงงานบอกตอนนี้อยู่ไหน · นับ 2 วันช่องสุดท้ายเป็นวันที่ 2', () => {
+    expect(IDX).toContain('function stageBar(r, d2, tp)');
+    expect(IDX).toContain("next2 ? 'วันที่ 2' : 'ปิดรอบ'");
+    expect(IDX).toContain('aria-current="step"');
+    expect(IDX).toMatch(/return stageBar\(r, d2, tp\) \+/);
+  });
+
+  it('แถวม่วง = ขั้นที่ต้องทำ · ปุ่มปิดรับนับอยู่ในหน้าตั้งรอบ · กลับไปตั้งค่าซ่อนใต้ ⓘ', () => {
+    expect(IDX).toMatch(/const cur = closed \? '' : st === 'ตั้งค่า' \? \(!r\.set \? '1' : !teamOk \? '2' : '4'\)/);
+    expect(IDX).toContain('<button class="st-btn p" data-act="close1">ปิดรับนับรอบ 1</button>');
+    expect(IDX).toContain('<button class="st-btn p" data-act="stop2">ปิดรับนับรอบ 2</button>');
+    expect(IDX).toContain('<button class="st-btn p" data-act="stop3">ปิดรับนับรอบ 3</button>');
+    expect(IDX).toMatch(/ยังไม่ควรเริ่ม <button class="st-btn" data-act="pause">กลับไปตั้งค่า<\/button>/);
+  });
+
+  it('ลิงก์ยาวอยู่หลัง ⓘ · เช็คสมุดรวมในขั้น 1 · เครื่องมือรวมแถวเดียว', () => {
+    expect(IDX).toMatch(/'ลิงก์พร้อมส่งใน LINE'[\s\S]{0,200}<span class="st-link">\$\{esc\(link\(\)\)\}<\/span>/);
+    expect(IDX).toContain("step('1', 1, 'สมุด + ยอดตั้งต้น'");
+    expect(IDX).toContain('data-act="ready"');
+    expect(IDX).toContain('function setupTools(r)');
+    expect(IDX).toContain('data-open="#cfg"');
+    expect(IDX).toMatch(/if \(!DEL\) return '';/);
+  });
+
+  it('แท็บ 10 อันไม่ตกขอบจอ 1280', () => {
+    expect(IDX).toMatch(/@media \(min-width:641px\) and \(max-width:1440px\)\{\s*\.tx-tabs\{padding:0 10px\}\s*\.tx-tab\{padding:9px 6px;gap:5px\}/);
+  });
+});

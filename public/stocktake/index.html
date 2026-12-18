@@ -94,11 +94,39 @@ select.st-in{cursor:pointer;padding-right:2px}
   font-family:var(--wms-font);font-size:12px;font-weight:700;color:var(--wms-muted);cursor:pointer}
 .st-i.on,.st-i:hover{border-color:var(--wms-primary);color:var(--wms-primary-dark);background:var(--wms-primary-light)}
 
-/* ── ฟอร์มตั้งรอบ: ป้ายซ้าย ช่องขวา เหมือนชีตสองคอลัมน์ ── */
-.st-form{max-width:560px}
-.st-form td:first-child{width:130px;color:var(--wms-muted);font-size:12.5px}
-.st-form .st-in{border-color:var(--wms-border);height:30px}
-.st-form input[type=number]{width:80px}
+/* ── หน้าตั้งรอบ: แถบช่วงงาน · ตารางขั้นตอน + การ์ดรอบด้านขวา · แถวเครื่องมือ ── */
+.st-stage{display:flex;align-items:stretch;gap:4px;max-width:1180px;margin-bottom:12px}
+.st-stage span{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:40px;padding:4px 6px;
+  border:1px solid var(--wms-border);border-radius:8px;background:var(--wms-surface);font-size:12.5px;font-weight:600;line-height:1.3;
+  color:var(--wms-faint);text-align:center}
+.st-stage span.d{background:#ECFDF5;border-color:#A7F3D0;color:#047857}
+.st-stage span.on{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+.st-stage small{font-size:11px;font-weight:500}
+.st-stage span.day{flex:0 0 auto;padding:4px 12px;border-style:dashed;color:var(--wms-text)}
+.st-setup{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start;max-width:1180px}
+.st-card{padding:10px 14px 12px;border:1px solid var(--wms-border2);border-radius:8px;background:var(--wms-surface)}
+.st-ch{font-size:13.5px;font-weight:700;color:var(--wms-text)}
+.st-card label{display:block;margin:8px 0 2px;font-size:12px;color:var(--wms-muted)}
+.st-card .st-in{height:30px;border-color:var(--wms-border)}
+.st-card .st-row{display:flex;align-items:center;gap:6px}
+.st-card input[type=number]{width:72px;flex:none}
+.st-card .st-sub{display:block;margin-top:4px;line-height:1.5}
+.st-card .st-btn{margin-top:10px}
+.st-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:8px 0;font-size:12.5px}
+.st-kv dt{color:var(--wms-muted)}
+.st-new{max-width:340px}
+.st-new > .st-sub{display:block;margin-top:8px}
+.st-tools{display:flex;flex-wrap:wrap;gap:6px;max-width:1180px;margin-top:16px}
+.st-tools ~ .st-cfg,.st-tools ~ .st-del{margin-top:10px}
+/* แท็บ 10 อัน: จอ 1280–1440 ชิดกันขึ้นนิด แท็บสุดท้าย (ตั้งต้นสมุด) จะได้ไม่ตกขอบ */
+@media (min-width:641px) and (max-width:1440px){
+  .tx-tabs{padding:0 10px}
+  .tx-tab{padding:9px 6px;gap:5px}
+}
+@media (max-width:1100px){
+  .st-setup{grid-template-columns:minmax(0,1fr)}
+  .st-setup .st-card{max-width:520px}
+}
 
 /* ── ชิปสรุป กดกรองได้ ── */
 .st-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:12.5px;color:var(--wms-muted)}
@@ -117,13 +145,26 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-chip.plain{cursor:default}
 .st-chip.plain:hover{border-color:var(--wms-border)}
 
-/* ── ขั้นตอนเตรียมรอบ ── */
-.st-steps td:first-child{width:28px;text-align:center;color:var(--wms-muted);font-size:12px}
-.st-steps td.what{font-weight:700;width:120px}
-.st-steps td.st-do{width:1%;text-align:right}
-.st-steps td.st-do .st-btn{margin-left:4px}
-.st-steps td.dt{white-space:normal;font-size:12.5px;color:var(--wms-muted);line-height:1.5;padding:6px 8px}
+/* ── ขั้นตอนของรอบ: วงกลมเลข เขียว ✓ = เสร็จ · แถวม่วง = ทำตอนนี้ · จาง = ยังไม่ถึง · ปุ่มต่อท้ายข้อความ ── */
+.st-steps td.nb{width:40px;text-align:center}
+.st-steps td.nb span{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid var(--wms-border2);
+  border-radius:999px;background:var(--wms-surface);font-size:11.5px;font-weight:700;color:var(--wms-muted)}
+.st-steps tr.done td.nb span{background:#ECFDF5;border-color:#A7F3D0;color:#047857}
+.st-steps tr.cur td{background:var(--wms-primary-light)}
+.st-steps tr.cur td.nb{box-shadow:inset 3px 0 0 var(--wms-primary)}
+.st-steps tr.cur td.nb span{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+.st-steps td.what{width:130px;font-weight:700}
+.st-steps tr.next td.what,.st-steps tr.next td.dt{color:var(--wms-faint)}
+.st-steps tr.next td.nb span{color:var(--wms-faint)}
+.st-steps td.nb span:empty{border-style:dashed}
+.st-steps td.dt{white-space:normal;font-size:12.5px;color:var(--wms-muted);line-height:1.5;padding:5px 8px}
+.st-steps tr.cur td.dt{color:var(--wms-text)}
+.st-steps td.dt .ln{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
+.st-steps td.dt .tx{margin-right:6px}
 .st-steps td.dt b{color:var(--wms-text)}
+.st-steps tr.info td{font-size:12px}
+.st-pg{display:inline-block;width:90px;height:6px;margin:0 4px;border-radius:3px;background:#E2E8F0;vertical-align:middle;overflow:hidden}
+.st-pg i{display:block;height:100%;border-radius:3px;background:var(--wms-primary)}
 .st-steps .yes{color:#047857;font-weight:700}
 .st-steps .no{color:#B91C1C;font-weight:700}
 .st-steps .warn{color:#B45309;font-weight:700}
@@ -621,110 +662,190 @@ function cfgMore() { return `<details class="st-more"><summary>การเช�
 
 /* ── แท็บตั้งรอบ ─────────────────────────────────────────────────────── */
 
+/** ข้อมูลรอบ: การ์ดด้านขวาของหน้าตั้งรอบ (รอบใหม่ใช้การ์ดเดียวกัน) · ช่องเรียงลงล่าง ป้ายอยู่บนช่อง */
 function roundForm(r) {
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const x = r || { name: '', date: today, cutoff: `${today} 18:00`, settings: { auditMin: ST.AUDIT_MIN } };
   const lock = r && r.status !== 'ตั้งค่า';
-  const done = r && r.status === 'ปิดแล้ว';
-  if (done) {
-    return `<div class="st-wrap st-form"><table class="st-xl"><tbody>
-      <tr><td>ชื่อรอบ</td><td>${esc(x.name)}</td></tr><tr><td>วันที่นับ</td><td>${esc(x.date)}</td></tr>
-      <tr><td>เวลาตัดยอด</td><td>${esc(x.cutoff)}</td></tr><tr><td>อนุมัติ</td><td>${esc(r.approvedBy)} · ${esc(r.approvedAt)}</td></tr>
-    </tbody></table></div><div class="st-note">ปิดรอบแล้ว แก้ไม่ได้ · นับใหม่ให้สร้างรอบใหม่</div>`;
+  if (r && r.status === 'ปิดแล้ว') {
+    return `<div class="st-card"><div class="st-ch">รอบนี้</div><dl class="st-kv">
+      <dt>ชื่อรอบ</dt><dd>${esc(x.name)}</dd><dt>วันที่นับ</dt><dd>${esc(x.date)}</dd><dt>เวลาตัดยอด</dt><dd>${esc(x.cutoff)}</dd>
+      <dt>อนุมัติ</dt><dd>${esc(r.approvedBy)} · ${esc(r.approvedAt)}</dd></dl>
+      <span class="st-sub">ปิดรอบแล้ว แก้ไม่ได้ · นับใหม่ให้สร้างรอบใหม่</span></div>`;
   }
-  return `<div class="st-wrap st-form"><table class="st-xl"><tbody>
-    <tr><td>ชื่อรอบ</td><td><input class="st-in" id="fName" maxlength="80" placeholder="เช่น นับสต๊อกสิ้นปี 2569" value="${esc(x.name)}"></td></tr>
-    <tr><td>วันที่นับ</td><td><input class="st-in" id="fDate" type="date" value="${esc(x.date)}" ${lock ? 'disabled' : ''}></td></tr>
-    <tr><td>เวลาตัดยอด</td><td><input class="st-in" id="fCut" type="datetime-local" value="${esc(String(x.cutoff).replace(' ', 'T'))}" ${lock ? 'disabled' : ''}></td></tr>
-    <tr><td>บัญชีสุ่มขั้นต่ำ</td><td><input class="st-in" id="fAud" type="number" min="0" max="100" step="1" value="${esc(x.settings.auditMin ?? ST.AUDIT_MIN)}"> % ของโลในแต่ละแถว</td></tr>
-  </tbody></table></div>
-  <div class="st-bar" style="margin-top:8px"><button class="st-btn p" data-act="round-save">${r ? 'บันทึกรอบ' : 'สร้างรอบ'}</button>
-    ${lock ? '<span>เริ่มนับแล้ว เปลี่ยนวันที่กับเวลาตัดยอดไม่ได้</span>' : ''}</div>`;
+  return `<div class="st-card"><div class="st-ch">${r ? 'รอบนี้' : 'รอบนับใหม่'}</div>
+    <label for="fName">ชื่อรอบ</label><input class="st-in" id="fName" maxlength="80" placeholder="เช่น นับสต๊อกสิ้นปี 2569" value="${esc(x.name)}">
+    <label for="fDate">วันที่นับ</label><input class="st-in" id="fDate" type="date" value="${esc(x.date)}" ${lock ? 'disabled' : ''}>
+    <label for="fCut">เวลาตัดยอด</label><input class="st-in" id="fCut" type="datetime-local" value="${esc(String(x.cutoff).replace(' ', 'T'))}" ${lock ? 'disabled' : ''}>
+    <label for="fAud">บัญชีสุ่มเอง ขั้นต่ำ</label>
+    <div class="st-row"><input class="st-in" id="fAud" type="number" min="0" max="100" step="1" value="${esc(x.settings.auditMin ?? ST.AUDIT_MIN)}"><span class="st-sub">% ของโลในแต่ละแถว</span></div>
+    <span class="st-sub">บัญชีเดินคู่นับทุกโลของทีมคู่อยู่แล้ว</span>
+    <button class="st-btn ${r ? '' : 'p'}" data-act="round-save">${r ? 'บันทึกรอบ' : 'สร้างรอบ'}</button>
+    ${lock ? '<span class="st-sub">เริ่มนับแล้ว เปลี่ยนวันที่กับเวลาตัดยอดไม่ได้</span>' : ''}</div>`;
 }
 
 function setupNew() {
-  return `<div class="st-h">รอบนับใหม่ <span class="st-sub">ตั้งชื่อ วันที่ และเวลาตัดยอด แล้วค่อยดึงยอดตั้งต้นกับแบ่งทีม</span></div>` + roundForm(null) + cfgMore();
+  return `<div class="st-new">${roundForm(null)}<span class="st-sub">สร้างรอบแล้ว: ดึงยอดตั้งต้น → แบ่งทีม → ส่งลิงก์คนนับ</span></div>` + cfgMore();
+}
+
+/**
+ * แถบช่วงงานบนสุด: รอบนี้อยู่ตรงไหน (นับ 2 วัน = ของวันนี้ วันที่ 2 เริ่มรอบ 1 ใหม่)
+ * เขียว = ผ่านแล้ว · ม่วง = ตอนนี้ · เทา = ยังไม่ถึง
+ */
+function stageBar(r, d2, tp) {
+  const next2 = d2 && !d2.on;
+  const items = [d2 && d2.on ? 'วันแรก' : 'ตั้งค่า', 'นับรอบ 1', 'นับรอบ 2', 'นับรอบ 3', next2 ? 'วันที่ 2' : 'ปิดรอบ'];
+  const st = r.status;
+  let cur = 0, sub = '';
+  if (st === 'ปิดแล้ว') cur = items.length;
+  else if (/^นับรอบ [123]$/.test(st)) { cur = +st.slice(-1); sub = 'กำลังนับ'; }
+  else if (st === 'วิเคราะห์') {
+    cur = Math.min(Math.max(tp, 1) + 1, 4);
+    sub = cur === 2 ? 'วิเคราะห์ · ทำแผน' : cur === 3 ? 'ไม่บังคับ' : next2 ? 'รอเปิดนับ' : 'ตรวจยอดสุดท้าย';
+  }
+  const day = d2 ? `<span class="day">${d2.on ? 'วันที่ 2' : 'วันแรก'}</span>` : '';
+  return `<div class="st-stage" role="list" aria-label="ช่วงงานของรอบนี้">${day}${items.map((t, i) =>
+    `<span role="listitem" class="${i < cur ? 'd' : i === cur ? 'on' : ''}"${i === cur ? ' aria-current="step"' : ''}>${i < cur ? '✓ ' : ''}${t}${i === cur && sub ? `<small>${sub}</small>` : ''}</span>`).join('')}</div>`;
 }
 
 function setupView() {
   const r = R();
   const p = prog();
-  const inv = ST.teamsOf(S.head.teams, 1).filter(t => t.kind === 'Inventory');
-  const aud = ST.teamsOf(S.head.teams, 1).filter(t => t.kind === 'Audit');
+  const t1 = ST.teamsOf(S.head.teams, 1);
+  const inv = t1.filter(t => t.kind === 'Inventory');
+  const aud = t1.filter(t => t.kind === 'Audit');
+  const nPair = ST.pairOf ? Object.keys(ST.pairOf(S.head.teams, 1)).length : 0;
   const locN = new Set(S.head.piles.map(x => x[0])).size;
-  const step = (no, what, ok, detail, act) =>
-    `<tr><td>${no}</td><td class="what">${what}</td><td class="dt"><span class="${ok ? 'yes' : 'no'}">${ok ? '✓' : '•'}</span> ${detail}</td><td class="st-do">${act}</td></tr>`;
-  const baseDetail = r.set
-    ? `ชุดที่ <b>${r.set}</b> · <b>${f(S.head.piles.length)}</b> กอง ใน <b>${f(locN)}</b> โล · แถวสุดท้ายในสมุด <b>${f(r.lastRow)}</b> · ดึงเมื่อ ${esc(r.pulledAt)}`
-    : `ยังไม่ได้ดึง — กดหลังเวลาตัดยอด (${esc(r.cutoff)}) เมื่อทีมลงสมุดครบแล้ว`;
   /* นับ 2 วัน: ทีมต้องครบทุกโลทั้งสองวันตั้งแต่ก่อนเริ่ม (วันที่ 2 ไม่ต้องกลับมาแบ่งทีมอีก) */
   const d2 = day2();
   const all = countLocsAll();
   const pa = d2 && !d2.on ? ST.progress(all, S.head.teams, S.log, { pass: 1, auditMin: auditMin() }) : p;
   const teamOk = inv.length > 0 && pa.unassigned === 0 && pa.total > 0;
-  const teamDetail = pa.total
-    ? `Inventory <b>${inv.length}</b> ทีม · มีทีมแล้ว <b>${f(pa.total - pa.unassigned)}/${f(pa.total)}</b> โล${pa.unassigned ? ` · <span class="no">ยังไม่มีทีม ${f(pa.unassigned)} โล</span>` : ''} · บัญชี <b>${aud.length}</b> คน ดู ${f(pa.audit.n)} โล`
-    : 'ยังไม่มีรายการ Location — ดึงยอดตั้งต้นก่อน';
-  const linkRow = `<span class="st-sub">ส่งใน LINE ให้คนนับ เปิดแล้วเลือกทีมกับชื่อตัวเอง ไม่ต้องล็อกอิน</span><span class="st-link">${esc(link())}</span>`;
-  const c1 = r.status === 'นับรอบ 1';
-  const after1 = r.pass > 0 && r.status !== 'ตั้งค่า' && !c1;
-  const go = r.status === 'ตั้งค่า'
-    ? `<button class="st-btn p" data-act="start" ${r.set && teamOk ? '' : 'disabled'}>เริ่มนับรอบ 1</button>`
-    : c1 && r.pass < 2 && !(d2 && d2.on) ? `<button class="st-btn" data-act="pause">กลับไปตั้งค่า</button>` : '';
-  const goDetail = r.status === 'ตั้งค่า'
-    ? (r.set && teamOk ? 'พร้อมแล้ว กดเริ่มเมื่อหยุดรับ-จ่ายของ คนนับจะส่งผลได้หลังจากนี้' : 'ต้องมียอดตั้งต้น และทุกโลมีทีม Inventory ก่อน')
-    : c1 ? `กำลังนับ${d2 ? (d2.on ? 'วันที่ 2' : 'วันแรก') : ''} · นับแล้ว <b>${f(p.done)}/${f(p.total)}</b> โล (${p.pct}%) · <button class="st-btn" data-go="progress">ดูความคืบหน้า</button>`
-    : `ปิดรับแล้ว · นับได้ <b>${f(p.done)}/${f(p.total)}</b> โล`;
+  const st = r.status, closed = st === 'ปิดแล้ว';
+  const c1 = st === 'นับรอบ 1';
+  const after1 = r.pass > 0 && st !== 'ตั้งค่า' && !c1;
   /* รอบ 2/3 ของวันนี้ (นับ 2 วัน: วันแรกเคลียร์โลวันแรก วันที่ 2 ทำเฉพาะโลวันที่ 2) */
   const tp = passTop(), dw = d2 ? (d2.on ? 'วันที่ 2 · ' : 'วันแรก · ') : '';
   const plan = todayPlan(planSaved()), plan3 = todayPlan(plan3Saved());
   const p2 = plan.length ? ST.progress2(plan, S.log) : null;
   const p3 = plan3.length ? ST.progressN(plan3, S.log, 3) : null;
   const skipTo = d2 && !d2.on ? 'เปิดนับวันที่ 2' : 'ปิดรอบ';
-  const r2Detail = !after1 ? 'ปิดรับนับรอบ 1 แล้วระบบเลือกโลที่ต้องนับซ้ำให้ ทีมอื่นเป็นคนนับ'
-    : !plan.length ? dw + `ยังไม่ได้บันทึกแผน — ไม่ต้องนับซ้ำก็ข้ามไป${skipTo}ได้`
-    : dw + `แผน <b>${f(plan.length)}</b> โล · ${tp >= 2 ? `นับแล้ว <b>${f(p2.done)}/${f(p2.total)}</b> (${p2.pct}%)` : 'ยังไม่เปิดนับ'}${r.status === 'นับรอบ 2' ? ' · <b>กำลังนับ</b>' : ''}`;
-  const r3Detail = !after1 || tp < 2 ? 'ไม่บังคับ · หลังนับรอบ 2 ระบบเลือกโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน ให้คนที่ยังไม่เคยนับโลนั้นนับ'
-    : !plan3.length ? dw + `ยังไม่ได้บันทึกแผน — ไม่ต้องนับรอบ 3 ก็ข้ามไป${skipTo}ได้`
-    : dw + `แผน <b>${f(plan3.length)}</b> โล · ${tp >= 3 ? `นับแล้ว <b>${f(p3.done)}/${f(p3.total)}</b> (${p3.pct}%)` : 'ยังไม่เปิดนับ'}${r.status === 'นับรอบ 3' ? ' · <b>กำลังนับ</b>' : ''}`;
-  const closed = r.status === 'ปิดแล้ว';
-  let d2Row = '';
+  /* ขั้นที่ต้องทำตอนนี้ = แถวสีม่วง ตรงกับแถบช่วงงานด้านบน · ปุ่มสีเต็มมีปุ่มเดียว อยู่ในแถวนี้ */
+  const cur = closed ? '' : st === 'ตั้งค่า' ? (!r.set ? '1' : !teamOk ? '2' : '4')
+    : c1 ? '4' : st === 'นับรอบ 2' ? '6' : st === 'นับรอบ 3' ? '7'
+    : tp < 2 ? '6' : tp < 3 ? '7' : d2 && !d2.on ? 'd2' : '8';
+  const pc = (key) => key === cur ? 'p' : '';
+  const bar = (q) => q ? `นับแล้ว <b>${f(q.done)}/${f(q.total)}</b> โล <span class="st-pg" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, q.pct))}%"></i></span> ${q.pct}%` : '';
+  /* แถวขั้นตอน: วงกลมเลข · ชื่อขั้น · ข้อความสั้น + ปุ่มต่อท้าย · ⓘ กางคำอธิบายยาวเป็นแถวใต้ */
+  const step = (key, no, what, state, detail, acts, more) => {
+    const k = 's:' + key, open = !!more && OPEN.has(k), s = key === cur ? 'cur' : state;
+    return `<tr class="${s}"><td class="nb"><span>${s === 'done' ? '✓' : no}</span></td><td class="what">${what}</td>
+      <td class="dt"><div class="ln"><span class="tx">${detail}</span>${acts || ''}${more ? `<button class="st-i ${open ? 'on' : ''}" data-open="${k}" aria-expanded="${open}" aria-label="รายละเอียด ${esc(what)}">i</button>` : ''}</div></td></tr>` +
+      (open ? `<tr class="info"><td></td><td colspan="2">${more}</td></tr>` : '');
+  };
+
+  /* 1 สมุด + ยอดตั้งต้น (เช็คสมุดก่อนนับรวมอยู่แถวนี้: ก่อนนับ และระหว่างนับวันแรก นับ 2 วันแก้สมุดของโลวันที่ 2 ก่อนเปิดวันที่ 2) */
+  const rdy = RDY && RDY.rid === r.id ? RDY : null;
+  const rdyN = rdy ? readyCount(rdy.res) : '';
+  const rdyTx = rdy ? ` · สมุด ${rdyN || '<span class="yes">ไม่มีอะไรต้องแก้</span>'}${rdy.chk.stop.length ? ' · <span class="no">สำเนาสมุดไม่ครบ</span>' : ''}` : '';
+  const rdyBtn = st === 'ตั้งค่า' || c1 || rdy
+    ? `<button class="st-btn" data-act="ready" ${S.busy || !WmsSettings.txUrl() ? 'disabled' : ''}>${rdy ? 'เช็คสมุดใหม่' : 'เช็คสมุด'}</button>` : '';
+  const s1 = step('1', 1, 'สมุด + ยอดตั้งต้น', r.set ? 'done' : 'idle',
+    (r.set ? `<b>${f(S.head.piles.length)}</b> กอง ใน <b>${f(locN)}</b> โล` : `ดึงหลังเวลาตัดยอด ${esc(String(r.cutoff).slice(11) || r.cutoff)} เมื่อทีมลงสมุดครบ`) + rdyTx,
+    rdyBtn + `<button class="st-btn ${pc('1')}" data-act="base" ${S.busy ? 'disabled' : ''}>${r.set ? 'ดึงใหม่' : 'ดึงยอดตั้งต้น'}</button>`,
+    `ยอดตั้งต้น: ${r.set ? `ชุดที่ <b>${r.set}</b> · แถวสุดท้ายในสมุด <b>${f(r.lastRow)}</b> · ดึงเมื่อ ${esc(r.pulledAt)}` : `ยังไม่ได้ดึง — กดหลังเวลาตัดยอด (${esc(r.cutoff)}) เมื่อทีมลงสมุดครบแล้ว`}<br>` +
+    `เช็คสมุดก่อนนับ: ${readyDetail(rdy)}`);
+
+  /* 2 ทีม/โซน */
+  const s2 = step('2', 2, 'ทีม/โซน', teamOk ? 'done' : r.set ? 'idle' : 'next',
+    pa.total
+      ? `Inventory <b>${inv.length}</b> ทีม · มีทีม <b>${f(pa.total - pa.unassigned)}/${f(pa.total)}</b> โล${pa.unassigned ? ` · <span class="no">ยังไม่มีทีม ${f(pa.unassigned)} โล</span>` : ''}` +
+        (aud.length ? ` · บัญชี <b>${aud.length}</b> คน${nPair ? (nPair === aud.length ? ' เดินคู่ทุกคน' : ` · เดินคู่ ${nPair}`) : ''}` : '')
+      : 'ดึงยอดตั้งต้นก่อน แล้วรายการโลจะขึ้น',
+    `<button class="st-btn ${pc('2')}" data-go="teams">แบ่งทีม</button>`,
+    pa.total ? `บัญชีดู <b>${f(pa.audit.n)}</b> จาก ${f(pa.total)} โล${d2 ? ' · นับ 2 วัน: แบ่งทีมให้ครบทุกโลทั้งสองวันตั้งแต่ก่อนเริ่ม วันที่ 2 ไม่ต้องกลับมาแบ่งใหม่' : ''}` : '');
+
+  /* 3 ลิงก์คนนับ: URL ยาวซ่อนหลัง ⓘ */
+  const s3 = step('3', 3, 'ลิงก์คนนับ', 'done', 'ลิงก์พร้อมส่งใน LINE',
+    `<button class="st-btn" data-act="copy">คัดลอก</button>${navigator.share ? '<button class="st-btn" data-act="share">แชร์</button>' : ''}`,
+    `คนนับเปิดแล้วเลือกทีมกับชื่อตัวเอง ไม่ต้องล็อกอิน<span class="st-link">${esc(link())}</span>`);
+
+  /* 4 นับรอบ 1 */
+  const ready = r.set && teamOk;
+  const s4 = st === 'ตั้งค่า'
+    ? step('4', 4, 'นับรอบ 1', 'next', ready ? 'พร้อมแล้ว · กดเมื่อหยุดรับ-จ่ายของ คนนับส่งผลได้หลังจากนี้' : 'ต้องมียอดตั้งต้น และทุกโลมีทีม Inventory ก่อน',
+      ready ? `<button class="st-btn p" data-act="start">เริ่มนับรอบ 1</button>` : '')
+    : c1 ? step('4', 4, 'นับรอบ 1', 'idle', (d2 ? (d2.on ? 'วันที่ 2 · ' : 'วันแรก · ') : '') + bar(p),
+      `<button class="st-btn p" data-act="close1">ปิดรับนับรอบ 1</button><button class="st-btn" data-go="progress">ความคืบหน้า</button>`,
+      'ปิดรับเมื่อทุกทีมนับเสร็จ เครื่องที่ยังค้างส่งยังส่งเข้ามาได้ ย้อนกลับไปนับต่อได้' +
+      /* ใช้น้อย กดพลาดแล้วหน้ากรอกปิด จึงซ่อนไว้ใต้ ⓘ */
+      (r.pass < 2 && !(d2 && d2.on) ? ` · ยังไม่ควรเริ่ม <button class="st-btn" data-act="pause">กลับไปตั้งค่า</button>` : ''))
+    : step('4', 4, 'นับรอบ 1', 'done', `ปิดรับแล้ว · นับได้ <b>${f(p.done)}/${f(p.total)}</b> โล`, '');
+
+  /* 5 วิเคราะห์ (ดูได้ตลอดตั้งแต่เริ่มนับ ไม่มีวันเสร็จ จึงไม่ติ๊ก) */
+  const s5 = step('5', 5, 'วิเคราะห์', r.pass ? 'idle' : 'next',
+    !r.pass ? 'ดูขาด/เกิน/วางผิดโล ได้ตั้งแต่เริ่มนับ'
+      : r.settings.summaryAt ? `บันทึกผลสรุปลงชีตล่าสุด ${esc(r.settings.summaryAt)} · ${f(r.settings.summaryRows)} แถว` : 'ดูขาด/เกิน/วางผิดโล ระหว่างนับได้เลย',
+    r.pass ? '<button class="st-btn" data-go="analyze">ดูผล</button>' : '');
+
+  /* 6 นับรอบ 2 */
+  const go2 = `<button class="st-btn ${pc('6')}" data-go="round2" data-r23="2">แผนรอบ 2</button>`;
+  const s6 = !after1 ? step('6', 6, 'นับรอบ 2', 'next', 'ปิดรับรอบ 1 แล้ว ระบบเลือกโลที่ต้องนับซ้ำให้ ทีมอื่นนับ', '')
+    : st === 'นับรอบ 2' ? step('6', 6, 'นับรอบ 2', 'idle', dw + bar(p2), `<button class="st-btn p" data-act="stop2">ปิดรับนับรอบ 2</button><button class="st-btn" data-go="round2" data-r23="2">แผนรอบ 2</button>`)
+    : tp >= 2 ? step('6', 6, 'นับรอบ 2', 'done', dw + `แผน <b>${f(plan.length)}</b> โล${p2 ? ` · นับแล้ว <b>${f(p2.done)}/${f(p2.total)}</b>` : ''}`, go2)
+    : step('6', 6, 'นับรอบ 2', 'idle', dw + (plan.length ? `แผน <b>${f(plan.length)}</b> โล · ยังไม่เปิดนับ` : `ยังไม่ได้ทำแผน · ไม่ต้องนับซ้ำก็ข้ามไป${skipTo}ได้`), go2,
+      'ดูผลวิเคราะห์ แล้วทำแผนในแท็บรอบ 2/3 · ระบบเลือกโลที่ต่างกับสมุดให้ ทีมอื่นเป็นคนนับ คนที่นับโลนั้นในรอบ 1 นับซ้ำไม่ได้');
+
+  /* 7 นับรอบ 3 (ไม่บังคับ) */
+  const go3 = `<button class="st-btn ${pc('7')}" data-go="round2" data-r23="3">แผนรอบ 3</button>`;
+  const s7 = !after1 || tp < 2 ? step('7', 7, 'นับรอบ 3', 'next', 'ไม่บังคับ · หลังรอบ 2', '',
+      'หลังนับรอบ 2 ระบบเลือกโลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน ให้คนที่ยังไม่เคยนับโลนั้นนับ')
+    : st === 'นับรอบ 3' ? step('7', 7, 'นับรอบ 3', 'idle', dw + bar(p3), `<button class="st-btn p" data-act="stop3">ปิดรับนับรอบ 3</button><button class="st-btn" data-go="round2" data-r23="3">แผนรอบ 3</button>`)
+    : tp >= 3 ? step('7', 7, 'นับรอบ 3', 'done', dw + `แผน <b>${f(plan3.length)}</b> โล${p3 ? ` · นับแล้ว <b>${f(p3.done)}/${f(p3.total)}</b>` : ''}`, go3)
+    : step('7', 7, 'นับรอบ 3', 'idle', dw + (plan3.length ? `แผน <b>${f(plan3.length)}</b> โล · ยังไม่เปิดนับ` : `ไม่บังคับ · ไม่ต้องนับรอบ 3 ก็ข้ามไป${skipTo}ได้`), go3);
+
+  /* วันที่ 2 (นับ 2 วัน) */
+  let sd = '';
   if (d2) {
     const is2 = ST.day2Test(d2);
     const n2 = all.filter(l => is2(l.loc)).length;
-    const detail = d2.on
-      ? `เปิดเมื่อ ${esc(r.settings.day2.when || '')} · โลวันแรกที่ขยับ <b>${f(d2.moved.length)}</b> โล${d2.moved.length ? ` ให้นับใหม่วันที่ 2 <span class="st-sub">${esc(d2.moved.slice(0, 8).join(', '))}${d2.moved.length > 8 ? ' …' : ''}</span>` : ''}`
-      : `วันแรก <b>${f(all.length - n2)}</b> โล · วันที่ 2 อีก <b>${f(n2)}</b> โล (โซน ${esc(d2.zones.join(', ') || '—')}${d2.locs.length ? ` + โลเปิด ${f(d2.locs.length)}` : ''}) — นับรอบ 1 → 2 → 3 ของโลวันแรกให้จบก่อน แล้วกดเมื่อรายการของวันแรกลงสมุดครบ และหยุดส่งของแล้ว · วันที่ 2 เริ่มรอบ 1 ใหม่${r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3' ? ` · <span class="no">ปิดรับ${esc(r.status)}ก่อน</span>` : ''}`;
-    const can = c1 || r.status === 'วิเคราะห์';
-    const btn = d2.on ? '' : `<button class="st-btn ${can ? 'p' : ''}" data-act="day2-open" ${can && !S.busy ? '' : 'disabled'}>เปิดนับวันที่ 2</button>`;
-    d2Row = step('', 'นับวันที่ 2', d2.on, detail, btn);
+    const can = c1 || st === 'วิเคราะห์';
+    sd = d2.on
+      ? step('d2', '', 'เปิดนับวันที่ 2', 'done', `เปิดเมื่อ ${esc(r.settings.day2.when || '')} · โลวันแรกที่ขยับ <b>${f(d2.moved.length)}</b> โล`, '',
+        d2.moved.length ? `โลวันแรกที่ขยับ นับใหม่วันที่ 2: ${esc(d2.moved.slice(0, 40).join(', '))}${d2.moved.length > 40 ? ' …' : ''}` : '')
+      : step('d2', '', 'เปิดนับวันที่ 2', can ? 'idle' : 'next',
+        `วันแรก <b>${f(all.length - n2)}</b> โล · วันที่ 2 อีก <b>${f(n2)}</b> โล${st === 'นับรอบ 2' || st === 'นับรอบ 3' ? ` · <span class="no">ปิดรับ${esc(st)}ก่อน</span>` : ''}`,
+        can ? `<button class="st-btn ${pc('d2')}" data-act="day2-open" ${S.busy ? 'disabled' : ''}>เปิดนับวันที่ 2</button>` : '',
+        `วันที่ 2 = โซน ${esc(d2.zones.join(', ') || '—')}${d2.locs.length ? ` + โลเปิด ${f(d2.locs.length)}` : ''} · นับรอบ 1 → 2 → 3 ของโลวันแรกให้จบก่อน แล้วกดเมื่อรายการของวันแรกลงสมุดครบ และหยุดส่งของแล้ว · ระบบดึงยอดให้เอง เช็คโลวันแรกที่ขยับ แล้ววันที่ 2 เริ่มรอบ 1 ใหม่`);
   }
-  const rdy = RDY && RDY.rid === r.id ? RDY : null;
-  /* ก่อนนับ และระหว่างนับวันแรก (นับ 2 วัน: แก้สมุดของโลวันที่ 2 ก่อนเปิดวันที่ 2) */
-  const rdyRow = r.status === 'ตั้งค่า' || r.status === 'นับรอบ 1' || rdy
-    ? step('', 'เช็คสมุดก่อนนับ', rdy && !rdy.res.bad && !rdy.chk.stop.length, readyDetail(rdy),
-      `<button class="st-btn" data-act="ready" ${S.busy || !WmsSettings.txUrl() ? 'disabled' : ''}>${rdy ? 'เช็คใหม่' : 'เช็คสมุด'}</button>`) : '';
-  return `<div class="st-h">ขั้นตอน</div>
-    <div class="st-wrap"><table class="st-xl st-steps"><tbody>
-      ${rdyRow}${step(1, 'ยอดตั้งต้น', r.set > 0, baseDetail, `<button class="st-btn ${r.set ? '' : 'p'}" data-act="base" ${S.busy ? 'disabled' : ''}>${r.set ? 'ดึงใหม่' : 'ดึงยอดตั้งต้น'}</button>`)}
-      ${step(2, 'ทีม/โซน', teamOk, teamDetail, `<button class="st-btn" data-go="teams">แบ่งทีม</button>`)}
-      ${step(3, 'ลิงก์คนนับ', true, linkRow, `<button class="st-btn" data-act="copy">คัดลอก</button>${navigator.share ? '<button class="st-btn" data-act="share">แชร์</button>' : ''}`)}
-      ${step(4, 'นับรอบ 1', r.status !== 'ตั้งค่า', goDetail, go)}
-      ${step(5, 'วิเคราะห์', after1, r.settings.summaryAt ? `บันทึกผลสรุปลงชีตล่าสุด ${esc(r.settings.summaryAt)} · ${f(r.settings.summaryRows)} แถว` : 'ดูขาด/เกิน/วางผิดโล ระหว่างนับได้เลย ปิดรับนับรอบ 1 เมื่อทุกทีมเสร็จ', r.pass ? '<button class="st-btn" data-go="analyze">ดูผล</button>' : '')}
-      ${step(6, 'นับรอบ 2', tp >= 2, r2Detail, after1 ? '<button class="st-btn" data-go="round2" data-r23="2">แผนรอบ 2</button>' : '')}
-      ${step(7, 'นับรอบ 3', tp >= 3, r3Detail, after1 && tp >= 2 ? '<button class="st-btn" data-go="round2" data-r23="3">แผนรอบ 3</button>' : '')}${d2Row}
-      ${step(8, 'ปิดรอบ', closed, closed ? `อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}` : 'ตรวจยอดสุดท้าย หัวหน้าอนุมัติ แล้วได้ไฟล์ Excel ปรับยอด (แอปไม่แก้สมุด)', after1 ? '<button class="st-btn" data-go="close">ยอดสุดท้าย</button>' : '')}
-    </tbody></table></div>
-    ${WmsSettings.txUrl() ? '' : '<div class="st-warn" style="margin-top:10px">ยังไม่มี URL Transaction ในหน้าตั้งค่า — ต้องมีก่อนดึงยอดตั้งต้น</div>'}
-    ${readyHtml(rdy)}
-    <div class="st-h">รอบนี้</div>` + roundForm(r) + hlogArea(r) + delArea(r) + cfgMore();
+
+  /* 8 ปิดรอบ */
+  const s8 = step('8', 8, 'ปิดรอบ', closed ? 'done' : after1 ? 'idle' : 'next',
+    closed ? `อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)}` : 'ตรวจยอดสุดท้าย หัวหน้าอนุมัติ → Excel ปรับยอด (แอปไม่แก้สมุด)',
+    after1 ? `<button class="st-btn ${pc('8')}" data-go="close">ยอดสุดท้าย</button>` : '');
+
+  return stageBar(r, d2, tp) +
+    (WmsSettings.txUrl() ? '' : '<div class="st-warn">ยังไม่มี URL Transaction ในหน้าตั้งค่า — ต้องมีก่อนดึงยอดตั้งต้น</div>') +
+    `<div class="st-setup"><div class="st-wrap"><table class="st-xl st-steps"><tbody>${s1}${s2}${s3}${s4}${s5}${s6}${s7}${sd}${s8}</tbody></table></div>${roundForm(r)}</div>` +
+    readyHtml(rdy) + setupTools(r);
+}
+
+/** แถวเครื่องมือท้ายหน้า: ประวัติหัวหน้า · การเชื่อมต่อ · ลบรอบ (กดแล้วกางด้านล่าง) */
+function setupTools(r) {
+  const cfgOpen = OPEN.has('#cfg');
+  const hl = HLOG && HLOG.rid === r.id;
+  return `<div class="st-tools">
+    ${hl ? '' : `<button class="st-btn" data-act="hlog" ${S.busy ? 'disabled' : ''} title="ใคร เมื่อไร ทำอะไร ค่าเดิม → ค่าใหม่ ทุกครั้งที่หัวหน้ากดบันทึก">ประวัติหัวหน้า</button>`}
+    <button class="st-btn" data-open="#cfg" aria-expanded="${cfgOpen}">การเชื่อมต่อ</button>
+    ${DEL ? '' : '<button class="st-btn r" data-act="del-open" title="สำหรับรอบทดลอง / รอบที่ตั้งผิด">ลบรอบนี้…</button>'}
+  </div>${cfgOpen ? cfgBox(false) : ''}${hlogArea(r)}${delArea(r)}`;
 }
 
 /** ประวัติหัวหน้า: ทุกครั้งที่หัวหน้ากดบันทึก ใคร เมื่อไร ทำอะไร ค่าเดิม → ค่าใหม่ (ใหม่สุดอยู่บน กดแถวดูข้อความเต็ม) */
 const HL_SHOW = 300;
 function hlogArea(r) {
   const btn = `<button class="st-btn" data-act="hlog" ${S.busy ? 'disabled' : ''}>${HLOG && HLOG.rid === r.id ? 'โหลดใหม่' : 'ประวัติหัวหน้า'}</button>`;
-  if (!HLOG || HLOG.rid !== r.id) return `<div class="st-bar" style="margin-top:14px">${btn}<span class="st-sub">ใคร เมื่อไร ทำอะไร ค่าเดิม → ค่าใหม่ ทุกครั้งที่หัวหน้ากดบันทึก</span></div>`;
+  if (!HLOG || HLOG.rid !== r.id) return '';   // ยังไม่เปิด: ปุ่มอยู่ในแถวเครื่องมือ (setupTools)
   const all = HLOG.rows;
   const list = all.map((h, i) => [h, i]).reverse().slice(0, HL_SHOW);
   const td = (v) => `<td class="c" title="${esc(v)}">${esc(v)}</td>`;
@@ -760,7 +881,7 @@ async function downloadHlog() {
 
 /** ลบรอบ (รอบทดลอง / ตั้งผิด): ซ่อนหลังปุ่มเล็ก กางแล้วต้องพิมพ์ชื่อรอบให้ตรงทุกตัว ปุ่มลบถึงจะกดได้ */
 function delArea(r) {
-  if (!DEL) return `<div class="st-bar" style="margin-top:14px"><button class="st-btn r" data-act="del-open">ลบรอบนี้…</button><span class="st-sub">สำหรับรอบทดลอง / รอบที่ตั้งผิด</span></div>`;
+  if (!DEL) return '';   // ปุ่ม "ลบรอบนี้…" อยู่ในแถวเครื่องมือ (setupTools)
   const n = S.raw.length;
   return `<div class="st-del">
     <b>ลบรอบ "${esc(r.name)}" (${esc(r.id)}) ทิ้งทั้งหมด</b>
