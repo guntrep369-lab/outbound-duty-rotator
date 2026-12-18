@@ -134,6 +134,9 @@ span.tx-ok::before{content:'✓ '}
 .tx-tbl tr.pk-on td{background:var(--wms-primary-light)}
 .pk-all{display:inline-flex;align-items:center;gap:6px;margin-left:12px;font-size:12px;font-weight:500;
   color:var(--wms-muted);cursor:pointer;vertical-align:middle}
+.tx-months{margin:0 0 10px}
+.tx-opt small{font-size:11px;font-weight:400;color:var(--wms-muted)}
+.tx-opt.on small{color:inherit}
 .pk-bar{position:sticky;bottom:12px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;
   margin-top:14px;padding:10px 12px;background:var(--wms-surface);border:1px solid var(--wms-primary);
   border-radius:var(--wms-radius);box-shadow:0 8px 24px rgba(15,23,42,.14);font-size:13px}
@@ -473,6 +476,7 @@ let TPICK_BUSY = false;
 let TDIR = '';          // short | over | moved การ์ดที่กดเลือกในแท็บ TRcloud เทียบ Report
 let DAILY = null;       // ผลเทียบรายวัน คิดครั้งเดียวต่อข้อมูลหนึ่งชุด
 let VIEW = 'day';       // day | sku
+let MONTH = '';         // เดือนที่ดูในเทียบรายวัน 'yyyy-mm' ค่าว่าง = เดือนล่าสุด 'all' = ทุกเดือน
 /* หน้าต่างที่เปิดอยู่: day = วันที่กดเข้ามา, cell = วัน|SKU ที่กดดูรายออเดอร์ ถ้ามีทั้งคู่จะมีปุ่มกลับไปรายการ SKU */
 let POP = null;
 let CELLS = null;       // ดัชนีรายละเอียดรายช่อง สร้างใหม่ทุกครั้งที่ DAILY ถูกล้าง
@@ -1825,12 +1829,51 @@ function tapAt(e, el) {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
+/* ── เลือกเดือน ไฟล์ที่มีหลายเดือน (ยังไม่ย้ายเดือนเก่าออก หรือไฟล์เก็บ) รายวันยาวหลายสิบแถว ── */
+
+const dayBad = (d) => !(d.status === 'ok' && (!d.rep || d.rep.status === 'ok'));
+
+/** เดือนที่มีในเทียบรายวัน เก่าไปใหม่ พร้อมจำนวนวันที่ไม่ตรง */
+function dayMonths(c) {
+  const by = new Map();
+  c.days.forEach((d) => {
+    const m = d.date.slice(0, 7);
+    const e = by.get(m) || { m, bad: 0 };
+    if (dayBad(d)) e.bad++;
+    by.set(m, e);
+  });
+  return [...by.values()].sort((a, b) => (a.m < b.m ? -1 : 1));
+}
+
+/** เดือนที่กรองอยู่ ค่าว่าง = ไม่กรอง (มีเดือนเดียว หรือเลือกทุกเดือน) เดือนที่เลือกไว้ไม่มีในข้อมูลชุดนี้ใช้เดือนล่าสุด */
+function pickedMonth(c) {
+  const list = dayMonths(c);
+  if (list.length < 2 || MONTH === 'all') return '';
+  return list.some((e) => e.m === MONTH) ? MONTH : list[list.length - 1].m;
+}
+
+function monthChips(c) {
+  const list = dayMonths(c);
+  if (list.length < 2) return '';
+  const on = pickedMonth(c);
+  const chip = (v, label, sub, active) => `<button class="tx-opt ${active ? 'on' : ''}" data-month="${v}" aria-pressed="${active}">${label}${sub ? ` <small>${sub}</small>` : ''}</button>`;
+  return `<div class="tx-bar tx-months">
+    ${list.map((e) => chip(e.m, esc(monthText(`${e.m}-01`)), e.bad ? `${f(e.bad)} วันไม่ตรง` : 'ตรงหมด', on === e.m)).join('')}
+    ${chip('all', 'ทุกเดือน', '', !on)}
+  </div>`;
+}
+
 function dayTable(c) {
+  const m = pickedMonth(c);
+  const days = m ? c.days.filter((d) => d.date.startsWith(m)) : c.days;
+  const tot = m
+    ? days.reduce((a, d) => ({ r: a.r + (d.r || 0), s: a.s + (d.s || 0), x: a.x + (d.x || 0), t: a.t + (d.t || 0) }), { r: 0, s: 0, x: 0, t: 0 })
+    : c.totals;
   return `<div class="tx-wrap"><table class="tx-tbl tx-m2 ${numClass(c)}">
     <thead><tr><th>วันที่</th>${numHead(c)}${resHead(c)}</tr></thead>
     <tbody>
-      ${c.days.map((d) => dayRow(c, d)).join('')}
-      <tr class="sum"><td class="k-top">รวม</td>${c.hasR ? `<td class="num">${f(c.totals.r)}</td>` : ''}<td class="num">${f(c.totals.s)}</td><td class="num">${f(c.totals.x)}</td><td class="num">${f(c.totals.t)}</td>${sumResults(c, c.totals)}</tr>
+      ${days.map((d) => dayRow(c, d)).join('')}
+      <tr class="sum"><td class="k-top">รวม${m ? ` ${esc(monthText(`${m}-01`))}` : ''}</td>${c.hasR ? `<td class="num">${f(tot.r)}</td>` : ''}<td class="num">${f(tot.s)}</td><td class="num">${f(tot.x)}</td><td class="num">${f(tot.t)}</td>${sumResults(c, tot)}</tr>
     </tbody>
   </table></div>`;
 }
@@ -1850,8 +1893,13 @@ function skuTable(c) {
 }
 
 function searchTable(c) {
-  const hit = c.rows.filter((r) => `${r.sku} ${r.name}`.toUpperCase().includes(Q));
-  if (!hit.length) return '<div class="tx-empty art-search">ไม่พบวันที่ไม่ตรงของ SKU นี้ ถ้าพิมพ์รหัสถูก แปลว่าตรงกันทุกวัน</div>';
+  const m = pickedMonth(c);
+  const hit = c.rows.filter((r) => (!m || r.date.startsWith(m)) && `${r.sku} ${r.name}`.toUpperCase().includes(Q));
+  if (!hit.length) {
+    return m
+      ? `<div class="tx-empty art-search">เดือน ${esc(monthText(`${m}-01`))} ไม่พบวันที่ไม่ตรงของ SKU นี้ กด <b>ทุกเดือน</b> เพื่อค้นทุกเดือน</div>`
+      : '<div class="tx-empty art-search">ไม่พบวันที่ไม่ตรงของ SKU นี้ ถ้าพิมพ์รหัสถูก แปลว่าตรงกันทุกวัน</div>';
+  }
   return `<div class="tx-wrap"><table class="tx-tbl tx-mc ${numClass(c)}">
     <thead><tr><th>วันที่</th><th>SKU</th>${numHead(c)}${resHead(c)}</tr></thead>
     <tbody>${hit.map((r) => skuDayRow(c, r, true)).join('')}</tbody>
@@ -1861,7 +1909,7 @@ function searchTable(c) {
 function dailyList() {
   const c = dailyResult();
   if (VIEW === 'sku') return skuTable(c);
-  return Q ? searchTable(c) : dayTable(c);
+  return monthChips(c) + (Q ? searchTable(c) : dayTable(c));
 }
 
 /** แถวที่นับไม่ได้ต้องเห็น ไม่งั้นยอดที่หายไปจะดูเหมือนตัดไม่ตรง */
@@ -2735,6 +2783,12 @@ $('body').addEventListener('click', (e) => {
     renderBody();
     return;
   }
+  const month = e.target.closest('[data-month]');
+  if (month) {
+    MONTH = month.dataset.month;
+    renderList();
+    return;
+  }
   const view = e.target.closest('[data-view]');
   if (view) {
     VIEW = view.dataset.view;
@@ -2749,6 +2803,7 @@ $('body').addEventListener('click', (e) => {
   const sku = e.target.closest('[data-sku]');
   if (sku) {
     VIEW = 'day';
+    MONTH = 'all';   // ตาราง SKU รวมทั้งช่วง กดมาแล้วต้องเห็นทุกวันของ SKU นั้น
     Q = sku.dataset.sku;
     renderBody();
     return;
