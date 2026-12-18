@@ -378,8 +378,10 @@ button.ct-c{cursor:pointer}
 .ct-team .ln b{font-weight:600;color:var(--wms-text)}
 .ct-aud{padding:8px 12px;border-radius:var(--wms-radius-sm);border:1px dashed var(--wms-border2);font-size:12.5px;color:var(--wms-muted)}
 .ct-aud b{color:var(--wms-text)}
-.ct-sel{margin-top:10px;padding:10px 12px;border-radius:var(--wms-radius-sm);border:1px solid var(--wms-border);background:var(--wms-surface);font-size:13px;line-height:1.6}
-.ct-sel .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ct-sel{position:fixed;right:16px;bottom:16px;z-index:40;width:min(660px,calc(100vw - 32px));max-height:min(62vh,560px);overflow:auto;
+  padding:0 12px 10px;border-radius:12px;border:1px solid var(--wms-border2);background:var(--wms-surface);box-shadow:0 12px 32px rgba(15,23,42,.2);font-size:13px;line-height:1.6}
+.ct-sel td.nm{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-sel .hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0 6px;background:var(--wms-surface);border-bottom:1px solid var(--wms-border)}
 .ct-sel .hd .sp{flex:1}
 .ct-tvhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .ct-tvhead .nm b{display:block;font-size:22px;line-height:1.3;color:var(--wms-text)}
@@ -1556,12 +1558,13 @@ async function saveTeams() {
 /* ── แท็บห้องควบคุม ─────────────────────────────────────────────────────
    ภาพรวมสดของวันนับ: ตัวเลขสรุป ผังคลังที่เปลี่ยนสีตามผลนับ ช่องทีม และเรื่องที่ต้องดู (ST.control)
    ใช้บันทึกนับที่หน้านี้ดึงอยู่แล้ว ไม่ถามสคริปต์เพิ่ม
+   กดช่องในผัง = กล่องรายละเอียดโลลอยมุมขวาล่าง ไม่ต้องเลื่อนลงไปดู (ปิด / กดช่องเดิม / Esc)
    โหมดจอทีวี (?tv=1) ไว้เปิดในคลังให้คนนับเห็น จึงไม่บอกว่าโลไหนต่างกับสมุด คนนับต้องนับโดยไม่รู้ยอด */
 
 const KEY_TARGET = 'wms:st:target';   // เวลาที่อยากให้เสร็จของแต่ละรอบ {รหัสรอบ: 'HH:mm'} เก็บในเครื่องหัวหน้า
 const CT_FLOW = 24;                   // แถวที่วาดเป็นตารางไม่ได้ (ชื่อซ้ำตำแหน่ง / ยาวมาก) เรียงต่อกันบรรทัดละเท่านี้
 const CT = {
-  rid: '', sel: '', team: '', cm: null,
+  rid: '', sel: '', selTop: 0, team: '', cm: null,
   prev: null,      // สีของแต่ละช่องตอนวาดครั้งก่อน ช่องที่เปลี่ยนจะเด้ง
   zones: null,     // โซนที่ครบแล้วตอนวาดครั้งก่อน โซนที่เพิ่งครบน้องกล่องฉลองหนึ่งครั้ง
   wasLeft: false,
@@ -1713,7 +1716,7 @@ function ctSel(cm) {
   if (!c || CT.tv) return '';
   const tn = (id) => { const t = cm.m.teams.find(x => x.id === id); return t ? t.name : id; };
   const rows = cm.lines.filter(x => x.loc === l && (x.sku || x.long)).map(x => `<tr><td><span class="st-g ${GCLS[x.group] || ''}">${esc(x.group)}</span></td>
-    <td>${esc(x.sku || '—')}</td><td class="mu">${esc(x.name)}</td><td>${esc(x.lot)}</td><td>${esc(x.po)}</td><td class="num">${f(x.book)}</td>
+    <td>${esc(x.sku || '—')}</td><td class="mu nm" title="${esc(x.name)}">${esc(x.name)}</td><td>${esc(x.lot)}</td><td>${esc(x.po)}</td><td class="num">${f(x.book)}</td>
     <td class="num">${x.inv === null || x.inv === undefined ? '—' : f(x.inv)}</td><td class="num ${x.diff < 0 ? 'neg' : x.diff > 0 ? 'pos' : ''}">${x.diff ? signed(x.diff) : ''}</td></tr>`).join('');
   return `<div class="ct-sel"><div class="hd"><b>${esc(l)}</b><span>${CT_STATE[c.s]}${c.team ? ' · ' + esc(tn(c.team)) : ''}${c.who.length ? ' · ' + esc(c.who.join(', ')) : ''}${c.at ? ' · ' + hm(c.at) : ''}</span>
       <span class="sp"></span>${cm.pass === 1 ? '<button class="st-btn" data-act="ct-analyze">ดูในวิเคราะห์</button>' : ''}<button class="st-btn" data-act="ct-clear">ปิด</button></div>
@@ -1772,11 +1775,13 @@ function controlView() {
 
   return `${head}<div class="ct-kpis">${kpis}</div>${alertsHtml}
     <div class="ct-grid"><div>${ctMap(m)}${ctSel(cm)}</div><div class="ct-side">${side || '<div class="ct-aud">ยังไม่มีทีม แบ่งทีมในแท็บทีม/โซน</div>'}${audit}</div></div>
-    ${tv ? '' : '<div class="st-note">กดช่องในผังเพื่อดูผลนับของโลนั้น · กดทีมเพื่อดูเฉพาะแถวของทีม · เวลาคาดว่าเสร็จคิดจากความเร็วครึ่งชั่วโมงล่าสุดของแต่ละทีม · อัปเดตเองทุก 20 วินาที</div>'}`;
+    ${tv ? '' : '<div class="st-note">กดช่องในผังเพื่อดูผลนับของโลนั้น (กล่องขึ้นมุมขวาล่าง กด Esc ปิด) · กดทีมเพื่อดูเฉพาะแถวของทีม · เวลาคาดว่าเสร็จคิดจากความเร็วครึ่งชั่วโมงล่าสุดของแต่ละทีม · อัปเดตเองทุก 20 วินาที</div>'}`;
 }
 
 /** หลังวาด: จำสีของแต่ละช่องไว้เทียบรอบหน้า และฉลองโซนที่เพิ่งครบ (เปิดแท็บครั้งแรกไม่ฉลองของที่ครบไปก่อนแล้ว) */
 function controlAfter() {
+  const box = document.querySelector('.ct-sel');
+  if (box && CT.selTop) box.scrollTop = CT.selTop;
   const cm = CT.cm;
   if (!cm) return;
   const m = cm.m;
@@ -1823,7 +1828,13 @@ function setTv(on) {
 
 /* นาฬิกาบนจอทีวีเดินเองระหว่างรอข้อมูลรอบถัดไป */
 setInterval(() => { const el = $('ctClock'); if (el) el.textContent = hm(Date.now()); }, 10000);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && CT.tv && TAB === 'control' && !document.fullscreenElement) setTv(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || TAB !== 'control') return;
+  if (CT.tv && !document.fullscreenElement) setTv(false);
+  else if (!CT.tv && CT.sel) { CT.sel = ''; paintBody(); }
+});
+/* กล่องรายละเอียดโลลอยอยู่มุมขวาล่าง วาดใหม่ทุก 20 วิ จำตำแหน่งเลื่อนในกล่องไว้ ไม่ให้เด้งกลับบนสุด */
+document.addEventListener('scroll', (e) => { if (e.target && e.target.classList && e.target.classList.contains('ct-sel')) CT.selTop = e.target.scrollTop; }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && CT.tv && TAB === 'control') wake(); });
 
 /* ── แท็บความคืบหน้า ─────────────────────────────────────────────────── */
@@ -3556,7 +3567,7 @@ document.addEventListener('click', (e) => {
     touch();
     return;
   }
-  if (d.cell) { CT.sel = CT.sel === d.cell ? '' : d.cell; paintBody(); return; }
+  if (d.cell) { CT.sel = CT.sel === d.cell ? '' : d.cell; CT.selTop = 0; paintBody(); return; }
   if (d.ctTeam) { CT.team = CT.team === d.ctTeam ? '' : d.ctTeam; paintBody(); return; }
   const act = d.act;
   if (act === 'reload') loadRounds();

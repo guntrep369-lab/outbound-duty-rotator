@@ -2016,7 +2016,9 @@ describe('ห้องควบคุมการนับ — หน้าห�
   it('จอทีวีซ่อนเมนูกับแท็บ จึงเปิดได้เฉพาะตอนมีรอบให้ดู และกดออกได้ทั้งปุ่มกับ Esc', () => {
     expect(IDX).toMatch(/classList\.toggle\('st-tv', CT\.tv && TAB === 'control' && !!S\.head && S\.rid !== 'new'/);
     expect(IDX).toMatch(/else if \(act === 'tv-exit'\) setTv\(false\);/);
-    expect(IDX).toMatch(/e\.key === 'Escape' && CT\.tv && TAB === 'control' && !document\.fullscreenElement\) setTv\(false\)/);
+    expect(IDX).toMatch(/if \(e\.key !== 'Escape' \|\| TAB !== 'control'\) return;\s+if \(CT\.tv && !document\.fullscreenElement\) setTv\(false\);/);
+    /* Esc นอกจอทีวี = ปิดกล่องรายละเอียดโลที่ลอยอยู่ */
+    expect(IDX).toMatch(/else if \(!CT\.tv && CT\.sel\) \{ CT\.sel = ''; paintBody\(\); \}/);
   });
 });
 
