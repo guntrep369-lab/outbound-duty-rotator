@@ -1038,16 +1038,24 @@
   function day2Plan(piles, zones, openToo) {
     var z = {}, zl = [];
     (zones || []).forEach(function (x) { var u = up(x); if (u && !z[u]) { z[u] = 1; zl.push(u); } });
-    var seen = {}, locs = [];
-    if (openToo) {
-      (piles || []).forEach(function (p) {
-        var u = up(p[0]);
-        if (!p[7] || !u || seen[u] || z[up(parseLoc(u).zone)]) return;
-        seen[u] = 1;
-        locs.push(u);
-      });
-    }
+    var locs = openToo ? openLocs(piles).filter(function (u) { return !z[up(parseLoc(u).zone)]; }) : [];
     return { zones: zl, locs: locs.sort(locCmp), openToo: openToo ? 1 : 0 };
+  }
+
+  /**
+   * โลเปิดขายที่ไปนับวันที่ 2 (สถานะเปิดในยอดตั้งต้น) ไม่ซ้ำ
+   * QA / IQA / RIB เป็นที่พักของ ไม่ได้หยิบขายระหว่างนับ นับวันแรกเสมอ แม้มีของใส่ว่าเปิด (ผู้ใช้บอก 2026-11-22, 2026-12-18)
+   * ถ้าจะนับวันที่ 2 จริง ๆ เลือกเป็นโซนวันที่ 2 ทั้งโซนได้
+   */
+  function openLocs(piles) {
+    var seen = {}, out = [];
+    (piles || []).forEach(function (p) {
+      var u = up(p && p[0]);
+      if (!p || !p[7] || !u || seen[u] || SPECIAL.indexOf(parseLoc(u).zone) !== -1) return;
+      seen[u] = 1;
+      out.push(u);
+    });
+    return out;
   }
 
   var DAY2_SLACK = 15 * 60000;   // นาฬิกามือถือคลาดจากชีตได้ไม่กี่นาที ใช้เฉพาะแถวที่ต้องเชื่อเวลาบนเครื่อง
@@ -3473,7 +3481,7 @@
     skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty, dupPile: dupPile,
     qtyOf: qtyOf, poChoices: poChoices, lotChoices: lotChoices,
     movesAfter: movesAfter, countLink: countLink, parseLink: parseLink,
-    day2Of: day2Of, day2Test: day2Test, day2Wait: day2Wait, day2Plan: day2Plan, voidMoved: voidMoved, day2Moved: day2Moved, countedAt: countedAt,
+    day2Of: day2Of, day2Test: day2Test, day2Wait: day2Wait, day2Plan: day2Plan, openLocs: openLocs, voidMoved: voidMoved, day2Moved: day2Moved, countedAt: countedAt,
     CTRL: CTRL, control: control, cellPos: cellPos, spanText: spanText,
   };
 })();

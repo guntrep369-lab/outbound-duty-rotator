@@ -1648,6 +1648,18 @@ describe('นับ 2 วัน', () => {
     expect(S.day2Plan(piles, ['A'], false)).toEqual({ zones: ['A'], locs: [], openToo: 0 });
   });
 
+  it('day2Plan: QA / IQA / RIB มีของใส่ว่าเปิด ก็ยังนับวันแรก · เลือกเป็นโซนวันที่ 2 เองได้', () => {
+    const piles = [
+      ['QA', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['IQA', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['RIB', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['C-01-02', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+    ];
+    expect(S.openLocs(piles)).toEqual(['C-01-02']);
+    expect(S.day2Plan(piles, ['S', 'A', 'B'], true).locs).toEqual(['C-01-02']);
+    expect(S.day2Test(S.day2Plan(piles, ['QA'], true))('QA')).toBe(true);
+  });
+
   it('voidMoved: โลวันแรกที่ขยับ ผลนับก่อนเปิดวันที่ 2 ไม่ใช้ · นับใหม่หลังเปิดอยู่ครบ · โลอื่นไม่โดน', () => {
     const at = Date.parse('2026-11-16T08:00:00+07:00');
     const d = day2({ on: 1, at, moved: ['R1-01-01'] });

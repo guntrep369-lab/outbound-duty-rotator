@@ -198,6 +198,7 @@ select.st-in{cursor:pointer;padding-right:2px}
 .tz-tile em{margin-top:2px;padding:0 5px;border-radius:4px;font-style:normal;font-size:10.5px;font-weight:600}
 .tz-tile em.a{background:#FEF3C7;color:#92400E}
 .tz-tile em.d{background:rgba(255,255,255,.75);color:#334155}
+.tz-tile i.ls{max-width:340px;margin-top:2px;font-style:normal;font-size:10.5px;line-height:1.35;text-align:left;opacity:.9;word-break:break-word}
 .tz-tile:hover{border-color:currentColor}
 .tz-tile.none{background:#FEF2F2;color:#B91C1C;border:1.5px dashed #F87171}
 .tz-tile.skip{background:#F1F5F9;color:#94A3B8}
@@ -1150,7 +1151,8 @@ function teamName(id) { const t = D().teams.find(x => x.id === id); return t ? t
    ตารางเดิมที่เลือกทีละแถว (teamsTable) ยังเปิดได้ที่ "ดูแบบตาราง" ทั้งสองแบบแก้ร่างเดียวกัน บันทึกแบบเดียวกัน */
 const TZ_COL = [['#E0E7FF', '#3730A3'], ['#D1FAE5', '#065F46'], ['#FFEDD5', '#9A3412'], ['#FCE7F3', '#9D174D'],
   ['#E0F2FE', '#075985'], ['#ECFCCB', '#3F6212'], ['#F3E8FF', '#6B21A8'], ['#FEF3C7', '#92400E']];
-let TZ_TABLE = false;   // เปิดตารางแบบเดิมอยู่
+let TZ_TABLE = false;
+const TZ_OTHER = 12;   // กล่อง "อื่นๆ" โชว์ชื่อโลได้เท่านี้ ที่เหลือดูในป้ายลอย   // เปิดตารางแบบเดิมอยู่
 let PAINT = '';         // สีที่ถือไว้ระบาย: รหัสทีม Inventory / ST.SKIP (ไม่นับ) / 'a:'+รหัสบัญชีสุ่ม · '' = ยังไม่เลือก
 
 function tzCol(d, id) {
@@ -1282,7 +1284,7 @@ function teamsView() {
   /* ② วิธีนับ: วันนับ + แร็คชั้นบน */
   const dz = d.day2;
   const zl = [...new Set(gl.map(g => g.zone))];
-  const openLoc = new Set((S.head ? S.head.piles : []).filter(p => p[7]).map(p => ST.up(p[0])));
+  const openLoc = new Set(ST.openLocs(S.head ? S.head.piles : []));   // QA / IQA / RIB นับวันแรกเสมอ
   const openIn = (g) => g.locs.filter(l => openLoc.has(ST.up(l))).length;
   const day2N = (g) => !dz || d.inv[g.group] === ST.SKIP ? 0 : dz.zones.includes(g.zone) ? g.n : dz.open ? openIn(g) : 0;
   const n2 = gl.reduce((a, g) => a + day2N(g), 0);
@@ -1297,7 +1299,7 @@ function teamsView() {
         <label class="st-ck"><input type="checkbox" data-day2open ${dz.open ? 'checked' : ''} ${lock}> + โลเปิดขายในโซนอื่น <b>${f(openOther)}</b></label>
         <span class="st-sub">วันแรก <b>${f(nAll - n2)}</b> · วันที่ 2 <b>${f(n2)}</b> โล</span>` : ''}
       ${ib('tz:day', 'อธิบายวันนับ')}</div>
-    ${OPEN.has('tz:day') ? '<div class="tz-info">นับ 2 วัน = วันแรกนับโลที่ไม่มีของขายออก · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก ตอนสต๊อกนิ่งแล้ว (ตัดยอดเช้าวันที่ 2) · กล่องแถวที่นับวันที่ 2 มีป้าย "วัน 2"</div>' : ''}
+    ${OPEN.has('tz:day') ? '<div class="tz-info">นับ 2 วัน = วันแรกนับโลที่ไม่มีของขายออก · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก ตอนสต๊อกนิ่งแล้ว (ตัดยอดเช้าวันที่ 2) · กล่องแถวที่นับวันที่ 2 มีป้าย "วัน 2" · QA / IQA / RIB นับวันแรกเสมอ แม้มีของใส่ว่าเปิด (อยากให้ไปวันที่ 2 ให้กดชิปโซนนั้น)</div>' : ''}
     ${!hasR && !hi ? '' : `<div class="tz-line"><span class="lb">แร็คชั้นบน</span>
       <button class="st-chip ${hi ? '' : 'on'}" data-hi="0">ทีมเดียวนับทุกชั้น</button><button class="st-chip ${hi ? 'on' : ''}" data-hi="${hi || ST.HI_DEF}">แยกให้ทีมรถยก</button>
       ${hi ? `<select class="st-in tz-lv" id="hiLv" aria-label="ชั้นบนเริ่มที่ชั้น">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === hi ? 'selected' : ''}>ชั้น ${n} ขึ้นไป</option>`).join('')}</select>
@@ -1315,9 +1317,12 @@ function teamsView() {
     const a = iv && iv !== ST.SKIP && d.aud[g.group] ? d.teams.find(t => t.id === d.aud[g.group]) : null;
     const lv = lvText(g);
     const day = !dz || iv === ST.SKIP ? '' : dz.zones.includes(g.zone) ? '<em class="d">วัน 2</em>' : dz.open && openIn(g) ? `<em class="d">${f(openIn(g))} โล วัน 2</em>` : '';
-    const tip = `${g.group} · ${iv === ST.SKIP ? 'ไม่นับ' : iv ? teamName(iv) : 'ยังไม่มีทีม'}${a ? ` · บัญชี ${a.name || a.id}${a.pair ? ' (เดินคู่)' : ' (สุ่ม)'}` : ''}${hiBad(g) ? ' · ชั้นบนแต่ทีมนี้ไม่ได้ติ๊กรถยก' : ''}`;
+    /* แถว "อื่นๆ" = รวมโลชื่อแปลก ๆ ไว้กล่องเดียว โชว์ชื่อโลให้เห็นว่าคืออะไร */
+    const other = g.group === ST.OTHER ? g.locs.slice().sort(ST.locCmp) : null;
+    const otherTx = other ? other.slice(0, TZ_OTHER).join(', ') + (other.length > TZ_OTHER ? ` +${f(other.length - TZ_OTHER)}` : '') : '';
+    const tip = `${g.group}${other ? ` (${other.join(', ')})` : ''} · ${iv === ST.SKIP ? 'ไม่นับ' : iv ? teamName(iv) : 'ยังไม่มีทีม'}${a ? ` · บัญชี ${a.name || a.id}${a.pair ? ' (เดินคู่)' : ' (สุ่ม)'}` : ''}${hiBad(g) ? ' · ชั้นบนแต่ทีมนี้ไม่ได้ติ๊กรถยก' : ''}`;
     return `<button class="tz-tile ${!iv ? 'none' : iv === ST.SKIP ? 'skip' : ''} ${hiBad(g) ? 'bad' : ''}" data-tile="${esc(g.group)}" ${c ? `style="background:${c[0]};color:${c[1]}"` : ''} title="${esc(tip)}">
-      <b>${esc(g.group)}</b>${lv ? `<small>${lv}</small>` : ''}<span>${f(g.n)} โล</span>${a && !a.pair ? `<em class="a">${esc(a.name || a.id)}</em>` : ''}${day}</button>`;
+      <b>${esc(g.group)}</b>${lv ? `<small>${lv}</small>` : ''}<span>${f(g.n)} โล</span>${other ? `<i class="ls">${esc(otherTx)}</i>` : ''}${a && !a.pair ? `<em class="a">${esc(a.name || a.id)}</em>` : ''}${day}</button>`;
   };
   let zones = '';
   zl.forEach(z => {
@@ -1396,7 +1401,7 @@ function teamsTable() {
   /* นับ 2 วัน: โซนที่เลือกนับวันที่ 2 ทั้งโซน + โลที่สมุดบอกว่าเปิดขายอยู่ในโซนอื่น */
   const dz = d.day2;
   const zl = [...new Set(gl.map(g => g.zone))];
-  const openLoc = new Set((S.head ? S.head.piles : []).filter(p => p[7]).map(p => ST.up(p[0])));
+  const openLoc = new Set(ST.openLocs(S.head ? S.head.piles : []));   // QA / IQA / RIB นับวันแรกเสมอ
   const openIn = (g) => g.locs.filter(l => openLoc.has(ST.up(l))).length;
   const day2N = (g) => !dz || d.inv[g.group] === ST.SKIP ? 0 : dz.zones.includes(g.zone) ? g.n : dz.open ? openIn(g) : 0;
   const n2 = gl.reduce((a, g) => a + day2N(g), 0);
@@ -1427,7 +1432,8 @@ function teamsTable() {
     }
     const iv = d.inv[g.group] || '';
     const lv = lvText(g);
-    rows += `<tr><td class="k">${esc(g.group)}${lv ? ` <small class="mu">${lv}</small>` : ''}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
+    const oth = g.group === ST.OTHER ? g.locs.slice().sort(ST.locCmp) : null;
+    rows += `<tr><td class="k">${esc(g.group)}${lv ? ` <small class="mu">${lv}</small>` : ''}${oth ? `<br><small class="mu" title="${esc(oth.join(', '))}">${esc(oth.slice(0, TZ_OTHER).join(', ') + (oth.length > TZ_OTHER ? ` +${f(oth.length - TZ_OTHER)}` : ''))}</small>` : ''}</td><td class="num">${f(g.n)}</td><td class="num mu">${f(gp[g.group])}</td>${dz ? `<td class="mu">${iv === ST.SKIP ? '—' : dayOf(g)}</td>` : ''}
       <td><select class="st-in ${!iv || hiBad(g) ? 'none' : iv === ST.SKIP ? 'skip' : ''}" data-inv="${esc(g.group)}" aria-label="ทีม Inventory แถว ${esc(g.group)}">${opt(invT, iv === ST.SKIP ? '' : iv, 'ยังไม่มีทีม')}<option value="${ST.SKIP}" ${iv === ST.SKIP ? 'selected' : ''}>ไม่นับ</option></select></td>
       <td>${pairBy[iv] ? `<span class="mu" title="บัญชีเดินคู่ทีมนี้ เปลี่ยนที่ช่องเดินคู่ในตารางทีม">${esc(pairBy[iv].name || pairBy[iv].id)} · เดินคู่</span>`
         : `<select class="st-in" data-aud="${esc(g.group)}" aria-label="บัญชีแถว ${esc(g.group)}">${opt(audT.filter(t => !t.pair), d.aud[g.group] || '', '—')}</select>`}</td></tr>`;
