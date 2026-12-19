@@ -2827,7 +2827,21 @@ describe('ลิงก์ Audit — ทีม Audit นับแยกเอง 
     const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
     expect(page).toContain('data-act="xlsx"');
     expect(page).toMatch(/ST\.lookSheet\(rows, \{ miss: res\.miss/);
-    expect(page).toMatch(/const rows = res\.rows\.filter\(inView\);/);
+    expect(page).toMatch(/const rows = pk\.length \? pk : res\.rows\.filter\(inView\);/);
+  });
+
+  /* Audit อยากโหลดเฉพาะบางตัว: ติ๊กหน้าแถว สะสมข้ามการค้น แล้วปุ่ม Excel โหลดเฉพาะที่ติ๊ก (2026-12-19) */
+  it('audit.html ติ๊กเลือก SKU ได้ · Excel โหลดเฉพาะที่ติ๊ก · ไม่ติ๊ก = โหลดที่ขึ้นอยู่เหมือนเดิม', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/audit.html'), 'utf8');
+    expect(page).toContain('pick: new Set()');
+    expect(page).toContain('data-pick="${esc(s.k)}"');
+    expect(page).toContain('id="pickAll"');
+    expect(page).toContain("function picked() { return A.pick.size ? A.index.filter(s => A.pick.has(s.k)) : []; }");
+    expect(page).toContain('`⬇ Excel ${f(pk.length)} SKU ที่เลือก`');
+    expect(page).toContain('data-act="unpick"');
+    expect(page).toContain("if (e.target.closest('.ck')) return;");   // ติ๊กแล้วแถวไม่เปิด/ปิด
+    expect(page).toContain('<td colspan="7">');                         // มีคอลัมน์ติ๊กเพิ่ม
+    expect(page).toMatch(/\.chips\{flex-wrap:wrap;overflow:visible\}/); // มือถือ: ปุ่ม Excel ไม่หลบไปขวาสุด
   });
 });
 

@@ -68,6 +68,13 @@ table.xl{width:100%;border-collapse:collapse;font-size:13px}
 .xl td.sku .nm2{display:none;white-space:normal}
 .xl td.qty{font-size:15px;font-weight:700}
 .xl td.chev{width:22px;color:var(--wms-muted);text-align:center}
+/* ติ๊กเลือก SKU ไว้โหลด Excel เฉพาะตัวที่ต้องการ · ทั้งช่องกดได้ ไม่ต้องเล็งกล่องเล็ก */
+.xl .ck{width:36px;padding:0;text-align:center;vertical-align:middle}
+.xl .ck label{display:flex;align-items:center;justify-content:center;min-height:38px;cursor:pointer}
+.xl .ck input{width:18px;height:18px;accent-color:var(--wms-primary);cursor:pointer}
+.xl tr.sk.pk td{background:#F5F3FF}
+.chip.pick{background:#EDE9FE;color:#5B21B6}
+.chips .au-btn.go{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .tag.ok{background:#D1FAE5;color:#065F46}
 .tag.left{background:#FEF3C7;color:#92400E}
@@ -104,6 +111,9 @@ table.locs{width:100%;border-collapse:collapse;font-size:12.5px}
   .xl .lg,.locs th.tm,.locs td.tm{display:none}
   .locs .tm2{display:block}
   .xl td,.xl th{padding:7px 6px}
+  /* ปุ่ม Excel / ล้างที่เลือก ขึ้นบรรทัดของตัวเอง ไม่ซ่อนอยู่ขวาสุดที่ต้องปัดหา */
+  .chips{flex-wrap:wrap;overflow:visible}
+  .chips .sp{flex-basis:100%;height:0}
 }
 @media (min-width:641px){ .locs td.lp .po2,.locs .tm2{display:none} }
 .locs .tm2{font-size:11px;color:var(--wms-muted);margin-top:2px;white-space:nowrap}
@@ -135,7 +145,7 @@ const FULL_MS = 10 * 60000;    // ดึงใหม่ทั้งชุดท�
 
 const L = ST.parseLookLink(location.hash);
 /* rows = แถวบันทึกนับตามเลขแถวในชีต · since = แถวสุดท้ายที่อ่านแล้ว */
-const A = { base: null, rows: new Map(), since: 0, round: null, index: [], q: '', view: 'all', open: new Set(), at: 0, fullAt: 0, loading: false, err: '' };
+const A = { base: null, rows: new Map(), since: 0, round: null, index: [], q: '', view: 'all', open: new Set(), pick: new Set(), at: 0, fullAt: 0, loading: false, err: '' };
 
 /* ── โหลด ─────────────────────────────────────────────────────────────── */
 
@@ -211,7 +221,7 @@ function shell() {
     <div class="help" id="help" hidden>ตัวเลข = ที่ทีม Inventory นับได้ (ไม่ใช่ยอดในสมุด) · โลที่นับซ้ำแล้วใช้ตัวเลขรอบล่าสุด (รอบ 2 หรือ 3)<br>
       นับครบ = ทุกโลของ SKU นี้นับแล้ว · โลของ SKU = โลที่สมุดบอกว่ามี กับโลที่ Inventory นับเจอ<br>
       วางรายการ SKU จาก Excel (Ctrl+V) ได้ทีละหลายตัว · แตะแถวเพื่อดูราย Location / LOT / PO<br>
-      ปุ่ม Excel โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ ได้ราย SKU กับราย Location / LOT / PO ไว้กระทบกับที่นับเอง</div>
+      ติ๊กหน้าแถวเพื่อโหลด Excel เฉพาะตัวที่เลือก (ค้นตัวอื่นแล้วติ๊กเพิ่มได้) · ไม่ติ๊ก = ปุ่ม Excel โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ ได้ราย SKU กับราย Location / LOT / PO ไว้กระทบกับที่นับเอง</div>
   </div><div id="list"></div>`;
 }
 
@@ -252,14 +262,24 @@ function locsTable(s) {
 /** SKU ที่ขึ้นตามชิป ทั้งหมด / นับครบ / ยังไม่ครบ */
 function inView(s) { return A.view === 'all' || (A.view === 'full' ? s.full : !s.full); }
 
+/** SKU ที่ติ๊กไว้ (ข้ามการค้นได้) เรียงตามรายการ · ตัวที่หายจากรอบแล้วไม่นับ */
+function picked() { return A.pick.size ? A.index.filter(s => A.pick.has(s.k)) : []; }
+
 function paintList() {
   const res = ST.lookFind(A.index, A.q);
   const nFull = res.rows.filter(s => s.full).length;
-  const rows = res.rows.filter(inView);
+  const pk = picked();
+  if (A.view === 'pick' && !pk.length) A.view = 'all';
+  const rows = A.view === 'pick' ? pk : res.rows.filter(inView);
+  if (A.view === 'pick') res.miss = [];
   $('chips').innerHTML = [['all', 'ทั้งหมด', res.rows.length, ''], ['full', 'นับครบ', nFull, 'ok'], ['left', 'ยังไม่ครบ', res.rows.length - nFull, 'left']]
+    .concat(pk.length ? [['pick', '☑ ที่เลือก', pk.length, 'pick']] : [])
     .map(([v, t, n, c]) => `<button type="button" class="chip ${c} ${A.view === v ? 'on' : ''}" data-view="${v}">${t}<b>${f(n)}</b></button>`).join('') +
-    `<span class="sp"></span><button type="button" class="au-btn" data-act="xlsx" ${rows.length && !XL.busy ? '' : 'disabled'}
-      title="โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ (ค้น / วางรายการ SKU ก่อน)">${XL.busy ? 'กำลังสร้าง…' : `⬇ Excel ${f(rows.length)} SKU`}</button>` +
+    `<span class="sp"></span>` +
+    (pk.length ? `<button type="button" class="au-btn" data-act="unpick">ล้างที่เลือก</button>` : '') +
+    `<button type="button" class="au-btn ${pk.length ? 'go' : ''}" data-act="xlsx" ${(pk.length || rows.length) && !XL.busy ? '' : 'disabled'}
+      title="${pk.length ? 'โหลดเฉพาะ SKU ที่ติ๊กไว้' : 'โหลดเฉพาะ SKU ที่ขึ้นอยู่ตอนนี้ (ค้น / วางรายการ / ติ๊กเลือกก่อน)'}">${XL.busy ? 'กำลังสร้าง…'
+      : pk.length ? `⬇ Excel ${f(pk.length)} SKU ที่เลือก` : `⬇ Excel ${f(rows.length)} SKU`}</button>` +
     `<button type="button" class="info" data-act="help">ⓘ อ่านตัวเลขยังไง</button>`;
   if (rows.length === 1) A.open.add(rows[0].k);
   const miss = res.miss.length ? `<div class="miss">ไม่มีในรอบนี้ (สมุดไม่มี และ Inventory ไม่ได้นับเจอ): ${res.miss.map(esc).join(', ')}</div>` : '';
@@ -268,20 +288,25 @@ function paintList() {
     return;
   }
   const show = rows.slice(0, MAX_ROWS);
-  $('list').innerHTML = miss + `<div class="wrap"><table class="xl"><thead><tr><th>SKU</th><th class="nm">ชื่อสินค้า</th>
+  const nPk = rows.filter(s => A.pick.has(s.k)).length;
+  $('list').innerHTML = miss + `<div class="wrap"><table class="xl"><thead><tr><th class="ck"><label title="เลือกทั้งหมดที่ขึ้นอยู่ (${f(rows.length)} SKU)">
+    <input type="checkbox" id="pickAll" aria-label="เลือกทั้งหมดที่ขึ้นอยู่" ${nPk && nPk === rows.length ? 'checked' : ''}></label></th><th>SKU</th><th class="nm">ชื่อสินค้า</th>
     <th class="num"><span class="lg">Inventory </span>นับได้</th><th class="num">โล<span class="lg">ที่นับแล้ว</span></th><th>สถานะ</th><th></th></tr></thead><tbody>` +
     show.map(s => {
       const open = A.open.has(s.k);
-      return `<tr class="sk ${open ? 'open' : ''}" data-k="${esc(s.k)}">
+      const on = A.pick.has(s.k);
+      return `<tr class="sk ${open ? 'open' : ''} ${on ? 'pk' : ''}" data-k="${esc(s.k)}">
+        <td class="ck"><label><input type="checkbox" data-pick="${esc(s.k)}" aria-label="เลือก ${esc(s.sku)}" ${on ? 'checked' : ''}></label></td>
         <td class="sku"><b>${esc(s.sku)}</b>${s.long && s.long !== s.sku ? `<small>${esc(s.long)}</small>` : ''}<small class="nm2">${esc(s.name)}</small></td>
         <td class="nm">${esc(s.name)}</td>
         <td class="num qty">${f(s.qty)}</td>
         <td class="num">${f(s.done)}/${f(s.n - s.skip)}</td>
         <td class="st">${stOf(s)}</td>
         <td class="chev">${open ? '▾' : '▸'}</td></tr>` +
-        (open ? `<tr class="sub"><td colspan="6">${locsTable(s)}</td></tr>` : '');
+        (open ? `<tr class="sub"><td colspan="7">${locsTable(s)}</td></tr>` : '');
     }).join('') + '</tbody></table></div>' +
     (rows.length > show.length ? `<div class="more">แสดง ${f(show.length)} จาก ${f(rows.length)} SKU · พิมพ์ค้นเพื่อดูตัวอื่น</div>` : '');
+  $('pickAll').indeterminate = nPk > 0 && nPk < rows.length;
 }
 
 function paint() {
@@ -311,7 +336,9 @@ function xlsxLib() {
 
 async function downloadXlsx() {
   const res = ST.lookFind(A.index, A.q);
-  const rows = res.rows.filter(inView);
+  const pk = picked();
+  const rows = pk.length ? pk : res.rows.filter(inView);
+  if (pk.length) res.miss = [];
   if (!rows.length || XL.busy || !A.round) return;
   XL.busy = true; paintList();
   try {
@@ -339,7 +366,7 @@ let qTimer = 0;
 document.addEventListener('input', e => {
   if (e.target.id !== 'q') return;
   clearTimeout(qTimer);
-  qTimer = setTimeout(() => { A.q = e.target.value; paintList(); }, 120);
+  qTimer = setTimeout(() => { A.q = e.target.value; if (A.view === 'pick') A.view = 'all'; paintList(); }, 120);
 });
 
 /* วางรายการ SKU จาก Excel: ช่องค้นบรรทัดเดียวตัดขึ้นบรรทัดใหม่ทิ้ง จึงแปลงเป็นคั่นด้วย , เอง · วางที่ไหนในหน้าก็ได้ */
@@ -357,7 +384,23 @@ document.addEventListener('paste', e => {
   paintList();
 });
 
+/* ติ๊ก = เก็บไว้ข้ามการค้น · ติ๊กหัวตาราง = เลือก/เอาออกทุกตัวที่ขึ้นอยู่ */
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.pick !== undefined) {
+    if (t.checked) A.pick.add(t.dataset.pick); else A.pick.delete(t.dataset.pick);
+    paintList();
+  } else if (t.id === 'pickAll') {
+    const res = ST.lookFind(A.index, A.q);
+    const rows = A.view === 'pick' ? picked() : res.rows.filter(inView);
+    const all = rows.length && rows.every(s => A.pick.has(s.k));
+    rows.forEach(s => { if (all) A.pick.delete(s.k); else A.pick.add(s.k); });
+    paintList();
+  }
+});
+
 document.addEventListener('click', e => {
+  if (e.target.closest('.ck')) return;   // ช่องติ๊กไม่เปิด/ปิดแถว
   const t = e.target.closest('[data-act],[data-view],[data-k]');
   if (!t) return;
   if (t.dataset.view) { A.view = t.dataset.view; paintList(); return; }
@@ -370,6 +413,7 @@ document.addEventListener('click', e => {
   if (act === 'reload') { if (!A.base) $('main').innerHTML = '<div class="loading">⏳ กำลังโหลดผลนับ…</div>'; load(!A.base); }
   else if (act === 'help') $('help').hidden = !$('help').hidden;
   else if (act === 'xlsx') downloadXlsx();
+  else if (act === 'unpick') { A.pick.clear(); if (A.view === 'pick') A.view = 'all'; paintList(); }
 });
 
 /* ── เริ่ม ────────────────────────────────────────────────────────────── */
