@@ -251,6 +251,10 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-add:focus{outline:none;border-style:solid;border-color:var(--wms-primary)}
 .st-add.del{width:110px}
 .st-add.del:focus{border-color:#B91C1C}
+.st-add.d1{width:120px}
+.st-add.d1:focus{border-color:#4338CA}
+.tz-d1{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tz-d1 .st-chip{color:#4338CA}
 .st-toast{font-size:12.5px;font-weight:600;color:#047857}
 .st-cfg{max-width:640px;padding:12px 14px;border:1px solid var(--wms-border);border-radius:var(--wms-radius);background:var(--wms-surface)}
 .st-cfg .row{display:flex;gap:6px;margin-top:6px}
@@ -1032,10 +1036,11 @@ async function pullBase() {
   const d2 = day2();
   if (r.set && !confirm(`มียอดตั้งต้นชุดที่ ${r.set} แล้ว ดึงใหม่เป็นชุดที่ ${r.set + 1}?\nชุดเดิมยังเก็บไว้ในชีต` +
     (d2 && !d2.on && r.status === 'นับรอบ 1' ? '\n\nถ้าจะเริ่มนับวันที่ 2 ให้กด "เปิดนับวันที่ 2" แทน (ดึงยอดให้เอง และเช็คโลวันแรกที่ขยับ)' : ''))) return;
+  const keep = d2 && S.head ? ST.day1Open(S.head.piles, d2) : [];   // โลเปิดที่หัวหน้าย้ายมานับวันแรกไว้ (คิดจากยอดชุดเดิม) ดึงใหม่แล้วยังคงไว้
   await job('กำลังอ่านสมุด Transaction…', async () => {
     const { b, locs, chk } = await pullCore(r);
     /* นับ 2 วัน: โลเปิดที่นับวันที่ 2 คิดจากยอดชุดล่าสุด อัปเดตให้เฉพาะตอนยังไม่เริ่มนับ (เริ่มแล้วห้ามเปลี่ยน คนนับวันแรกนับตามชุดเดิมอยู่) */
-    const fresh = d2 && !d2.on && d2.openToo && r.status === 'ตั้งค่า' ? ST.day2Plan(b.piles, d2.zones, true) : null;
+    const fresh = d2 && !d2.on && d2.openToo && r.status === 'ตั้งค่า' ? ST.day2Plan(b.piles, d2.zones, true, keep) : null;
     if (fresh) await post({ op: 'st-day2', round: r.id, day2: fresh });
     await loadHead();
     S.ok = `✓ ดึงยอดตั้งต้นชุดที่ ${R().set} แล้ว ${f(b.piles.length)} กอง · Location ${f(locs.length)} โล${fresh ? ` · โลเปิดที่นับวันที่ 2 ${f(fresh.locs.length)} โล` : ''}` +
@@ -1137,7 +1142,7 @@ function draftFrom(h) {
   return {
     teams: t1.map(t => ({ id: t.id, kind: t.kind, name: t.name, members: t.members.join(', '), lift: t.kind !== 'Audit' && t.zones.some(ST.isHiGroup), pair: pairs[t.id] ? pairs[t.id].id : '' })),
     inv, aud, locs, hi: ST.hiOf(locs),
-    day2: (d2 => d2 ? { zones: d2.zones.slice(), open: !!d2.openToo, on: d2.on } : null)(ST.day2Of(h.round.settings)),
+    day2: (d2 => d2 ? { zones: d2.zones.slice(), open: !!d2.openToo, on: d2.on, day1: ST.day1Open(h.piles, d2) } : null)(ST.day2Of(h.round.settings)),
     dirty: 0,
   };
 }
@@ -1288,13 +1293,14 @@ function teamsView() {
   /* ② วิธีนับ: วันนับ + แร็คชั้นบน */
   const dz = d.day2;
   const zl = [...new Set(gl.map(g => g.zone))];
-  const openLoc = new Set(ST.openLocs(S.head ? S.head.piles : []));   // QA / IQA / RIB นับวันแรกเสมอ
+  const openLoc = tzOpen(dz);
   const openIn = (g) => g.locs.filter(l => openLoc.has(ST.up(l))).length;
   const day2N = (g) => !dz || d.inv[g.group] === ST.SKIP ? 0 : dz.zones.includes(g.zone) ? g.n : dz.open ? openIn(g) : 0;
   const n2 = gl.reduce((a, g) => a + day2N(g), 0);
   const nAll = gl.filter(g => d.inv[g.group] !== ST.SKIP).reduce((a, g) => a + g.n, 0);
   const openOther = dz ? gl.filter(g => !dz.zones.includes(g.zone) && d.inv[g.group] !== ST.SKIP).reduce((a, g) => a + openIn(g), 0) : 0;
   const lock = dz && dz.on ? 'disabled' : '';
+  const d1 = day1Box(dz);
   const s2 = `<section class="tz-sec"><div class="tz-hd"><span class="tz-no">2</span>วิธีนับ</div>
     <div class="tz-line"><span class="lb">วันนับ</span>
       ${dz && dz.on ? '<span class="st-chip plain green">นับ 2 วัน · เปิดวันที่ 2 แล้ว</span>'
@@ -1303,7 +1309,8 @@ function teamsView() {
         <label class="st-ck"><input type="checkbox" data-day2open ${dz.open ? 'checked' : ''} ${lock}> + โลเปิดขายในโซนอื่น <b>${f(openOther)}</b></label>
         <span class="st-sub">วันแรก <b>${f(nAll - n2)}</b> · วันที่ 2 <b>${f(n2)}</b> โล</span>` : ''}
       ${ib('tz:day', 'อธิบายวันนับ')}</div>
-    ${OPEN.has('tz:day') ? '<div class="tz-info">นับ 2 วัน = วันแรกนับโลที่ไม่มีของขายออก · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก ตอนสต๊อกนิ่งแล้ว (ตัดยอดเช้าวันที่ 2) · กล่องแถวที่นับวันที่ 2 มีป้าย "วัน 2" · QA / IQA / RIB นับวันแรกเสมอ แม้มีของใส่ว่าเปิด (อยากให้ไปวันที่ 2 ให้กดชิปโซนนั้น)</div>' : ''}
+    ${d1 ? `<div class="tz-line"><span class="lb">โลเปิด</span>${d1}</div>` : ''}
+    ${OPEN.has('tz:day') ? `<div class="tz-info">นับ 2 วัน = วันแรกนับโลที่ไม่มีของขายออก · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก ตอนสต๊อกนิ่งแล้ว (ตัดยอดเช้าวันที่ 2) · กล่องแถวที่นับวันที่ 2 มีป้าย "วัน 2" · QA / IQA / RIB นับวันแรกเสมอ แม้มีของใส่ว่าเปิด (อยากให้ไปวันที่ 2 ให้กดชิปโซนนั้น) · ${DAY1_HELP}</div>` : ''}
     ${!hasR && !hi ? '' : `<div class="tz-line"><span class="lb">แร็คชั้นบน</span>
       <button class="st-chip ${hi ? '' : 'on'}" data-hi="0">ทีมเดียวนับทุกชั้น</button><button class="st-chip ${hi ? 'on' : ''}" data-hi="${hi || ST.HI_DEF}">แยกให้ทีมรถยก</button>
       ${hi ? `<select class="st-in tz-lv" id="hiLv" aria-label="ชั้นบนเริ่มที่ชั้น">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === hi ? 'selected' : ''}>ชั้น ${n} ขึ้นไป</option>`).join('')}</select>
@@ -1406,7 +1413,7 @@ function teamsTable() {
   /* นับ 2 วัน: โซนที่เลือกนับวันที่ 2 ทั้งโซน + โลที่สมุดบอกว่าเปิดขายอยู่ในโซนอื่น */
   const dz = d.day2;
   const zl = [...new Set(gl.map(g => g.zone))];
-  const openLoc = new Set(ST.openLocs(S.head ? S.head.piles : []));   // QA / IQA / RIB นับวันแรกเสมอ
+  const openLoc = tzOpen(dz);
   const openIn = (g) => g.locs.filter(l => openLoc.has(ST.up(l))).length;
   const day2N = (g) => !dz || d.inv[g.group] === ST.SKIP ? 0 : dz.zones.includes(g.zone) ? g.n : dz.open ? openIn(g) : 0;
   const n2 = gl.reduce((a, g) => a + day2N(g), 0);
@@ -1420,6 +1427,7 @@ function teamsTable() {
         : `<button class="st-chip ${dz ? '' : 'on'}" data-day2="off">นับวันเดียว</button><button class="st-chip ${dz ? 'on' : ''}" data-day2="on">นับ 2 วัน</button>`}
       ${dz ? `<span class="st-sub">วันที่ 2 นับโซน</span>${zl.map(z => `<button class="st-chip ${dz.zones.includes(z) ? 'on' : ''}" data-day2z="${esc(z)}" ${lock}>${esc(z)}</button>`).join('')}
         <label class="st-ck"><input type="checkbox" data-day2open ${dz.open ? 'checked' : ''} ${lock}> + โลเปิดขายในโซนอื่น <b>${f(openOther)}</b></label>
+        ${day1Box(dz)}
         <span class="sp"></span><span>วันแรก <b>${f(nAll - n2)}</b> โล · วันที่ 2 <b>${f(n2)}</b> โล</span>` : ''}
     </div>`;
 
@@ -1525,6 +1533,60 @@ function addLocs(list) {
   else { TOAST = dup ? `มีอยู่แล้วทั้ง ${dup} โล` : ''; paintBody(); }
 }
 
+/* นับ 2 วัน: โลที่สมุดใส่เปิดไว้ แต่หน้างานไม่ได้ขายจากโลนี้ → ย้ายมานับวันแรก (ผู้ใช้ขอ 2026-12-19 ระหว่างนับวันแรก)
+   ทำได้ตอนตั้งค่าและระหว่างนับรอบ 1 จนกว่าจะเปิดวันที่ 2 (สคริปต์รับ st-day2 ช่วงนี้อยู่แล้ว) · ไม่ต้อง Deploy
+   ไม่ได้เก็บรายการแยก: โลเปิดที่ไม่อยู่ในรายการวันที่ 2 ที่บันทึกไว้ = ย้ายมาแล้ว (ST.day1Open) · บันทึกทีม/โซนแล้วคงไว้ (day2Plan อาร์กิวเมนต์ที่ 4)
+   ผลนับไม่กระทบ: โลนี้ยังไม่มีใครนับ (ก่อนหน้านี้สคริปต์ไม่รับ) · ถ้าจริง ๆ มีของขยับหลังเริ่มนับ ตอนเปิดวันที่ 2 ระบบเจอเองแล้วให้นับใหม่
+   มือถือคนนับกด 🔄 โหลดใหม่ โลที่ย้ายถึงจะขึ้นในรายการ */
+const DAY1_HELP = 'โลที่สมุดใส่เปิดไว้แต่หน้างานไม่ได้ขาย: พิมพ์หรือวางชื่อโลในช่อง "→ นับวันแรก" แล้วกดบันทึกทีม/โซน (ทำได้ระหว่างนับรอบ 1 จนกว่าจะเปิดวันที่ 2 · มือถือคนนับกด 🔄 โหลดใหม่ โลถึงจะขึ้น · กด × ที่ชื่อโล = กลับไปวันที่ 2)';
+const DAY1_OK = ['ตั้งค่า', 'นับรอบ 1'];
+/** โลเปิดที่นับวันที่ 2 ตามยอดตั้งต้น ไม่รวมโลที่ย้ายมานับวันแรก · QA / IQA / RIB นับวันแรกเสมอ (openLocs ไม่เอา) */
+function tzOpen(dz) {
+  const one = new Set((dz && dz.day1) || []);
+  return new Set(ST.openLocs(S.head ? S.head.piles : []).filter(u => !one.has(u)));
+}
+/** โลที่ย้ายมานับวันแรก ไม่รวมโลที่อยู่ในโซนวันที่ 2 (โซนนับวันที่ 2 ทั้งโซนอยู่ดี) */
+function day1List(dz) { return ((dz && dz.day1) || []).filter(u => !dz.zones.includes(ST.parseLoc(u).zone)).sort(ST.locCmp); }
+function day1Box(dz) {
+  const r = R();
+  if (!dz || dz.on || !dz.open || !r || !DAY1_OK.includes(r.status)) return '';
+  const back = day1List(dz);
+  return `<input class="st-add d1" id="day1Loc" placeholder="→ นับวันแรก" aria-label="ย้ายโลเปิดมานับวันแรก" title="${esc(DAY1_HELP)}">` +
+    (back.length ? `<span class="tz-d1"><span class="st-sub">ย้ายมาวันแรก <b>${f(back.length)}</b></span>${back.map(u => `<button class="st-chip" data-day1-back="${esc(u)}" title="กด = กลับไปนับวันที่ 2">${esc(u)} ×</button>`).join('')}</span>` : '');
+}
+function day1Locs(list) {
+  const d = D(), dz = d.day2, r = R();
+  if (!list.length || !dz) return;
+  if (dz.on || !r || !DAY1_OK.includes(r.status)) { TOAST = 'ย้ายวันนับได้ตอนตั้งค่าหรือระหว่างนับรอบ 1 ก่อนเปิดวันที่ 2'; paintBody(); return; }
+  const open = new Set(ST.openLocs(S.head ? S.head.piles : []));
+  const have = new Set(d.locs.map(l => ST.up(l.loc)));
+  dz.day1 = dz.day1 || [];
+  const add = [], zone = [], one = [], dup = [];
+  let miss = 0;
+  [...new Set(list.map(ST.up))].forEach(u => {
+    if (!have.has(u) && !open.has(u)) miss++;
+    else if (dz.zones.includes(ST.parseLoc(u).zone)) zone.push(u);
+    else if (!open.has(u)) one.push(u);
+    else if (dz.day1.includes(u)) dup.push(u);
+    else add.push(u);
+  });
+  const cut = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? ` +${a.length - 5}` : '');
+  const note = [zone.length ? `อยู่โซนที่นับวันที่ 2 ทั้งโซน ย้ายรายโลไม่ได้ ${zone.length}: ${cut(zone)}` : '',
+    one.length ? `นับวันแรกอยู่แล้ว ${one.length}: ${cut(one)}` : '', dup.length ? `ย้ายไว้แล้ว ${dup.length}` : '',
+    miss ? `ไม่มีในรายการ ${miss}` : ''].filter(Boolean).join(' · ');
+  dz.day1.push(...add);
+  if (add.length) touch(`✓ ย้าย ${add.length} โลมานับวันแรก${note ? ` (${note})` : ''} · กดบันทึกทีม/โซน`);
+  else { TOAST = note || 'ไม่มีโลให้ย้าย'; paintBody(); }
+}
+/** กลับไปนับวันที่ 2 · โลที่มีคนนับไปแล้วห้ามกลับ (ผลนับวันแรกจะปนกับวันที่ 2) */
+function day1Back(u) {
+  const dz = D().day2;
+  if (!dz || dz.on || !dz.day1) return;
+  if ((S.log || []).some(e => ST.up(e.loc) === u)) { TOAST = `${u} มีคนนับไปแล้ว ย้ายกลับไปวันที่ 2 ไม่ได้`; paintBody(); return; }
+  dz.day1 = dz.day1.filter(x => x !== u);
+  touch(`↩ ${u} กลับไปนับวันที่ 2 · กดบันทึกทีม/โซน`);
+}
+
 /* ลบโลที่หัวหน้าเพิ่มเองผิด (เช่น วางรายการแร็คแล้วเกินช่องที่มีจริง) · ลบได้แค่ก่อนเริ่มนับรอบ 1
    โลจากสมุด กับโลที่เพิ่มเองแต่สมุดมีของแล้ว ลบไม่ได้ (ต้องไปดูว่าว่างจริงไหม) · ยังไม่บันทึก = ยกเลิกที่แก้ได้ */
 function delBox() {
@@ -1583,12 +1645,17 @@ async function saveTeams() {
     await post({ op: 'st-teams', round: S.rid, pass: 1, teams, locs, skip });
     /* นับ 2 วัน: โลเปิดคิดจากยอดตั้งต้นชุดล่าสุด ส่งเมื่อเปลี่ยนจากที่บันทึกไว้เท่านั้น (เปิดวันที่ 2 แล้วแก้ไม่ได้) */
     const had = day2();
-    const plan = d.day2 ? ST.day2Plan(S.head.piles, d.day2.zones, d.day2.open) : null;
+    /* โลเปิดที่ย้ายมานับวันแรก (ช่อง → นับวันแรก) ตัดออกจากรายการวันที่ 2 */
+    const plan = d.day2 ? ST.day2Plan(S.head.piles, d.day2.zones, d.day2.open, d.day2.day1) : null;
     const same = (a, b) => JSON.stringify(a && [a.zones, a.locs, a.openToo]) === JSON.stringify(b && [b.zones, b.locs, b.openToo]);
-    if (!(had && had.on) && !same(plan, had)) await post({ op: 'st-day2', round: S.rid, day2: plan });
+    const moved = !(had && had.on) && !same(plan, had);
+    const counting = R().status === 'นับรอบ 1';
+    if (moved) await post({ op: 'st-day2', round: S.rid, day2: plan });
+    const one = d.day2 && d.day2.open ? day1List(d.day2).length : 0;
     S.head = await get('st-head', { round: S.rid });
     DRAFT = null; TOAST = '';
-    S.ok = `✓ บันทึกทีม/โซนแล้ว ${teams.length} ทีม${plan ? ` · นับ 2 วัน (วันที่ 2: โซน ${plan.zones.join(', ') || '—'}${plan.locs.length ? ` + โลเปิด ${plan.locs.length}` : ''})` : ''}`;
+    S.ok = `✓ บันทึกทีม/โซนแล้ว ${teams.length} ทีม${plan ? ` · นับ 2 วัน (วันที่ 2: โซน ${plan.zones.join(', ') || '—'}${plan.locs.length ? ` + โลเปิด ${plan.locs.length}` : ''}${one ? ` · โลเปิดที่ย้ายมานับวันแรก ${one}` : ''})` : ''}` +
+      (moved && counting ? ' · มือถือคนนับกด 🔄 โหลดใหม่ รายการโลถึงจะอัปเดต' : '');
   });
 }
 
@@ -3604,6 +3671,7 @@ document.addEventListener('click', (e) => {
     touch();
     return;
   }
+  if (d.day1Back) { day1Back(d.day1Back); return; }
   if (d.cell) { CT.sel = CT.sel === d.cell ? '' : d.cell; CT.selTop = 0; paintBody(); return; }
   if (d.ctTeam) { CT.team = CT.team === d.ctTeam ? '' : d.ctTeam; paintBody(); return; }
   const act = d.act;
@@ -3828,6 +3896,10 @@ document.addEventListener('keydown', (e) => {
     delLocs(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('delLoc'); if (el) el.focus(); }, 0);
   }
+  if (e.key === 'Enter' && e.target.id === 'day1Loc') {
+    day1Locs(ST.parseLocList(e.target.value));
+    setTimeout(() => { const el = $('day1Loc'); if (el) el.focus(); }, 0);
+  }
   if (e.key === 'Enter' && e.target.id === 'r3Add') {
     addR3(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('r3Add'); if (el) el.focus(); }, 0);
@@ -3854,6 +3926,11 @@ document.addEventListener('paste', (e) => {
   if (e.target.id === 'delLoc') {
     const del = ST.parseLocList((e.clipboardData || window.clipboardData).getData('text'));
     if (del.length > 1) { e.preventDefault(); delLocs(del); }
+    return;
+  }
+  if (e.target.id === 'day1Loc') {
+    const one = ST.parseLocList((e.clipboardData || window.clipboardData).getData('text'));
+    if (one.length > 1) { e.preventDefault(); day1Locs(one); }
     return;
   }
   const box = TAB === 'teams' ? 'addLoc' : r23Sub() === 3 ? 'r3Add' : 'r2Add';

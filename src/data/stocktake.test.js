@@ -1672,6 +1672,26 @@ describe('นับ 2 วัน', () => {
     expect(S.day2Test(S.day2Plan(piles, ['QA'], true))('QA')).toBe(true);
   });
 
+  it('day2Plan + day1Open: โลเปิดที่หัวหน้าย้ายมานับวันแรก ตัดออกจากวันที่ 2 · อ่านกลับจากรายการที่บันทึกได้', () => {
+    const piles = [
+      ['C-01-02', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['C-01-03', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['A-01-01', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+      ['D-02-01', 'AAA001', 'AAA0000000001', 'สมมติ', '8', '9900000001', 5, 1],
+    ];
+    const plan = S.day2Plan(piles, ['S', 'A', 'B'], true, ['c-01-03', 'A-01-01']);
+    expect(plan).toEqual({ zones: ['S', 'A', 'B'], locs: ['C-01-02', 'D-02-01'], openToo: 1 });
+    expect(S.day2Test(plan)('C-01-03')).toBe(false);   // นับวันแรกแล้ว
+    expect(S.day2Test(plan)('A-01-01')).toBe(true);    // อยู่โซน A ทั้งโซนยังวันที่ 2
+    /* อ่านกลับ: โลเปิดนอกโซนวันที่ 2 ที่ไม่อยู่ในรายการ = ย้ายมาแล้ว */
+    const saved = S.day2Of({ day2: { ...plan, row1: 9 } });
+    expect(S.day1Open(piles, saved)).toEqual(['C-01-03']);
+    expect(S.day2Plan(piles, saved.zones, true, S.day1Open(piles, saved))).toEqual(plan);   // บันทึกซ้ำไม่ดึงกลับไปวันที่ 2
+    expect(S.day1Open(piles, S.day2Of({ day2: S.day2Plan(piles, ['A'], true) }))).toEqual([]);
+    expect(S.day1Open(piles, S.day2Of({ day2: { zones: ['A'], locs: [], openToo: 0 } }))).toEqual([]);   // ไม่ได้ติ๊กโลเปิด
+    expect(S.day1Open(piles, null)).toEqual([]);
+  });
+
   it('voidMoved: โลวันแรกที่ขยับ ผลนับก่อนเปิดวันที่ 2 ไม่ใช้ · นับใหม่หลังเปิดอยู่ครบ · โลอื่นไม่โดน', () => {
     const at = Date.parse('2026-11-16T08:00:00+07:00');
     const d = day2({ on: 1, at, moved: ['R1-01-01'] });
@@ -1819,7 +1839,8 @@ describe('นับ 2 วัน — หน้าหัวหน้าและ�
   });
 
   it('หน้าหัวหน้า: ดึงยอดตั้งต้นใหม่ตอนยังไม่เริ่มนับ อัปเดตโลเปิดที่นับวันที่ 2 ให้ · เริ่มนับแล้วไม่เปลี่ยน', () => {
-    expect(IDX).toMatch(/d2 && !d2\.on && d2\.openToo && r\.status === 'ตั้งค่า' \? ST\.day2Plan\(b\.piles, d2\.zones, true\) : null/);
+    expect(IDX).toMatch(/d2 && !d2\.on && d2\.openToo && r\.status === 'ตั้งค่า' \? ST\.day2Plan\(b\.piles, d2\.zones, true, keep\) : null/);
+    expect(IDX).toContain('const keep = d2 && S.head ? ST.day1Open(S.head.piles, d2) : [];');
   });
 
   it('หน้ากรอก: ตัดผลนับวันแรกของโลที่ขยับ · กันเพิ่มโลที่รอวันที่ 2 · หัวหน้าเปิดวันที่ 2 แล้วโหลดรายการใหม่เอง', () => {
@@ -3637,5 +3658,64 @@ describe('index.html — ลบโลที่หัวหน้าเพิ่�
     expect(IDX.match(/\$\{delBox\(\)\}/g)).toHaveLength(2);
     expect(IDX).toContain("if (e.target.id === 'delLoc') {");
     expect(IDX).toContain("if (e.key === 'Enter' && e.target.id === 'delLoc') {");
+  });
+});
+
+describe('index.html — ย้ายโลเปิดมานับวันแรก (สมุดใส่เปิด แต่หน้างานไม่ได้ขาย)', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const code = IDX.slice(IDX.indexOf('const DAY1_HELP'), IDX.indexOf('/* ลบโลที่หัวหน้าเพิ่มเองผิด'));
+  const piles = [['C-01-02', 'AAA001', '', '', '', '', 5, 1], ['C-01-03', 'AAA001', '', '', '', '', 5, 1], ['A-01-01', 'AAA001', '', '', '', '', 5, 1], ['C-01-04', 'AAA001', '', '', '', '', 5, 0], ['QA', 'AAA001', '', '', '', '', 5, 1]];
+  function run(status, js, o = {}) {
+    const ctx = {
+      ST: S, TOAST: '', touched: '',
+      DRAFT: { locs: ['C-01-02', 'C-01-03', 'A-01-01', 'C-01-04', 'QA', 'R1-01-01'].map(loc => ({ loc })), day2: { zones: ['S', 'A', 'B'], open: true, on: 0, day1: o.day1 || [] } },
+      S: { head: { piles }, log: o.log || [] },
+      ROUND: { status },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(code + `
+      function D() { return DRAFT; } function R() { return ROUND; }
+      function touch(m) { touched = m; } function paintBody() {}
+      function esc(s) { return String(s); } function f(n) { return String(n); }
+      ${js}
+      var one = DRAFT.day2.day1.slice(); var box = day1Box(DRAFT.day2); var open = [...tzOpen(DRAFT.day2)].sort();`, ctx);
+    return ctx;
+  }
+  it('ย้ายได้เฉพาะโลเปิดนอกโซนวันที่ 2 · บอกโลที่ย้ายไม่ได้ · ระหว่างนับรอบ 1 ทำได้', () => {
+    const c = run('นับรอบ 1', `day1Locs(['c-01-03', 'A-01-01', 'C-01-04', 'QA', 'ZZ-9']);`);
+    expect(c.one).toEqual(['C-01-03']);
+    expect(c.open).toEqual(['A-01-01', 'C-01-02']);   // ตัวเลข + โลเปิด และป้ายวัน 2 ไม่นับโลที่ย้ายแล้ว
+    expect(c.touched).toContain('✓ ย้าย 1 โลมานับวันแรก');
+    expect(c.touched).toContain('อยู่โซนที่นับวันที่ 2 ทั้งโซน ย้ายรายโลไม่ได้ 1: A-01-01');
+    expect(c.touched).toContain('นับวันแรกอยู่แล้ว 2: C-01-04, QA');
+    expect(c.touched).toContain('ไม่มีในรายการ 1');
+    expect(c.box).toContain('id="day1Loc"');
+    expect(c.box).toContain('data-day1-back="C-01-03"');
+  });
+  it('กด × กลับไปวันที่ 2 ได้ ถ้ายังไม่มีใครนับโลนั้น', () => {
+    const c = run('นับรอบ 1', `day1Back('C-01-03');`, { day1: ['C-01-03'] });
+    expect(c.one).toEqual([]);
+    expect(c.touched).toContain('C-01-03 กลับไปนับวันที่ 2');
+    const n = run('นับรอบ 1', `day1Back('C-01-03');`, { day1: ['C-01-03'], log: [{ loc: 'C-01-03', type: 'นับ' }] });
+    expect(n.one).toEqual(['C-01-03']);
+    expect(n.TOAST).toBe('C-01-03 มีคนนับไปแล้ว ย้ายกลับไปวันที่ 2 ไม่ได้');
+  });
+  it('ปิดรับรอบ 1 / เปิดวันที่ 2 แล้ว ย้ายไม่ได้ ช่องไม่ขึ้น', () => {
+    const c = run('วิเคราะห์', `day1Locs(['C-01-03']);`);
+    expect(c.one).toEqual([]);
+    expect(c.TOAST).toBe('ย้ายวันนับได้ตอนตั้งค่าหรือระหว่างนับรอบ 1 ก่อนเปิดวันที่ 2');
+    expect(c.box).toBe('');
+    const on = run('นับรอบ 1', `DRAFT.day2.on = 1; day1Locs(['C-01-03']);`);
+    expect(on.one).toEqual([]);
+    expect(on.box).toBe('');
+  });
+  it('บันทึกทีม/โซนส่งรายการวันที่ 2 ที่ตัดโลย้ายแล้ว · ร่างอ่านโลที่ย้ายกลับมาจากที่บันทึก · ช่องอยู่ทั้ง 2 แบบ', () => {
+    expect(IDX).toContain('ST.day2Plan(S.head.piles, d.day2.zones, d.day2.open, d.day2.day1)');
+    expect(IDX).toContain('day1: ST.day1Open(h.piles, d2)');
+    expect(IDX).toContain('const d1 = day1Box(dz);');   // แบบระบายสี
+    expect(IDX).toContain('${day1Box(dz)}');            // แบบตาราง
+    expect(IDX).toContain("if (e.key === 'Enter' && e.target.id === 'day1Loc') {");
+    expect(IDX).toContain("if (e.target.id === 'day1Loc') {");
+    expect(IDX).toContain('if (d.day1Back) { day1Back(d.day1Back); return; }');
   });
 });

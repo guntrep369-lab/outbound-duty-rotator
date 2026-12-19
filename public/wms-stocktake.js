@@ -1033,13 +1033,27 @@
   /**
    * แบ่งวันตามกติกา: โซนที่เลือกนับวันที่ 2 ทั้งโซน · openToo = โลที่สมุดบอกว่าเปิดขายอยู่ในโซนอื่นนับวันที่ 2 ด้วย
    * piles = ยอดตั้งต้น [[Location, SKU, SKU เต็ม, ชื่อ, LOT, PO, ยอด, เปิดขาย]] โลว่างตามสมุดไม่มีกอง จึงเป็นวันแรก
+   * day1 = โลเปิดที่หัวหน้าย้ายมานับวันแรก (ดู day1Open) ไม่ใส่ = ไม่มี
    * @returns {{zones: string[], locs: string[], openToo: number}}
    */
-  function day2Plan(piles, zones, openToo) {
-    var z = {}, zl = [];
+  function day2Plan(piles, zones, openToo, day1) {
+    var z = {}, zl = [], one = {};
     (zones || []).forEach(function (x) { var u = up(x); if (u && !z[u]) { z[u] = 1; zl.push(u); } });
-    var locs = openToo ? openLocs(piles).filter(function (u) { return !z[up(parseLoc(u).zone)]; }) : [];
+    (day1 || []).forEach(function (x) { one[up(x)] = 1; });
+    var locs = openToo ? openLocs(piles).filter(function (u) { return !z[up(parseLoc(u).zone)] && !one[u]; }) : [];
     return { zones: zl, locs: locs.sort(locCmp), openToo: openToo ? 1 : 0 };
+  }
+
+  /**
+   * โลเปิดที่หัวหน้าย้ายมานับวันแรก (สมุดใส่เปิดไว้ แต่หน้างานไม่ได้ขายจากโลนี้ · ผู้ใช้ขอ 2026-12-19 ระหว่างนับวันแรก)
+   * ไม่ได้เก็บแยก: = โลเปิดนอกโซนวันที่ 2 ที่ไม่อยู่ในรายการโลวันที่ 2 ที่บันทึกไว้ · ส่งเป็นอาร์กิวเมนต์ที่ 4 ของ day2Plan ให้คงไว้
+   * day2 = ค่าจาก day2Of · ไม่ได้ติ๊กโลเปิด = ว่าง (โลเปิดนับวันแรกทั้งหมดอยู่แล้ว)
+   */
+  function day1Open(piles, day2) {
+    if (!day2 || !day2.openToo) return [];
+    var l = {};
+    (day2.locs || []).forEach(function (x) { l[up(x)] = 1; });
+    return day2Plan(piles, day2.zones, 1).locs.filter(function (u) { return !l[u]; });
   }
 
   /**
@@ -3481,7 +3495,7 @@
     skuSearch: skuSearch, skuExact: skuExact, poSearch: poSearch, formDirty: formDirty, dupPile: dupPile,
     qtyOf: qtyOf, poChoices: poChoices, lotChoices: lotChoices,
     movesAfter: movesAfter, countLink: countLink, parseLink: parseLink,
-    day2Of: day2Of, day2Test: day2Test, day2Wait: day2Wait, day2Plan: day2Plan, openLocs: openLocs, voidMoved: voidMoved, day2Moved: day2Moved, countedAt: countedAt,
+    day2Of: day2Of, day2Test: day2Test, day2Wait: day2Wait, day2Plan: day2Plan, day1Open: day1Open, openLocs: openLocs, voidMoved: voidMoved, day2Moved: day2Moved, countedAt: countedAt,
     CTRL: CTRL, control: control, cellPos: cellPos, spanText: spanText,
   };
 })();
