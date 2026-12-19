@@ -3582,3 +3582,46 @@ describe('แท็บทีม/โซน: ทีมนับ → วิธี�
     expect(IDX).toContain('data-pair-inv="${esc(t.id)}"');
   });
 });
+
+/* วางรายการแร็คเพิ่มเกินช่องที่มีจริง บันทึกไปแล้วลบไม่ได้ → ช่อง − ลบโล ในแท็บทีม/โซน (2026-12-19) */
+describe('index.html — ลบโลที่หัวหน้าเพิ่มเอง', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const code = IDX.slice(IDX.indexOf('function delBox()'), IDX.indexOf('async function saveTeams()'));
+  function run(status, list) {
+    const ctx = {
+      ST: S, TOAST: '', touched: '',
+      DRAFT: { locs: [
+        { loc: 'R1-01-01', src: 'มีของ' }, { loc: 'R1-12-04', src: 'เพิ่มเอง' }, { loc: 'R1-12-05', src: 'เพิ่มเอง' }, { loc: 'R1-11-04', src: 'เพิ่มเอง' },
+      ] },
+      S: { head: { piles: [['R1-01-01'], ['R1-11-04']] } },
+      ROUND: { status },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(code + `
+      function D() { return DRAFT; } function R() { return ROUND; }
+      function touch(m) { touched = m; } function paintBody() {}
+      delLocs(${JSON.stringify(list)});
+      var left = DRAFT.locs.map(function (l) { return l.loc; }); var box = delBox();`, ctx);
+    return ctx;
+  }
+  it('ลบได้เฉพาะโลที่เพิ่มเองและสมุดไม่มีของ · บอกโลที่ลบไม่ได้', () => {
+    const c = run('ตั้งค่า', ['r1-12-04', 'R1-12-05', 'R1-01-01', 'R1-11-04', 'ZZ-99-99']);
+    expect(c.left).toEqual(['R1-01-01', 'R1-11-04']);
+    expect(c.touched).toContain('✓ ลบ 2 โล');
+    expect(c.touched).toContain('จากสมุด ลบไม่ได้ 1: R1-01-01');
+    expect(c.touched).toContain('สมุดมีของ ลบไม่ได้ 1: R1-11-04');
+    expect(c.touched).toContain('ไม่มีในรายการ 1');
+    expect(c.box).toContain('id="delLoc"');   // ยังมีโลเพิ่มเองเหลือ (R1-11-04) ช่องยังอยู่
+  });
+  it('เริ่มนับแล้วลบไม่ได้ ช่องก็ไม่ขึ้น', () => {
+    const c = run('นับรอบ 1', ['R1-12-04']);
+    expect(c.left).toHaveLength(4);
+    expect(c.TOAST).toBe('เริ่มนับแล้ว ลบโลไม่ได้');
+    expect(c.box).toBe('');
+  });
+  it('ช่องอยู่ทั้งแบบระบายสีและแบบตาราง · วางหลายโลลงช่องลบ = ลบทันที', () => {
+    expect(IDX.match(/\$\{delBox\(\)\}/g)).toHaveLength(2);
+    expect(IDX).toContain("if (e.target.id === 'delLoc') {");
+    expect(IDX).toContain("if (e.key === 'Enter' && e.target.id === 'delLoc') {");
+  });
+});

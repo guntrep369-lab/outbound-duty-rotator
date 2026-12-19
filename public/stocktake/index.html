@@ -249,6 +249,8 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-add{width:130px;height:28px;padding:0 8px;border:1px dashed var(--wms-border2);border-radius:6px;background:var(--wms-surface);
   font-family:var(--wms-font);font-size:12.5px}
 .st-add:focus{outline:none;border-style:solid;border-color:var(--wms-primary)}
+.st-add.del{width:110px}
+.st-add.del:focus{border-color:#B91C1C}
 .st-toast{font-size:12.5px;font-weight:600;color:#047857}
 .st-cfg{max-width:640px;padding:12px 14px;border:1px solid var(--wms-border);border-radius:var(--wms-radius);background:var(--wms-surface)}
 .st-cfg .row{display:flex;gap:6px;margin-top:6px}
@@ -1342,6 +1344,7 @@ function teamsView() {
       ${hiBadN ? `<b class="tz-warn">ชั้นบน ${f(hiBadN)} โล ให้ทีมที่ไม่ได้ติ๊กรถยก (ขอบแดง)</b>` : ''}
       <span class="st-sub">${f(d.locs.length)} โล</span><span class="sp"></span>
       <input class="st-add" id="addLoc" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่ม Location" title="เพิ่มโลที่ไม่มีในสมุด · วางรายการด้วย Ctrl+V ก็ได้">
+      ${delBox()}
       <button class="st-btn" data-act="tz-table">ดูแบบตาราง</button></div>
   </section>`;
 
@@ -1459,6 +1462,7 @@ function teamsTable() {
       ${audT.map(t => chip('a:' + t.id, 'บัญชี ' + t.name, cnt(d.aud, t.id), 'amber')).join('')}
       <span class="sp"></span>
       <input class="st-add" id="addLoc" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่ม Location">
+      ${delBox()}
       <button class="st-btn" data-auto="inv" ${invT.length ? '' : 'disabled'}>แบ่ง Inventory อัตโนมัติ</button>
       <button class="st-btn" data-auto="aud" ${audT.some(t => !t.pair) ? '' : 'disabled'}>แบ่งบัญชีสุ่มอัตโนมัติ</button>
     </div>
@@ -1519,6 +1523,39 @@ function addLocs(list) {
   d.locs.sort((a, b) => ST.locCmp(a.loc, b.loc));
   if (added) touch(`✓ เพิ่ม ${added} โล${dup ? ` (มีอยู่แล้ว ${dup})` : ''}`);
   else { TOAST = dup ? `มีอยู่แล้วทั้ง ${dup} โล` : ''; paintBody(); }
+}
+
+/* ลบโลที่หัวหน้าเพิ่มเองผิด (เช่น วางรายการแร็คแล้วเกินช่องที่มีจริง) · ลบได้แค่ก่อนเริ่มนับรอบ 1
+   โลจากสมุด กับโลที่เพิ่มเองแต่สมุดมีของแล้ว ลบไม่ได้ (ต้องไปดูว่าว่างจริงไหม) · ยังไม่บันทึก = ยกเลิกที่แก้ได้ */
+function delBox() {
+  const r = R();
+  if (!r || r.status !== 'ตั้งค่า' || !D().locs.some(l => l.src === 'เพิ่มเอง')) return '';
+  return '<input class="st-add del" id="delLoc" placeholder="− ลบโล" aria-label="ลบ Location ที่เพิ่มเอง" title="ลบโลที่เพิ่มเองผิด · วางรายการได้หลายโล · โลจากสมุดลบไม่ได้">';
+}
+function delLocs(list) {
+  const d = D(), r = R();
+  if (!list.length) return;
+  if (!r || r.status !== 'ตั้งค่า') { TOAST = 'เริ่มนับแล้ว ลบโลไม่ได้'; paintBody(); return; }
+  const stock = new Set((S.head && S.head.piles || []).map(p => ST.up(p[0])));
+  const want = new Set(list.map(ST.up));
+  const by = new Map(d.locs.map(l => [ST.up(l.loc), l]));
+  const book = [], has = [];
+  let miss = 0;
+  want.forEach(u => {
+    const l = by.get(u);
+    if (!l) miss++;
+    else if (l.src !== 'เพิ่มเอง') book.push(u);
+    else if (stock.has(u)) has.push(u);
+  });
+  const drop = (l) => { const u = ST.up(l.loc); return want.has(u) && l.src === 'เพิ่มเอง' && !stock.has(u); };
+  const before = d.locs.length;
+  for (let i = d.locs.length - 1; i >= 0; i--) if (drop(d.locs[i])) d.locs.splice(i, 1);
+  const gone = before - d.locs.length;
+  const cut = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? ` +${a.length - 5}` : '');
+  const note = [book.length ? `จากสมุด ลบไม่ได้ ${book.length}: ${cut(book)}` : '', has.length ? `สมุดมีของ ลบไม่ได้ ${has.length}: ${cut(has)}` : '',
+    miss ? `ไม่มีในรายการ ${miss}` : ''].filter(Boolean).join(' · ');
+  if (gone) touch(`✓ ลบ ${gone} โล${note ? ` (${note})` : ''} · กดบันทึกทีม/โซน`);
+  else { TOAST = note || 'ไม่มีโลให้ลบ'; paintBody(); }
 }
 
 async function saveTeams() {
@@ -3787,6 +3824,10 @@ document.addEventListener('keydown', (e) => {
     addLocs(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('addLoc'); if (el) el.focus(); }, 0);
   }
+  if (e.key === 'Enter' && e.target.id === 'delLoc') {
+    delLocs(ST.parseLocList(e.target.value));
+    setTimeout(() => { const el = $('delLoc'); if (el) el.focus(); }, 0);
+  }
   if (e.key === 'Enter' && e.target.id === 'r3Add') {
     addR3(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('r3Add'); if (el) el.focus(); }, 0);
@@ -3810,6 +3851,11 @@ document.addEventListener('keydown', (e) => {
 /* วางรายการ Location ที่ไหนก็ได้บนแท็บทีม/โซน หรือแท็บรอบ 2 (นอกช่องพิมพ์) เหมือนวางลงชีต */
 document.addEventListener('paste', (e) => {
   if ((TAB !== 'teams' && TAB !== 'round2') || !S.head) return;
+  if (e.target.id === 'delLoc') {
+    const del = ST.parseLocList((e.clipboardData || window.clipboardData).getData('text'));
+    if (del.length > 1) { e.preventDefault(); delLocs(del); }
+    return;
+  }
   const box = TAB === 'teams' ? 'addLoc' : r23Sub() === 3 ? 'r3Add' : 'r2Add';
   const tag = (e.target.tagName || '').toLowerCase();
   if ((tag === 'input' && e.target.id !== box) || tag === 'textarea' || tag === 'select') return;
