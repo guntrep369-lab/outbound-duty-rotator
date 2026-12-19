@@ -952,6 +952,16 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
       expect(p.warn).toEqual([]);
     });
 
+    it('r2Must: ปุ่มตัดทั้งโซนเว้นยังไม่นับ วางผิดโล (และคู่) Inv≠บัญชี หลายคนนับ หัวหน้าเพิ่ม', () => {
+      const p = S.plan2(R, { teams: T2, locs: LOCS2, opts: { add: ['B-01-01'] } });
+      expect(p.locs.filter(S.r2Must).map((l) => l.loc)).toEqual(['R1-01-01', 'R1-02-01', 'A-01-01', 'A-01-03', 'B-01-01']);
+      expect(p.locs.filter((l) => l.zone === 'R' && !S.r2Must(l)).map((l) => l.loc)).toEqual(['R1-01-02', 'R1-02-02', 'R1-03-01']);
+      expect(S.r2Must({ tags: ['หลายคนนับ'] })).toBe(true);
+      expect(S.r2Must({ tags: ['คู่วางผิดโล'] })).toBe(true);
+      expect(S.r2Must({ tags: ['ขาด', 'ทั้งแถว'] })).toBe(false);
+      expect(S.r2Must(null)).toBe(false);
+    });
+
     it('ทีม Audit เรียกว่าบัญชี: ค่าที่บันทึกไว้ด้วยชื่อกลุ่มเดิม Inv≠Audit ยังเลือกกลุ่มนี้อยู่ ค่าในชีตยังเป็น Audit', () => {
       expect(S.G.AUDIT).toBe('Inv≠บัญชี');
       expect(S.kindName('Audit')).toBe('บัญชี');
@@ -3717,5 +3727,41 @@ describe('index.html — ย้ายโลเปิดมานับวัน�
     expect(IDX).toContain("if (e.key === 'Enter' && e.target.id === 'day1Loc') {");
     expect(IDX).toContain("if (e.target.id === 'day1Loc') {");
     expect(IDX).toContain('if (d.day1Back) { day1Back(d.day1Back); return; }');
+  });
+});
+
+describe('index.html — แผนรอบ 2 ชิปโซน + ตัดทั้งโซน (เว้นโลที่ควรนับ)', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const code = IDX.slice(IDX.indexOf('function r2Zone('), IDX.indexOf('function addR2('));
+  const LOCS = [
+    { loc: 'R1-01-01', zone: 'R', tags: ['ขาด'] },
+    { loc: 'R1-01-02', zone: 'R', tags: ['ยังไม่นับ'] },
+    { loc: 'R1-02-01', zone: 'R', tags: ['เกิน', 'Inv≠บัญชี'] },
+    { loc: 'R1-02-02', zone: 'R', tags: ['LOT/PO ผิด'] },
+    { loc: 'A-01-01', zone: 'A', tags: ['ขาด'] },
+  ];
+  function run(filter, drop, js) {
+    const ctx = { ST: S, FILTER: filter, OPTS: { drop: drop.slice() }, LOCS };
+    vm.createContext(ctx);
+    vm.runInContext(code + `
+      function planNow() { return { locs: LOCS.map(l => ({ ...l, drop: OPTS.drop.includes(l.loc) })) }; }
+      function r2Set(fn) { fn(OPTS); }
+      ${js}`, ctx);
+    return ctx.OPTS.drop;
+  }
+  it('ตัดโซน R: ตัดเฉพาะโลที่ไม่ใช่ยังไม่นับ / Inv≠บัญชี · โลที่ตัดไว้แล้วไม่ซ้ำ · โซนอื่นไม่โดน', () => {
+    expect(run('z:R', ['A-01-01', 'R1-02-02'], 'r2Zone(true);')).toEqual(['A-01-01', 'R1-02-02', 'R1-01-01']);
+  });
+  it('เอากลับทั้งโซน R: คืนเฉพาะโลโซน R · ไม่ได้กรองโซน = ไม่ทำอะไร', () => {
+    expect(run('z:R', ['A-01-01', 'R1-02-02', 'R1-01-02'], 'r2Zone(false);')).toEqual(['A-01-01']);
+    expect(run('', ['R1-01-01'], 'r2Zone(true); r2Zone(false);')).toEqual(['R1-01-01']);
+    expect(run('t:INV1', ['R1-01-01'], 'r2Zone(false);')).toEqual(['R1-01-01']);
+  });
+  it('หน้าแผนรอบ 2: กรองโซนเห็นโลที่ตัดออกด้วย · แถบโซนอยู่เหนือตาราง · ปุ่มต่อกับ r2Zone', () => {
+    expect(IDX).toContain("if (zf) return l.zone === zf;");
+    expect(IDX).toContain("${zbar}");
+    expect(IDX).toContain('data-act="r2-zdrop"');
+    expect(IDX).toContain('data-act="r2-zkeep"');
+    expect(IDX).toContain("else if (act === 'r2-zdrop' || act === 'r2-zkeep') r2Zone(act === 'r2-zdrop');");
   });
 });

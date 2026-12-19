@@ -2288,8 +2288,20 @@ function round2View() {
   const dropN = p.counts.dropped;
   const leftN = on2 ? pr.left.length : 0;
 
+  /* ชิปโซน: กรองแล้วเห็นโลที่ตัดออกด้วย (ติ๊กกลับได้) + ปุ่มตัดทั้งโซน / เอากลับทั้งโซน */
+  const zf = FILTER.startsWith('z:') ? FILTER.slice(2) : '';
+  const zones = [];
+  p.locs.forEach(l => { let z = zones.find(x => x.z === l.zone); if (!z) zones.push(z = { z: l.zone, n: 0, on: 0 }); z.n++; if (!l.drop) z.on++; });
+  const zIn = zf ? p.locs.filter(l => l.zone === zf) : [];
+  const zCut = zIn.filter(l => !l.drop && !ST.r2Must(l)).length, zMust = zIn.filter(l => !l.drop && ST.r2Must(l)).length, zOff = zIn.filter(l => l.drop).length;
+  const zbar = !zones.length ? '' : `<div class="st-bar"><span class="st-lbl">โซน</span>${zones.map(z => chip('z:' + z.z, z.z, z.on === z.n ? f(z.n) : `${f(z.on)}/${f(z.n)}`)).join('')}
+      ${zf && !closed ? `<span class="sp"></span>${zMust ? `<span class="st-sub">เว้น ${f(zMust)} โลที่ควรนับ (ยังไม่นับ · วางผิดโล · Inv≠บัญชี · หลายคนนับ · หัวหน้าเพิ่ม) เอาติ๊กออกเองได้</span>` : ''}
+        ${zCut ? `<button class="st-btn" data-act="r2-zdrop">ตัดโซน ${esc(zf)} ออก ${f(zCut)} โล</button>` : ''}
+        ${zOff ? `<button class="st-btn" data-act="r2-zkeep">เอากลับ ${f(zOff)} โล</button>` : ''}` : ''}</div>`;
+
   const show = p.locs.filter(l => {
     if (FILTER === 'drop') return l.drop;
+    if (zf) return l.zone === zf;
     if (l.drop) return false;
     if (FILTER.startsWith('t:')) return l.team === FILTER.slice(2);
     if (FILTER === 'left') return savedMap.has(l.loc) && !pr.isDone[l.loc];
@@ -2325,6 +2337,7 @@ function round2View() {
       <span class="sp"></span>
       ${closed ? '' : '<input class="st-add" id="r2Add" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่มโลที่ต้องนับซ้ำ">'}
     </div>
+    ${zbar}
     <div class="st-wrap"><table class="st-xl"><thead><tr><th></th><th>Location</th><th>เหตุผล</th><th>ทีมรอบ 1</th><th>ไปนับรอบ 2</th><th>ห้ามนับ</th><th>รอบ 2</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="mu">${p.locs.length ? 'ไม่มีโลตามที่กรอง' : 'ไม่มีโลที่ต้องนับซ้ำตามเกณฑ์นี้'}</td></tr>`}</tbody></table></div>
     ${show.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(show.length)} โล — กดชิปเพื่อกรอง</div>` : ''}
@@ -2339,6 +2352,19 @@ function r2Set(fn) {
   fn(d.opts);
   d.opts = ST.r2Opts(d.opts);
   paintBody();
+}
+
+/**
+ * ชิปโซนที่กรองอยู่ในแผนรอบ 2: ตัดทั้งโซนออก (เว้นโลที่ควรนับ ST.r2Must) หรือเอากลับทั้งโซน
+ * โลที่ตัดออกใช้ยอดรอบ 1 เป็นยอดสุดท้าย · ยังไม่บันทึกจนกดบันทึกแผน
+ */
+function r2Zone(cut) {
+  const z = FILTER.startsWith('z:') ? FILTER.slice(2) : '';
+  if (!z) return;
+  const list = planNow().locs.filter(l => l.zone === z && (cut ? !l.drop && !ST.r2Must(l) : l.drop)).map(l => l.loc);
+  if (!list.length) return;
+  const s = new Set(list);
+  r2Set(o => { o.drop = cut ? o.drop.concat(list.filter(l => !o.drop.includes(l))) : o.drop.filter(l => !s.has(l)); });
 }
 
 function addR2(list) {
@@ -3715,6 +3741,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'reopen') setStatus('นับรอบ 1');
   else if (act === 'plan-save') savePlan();
   else if (act === 'r2-undo') { R2D = null; paintBody(); }
+  else if (act === 'r2-zdrop' || act === 'r2-zkeep') r2Zone(act === 'r2-zdrop');
   else if (act === 'plan3-save') savePlan3();
   else if (act === 'r3-undo') { R3D = null; paintBody(); }
   else if (act === 'start3') {

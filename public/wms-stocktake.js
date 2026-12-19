@@ -2098,6 +2098,11 @@
    */
   var R2 = { groups: GROUPS.slice(), minQty: 1, hotPct: 30, hotMin: 2, multi: true };
   var R2_ADD = 'หัวหน้าเพิ่ม', R2_PAIR = 'คู่วางผิดโล', R2_ROW = 'ทั้งแถว', R2_MULTI = 'หลายคนนับ';
+  /* เรื่องที่ควรนับซ้ำเสมอ ปุ่มตัดทั้งโซนในแผนรอบ 2 เว้นไว้ (หัวหน้าเอาติ๊กออกเองทีละโลได้)
+   * ยังไม่นับ = ไม่มียอด · วางผิดโล / คู่ = ต้องยืนยันว่าของชุดเดียวกัน · Inv≠บัญชี = ไม่รู้จะเชื่อยอดไหน · หลายคนนับ = ยอดอาจซ้ำ */
+  var R2_MUST = [G.LEFT, G.MOVED, R2_PAIR, G.AUDIT, R2_MULTI, R2_ADD];
+  /** โลในแผนรอบ 2 (plan2().locs) ที่ควรนับซ้ำ ไม่ให้ปุ่มตัดทั้งโซนตัด */
+  function r2Must(l) { return !!l && (l.tags || []).some(function (t) { return R2_MUST.indexOf(t) !== -1; }); }
 
   function numOr(v, d, lo, hi) {
     var n = typeof v === 'number' ? v : (v === '' || v === null || v === undefined ? NaN : Number(v));
@@ -3479,7 +3484,7 @@
     LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind, lookSheet: lookSheet,
     READY: READY, readyCheck: readyCheck, readySheet: readySheet,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
-    R2: R2, R2_MULTI: R2_MULTI, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
+    R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
