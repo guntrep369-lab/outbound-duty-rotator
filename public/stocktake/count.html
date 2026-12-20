@@ -150,6 +150,7 @@ button,input{font-family:inherit}
 .ct-loc .st{margin-left:auto;font-size:13.5px;font-weight:600;color:var(--wms-faint)}
 .ct-loc .st.done{color:#047857}
 .ct-loc .st.wait{color:#4338CA}
+.ct-only{display:inline-block;margin:2px 0;font-size:15px;font-weight:700;color:#5B21B6;word-break:break-all}
 .ct-loc .go{color:var(--wms-faint);font-size:20px;font-weight:400}
 /* โลที่เพิ่งออกมา: รายการเลื่อนมาตรงนี้ ให้รู้ว่าตัวเองอยู่ตรงไหนของรายการ */
 .ct-loc.near{background:#F5F7FF;box-shadow:inset 4px 0 0 var(--wms-primary)}
@@ -539,6 +540,17 @@ function banned(loc) {
   const me = String(ME.who).trim().toUpperCase();
   return !!hit && (hit[1] || []).some(w => String(w).trim().toUpperCase() === me);
 }
+/**
+ * รอบ 2/3 นับเฉพาะ SKU (สคริปต์รุ่น 11 ส่งรายการมาในแผน [โล, ห้ามนับ, รอบ, SKU]): โลใหญ่หลาย SKU ไม่ต้องนับทั้งโล
+ * นับทุก LOT/PO ของ SKU ในรายการ SKU อื่นระบบใช้ยอดรอบก่อน · ไม่มีรายการ / สคริปต์เก่า = นับทั้งโล (null)
+ * ไม่บอกยอดสมุด ไม่บอกเหตุผล (คนนับไม่เห็นตัวเลข)
+ */
+function skuOnly(loc) {
+  if (!ME || ME.pass < 2 || !RD || !RD.plan) return null;
+  const hit = RD.plan.find(p => p[0] === ST.up(loc) && (+p[2] || 2) === ME.pass);
+  const l = hit ? (Array.isArray(hit[3]) ? hit[3] : String(hit[3] || '').split(',')).map(x => String(x).trim()).filter(x => x) : [];
+  return l.length ? l : null;
+}
 /** จำนวนโลในรายการที่ทีมนี้นับแล้ว (ชุดเดียวกับที่ locState ถือว่านับแล้ว) */
 function doneN(locs) {
   if (!ME) return 0;
@@ -816,7 +828,7 @@ function bands() {
   if (!RD.round.pass) h += pic('look', 'warn', `<b>หัวหน้ายังไม่กดเริ่มนับ</b> กรอกไว้ได้ ผลนับเก็บในเครื่องและส่งให้เองเมื่อเปิดนับ<br><button class="ct-btn sm" data-act="reload">เช็คอีกครั้ง</button>`);
   else if (RD.round.status === 'ตั้งค่า') h += '<div class="ct-band warn">หัวหน้าพักการนับไว้ชั่วคราว ผลที่กรอกยังเก็บและส่งได้ตามปกติ</div>';
   else if (RD.round.status === 'วิเคราะห์') h += `<div class="ct-band info">หัวหน้าปิดรับนับรอบ ${curPass() || 1} แล้ว ผลที่ค้างในเครื่องยังส่งได้ ถ้าจะนับเพิ่มถามหัวหน้าก่อน</div>`;
-  else if (ME && ME.pass >= 2) h += `<div class="ct-band info"><b>รอบ ${ME.pass} นับซ้ำ</b> นับทุกกองในโลเหมือนรอบ 1 · โลที่คุณเคยนับในรอบก่อน ให้คนอื่นในทีมนับ</div>`;
+  else if (ME && ME.pass >= 2) h += `<div class="ct-band info"><b>รอบ ${ME.pass} นับซ้ำ</b> นับทุกกองในโลเหมือนรอบ 1${myLocs().some(l => skuOnly(l.loc)) ? ' · โลที่ขึ้นว่า <b>เฉพาะ SKU</b> นับแค่ SKU นั้น' : ''} · โลที่คุณเคยนับในรอบก่อน ให้คนอื่นในทีมนับ</div>`;
   /* ค้างในเครื่องนาน (เน็ตหลุดในแร็ค / ส่งไม่ผ่าน): ปิดหน้า ปิด LINE หรือล้างเครื่องตอนนี้ ผลนับหาย */
   const om = oldMin();
   if (BOX.out.length && om >= STUCK_MIN) h += pic('oops', 'bad', `<b>ผลนับค้างในเครื่อง ${f(BOX.out.length)} แถว นาน ${om} นาทีแล้ว</b> อย่าปิดหน้านี้ เดินไปจุดที่มีสัญญาณ แล้วแตะป้ายสถานะมุมขวาบนเพื่อส่ง`);
@@ -921,8 +933,9 @@ function listView() {
     const s = st[l.loc];
     const no = banned(l.loc);
     const again = !s && movedLoc(l.loc);      // ของขยับหลังนับวันแรก นับใหม่
-    const label = no && !s ? 'ให้คนอื่นนับ' : again ? 'นับใหม่' : !s ? '' : (l.loc === NEAR ? 'เพิ่งเสร็จ · ' : '') + (s.empty ? 'ว่าง ✓' : `✓ ${s.n} กอง`);
-    rows += `<button class="ct-loc${l.loc === NEAR ? ' near' : ''}"${nth()} data-loc="${esc(l.loc)}">${esc(l.loc)}<span class="st ${s ? (s.wait ? 'wait' : 'done') : no || again ? 'wait' : ''}">${label}${s && s.wait ? ' · รอส่ง' : ''}</span><span class="go">›</span></button>`;
+    const only = !s && !no && !again ? skuOnly(l.loc) : null;
+    const label = no && !s ? 'ให้คนอื่นนับ' : again ? 'นับใหม่' : only ? `เฉพาะ ${only.length} SKU` : !s ? '' : (l.loc === NEAR ? 'เพิ่งเสร็จ · ' : '') + (s.empty ? 'ว่าง ✓' : `✓ ${s.n} กอง`);
+    rows += `<button class="ct-loc${l.loc === NEAR ? ' near' : ''}"${nth()} data-loc="${esc(l.loc)}">${esc(l.loc)}<span class="st ${s ? (s.wait ? 'wait' : 'done') : no || again || only ? 'wait' : ''}">${label}${s && s.wait ? ' · รอส่ง' : ''}</span><span class="go">›</span></button>`;
   });
   /* รอบ MFG ที่มีคำใบ้: สลับดูตาม SKU (SKU ละแถว โลที่มันอยู่เป็นปุ่ม) ชิปกรองนับเป็น SKU แทนโล */
   const bySku = hintOn() && BY === 'sku';
@@ -1156,6 +1169,8 @@ function announce(loc) {
 function locWarn() {
   let h = '';
   if (movedLoc(LOC)) h += pic('look', 'info', '<b>นับโลนี้ใหม่ทั้งโล</b><br>ของในโลนี้ขยับหลังนับวันแรก ผลนับวันแรกไม่ใช้');
+  const only = skuOnly(LOC);
+  if (only) h += pic('look', 'info', `<b>โลนี้นับเฉพาะ ${only.length} SKU</b><br><span class="ct-only">${only.map(esc).join(' · ')}</span><br>นับทุก LOT/PO ของ SKU พวกนี้ SKU อื่นในโลไม่ต้องนับ · ไม่เจอเลยกด "โลนี้ว่าง"`);
   if (PRES.loc === LOC && PRES.others.length) {
     const names = PRES.others.map(o => esc(o.who) + (o.ago ? ` (${o.ago} นาทีก่อน)` : ' (เมื่อกี้)')).join(', ');
     h += pic('look', 'warn', `<b>${names} เปิดโลนี้อยู่</b><br>ตกลงกันก่อนว่าใครนับ ถ้านับกองเดียวกันซ้ำ ยอดจะเกิน`);

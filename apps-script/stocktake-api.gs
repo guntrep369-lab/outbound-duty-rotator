@@ -60,8 +60,10 @@
    คำใบ้ SKU ของรอบ MFG (hint ใน st-round) ไม่เพิ่มรุ่น: หน้าคนนับดูว่ามีช่อง hint ไหมเอง นับสต๊อกใหญ่จะได้ไม่ขึ้นแถบให้ Deploy
    ลิงก์ Audit (st-look รุ่น 8) ไม่เพิ่ม API_V ในหน้าเว็บ: ปุ่มลิงก์ Audit บอกให้ Deploy เองตอนกด งานนับอย่างอื่นไม่ต้องรอ
    รุ่น 9 นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน: ไม่เพิ่ม API_V ปุ่มรอบ 3 / ปิดรับรอบ 1 วันแรก บอกให้ Deploy เอง
-   รุ่น 10 ประวัติหัวหน้า + st-edit / st-hlog: ไม่เพิ่ม API_V สคริปต์รุ่นเก่ายังนับได้ หน้าเว็บบอกให้ Deploy ตรงที่ใช้ */
-var VERSION = 10;
+   รุ่น 10 ประวัติหัวหน้า + st-edit / st-hlog: ไม่เพิ่ม API_V สคริปต์รุ่นเก่ายังนับได้ หน้าเว็บบอกให้ Deploy ตรงที่ใช้
+   รุ่น 11 รอบ 2/3 นับเฉพาะ SKU: ส่งรายการ SKU ให้มือถือ (แผน [โล, ห้ามนับ, รอบ, SKU]) และลิงก์ Audit (planSku)
+     ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าปิดชิปนับเฉพาะ SKU เอง ทุกโลนับทั้งโลแบบเดิม */
+var VERSION = 11;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -1001,6 +1003,18 @@ function summary_(req) {
 /* ── นับรอบ 2 และปิดรอบ ────────────────────────────────────────────────── */
 
 /** แผนรอบ 2 (pass 3 = แผนรอบ 3) ของรอบนี้ → [[Location, แถว, เหตุผล, ทีม, [ห้ามคนนับ], ทีมรอบ 1]] */
+/** รายการ SKU ที่รอบ 2/3 นับเฉพาะ จากหน้าเหตุผลในแผน "[SKU:A,B] ขาด 5" → ['A','B'] · ไม่มี = [] (นับทั้งโล) */
+function skuOf_(why) {
+  var m = /^\[SKU:([^\]]*)\]/.exec(String(why || ''));
+  return m ? m[1].split(',').map(function (x) { return code_(x, 60); }).filter(function (x) { return x; }) : [];
+}
+/** {โล: [SKU]} เฉพาะโลที่นับเฉพาะ SKU (ลิงก์ Audit คิดยอดแบบเดียวกับหน้าหัวหน้า) */
+function skuMap_(plan) {
+  var out = {};
+  plan.forEach(function (p) { var l = skuOf_(p[2]); if (l.length) out[p[0]] = l; });
+  return out;
+}
+
 function planOf_(id, pass) {
   return rows_(+pass === 3 ? T_PLAN3 : T_PLAN).filter(function (p) { return text_(p[0]) === id && text_(p[1]); }).map(function (p) {
     return [text_(p[1]), text_(p[2]), text_(p[3]), text_(p[4]), split_(p[5]), text_(p[6])];
@@ -1159,8 +1173,9 @@ function countView_(id) {
     wait: all.filter(function (l) { return wait[l[0]]; }).map(function (l) { return [l[0], l[2]]; }),
     day2: d ? { zones: d.zones, on: d.on, at: d.at, moved: d.moved } : null,
     skus: m.skus, pos: m.pos,
-    /* รอบ 2: โล + คนที่ห้ามนับซ้ำ (ไม่มีเหตุผล ไม่มีตัวเลข คนนับไม่รู้ว่าโลนี้ผิดอะไร) */
-    plan: planOf_(r.id).map(function (p) { return [p[0], p[4], 2]; }).concat(planOf_(r.id, 3).map(function (p) { return [p[0], p[4], 3]; })),
+    /* รอบ 2: โล + คนที่ห้ามนับซ้ำ (ไม่มีเหตุผล ไม่มีตัวเลข คนนับไม่รู้ว่าโลนี้ผิดอะไร)
+       + รายการ SKU ที่นับเฉพาะ (ตัดมาจากหน้าเหตุผลแค่ [SKU:...] ส่วนที่มีตัวเลขไม่ส่ง) ว่าง = นับทั้งโล */
+    plan: planOf_(r.id).map(function (p) { return [p[0], p[4], 2, skuOf_(p[2])]; }).concat(planOf_(r.id, 3).map(function (p) { return [p[0], p[4], 3, skuOf_(p[2])]; })),
     /* รอบ MFG เท่านั้น: โลไหนควรมี SKU อะไร (ไม่มียอด ไม่มี LOT) · นับสต๊อกใหญ่ = null ยังนับแบบไม่รู้อะไรเลย */
     hint: r.settings && r.settings.kind === 'mfg' ? hint_(r) : null,
   };
@@ -1264,8 +1279,11 @@ function lookView_(id, a, since) {
   out.skus = master_(r.id).skus;
   out.skip = (r.settings && r.settings.skip) || [];
   out.day2 = d ? { zones: d.zones, locs: d.locs, on: d.on, at: d.at, moved: d.moved } : null;
-  out.plan = planOf_(r.id).map(function (p) { return p[0]; });
-  out.plan3 = planOf_(r.id, 3).map(function (p) { return p[0]; });
+  var p2 = planOf_(r.id), p3 = planOf_(r.id, 3);
+  out.plan = p2.map(function (p) { return p[0]; });
+  out.plan3 = p3.map(function (p) { return p[0]; });
+  out.planSku = skuMap_(p2);
+  out.plan3Sku = skuMap_(p3);
   return out;
 }
 

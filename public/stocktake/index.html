@@ -306,6 +306,8 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-flag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:600;white-space:nowrap}
 .st-done{margin-bottom:10px;padding:8px 12px;border-radius:var(--wms-radius-sm);background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-size:13px;line-height:1.6}
 .st-done b{font-weight:700}
+.st-sku{display:inline-block;padding:0 6px;margin-right:4px;border-radius:4px;background:#EDE9FE;color:#5B21B6;font-weight:600;font-size:12px}
+.st-sku.all{background:var(--wms-surface2,#F1F5F9);color:var(--wms-muted);font-weight:500}
 .st-chk{width:16px;height:16px;cursor:pointer;accent-color:var(--wms-primary);vertical-align:middle}
 .st-ap{width:150px;height:30px;padding:0 9px;border:1px solid var(--wms-border2);border-radius:6px;background:var(--wms-surface);
   font-family:var(--wms-font);font-size:13px}
@@ -2177,18 +2179,52 @@ function plan3Saved() {
  */
 function passNow() { return ST.curPass(R()); }
 function passTop() { return ST.topPass(R()); }
-/** โลของวันนี้ ไม่แบ่งวัน = null (ทุกโล) · วันแรก = โลวันแรก · วันที่ 2 = โลวันที่ 2 + โลวันแรกที่ขยับ */
-function scopeSet() {
-  if (SC && SC.head === S.head) return SC.set;
+/**
+ * โลของวันนี้ ไม่แบ่งวัน = null (ทุกโล) · วันแรก = โลวันแรก · วันที่ 2 = โลวันที่ 2 + โลวันแรกที่ขยับ
+ *   + โลวันแรกในโซนที่หัวหน้าเลือกดึงมานับรอบ 2 วันนี้ (settings.r2.day1 ผู้ใช้ขอ 2026-12-20: C/D ไม่มั่นใจ)
+ * draft = เฉพาะโซนที่เลือกอยู่ (ใช้คิดแผน) · ไม่ใส่ = รวมโซนที่บันทึกแล้วด้วย (แสดง / ส่งแถวกลับ / เทียบแผน)
+ */
+function scopeSet(draft) {
+  const zs = day1Zones(draft), key = zs.join(',');
+  if (!SC || SC.head !== S.head) SC = { head: S.head, m: {} };
+  if (key in SC.m) return SC.m[key];
   const d = day2();
   let set = null;
   if (d && !d.on) set = new Set(countLocs().map(l => ST.up(l.loc)));
   else if (d) {
     const is2 = ST.day2Test(d);
     set = new Set(countLocsAll().filter(l => is2(l.loc)).map(l => ST.up(l.loc)).concat((d.moved || []).map(ST.up)));
+    day1Locs(zs).forEach(u => set.add(u));
   }
-  SC = { head: S.head, set };
+  SC.m[key] = set;
   return set;
+}
+/** วันที่ 2: โซนของโลวันแรกที่ดึงมาทำแผนรอบ 2 / 3 วันนี้ · draft = ที่เลือกอยู่ · ไม่ใส่ = ที่เลือก + ที่บันทึกแล้ว */
+function day1Zones(draft) {
+  const d = day2();
+  if (!d || !d.on || !R()) return [];
+  const a = r2Draft().opts.day1 || [];
+  if (draft) return a.slice().sort();
+  const b = ST.r2Opts(R().settings.r2).day1 || [];
+  return a.concat(b.filter(z => !a.includes(z))).sort();
+}
+/** โลวันแรก (ไม่ใช่โลวันที่ 2 ไม่ใช่โลที่ขยับ) · zones = เฉพาะโซนพวกนี้ · ไม่ใส่ = ทุกโซน */
+function day1Locs(zones) {
+  const d = day2();
+  if (!d || !d.on || (zones && !zones.length)) return [];
+  const is2 = ST.day2Test(d), mv = new Set((d.moved || []).map(ST.up)), zs = zones ? new Set(zones) : null;
+  return countLocsAll().map(l => ST.up(l.loc)).filter(u => !is2(u) && !mv.has(u) && (!zs || zs.has(ST.parseLoc(u).zone)));
+}
+/* นับเฉพาะ SKU ต้องใช้สคริปต์รุ่น 11 (ส่งรายการ SKU ให้มือถือ) สคริปต์เก่า = นับทั้งโลแบบเดิม */
+const skuOld = () => !ST.SKU_V || (S.ver || 0) < ST.SKU_V;
+function skuDeploy() { return `นับเฉพาะ SKU ต้องใช้สคริปต์นับสต๊อกรุ่น ${ST.SKU_V || 11} · วาง stocktake-api.gs ล่าสุดแล้ว Deploy เป็น New version`; }
+/** เหตุผลในตาราง: นับเฉพาะ SKU ไหน (สีม่วง) + เหตุผล */
+function whyCell(why, skus, whole) {
+  const w = ST.whyPlain ? ST.whyPlain(why) : why;
+  const l = skus === undefined ? (ST.skuScope ? ST.skuScope(why) : null) : skus;
+  const tag = l ? `<span class="st-sku" title="คนนับรอบนี้นับเฉพาะ SKU พวกนี้ทุก LOT/PO · SKU อื่นในโลใช้ยอดรอบก่อน">เฉพาะ ${f(l.length)} SKU: ${l.map(esc).join(' · ')}</span> `
+    : whole ? '<span class="st-sku all" title="โลนี้ต้องนับใหม่ทั้งโล">ทั้งโล</span> ' : '';
+  return tag + esc(w);
 }
 function todayPlan(list) { const sc = scopeSet(); return sc ? list.filter(p => sc.has(ST.up(p.loc))) : list; }
 /** แถวแผนที่บันทึกไว้ของอีกวัน (นอกโลวันนี้) ส่งกลับไปตามเดิมตอนบันทึกแผนวันนี้ ไม่งั้นแผนวันแรกหาย */
@@ -2210,12 +2246,12 @@ function r2Draft() {
   return R2D;
 }
 function planNow() {
-  const a = analysis(), key = JSON.stringify(r2Draft().opts);
+  const a = analysis(), key = JSON.stringify(r2Draft().opts) + (skuOld() ? '|old' : '');
   if (PN && PN.a === a && PN.key === key && PN.head === S.head) return PN.p;
-  const sc = scopeSet(), o = r2Draft().opts;
+  const sc = scopeSet(true), o = r2Draft().opts;
   /* วันที่ 2: โลที่หัวหน้าเพิ่มในแผนวันแรก (บันทึกไปแล้ว) ไม่คิดใหม่ แถวเดิมส่งกลับไปตอนบันทึก */
   const had = new Set(planSaved().map(x => ST.up(x.loc)));
-  const opts = sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o;
+  const opts = { ...(sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o), bySku: o.bySku && !skuOld() };
   const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts, scope: sc ? [...sc] : null });
   PN = { a, key, head: S.head, p };
   return p;
@@ -2225,10 +2261,11 @@ function planDiff(p) {
   return diffOf(p, planSaved());
 }
 function diffOf(p, all) {
-  const now = new Map(ST.planRows(p).map(r => [r[0], r[3]]));
+  const sk = (why) => (ST.skuScope && ST.skuScope(why) || []).join(',');
+  const now = new Map(ST.planRows(p).map(r => [r[0], r[3] + '|' + sk(r[2])]));
   const sc = scopeSet();
   const saved = all.filter(x => !sc || sc.has(ST.up(x.loc)) || now.has(x.loc));
-  return now.size !== saved.length || saved.some(x => now.get(x.loc) !== x.team);
+  return now.size !== saved.length || saved.some(x => now.get(x.loc) !== x.team + '|' + sk(x.why));
 }
 function tName(id) { const t = S.head.teams.find(x => x.id === id && x.pass === 1); return t ? t.name : id || '—'; }
 function after1() { const r = R(); return r.pass > 0 && r.status !== 'ตั้งค่า' && r.status !== 'นับรอบ 1'; }
@@ -2248,6 +2285,17 @@ function round23View() {
       ${other ? `<span class="st-sub">แผนวันแรก ${f(other)} โลเก็บไว้แล้ว</span>` : ''}</div>` + (sub === 3 ? round3View() : round2View());
 }
 
+function d2On() { const d = day2(); return !!(d && d.on); }
+/** วันที่ 2: โลวันแรกทุกโซนที่เกณฑ์รอบ 2 ตอนนี้จะเลือก (ไว้นับบนชิปดึงโซน) */
+let D1P = null;
+function d1Plan() {
+  const a = analysis(), key = JSON.stringify(r2Draft().opts);
+  if (D1P && D1P.a === a && D1P.key === key && D1P.head === S.head) return D1P.locs;
+  const o = r2Draft().opts;
+  const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts: { ...o, add: [], drop: [], set: {} }, scope: day1Locs() });
+  D1P = { a, key, head: S.head, locs: p.locs };
+  return p.locs;
+}
 function round2View() {
   const r = R();
   if (!after1()) return `<div class="st-empty">ปิดรับนับรอบ 1 ก่อน แล้วระบบจะเลือกโลที่ต้องนับซ้ำให้<br><button class="st-btn" data-go="analyze">ไปแท็บวิเคราะห์</button></div>`;
@@ -2288,6 +2336,24 @@ function round2View() {
   const dropN = p.counts.dropped;
   const leftN = on2 ? pr.left.length : 0;
 
+  /* นับเฉพาะ SKU ที่ไม่ตรง (ค่าเริ่มต้น) · ปิด = นับทั้งโลทุกโลแบบเดิม */
+  const skuN = picked.filter(l => l.skus).length;
+  const skuBar = `<div class="st-bar"><span class="st-lbl">วิธีนับ</span>
+      <button class="st-chip ${o.bySku && !skuOld() ? 'on' : ''}" data-r2sku="1" ${closed || skuOld() ? 'disabled' : ''} title="โลที่นับรอบ 1 ตรงบาง SKU: รอบ 2 นับเฉพาะ SKU ที่ไม่ตรง SKU อื่นใช้ยอดรอบ 1">นับเฉพาะ SKU ที่ไม่ตรง <b>${f(skuN)} โล</b></button>
+      <span class="st-sub">${skuOld() ? esc(skuDeploy()) : o.bySku ? `อีก ${f(picked.length - skuN)} โลนับทั้งโล (ยังไม่นับ · หลายคนนับ · ทั้งแถว · หัวหน้าเพิ่ม)` : 'ปิดอยู่ ทุกโลนับใหม่ทั้งโล'}</span></div>`;
+  /* วันที่ 2: ดึงโลวันแรกที่ไม่ตรงของโซนที่ยังไม่มั่นใจมานับรอบ 2 วันนี้ · โซนที่วันแรกทำรอบ 2 ไปแล้วเลือกไม่ได้ */
+  let d1Bar = '';
+  if (d2On()) {
+    const pool = d1Plan();
+    const savedD1 = ST.r2Opts(r.settings.r2).day1 || [];
+    const lock = new Set(planSaved().filter(x => day1Locs().includes(ST.up(x.loc))).map(x => ST.parseLoc(ST.up(x.loc)).zone).filter(z => !savedD1.includes(z)));
+    const zs = [...new Set(day1Locs().map(u => ST.parseLoc(u).zone))].sort(ST.natCmp || undefined);
+    d1Bar = !zs.length ? '' : `<div class="st-bar"><span class="st-lbl">ดึงโลวันแรกที่ไม่ตรง</span>${zs.map(z => {
+      const n = pool.filter(l => l.zone === z).length, on = (o.day1 || []).includes(z), lk = lock.has(z);
+      return `<button class="st-chip ${on ? 'on' : ''}" data-r2d1="${esc(z)}" ${closed || lk || (!n && !on) ? 'disabled' : ''} title="${lk ? 'วันแรกทำแผนรอบ 2 ของโซนนี้ไปแล้ว' : `โลวันแรกโซน ${esc(z)} ที่ไม่ตรง ${f(n)} โล`}">${esc(z)} <b>${f(n)}</b></button>`;
+    }).join('')}<span class="st-sub">ติ๊กโซนที่ยังไม่มั่นใจ ระบบเอาโลวันแรกที่ไม่ตรงของโซนนั้นมานับรอบ 2 วันนี้</span></div>`;
+  }
+
   /* ชิปโซน: กรองแล้วเห็นโลที่ตัดออกด้วย (ติ๊กกลับได้) + ปุ่มตัดทั้งโซน / เอากลับทั้งโซน */
   const zf = FILTER.startsWith('z:') ? FILTER.slice(2) : '';
   const zones = [];
@@ -2316,10 +2382,10 @@ function round2View() {
       : !on2 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
     return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r2drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับซ้ำ ${esc(l.loc)}"></td>
-      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${esc(l.why)}</td><td class="mu">${esc(tName(l.r1team))}</td>
+      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td>
       <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r2team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 2 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
       <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
-  }).join('') + (FILTER ? '' : gone.map(s => `<tr class="off"><td></td><td class="k">${esc(s.loc)}</td><td>${esc(s.why)}</td><td class="mu">${esc(tName(s.r1team))}</td>
+  }).join('') + (FILTER ? '' : gone.map(s => `<tr class="off"><td></td><td class="k">${esc(s.loc)}</td><td>${whyCell(s.why)}</td><td class="mu">${esc(tName(s.r1team))}</td>
       <td class="mu">${esc(tName(s.team))}</td><td class="mu">${esc(s.forbid.join(', ') || '—')}</td><td class="mu">หลุดเกณฑ์ (บันทึกใหม่จะเอาออก)</td></tr>`).join(''));
 
   return `${band}
@@ -2329,6 +2395,7 @@ function round2View() {
       <span class="st-lbl">สุ่ม ≥</span><input class="st-num" id="r2HotMin" type="number" min="1" step="1" value="${esc(o.hotMin)}" ${closed ? 'disabled' : ''} aria-label="บัญชีต้องสุ่มอย่างน้อยกี่โล"><span class="st-lbl">โล</span>
     </div>
     ${hot ? `<div class="st-bar"><span class="st-lbl">บัญชีไม่ตรงในแถว</span>${hot}</div>` : ''}
+    ${skuBar}${d1Bar}
     ${p.warn.length ? `<div class="st-warn">${p.warn.slice(0, 5).map(esc).join('<br>')}${p.warn.length > 5 ? `<br>และอีก ${p.warn.length - 5} ข้อ` : ''}</div>` : ''}
     <div class="st-bar">
       ${chip('', 'นับซ้ำ', f(picked.length))}${teamChips}
@@ -2400,11 +2467,11 @@ function r3Draft() {
   return R3D;
 }
 function plan3Now() {
-  const a1 = analysis(), a2 = analysis2(), key = JSON.stringify(r3Draft().opts);
+  const a1 = analysis(), a2 = analysis2(), key = JSON.stringify(r3Draft().opts) + (skuOld() ? '|old' : '') + '|' + day1Zones().join(',');
   if (PN3 && PN3.a1 === a1 && PN3.a2 === a2 && PN3.key === key && PN3.head === S.head) return PN3.p;
   const sc = scopeSet(), o = r3Draft().opts;
   const had = new Set(plan3Saved().map(x => ST.up(x.loc)));
-  const opts = sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o;
+  const opts = { ...(sc ? { ...o, add: o.add.filter(l => sc.has(l) || !had.has(l)) } : o), bySku: o.bySku !== false && !skuOld() };
   const p = ST.plan3(a1, a2, { teams: S.head.teams, plan2: S.head.plan || [], scope: sc ? [...sc] : null, opts, locs: countLocs() });
   PN3 = { a1, a2, key, head: S.head, p };
   return p;
@@ -2480,14 +2547,16 @@ function round3View() {
       : !on3 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
     return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r3drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับรอบ 3 ${esc(l.loc)}"></td>
-      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${esc(l.why)}</td><td class="mu">${esc(tName(l.r1team))}</td><td class="mu">${esc(tName(l.r2team))}</td>
+      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku !== false && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td><td class="mu">${esc(tName(l.r2team))}</td>
       <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r3team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 3 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
       <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
-  }).join('') + (FILTER ? '' : gone.map(x => `<tr class="off"><td></td><td class="k">${esc(x.loc)}</td><td>${esc(x.why)}</td><td class="mu">${esc(tName(x.r1team))}</td><td class="mu"></td>
+  }).join('') + (FILTER ? '' : gone.map(x => `<tr class="off"><td></td><td class="k">${esc(x.loc)}</td><td>${whyCell(x.why)}</td><td class="mu">${esc(tName(x.r1team))}</td><td class="mu"></td>
       <td class="mu">${esc(tName(x.team))}</td><td class="mu">${esc(x.forbid.join(', ') || '—')}</td><td class="mu">หลุดเกณฑ์ (บันทึกใหม่จะเอาออก)</td></tr>`).join(''));
 
+  const sku3 = picked.filter(l => l.skus).length;
   return `${band}
-    <div class="st-bar"><span class="st-lbl">นับรอบ 3</span>${gchips}</div>
+    <div class="st-bar"><span class="st-lbl">นับรอบ 3</span>${gchips}<span class="st-lbl">วิธีนับ</span>
+      <button class="st-chip ${o.bySku !== false && !skuOld() ? 'on' : ''}" data-r3sku="1" ${closed || skuOld() ? 'disabled' : ''} title="นับเฉพาะ SKU ที่รอบ 1 กับรอบ 2 ไม่ตรงกัน SKU อื่นใช้ยอดรอบ 2">นับเฉพาะ SKU ที่ต่าง <b>${f(sku3)} โล</b></button></div>
     ${p.warn.length ? `<div class="st-warn">${p.warn.slice(0, 5).map(esc).join('<br>')}${p.warn.length > 5 ? `<br>และอีก ${p.warn.length - 5} ข้อ` : ''}</div>` : ''}
     <div class="st-bar">
       ${chip('', 'นับรอบ 3', f(picked.length))}${teamChips}
@@ -2529,7 +2598,9 @@ function analysis2() {
   if (AN2 && AN2.head === S.head && AN2.n === S.log.length && AN2.since === S.since) return AN2.res;
   const locs = plan.map(x => x.loc);
   const G = ST.grouper(locList());
-  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 2, only: locs });
+  /* โลที่นับเฉพาะ SKU: SKU อื่นในโลใช้ยอดรอบ 1 (เติมแถวให้ตอนคิด ชีตไม่เปลี่ยน) */
+  const entries = ST.carryRows ? S.log.concat(ST.carryRows(S.log, plan, [analysis()], 2)) : S.log;
+  const res = ST.analyze({ piles: S.head.piles, entries, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 2, only: locs });
   AN2 = { head: S.head, n: S.log.length, since: S.since, res };
   return res;
 }
@@ -2539,7 +2610,9 @@ function analysis3() {
   if (AN3 && AN3.head === S.head && AN3.n === S.log.length && AN3.since === S.since) return AN3.res;
   const locs = plan.map(x => x.loc);
   const G = ST.grouper(locList());
-  const res = ST.analyze({ piles: S.head.piles, entries: S.log, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 3, only: locs });
+  /* นับเฉพาะ SKU: SKU อื่นใช้ยอดรอบ 2 ของโลนั้น (รวมที่รอบ 2 ยกมา) ไม่ได้นับรอบ 2 = รอบ 1 */
+  const entries = ST.carryRows ? S.log.concat(ST.carryRows(S.log, plan, [analysis2(), analysis()], 3)) : S.log;
+  const res = ST.analyze({ piles: S.head.piles, entries, teams: S.head.teams, locs: locs.map(loc => ({ loc, group: G(loc) })), skus: S.head.skus, pass: 3, only: locs });
   AN3 = { head: S.head, n: S.log.length, since: S.since, res };
   return res;
 }
@@ -3620,6 +3693,9 @@ document.addEventListener('click', (e) => {
   if (d.filter !== undefined) { FILTER = FILTER === d.filter ? '' : d.filter; paintBody(); return; }
   if (d.rdy !== undefined) { RDY_F = RDY_F === d.rdy ? '' : d.rdy; paintBody(); return; }
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
+  if (d.r2sku) { r2Set(o => { o.bySku = !o.bySku; }); return; }
+  if (d.r2d1) { r2Set(o => { o.day1 = o.day1.includes(d.r2d1) ? o.day1.filter(z => z !== d.r2d1) : o.day1.concat([d.r2d1]); }); return; }
+  if (d.r3sku) { r3Set(o => { o.bySku = o.bySku === false; }); return; }
   if (d.r2g) { r2Set(o => { o.groups = o.groups.includes(d.r2g) ? o.groups.filter(g => g !== d.r2g) : o.groups.concat([d.r2g]); }); return; }
   if (d.r2m) { r2Set(o => { o.multi = !o.multi; }); return; }
   if (d.unedit) { setEdit(d.unedit, null, finals().find(x => x.id === d.unedit)); paintBody(); return; }

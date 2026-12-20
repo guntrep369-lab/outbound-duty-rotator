@@ -1426,8 +1426,10 @@
 
   /**
    * ดัชนีราย SKU จากคำตอบ st-look (ไม่มียอดในสมุด ไม่มีชื่อคนนับ)
-   *   d = {piles: [[โล, SKU, SKU เต็ม, ชื่อ, LOT, PO]], rows: แถวบันทึกนับดิบ, skus, skip, day2, plan: [โลรอบ 2], round}
+   *   d = {piles: [[โล, SKU, SKU เต็ม, ชื่อ, LOT, PO]], rows: แถวบันทึกนับดิบ, skus, skip, day2, plan: [โลรอบ 2], round,
+   *        planSku / plan3Sku: {โล: [SKU]} โลที่รอบ 2 / 3 นับเฉพาะ SKU (สคริปต์รุ่น 11 ส่งมากับ st-look)}
    * โลของ SKU = โลที่สมุดบอกว่ามี + โลที่ Inventory นับเจอ · โลที่นับรอบ 2 แล้วใช้รอบ 2 ทั้งโล (เหมือน finalLines)
+   *   ยกเว้นโลที่นับเฉพาะ SKU: SKU นอกรายการที่รอบนั้นไม่ได้กรอก ใช้รอบก่อน (เหมือน carryRows)
    * นับครบ = ไม่เหลือโลที่ยังไม่นับ / รอวันที่ 2 (แถวที่ตั้งไม่นับรอบนี้ไม่นับว่าค้าง)
    * @returns {Array<{k, sku, long, name, qty, n, done, left, wait, skip, recount, full, at, locs: Array<{loc, st, qty, lots, at, pass, recount, extra}>}>}
    */
@@ -1453,6 +1455,21 @@
     function pOf(e) { return e.pass === 3 ? 3 : e.pass === 2 ? 2 : 1; }
     var raw = (o.rows || []).map(function (r) { return Array.isArray(r) ? fromRow(r) : r; }).filter(function (e) { return e.kind !== 'Audit'; });
     var eff = effective(voidMoved(raw, day2));
+    /* นับเฉพาะ SKU: รายการของรอบ 2 / 3 และ SKU ที่คนนับรอบนั้นกรอกจริง (ต่อโล) */
+    var sc = { 2: {}, 3: {} }, typed = { 1: {}, 2: {}, 3: {} };
+    [[o.planSku, 2], [o.plan3Sku, 3]].forEach(function (x) {
+      var m = x[0] && typeof x[0] === 'object' ? x[0] : {};
+      Object.keys(m).forEach(function (l) {
+        var set = {}, n = 0;
+        (Array.isArray(m[l]) ? m[l] : String(m[l] || '').split(',')).forEach(function (c) { var k = norm(c); if (k) { set[k] = 1; n++; } });
+        if (n) sc[x[1]][up(l)] = set;
+      });
+    });
+    eff.forEach(function (e) {
+      if (e.type !== 'นับ') return;
+      var t = typed[pOf(e)], u = up(e.loc);
+      [e.sku, e.long].forEach(function (c) { var k = norm(c); if (k) (t[u] = t[u] || {})[k] = 1; });
+    });
 
     var done = { 1: {}, 2: {}, 3: {} }, locAt = { 1: {}, 2: {}, 3: {} };
     eff.forEach(function (e) {
@@ -1463,6 +1480,13 @@
     });
     /* โลที่นับรอบ 3 แล้วใช้ผลรอบ 3 · นับรอบ 2 แล้วใช้รอบ 2 · ไม่งั้นรอบ 1 */
     function passOf(u) { return plan3[u] && done[3][u] ? 3 : plan[u] && done[2][u] ? 2 : 1; }
+    /** รอบที่ใช้ของ SKU s ที่โล u: โลนับเฉพาะ SKU แล้ว SKU นี้ไม่อยู่ในรายการ และรอบนั้นไม่ได้กรอก = ถอยไปรอบก่อน */
+    function passFor(u, s) {
+      var p = passOf(u);
+      while (p > 1 && sc[p][u] && !skuIn(sc[p][u], s) && !skuIn(typed[p][u] || {}, s)) p = p === 3 && plan[u] && done[2][u] ? 2 : 1;
+      return p;
+    }
+    function inList(n, u, s) { return !sc[n][u] || skuIn(sc[n][u], s); }
 
     var sk = {}, order = [];
     function skuOf(k, sku, long, name) {
@@ -1491,7 +1515,7 @@
       Object.keys(s.book).forEach(function (u) { all[u] = 1; });
       Object.keys(s.cnt).forEach(function (u) { all[u] = 1; });
       var locs = Object.keys(all).sort(locCmp).map(function (u) {
-        var p = passOf(u), counted = !!done[p][u];
+        var p = passFor(u, s), counted = !!done[p][u];
         var es = (s.cnt[u] && s.cnt[u][p]) || [];
         var by = {}, lots = [];
         es.forEach(function (e) {
@@ -1504,7 +1528,7 @@
         var at = es.reduce(function (m, e) { return Math.max(m, countedAt(e)); }, 0) || (counted ? locAt[p][u] || 0 : 0);
         var st = counted ? (qty > 0 ? LOOK.DONE : LOOK.ZERO) : skip[up(parseLoc(u).group)] ? LOOK.SKIP : wait(u) ? LOOK.WAIT : LOOK.LEFT;
         return { loc: u, st: st, qty: counted ? qty : null, lots: lots, at: at, pass: counted ? p : 0,
-          recount: r2 && !!plan[u] && !done[2][u] || r3 && !!plan3[u] && !done[3][u], extra: !s.book[u] };
+          recount: r2 && !!plan[u] && !done[2][u] && inList(2, u, s) || r3 && !!plan3[u] && !done[3][u] && inList(3, u, s), extra: !s.book[u] };
       });
       var cnt = function (st) { return locs.filter(function (l) { return l.st === st; }).length; };
       var left = cnt(LOOK.LEFT), wt = cnt(LOOK.WAIT), sp = cnt(LOOK.SKIP);
@@ -2104,6 +2128,79 @@
   /** โลในแผนรอบ 2 (plan2().locs) ที่ควรนับซ้ำ ไม่ให้ปุ่มตัดทั้งโซนตัด */
   function r2Must(l) { return !!l && (l.tags || []).some(function (t) { return R2_MUST.indexOf(t) !== -1; }); }
 
+  /* ── รอบ 2/3 นับเฉพาะ SKU (ผู้ใช้ขอ 2026-12-20: โล C/D พื้นใหญ่หลาย SKU นับซ้ำทั้งโลช้า) ──────────
+   * แผนเก็บรายการ SKU ไว้หน้าเหตุผล "[SKU:A,B] ขาด 5 · ..." (ช่องเหตุผลในชีตเดิม ไม่เพิ่มคอลัมน์)
+   * คนนับรอบนั้นนับเฉพาะ SKU ในรายการ ทุก LOT/PO · SKU อื่นในโลใช้ยอดรอบก่อน (carryRows เติมแถวให้ตอนคิด)
+   * SKU ในรายการที่ไม่ได้กรอก = 0 (เหมือนนับทั้งโล) · ไม่มีรายการ = นับทั้งโลแบบเดิม
+   * นับทั้งโลเสมอ: ยังไม่นับ แถวที่บัญชีผิดบ่อย หลายคนนับ หัวหน้าเพิ่ม กองที่ไม่รู้ SKU หรือรายการยาวเกินช่อง */
+  var SKU_V = 11;                                   // สคริปต์รุ่นที่ส่งรายการ SKU ให้มือถือ / ลิงก์ Audit
+  var SKU_MAX = 240;                                // ความยาวรายการในช่องเหตุผล (ชีตรับ 300 ตัว) เกินนี้นับทั้งโล
+  var SKU_WHOLE = [G.LEFT, R2_ROW, R2_MULTI, R2_ADD];
+  var SKU_RE = /^\[SKU:([^\]]*)\]\s*/;
+  /** รายการ SKU → ข้อความหน้าเหตุผล · ว่าง = '' */
+  function skuTag(list) { return list && list.length ? '[SKU:' + list.join(',') + '] ' : ''; }
+  /** รายการ SKU ที่ให้นับจากเหตุผลในแผน · null = นับทั้งโล */
+  function skuScope(why) {
+    var m = SKU_RE.exec(String(why == null ? '' : why));
+    if (!m) return null;
+    var l = m[1].split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    return l.length ? l : null;
+  }
+  /** เหตุผลที่ไม่มีรายการ SKU (ไว้แสดง) */
+  function whyPlain(why) { return String(why == null ? '' : why).replace(SKU_RE, ''); }
+  /** {norm(code): code} → รายการเรียง · ยาวเกินช่อง = null (นับทั้งโล) */
+  function skuPick(codes) {
+    var list = Object.keys(codes || {}).map(function (k) { return codes[k]; }).sort(natCmp);
+    return list.length && skuTag(list).length <= SKU_MAX ? list : null;
+  }
+  /** กอง L (บรรทัดวิเคราะห์ / แถวนับ) อยู่ในชุดรหัส set (norm) ไหม เทียบทั้ง SKU สั้น SKU เต็ม และคีย์ */
+  function skuIn(set, L) {
+    return [L.sku, L.long, L.k].some(function (c) { var n = norm(c); return !!n && !!set[n]; });
+  }
+
+  /**
+   * แถวนับที่ระบบเติมให้โลที่นับเฉพาะ SKU: SKU อื่นในโล (ไม่อยู่ในรายการ และคนนับรอบนี้ไม่ได้กรอก) ใช้ยอดรอบก่อน
+   * เติมเฉพาะโลที่คนนับรอบนี้นับแล้ว (มีแถวนับ / ว่าง ของ Inventory รอบนี้) ยังไม่นับ = ไม่เติม โลยังค้าง
+   *   entries = แถวทั้งหมด (ตัดผลวันแรกของโลขยับแล้ว)  plan = แผนที่บันทึกของรอบนี้ [{loc, why, team}] หรือแถวจากชีต
+   *   prevs = ผลวิเคราะห์รอบก่อน เรียงจากล่าสุด [res2, res1] (รอบ 3) / [res1] (รอบ 2) ใช้ตัวแรกที่โลนี้นับแล้ว
+   * ทีม / คน / เวลา ของแถวที่เติม = แถวจริงของโลนั้น (ทีมตามแผนก่อน) วิเคราะห์จึงรวมเป็นยอดเดียว ไม่ขึ้นว่าหลายคนนับ
+   * @returns แถวใหม่ (entries เดิมไม่ถูกแก้) carry = รอบที่ยกยอดมา
+   */
+  function carryRows(entries, plan, prevs, pass) {
+    var n0 = pass || 2, scope = {}, team = {}, has = false;
+    (plan || []).forEach(function (p) {
+      var it = planItem(p), l = skuScope(it.why);
+      if (!it.loc || !l) return;
+      var set = {};
+      l.forEach(function (c) { set[norm(c)] = 1; });
+      scope[it.loc] = set; team[it.loc] = it.team; has = true;
+    });
+    if (!has) return [];
+    var real = {}, typed = {};
+    effective(entries).forEach(function (e) {
+      var u = up(e.loc);
+      if (!scope[u] || (e.pass || 1) !== n0 || e.kind === 'Audit' || e.carry) return;
+      (real[u] = real[u] || []).push(e);
+      if (e.type === 'นับ') { var t = typed[u] = typed[u] || {}; [e.sku, e.long].forEach(function (c) { var n = norm(c); if (n) t[n] = 1; }); }
+    });
+    var out = [];
+    Object.keys(real).sort(locCmp).forEach(function (u) {
+      var rows = real[u], base = rows.filter(function (e) { return e.team === team[u]; })[0] || rows[0];
+      var prev = null;
+      (prevs || []).some(function (r) { if (r && (r.done || []).indexOf(u) !== -1) { prev = r; return true; } return false; });
+      if (!prev) return;
+      (prev.lines || []).forEach(function (L) {
+        if (L.loc !== u || !(L.inv > 0) || skuIn(scope[u], L) || skuIn(typed[u] || {}, L)) return;
+        var e = {};
+        Object.keys(base).forEach(function (k) { e[k] = base[k]; });
+        e.uid = 'carry|' + n0 + '|' + L.id; e.ref = ''; e.type = 'นับ'; e.pass = n0; e.kind = 'Inventory';
+        e.sku = L.sku; e.long = L.long; e.lot = L.lot; e.po = L.po; e.qty = L.inv; e.carry = (prev.pass || n0 - 1);
+        out.push(e);
+      });
+    });
+    return out;
+  }
+
   function numOr(v, d, lo, hi) {
     var n = typeof v === 'number' ? v : (v === '' || v === null || v === undefined ? NaN : Number(v));
     if (!isFinite(n)) return d;
@@ -2123,6 +2220,8 @@
       add: (o.add || []).map(up).filter(function (l) { return l; }),
       drop: (o.drop || []).map(up).filter(function (l) { return l; }),
       set: set,
+      bySku: o.bySku !== false,
+      day1: (Array.isArray(o.day1) ? o.day1 : []).map(up).filter(function (z, i, a) { return z && a.indexOf(z) === i; }),
     };
   }
 
@@ -2167,7 +2266,7 @@
       var u = up(loc);
       if (!meta[u]) {
         var p = parseLoc(u);
-        meta[u] = { loc: u, row: gOf(u), zone: p.zone, by: {}, tags: [] };
+        meta[u] = { loc: u, row: gOf(u), zone: p.zone, by: {}, tags: [], codes: {}, noSku: false };
         order.push(u);
       }
       return meta[u];
@@ -2181,6 +2280,13 @@
       else if (typeof val === 'number') { var b = m.by[tag]; if (val < 0) b.neg = round3(b.neg - val); else b.pos = round3(b.pos + val); }
       else if (val) m.by[tag] = val;
     }
+    /* SKU ของกองที่มีปัญหา (นับเฉพาะ SKU) · โลที่ไม่ได้เข้าแผน (นอกวันนี้) ไม่เก็บ */
+    function code(loc, L) {
+      var m = meta[up(loc)];
+      if (!m) return;
+      var c = String(L.sku || L.long || '').trim();
+      if (c) m.codes[norm(c)] = c; else m.noSku = true;
+    }
 
     (r.lines || []).forEach(function (L) {
       if (!want[L.group]) return;
@@ -2188,12 +2294,13 @@
       if (L.group === G.LEFT) { if (isRealLoc(L.loc)) add(L.loc, G.LEFT, ''); return; }
       if (!L.diff || !(Math.abs(L.diff) >= opt.minQty)) return;
       add(L.loc, L.group, L.diff);
+      code(L.loc, L);
       if (L.group === G.MOVED) {
-        L.pairs.forEach(function (p) { if (p.group === G.MOVED) add(p.loc, R2_PAIR, L.loc); });
+        L.pairs.forEach(function (p) { if (p.group === G.MOVED) { add(p.loc, R2_PAIR, L.loc); code(p.loc, L); } });
       }
     });
     if (want[G.AUDIT]) {
-      (r.audit || []).forEach(function (A) { if (A.diff && Math.abs(A.diff) >= opt.minQty) add(A.loc, G.AUDIT, Math.abs(A.diff)); });
+      (r.audit || []).forEach(function (A) { if (A.diff && Math.abs(A.diff) >= opt.minQty) { add(A.loc, G.AUDIT, Math.abs(A.diff)); code(A.loc, A); } });
     }
     var hot = [];
     var ar = r.auditRows || {};
@@ -2269,6 +2376,7 @@
       return {
         loc: u, row: m.row, zone: m.zone, why: whyText(m), tags: m.tags.slice(), r1team: m.r1team, forbid: m.forbid,
         team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
+        skus: opt.bySku && !m.noSku && !m.tags.some(function (t) { return SKU_WHOLE.indexOf(t) !== -1; }) ? skuPick(m.codes) : null,
       };
     });
     var teams = inv.map(function (t) {
@@ -2315,7 +2423,7 @@
   /** แถวสำหรับ st-plan: [Location, แถว, เหตุผล, ทีม, [ห้ามคนนับ], ทีมรอบ 1, โซน] เฉพาะโลที่ไม่ได้ตัดออก */
   function planRows(plan) {
     return ((plan && plan.locs) || []).filter(function (l) { return !l.drop && l.team; })
-      .map(function (l) { return [l.loc, l.row, l.why, l.team, l.forbid, l.r1team, l.zone]; });
+      .map(function (l) { return [l.loc, l.row, skuTag(l.skus) + l.why, l.team, l.forbid, l.r1team, l.zone]; });
   }
 
   /**
@@ -2372,6 +2480,7 @@
       add: (o.add || []).map(up).filter(function (l) { return l; }),
       drop: (o.drop || []).map(up).filter(function (l) { return l; }),
       set: set,
+      bySku: o.bySku !== false,
     };
   }
 
@@ -2420,7 +2529,7 @@
 
     /* ยอดรายกองของรอบ 1 (a) กับรอบ 2 (b) · คนที่นับ · ทีมรอบ 2 */
     var piles = {}, who = {}, team2 = {};
-    function pile(L) { var x = piles[L.loc] = piles[L.loc] || {}; return x[L.id] = x[L.id] || { a: null, b: null }; }
+    function pile(L) { var x = piles[L.loc] = piles[L.loc] || {}; return x[L.id] = x[L.id] || { a: null, b: null, code: String(L.sku || L.long || '').trim() }; }
     function people(L) {
       if (L.inv === null || L.inv === undefined) return;
       (L.who || []).forEach(function (w) { if (w && w !== '?') (who[L.loc] = who[L.loc] || {})[w] = 1; });
@@ -2448,17 +2557,28 @@
       var m = meta[u];
       if (m.tags.indexOf(tag) === -1) { m.tags.push(tag); m.why.push(txt || tag); }
     }
+    /* นับเฉพาะ SKU: ต่าง = SKU ของกองที่รอบ 1 ≠ รอบ 2 · รอบ 2 ยังไม่นับ = รายการเดิมของรอบ 2 (ไม่มี = ทั้งโล) */
+    var codes = {};
     Object.keys(p2).forEach(function (u) {
       if (scope && !scope[u]) return;
-      if (!done2[u]) { if (want[R3_LEFT]) add(u, R3_LEFT); return; }
+      if (!done2[u]) {
+        if (!want[R3_LEFT]) return;
+        add(u, R3_LEFT);
+        var l2 = skuScope(p2[u].why);
+        codes[u] = l2 ? l2.reduce(function (m, c) { m[norm(c)] = c; return m; }, {}) : null;
+        return;
+      }
       if (!done1[u] || !want[R3_DIFF]) return;
-      var n = 0, q = 0, x = piles[u] || {};
+      var n = 0, q = 0, x = piles[u] || {}, c = {};
       Object.keys(x).forEach(function (id) {
         var a = x[id].a === null || x[id].a === undefined ? 0 : x[id].a;
         var b = x[id].b === null || x[id].b === undefined ? 0 : x[id].b;
-        if (round3(a) !== round3(b)) { n++; q = round3(q + Math.abs(b - a)); }
+        if (round3(a) !== round3(b)) {
+          n++; q = round3(q + Math.abs(b - a));
+          if (c && x[id].code) c[norm(x[id].code)] = x[id].code; else c = null;
+        }
       });
-      if (n) add(u, R3_DIFF, R3_DIFF + ' ' + n + ' กอง ต่าง ' + f3(q));
+      if (n) { add(u, R3_DIFF, R3_DIFF + ' ' + n + ' กอง ต่าง ' + f3(q)); codes[u] = c; }
     });
     opt.add.forEach(function (u) { add(u, R2_ADD); });
 
@@ -2517,6 +2637,7 @@
       return {
         loc: u, row: m.row, zone: m.zone, why: m.why.join(' · '), tags: m.tags.slice(), r1team: m.r1team, r2team: m.r2team, forbid: m.forbid,
         team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
+        skus: opt.bySku && codes[u] && m.tags.indexOf(R2_ADD) === -1 ? skuPick(codes[u]) : null,
       };
     });
     var teams = inv.map(function (t) {
@@ -3485,6 +3606,7 @@
     READY: READY, readyCheck: readyCheck, readySheet: readySheet,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
+    SKU_V: SKU_V, skuTag: skuTag, skuScope: skuScope, whyPlain: whyPlain, carryRows: carryRows,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,

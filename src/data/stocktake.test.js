@@ -247,6 +247,24 @@ describe('stocktake-api.gs — แผนรอบ 2 นับรอบ 2 แล�
     expect(api.get({ api: 'st-head', t: HEAD, round: id }).plan).toHaveLength(1);
   });
 
+  it('สคริปต์รุ่น 11 นับเฉพาะ SKU: มือถือได้แค่รายการ SKU (ไม่มีเหตุผล ไม่มีตัวเลข) · ลิงก์ Audit ได้ planSku', () => {
+    const api = loadStocktake();
+    const id = analyzing(api);
+    expect(api.get({}).v).toBeGreaterThanOrEqual(S.SKU_V);
+    const plan = [['R1-01-01', 'R1', '[SKU:AAA001,bbb001] ขาด 2 · เกิน 3', 'INV2', ['สมชาย'], 'INV1', 'R'], PLAN[1]];
+    expect(api.post({ op: 'st-plan', t: HEAD, round: id, plan }).error).toBeUndefined();
+    expect(api.get({ api: 'st-head', t: HEAD, round: id }).plan[0][2], 'หัวหน้าเห็นเหตุผลเต็ม').toBe('[SKU:AAA001,bbb001] ขาด 2 · เกิน 3');
+    const rd = api.get({ api: 'st-round', round: id });
+    expect(rd.plan).toEqual([['R1-01-01', ['สมชาย'], 2, ['AAA001', 'BBB001']], ['B-09-09', [], 2, []]]);
+    expect(JSON.stringify(rd)).not.toContain('ขาด 2');
+    const a = api.post({ op: 'st-look-key', t: HEAD, round: id }).key;
+    const v = api.get({ api: 'st-look', round: id, a });
+    expect(v.plan).toEqual(['R1-01-01', 'B-09-09']);
+    expect(v.planSku).toEqual({ 'R1-01-01': ['AAA001', 'BBB001'] });
+    expect(v.plan3Sku).toEqual({});
+    expect(JSON.stringify(v)).not.toContain('ขาด 2');
+  });
+
   it('นับรอบ 2: ต้องมีแผนก่อน เปิดแล้วรอบนับเป็น 2 กลับไปนับรอบ 1 ไม่ได้ ปิดรับแล้วกลับมาวิเคราะห์ได้', () => {
     const api = loadStocktake();
     const id = analyzing(api);
@@ -268,7 +286,7 @@ describe('stocktake-api.gs — แผนรอบ 2 นับรอบ 2 แล�
     expect(res.saved).toBe(2);
     expect(res.rejected).toEqual([{ uid: 'p2-1', why: 'สมชาย นับโล R1-01-01 ในรอบ 1 แล้ว ให้คนอื่นนับ' }]);
     const view = api.get({ api: 'st-round', round: id });
-    expect(view.plan, 'ช่องที่ 3 = รอบนับของแผน').toEqual([['R1-01-01', ['สมชาย'], 2]]);
+    expect(view.plan, 'ช่องที่ 3 = รอบนับของแผน · ช่องที่ 4 = SKU ที่นับเฉพาะ (ว่าง = ทั้งโล)').toEqual([['R1-01-01', ['สมชาย'], 2, []]]);
     expect(JSON.stringify(view)).not.toContain('ขาด 3');
     expect(view.teams.find((t) => t.pass === 2)).toMatchObject({ id: 'INV1', zones: ['R1-01-01'] });
   });
@@ -366,7 +384,7 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
     const id = ready(api);
     expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
     expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.HLOG_V });
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.SKU_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -3076,7 +3094,7 @@ describe('รอบ 3 — สคริปต์ (stocktake-api.gs รุ่น 9
       { uid: 'p3-2', why: 'มานะ นับโล R1-01-01 ในรอบ 1 หรือ 2 แล้ว ให้คนอื่นนับ' },
     ]);
     const view = api.get({ api: 'st-round', round: id });
-    expect(view.plan, 'หน้ากรอกรู้ว่าห้ามใครในรอบไหน').toEqual([['R1-01-01', ['สมชาย'], 2], ['R1-01-01', ['สมชาย', 'มานะ'], 3]]);
+    expect(view.plan, 'หน้ากรอกรู้ว่าห้ามใครในรอบไหน').toEqual([['R1-01-01', ['สมชาย'], 2, []], ['R1-01-01', ['สมชาย', 'มานะ'], 3, []]]);
     expect(JSON.stringify(view)).not.toContain('ต่าง 1');
   });
 
@@ -3184,7 +3202,12 @@ describe('รอบ 3 — เลือกโล ห้ามคนเดิม �
     expect(p.locs.find((l) => l.loc === 'A-01-01')).toMatchObject({ tags: ['รอบ 2 ยังไม่นับ'], forbid: ['มานะ'], team: 'INV3' });
     expect(p.teams.find((t) => t.id === 'INV3')).toMatchObject({ pass: 3, locs: 2 });
     expect(p.teams.every((t) => t.pass === 3)).toBe(true);
-    expect(S.planRows(p).find((x) => x[0] === 'R1-01-01').slice(0, 4)).toEqual(['R1-01-01', 'R1', 'รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', 'INV3']);
+    /* นับเฉพาะ SKU (ค่าเริ่มต้น): รอบ 3 นับเฉพาะ SKU ของกองที่รอบ 1 ≠ รอบ 2 · A-01-01 รอบ 2 ไม่มีรายการ = ทั้งโล */
+    expect(S.planRows(p).find((x) => x[0] === 'R1-01-01').slice(0, 4)).toEqual(['R1-01-01', 'R1', '[SKU:AAA001] รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1', 'INV3']);
+    expect(r.skus).toEqual(['AAA001']);
+    expect(p.locs.find((l) => l.loc === 'A-01-01').skus).toBeNull();
+    const whole = S.plan3(res1, res2, { teams: all, plan2: P2, opts: { bySku: false } });
+    expect(S.planRows(whole).find((x) => x[0] === 'R1-01-01')[2], 'ปิดนับเฉพาะ SKU = เหมือนเดิม').toBe('รอบ 1 ≠ รอบ 2 1 กอง ต่าง 1');
     expect(p.warn).toEqual([]);
   });
 
@@ -3763,5 +3786,181 @@ describe('index.html — แผนรอบ 2 ชิปโซน + ตัดท�
     expect(IDX).toContain('data-act="r2-zdrop"');
     expect(IDX).toContain('data-act="r2-zkeep"');
     expect(IDX).toContain("else if (act === 'r2-zdrop' || act === 'r2-zkeep') r2Zone(act === 'r2-zdrop');");
+  });
+});
+
+describe('รอบ 2/3 นับเฉพาะ SKU — โลพื้นใหญ่หลาย SKU ไม่ต้องนับซ้ำทั้งโล (2026-12-20)', () => {
+  const TEAMS = [
+    { pass: 1, id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย'], zones: ['D-03'] },
+    { pass: 1, id: 'INV2', kind: 'Inventory', name: 'ทีม 2', members: ['มานะ'], zones: [] },
+  ];
+  const SK = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ'], ['CCC001', 'CCC0000000001', 'หมอนสมมติ']];
+  /* สมุด: D-03-01 มี AAA001 10 กับ BBB001 5 · ไม่เคยมี CCC001 */
+  const PIL = [
+    ['D-03-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10],
+    ['D-03-01', 'BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', '9', '9900000002', 5],
+  ];
+  const LOC = [{ loc: 'D-03-01', zone: 'D', group: 'D-03' }];
+  const e = (o) => ({ kind: 'Inventory', type: 'นับ', at: 1000, ...o });
+  /* รอบ 1: AAA001 ตรง 10 · BBB001 ไม่เจอ (ขาด 5) · CCC001 เจอ 4 (เกิน ไม่มีในสมุดโลนี้) */
+  const E1 = [
+    e({ uid: 'a', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-01', sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', qty: 10 }),
+    e({ uid: 'c', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-01', sku: 'CCC001', long: 'CCC0000000001', lot: '1', po: '9900000009', qty: 4 }),
+  ];
+  const res1 = (entries) => S.analyze({ piles: PIL, entries, teams: TEAMS, locs: LOC, skus: SK, pass: 1 });
+  function round2(entries, opts) {
+    const r1 = res1(entries);
+    const plan = S.plan2(r1, { teams: TEAMS, locs: LOC, opts });
+    const rows = S.planRows(plan);
+    const items = rows.map((r) => ({ loc: r[0], row: r[1], why: r[2], team: r[3], forbid: r[4], r1team: r[5] }));
+    const teams = TEAMS.concat(plan.teams);
+    const carry = S.carryRows(entries, items, [r1], 2);
+    const only = items.map((x) => x.loc);
+    const r2 = S.analyze({ piles: PIL, entries: entries.concat(carry), teams, locs: only.map((loc) => ({ loc, group: 'D-03' })), skus: SK, pass: 2, only });
+    const fin = S.finalLines(r1, r2, items, {}, null, []);
+    const q = (sku) => { const L = fin.find((x) => x.sku === sku); return L ? L.final : undefined; };
+    return { r1, plan, rows, items, carry, r2, fin, q };
+  }
+
+  it('แผนรอบ 2 เก็บ SKU ที่ไม่ตรงไว้หน้าเหตุผล · SKU ที่เกินสมุด (โลนี้ไม่เคยมี) อยู่ในรายการด้วย', () => {
+    const { plan, rows } = round2(E1);
+    const d = plan.locs.find((l) => l.loc === 'D-03-01');
+    expect(d.skus).toEqual(['BBB001', 'CCC001']);
+    expect(d.why).not.toContain('[SKU:');                       // ตารางหน้าเว็บโชว์เหตุผลปกติ
+    expect(rows[0][2]).toMatch(/^\[SKU:BBB001,CCC001\] /);
+    expect(S.skuScope(rows[0][2])).toEqual(['BBB001', 'CCC001']);
+    expect(S.whyPlain(rows[0][2])).toBe(d.why);
+    expect(S.skuScope('ขาด 5')).toBeNull();
+    const off = round2(E1, { bySku: false });
+    expect(off.plan.locs[0].skus, 'ปิดชิป = นับทั้งโลแบบเดิม').toBeNull();
+    expect(off.rows[0][2]).not.toContain('[SKU:');
+  });
+
+  it('รอบ 2 นับแค่ BBB001: AAA001 ที่ตรงอยู่แล้วใช้ยอดรอบ 1 · CCC001 ที่ไม่ได้กรอก = 0', () => {
+    const E2 = [e({ uid: 'f', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5, at: 2000 })];
+    const x = round2(E1.concat(E2));
+    expect(x.carry).toHaveLength(1);
+    expect(x.carry[0]).toMatchObject({ loc: 'D-03-01', sku: 'AAA001', qty: 10, pass: 2, team: 'INV2', who: 'มานะ', type: 'นับ', carry: 1 });
+    expect(x.q('AAA001')).toBe(10);
+    expect(x.q('BBB001')).toBe(5);
+    expect(x.q('CCC001')).toBe(0);
+    expect(x.r2.multi, 'แถวที่เติมใช้ชื่อคนนับรอบ 2 ไม่ขึ้นหลายคนนับ').toEqual([]);
+    /* ไม่เติม = นับทั้งโลแบบเดิม AAA001 กลายเป็น 0 (ปัญหาที่ผู้ใช้เจอ) */
+    const old = S.finalLines(x.r1, S.analyze({ piles: PIL, entries: E1.concat(E2), teams: TEAMS.concat(x.plan.teams), locs: [{ loc: 'D-03-01', group: 'D-03' }], skus: SK, pass: 2, only: ['D-03-01'] }), x.items, {}, null, []);
+    expect(old.find((L) => L.sku === 'AAA001').final).toBe(0);
+  });
+
+  it('คนนับรอบ 2 กรอก SKU นอกรายการเอง = ใช้ยอดรอบ 2 ของ SKU นั้น · ยังไม่มีใครนับรอบ 2 = ไม่เติม (โลยังค้าง)', () => {
+    const E2 = [
+      e({ uid: 'f', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5, at: 2000 }),
+      e({ uid: 'g', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', qty: 9, at: 2000 }),
+    ];
+    const x = round2(E1.concat(E2));
+    expect(x.carry).toEqual([]);
+    expect(x.q('AAA001')).toBe(9);
+    expect(round2(E1).carry).toEqual([]);
+    /* กดว่าง (ไม่เจอ SKU ในรายการเลย) = รายการเป็น 0 SKU อื่นยังใช้รอบ 1 */
+    const empty = round2(E1.concat([e({ uid: 'h', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', type: 'ว่าง', qty: 0, at: 2000 })]));
+    expect(empty.q('AAA001')).toBe(10);
+    expect(empty.q('BBB001')).toBe(0);
+  });
+
+  it('นับทั้งโลเสมอ: หลายคนนับ / หัวหน้าเพิ่ม / ยังไม่นับ', () => {
+    const multi = round2(E1.concat([e({ uid: 'm', pass: 1, team: 'INV1', who: 'สมหญิง', loc: 'D-03-01', sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', qty: 0 })]));
+    expect(multi.plan.locs[0].tags).toContain('หลายคนนับ');
+    expect(multi.plan.locs[0].skus).toBeNull();
+    const add = round2(E1, { add: ['D-03-01'] });
+    expect(add.plan.locs[0].skus).toBeNull();
+    const left = round2([]);
+    expect(left.plan.locs[0].tags).toEqual(['ยังไม่นับ']);
+    expect(left.plan.locs[0].skus).toBeNull();
+  });
+
+  it('ลิงก์ Audit (lookIndex) ใช้กฎเดียวกัน: SKU นอกรายการใช้รอบ 1 · SKU ในรายการใช้รอบ 2', () => {
+    const E2 = [e({ uid: 'f', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5, at: 2000 })];
+    const base = { piles: PIL.map((p) => p.slice(0, 6)), rows: E1.concat(E2), skus: SK, plan: ['D-03-01'], round: { pass: 2 } };
+    const at = (idx, sku) => idx.find((s) => s.sku === sku).locs.find((l) => l.loc === 'D-03-01');
+    const idx = S.lookIndex({ ...base, planSku: { 'D-03-01': ['BBB001', 'CCC001'] } });
+    expect(at(idx, 'AAA001')).toMatchObject({ qty: 10, pass: 1 });
+    expect(at(idx, 'BBB001')).toMatchObject({ qty: 5, pass: 2 });
+    expect(at(idx, 'CCC001')).toMatchObject({ qty: 0, pass: 2 });
+    const old = S.lookIndex(base);                               // สคริปต์เก่าไม่ส่งรายการ = ทั้งโล
+    expect(at(old, 'AAA001')).toMatchObject({ qty: 0, pass: 2 });
+    /* ยังไม่นับรอบ 2: SKU ในรายการขึ้นว่ารอนับซ้ำ SKU นอกรายการไม่ขึ้น */
+    const wait = S.lookIndex({ ...base, rows: E1, planSku: { 'D-03-01': ['BBB001', 'CCC001'] } });
+    expect(at(wait, 'BBB001').recount).toBe(true);
+    expect(at(wait, 'AAA001').recount).toBe(false);
+  });
+
+  it('รอบ 3 นับเฉพาะ SKU: ยกยอดจากรอบ 2 (รวมที่รอบ 2 ยกมา) SKU ที่ต่างนับใหม่', () => {
+    const E2 = [e({ uid: 'f', pass: 2, team: 'INV2', who: 'มานะ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 3, at: 2000 })];
+    const x = round2(E1.concat(E2));
+    const T3 = TEAMS.concat([{ pass: 1, id: 'INV3', kind: 'Inventory', name: 'ทีม 3', members: ['ดวงใจ'], zones: [] }]);
+    const p3 = S.plan3(x.r1, x.r2, { teams: T3.concat(x.plan.teams), plan2: x.rows });
+    const d = p3.locs.find((l) => l.loc === 'D-03-01');
+    expect(d.skus, 'รอบ 1 ≠ รอบ 2 เฉพาะ BBB001 (ขาด 5 → 3) กับ CCC001 (4 → 0)').toEqual(['BBB001', 'CCC001']);
+    const rows3 = S.planRows(p3).map((r) => ({ loc: r[0], why: r[2], team: r[3] }));
+    const E3 = [e({ uid: 'k', pass: 3, team: rows3[0].team, who: 'ดวงใจ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 4, at: 3000 })];
+    const all = E1.concat(E2, E3);
+    const c3 = S.carryRows(all, rows3, [x.r2, x.r1], 3);
+    expect(c3.map((r) => [r.sku, r.qty, r.carry])).toEqual([['AAA001', 10, 2]]);
+    const teams3 = T3.concat(x.plan.teams, p3.teams);
+    const r3 = S.analyze({ piles: PIL, entries: all.concat(c3), teams: teams3, locs: [{ loc: 'D-03-01', group: 'D-03' }], skus: SK, pass: 3, only: ['D-03-01'] });
+    const fin = S.finalLines(x.r1, x.r2, x.items, {}, r3, rows3);
+    const q = (sku) => fin.find((L) => L.sku === sku).final;
+    expect([q('AAA001'), q('BBB001'), q('CCC001')]).toEqual([10, 4, 0]);
+  });
+});
+
+describe('index.html / count.html — นับเฉพาะ SKU + ดึงโลวันแรกโซนที่ไม่มั่นใจมานับรอบ 2 วันที่ 2', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+  const fn = (src, name, next) => src.slice(src.indexOf('function ' + name + '('), src.indexOf('function ' + next + '('));
+
+  it('รอบ 2/3 คิดยอดด้วยแถวที่ยกมา (SKU นอกรายการใช้ยอดรอบก่อน)', () => {
+    expect(fn(IDX, 'analysis2', 'analysis3')).toContain('ST.carryRows(S.log, plan, [analysis()], 2)');
+    expect(fn(IDX, 'analysis3', 'editKey')).toContain('ST.carryRows(S.log, plan, [analysis2(), analysis()], 3)');
+  });
+
+  it('day1Zones: เฉพาะวันที่ 2 · draft = ที่เลือกอยู่ · ไม่ใส่ = รวมที่บันทึกแล้ว · day1Locs ไม่เอาโลวันที่ 2 / โลที่ขยับ', () => {
+    const code = IDX.slice(IDX.indexOf('function day1Zones('), IDX.indexOf('const skuOld'));
+    const ctx = { ST: S, D2: { zones: ['S', 'A', 'B'], on: true, moved: ['C-01-02'] }, SAVED: { day1: ['D'] }, DRAFT: { day1: ['C'] },
+      LOCS: ['C-01-01', 'C-01-02', 'D-01-01', 'R1-01-01', 'A-01-01'].map((loc) => ({ loc })) };
+    vm.createContext(ctx);
+    vm.runInContext(code + `
+      function day2() { return D2; }
+      function R() { return { settings: { r2: SAVED } }; }
+      function r2Draft() { return { opts: DRAFT }; }
+      function countLocsAll() { return LOCS; }`, ctx);
+    expect(vm.runInContext('day1Zones(true)', ctx)).toEqual(['C']);
+    expect(vm.runInContext('day1Zones()', ctx)).toEqual(['C', 'D']);
+    expect(vm.runInContext('day1Locs(["C", "D"])', ctx)).toEqual(['C-01-01', 'D-01-01']);
+    expect(vm.runInContext('day1Locs()', ctx)).toEqual(['C-01-01', 'D-01-01', 'R1-01-01']);
+    expect(vm.runInContext('day1Locs([])', ctx)).toEqual([]);
+    ctx.D2.on = false;
+    expect(vm.runInContext('day1Zones()', ctx), 'วันแรกยังไม่มีชิปนี้').toEqual([]);
+  });
+
+  it('แผนคิดด้วยโซนที่เลือกอยู่ · ไม่มีสคริปต์รุ่น 11 = นับทั้งโล · ชิปกดได้', () => {
+    const pn = fn(IDX, 'planNow', 'planDiff');
+    expect(pn).toContain('scopeSet(true)');
+    expect(pn).toContain('bySku: o.bySku && !skuOld()');
+    expect(fn(IDX, 'plan3Now', 'plan3Diff')).toContain('!skuOld()');
+    expect(IDX).toContain('if (d.r2sku)');
+    expect(IDX).toContain('if (d.r2d1)');
+    expect(IDX).toContain('if (d.r3sku)');
+  });
+
+  it('มือถือ: skuOnly อ่านช่องที่ 4 ของแผนเฉพาะรอบตัวเอง · สคริปต์เก่า (ไม่มีช่อง 4) = ทั้งโล', () => {
+    const ctx = { ST: S, ME: { pass: 2 }, RD: { plan: [['D-03-01', [], 2, ['BBB001', 'CCC001']], ['D-03-02', [], 2], ['D-03-01', [], 3, ['BBB001']]] } };
+    vm.createContext(ctx);
+    vm.runInContext(fn(CNT, 'skuOnly', 'doneN'), ctx);
+    expect(vm.runInContext('skuOnly("d-03-01")', ctx)).toEqual(['BBB001', 'CCC001']);
+    expect(vm.runInContext('skuOnly("D-03-02")', ctx)).toBeNull();
+    ctx.ME.pass = 3;
+    expect(vm.runInContext('skuOnly("D-03-01")', ctx)).toEqual(['BBB001']);
+    ctx.ME.pass = 1;
+    expect(vm.runInContext('skuOnly("D-03-01")', ctx)).toBeNull();
+    expect(CNT).toContain('โลนี้นับเฉพาะ');
   });
 });
