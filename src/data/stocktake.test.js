@@ -3965,6 +3965,162 @@ describe('index.html / count.html — นับเฉพาะ SKU + ดึง�
   });
 });
 
+describe('แผนรอบ 2 ตัด SKU ที่มั่นใจแล้วออก — ทุกโล / เฉพาะโล · SKU ที่ตัดใช้ยอดรอบ 1 (2026-12-20)', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const TEAMS = [
+    { pass: 1, id: 'INV1', kind: 'Inventory', name: 'ทีม 1', members: ['สมชาย'], zones: ['D-03'] },
+    { pass: 1, id: 'INV2', kind: 'Inventory', name: 'ทีม 2', members: ['มานะ'], zones: [] },
+  ];
+  const SK = [['AAA001', 'AAA0000000001', 'ที่นอนสมมติ'], ['BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ'], ['CCC001', 'CCC0000000001', 'หมอนสมมติ']];
+  const PIL = [
+    ['D-03-01', 'AAA001', 'AAA0000000001', 'ที่นอนสมมติ', '8', '9900000001', 10],
+    ['D-03-01', 'BBB001', 'BBB0000000001', 'ท็อปเปอร์สมมติ', '9', '9900000002', 5],
+  ];
+  const LOC = [{ loc: 'D-03-01', zone: 'D', group: 'D-03' }, { loc: 'D-03-02', zone: 'D', group: 'D-03' }];
+  const e = (o) => ({ kind: 'Inventory', type: 'นับ', at: 1000, ...o });
+  /* รอบ 1: AAA001 ตรง 10 · BBB001 ไม่เจอ (ขาด 5) · CCC001 เจอ 4 (เกิน) · D-03-02 ว่าง */
+  const E1 = [
+    e({ uid: 'a', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-01', sku: 'AAA001', long: 'AAA0000000001', lot: '8', po: '9900000001', qty: 10 }),
+    e({ uid: 'c', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-01', sku: 'CCC001', long: 'CCC0000000001', lot: '1', po: '9900000009', qty: 4 }),
+    e({ uid: 'z', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-02', type: 'ว่าง', qty: 0 }),
+  ];
+  const res1 = (entries) => S.analyze({ piles: PIL, entries, teams: TEAMS, locs: LOC, skus: SK, pass: 1 });
+  const at = (plan, loc) => plan.locs.find((l) => l.loc === loc);
+
+  it('r2Opts.cut: ตัวใหญ่ ตัดช่องว่าง ไม่ซ้ำ · "โล|SKU" = เฉพาะโล · ไม่ครบคู่ทิ้ง · ไม่ใส่ = []', () => {
+    expect(S.r2Opts({ cut: [' bbb001 ', 'd-03-01|ccc001', 'D-03-01|', '|X', 'BBB001', ''] }).cut).toEqual(['BBB001', 'D-03-01|CCC001']);
+    expect(S.r2Opts({}).cut).toEqual([]);
+    expect(S.r2Opts({ cut: 'BBB001' }).cut).toEqual([]);
+    expect(S.cutKey(' d-03-01 | ccc001 ')).toBe('D-03-01|CCC001');
+  });
+
+  it('ตัดเฉพาะโล: CCC001 ที่ D-03-01 ออก → นับแค่ BBB001 · เหตุผลไม่นับยอดของ SKU ที่ตัด · จำว่าตัดอะไรไป', () => {
+    const r1 = res1(E1);
+    const full = at(S.plan2(r1, { teams: TEAMS, locs: LOC }), 'D-03-01');
+    expect(full.skus).toEqual(['BBB001', 'CCC001']);
+    expect(full.cut).toEqual([]);
+    expect(full.allCut).toBe(false);
+    const p = S.plan2(r1, { teams: TEAMS, locs: LOC, opts: { cut: ['D-03-01|ccc001'] } });
+    const d = at(p, 'D-03-01');
+    expect(d.skus).toEqual(['BBB001']);
+    expect(d.codes).toEqual(['BBB001']);
+    expect(d.cut).toEqual(['CCC001']);
+    expect(d.drop).toBe(false);
+    expect(d.why).toContain('ขาด 5');
+    expect(d.why, 'เกิน 4 มาจาก CCC001 ที่ตัดออก').not.toContain('เกิน');
+    expect(S.planRows(p)[0][2]).toMatch(/^\[SKU:BBB001\] /);
+  });
+
+  it('ตัดทุกโลจนโลไม่เหลือ SKU ให้นับ → ไม่นับซ้ำ (ตัดออก) ไม่อยู่ในแผนที่บันทึก ไม่มีทีม', () => {
+    const p = S.plan2(res1(E1), { teams: TEAMS, locs: LOC, opts: { cut: ['BBB001', 'CCC001'] } });
+    const d = at(p, 'D-03-01');
+    expect(d).toMatchObject({ drop: true, allCut: true, team: '', skus: null, codes: [], cut: ['BBB001', 'CCC001'], tags: [] });
+    expect(d.why).toBe('ตัด SKU ออกหมด ใช้ยอดรอบ 1');
+    expect(S.planRows(p)).toEqual([]);
+    expect(p.counts).toMatchObject({ picked: 0, dropped: 1 });
+    expect(S.r2Must(d), 'ไม่มีเรื่องที่ต้องนับ ตัดทั้งโซนได้').toBe(false);
+  });
+
+  it('SKU ที่ตัดใช้ยอดรอบ 1 ตอนปิดรอบ (carryRows เติมให้) · SKU ในรายการใช้ยอดรอบ 2', () => {
+    const r1 = res1(E1);
+    const plan = S.plan2(r1, { teams: TEAMS, locs: LOC, opts: { cut: ['D-03-01|CCC001'] } });
+    const items = S.planRows(plan).map((r) => ({ loc: r[0], row: r[1], why: r[2], team: r[3], forbid: r[4], r1team: r[5] }));
+    const E2 = [e({ uid: 'f', pass: 2, team: items[0].team, who: 'มานะ', loc: 'D-03-01', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5, at: 2000 })];
+    const all = E1.concat(E2);
+    const carry = S.carryRows(all, items, [r1], 2);
+    expect(carry.map((r) => [r.sku, r.qty]).sort()).toEqual([['AAA001', 10], ['CCC001', 4]]);
+    const only = items.map((x) => x.loc);
+    const r2 = S.analyze({ piles: PIL, entries: all.concat(carry), teams: TEAMS.concat(plan.teams), locs: only.map((loc) => ({ loc, group: 'D-03' })), skus: SK, pass: 2, only });
+    const fin = S.finalLines(r1, r2, items, {}, null, []);
+    const q = (sku) => fin.find((L) => L.sku === sku && L.loc === 'D-03-01').final;
+    expect([q('AAA001'), q('BBB001'), q('CCC001')]).toEqual([10, 5, 4]);
+  });
+
+  it('ไม่สนเรื่องที่ต้องนับทั้งโล: หัวหน้าเพิ่ม / ยังไม่นับ ตัด SKU หมดก็ยังอยู่ในแผน', () => {
+    const add = at(S.plan2(res1(E1), { teams: TEAMS, locs: LOC, opts: { add: ['D-03-01'], cut: ['BBB001', 'CCC001'] } }), 'D-03-01');
+    expect(add).toMatchObject({ drop: false, allCut: false, skus: null, skuOk: false });
+    expect(add.tags).toEqual(['หัวหน้าเพิ่ม']);
+    const left = at(S.plan2(res1([]), { teams: TEAMS, locs: LOC, opts: { cut: ['BBB001'] } }), 'D-03-01');
+    expect(left).toMatchObject({ drop: false, allCut: false });
+    expect(left.tags).toEqual(['ยังไม่นับ']);
+  });
+
+  it('วางผิดโล: ตัดที่โลหนึ่ง โลคู่ยังนับ · ตัดทุกโล = ไม่นับทั้งคู่', () => {
+    /* BBB001 ล็อตเดียวกันไปเจอที่ D-03-02 แทน D-03-01 */
+    const EM = [E1[0], e({ uid: 'm', pass: 1, team: 'INV1', who: 'สมชาย', loc: 'D-03-02', sku: 'BBB001', long: 'BBB0000000001', lot: '9', po: '9900000002', qty: 5 })];
+    const r1 = res1(EM);
+    const p0 = S.plan2(r1, { teams: TEAMS, locs: LOC });
+    expect(at(p0, 'D-03-01').tags.join(' ')).toContain('วางผิดโล');
+    expect(at(p0, 'D-03-02').tags.join(' ')).toContain('วางผิดโล');
+    const one = S.plan2(r1, { teams: TEAMS, locs: LOC, opts: { cut: ['D-03-01|BBB001'] } });
+    expect(at(one, 'D-03-01')).toMatchObject({ allCut: true, drop: true, cut: ['BBB001'] });
+    expect(at(one, 'D-03-02')).toMatchObject({ allCut: false, drop: false });
+    const both = S.plan2(r1, { teams: TEAMS, locs: LOC, opts: { cut: ['BBB001'] } });
+    expect(both.locs.every((l) => l.allCut && l.drop)).toBe(true);
+  });
+
+  it('หน้าแผน: SKU เป็นปุ่ม กด = ตัดเฉพาะโล ขีดฆ่า = เอากลับ · โลที่ต้องนับทั้งโลไม่มีปุ่ม', () => {
+    const code = IDX.slice(IDX.indexOf('function r2Why('), IDX.indexOf('function todayPlan('));
+    const ctx = { ST: S, esc: (s) => String(s), f: (n) => String(n), skuOld: () => false, whyCell: (w, s, whole) => (whole ? 'ทั้งโล ' : '') + S.whyPlain(w) };
+    vm.createContext(ctx);
+    vm.runInContext(code, ctx);
+    const o = { bySku: true, cut: ['CCC001'] };
+    const html = (l) => vm.runInContext('r2Why', ctx)(l, o, false);
+    const sku = html({ loc: 'D-03-01', why: 'ขาด 5', skus: ['BBB001'], codes: ['BBB001'], cut: ['CCC001'], skuOk: true, drop: false });
+    expect(sku).toContain('เฉพาะ 1 SKU');
+    expect(sku).toContain('class="st-skc " data-r2cut="D-03-01|BBB001"');
+    expect(sku).toContain('class="st-skc off" data-r2cut="D-03-01|CCC001"');
+    expect(sku, 'ตัดทุกโลอยู่ บอกให้เอากลับที่แถบ').toContain('ไม่นับทุกโลอยู่');
+    const longList = html({ loc: 'QA', why: 'ขาด 9', skus: null, codes: ['AAA001'], cut: [], skuOk: true, drop: false });
+    expect(longList).toContain('รายการยาวเกิน');
+    const whole = html({ loc: 'D-03-01', why: 'หัวหน้าเพิ่ม', skus: null, codes: ['BBB001'], cut: [], skuOk: false, drop: false });
+    expect(whole).not.toContain('data-r2cut');
+    const gone = html({ loc: 'D-03-01', why: 'ตัด SKU ออกหมด ใช้ยอดรอบ 1', skus: null, codes: [], cut: ['BBB001'], skuOk: true, drop: true, allCut: true });
+    expect(gone).toContain('st-skc off');
+    expect(gone).toContain('ตัด SKU ออกหมด');
+  });
+
+  it('r2CutLoc สลับตัด / เอากลับรายโล · SKU ที่ตัดทุกโลกดรายโลไม่ได้ · r2CutAll รับเฉพาะ SKU ในแผน แทนที่รายโลของ SKU เดียวกัน', () => {
+    const code = IDX.slice(IDX.indexOf('function r2CutLoc('), IDX.indexOf('function addR2('));
+    const ctx = { ST: S, OPTS: { cut: [] }, TOAST: '',
+      LOCS: [{ loc: 'D-03-01', codes: ['BBB001'], cut: ['CCC001'] }, { loc: 'D-03-02', codes: ['BBB001'], cut: [] }] };
+    vm.createContext(ctx);
+    vm.runInContext(code.replace(/\bconst skuList\b/, 'var skuList') + `
+      function r2Draft() { return { opts: OPTS }; }
+      function r2Set(fn) { fn(OPTS); OPTS = ST.r2Opts(OPTS); }
+      function paintBody() {}
+      function planNow() { return { locs: LOCS }; }
+      function toast() { return TOAST; }`, ctx);
+    const run = (js) => vm.runInContext(js, ctx);
+    run('r2CutLoc("d-03-01|bbb001")');
+    expect(ctx.OPTS.cut).toEqual(['D-03-01|BBB001']);
+    run('r2CutLoc("D-03-01|BBB001")');
+    expect(ctx.OPTS.cut, 'กดอีกที = เอากลับ').toEqual([]);
+    run('r2CutLoc("D-03-01|BBB001"); r2CutAll(["bbb001", "ZZZ999"])');
+    expect(ctx.OPTS.cut, 'ตัดทุกโลแล้วไม่เก็บรายโลซ้ำ').toEqual(['BBB001']);
+    expect(run('toast()')).toContain('ZZZ999');
+    run('r2CutLoc("D-03-02|BBB001")');
+    expect(ctx.OPTS.cut).toEqual(['BBB001']);
+    expect(run('toast()')).toContain('ไม่นับทุกโลอยู่');
+    run('r2CutAll(skuList("CCC001\\r\\nZZZ999\\tAAA"))');
+    expect(ctx.OPTS.cut).toEqual(['BBB001', 'CCC001']);
+    expect(run('skuList(" A1 , B 2 ;\\nC3 ")')).toEqual(['A1', 'B 2', 'C3']);
+  });
+
+  it('หน้าแผน: แถบ ไม่นับ SKU + ช่องพิมพ์/วาง · ปุ่มต่อกับฟังก์ชัน · โลที่ตัด SKU หมด ติ๊กโล/เอากลับทั้งโซนไม่ได้', () => {
+    expect(IDX).toContain('${cutBar}');
+    expect(IDX).toContain('id="r2Cut"');
+    expect(IDX).toContain('if (d.r2cut) { r2CutLoc(d.r2cut); return; }');
+    expect(IDX).toContain('if (d.r2cutg)');
+    expect(IDX).toContain("if (e.key === 'Enter' && e.target.id === 'r2Cut')");
+    expect(IDX).toContain("if (e.target.id === 'r2Cut')");
+    expect(IDX).toContain("${closed || l.allCut ? 'disabled' : ''}");
+    expect(IDX).toContain('zOff = zIn.filter(l => l.drop && !l.allCut).length');
+    expect(IDX.slice(IDX.indexOf('function r2Zone('), IDX.indexOf('function r2CutLoc('))).toContain('l.drop && !l.allCut');
+    expect(IDX).toContain('${r2Why(l, o, closed)}');
+  });
+});
+
 describe('หมายเหตุคนนับ — จดไว้ให้หัวหน้ารีเช็ค แท็บแยก ยอดไม่เปลี่ยน (2026-12-20)', () => {
   const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
   const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');

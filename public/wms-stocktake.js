@@ -2291,7 +2291,20 @@
       set: set,
       bySku: o.bySku !== false,
       day1: (Array.isArray(o.day1) ? o.day1 : []).map(up).filter(function (z, i, a) { return z && a.indexOf(z) === i; }),
+      cut: (Array.isArray(o.cut) ? o.cut : []).map(cutKey).filter(function (k, i, a) { return k && a.indexOf(k) === i; }),
     };
+  }
+
+  /* ── ตัด SKU ออกจากแผนรอบ 2 (ผู้ใช้ขอ 2026-12-20: SKU ที่มั่นใจแล้วไม่ต้องนับซ้ำ) ──────────
+   * opts.cut = ['SKU' (ไม่นับทุกโล), 'LOC|SKU' (ไม่นับเฉพาะโลนั้น)]
+   * กองของ SKU ที่ตัดไม่เอามาคิดแผน: โลที่เหลือแต่ SKU ที่ตัด = ไม่ต้องนับซ้ำ · โลนับเฉพาะ SKU = รายการสั้นลง
+   * SKU ที่ตัดใช้ยอดรอบ 1 (carryRows เติมให้เหมือน SKU ที่ไม่อยู่ในรายการ)
+   * ไม่สนเรื่องที่ต้องนับทั้งโล (ยังไม่นับ ทั้งแถว หลายคนนับ หัวหน้าเพิ่ม) โลพวกนั้นคนนับนับทุก SKU อยู่แล้ว */
+  function cutKey(v) {
+    var s = String(v == null ? '' : v).trim(), i = s.indexOf('|');
+    if (i < 0) return up(s);
+    var loc = up(s.slice(0, i)), sku = up(s.slice(i + 1));
+    return loc && sku ? loc + '|' + sku : '';
   }
 
   /**
@@ -2335,10 +2348,26 @@
       var u = up(loc);
       if (!meta[u]) {
         var p = parseLoc(u);
-        meta[u] = { loc: u, row: gOf(u), zone: p.zone, by: {}, tags: [], codes: {}, noSku: false };
+        meta[u] = { loc: u, row: gOf(u), zone: p.zone, by: {}, tags: [], codes: {}, cut: {}, noSku: false };
         order.push(u);
       }
       return meta[u];
+    }
+    /* SKU ที่หัวหน้าตัดออก (ทุกโล / เฉพาะโล) */
+    var cutAll = {}, cutLoc = {};
+    opt.cut.forEach(function (k) {
+      var i = k.indexOf('|');
+      if (i < 0) cutAll[norm(k)] = 1; else cutLoc[k.slice(0, i) + '|' + norm(k.slice(i + 1))] = 1;
+    });
+    function cutOf(loc, L) {
+      var u = up(loc);
+      return [L.sku, L.long].some(function (c) { var n = norm(c); return !!n && !!(cutAll[n] || cutLoc[u + '|' + n]); });
+    }
+    /* จำว่าโลนี้ตัด SKU ไหนไป (แสดง / กดเอากลับ) · โลนอกวันนี้ไม่เก็บ */
+    function cutMark(loc, L) {
+      if (scope && !scope[up(loc)]) return;
+      var c = String(L.sku || L.long || '').trim();
+      if (c) at(loc).cut[norm(c)] = c;
     }
     /* กลุ่มปัญหาเก็บขาดกับเกินแยกกัน แล้วแสดงข้างที่มากกว่า: LOT/PO ผิด 6 ชิ้น ไม่ใช่ 12 (ขาด 6 + เกิน 6) */
     function add(loc, tag, val) {
@@ -2362,14 +2391,22 @@
       /* ชื่อโลที่ไม่มีจริง ส่งคนไปนับไม่ได้ ยอดสุดท้ายเป็น 0 เอง (finalLines) */
       if (L.group === G.LEFT) { if (isRealLoc(L.loc)) add(L.loc, G.LEFT, ''); return; }
       if (!L.diff || !(Math.abs(L.diff) >= opt.minQty)) return;
-      add(L.loc, L.group, L.diff);
-      code(L.loc, L);
+      if (cutOf(L.loc, L)) cutMark(L.loc, L);
+      else { add(L.loc, L.group, L.diff); code(L.loc, L); }
       if (L.group === G.MOVED) {
-        L.pairs.forEach(function (p) { if (p.group === G.MOVED) { add(p.loc, R2_PAIR, L.loc); code(p.loc, L); } });
+        L.pairs.forEach(function (p) {
+          if (p.group !== G.MOVED) return;
+          if (cutOf(p.loc, L)) cutMark(p.loc, L);
+          else { add(p.loc, R2_PAIR, L.loc); code(p.loc, L); }
+        });
       }
     });
     if (want[G.AUDIT]) {
-      (r.audit || []).forEach(function (A) { if (A.diff && Math.abs(A.diff) >= opt.minQty) { add(A.loc, G.AUDIT, Math.abs(A.diff)); code(A.loc, A); } });
+      (r.audit || []).forEach(function (A) {
+        if (!A.diff || !(Math.abs(A.diff) >= opt.minQty)) return;
+        if (cutOf(A.loc, A)) cutMark(A.loc, A);
+        else { add(A.loc, G.AUDIT, Math.abs(A.diff)); code(A.loc, A); }
+      });
     }
     var hot = [];
     var ar = r.auditRows || {};
@@ -2406,7 +2443,9 @@
       var m = meta[u];
       m.r1team = (r1[u] && r1[u].team) || owner[up(m.row)] || owner[u] || '';
       m.forbid = Object.keys((r1[u] && r1[u].who) || {}).sort(natCmp);
-      m.drop = !!drop[u];
+      /* เหลือแต่ SKU ที่ตัดออก = ไม่ต้องนับซ้ำ (เอากลับด้วยการกด SKU ไม่ใช่ติ๊กโล) */
+      m.allCut = !m.tags.length;
+      m.drop = !!drop[u] || m.allCut;
     });
     var rows = [], byRow = {};
     order.forEach(function (u) {
@@ -2442,10 +2481,14 @@
         warn.push(u + ': ทุกคนใน ' + (t.name || t.id) + ' นับโลนี้ในรอบ 1 แล้ว เลือกทีมอื่น');
       }
       if (!m.drop && t && !canDo(t.id, isHiGroup(m.row))) warn.push(u + ': อยู่ชั้นบน แต่ ' + (t.name || t.id) + ' ไม่ใช่ทีมรถยก');
+      var skuOk = !m.noSku && !m.tags.some(function (t) { return SKU_WHOLE.indexOf(t) !== -1; });
+      var codesOf = function (o) { return Object.keys(o).map(function (k) { return o[k]; }).sort(natCmp); };
       return {
-        loc: u, row: m.row, zone: m.zone, why: whyText(m), tags: m.tags.slice(), r1team: m.r1team, forbid: m.forbid,
+        loc: u, row: m.row, zone: m.zone, why: m.allCut ? 'ตัด SKU ออกหมด ใช้ยอดรอบ 1' : whyText(m), tags: m.tags.slice(), r1team: m.r1team, forbid: m.forbid,
         team: m.drop ? '' : m.team || '', auto: m.drop ? '' : m.auto || '', drop: m.drop,
-        skus: opt.bySku && !m.noSku && !m.tags.some(function (t) { return SKU_WHOLE.indexOf(t) !== -1; }) ? skuPick(m.codes) : null,
+        skus: opt.bySku && skuOk && !m.allCut ? skuPick(m.codes) : null,
+        /* codes = SKU ที่ไม่ตรงที่ยังนับ · cut = SKU ที่ตัดออกที่โลนี้ · skuOk = นับเฉพาะ SKU ได้ (ไม่ติดเรื่องที่ต้องนับทั้งโล) */
+        codes: codesOf(m.codes), cut: codesOf(m.cut), skuOk: skuOk, allCut: m.allCut,
       };
     });
     var teams = inv.map(function (t) {
@@ -3674,7 +3717,7 @@
     LOOK_V: LOOK_V, LOOK: LOOK, lookLink: lookLink, parseLookLink: parseLookLink, lookIndex: lookIndex, lookFind: lookFind, lookSheet: lookSheet,
     READY: READY, readyCheck: readyCheck, readySheet: readySheet,
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
-    R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
+    R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts, cutKey: cutKey,
     SKU_V: SKU_V, skuTag: skuTag, skuScope: skuScope, whyPlain: whyPlain, carryRows: carryRows,
     NOTE_V: NOTE_V, NOTE_MAX: NOTE_MAX, cNote: cNote, notesLive: notesLive, notesSheet: notesSheet,
     KEEP_V: KEEP_V, day2Split: day2Split,

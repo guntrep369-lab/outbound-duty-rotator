@@ -320,6 +320,12 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-done b{font-weight:700}
 .st-sku{display:inline-block;padding:0 6px;margin-right:4px;border-radius:4px;background:#EDE9FE;color:#5B21B6;font-weight:600;font-size:12px}
 .st-sku.all{background:var(--wms-surface2,#F1F5F9);color:var(--wms-muted);font-weight:500}
+/* SKU ในแผนรอบ 2: กด = ไม่นับ SKU นี้ที่โลนี้ (ขีดฆ่า) กดอีกที = เอากลับ */
+.st-skc{display:inline-block;margin:1px 3px 1px 0;padding:0 6px;border:1px solid #C4B5FD;border-radius:4px;background:#F5F3FF;color:#5B21B6;font-family:inherit;font-size:12px;font-weight:600;line-height:18px;cursor:pointer}
+.st-skc:hover:not(:disabled){border-color:#DC2626;color:#DC2626}
+.st-skc.off{background:transparent;border-style:dashed;border-color:var(--wms-border,#CBD5E1);color:var(--wms-muted);font-weight:500;text-decoration:line-through}
+.st-skc.off:hover:not(:disabled){border-color:#047857;color:#047857}
+.st-skc:disabled{cursor:default}
 .st-chk{width:16px;height:16px;cursor:pointer;accent-color:var(--wms-primary);vertical-align:middle}
 .st-ap{width:150px;height:30px;padding:0 9px;border:1px solid var(--wms-border2);border-radius:6px;background:var(--wms-surface);
   font-family:var(--wms-font);font-size:13px}
@@ -2322,6 +2328,29 @@ function whyCell(why, skus, whole) {
     : whole ? '<span class="st-sku all" title="โลนี้ต้องนับใหม่ทั้งโล">ทั้งโล</span> ' : '';
   return tag + esc(w);
 }
+/**
+ * ช่องเหตุผลในแผนรอบ 2: SKU ที่ไม่ตรงเป็นปุ่ม กด = ไม่นับ SKU นี้ที่โลนี้ (ใช้ยอดรอบ 1) · ปุ่มขีดฆ่า = กดเอากลับ
+ * โลที่ต้องนับทั้งโลเพราะเรื่องอื่น (ยังไม่นับ ทั้งแถว หลายคนนับ หัวหน้าเพิ่ม) ไม่มีปุ่ม คนนับนับทุก SKU อยู่แล้ว
+ */
+function r2Why(l, o, closed) {
+  const by = o.bySku && !skuOld();
+  const all = new Set(o.cut.filter(k => !k.includes('|')).map(ST.norm));
+  const btn = (c, off) => {
+    const g = off && all.has(ST.norm(c));
+    const tip = g ? 'ไม่นับทุกโลอยู่ เอากลับที่แถบ ไม่นับ SKU' : off ? 'กดเอากลับมานับ' : 'กด = ไม่นับ SKU นี้ที่โลนี้ ใช้ยอดรอบ 1';
+    return `<button class="st-skc ${off ? 'off' : ''}" data-r2cut="${esc(l.loc + '|' + c)}" ${closed ? 'disabled' : ''} title="${tip}">${esc(c)}</button>`;
+  };
+  const offs = (l.cut || []).map(c => btn(c, true)).join('');
+  const w = esc(ST.whyPlain(l.why));
+  if (l.allCut) return `${offs} ${w}`;
+  if (!l.drop && l.skuOk && (l.codes || []).length) {
+    const head = l.skus ? `<span class="st-sku" title="คนนับรอบนี้นับเฉพาะ SKU พวกนี้ทุก LOT/PO · SKU อื่นในโลใช้ยอดรอบก่อน">เฉพาะ ${f(l.skus.length)} SKU</span>`
+      : by ? `<span class="st-sku all" title="รายการ SKU ยาวเกินช่องในชีต ตัด SKU ให้น้อยลงจะนับเฉพาะ SKU">ทั้งโล · รายการยาวเกิน</span>`
+      : '<span class="st-sku all" title="โลนี้ต้องนับใหม่ทั้งโล">ทั้งโล</span>';
+    return head + l.codes.map(c => btn(c, false)).join('') + offs + ' ' + w;
+  }
+  return whyCell(l.why, l.skus, !l.drop && by) + (offs ? ' ' + offs : '');
+}
 function todayPlan(list) { const sc = scopeSet(); return sc ? list.filter(p => sc.has(ST.up(p.loc))) : list; }
 /** แถวแผนที่บันทึกไว้ของอีกวัน (นอกโลวันนี้) ส่งกลับไปตามเดิมตอนบันทึกแผนวันนี้ ไม่งั้นแผนวันแรกหาย */
 function keepRows(raw, mine) {
@@ -2455,11 +2484,21 @@ function round2View() {
   const zones = [];
   p.locs.forEach(l => { let z = zones.find(x => x.z === l.zone); if (!z) zones.push(z = { z: l.zone, n: 0, on: 0 }); z.n++; if (!l.drop) z.on++; });
   const zIn = zf ? p.locs.filter(l => l.zone === zf) : [];
-  const zCut = zIn.filter(l => !l.drop && !ST.r2Must(l)).length, zMust = zIn.filter(l => !l.drop && ST.r2Must(l)).length, zOff = zIn.filter(l => l.drop).length;
+  const zCut = zIn.filter(l => !l.drop && !ST.r2Must(l)).length, zMust = zIn.filter(l => !l.drop && ST.r2Must(l)).length, zOff = zIn.filter(l => l.drop && !l.allCut).length;
   const zbar = !zones.length ? '' : `<div class="st-bar"><span class="st-lbl">โซน</span>${zones.map(z => chip('z:' + z.z, z.z, z.on === z.n ? f(z.n) : `${f(z.on)}/${f(z.n)}`)).join('')}
       ${zf && !closed ? `<span class="sp"></span>${zMust ? `<span class="st-sub">เว้น ${f(zMust)} โลที่ควรนับ (ยังไม่นับ · วางผิดโล · Inv≠บัญชี · หลายคนนับ · หัวหน้าเพิ่ม) เอาติ๊กออกเองได้</span>` : ''}
         ${zCut ? `<button class="st-btn" data-act="r2-zdrop">ตัดโซน ${esc(zf)} ออก ${f(zCut)} โล</button>` : ''}
         ${zOff ? `<button class="st-btn" data-act="r2-zkeep">เอากลับ ${f(zOff)} โล</button>` : ''}` : ''}</div>`;
+
+  /* ไม่นับ SKU: ทุกโล (ชิป กดเอากลับ) + ช่องพิมพ์ / วางรายการ · เฉพาะโล = กด SKU ในช่องเหตุผล */
+  const cutG = o.cut.filter(k => !k.includes('|'));
+  const cutN = p.locs.reduce((s, l) => s + (l.cut || []).length, 0);
+  const skuAll = [...new Set(p.locs.flatMap(l => (l.codes || []).concat(l.cut || [])))].sort(ST.natCmp || undefined);
+  const cutBar = closed && !cutN ? '' : `<div class="st-bar"><span class="st-lbl">ไม่นับ SKU</span>
+      ${cutG.map(k => `<button class="st-chip on" data-r2cutg="${esc(k)}" ${closed ? 'disabled' : ''} title="ไม่นับทุกโล · กดเอากลับมานับ">${esc(k)} ✕</button>`).join('')}
+      ${closed ? '' : `<input class="st-add" id="r2Cut" list="r2Skus" placeholder="− SKU ไม่นับทุกโล" aria-label="SKU ที่ไม่ต้องนับซ้ำทุกโล"><datalist id="r2Skus">${skuAll.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`}
+      <span class="st-sub">${cutN ? `ตัดแล้ว <b>${f(cutN)}</b> SKU-โล · ` : ''}กด SKU ในช่องเหตุผล = ไม่นับเฉพาะโลนั้น · SKU ที่ไม่นับใช้ยอดรอบ 1</span>
+      ${TOAST ? `<span class="st-sub" style="color:#B45309">${esc(TOAST)}</span>` : ''}</div>`;
 
   const show = p.locs.filter(l => {
     if (FILTER === 'drop') return l.drop;
@@ -2477,8 +2516,8 @@ function round2View() {
       : savedMap.get(l.loc) !== l.team ? '<td class="mu">ทีมเปลี่ยน</td>'
       : !on2 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
-    return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r2drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับซ้ำ ${esc(l.loc)}"></td>
-      <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td>
+    return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r2drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed || l.allCut ? 'disabled' : ''} ${l.allCut ? 'title="ตัด SKU ออกหมด กด SKU ที่ขีดฆ่าเพื่อเอากลับ"' : ''} aria-label="นับซ้ำ ${esc(l.loc)}"></td>
+      <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td style="white-space:normal">${r2Why(l, o, closed)}</td><td class="mu">${esc(tName(l.r1team))}</td>
       <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r2team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 2 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
       <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
   }).join('') + (FILTER ? '' : gone.map(s => `<tr class="off"><td></td><td class="k">${esc(s.loc)}</td><td>${whyCell(s.why)}</td><td class="mu">${esc(tName(s.r1team))}</td>
@@ -2500,6 +2539,7 @@ function round2View() {
       <span class="sp"></span>
       ${closed ? '' : '<input class="st-add" id="r2Add" placeholder="+ โล เช่น R1-07-01" aria-label="เพิ่มโลที่ต้องนับซ้ำ">'}
     </div>
+    ${cutBar}
     ${zbar}
     <div class="st-wrap"><table class="st-xl"><thead><tr><th></th><th>Location</th><th>เหตุผล</th><th>ทีมรอบ 1</th><th>ไปนับรอบ 2</th><th>ห้ามนับ</th><th>รอบ 2</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="mu">${p.locs.length ? 'ไม่มีโลตามที่กรอง' : 'ไม่มีโลที่ต้องนับซ้ำตามเกณฑ์นี้'}</td></tr>`}</tbody></table></div>
@@ -2524,11 +2564,37 @@ function r2Set(fn) {
 function r2Zone(cut) {
   const z = FILTER.startsWith('z:') ? FILTER.slice(2) : '';
   if (!z) return;
-  const list = planNow().locs.filter(l => l.zone === z && (cut ? !l.drop && !ST.r2Must(l) : l.drop)).map(l => l.loc);
+  const list = planNow().locs.filter(l => l.zone === z && (cut ? !l.drop && !ST.r2Must(l) : l.drop && !l.allCut)).map(l => l.loc);
   if (!list.length) return;
   const s = new Set(list);
   r2Set(o => { o.drop = cut ? o.drop.concat(list.filter(l => !o.drop.includes(l))) : o.drop.filter(l => !s.has(l)); });
 }
+
+/** กด SKU ในช่องเหตุผล: ไม่นับ SKU นี้ที่โลนี้ / เอากลับ · raw = 'LOC|SKU' */
+function r2CutLoc(raw) {
+  const key = ST.cutKey(raw), i = key.indexOf('|');
+  if (i < 0) return;
+  const loc = key.slice(0, i), n = ST.norm(key.slice(i + 1));
+  const o = r2Draft().opts;
+  if (o.cut.some(k => !k.includes('|') && ST.norm(k) === n)) { TOAST = `${key.slice(i + 1)} ไม่นับทุกโลอยู่ · เอากลับที่แถบ ไม่นับ SKU`; paintBody(); return; }
+  const same = (k) => { const j = k.indexOf('|'); return j > 0 && k.slice(0, j) === loc && ST.norm(k.slice(j + 1)) === n; };
+  TOAST = '';
+  r2Set(x => { x.cut = x.cut.some(same) ? x.cut.filter(k => !same(k)) : x.cut.concat([key]); });
+}
+/** ไม่นับ SKU พวกนี้ทุกโล · รับเฉพาะ SKU ที่อยู่ในโลที่ไม่ตรงของแผนนี้ (กันพิมพ์ผิด) */
+function r2CutAll(list) {
+  if (!list.length) return;
+  const known = new Map();
+  planNow().locs.forEach(l => (l.codes || []).concat(l.cut || []).forEach(c => known.set(ST.norm(c), c)));
+  const ok = [], bad = [];
+  list.forEach(s => { const c = known.get(ST.norm(s)); if (c) ok.push(c); else bad.push(s); });
+  TOAST = bad.length ? `ไม่มีในโลที่ไม่ตรง: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ` และอีก ${bad.length - 5}` : ''}` : '';
+  if (!ok.length) { paintBody(); return; }
+  const n = new Set(ok.map(ST.norm));
+  /* ตัดทุกโลแล้ว ไม่ต้องเก็บรายโลของ SKU เดียวกัน */
+  r2Set(o => { o.cut = o.cut.filter(k => { const j = k.indexOf('|'); return !n.has(ST.norm(j < 0 ? k : k.slice(j + 1))); }).concat(ok); });
+}
+const skuList = (s) => String(s || '').split(/[\r\n\t,;]+/).map(x => x.trim()).filter(Boolean);
 
 function addR2(list) {
   if (!list.length) return;
@@ -3797,6 +3863,8 @@ document.addEventListener('click', (e) => {
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
   if (d.keep) { keepDay1(d.keep, !!d.back); return; }
   if (d.r2sku) { r2Set(o => { o.bySku = !o.bySku; }); return; }
+  if (d.r2cut) { r2CutLoc(d.r2cut); return; }
+  if (d.r2cutg) { TOAST = ''; r2Set(o => { o.cut = o.cut.filter(k => k !== d.r2cutg); }); return; }
   if (d.r2d1) { r2Set(o => { o.day1 = o.day1.includes(d.r2d1) ? o.day1.filter(z => z !== d.r2d1) : o.day1.concat([d.r2d1]); }); return; }
   if (d.r3sku) { r3Set(o => { o.bySku = o.bySku === false; }); return; }
   if (d.r2g) { r2Set(o => { o.groups = o.groups.includes(d.r2g) ? o.groups.filter(g => g !== d.r2g) : o.groups.concat([d.r2g]); }); return; }
@@ -4115,6 +4183,11 @@ document.addEventListener('keydown', (e) => {
     addR2(ST.parseLocList(e.target.value));
     setTimeout(() => { const el = $('r2Add'); if (el) el.focus(); }, 0);
   }
+  if (e.key === 'Enter' && e.target.id === 'r2Cut') {
+    r2CutAll(skuList(e.target.value));
+    setTimeout(() => { const el = $('r2Cut'); if (el) el.focus(); }, 0);
+    return;
+  }
   /* Enter ในช่องยอดสุดท้าย = ไปช่องถัดลงไป เหมือนกรอกในชีต */
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.edit !== undefined) {
     e.preventDefault();
@@ -4137,6 +4210,12 @@ document.addEventListener('paste', (e) => {
   if (e.target.id === 'day1Loc') {
     const one = ST.parseLocList((e.clipboardData || window.clipboardData).getData('text'));
     if (one.length > 1) { e.preventDefault(); day1Locs(one); }
+    return;
+  }
+  /* วางรายการ SKU (คอลัมน์จาก Excel) ในช่อง ไม่นับ SKU */
+  if (e.target.id === 'r2Cut') {
+    const sk = skuList((e.clipboardData || window.clipboardData).getData('text'));
+    if (sk.length > 1) { e.preventDefault(); r2CutAll(sk); }
     return;
   }
   const box = TAB === 'teams' ? 'addLoc' : r23Sub() === 3 ? 'r3Add' : 'r2Add';
