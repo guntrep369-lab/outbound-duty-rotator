@@ -3463,7 +3463,7 @@
     ((o.convert && o.convert.pairs) || []).forEach(function (p) { if (p[0] && p[1]) buy[norm(p[0])] = norm(p[1]); });
     var by = {}, order = [], internal = {}, intList = [];
     function slot(k, code, name) {
-      if (!by[k]) { by[k] = { key: k, sku: T[k] ? T[k].sku : code, name: (T[k] && T[k].name) || name || '', c02: 0, cqa: 0, locs: {}, conv: {} }; order.push(k); }
+      if (!by[k]) { by[k] = { key: k, sku: T[k] ? T[k].sku : code, name: (T[k] && T[k].name) || name || '', c02: 0, cqa: 0, locs: {}, conv: {}, bk: 0, audN: 0, audD: 0, oddN: 0 }; order.push(k); }
       if (!by[k].name && name) by[k].name = name;
       return by[k];
     }
@@ -3485,6 +3485,10 @@
       var x = slot(k, l.long || l.sku, l.name);
       if (!x.short && b) x.short = b;
       if (from) x.conv[from] = 1;
+      /* ไว้ให้แท็บตามหา diff: ยอดสมุดรวม SKU · แถวที่รอบ 1 บัญชีกับ INV จดไม่ตรงกัน · แถวสามค่าไม่ตรง */
+      x.bk = round3(x.bk + (+l.book || 0));
+      if (l.aud !== null && l.aud !== undefined && l.r1 !== null && l.r1 !== undefined && l.aud !== l.r1) { x.audN++; x.audD = round3(x.audD + l.aud - l.r1); }
+      if (l.flag === FLAG.ODD) x.oddN++;
       if (!q) return;
       if (whOf(l.loc) === WH.QA) x.cqa = round3(x.cqa + q); else x.c02 = round3(x.c02 + q);
       x.locs[up(l.loc)] = round3((x.locs[up(l.loc)] || 0) + q);
@@ -3567,6 +3571,208 @@
     });
     intList.forEach(function (i) { i.locs = Object.keys(i.locs).sort(locCmp).map(function (loc) { return { loc: loc, qty: i.locs[loc] }; }); });
     return { items: items, rows: rows, internal: intList, tot: tot };
+  }
+
+  /* ── ตามหา diff: ทำไมยอดนับไม่ตรง TRcloud ──────────────────────────────────────────────
+     ใช้ผลกระทบ TRcloud (trcRecon) ราย SKU: ต่าง = นับ − TRcloud (WH-02 + WH-QA)
+     หัวหน้าใส่สาเหตุกับจำนวนที่อธิบายได้ทีละ SKU หลายสาเหตุได้ (เก็บในแท็บสาเหตุส่วนต่าง stocktake-api รุ่น 14)
+       ฝั่ง TRcloud: เอกสารค้างลง / เบิก-ขายผิดรหัส / สลับสี-ไซซ์ = แก้เอกสารใน TRcloud ไม่ใช่ของหาย
+       ฝั่งนับ: นับผิด = ยอดจริงต่างจากที่นับได้ (รอบปิดแล้ว ต้องแก้สมุดเองด้วย)
+       อื่น ๆ = อธิบายได้ด้วยหมายเหตุ · หาย/เกินจริง = ยืนยันว่าต่างจริง ยังอยู่ในส่วนต่าง
+     จำนวนที่ใส่ไม่เกินส่วนต่าง: อธิบายได้ก่อน แล้วยืนยันจริง ที่เหลือ = ยังไม่รู้สาเหตุ */
+  var WHY_V = 14;
+  var WHY = { DOC: 'เอกสารค้างลง TRcloud', CODE: 'เบิก/ขายผิดรหัส', SWAP: 'สลับสี/ไซซ์', COUNT: 'นับผิด', OTHER: 'อื่น ๆ', REAL: 'หาย/เกินจริง' };
+  var WHY_LIST = [WHY.DOC, WHY.CODE, WHY.SWAP, WHY.COUNT, WHY.OTHER, WHY.REAL];
+  /** ฝั่งที่ต้องแก้ของแต่ละสาเหตุ */
+  var WHY_FIX = {};
+  WHY_FIX[WHY.DOC] = 'ลงเอกสารที่ค้างใน TRcloud';
+  WHY_FIX[WHY.CODE] = 'แก้เอกสารใน TRcloud ให้ตัดรหัสที่ถูก';
+  WHY_FIX[WHY.SWAP] = 'แก้เอกสารใน TRcloud ให้ตัดสี/ไซซ์ที่ถูก';
+  WHY_FIX[WHY.COUNT] = 'แก้ยอดนับ (และสมุด)';
+  WHY_FIX[WHY.OTHER] = 'ตามหมายเหตุ';
+  WHY_FIX[WHY.REAL] = 'ลง WH-Loss ตามจริง';
+
+  /** ชื่อสินค้าเทียบคู่ขาย/แถม: ตัดคำว่าแถม และ (n pcs) */
+  function whyName(name) {
+    return String(name || '').toLowerCase().replace(/^\s*(แถม|reward)\s*-?\s*/, '').replace(/\(\s*\d+\s*pcs\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  /** รุ่นสินค้า: ตัดไซซ์ (6FT) สี (สีเทา) วงเล็บ แล้วตัดท้ายหลังคำบอกชนิด (mattress, chair …) ไซซ์กับสีเดียวกันเป็นรุ่นเดียวกัน */
+  var WHY_TYPE = /^(.*?\b(?:mattress cover|mattress|chair|topper|pillow|adjustable bed|bed frame|headboard|protector|comforter|duvet|sofa bed|bedding set|massager|massage gun|bed))\b/;
+  function whyModel(name) {
+    var s = whyName(name).replace(/\([^)]*\)/g, ' ').replace(/\b\d+(?:\.\d+)?\s*(?:ft|ฟุต)\b/g, ' ').replace(/สี\S*/g, ' ').replace(/\s+/g, ' ').trim();
+    var m = s.match(WHY_TYPE);
+    return m ? m[1] : s;
+  }
+  var isFree = function (sku) { return /^(FRE|REW)/.test(up(sku)); };
+
+  /**
+   * เบาะแสราย SKU จากผลกระทบ TRcloud (คิดเอง ไม่มีใครต้องกรอก)
+   *   คู่ขาย/แถม สวนกัน (MASTER แปลงสินค้า หรือชื่อเดียวกัน) → เบิก/ขายผิดรหัส
+   *   รุ่นเดียวกันต่างสี/ไซซ์ สวนกัน → สลับสี/ไซซ์
+   *   สมุด (Transaction ณ ตัดยอด) ใกล้ยอดนับกว่า TRcloud → เอกสารค้างลง TRcloud
+   *   รอบ 1 บัญชีกับ INV จดไม่ตรง / สามค่าไม่ตรง → นับผิด
+   * convert = tx-fifo convert (คู่ SKU แปลง) ไม่มีก็ได้
+   * @returns {Object} key → [{kind, qty, text}] qty = จำนวนที่เบาะแสนี้น่าจะอธิบายได้ (0 = แค่ให้ดู)
+   */
+  function whyClues(res, convert) {
+    var items = ((res && res.items) || []).filter(function (x) { return x.inTrc; });
+    var by = {}, out = {};
+    items.forEach(function (x) { x.d = round3(x.c02 + x.cqa - x.t02 - x.tqa); by[x.key] = x; });
+    var sg = function (n) { return (n > 0 ? '+' : '') + f3(n); };
+    var name = function (x) { return x.sku; };
+    function add(x, c) { (out[x.key] = out[x.key] || []).push(c); }
+    /* คู่ขาย/แถม */
+    var mate = {};
+    function link(a, b) { if (a && b && a !== b) { (mate[a] = mate[a] || {})[b] = 1; (mate[b] = mate[b] || {})[a] = 1; } }
+    ((convert && convert.pairs) || []).forEach(function (p) { if (p[0] && p[1] && by[norm(p[0])] && by[norm(p[1])]) link(norm(p[0]), norm(p[1])); });
+    var byName = {};
+    items.forEach(function (x) { if (!isFree(x.sku)) (byName[whyName(x.name)] = byName[whyName(x.name)] || []).push(x.key); });
+    items.forEach(function (x) { if (isFree(x.sku)) (byName[whyName(x.name)] || []).forEach(function (k) { link(x.key, k); }); });
+    items.forEach(function (x) {
+      if (!x.d) return;
+      var opp = Object.keys(mate[x.key] || {}).map(function (k) { return by[k]; }).filter(function (y) { return y && y.d && (y.d > 0) !== (x.d > 0); });
+      if (!opp.length) return;
+      var room = opp.reduce(function (s2, y) { return s2 + Math.abs(y.d); }, 0);
+      add(x, { kind: WHY.CODE, qty: round3(Math.min(Math.abs(x.d), room)),
+        text: (isFree(x.sku) ? 'คู่รหัสขาย ' : 'คู่รหัสแถม ') + opp.map(function (y) { return name(y) + ' ' + sg(y.d); }).join(', ') + ' (ต่างสวนกัน)' });
+    });
+    /* รุ่นเดียวกันต่างสี/ไซซ์ (ไม่รวมของแถม คู่แถมคิดข้างบนแล้ว) */
+    var model = {};
+    items.forEach(function (x) { if (!isFree(x.sku)) (model[whyModel(x.name)] = model[whyModel(x.name)] || []).push(x); });
+    Object.keys(model).forEach(function (m) {
+      var g = model[m];
+      if (g.length < 2) return;
+      g.forEach(function (x) {
+        if (!x.d) return;
+        var opp = g.filter(function (y) { return y !== x && y.d && (y.d > 0) !== (x.d > 0); });
+        if (!opp.length) return;
+        var room = opp.reduce(function (s2, y) { return s2 + Math.abs(y.d); }, 0);
+        add(x, { kind: WHY.SWAP, qty: round3(Math.min(Math.abs(x.d), room)),
+          text: 'รุ่นเดียวกัน ' + opp.slice(0, 4).map(function (y) { return name(y) + ' ' + sg(y.d); }).join(', ') + (opp.length > 4 ? ' …' : '') + ' (ต่างสวนกัน)' });
+      });
+    });
+    items.forEach(function (x) {
+      if (!x.d) return;
+      var t = round3(x.t02 + x.tqa), c = round3(x.c02 + x.cqa);
+      /* สมุดกับ TRcloud ไม่ตรงกัน และสมุดใกล้ยอดนับกว่า = TRcloud น่าจะขาดเอกสาร */
+      if (x.bk !== t && Math.abs(x.bk - c) < Math.abs(t - c)) {
+        add(x, { kind: WHY.DOC, qty: round3(Math.min(Math.abs(x.d), Math.abs(x.bk - t))),
+          text: 'สมุด ' + f3(x.bk) + ' ใกล้ยอดนับ ' + f3(c) + ' กว่า TRcloud ' + f3(t) });
+      }
+      if (x.audN || x.oddN) {
+        var help = x.audD && (x.audD > 0) !== (x.d > 0) ? round3(Math.min(Math.abs(x.d), Math.abs(x.audD))) : 0;
+        add(x, { kind: WHY.COUNT, qty: help,
+          text: [x.audN ? 'รอบ 1 บัญชี≠INV ' + x.audN + ' แถว (บัญชี ' + sg(x.audD) + ')' : '', x.oddN ? 'สามค่าไม่ตรง ' + x.oddN + ' แถว' : ''].filter(Boolean).join(' · ') });
+      }
+    });
+    Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return b.qty - a.qty; }); });
+    return out;
+  }
+
+  /**
+   * รวมสาเหตุที่หัวหน้าใส่เข้ากับผลกระทบ TRcloud
+   * list = [{uid, sku (คีย์ TRcloud), kind, qty, note, by, at}]
+   * @returns {{items, tot}} items = SKU ใน TRcloud ที่ต่าง หรือมีสาเหตุ: d ส่วนต่าง, ex อธิบายได้, real ยืนยันจริง, left ยังไม่รู้,
+   *   by {สาเหตุ: จำนวนที่ใช้}, rest ส่วนต่างที่เหลือหลังแก้ (มีเครื่องหมาย), over ใส่เกิน, list สาเหตุของ SKU
+   *   tot: stockV มูลค่า TRcloud, before/after {skus, units, value (ไม่หักกัน), net (หักกัน)}, kinds, unknown, done, noPrice
+   */
+  function whyCalc(res, list) {
+    var mine = {};
+    (list || []).forEach(function (w) { if (w && w.sku && WHY_LIST.indexOf(w.kind) >= 0 && +w.qty > 0) (mine[norm(w.sku)] = mine[norm(w.sku)] || []).push(w); });
+    var zero = function () { return { skus: 0, units: 0, value: 0 }; };
+    var tot = { stockV: 0, countV: 0, noPrice: 0, noPriceUnits: 0, before: { skus: 0, units: 0, value: 0, net: 0 }, after: { skus: 0, units: 0, value: 0, net: 0 },
+      kinds: {}, unknown: zero(), done: 0, open: 0, over: 0, entries: 0 };
+    WHY_LIST.forEach(function (k) { tot.kinds[k] = zero(); });
+    var items = [];
+    ((res && res.items) || []).forEach(function (x) {
+      if (!x.inTrc) return;
+      var p = x.price, t = round3(x.t02 + x.tqa), c = round3(x.c02 + x.cqa), d = round3(c - t), ws = mine[x.key] || [];
+      if (p !== null) { tot.stockV += t * p; tot.countV += c * p; }
+      if (!d && !ws.length) return;
+      var abs = Math.abs(d), sgn = d < 0 ? -1 : 1, room = abs, use = {}, ex = 0, real = 0, given = 0;
+      WHY_LIST.forEach(function (k) { use[k] = 0; });
+      /* อธิบายได้ก่อน (ตามลำดับที่ใส่) แล้วค่อยยืนยันจริง */
+      ws.filter(function (w) { return w.kind !== WHY.REAL; }).concat(ws.filter(function (w) { return w.kind === WHY.REAL; })).forEach(function (w) {
+        var q = round3(Math.min(room, +w.qty));
+        given = round3(given + +w.qty);
+        room = round3(room - q);
+        use[w.kind] = round3(use[w.kind] + q);
+        if (w.kind === WHY.REAL) real = round3(real + q); else ex = round3(ex + q);
+      });
+      var left = room, rest = round3(sgn * (abs - ex));
+      var y = { key: x.key, sku: x.sku, name: x.name, price: p, t: t, c: c, d: d, ex: ex, real: real, left: left, rest: rest, by: use,
+        over: round3(Math.max(0, given - abs)), list: ws, bk: x.bk, src: x };
+      items.push(y);
+      tot.entries += ws.length;
+      if (y.over) tot.over++;
+      if (!d) return;
+      if (left) tot.open++; else tot.done++;
+      var v = function (n) { return p === null ? 0 : n * p; };
+      if (p === null) { tot.noPrice++; tot.noPriceUnits += abs; }
+      tot.before.skus++; tot.before.units += abs; tot.before.value += v(abs); tot.before.net += v(d);
+      if (rest) { tot.after.skus++; tot.after.units += Math.abs(rest); tot.after.value += v(Math.abs(rest)); tot.after.net += v(rest); }
+      WHY_LIST.forEach(function (k) { if (use[k]) { tot.kinds[k].skus++; tot.kinds[k].units += use[k]; tot.kinds[k].value += v(use[k]); } });
+      if (left) { tot.unknown.skus++; tot.unknown.units += left; tot.unknown.value += v(left); }
+    });
+    var r2 = function (o) { Object.keys(o).forEach(function (k) { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; }); };
+    r2(tot); r2(tot.before); r2(tot.after); r2(tot.unknown);
+    WHY_LIST.forEach(function (k) { r2(tot.kinds[k]); });
+    tot.explained = { units: round3(tot.before.units - tot.after.units), value: Math.round((tot.before.value - tot.after.value) * 100) / 100 };
+    return { items: items, tot: tot };
+  }
+
+  /**
+   * สต๊อก TRcloud ที่ "ควรเป็น" หลังแก้ตามสาเหตุที่อธิบายได้ (ไม่รวมหาย/เกินจริง)
+   * ส่งเข้า trcRecon อีกครั้ง = ไฟล์ลง WH-Loss เฉพาะส่วนต่างที่เหลือ (ใช้หลังลงเอกสารที่ค้างใน TRcloud ครบ)
+   * ขยับคลังที่ต่างมากกว่า (WH-02 หรือ WH-QA)
+   */
+  function whyTrc(trc, why) {
+    var T = (trc && trc.stock) || {}, S2 = {};
+    Object.keys(T).forEach(function (k) { S2[k] = Object.assign({}, T[k]); });
+    ((why && why.items) || []).forEach(function (y) {
+      if (!y.ex || !S2[y.key]) return;
+      var x = y.src, shift = round3((y.d < 0 ? -1 : 1) * y.ex);
+      var qa = Math.abs(x.cqa - x.tqa) > Math.abs(x.c02 - x.t02);
+      if (qa) S2[y.key].qa = round3(S2[y.key].qa + shift); else S2[y.key].main = round3(S2[y.key].main + shift);
+    });
+    return Object.assign({}, trc, { stock: S2 });
+  }
+
+  /**
+   * Excel ตามหา diff: สาเหตุ (หนึ่งแถวต่อสาเหตุที่ใส่) · ราย SKU · สรุป
+   * why = whyCalc · clues = whyClues · meta = {id, name, cutoff, trcAt, approvedBy}
+   */
+  function whyBook(why, clues, meta) {
+    var m = meta || {}, w = why || { items: [], tot: {} }, t = w.tot || {}, C = clues || {};
+    var money = function (n, p) { return p === null || p === undefined ? '' : Math.round(n * p * 100) / 100; };
+    var a1 = [['SKU', 'ชื่อสินค้า', 'ส่วนต่าง (นับ − TRcloud)', 'สาเหตุ', 'ต้องแก้ที่', 'จำนวน', 'ราคาทุน', 'มูลค่า', 'หมายเหตุ / เลขเอกสาร', 'โดย', 'เมื่อ']];
+    w.items.forEach(function (y) {
+      y.list.forEach(function (e) {
+        a1.push([y.sku, y.name, y.d, e.kind, WHY_FIX[e.kind] || '', +e.qty, y.price === null ? '' : y.price, money(+e.qty, y.price), e.note || '', e.by || '', e.at ? thaiTime(e.at).s : '']);
+      });
+    });
+    var a2 = [['SKU', 'ชื่อสินค้า', 'TRcloud', 'นับได้', 'สมุด ณ ตัดยอด', 'ส่วนต่าง', 'ราคาทุน', 'มูลค่าส่วนต่าง'].concat(WHY_LIST).concat(['ยังไม่รู้สาเหตุ', 'ส่วนต่างที่เหลือหลังแก้', 'มูลค่าที่เหลือ', 'ใส่เกินส่วนต่าง', 'เบาะแส'])];
+    w.items.slice().sort(function (a, b) { return Math.abs(b.d) * (b.price || 0) - Math.abs(a.d) * (a.price || 0); }).forEach(function (y) {
+      a2.push([y.sku, y.name, y.t, y.c, y.bk, y.d, y.price === null ? '' : y.price, money(y.d, y.price)]
+        .concat(WHY_LIST.map(function (k) { return y.by[k] || ''; }))
+        .concat([y.left || '', y.rest, money(y.rest, y.price), y.over || '', (C[y.key] || []).map(function (c) { return c.kind + ': ' + c.text; }).join(' | ')]));
+    });
+    var pct = function (v) { return t.stockV ? Math.round(v / t.stockV * 10000) / 100 + '%' : ''; };
+    var a3 = [['หัวข้อ', 'ค่า'],
+      ['รหัสรอบ', m.id || ''], ['ชื่อรอบ', m.name || ''], ['เวลาตัดยอด', m.cutoff || ''], ['อนุมัติยอดนับ', m.approvedBy || 'ยังไม่อนุมัติ'],
+      ['สต๊อก TRcloud โหลดเมื่อ', m.trcAt || ''], ['มูลค่าสต๊อกตาม TRcloud (ราคาทุน)', Math.round(t.stockV)],
+      ['ส่วนต่างก่อนตามหา: SKU', t.before.skus], ['ส่วนต่างก่อนตามหา: ชิ้น (ขาด+เกิน)', t.before.units], ['ส่วนต่างก่อนตามหา: มูลค่า (ขาด+เกิน)', t.before.value],
+      ['ส่วนต่างก่อนตามหา: % ของสต๊อก', pct(t.before.value)], ['ส่วนต่างก่อนตามหา: มูลค่าสุทธิ (นับ − TRcloud)', t.before.net]]
+      .concat(WHY_LIST.map(function (k) { var x = t.kinds[k]; return [k + ' (' + WHY_FIX[k] + ')', x.skus + ' SKU · ' + x.units + ' ชิ้น · ' + x.value + ' บาท']; }))
+      .concat([['ยังไม่รู้สาเหตุ', t.unknown.skus + ' SKU · ' + t.unknown.units + ' ชิ้น · ' + t.unknown.value + ' บาท'],
+        ['ส่วนต่างหลังแก้: ชิ้น (ขาด+เกิน)', t.after.units], ['ส่วนต่างหลังแก้: มูลค่า (ขาด+เกิน)', t.after.value], ['ส่วนต่างหลังแก้: % ของสต๊อก', pct(t.after.value)],
+        ['ส่วนต่างหลังแก้: มูลค่าสุทธิ', t.after.net], ['SKU ที่ต่างแต่ไม่มีราคาทุน (ไม่รวมในมูลค่า)', t.noPrice],
+        ['หมายเหตุ', 'ส่วนต่างหลังแก้ = หาย/เกินจริง + ยังไม่รู้สาเหตุ · สาเหตุฝั่ง TRcloud ต้องลงเอกสารใน TRcloud เอง · นับผิด ต้องแก้สมุดเองด้วย (รอบปิดแล้ว) · แอปไม่แก้ TRcloud หรือสมุด']]);
+    return [
+      { name: 'สาเหตุ', aoa: a1, cols: [16, 34, 12, 20, 30, 8, 10, 12, 40, 16, 18] },
+      { name: 'ราย SKU', aoa: a2, cols: [16, 34, 9, 9, 10, 9, 10, 12].concat(WHY_LIST.map(function () { return 10; })).concat([10, 11, 12, 9, 60]) },
+      { name: 'สรุป', aoa: a3, cols: [44, 60] },
+    ];
   }
 
   /**
@@ -3725,7 +3931,8 @@
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
-    WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
+    WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook,
+    WHY_V: WHY_V, WHY: WHY, WHY_LIST: WHY_LIST, WHY_FIX: WHY_FIX, whyModel: whyModel, whyClues: whyClues, whyCalc: whyCalc, whyTrc: whyTrc, whyBook: whyBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,
     up: up, norm: norm, poKey: poKey, poBase: poBase, poMerge: poMerge, poFind: poFind,
     parseLoc: parseLoc, isRealLoc: isRealLoc, natCmp: natCmp, locCmp: locCmp, groupCmp: groupCmp, zoneOfGroup: zoneOfGroup,
     HI_TAG: HI_TAG, HI_DEF: HI_DEF, isHiGroup: isHiGroup, baseGroup: baseGroup, groupOf: groupOf, hiOf: hiOf, grouper: grouper, liftTeams: liftTeams,

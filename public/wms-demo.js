@@ -487,7 +487,7 @@
   window.WmsDemo = {
     on: true,
     HEAD: HEAD, COUNT: COUNT,
-    hideTabs: ['trc', 'opening'],      // กระทบ TRcloud / ตั้งต้นสมุด ผูกกับระบบบัญชีของบริษัท ไม่มีในตัวทดลอง
+    hideTabs: ['trc', 'why', 'opening'],      // กระทบ TRcloud / ตั้งต้นสมุด ผูกกับระบบบัญชีของบริษัท ไม่มีในตัวทดลอง
     owns: owns,
     json: json,
     post: post,

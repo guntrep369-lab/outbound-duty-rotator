@@ -14,6 +14,7 @@
  *   บันทึกนับ     ทุกกองที่คนนับกรอก ต่อท้ายอย่างเดียว แก้ = แถวใหม่ที่ชี้แถวเดิม ไม่ลบไม่ทับ
  *   ผลสรุป        ยอดราย Location × SKU × LOT × PO ตอนกดบันทึกผล และยอดสุดท้ายที่อนุมัติตอนปิดรอบ
  *   แผนนับรอบ 2   โลที่ต้องนับซ้ำ เหตุผล ทีมที่ไปนับ และคนที่ห้ามนับ (คนที่นับโลนั้นในรอบ 1)
+ *   สาเหตุส่วนต่าง SKU ที่ยอดนับไม่ตรง TRcloud: สาเหตุ จำนวนที่อธิบายได้ หมายเหตุ ต่อท้ายอย่างเดียว ลบ = แถวใหม่ชี้แถวเดิม
  *   ประวัติหัวหน้า ทุกครั้งที่หัวหน้ากดบันทึก ใคร เมื่อไร ทำอะไร ค่าเดิม ค่าใหม่ ต่อท้ายอย่างเดียว ไม่ลบไม่ทับ
  *                 ตัวเลขที่หัวหน้าแก้ในช่องยอดสุดท้ายก็อยู่ที่นี่ (ทุกเครื่องเห็นตรงกัน) ลบรอบก็ไม่ลบประวัติ
  *
@@ -52,6 +53,7 @@
  * POST {op:'st-look-key'}    ทำลิงก์ Audit ของรอบ รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
  * POST {op:'st-decide'}      บันทึกคำตัดสินราย SKU ลงค่าตั้งของรอบ (ลิงก์เจ้านาย หรือรหัสหัวหน้า) + Remark ทีม (รหัสหัวหน้า)
  * POST {op:'st-edit'}        หัวหน้าแก้ยอดสุดท้ายหนึ่งแถว (หรือกลับไปใช้ค่าระบบ) ลงประวัติหัวหน้า (หัวหน้า)
+ * POST {op:'st-why'}         สาเหตุที่ยอดนับไม่ตรง TRcloud ราย SKU: ใส่ (add) / ลบ (del) ใส่ได้ทั้งก่อนและหลังปิดรอบ (หัวหน้า)
  * ไม่ใส่ api                 บอกแค่ว่าเป็นสคริปต์นี้ ให้หน้าเว็บเช็คว่าใส่ URL ถูกตัว
  *
  * ทุกคำตอบมี v = รุ่นของสคริปต์ หน้าเว็บเทียบกับรุ่นที่ต้องใช้ ลืม Deploy เวอร์ชันใหม่จะขึ้นแถบแดงบอก
@@ -67,8 +69,10 @@
    รุ่น 12 หมายเหตุคนนับ (st-note แท็บหมายเหตุคนนับ แยกจากบันทึกนับ ยอดไม่เปลี่ยน)
      ไม่เพิ่ม API_V สคริปต์เก่า = มือถือไม่ขึ้นปุ่มจดหมายเหตุ
    รุ่น 13 ใช้ผลวันแรก (st-day2-keep: หัวหน้าเอาโลวันแรกที่ขยับออกจากรายการนับใหม่ ใช้ผลนับวันแรกแทน หรือกลับไปนับใหม่)
-     หน้ากรอกได้ mv ในข้อมูลรอบ รายการเปลี่ยน = โหลดรายการโลใหม่เอง · ไม่เพิ่ม API_V */
-var VERSION = 13;
+     หน้ากรอกได้ mv ในข้อมูลรอบ รายการเปลี่ยน = โหลดรายการโลใหม่เอง · ไม่เพิ่ม API_V
+   รุ่น 14 ตามหา diff (st-why แท็บสาเหตุส่วนต่าง: สาเหตุที่ยอดนับไม่ตรง TRcloud ราย SKU) st-head มี why
+     ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าเก็บสาเหตุในเครื่องไว้ก่อน Deploy แล้วค่อยกดส่งขึ้นชีต */
+var VERSION = 14;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -86,6 +90,7 @@ var T_PLAN = 'แผนนับรอบ 2';
 var T_PLAN3 = 'แผนนับรอบ 3';   // หน้าตาเดียวกับแผนรอบ 2 (โลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน)
 var T_HLOG = 'ประวัติหัวหน้า';  // ต่อท้ายอย่างเดียว ไม่มีคำสั่งไหนลบหรือเขียนทับ
 var T_NOTE = 'หมายเหตุคนนับ';   // ต่อท้ายอย่างเดียว แก้ = แถวใหม่ชี้แถวเดิม ลบ = แถวใหม่ข้อความว่าง
+var T_WHY = 'สาเหตุส่วนต่าง';   // ต่อท้ายอย่างเดียว ลบ = แถวใหม่ที่ช่องลบแถวชี้แถวเดิม
 
 /* หัวตาราง และคอลัมน์ที่ต้องเก็บเป็นข้อความ (เลขเริ่ม 1) ไม่งั้นชีตแปลงเอง: LOT 08 กลายเป็น 8 วันที่กลายเป็นอย่างอื่น */
 var TABS = {};
@@ -135,6 +140,11 @@ TABS[T_HLOG] = {
 TABS[T_NOTE] = {
   head: ['บันทึกเมื่อ', 'รหัสรอบ', 'รอบนับ', 'รหัสทีม', 'ประเภท', 'คนจด', 'Location', 'หมายเหตุ', 'รหัสแถว', 'แทนแถว', 'เครื่อง'],
   text: [2, 4, 5, 6, 7, 8, 9, 10, 11],
+};
+/* สาเหตุที่ยอดนับไม่ตรง TRcloud ราย SKU (แท็บตามหา diff) ไม่มีผลกับยอดนับหรือยอดที่อนุมัติ */
+TABS[T_WHY] = {
+  head: ['บันทึกเมื่อ', 'รหัสรอบ', 'SKU', 'ชื่อสินค้า', 'สาเหตุ', 'จำนวน', 'หมายเหตุ / เลขเอกสาร', 'โดย', 'รหัสแถว', 'ลบแถว'],
+  text: [2, 3, 4, 5, 7, 8, 9, 10],
 };
 
 var STATUS_SETUP = 'ตั้งค่า';
@@ -212,6 +222,7 @@ function doPost(e) {
     if (req.op === 'st-boss-key') { head_(req.t); return out_(bossKey_(req)); }
     if (req.op === 'st-look-key') { head_(req.t); return out_(lookKey_(req)); }
     if (req.op === 'st-edit') { head_(req.t); return out_(edit_(req)); }
+    if (req.op === 'st-why') { head_(req.t); return out_(why_(req)); }
     if (req.op === 'st-decide') return out_(decide_(req));   // ตรวจรหัสหัวหน้าหรือรหัสลิงก์เจ้านายข้างใน (รหัสลิงก์อยู่ในค่าตั้งของรอบ)
     return out_({ error: 'ไม่รู้จักคำสั่งนี้' });
   } catch (err) {
@@ -254,7 +265,7 @@ function tab_(name) {
 }
 
 function setup_() {
-  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3, T_HLOG, T_NOTE].forEach(tab_);
+  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3, T_HLOG, T_NOTE, T_WHY].forEach(tab_);
 }
 
 /** แถวข้อมูลทั้งแท็บ (ไม่รวมหัว) ไม่มีแถวได้ [] */
@@ -444,6 +455,73 @@ function hlogView_(id) {
     return [text_(h[0]), text_(h[3]), text_(h[4]), text_(h[5]), text_(h[6]), text_(h[7]), text_(h[8])];
   });
   return { app: 'stocktake', round: { id: r.id, name: r.name }, rows: rows };
+}
+
+/* ── สาเหตุส่วนต่าง (ตามหา diff) ─────────────────────────────────────────────
+ * หัวหน้าไล่หาว่าทำไมยอดนับไม่ตรง TRcloud แล้วใส่สาเหตุกับจำนวนที่อธิบายได้ทีละ SKU (หลายสาเหตุต่อ SKU ได้)
+ * ไม่แตะยอดนับ ยอดที่อนุมัติ หรือ TRcloud · ปิดรอบแล้วก็ใส่ได้ (งานนี้ทำหลังปิดรอบ)
+ * ทุกครั้งที่ใส่ / ลบ ลงประวัติหัวหน้าด้วย
+ */
+var WHY_KINDS = ['เอกสารค้างลง TRcloud', 'เบิก/ขายผิดรหัส', 'สลับสี/ไซซ์', 'นับผิด', 'หาย/เกินจริง', 'อื่น ๆ'];
+var WHY_BATCH = 300;
+var WHY_ADD = 'ใส่สาเหตุส่วนต่าง';
+var WHY_DEL = 'ลบสาเหตุส่วนต่าง';
+
+/** สาเหตุที่ยังใช้อยู่ของรอบ [รหัสแถว, เวลา ms, SKU, ชื่อ, สาเหตุ, จำนวน, หมายเหตุ, โดย] เก่า → ใหม่ */
+function whyOf_(id) {
+  var all = rows_(T_WHY).filter(function (w) { return text_(w[1]) === id && text_(w[8]); });
+  var gone = {};
+  all.forEach(function (w) { if (text_(w[9])) gone[text_(w[9])] = 1; });
+  return all.filter(function (w) { return !text_(w[9]) && !gone[text_(w[8])] && text_(w[4]); }).map(function (w) {
+    return [text_(w[8]), ms_(w[0]), text_(w[2]), text_(w[3]), text_(w[4]), num_(w[5]) === null ? 0 : w[5], text_(w[6]), text_(w[7])];
+  });
+}
+
+/**
+ * add = [{uid, sku, name, kind, qty, note}] ส่งซ้ำได้ (ตัดด้วยรหัสแถว) · del = [รหัสแถว] ที่จะลบ
+ * ตอบ why = สาเหตุทั้งรอบหลังบันทึก ทุกเครื่องเห็นตรงกัน
+ */
+function why_(req) {
+  var add = Array.isArray(req.add) ? req.add : [], del = Array.isArray(req.del) ? req.del : [];
+  if (add.length + del.length > WHY_BATCH) return { error: 'ส่งได้ครั้งละไม่เกิน ' + WHY_BATCH + ' รายการ' };
+  if (!add.length && !del.length) return { error: 'ไม่มีอะไรให้บันทึก' };
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    var have = {}, gone = {};
+    rows_(T_WHY).forEach(function (w) {
+      if (text_(w[1]) !== r.id || !text_(w[8])) return;
+      have[text_(w[8])] = w;
+      if (text_(w[9])) gone[text_(w[9])] = 1;
+    });
+    var now = new Date(), by = plain_(req.by, 60) || 'หัวหน้า';
+    var rows = [], log = [], rejected = [], dup = 0;
+    add.forEach(function (i) {
+      i = i || {};
+      var uid = plain_(i.uid, 60);
+      function no(why) { rejected.push({ uid: uid, why: why }); }
+      if (!uid) return no('ไม่มีรหัสแถว');
+      if (have[uid]) { dup++; return; }
+      var sku = code_(i.sku, 40), kind = plain_(i.kind, 40), qty = num_(i.qty);
+      if (!sku) return no('ไม่มี SKU');
+      if (WHY_KINDS.indexOf(kind) < 0) return no('ไม่รู้จักสาเหตุ ' + kind);
+      if (qty === null || qty <= 0) return no('จำนวนต้องมากกว่า 0');
+      var note = plain_(i.note, 300), name = plain_(i.name, 120);
+      have[uid] = 1;
+      rows.push([now, r.id, sku, name, kind, qty, note, by, uid, '']);
+      log.push([WHY_ADD, sku, '', kind + ' ' + qty, note]);
+    });
+    del.forEach(function (u) {
+      var uid = plain_(u, 60), w = have[uid];
+      if (!uid || !w || w === 1) { rejected.push({ uid: uid, why: 'ไม่เจอแถวนี้' }); return; }
+      if (gone[uid]) { dup++; return; }
+      gone[uid] = 1;
+      rows.push([now, r.id, text_(w[2]), text_(w[3]), '', '', '', by, 'ลบ-' + uid, uid]);
+      log.push([WHY_DEL, text_(w[2]), text_(w[4]) + ' ' + text_(w[5]), '(ลบ)', text_(w[6])]);
+    });
+    append_(T_WHY, rows);
+    hlog_(r, req.by, log);
+    return { app: 'stocktake', saved: rows.length, dup: dup, rejected: rejected, why: whyOf_(r.id) };
+  });
 }
 
 /* ── รอบนับ ──────────────────────────────────────────────────────────────── */
@@ -1207,6 +1285,7 @@ function headView_(id) {
     plan: planOf_(r.id), plan3: planOf_(r.id, 3), sum: r.status === STATUS_CLOSED ? sumOf_(r.id) : null,
     edits: edits_(r.id),   // ยอดสุดท้ายที่หัวหน้าแก้ (จากประวัติหัวหน้า) ทุกเครื่องเห็นตรงกัน
     notes: notesOf_(r.id, '', 0),   // หมายเหตุคนนับ (รุ่น 12)
+    why: whyOf_(r.id),   // สาเหตุส่วนต่างกับ TRcloud (รุ่น 14)
   };
 }
 
