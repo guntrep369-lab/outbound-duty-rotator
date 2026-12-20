@@ -54,6 +54,7 @@
  * POST {op:'st-decide'}      บันทึกคำตัดสินราย SKU ลงค่าตั้งของรอบ (ลิงก์เจ้านาย หรือรหัสหัวหน้า) + Remark ทีม (รหัสหัวหน้า)
  * POST {op:'st-edit'}        หัวหน้าแก้ยอดสุดท้ายหนึ่งแถว (หรือกลับไปใช้ค่าระบบ) ลงประวัติหัวหน้า (หัวหน้า)
  * POST {op:'st-why'}         สาเหตุที่ยอดนับไม่ตรง TRcloud ราย SKU: ใส่ (add) / ลบ (del) ใส่ได้ทั้งก่อนและหลังปิดรอบ (หัวหน้า)
+ * POST {op:'st-fix'}         แก้หลังปิดรอบ: เปลี่ยนยอดสุดท้าย / เพิ่มแถวในผลสรุปที่อนุมัติแล้ว ทุกแถวต้องมีเหตุผล (หัวหน้า)
  * ไม่ใส่ api                 บอกแค่ว่าเป็นสคริปต์นี้ ให้หน้าเว็บเช็คว่าใส่ URL ถูกตัว
  *
  * ทุกคำตอบมี v = รุ่นของสคริปต์ หน้าเว็บเทียบกับรุ่นที่ต้องใช้ ลืม Deploy เวอร์ชันใหม่จะขึ้นแถบแดงบอก
@@ -71,8 +72,9 @@
    รุ่น 13 ใช้ผลวันแรก (st-day2-keep: หัวหน้าเอาโลวันแรกที่ขยับออกจากรายการนับใหม่ ใช้ผลนับวันแรกแทน หรือกลับไปนับใหม่)
      หน้ากรอกได้ mv ในข้อมูลรอบ รายการเปลี่ยน = โหลดรายการโลใหม่เอง · ไม่เพิ่ม API_V
    รุ่น 14 ตามหา diff (st-why แท็บสาเหตุส่วนต่าง: สาเหตุที่ยอดนับไม่ตรง TRcloud ราย SKU) st-head มี why
+   รุ่น 15 แก้หลังปิดรอบ (st-fix: แก้ยอดสุดท้าย / เพิ่มแถวในผลสรุปของรอบที่ปิดแล้ว ต้องใส่เหตุผล ลงประวัติหัวหน้า) st-head มี fixes
      ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าเก็บสาเหตุในเครื่องไว้ก่อน Deploy แล้วค่อยกดส่งขึ้นชีต */
-var VERSION = 14;
+var VERSION = 15;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -223,6 +225,7 @@ function doPost(e) {
     if (req.op === 'st-look-key') { head_(req.t); return out_(lookKey_(req)); }
     if (req.op === 'st-edit') { head_(req.t); return out_(edit_(req)); }
     if (req.op === 'st-why') { head_(req.t); return out_(why_(req)); }
+    if (req.op === 'st-fix') { head_(req.t); return out_(fix_(req)); }
     if (req.op === 'st-decide') return out_(decide_(req));   // ตรวจรหัสหัวหน้าหรือรหัสลิงก์เจ้านายข้างใน (รหัสลิงก์อยู่ในค่าตั้งของรอบ)
     return out_({ error: 'ไม่รู้จักคำสั่งนี้' });
   } catch (err) {
@@ -455,6 +458,102 @@ function hlogView_(id) {
     return [text_(h[0]), text_(h[3]), text_(h[4]), text_(h[5]), text_(h[6]), text_(h[7]), text_(h[8])];
   });
   return { app: 'stocktake', round: { id: r.id, name: r.name }, rows: rows };
+}
+
+/* ── แก้หลังปิดรอบ ───────────────────────────────────────────────────────────
+ * ปิดรอบแล้วไปเดินตรวจเจอยอดผิด: หัวหน้าแก้ยอดสุดท้ายของแถวในผลสรุป หรือเพิ่มแถวที่ไม่มี (โล + SKU + LOT + PO)
+ * รอบยังปิดอยู่ ผู้อนุมัติเดิมยังอยู่ · ทุกแถวต้องมีเหตุผล ลงประวัติหัวหน้า (ค่าเดิม → ค่าใหม่) ใต้ล็อกเดียวกับที่แก้
+ * ยอดรวมของรอบ (closeTotals) คิดใหม่จากผลสรุปทุกครั้ง · ไม่แตะบันทึกนับ สมุด หรือ TRcloud
+ */
+var FIX_WHAT = 'แก้หลังปิดรอบ';
+var FIX_ADD = 'เพิ่มแถวหลังปิดรอบ';
+var FIX_BATCH = 200;
+var FIX_NONE = '(ไม่มีแถว)';
+
+/** ประวัติแก้หลังปิดรอบ เก่า → ใหม่ [เมื่อ, โดย, รายการ (โล|SKU|LOT|PO), ค่าเดิม, ค่าใหม่, เหตุผล, เพิ่มแถว 1/0] */
+function fixesOf_(id) {
+  return rows_(T_HLOG).filter(function (h) {
+    return text_(h[1]) === id && (text_(h[3]) === FIX_WHAT || text_(h[3]) === FIX_ADD);
+  }).map(function (h) {
+    return [text_(h[0]), text_(h[4]), text_(h[5]), text_(h[6]), text_(h[7]), text_(h[8]), text_(h[3]) === FIX_ADD ? 1 : 0];
+  });
+}
+
+/** รหัสแถวของผลสรุป = Location|SKU|LOT|PO (SKU ว่างใช้ SKU เต็ม) */
+function fixKey_(loc, sku, long, lot, po) { return [loc, sku || long, lot, po].join('|'); }
+
+function fix_(req) {
+  var list = Array.isArray(req.fixes) ? req.fixes : [];
+  if (!list.length) return { error: 'ไม่มีแถวที่แก้' };
+  if (list.length > FIX_BATCH) return { error: 'แก้ได้ครั้งละไม่เกิน ' + FIX_BATCH + ' แถว' };
+  var who = plain_(req.by, 60) || 'หัวหน้า';
+  var r3 = function (n) { return Math.round(n * 1000) / 1000; };
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    if (r.status !== STATUS_CLOSED) return { error: 'แก้หลังปิดรอบได้เฉพาะรอบที่ปิดแล้ว (ยังไม่ปิด แก้ในช่องยอดสุดท้ายได้เลย)' };
+    var sheet = tab_(T_SUM);
+    var all = rows_(T_SUM);
+    var at = {};   // รหัสแถว → ลำดับใน all ของรอบนี้
+    all.forEach(function (s, i) {
+      if (text_(s[0]) === r.id) at[fixKey_(text_(s[1]), text_(s[2]), text_(s[3]), text_(s[5]), text_(s[6]))] = i;
+    });
+    var logs = [], adds = [], rejected = [], same = 0, saved = 0;
+    list.forEach(function (x, n) {
+      x = x && typeof x === 'object' ? x : {};
+      var loc = code_(x.loc, 40), sku = plain_(x.sku, 60), long = plain_(x.long, 60), lot = plain_(x.lot, 30), po = plain_(x.po, 40);
+      var v = num_(x.value), why = plain_(x.reason, 200);
+      var key = fixKey_(loc, sku, long, lot, po);
+      if (!loc || !(sku || long)) { rejected.push({ i: n, why: 'ต้องมี Location และ SKU' }); return; }
+      if (v === null || v < 0) { rejected.push({ i: n, key: key, why: 'ยอดใหม่ต้องเป็นตัวเลขไม่ติดลบ' }); return; }
+      if (!why) { rejected.push({ i: n, key: key, why: 'ใส่เหตุผลที่แก้ก่อน' }); return; }
+      v = r3(v);
+      var i = at[key];
+      if (i !== undefined) {
+        var row = all[i];
+        var old = num_(row[11]) === null ? 0 : row[11], book = num_(row[7]) === null ? 0 : row[7];
+        if (old === v) { same++; return; }
+        var note = (text_(row[14]) + ' · แก้หลังปิด ' + old + '→' + v + ': ' + why).slice(0, 300);
+        row[11] = v; row[12] = r3(v - book); row[14] = note;
+        sheet.getRange(i + 2, 12, 1, 4).setValues([[v, row[12], row[13], note]]);
+        logs.push([FIX_WHAT, key, String(old), String(v), why]);
+        saved++;
+        return;
+      }
+      if (!x.add) { rejected.push({ i: n, key: key, why: 'ไม่เจอแถวนี้ในผลสรุป (ถ้าเป็นของที่เจอเพิ่ม ใช้เพิ่มแถว)' }); return; }
+      if (v <= 0) { rejected.push({ i: n, key: key, why: 'เพิ่มแถวต้องมียอดมากกว่า 0' }); return; }
+      var bk = num_(x.book) === null || x.book < 0 ? 0 : r3(x.book);
+      var nrow = [r.id, loc, sku, long, plain_(x.name, 120), lot, po, bk, '', '', '', v, r3(v - bk), 'เพิ่มหลังปิด',
+        ('เพิ่มหลังปิดรอบ: ' + why).slice(0, 300), '', who];
+      adds.push(nrow);
+      at[key] = all.length;
+      all.push(nrow);
+      logs.push([FIX_ADD, key, FIX_NONE, String(v), why]);
+      saved++;
+    });
+    if (adds.length) append_(T_SUM, adds);
+    if (logs.length) {
+      /* ยอดรวมของรอบคิดใหม่จากผลสรุปทั้งรอบ (หน้าปิดรอบ รายงาน Excel ใช้ชุดนี้) */
+      var t = { lines: 0, adjLines: 0, book: 0, final: 0, plus: 0, minus: 0, net: 0 };
+      all.forEach(function (s) {
+        if (text_(s[0]) !== r.id) return;
+        var b = num_(s[7]) === null ? 0 : s[7], f = num_(s[11]) === null ? 0 : s[11], d = r3(f - b);
+        t.lines++; t.book = r3(t.book + b); t.final = r3(t.final + f);
+        if (d > 0) t.plus = r3(t.plus + d);
+        if (d < 0) t.minus = r3(t.minus - d);
+        if (d) t.adjLines++;
+      });
+      t.net = r3(t.final - t.book);
+      r.settings = r.settings || {};
+      r.settings.closeTotals = t;
+      r.settings.summaryRows = t.lines;
+      r.settings.fixAt = stamp_();
+      r.settings.fixBy = who;
+      r.editBy = who; r.editAt = r.settings.fixAt;
+      writeRound_(r);
+      hlog_(r, who, logs);
+    }
+    return { app: 'stocktake', saved: saved, same: same, rejected: rejected, round: public_(r), sum: sumOf_(r.id), fixes: fixesOf_(r.id) };
+  });
 }
 
 /* ── สาเหตุส่วนต่าง (ตามหา diff) ─────────────────────────────────────────────
@@ -1286,6 +1385,7 @@ function headView_(id) {
     edits: edits_(r.id),   // ยอดสุดท้ายที่หัวหน้าแก้ (จากประวัติหัวหน้า) ทุกเครื่องเห็นตรงกัน
     notes: notesOf_(r.id, '', 0),   // หมายเหตุคนนับ (รุ่น 12)
     why: whyOf_(r.id),   // สาเหตุส่วนต่างกับ TRcloud (รุ่น 14)
+    fixes: fixesOf_(r.id),   // แก้หลังปิดรอบ (รุ่น 15)
   };
 }
 

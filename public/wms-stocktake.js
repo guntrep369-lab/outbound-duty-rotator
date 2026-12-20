@@ -3881,6 +3881,71 @@
     return out;
   }
 
+  /* ── แก้หลังปิดรอบ (สคริปต์รุ่น 15) ─────────────────────────────────────
+   * fixes จาก st-head = [[เมื่อ, โดย, รายการ (โล|SKU|LOT|PO), ค่าเดิม, ค่าใหม่, เหตุผล, เพิ่มแถว 1/0]] เก่า → ใหม่
+   * แถวที่เพิ่มหลังปิด ค่าเดิม = (ไม่มีแถว) ถือเป็น 0 */
+  var FIX_V = 15;
+  var FIX_NONE = '(ไม่มีแถว)';
+
+  /** รหัสแถวผลสรุป ตรงกับ fixKey_ ในสคริปต์: Location|SKU|LOT|PO (SKU ว่างใช้ SKU เต็ม) */
+  function fixKey(l) { return [l.loc, l.sku || l.long, l.lot === null || l.lot === undefined ? '' : l.lot, l.po === null || l.po === undefined ? '' : l.po].join('|'); }
+
+  /** รหัสแถว → [{at, by, before, after, reason, add}] เก่า → ใหม่ */
+  function fixMap(fixes) {
+    var out = {};
+    (fixes || []).forEach(function (x) {
+      if (!Array.isArray(x)) return;
+      (out[x[2]] = out[x[2]] || []).push({ at: x[0], by: x[1], before: x[3], after: x[4], reason: x[5], add: !!x[6] });
+    });
+    return out;
+  }
+
+  /** ยอดที่อนุมัติตอนปิดรอบ (ก่อนแก้หลังปิดครั้งแรก) */
+  function fixOrig(list) {
+    var b = list && list.length ? list[0].before : '';
+    return b === FIX_NONE || b === '' ? 0 : numCell(b);
+  }
+
+  /**
+   * แถวปรับยอดเฉพาะที่แก้หลังปิดรอบ (16 ช่องแบบผลสรุป) ใช้เมื่อลงไฟล์ปรับยอดชุดแรกไปแล้ว
+   * ช่องสมุด = ยอดที่อนุมัติเดิม · ยอดสุดท้าย = ยอดตอนนี้ · ต่าง = ต้องลงเพิ่ม/ลดจากที่ลงไปแล้ว
+   */
+  function fixDelta(sum, fixes) {
+    var m = fixMap(fixes), out = [];
+    (sum || []).forEach(function (r) {
+      var key = fixKey({ loc: r[0], sku: r[1], long: r[2], lot: r[4], po: r[5] });
+      var list = m[key];
+      if (!list) return;
+      var orig = fixOrig(list), cur = numCell(r[10]), d = round3(cur - orig);
+      if (!d) return;
+      out.push([r[0], r[1], r[2], r[3], r[4], r[5], orig, r[7], r[8], r[9], cur, d, list[0].add ? 'เพิ่มหลังปิด' : 'แก้หลังปิด',
+        list.map(function (x) { return (x.before === FIX_NONE ? 'เพิ่มแถว ' : x.before + '→') + x.after + ': ' + x.reason + ' (' + x.by + ' ' + x.at + ')'; }).join(' · '), r[14], r[15]]);
+    });
+    return out;
+  }
+
+  /** ไฟล์ Excel เฉพาะที่แก้หลังปิดรอบ: ปรับยอด · จับคู่ · สรุป (หน้าตาเดียวกับไฟล์ปรับยอด) + ประวัติแก้ทุกครั้ง */
+  function fixBook(sum, fixes, meta) {
+    var rows = fixDelta(sum, fixes);
+    var book = adjustBook(rows, meta);
+    book[0].aoa[0][6] = 'ยอดที่อนุมัติเดิม';
+    book[0].aoa[0][7] = 'ยอดใหม่';
+    book[0].name = 'ปรับเพิ่มจากที่ลงแล้ว';
+    var a3 = book[2].aoa;
+    a3.splice(1, 0, ['ไฟล์นี้', 'เฉพาะแถวที่แก้หลังปิดรอบ — ใช้เมื่อลงไฟล์ปรับยอดชุดแรก (ตอนอนุมัติ) ไปแล้ว ลงเพิ่มเฉพาะตัวเลขในชีตแรก']);
+    a3.forEach(function (x) {
+      if (x[0] === 'ยอดในสมุดรวม') x[0] = 'ยอดที่อนุมัติเดิมรวม';
+      if (x[0] === 'ยอดนับสุดท้ายรวม') x[0] = 'ยอดใหม่รวม';
+    });
+    var h = [['แก้เมื่อ', 'โดย', 'Location', 'SKU', 'LOT', 'PO', 'ทำอะไร', 'ค่าเดิม', 'ค่าใหม่', 'เหตุผล']];
+    (fixes || []).forEach(function (x) {
+      var k = String(x[2]).split('|');
+      h.push([x[0], x[1], k[0], k[1], k[2], k[3], x[6] ? 'เพิ่มแถว' : 'แก้ยอด', x[3] === FIX_NONE ? '' : numCell(x[3]), numCell(x[4]), x[5]]);
+    });
+    book.splice(2, 0, { name: 'ประวัติแก้หลังปิด', aoa: h, cols: [18, 14, 12, 14, 8, 13, 9, 9, 9, 50] });
+    return book;
+  }
+
   /**
    * ไฟล์ Excel ปรับยอด สามชีต: ปรับยอด · จับคู่ย้ายโล/แก้ LOT · สรุป
    * rows = แถว 16 ช่อง (closeRows ก่อนปิด หรือแท็บผลสรุปที่เก็บตอนปิด) meta = ข้อมูลรอบ
@@ -3930,6 +3995,7 @@
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,
+    FIX_V: FIX_V, FIX_NONE: FIX_NONE, fixKey: fixKey, fixMap: fixMap, fixOrig: fixOrig, fixDelta: fixDelta, fixBook: fixBook,
     OPEN_HEAD: OPEN_HEAD, EST_NOTE: EST_NOTE, openingRows: openingRows, openingCheck: openingCheck, openingBook: openingBook, sheetNum: sheetNum,
     WH: WH, G3: G3, TRC_HEAD: TRC_HEAD, whOf: whOf, trcParse: trcParse, trcRecon: trcRecon, trcBook: trcBook,
     WHY_V: WHY_V, WHY: WHY, WHY_LIST: WHY_LIST, WHY_FIX: WHY_FIX, whyModel: whyModel, whyClues: whyClues, whyCalc: whyCalc, whyTrc: whyTrc, whyBook: whyBook, grBook: grBook, countLabel: countLabel, grText: grText, unknownCode: unknownCode,

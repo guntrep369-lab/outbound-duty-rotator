@@ -337,6 +337,16 @@ select.st-in{cursor:pointer;padding-right:2px}
 .op-in.nm{width:110px}
 .st-xl td.est{background:#FEF3C7}
 .st-xl td.aud-off{background:#FEF3C7;font-weight:700}
+/* แก้หลังปิดรอบ */
+.st-xl td.fx{background:#FEF3C7}
+.st-xl td.fxw{white-space:nowrap}
+.st-xl td.fxw input{min-width:180px;margin-right:4px}
+.st-fix{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1px solid #F59E0B;background:#FFFBEB;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.st-fix .sp{flex:1}
+.st-fix .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
+.st-fix input.st-in{width:120px}
+.st-fix input.st-in.num{width:80px}
+.st-fix input.st-in.w{width:240px}
 /* ตามหา diff */
 .wh-kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .wh-kpi>div{border:1px solid var(--wms-border);border-left:4px solid var(--wms-border2);border-radius:10px;padding:7px 12px;background:var(--wms-surface)}
@@ -651,7 +661,7 @@ function loadRounds() {
 async function loadHead() {
   S.head = await get('st-head', { round: S.rid });
   save(KEY_ROUND, S.rid);
-  S.log = []; S.raw = []; S.since = 0; DRAFT = null; MOVES = null; OPEN.clear(); FILTER = ''; DEL = false; OPCHK = null; HLOG = null;
+  S.log = []; S.raw = []; S.since = 0; DRAFT = null; MOVES = null; OPEN.clear(); FILTER = ''; DEL = false; OPCHK = null; HLOG = null; FIXM = false; FIXF = {}; FIXA = {};
   syncEdits();
   await loadLog();
 }
@@ -2895,6 +2905,89 @@ function fromSum(r, i) {
     flag: Object.values(ST.FLAG).find(x => String(r[13]).includes(' · ' + x)) || '', teamText: r[14], whoText: r[15] };
 }
 
+/* ── แก้หลังปิดรอบ (สคริปต์รุ่น 15) ─────────────────────────────────────────
+ * ปิดรอบแล้วเดินตรวจเจอยอดผิด: แก้ยอดสุดท้ายของแถว หรือเพิ่มแถวที่ไม่มี ทุกแถวต้องมีเหตุผล
+ * รอบยังปิดอยู่ ผู้อนุมัติเดิมยังอยู่ · ชีตเก็บค่าเดิม → ค่าใหม่ในประวัติหัวหน้า · ไม่มีเก็บในเครื่อง (ต้อง Deploy รุ่น 15)
+ * Excel เฉพาะที่แก้ = ส่วนที่ต้องลงเพิ่ม ถ้าลงไฟล์ปรับยอดชุดแรกไปแล้ว */
+let FIXM = false;   // โหมดแก้หลังปิด
+let FIXF = {};      // ร่างในแถว {รหัสแถว: {v, why}}
+let FIXA = {};      // ร่างเพิ่มแถว {loc, sku, lot, po, qty, why}
+function fixSrv() { return !!(S.head && Array.isArray(S.head.fixes)); }
+function fixHist(list) {
+  return list && list.length ? '<br><b>แก้หลังปิดรอบ</b><br>' + list.map(x => `${x.before === ST.FIX_NONE ? 'เพิ่มแถว' : esc(x.before) + ' →'} <b>${esc(x.after)}</b> · ${esc(x.reason)} · ${esc(x.by)} ${esc(x.at)}`).join('<br>') : '';
+}
+function fixBox() {
+  const a = FIXA, inp = (k, ph, cls) => `<input class="st-in ${cls || ''}" data-fa="${k}" value="${esc(a[k] || '')}" placeholder="${ph}" aria-label="${ph}" ${k === 'qty' ? 'inputmode="decimal"' : ''}>`;
+  return `<div class="st-fix"><b>แก้หลังปิดรอบ</b><span>แก้ช่องยอดสุดท้าย ใส่เหตุผล แล้วกดบันทึก (Enter ก็ได้) · ลงประวัติหัวหน้าทุกครั้ง ผู้อนุมัติเดิมยังอยู่</span>
+    <span class="sp"></span><button class="st-btn" data-act="fix-off">เสร็จ</button>
+    <div class="row"><span>เพิ่มแถวที่ไม่มีในรายการ</span>${inp('loc', 'Location')}${inp('sku', 'SKU')}${inp('lot', 'LOT')}${inp('po', 'PO')}${inp('qty', 'จำนวน', 'num')}${inp('why', 'เหตุผล เช่น เจอวางผิดโล', 'w')}
+      <button class="st-btn p" data-act="fix-add" ${S.busy ? 'disabled' : ''}>เพิ่มแถว</button></div></div>`;
+}
+function fixApply(res) {
+  S.head = { ...S.head, round: res.round, sum: res.sum, fixes: res.fixes };
+  S.rounds = (S.rounds || []).map(x => (x.id === res.round.id ? res.round : x));
+  HLOG = null;
+}
+async function fixPost(list, okText) {
+  await job('กำลังบันทึกที่แก้หลังปิดรอบ…', async () => {
+    const res = await post({ op: 'st-fix', round: S.rid, fixes: list });
+    fixApply(res);
+    if (res.rejected && res.rejected.length) throw new Error('บันทึกไม่ได้: ' + res.rejected.map(x => x.why).join(' · '));
+    S.ok = res.saved ? okText : 'ยอดเท่าเดิม ไม่มีอะไรเปลี่ยน';
+  });
+}
+function fixErr(msg, el) { S.err = msg; S.ok = ''; paintSrc(); if (el) el.focus(); }
+async function fixSave(key) {
+  const l = (S.head.sum || []).map(fromSum).find(x => ST.fixKey(x) === key);
+  if (!l) return;
+  const el = (ff) => document.querySelector(`[data-fx="${CSS.escape(key)}"][data-ff="${ff}"]`);
+  const raw = String((el('v') || {}).value || '').replace(/,/g, '').trim(), v = Number(raw);
+  const why = String((el('why') || {}).value || '').trim();
+  if (raw === '' || !isFinite(v) || v < 0) return fixErr('ยอดใหม่ต้องเป็นตัวเลขไม่ติดลบ', el('v'));
+  if (v === l.final) return fixErr(`ยอดเท่าเดิม (${f(l.final)}) ไม่มีอะไรให้แก้`, el('v'));
+  if (!why) return fixErr('ใส่เหตุผลที่แก้ก่อน', el('why'));
+  if (!confirm(`แก้ยอดหลังปิดรอบ?\n\n${l.loc} · ${l.sku || l.long} · LOT ${l.lot || '-'} · PO ${l.po || '-'}\nยอดสุดท้าย ${f(l.final)} → ${f(v)} (สมุด ${f(l.book)})\nเหตุผล: ${why}\n\nลงประวัติหัวหน้า ผู้อนุมัติเดิมยังอยู่`)) return;
+  await fixPost([{ loc: l.loc, sku: l.sku, long: l.long, lot: l.lot, po: l.po, value: v, reason: why }], `✓ แก้หลังปิดรอบ ${l.loc} ${l.sku || l.long}: ${f(l.final)} → ${f(v)}`);
+  if (!S.err) { delete FIXF[key]; paintBody(); }
+}
+async function fixAdd() {
+  const a = FIXA, box = (k) => document.querySelector(`[data-fa="${k}"]`);
+  const loc = ST.up(String(a.loc || '').trim()), skuT = String(a.sku || '').trim();
+  const lot = String(a.lot || '').trim(), po = String(a.po || '').trim(), why = String(a.why || '').trim();
+  const raw = String(a.qty || '').replace(/,/g, '').trim(), v = Number(raw);
+  if (!loc) return fixErr('ใส่ Location ก่อน', box('loc'));
+  if (!skuT) return fixErr('ใส่ SKU ก่อน', box('sku'));
+  if (raw === '' || !isFinite(v) || v <= 0) return fixErr('จำนวนต้องมากกว่า 0', box('qty'));
+  if (!why) return fixErr('ใส่เหตุผลก่อน', box('why'));
+  const m = ST.skuExact(S.head.skus, skuT);
+  if (!m && !confirm(`ไม่เจอ SKU "${skuT}" ในรายการสินค้าของรอบนี้\nเพิ่มต่อไหม? (ชื่อสินค้าจะว่าง)`)) return;
+  const sku = m ? m[0] : ST.up(skuT), long = m ? m[1] : '', name = m ? m[2] : '';
+  const key = ST.fixKey({ loc, sku, long, lot, po });
+  if ((S.head.sum || []).map(fromSum).some(x => ST.fixKey(x) === key)) {
+    AQ = loc; FILTER = 'all'; paintBody();
+    return fixErr('มีแถวนี้ในรายการแล้ว แก้ยอดในตารางได้เลย');
+  }
+  if (!confirm(`เพิ่มแถวหลังปิดรอบ?\n\n${loc} · ${sku}${name ? ' ' + name : ''} · LOT ${lot || '-'} · PO ${po || '-'}\nจำนวน ${f(v)} (ไม่มีในสมุด = ปรับเพิ่ม ${f(v)})\nเหตุผล: ${why}`)) return;
+  await fixPost([{ loc, sku, long, name, lot, po, value: v, reason: why, add: 1, book: 0 }], `✓ เพิ่มแถว ${loc} ${sku} ${f(v)} ชิ้น`);
+  if (!S.err) { FIXA = {}; paintBody(); }
+}
+async function fixXlsx() {
+  const r = R();
+  await job('กำลังสร้างไฟล์ Excel…', async () => {
+    const X = await xlsxLib();
+    const wb = X.utils.book_new();
+    const sheets = ST.fixBook(S.head.sum, S.head.fixes, { id: r.id, name: r.name, date: r.date, cutoff: r.cutoff, approvedBy: r.approvedBy, approvedAt: r.approvedAt });
+    sheets.forEach(sh => {
+      const ws = X.utils.aoa_to_sheet(sh.aoa);
+      ws['!cols'] = sh.cols.map(w => ({ wch: w }));
+      if (sh.aoa.length > 1 && sh.aoa[0].length > 2) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.aoa.length - 1, c: sh.aoa[0].length - 1 } }) };
+      X.utils.book_append_sheet(wb, ws, sh.name);
+    });
+    X.writeFile(wb, `ปรับยอดหลังปิด-${r.id}.xlsx`);
+    S.ok = `✓ โหลด Excel เฉพาะที่แก้หลังปิดแล้ว · ${f(sheets[0].aoa.length - 1)} แถวต้องลงเพิ่ม`;
+  });
+}
+
 function closeView() {
   const r = R();
   if (!after1()) return `<div class="st-empty">ปิดรับนับรอบ 1 ก่อน แล้วค่อยตรวจยอดสุดท้าย<br><button class="st-btn" data-go="analyze">ไปแท็บวิเคราะห์</button></div>`;
@@ -2902,12 +2995,17 @@ function closeView() {
   const fin = closed ? (S.head.sum || []).map(fromSum) : finals();
   const t = ST.finalTotals(fin);
   const ed = closed ? {} : edits();
+  /* แก้หลังปิดรอบ (สคริปต์รุ่น 15): แถวที่แก้ / เพิ่มหลังอนุมัติ */
+  const fx = closed ? ST.fixMap(S.head.fixes) : {};
+  const fixed = (l) => closed && !!fx[ST.fixKey(l)];
+  const nFix = closed ? fin.filter(fixed).length : 0;
+  const fm = closed && FIXM;
   const T = analysis().teamName;
   const chk = closed ? { block: [], empty: [] } : closeChk(fin);
   const d2c = day2(), noDay2 = !closed && !!d2c && !d2c.on;   // นับ 2 วัน: ยังไม่เปิดวันที่ 2 ปิดรอบไม่ได้ (โลวันที่ 2 ยังไม่นับ)
   const blocked = chk.block.length > 0 || noDay2;
   const has3 = plan3Saved().length > 0 || fin.some(l => l.r3 !== null && l.r3 !== undefined);
-  const cols = 14 + (has3 ? 1 : 0);
+  const cols = 14 + (has3 ? 1 : 0) + (fm ? 1 : 0);
   const chip = (key, label, val, cls) => `<button class="st-chip ${cls || ''} ${FILTER === key ? 'on' : ''}" data-filter="${esc(key)}">${esc(label)} <b>${val}</b></button>`;
   const q = ST.up(AQ);
   /* รอบ 1 บัญชีกับ Inventory จดไม่ตรงกัน (เฉพาะแถวที่ทั้งสองฝั่งไปนับโลนั้น) */
@@ -2917,31 +3015,37 @@ function closeView() {
     if (FILTER === 'all') { /* ทุกรายการ */ }
     else if (FILTER === 'ok') { if (l.adj) return false; }
     else if (FILTER === 'aud') { if (!audOff(l)) return false; }
+    else if (FILTER === 'fix') { if (!fixed(l)) return false; }
     else if (FILTER.startsWith('s:')) { if (l.src !== FILTER.slice(2)) return false; }
     else if (FILTER.startsWith('f:')) { if (l.flag !== FILTER.slice(2)) return false; }
-    else if (!l.adj && !l.flag && l.src !== ST.SRC.EDIT) return false;
+    else if (!l.adj && !l.flag && l.src !== ST.SRC.EDIT && !fixed(l)) return false;
     return !q || ST.up(l.loc).includes(q) || ST.up(l.sku).includes(q) || ST.up(l.long).includes(q) || ST.up(l.name).includes(q);
   });
   const cell = (v) => (v === null || v === undefined ? '' : f(v));
   const rows = list.slice(0, AN_LIMIT).map(l => {
     const open = OPEN.has('c:' + l.id);
     const edited = !closed && l.src === ST.SRC.EDIT;
-    const fcell = closed ? `<td class="num k">${f(l.final)}</td>`
+    const fk = ST.fixKey(l), dr = FIXF[fk] || {};
+    const fcell = fm ? `<td><input class="st-in num ${fixed(l) ? 'ed' : ''}" data-fx="${esc(fk)}" data-ff="v" value="${esc(dr.v !== undefined ? dr.v : l.final)}" inputmode="decimal" aria-label="ยอดใหม่ ${esc(l.loc)} ${esc(l.sku)}"></td>`
+      : closed ? `<td class="num k ${fixed(l) ? 'fx' : ''}">${f(l.final)}</td>`
       : `<td><input class="st-in num ${edited ? 'ed' : ''}" data-edit="${esc(l.id)}" value="${esc(l.final)}" inputmode="decimal" aria-label="ยอดสุดท้าย ${esc(l.loc)} ${esc(l.sku)}"></td>`;
+    const fwhy = fm ? `<td class="fxw"><input class="st-in" data-fx="${esc(fk)}" data-ff="why" value="${esc(dr.why || '')}" maxlength="200" placeholder="เหตุผลที่แก้" aria-label="เหตุผลที่แก้ ${esc(l.loc)} ${esc(l.sku)}"><button class="st-btn" data-fxsave="${esc(fk)}" ${S.busy ? 'disabled' : ''}>บันทึก</button></td>` : '';
     const who = closed ? `${esc(l.teamText || '—')} · ${esc(l.whoText || '—')}`
       : `${l.who3 && l.who3.length ? `รอบ 3: ${esc(T[l.team3] || l.team3)} · ${esc(l.who3.join(', '))} · ` : ''}${l.who2 && l.who2.length ? `รอบ 2: ${esc(T[l.team2] || l.team2)} · ${esc(l.who2.join(', '))} · ` : ''}รอบ 1: ${esc(T[l.team] || l.team || '—')} · ${esc((l.who || []).join(', ') || '—')}`;
-    return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span>${l.flag ? `<span class="st-flag">${esc(l.flag)}</span>` : ''}</td>
+    return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span>${l.flag ? `<span class="st-flag">${esc(l.flag)}</span>` : ''}${fixed(l) && l.group !== 'เพิ่มหลังปิด' ? '<span class="st-flag">แก้หลังปิด</span>' : ''}</td>
       <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td>${esc(l.sku)}</td><td class="mu">${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.po)}</td>
       <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num ${audOff(l) ? 'aud-off' : ''}">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>${has3 ? `<td class="num">${cell(l.r3)}</td>` : ''}
-      ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
+      ${fcell}${fwhy}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
-      (open ? `<tr class="info"><td colspan="${cols}">${closed ? esc(l.note) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? `${editMeta(l)} · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
+      (open ? `<tr class="info"><td colspan="${cols}">${closed ? esc(l.note) + fixHist(fx[fk]) : `<b>ยอดจาก${esc(l.src)}</b>${l.flag ? ' · ' + esc(l.flag) : ''}${edited ? `${editMeta(l)} · ระบบคิดได้ ${f(l.auto)} <button class="st-btn" data-unedit="${esc(l.id)}">ใช้ค่าระบบ</button>` : ''}${l.flag === ST.FLAG.NONE ? ` · ส่งนับรอบ 2 หรือ <button class="st-btn" data-book="${esc(l.id)}">ยืนยันใช้ยอดสมุด ${f(l.book)}</button>` : ''}${l.note ? '<br>' + esc(l.note) : ''}`}
         <br>${who}${histHtml(l.loc, l.k)}${l.sku && !closed ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
   const sc = (s) => (t.src[s] ? chip('s:' + s, s, f(t.src[s]), s === ST.SRC.EDIT ? 'amber' : '') : '');
   const fc = (x, cls) => (t.flag[x] ? chip('f:' + x, x, f(t.flag[x]), cls) : '');
+  const st = r.settings || {};
   const band = closed
-    ? `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)} · ${f(t.lines)} รายการ ต้องปรับ ${f(t.adjLines)} · แอปไม่ได้แก้สมุด ลงปรับยอดตามไฟล์ Excel</div>`
+    ? `<div class="st-done">ปิดรอบแล้ว · อนุมัติโดย <b>${esc(r.approvedBy)}</b> เมื่อ ${esc(r.approvedAt)} · ${f(t.lines)} รายการ ต้องปรับ ${f(t.adjLines)}${nFix ? ` · <b>แก้หลังปิด ${f(nFix)} รายการ</b>${st.fixAt ? ` (ล่าสุด ${esc(st.fixBy || '—')} ${esc(st.fixAt)})` : ''}` : ''} · แอปไม่ได้แก้สมุด ลงปรับยอดตามไฟล์ Excel
+      ${fm ? '' : `<button class="st-btn" data-act="fix-on" ${S.busy ? 'disabled' : ''}>แก้หลังปิดรอบ</button>`}</div>${fm ? fixBox() : ''}`
     : noDay2 ? `<div class="st-block" role="alert"><b>ยังไม่ได้เปิดนับวันที่ 2</b> · ยอดสุดท้ายตอนนี้มีแค่โลวันแรก ปิดรอบได้หลังนับวันที่ 2 <button class="st-btn" data-go="setup">ไปเปิดนับวันที่ 2</button></div>`
     : r.status === 'นับรอบ 2' || r.status === 'นับรอบ 3' ? `<div class="st-warn">ยังเปิด${esc(r.status)}อยู่ ตัวเลขยังเปลี่ยนได้ · <button class="st-btn" data-go="round2" data-r23="${r.status === 'นับรอบ 3' ? 3 : 2}">ดู${esc(r.status.slice(3))}</button></div>`
     : !planSaved().length ? '<div class="st-note" style="margin:0 0 8px">ไม่มีแผนรอบ 2 — ยอดสุดท้ายใช้ผลรอบ 1 · ⓘ ดูคนนับ แก้ตัวเลขในช่องยอดสุดท้ายได้</div>' : '';
@@ -2953,16 +3057,17 @@ function closeView() {
       <span>สมุด <b>${f(t.book)}</b></span><span>ยอดสุดท้าย <b>${f(t.final)}</b></span>
       <span>ปรับเพิ่ม <b>+${f(t.plus)}</b></span><span>ปรับลด <b>−${f(t.minus)}</b></span><span>สุทธิ <b>${signed(t.net)}</b></span><span class="sp"></span>
       <button class="st-btn" data-act="xlsx" ${S.busy ? 'disabled' : ''}>Excel ปรับยอด${closed ? '' : ' (ร่าง)'}</button>
+      ${closed && (S.head.fixes || []).length ? `<button class="st-btn" data-act="fix-xlsx" ${S.busy ? 'disabled' : ''} title="ใช้เมื่อลงไฟล์ปรับยอดชุดแรกไปแล้ว">Excel เฉพาะที่แก้หลังปิด</button>` : ''}
     </div>
     <div class="st-bar">
       ${chip('', 'ต้องดู', f(fin.filter(l => l.adj || l.flag || l.src === ST.SRC.EDIT).length), 'red')}
       ${chip('all', 'ทั้งหมด', f(t.lines))}${chip('ok', 'ตรง', f(t.lines - t.adjLines), 'green')}
-      ${nAud ? chip('aud', 'รอบ 1 บัญชี≠INV', f(nAud), 'amber') : ''}
+      ${nAud ? chip('aud', 'รอบ 1 บัญชี≠INV', f(nAud), 'amber') : ''}${nFix ? chip('fix', 'แก้หลังปิด', f(nFix), 'amber') : ''}
       ${closed ? '' : sc(ST.SRC.R3) + sc(ST.SRC.R2) + sc(ST.SRC.R1) + sc(ST.SRC.EDIT) + sc(ST.SRC.GHOST) + sc(ST.SRC.SKIP) + fc(ST.FLAG.WAIT, 'amber') + fc(ST.FLAG.WAIT3, 'amber') + fc(ST.FLAG.ODD, 'amber') + fc(ST.FLAG.HAND, 'amber') + fc(ST.FLAG.NONE, 'red')}
       <span class="sp"></span><input class="st-q" id="anQ" placeholder="ค้นหา โล / SKU / ชื่อ" value="${esc(AQ)}" aria-label="ค้นหาในยอดสุดท้าย">
     </div>
     <div class="st-wrap"><table class="st-xl"><thead><tr><th>กลุ่ม</th><th>Location</th><th>SKU</th><th>ชื่อ</th><th>LOT</th><th>PO</th>
-      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th>${has3 ? '<th class="num">รอบ 3</th>' : ''}<th class="num">ยอดสุดท้าย</th><th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
+      <th class="num">สมุด</th><th class="num">รอบ 1</th><th class="num">บัญชี</th><th class="num">รอบ 2</th>${has3 ? '<th class="num">รอบ 3</th>' : ''}<th class="num">ยอดสุดท้าย</th>${fm ? '<th>เหตุผลที่แก้</th>' : ''}<th class="num">ปรับ</th><th>จาก</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols}" class="mu">${fin.length ? 'ไม่มีรายการตามที่กรอง' : 'ยังไม่มีผลนับ'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} รายการ — กดชิปหรือค้นหาเพื่อกรอง</div>` : ''}
     ${closed ? '' : `<div class="st-save"><span>${Object.keys(ed).length ? `<b>แก้ตัวเลขเอง ${Object.keys(ed).length} รายการ</b> ${editSrv() ? '(เก็บในชีตแล้ว ทุกเครื่องเห็น · ดูใครแก้ที่ปุ่ม i)' : `(เก็บในเครื่องนี้จนกว่าจะอนุมัติ — Deploy สคริปต์รุ่น ${ST.HLOG_V} ให้เก็บในชีต)`}` : 'ยอดจากรอบล่าสุดที่นับโลนั้น (รอบ 3 → 2 → 1) · แก้ได้ในช่องยอดสุดท้าย'}</span><span class="sp"></span>
@@ -4184,6 +4289,7 @@ document.addEventListener('click', (e) => {
   /* ตามหา diff: ชิปเบาะแสเติมสาเหตุกับจำนวนให้ · ใส่ · ลบ */
   if (d.wclue !== undefined) { const c = (whyRes().clues[d.wclue] || [])[+d.wi]; if (c) { WHYF[d.wclue] = { kind: c.kind, qty: c.qty || '', note: c.text }; paintBody(); } return; }
   if (d.wadd) { whyAdd(d.wadd); return; }
+  if (d.fxsave) { fixSave(d.fxsave); return; }
   if (d.wdel) { whyDel(d.wdel); return; }
   if (d.r2sku) { r2Set(o => { o.bySku = !o.bySku; }); return; }
   if (d.r2cut) { r2CutLoc(d.r2cut); return; }
@@ -4349,6 +4455,13 @@ document.addEventListener('click', (e) => {
   else if (act === 'op-xlsx') downloadOpening();
   else if (act === 'trc-xlsx') downloadTrc();
   else if (act === 'why-xlsx') whyXlsx();
+  else if (act === 'fix-on') {
+    if (!fixSrv()) { S.ok = ''; S.err = `แก้หลังปิดรอบต้อง Deploy สคริปต์นับสต๊อก (stocktake-api.gs) รุ่น ${ST.FIX_V} ก่อน`; paintSrc(); return; }
+    FIXM = true; paintBody();
+  }
+  else if (act === 'fix-off') { FIXM = false; FIXF = {}; paintBody(); }
+  else if (act === 'fix-add') fixAdd();
+  else if (act === 'fix-xlsx') fixXlsx();
   else if (act === 'why-up') whyUpload();
   else if (act === 'why-html') {
     if (!TRC || !TRC.data) return;
@@ -4483,6 +4596,8 @@ document.addEventListener('input', (e) => {
   }
   const d = e.target.dataset;
   if (d.wk !== undefined) { WHYF[d.wk] = { ...(WHYF[d.wk] || {}), [d.wf]: e.target.value }; return; }
+  if (d.fx !== undefined) { FIXF[d.fx] = { ...(FIXF[d.fx] || {}), [d.ff]: e.target.value }; return; }
+  if (d.fa !== undefined) { FIXA[d.fa] = e.target.value; return; }
   if (d.team === undefined) return;
   const team = D().teams[+d.team];
   if (team.kind === 'Audit' && d.f === 'name' && (!team.members.trim() || team.members.trim() === team.name.trim())) team.members = e.target.value;
@@ -4519,6 +4634,8 @@ document.addEventListener('keydown', (e) => {
     setTimeout(() => { const el = $('r2Cut'); if (el) el.focus(); }, 0);
     return;
   }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.fx !== undefined) { e.preventDefault(); fixSave(e.target.dataset.fx); return; }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.fa !== undefined) { e.preventDefault(); fixAdd(); return; }
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.wk !== undefined && e.target.tagName === 'INPUT') {
     e.preventDefault();
     whyAdd(e.target.dataset.wk);
