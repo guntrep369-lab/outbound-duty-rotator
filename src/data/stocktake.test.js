@@ -63,7 +63,7 @@ describe('stocktake-api.gs — รหัสและรอบนับ', () => {
     expect(api.get({ api: 'st-rounds', t: 'เดา' }).error).toBe('รหัสหัวหน้าไม่ถูก');
   });
 
-  it('สร้างรอบแล้วได้รหัส ST+ปีเดือนวัน และสร้างแท็บครบ 10 แท็บพร้อมหัวตาราง', () => {
+  it('สร้างรอบแล้วได้รหัส ST+ปีเดือนวัน และสร้างแท็บครบ 11 แท็บพร้อมหัวตาราง', () => {
     const api = loadStocktake();
     const a = api.post({ op: 'st-round-save', t: HEAD, round: ROUND, by: 'หัวหน้าสมมติ' });
     const b = api.post({ op: 'st-round-save', t: HEAD, round: ROUND });
@@ -71,7 +71,7 @@ describe('stocktake-api.gs — รหัสและรอบนับ', () => {
     expect(b.round.id).toMatch(/^ST\d{6}-2$/);
     expect(a.round).toMatchObject({ status: 'ตั้งค่า', pass: 0, set: 0, cutoff: '2026-11-14 18:00', settings: { auditMin: 20 } });
     api.get({ api: 'st-rounds', t: HEAD });
-    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2', 'แผนนับรอบ 3', 'ประวัติหัวหน้า']);
+    expect(api.ss.tabs.map((t) => t.name)).toEqual(['รอบนับ', 'ทีมและโซน', 'Location', 'ยอดตั้งต้น', 'รายการสินค้า', 'บันทึกนับ', 'ผลสรุป', 'แผนนับรอบ 2', 'แผนนับรอบ 3', 'ประวัติหัวหน้า', 'หมายเหตุคนนับ']);
     expect(api.ss.tab('บันทึกนับ').grid[0]).toContain('รหัสแถว');
     expect(api.get({ api: 'st-rounds', t: HEAD }).rounds.map((r) => r.id)).toEqual([b.round.id, a.round.id]);
   });
@@ -384,7 +384,7 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
     const id = ready(api);
     expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
     expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.SKU_V });
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.NOTE_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -3962,5 +3962,118 @@ describe('index.html / count.html — นับเฉพาะ SKU + ดึง�
     ctx.ME.pass = 1;
     expect(vm.runInContext('skuOnly("D-03-01")', ctx)).toBeNull();
     expect(CNT).toContain('โลนี้นับเฉพาะ');
+  });
+});
+
+describe('หมายเหตุคนนับ — จดไว้ให้หัวหน้ารีเช็ค แท็บแยก ยอดไม่เปลี่ยน (2026-12-20)', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+  const note = (o) => ({ uid: o.uid, pass: 1, team: 'INV1', who: 'สมชาย', loc: 'R1-01-01', text: 'กล่องแตก 2 กล่อง', ...o });
+
+  it('st-note เก็บแท็บหมายเหตุคนนับ ไม่แตะแถวบันทึกนับ · ส่งซ้ำไม่เบิ้ล · ตอบหมายเหตุของทีมนั้น', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    const res = api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, device: 'd1', items: [note({ uid: 'n1' }), note({ uid: 'n2', loc: 'r1-01-02', text: '=ป้าย PO อ่านไม่ออก' })] });
+    expect(res).toMatchObject({ saved: 2, dup: 0, rejected: [] });
+    expect(res.notes.map((n) => [n[5], n[6], n[7]])).toEqual([['R1-01-01', 'กล่องแตก 2 กล่อง', 'n1'], ['R1-01-02', 'ป้าย PO อ่านไม่ออก', 'n2']]);
+    expect(api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [note({ uid: 'n1' })] })).toMatchObject({ saved: 0, dup: 1 });
+    expect(api.ss.getSheetByName('หมายเหตุคนนับ').getLastRow()).toBe(3);
+    /* ไม่มีแถวในบันทึกนับ = โลยังไม่ถูกนับว่านับแล้ว */
+    expect(api.get({ api: 'st-log', round: id, since: 0, t: HEAD }).rows).toEqual([]);
+  });
+
+  it('ไม่รับ: ไม่มีข้อความ ทีมที่ไม่มี ไม่มีชื่อ ไม่มีโล · รอบยังไม่เปิดนับ · ข้อความยาวตัดที่ 200', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    const res = api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [
+      note({ uid: 'a', text: '  ' }), note({ uid: 'b', team: 'XX' }), note({ uid: 'c', who: '' }), note({ uid: 'd', loc: '' }), note({ uid: '' }),
+      note({ uid: 'e', text: 'ก'.repeat(300) }),
+    ] });
+    expect(res.rejected.map((r) => r.uid)).toEqual(['a', 'b', 'c', 'd', '']);
+    expect(res.saved).toBe(1);
+    expect(res.notes[0][6]).toHaveLength(200);
+    expect(api.post({ op: 'st-note', round: id, items: new Array(21).fill(0).map((_, i) => note({ uid: 'x' + i })) }).error).toMatch(/ไม่เกิน 20/);
+  });
+
+  it('รอบที่ยังไม่เปิดนับ จดไม่ได้', () => {
+    const api = loadStocktake();
+    const id = ready(api, { start: false });
+    expect(api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [note({ uid: 'n1' })] }).error).toMatch(/ยังไม่เปิดนับ/);
+  });
+
+  it('มือถือได้เฉพาะหมายเหตุของทีมและรอบนับตัวเอง · หน้าหัวหน้าได้ทั้งหมด (st-head และ st-log) · แก้ = แถวใหม่ชี้แถวเดิม', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [note({ uid: 'n1' })] });
+    api.post({ op: 'st-note', round: id, team: 'INV2', pass: 1, items: [note({ uid: 'n2', team: 'INV2', who: 'มานะ', loc: 'A-01-01', text: 'เจอ SKU นอกรายการ' })] });
+    api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [note({ uid: 'n3', ref: 'n1', text: 'กล่องแตก 3 กล่อง' })] });
+    const mine = api.get({ api: 'st-mine', round: id, team: 'INV1', since: 0, pass: 1 });
+    expect(mine.notes.map((n) => n[7])).toEqual(['n1', 'n3']);
+    expect(api.get({ api: 'st-mine', round: id, team: 'INV1', since: 0, pass: 2 }).notes).toEqual([]);
+    expect(api.get({ api: 'st-head', round: id, t: HEAD }).notes.map((n) => n[7])).toEqual(['n1', 'n2', 'n3']);
+    expect(api.get({ api: 'st-log', round: id, since: 0, t: HEAD }).notes).toHaveLength(3);
+    expect(S.notesLive(mine.notes).map((n) => [n.loc, n.text])).toEqual([['R1-01-01', 'กล่องแตก 3 กล่อง']]);
+    /* ลบ = ข้อความว่างชี้แถวเดิม */
+    api.post({ op: 'st-note', round: id, team: 'INV1', pass: 1, items: [note({ uid: 'n4', ref: 'n3', text: '' })] });
+    expect(S.notesLive(api.get({ api: 'st-head', round: id, t: HEAD }).notes).map((n) => n.uid)).toEqual(['n2']);
+  });
+
+  it('notesLive / notesSheet: ตัดที่ถูกแก้ ลบ ซ้ำ · Excel บอกสถานะ ใครแก้ เมื่อไร', () => {
+    const t0 = Date.UTC(2026, 11, 20, 3, 0);
+    const rows = [
+      [t0, 1, 'INV1', 'Inventory', 'สมชาย', 'R1-01-01', 'กล่องแตก', 'n1', ''],
+      [t0 + 60000, 1, 'INV1', 'Inventory', 'สมชาย', 'R1-01-01', 'กล่องแตก 2', 'n2', 'n1'],
+      [t0 + 60000, 1, 'INV1', 'Inventory', 'สมชาย', 'R1-01-01', 'กล่องแตก 2', 'n2', 'n1'],
+      [t0 + 120000, 2, 'AUD1', 'Audit', 'วิไล', 'a-01-01', 'ป้ายหลุด', 'n3', ''],
+      [t0 + 180000, 2, 'AUD1', 'Audit', 'วิไล', 'A-01-01', '', 'n4', 'n3'],
+    ];
+    expect(S.notesLive(rows).map((n) => n.uid)).toEqual(['n2']);
+    const sh = S.notesSheet(rows, { INV1: 'ทีม 1', AUD1: 'วิไล' });
+    expect(sh.name).toBe('หมายเหตุคนนับ');
+    expect(sh.aoa.slice(1).map((r) => [r[3], r[4], r[6], r[7], r[8], r[9]])).toEqual([
+      ['ทีม 1', 'Inventory', 'R1-01-01', 'กล่องแตก', 'ถูกแก้', 'สมชาย'],
+      ['ทีม 1', 'Inventory', 'R1-01-01', 'กล่องแตก 2', 'ใช้อยู่', ''],
+      ['วิไล', 'บัญชี', 'A-01-01', 'ป้ายหลุด', 'ถูกลบ', 'วิไล'],
+    ]);
+    expect(sh.aoa[1].slice(0, 2)).toEqual(['20/12/2026', '10:00:00']);
+    expect(sh.cols).toHaveLength(sh.aoa[0].length);
+  });
+
+  it('มือถือ: ปุ่มขึ้นเฉพาะสคริปต์รุ่น 12 · เห็นเฉพาะทีม/รอบตัวเอง รวมที่รอส่ง · คิวแยกจากผลนับ', () => {
+    const fn = (name, next) => CNT.slice(CNT.indexOf('function ' + name + '('), CNT.indexOf('function ' + next + '('));
+    const ctx = { ST: S, ME: { team: 'INV1', pass: 2, who: 'สมหญิง' }, RD: { v: 11 }, BOX: { notes: [{ uid: 'w1', pass: 2, team: 'INV1', who: 'สมหญิง', loc: 'd-03-01', text: 'รอส่ง', at: 3 }] },
+      MINE: { team: 'INV1', notes: [[1, 1, 'INV1', 'Inventory', 'สมชาย', 'D-03-01', 'รอบ 1 จด', 'a', ''], [2, 2, 'INV1', 'Inventory', 'สมชาย', 'D-03-01', 'รอบ 2 จด', 'b', '']] } };
+    vm.createContext(ctx);
+    vm.runInContext(fn('noteOn', 'noteHTML'), ctx);
+    expect(vm.runInContext('noteOn()', ctx), 'สคริปต์รุ่น 11 = ไม่มีปุ่ม').toBe(false);
+    ctx.RD.v = 12;
+    expect(vm.runInContext('noteOn()', ctx)).toBe(true);
+    expect(vm.runInContext('notesAt("D-03-01").map(n => [n.text, n.wait])', ctx)).toEqual([['รอบ 2 จด', false], ['รอส่ง', true]]);
+    const put = fn('notePut', 'noteSave');
+    expect(put).not.toContain('BOX.out');
+    expect(put).toContain('BOX.notes.push');
+    expect(CNT).toContain("op: 'st-note'");
+    expect(CNT).toContain('<div id="locNote" class="ct-notes">${noteHTML()}</div>');
+    expect(CNT).toContain("else if (o === 'note') noteClose(true);");
+  });
+
+  it('หน้าหัวหน้า: เก็บหมายเหตุจากทุกครั้งที่ดึงผล · ป้าย 📝 ที่โลใน 4 ตาราง · กล่องรายละเอียดโล · Excel แผ่นที่ 2', () => {
+    expect(IDX).toContain('if (Array.isArray(r.notes) && S.head) S.head.notes = r.notes;');
+    expect(IDX.split('<td class="k">${esc(l.loc)}${noteMark(l.loc)}</td>').length - 1).toBe(4);
+    const hist = IDX.slice(IDX.indexOf('function histHtml('), IDX.indexOf('/** Excel ผลนับทั้งหมด'));
+    expect(hist.split('notesHtml(loc)').length - 1).toBe(2);
+    expect(IDX).toContain('ST.notesSheet(S.head.notes, tn)');
+    expect(IDX.split('${notesBox()}').length - 1).toBe(5);
+    const code = IDX.slice(IDX.indexOf('let NOTE_C = null;'), IDX.indexOf('function histHtml('));
+    const ctx = { ST: S, S: { head: { teams: [{ id: 'INV1', pass: 1, name: 'ทีม 1' }], notes: [[Date.UTC(2026, 11, 20, 3), 1, 'INV1', 'Inventory', 'สมชาย', 'R1-01-01', 'กล่อง <แตก>', 'n1', '']] } },
+      OPEN: new Set(), f: (n) => String(n), esc: (v) => String(v).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
+    vm.createContext(ctx);
+    vm.runInContext(code, ctx);
+    expect(vm.runInContext('noteMark("r1-01-01")', ctx)).toContain('📝');
+    expect(vm.runInContext('noteMark("R1-01-01")', ctx)).toContain('ทีม 1 รอบ 1: กล่อง &lt;แตก&gt;');
+    expect(vm.runInContext('noteMark("R1-01-02")', ctx)).toBe('');
+    expect(vm.runInContext('notesBox()', ctx)).toContain('หมายเหตุจากคนนับ <b>1</b>');
+    ctx.S.head.notes = [];
+    expect(vm.runInContext('notesBox()', ctx), 'ไม่มีหมายเหตุ = ไม่ขึ้นอะไร').toBe('');
   });
 });

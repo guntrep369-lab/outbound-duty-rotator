@@ -286,6 +286,12 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-led{margin-top:4px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.7;color:var(--wms-text)}
 .st-led a{color:var(--wms-primary-dark)}
 .st-hist{margin-top:6px;font-size:12px;line-height:1.75;color:var(--wms-text)}
+.st-nts{margin-top:6px;padding:6px 10px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;font-size:12.5px;line-height:1.7}
+.st-nts .tm{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+.st-ntmk{font-size:12px;cursor:help;white-space:nowrap}
+.st-ntbox{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;font-size:13px}
+.st-ntbox summary{cursor:pointer}
+.st-ntbox .st-wrap{max-height:320px;overflow:auto;background:var(--wms-surface)}
 .st-hist .old{color:var(--wms-muted);text-decoration:line-through}
 .st-hist .why{color:var(--wms-muted);margin:-3px 0 0 14px}
 .st-hist .me{font-weight:700}
@@ -631,6 +637,7 @@ async function loadLog(quiet) {
   S.since = r.last;
   S.at = Date.now();
   S.devices = r.devices || null;   // มือถือที่ติดต่อมา ยังค้างส่งกี่แถว (สคริปต์รุ่นเก่าไม่มี = ไม่รู้)
+  if (Array.isArray(r.notes) && S.head) S.head.notes = r.notes;   // หมายเหตุคนนับ (สคริปต์รุ่น 12)
   if (r.round && S.head) Object.assign(S.head.round, r.round);
 }
 
@@ -1979,7 +1986,7 @@ function progressView() {
         ${OPEN.has('#moves') ? `<div style="margin-top:6px">${MOVES.list.slice(0, 50).map(m => `แถว <b>${f(m.row)}</b> ${esc(m.date || '')} ${esc(m.type)} ${esc(m.sku)} × ${f(m.qty)} ${esc(m.from || '')}${m.to ? ' → ' + esc(m.to) : ''} · <b>${esc(m.when)}</b>`).join('<br>')}
           <br>${MOVES.day1 ? 'โลพวกนี้จะถูกให้นับใหม่ตอนเปิดนับวันที่ 2 · วันแรกห้ามเบิก / เติมของจากโลที่นับวันแรก (R กับโลปิด)' : 'ก่อนตัดยอด = ของที่ขาย/รับก่อนตัดยอดแต่เพิ่งลง → ดึงยอดตั้งต้นใหม่ · ระหว่างนับ = มีของเข้า-ออกจริง → โลนั้นต้องนับใหม่'}</div>` : ''}</div>`
     : '';
-  return `${mv}<div class="st-bar">
+  return `${mv}${notesBox()}<div class="st-bar">
       ${(d => !d ? '' : d.on
         ? `<span class="st-chip plain green">วันที่ 2${d.moved.length ? ` · นับใหม่ <b>${f(d.moved.length)}</b> โล` : ''}</span>`
         : `<span class="st-chip plain amber">วันแรก · รอวันที่ 2 <b>${f(countLocsAll().length - countLocs().length)}</b> โล</span>`)(day2())}
@@ -2051,9 +2058,45 @@ const signed = (n) => (n > 0 ? '+' : '') + f(n);
  * k = SKU ของแถวที่เปิดอยู่ แถวของ SKU นี้ตัวหนา · ยาวเกิน HIST_MAX ครั้ง ขึ้นเฉพาะล่าสุด (ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)
  */
 const HIST_MAX = 20;
+/* ── หมายเหตุคนนับ (สคริปต์รุ่น 12): คนนับจดไว้ให้รีเช็ค แท็บแยก ไม่ใช่ผลนับ ยอดไม่เปลี่ยน ── */
+let NOTE_C = null;
+function noteMap() {
+  const src = S.head && S.head.notes;
+  if (!NOTE_C || NOTE_C.src !== src) {
+    const m = new Map();
+    (src && ST.notesLive ? ST.notesLive(src) : []).forEach(n => { if (!m.has(n.loc)) m.set(n.loc, []); m.get(n.loc).push(n); });
+    NOTE_C = { src, m };
+  }
+  return NOTE_C.m;
+}
+function noteTeam(n) {
+  const t = (S.head.teams || []).find(x => x.id === n.team && x.pass === n.pass) || (S.head.teams || []).find(x => x.id === n.team);
+  return `${t ? t.name : n.team} รอบ ${n.pass}${n.kind === 'Audit' ? ' (บัญชี)' : ''}`;
+}
+function noteLine(n) { return `${ST.thaiTime(n.at).s} · ${n.who} · ${noteTeam(n)}: ${n.text}`; }
+/** ป้าย 📝 ข้างชื่อโล ชี้ค้างไว้เห็นข้อความ */
+function noteMark(loc) {
+  const a = noteMap().get(ST.up(loc));
+  return a ? ` <span class="st-ntmk" title="${esc(a.map(noteLine).join('\n'))}">📝${a.length > 1 ? a.length : ''}</span>` : '';
+}
+/** หมายเหตุของโลนี้ ในกล่องรายละเอียดโล */
+function notesHtml(loc) {
+  const a = noteMap().get(ST.up(loc));
+  if (!a) return '';
+  return `<div class="st-nts"><b>📝 หมายเหตุคนนับ</b>${a.map(n => `<div><span class="tm">${esc(ST.thaiTime(n.at).s)}</span> · ${esc(n.who)} · ${esc(noteTeam(n))} · <b>${esc(n.text)}</b></div>`).join('')}</div>`;
+}
+/** ทุกหมายเหตุของรอบ พับไว้ แตะเปิด · ไม่มี = ไม่ขึ้นอะไร */
+function notesBox() {
+  const all = [...noteMap().values()].flat().sort((a, b) => b.at - a.at);
+  if (!all.length) return '';
+  const rows = all.map(n => `<tr><td class="mu">${esc(ST.thaiTime(n.at).s)}</td><td class="k">${esc(n.loc)}</td><td class="mu">${esc(noteTeam(n))}</td><td>${esc(n.who)}</td><td style="white-space:normal">${esc(n.text)}</td></tr>`).join('');
+  return `<details class="st-ntbox" ${OPEN.has('notes') ? 'open' : ''}><summary data-ntbox="1">📝 หมายเหตุจากคนนับ <b>${f(all.length)}</b> รายการ · ${f(noteMap().size)} โล <span class="mu">(จดไว้ให้รีเช็ค ไม่ใช่ผลนับ)</span></summary>
+    <div class="st-wrap" style="margin-top:6px"><table class="st-xl"><thead><tr><th>เวลา</th><th>โล</th><th>ทีม</th><th>คนจด</th><th>หมายเหตุ</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+
 function histHtml(loc, k) {
   const list = ST.history(S.raw, { loc, used: S.log });
-  if (!list.length) return '<div class="st-hist"><b>ประวัติโลนี้</b> · ยังไม่มีใครกดบันทึก</div>';
+  if (!list.length) return notesHtml(loc) + '<div class="st-hist"><b>ประวัติโลนี้</b> · ยังไม่มีใครกดบันทึก</div>';
   const tn = {};
   (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
   const two = list.some(h => h.pass === 2);
@@ -2065,7 +2108,7 @@ function histHtml(loc, k) {
     const why = gone ? `<div class="why">${esc(h.state)}${h.by ? ` โดย ${esc(h.by.who)} ${esc(ST.thaiTime(h.by.ms).s)}` : ''}</div>` : '';
     return `<div class="${gone ? 'old' : ''}${me}"><span class="tm">${esc(ST.thaiTime(h.ms).s || '—')}</span> · ${esc(h.who || '—')} · ${team} · ${item}${esc(ST.historyText(h))}</div>${why}`;
   }).join('');
-  return `<div class="st-hist"><b>ประวัติโลนี้</b> · กดบันทึก ${f(list.length)} ครั้ง${list.length > HIST_MAX ? ` (ขึ้น ${HIST_MAX} ครั้งล่าสุด ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)` : ''}${rows}</div>`;
+  return `${notesHtml(loc)}<div class="st-hist"><b>ประวัติโลนี้</b> · กดบันทึก ${f(list.length)} ครั้ง${list.length > HIST_MAX ? ` (ขึ้น ${HIST_MAX} ครั้งล่าสุด ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)` : ''}${rows}</div>`;
 }
 
 /** แถวในสมุดที่น่าจะเป็นต้นเหตุ อ่านสมุด (ข้อมูลกลาง) ครั้งแรกที่กาง ⓘ */
@@ -2120,7 +2163,7 @@ function analyzeView() {
   const rows = list.slice(0, AN_LIMIT).map(l => {
     const open = OPEN.has('a:' + l.id);
     const pair = (l.pairs || []).map(p => `${esc(p.group)} คู่กับ ${esc(p.loc)} ${esc(p.sku)} LOT ${esc(p.lot || '-')} PO ${esc(p.po || '-')} × ${f(p.qty)}`).join('<br>');
-    return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span></td><td class="k">${esc(l.loc)}</td><td>${esc(l.sku || '—')}</td>
+    return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span></td><td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td>${esc(l.sku || '—')}</td>
       <td class="mu">${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.po)}</td><td class="num">${f(l.book)}</td>
       <td class="num">${l.inv === null ? '—' : f(l.inv)}</td><td class="num ${l.diff < 0 ? 'neg' : l.diff > 0 ? 'pos' : ''}">${l.diff === null || l.diff === undefined ? '' : signed(l.diff)}</td>
       <td class="num">${l.aud === null || l.aud === undefined ? '' : f(l.aud)}</td>
@@ -2130,7 +2173,7 @@ function analyzeView() {
         ${pair ? '<br>' + pair : ''}${l.fix ? `<br>แก้: <b>${esc(l.fix)}</b>` : ''}
         ${mloc.has(l.loc) ? `<br>หลายคนนับโลนี้ (${esc(mloc.get(l.loc).join(' · '))}) ถามว่านับกองเดียวกันซ้ำไหม` : ''}${histHtml(l.loc, l.k)}${l.sku ? ledgerHtml(l) : ''}</td></tr>` : '');
   }).join('');
-  return `${band}<div class="st-tot">
+  return `${band}${notesBox()}<div class="st-tot">
       <span>สมุด <b>${f(t.book)}</b></span><span>นับได้ <b>${f(t.inv)}</b></span><span>ต่าง <b>${signed(t.diff)}</b></span>
       <span>นับแล้ว <b>${f(t.counted)}/${f(t.locs)}</b> โล</span><span class="sp"></span>
       ${r.settings.summaryAt && !closed ? `<span>บันทึกล่าสุด ${esc(r.settings.summaryAt)}</span>` : ''}
@@ -2382,13 +2425,13 @@ function round2View() {
       : !on2 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
     return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r2drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับซ้ำ ${esc(l.loc)}"></td>
-      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td>
+      <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td>
       <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r2team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 2 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
       <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
   }).join('') + (FILTER ? '' : gone.map(s => `<tr class="off"><td></td><td class="k">${esc(s.loc)}</td><td>${whyCell(s.why)}</td><td class="mu">${esc(tName(s.r1team))}</td>
       <td class="mu">${esc(tName(s.team))}</td><td class="mu">${esc(s.forbid.join(', ') || '—')}</td><td class="mu">หลุดเกณฑ์ (บันทึกใหม่จะเอาออก)</td></tr>`).join(''));
 
-  return `${band}
+  return `${band}${notesBox()}
     <div class="st-bar"><span class="st-lbl">นับซ้ำ</span>${gchips}
       <span class="st-lbl">ต่าง ≥</span><input class="st-num" id="r2Min" type="number" min="0" step="1" value="${esc(o.minQty)}" ${closed ? 'disabled' : ''} aria-label="ต่างกันกี่ชิ้นขึ้นไปถึงนับซ้ำ">
       <span class="st-lbl">นับทั้งแถวเมื่อบัญชีไม่ตรง ≥</span><input class="st-num" id="r2Hot" type="number" min="0" max="100" step="5" value="${esc(o.hotPct)}" ${closed ? 'disabled' : ''} aria-label="เปอร์เซ็นต์ที่บัญชีไม่ตรงในแถว"><span class="st-lbl">%</span>
@@ -2547,14 +2590,14 @@ function round3View() {
       : !on3 ? '<td class="mu">รอเปิด</td>'
       : pr.isDone[l.loc] ? '<td class="ok">✓ นับแล้ว</td>' : '<td>รอนับ</td>';
     return `<tr class="${l.drop ? 'off' : ''}"><td><input type="checkbox" class="st-chk" data-r3drop="${esc(l.loc)}" ${l.drop ? '' : 'checked'} ${closed ? 'disabled' : ''} aria-label="นับรอบ 3 ${esc(l.loc)}"></td>
-      <td class="k">${esc(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku !== false && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td><td class="mu">${esc(tName(l.r2team))}</td>
+      <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td style="white-space:normal">${whyCell(l.why, l.skus, !l.drop && o.bySku !== false && !skuOld())}</td><td class="mu">${esc(tName(l.r1team))}</td><td class="mu">${esc(tName(l.r2team))}</td>
       <td>${l.drop ? '' : `<select class="st-in ${l.team ? '' : 'none'}" data-r3team="${esc(l.loc)}" ${closed ? 'disabled' : ''} aria-label="ทีมรอบ 3 ${esc(l.loc)}">${l.team ? '' : '<option value="">ไม่มีทีม</option>'}${opt(l.team)}</select>`}</td>
       <td class="mu">${esc(l.forbid.join(', ') || '—')}</td>${l.drop ? '<td></td>' : st}</tr>`;
   }).join('') + (FILTER ? '' : gone.map(x => `<tr class="off"><td></td><td class="k">${esc(x.loc)}</td><td>${whyCell(x.why)}</td><td class="mu">${esc(tName(x.r1team))}</td><td class="mu"></td>
       <td class="mu">${esc(tName(x.team))}</td><td class="mu">${esc(x.forbid.join(', ') || '—')}</td><td class="mu">หลุดเกณฑ์ (บันทึกใหม่จะเอาออก)</td></tr>`).join(''));
 
   const sku3 = picked.filter(l => l.skus).length;
-  return `${band}
+  return `${band}${notesBox()}
     <div class="st-bar"><span class="st-lbl">นับรอบ 3</span>${gchips}<span class="st-lbl">วิธีนับ</span>
       <button class="st-chip ${o.bySku !== false && !skuOld() ? 'on' : ''}" data-r3sku="1" ${closed || skuOld() ? 'disabled' : ''} title="นับเฉพาะ SKU ที่รอบ 1 กับรอบ 2 ไม่ตรงกัน SKU อื่นใช้ยอดรอบ 2">นับเฉพาะ SKU ที่ต่าง <b>${f(sku3)} โล</b></button></div>
     ${p.warn.length ? `<div class="st-warn">${p.warn.slice(0, 5).map(esc).join('<br>')}${p.warn.length > 5 ? `<br>และอีก ${p.warn.length - 5} ข้อ` : ''}</div>` : ''}
@@ -2749,7 +2792,7 @@ function closeView() {
     const who = closed ? `${esc(l.teamText || '—')} · ${esc(l.whoText || '—')}`
       : `${l.who3 && l.who3.length ? `รอบ 3: ${esc(T[l.team3] || l.team3)} · ${esc(l.who3.join(', '))} · ` : ''}${l.who2 && l.who2.length ? `รอบ 2: ${esc(T[l.team2] || l.team2)} · ${esc(l.who2.join(', '))} · ` : ''}รอบ 1: ${esc(T[l.team] || l.team || '—')} · ${esc((l.who || []).join(', ') || '—')}`;
     return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span>${l.flag ? `<span class="st-flag">${esc(l.flag)}</span>` : ''}</td>
-      <td class="k">${esc(l.loc)}</td><td>${esc(l.sku)}</td><td class="mu">${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.po)}</td>
+      <td class="k">${esc(l.loc)}${noteMark(l.loc)}</td><td>${esc(l.sku)}</td><td class="mu">${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.po)}</td>
       <td class="num">${f(l.book)}</td><td class="num">${cell(l.r1)}</td><td class="num">${cell(l.aud)}</td><td class="num">${cell(l.r2)}</td>${has3 ? `<td class="num">${cell(l.r3)}</td>` : ''}
       ${fcell}<td class="num ${l.adj < 0 ? 'neg' : l.adj > 0 ? 'pos' : ''}">${l.adj ? signed(l.adj) : ''}</td><td class="mu">${esc(l.src)}</td>
       <td><button class="st-i ${open ? 'on' : ''}" data-open="c:${esc(l.id)}" aria-label="รายละเอียด ${esc(l.loc)} ${esc(l.sku)}">i</button></td></tr>` +
@@ -2767,7 +2810,7 @@ function closeView() {
   const block = chk.block.length ? `<div class="st-block" role="alert"><b>ยังปิดรอบไม่ได้ · ${f(chk.block.length)} โลมีของในสมุดแต่ไม่มีใครนับ</b>
       ยอดสมุดของโลพวกนี้ไม่ใช่ของที่นับจริง ส่งนับรอบ 2 ก่อน (หรือหัวหน้าใส่ยอดเองในช่องยอดสุดท้าย)<br>${locsText(chk.block.map(b => b.loc), 12)}
       <br><button class="st-btn p" data-act="r2-left">เพิ่ม ${f(chk.block.length)} โลเข้าแผนรอบ 2</button> ${chip('f:' + ST.FLAG.NONE, 'ดูรายการ', f(t.flag[ST.FLAG.NONE] || 0), 'red')}</div>` : '';
-  return `${band}${block}<div class="st-tot">
+  return `${band}${notesBox()}${block}<div class="st-tot">
       <span>สมุด <b>${f(t.book)}</b></span><span>ยอดสุดท้าย <b>${f(t.final)}</b></span>
       <span>ปรับเพิ่ม <b>+${f(t.plus)}</b></span><span>ปรับลด <b>−${f(t.minus)}</b></span><span>สุทธิ <b>${signed(t.net)}</b></span><span class="sp"></span>
       <button class="st-btn" data-act="xlsx" ${S.busy ? 'disabled' : ''}>Excel ปรับยอด${closed ? '' : ' (ร่าง)'}</button>
@@ -2839,15 +2882,19 @@ async function downloadLog() {
   const tn = {};
   (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
   const sh = ST.historySheet(S.raw, { skus: S.head.skus, teamName: tn, used: S.log });
+  /* แผ่นที่ 2 หมายเหตุคนนับ (มีเมื่อมีคนจด) */
+  const nt = ST.notesSheet && (S.head.notes || []).length ? ST.notesSheet(S.head.notes, tn) : null;
   await job('กำลังสร้างไฟล์ Excel…', async () => {
     const X = await xlsxLib();
     const wb = X.utils.book_new();
-    const ws = X.utils.aoa_to_sheet(sh.aoa);
-    ws['!cols'] = sh.cols.map(w => ({ wch: w }));
-    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.aoa.length - 1, c: sh.aoa[0].length - 1 } }) };
-    X.utils.book_append_sheet(wb, ws, sh.name);
+    [sh, nt && nt.aoa.length > 1 ? nt : null].filter(Boolean).forEach(x => {
+      const ws = X.utils.aoa_to_sheet(x.aoa);
+      ws['!cols'] = x.cols.map(w => ({ wch: w }));
+      ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: x.aoa.length - 1, c: x.aoa[0].length - 1 } }) };
+      X.utils.book_append_sheet(wb, ws, x.name);
+    });
     X.writeFile(wb, `ผลนับทั้งหมด-${r.id}.xlsx`);
-    S.ok = `✓ โหลดผลนับทั้งหมดแล้ว ${f(sh.aoa.length - 1)} แถว (ทุกครั้งที่กดบันทึก)`;
+    S.ok = `✓ โหลดผลนับทั้งหมดแล้ว ${f(sh.aoa.length - 1)} แถว (ทุกครั้งที่กดบันทึก)${nt && nt.aoa.length > 1 ? ` + หมายเหตุคนนับ ${f(nt.aoa.length - 1)} รายการ` : ''}`;
   });
 }
 
@@ -3673,6 +3720,8 @@ async function saveCfg() {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) {
+    /* หมายเหตุคนนับ: จำว่ากางไว้ หน้าวาดใหม่ทุกครั้งที่ดึงผลนับก็ยังกางอยู่ */
+    if (e.target.closest('[data-ntbox]')) { e.preventDefault(); OPEN.has('notes') ? OPEN.delete('notes') : OPEN.add('notes'); paintBody(); return; }
     /* ประวัติหัวหน้า: กดแถวกาง / หุบข้อความเต็ม */
     const hl = e.target.closest('tr[data-hl]');
     if (hl) { const i = hl.dataset.hl; HL_OPEN.has(i) ? HL_OPEN.delete(i) : HL_OPEN.add(i); paintBody(); }

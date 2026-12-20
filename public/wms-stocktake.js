@@ -488,6 +488,53 @@
     return { d: d + '/' + x.slice(0, 4), t: x.slice(11, 19), s: d + ' ' + x.slice(11, 16) };
   }
 
+  /* ── หมายเหตุคนนับ (ผู้ใช้ขอ 2026-12-20: น้องอยากจดไว้ให้หัวหน้ารีเช็ค) ───────────────────────────
+   * เก็บแท็บแยก (st-note) ไม่ปนแถวบันทึกนับ โลที่มีแค่หมายเหตุจึงไม่ถูกนับว่านับแล้ว ยอดไม่เปลี่ยน
+   * แถวจากสคริปต์ [เวลา ms, รอบนับ, ทีม, ประเภท, คนจด, โล, ข้อความ, รหัส, แทนแถว] · ในเครื่อง = object ช่องเดียวกัน
+   * แก้ = แถวใหม่ที่ชี้แถวเดิม · ลบ = แถวใหม่ข้อความว่างที่ชี้แถวเดิม */
+  var NOTE_V = 12;      // สคริปต์รุ่นที่รับหมายเหตุ รุ่นเก่า = มือถือไม่ขึ้นปุ่ม
+  var NOTE_MAX = 200;   // ตัวอักษรต่อหมายเหตุ
+  function cNote(x) {
+    if (Array.isArray(x)) {
+      return { at: +x[0] || 0, pass: +x[1] || 1, team: String(x[2] || ''), kind: String(x[3] || ''), who: String(x[4] || ''),
+        loc: up(x[5]), text: String(x[6] == null ? '' : x[6]).trim(), uid: String(x[7] || ''), ref: String(x[8] || ''), wait: false };
+    }
+    var o = x || {};
+    return { at: +o.at || 0, pass: +o.pass || 1, team: String(o.team || ''), kind: String(o.kind || ''), who: String(o.who || ''),
+      loc: up(o.loc), text: String(o.text == null ? '' : o.text).trim(), uid: String(o.uid || ''), ref: String(o.ref || ''), wait: !!o.wait };
+  }
+  /** หมายเหตุที่ยังใช้อยู่ (ตัดที่ถูกแก้ / ลบ / ซ้ำ) เรียงตามเวลา */
+  function notesLive(list) {
+    var seen = {}, gone = {};
+    var all = (list || []).map(cNote).filter(function (n) {
+      if (!n.uid || seen[n.uid]) return false;
+      seen[n.uid] = 1;
+      return true;
+    });
+    all.forEach(function (n) { if (n.ref) gone[n.ref] = 1; });
+    return all.filter(function (n) { return !gone[n.uid] && n.text && n.loc; })
+      .sort(function (a, b) { return a.at - b.at || locCmp(a.loc, b.loc); });
+  }
+
+  /** Excel แผ่นหมายเหตุคนนับ: ทุกครั้งที่จด (รวมที่แก้ / ลบไปแล้ว) teamName = {id: ชื่อ} */
+  function notesSheet(list, teamName) {
+    var T = teamName || {}, seen = {}, by = {};
+    var all = (list || []).map(cNote).filter(function (n) {
+      if (!n.uid || seen[n.uid]) return false;
+      seen[n.uid] = 1;
+      return true;
+    }).sort(function (a, b) { return a.at - b.at; });
+    all.forEach(function (n) { if (n.ref && !by[n.ref]) by[n.ref] = n; });
+    var aoa = [['วันที่', 'เวลา', 'รอบนับ', 'ทีม', 'ประเภท', 'คนจด', 'Location', 'หมายเหตุ', 'สถานะตอนนี้', 'แก้ / ลบโดย', 'แก้ / ลบเมื่อ']];
+    all.forEach(function (n) {
+      if (!n.text) return;   // แถวลบ (ข้อความว่าง) ขึ้นในช่องสถานะของหมายเหตุที่ถูกลบแทน
+      var tt = thaiTime(n.at), b = by[n.uid], bt = b ? thaiTime(b.at) : null;
+      aoa.push([tt.d, tt.t, n.pass, T[n.team] || n.team, n.kind === 'Audit' ? 'บัญชี' : n.kind, n.who, n.loc, n.text,
+        !b ? 'ใช้อยู่' : b.text ? 'ถูกแก้' : 'ถูกลบ', b ? b.who : '', bt ? bt.d + ' ' + bt.t : '']);
+    });
+    return { name: 'หมายเหตุคนนับ', aoa: aoa, cols: [11, 9, 7, 14, 8, 14, 12, 50, 12, 14, 19] };
+  }
+
   /**
    * ประวัติการกดบันทึก ทุกแถวในชีต (แถวที่ถูกแก้ทับ / ลบแล้วยังอยู่) เรียงตามเวลานับ
    * entries = แถวทั้งหมดของรอบ  o = {loc: เฉพาะโลนี้, used: แถวที่ใช้คิดจริง (ตัดผลวันแรกของโลที่ขยับแล้ว) ไม่ส่ง = ทุกแถวที่ยังมีผล}
@@ -3608,6 +3655,7 @@
     analyze: analyze, suspects: suspects, summaryRows: summaryRows, qtyTypo: qtyTypo, similarCode: similarCode,
     R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     SKU_V: SKU_V, skuTag: skuTag, skuScope: skuScope, whyPlain: whyPlain, carryRows: carryRows,
+    NOTE_V: NOTE_V, NOTE_MAX: NOTE_MAX, cNote: cNote, notesLive: notesLive, notesSheet: notesSheet,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,

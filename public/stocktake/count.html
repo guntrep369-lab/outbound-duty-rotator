@@ -150,6 +150,17 @@ button,input{font-family:inherit}
 .ct-loc .st{margin-left:auto;font-size:13.5px;font-weight:600;color:var(--wms-faint)}
 .ct-loc .st.done{color:#047857}
 .ct-loc .st.wait{color:#4338CA}
+.ct-notes{margin:0 0 10px}
+.ct-nt{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A}
+.ct-nt .tx{flex:1;font-size:14.5px;line-height:1.45;word-break:break-word}
+.ct-nt .tx small{display:block;font-size:12px;color:var(--wms-muted)}
+.ct-ntbtn{background:var(--wms-surface)}
+.ct-ntin{height:auto;min-height:84px;padding:10px 12px;font-size:16px;line-height:1.5;resize:vertical}
+.ct-ntmk{margin-left:6px;font-size:13px}
+.ct-ntrow{display:flex;gap:8px;margin-top:10px}
+.ct-ntrow .ct-btn{flex:1}
+.ct-ntrow .ct-btn.r{flex:0 0 30%}
+.ct-ntrow .ct-btn[hidden]{display:none}
 .ct-only{display:inline-block;margin:2px 0;font-size:15px;font-weight:700;color:#5B21B6;word-break:break-all}
 .ct-loc .go{color:var(--wms-faint);font-size:20px;font-weight:400}
 /* โลที่เพิ่งออกมา: รายการเลื่อนมาตรงนี้ ให้รู้ว่าตัวเองอยู่ตรงไหนของรายการ */
@@ -405,6 +416,15 @@ body.ov-on{overflow:hidden}
   </div>
 </div>
 
+<div class="ct-sheet" id="noteBox" hidden>
+  <div class="bx" role="dialog" aria-modal="true" aria-labelledby="noteT">
+    <div class="hd"><b id="noteT">หมายเหตุ</b><button type="button" class="x" data-act="note-close" aria-label="ปิด">✕</button></div>
+    <div class="sb">จดไว้ให้หัวหน้ารีเช็ค ไม่ใช่ผลนับ ยอดไม่เปลี่ยน · เช่น กล่องแตก 2 กล่อง · ป้าย PO อ่านไม่ออก · เจอ SKU นอกรายการ</div>
+    <textarea class="ct-in ct-ntin" id="noteIn" rows="3" maxlength="200" placeholder="พิมพ์หมายเหตุ"></textarea>
+    <div class="ct-ntrow"><button type="button" class="ct-btn p" data-act="note-save">บันทึกหมายเหตุ</button><button type="button" class="ct-btn r" id="noteDel" data-act="note-del" hidden>ลบ</button></div>
+  </div>
+</div>
+
 <div class="ct-sheet" id="dupBox" hidden>
   <div class="bx ct-dup" role="dialog" aria-modal="true" aria-labelledby="dupT">
     <div class="hd"><b id="dupT">กองนี้มีในโลแล้ว</b><button type="button" class="x" data-act="dup-close" aria-label="ปิด">✕</button></div>
@@ -494,12 +514,13 @@ let DEV = (() => {
 let RD = null;                       // ข้อมูลรอบ: ทีม โซน Location SKU PO (ไม่มียอดในสมุด)
 let ME = load(K.me, null);           // {round, pass, team, who}
 let MINE = load(K.mine, null);       // แถวของทีมตัวเองจากชีต {round, team, since, rows}
-let BOX = { out: [], rej: [] };      // out = รอส่ง  rej = ชีตไม่รับ
+let BOX = { out: [], rej: [], notes: [] };   // out = รอส่ง  rej = ชีตไม่รับ  notes = หมายเหตุรอส่ง (แยกจากผลนับ)
 let VIEW = 'list', LOC = '', FILTER = 'left', EDIT = '', PICK = null, Q = '';
 let NEAR = '';            // โลที่เพิ่งออกมา รายการเลื่อนมาตรงนี้และทำแถบไว้ (โลนี้นับแล้วก็ยังโชว์ในรายการ "เหลือ")
 const NET = { sending: false, err: '', at: 0, fail: 0, timer: 0, loading: false };
 
 if (CFG) BOX = load(outKey(), BOX);
+if (!Array.isArray(BOX.notes)) BOX.notes = [];
 if (ME && (!CFG || ME.round !== CFG.round)) ME = null;
 if (MINE && (!CFG || !ME || MINE.round !== CFG.round || MINE.team !== ME.team)) MINE = null;
 
@@ -551,6 +572,91 @@ function skuOnly(loc) {
   const l = hit ? (Array.isArray(hit[3]) ? hit[3] : String(hit[3] || '').split(',')).map(x => String(x).trim()).filter(x => x) : [];
   return l.length ? l : null;
 }
+/* ── หมายเหตุคนนับ (สคริปต์รุ่น 12): จดไว้ให้หัวหน้ารีเช็ค แท็บแยก ไม่ใช่ผลนับ โลไม่กลายเป็นนับแล้ว ──
+   เห็นของเพื่อนในทีมเดียวกันรอบนับเดียวกัน (รอบ 2 ไม่เห็นที่รอบ 1 จด) · ส่งไม่ถึงเก็บในเครื่อง ส่งใหม่เอง */
+let NOTE = { edit: '', sending: false, timer: 0 };
+function noteOn() { return !!(ME && RD && ST.NOTE_V && (+RD.v || 0) >= ST.NOTE_V); }
+function notesAll() {
+  if (!ME || !ST.notesLive) return [];
+  const srv = (MINE && MINE.team === ME.team && MINE.notes) || [];
+  return ST.notesLive(srv.concat(BOX.notes.map(n => ({ ...n, wait: true }))))
+    .filter(n => n.team === ME.team && n.pass === ME.pass);
+}
+function notesAt(loc) { const u = ST.up(loc); return notesAll().filter(n => n.loc === u); }
+function noteHTML() {
+  if (!noteOn() || banned(LOC)) return '';
+  const me = String(ME.who).trim().toUpperCase();
+  const list = notesAt(LOC).map(n => {
+    const mine = String(n.who).trim().toUpperCase() === me;
+    const t = ST.thaiTime(n.at).s;
+    return `<div class="ct-nt"><div class="tx">${esc(n.text)}<small>${esc(n.who)}${t ? ' · ' + esc(t) : ''}${n.wait ? ' · รอส่ง' : ''}</small></div>` +
+      (mine ? `<button type="button" class="ct-btn sm" data-noteedit="${esc(n.uid)}">แก้</button>` : '') + '</div>';
+  }).join('');
+  return `${list}<button type="button" class="ct-btn sm ct-ntbtn" data-act="note">📝 จดหมายเหตุ</button>`;
+}
+function noteOpen(uid) {
+  if (!noteOn() || OV) return;
+  const n = uid ? notesAt(LOC).find(x => x.uid === uid) : null;
+  NOTE.edit = n ? n.uid : '';
+  $('noteT').textContent = `หมายเหตุ ${LOC}`;
+  $('noteIn').value = n ? n.text : '';
+  $('noteDel').hidden = !n;
+  $('noteBox').hidden = false;
+  document.body.classList.add('ov-on');
+  ovOpen('note');
+  $('noteIn').focus();
+}
+function noteClose(fromPop) {
+  const s = $('noteBox');
+  if (s.hidden) return;
+  s.hidden = true;
+  document.body.classList.remove('ov-on');
+  $('noteIn').blur();
+  if (!fromPop) ovDone();
+}
+/** เก็บหมายเหตุเข้าคิวในเครื่อง แล้วส่ง · text ว่าง = ลบหมายเหตุที่กำลังแก้ */
+function notePut(text) {
+  const t = team();
+  if (!t || !LOC) return;
+  BOX.notes.push({ uid: ST.uid(DEV, Date.now()), pass: ME.pass, team: ME.team, kind: t.kind, who: ME.who, loc: LOC,
+    text: String(text || '').trim().slice(0, ST.NOTE_MAX || 200), ref: NOTE.edit || '', at: Date.now() });
+  save(outKey(), BOX);
+  NOTE.edit = '';
+  noteClose();
+  const box = $('locNote');
+  if (box) box.innerHTML = noteHTML();
+  flushNotes();
+}
+function noteSave() {
+  const v = $('noteIn').value.trim();
+  if (!v) { oops('noteIn'); return; }
+  notePut(v);
+  toast('go', '<b>จดหมายเหตุแล้ว</b>หัวหน้าเห็นในหน้ารีเช็ค', 1600);
+}
+/** ส่งหมายเหตุที่ค้าง (ทีละ 20) ส่งซ้ำได้ สคริปต์ตัดด้วยรหัสแถว */
+async function flushNotes() {
+  clearTimeout(NOTE.timer);
+  if (NOTE.sending || !BOX.notes.length || !noteOn() || !navigator.onLine) return;
+  NOTE.sending = true;
+  try {
+    while (BOX.notes.length) {
+      const sent = BOX.notes.slice(0, 20);
+      const res = await WmsGas.post(CFG.url, { op: 'st-note', k: CFG.key, round: CFG.round, ...meta(), team: ME.team, items: sent }, { timeoutMs: 45000 });
+      if (res.error) throw new Error(res.error);
+      const bad = new Map((res.rejected || []).map(x => [x.uid, x.why]));
+      const done = new Set(sent.map(n => n.uid));
+      BOX.notes = BOX.notes.filter(n => !done.has(n.uid));
+      BOX.rej = BOX.rej.concat(sent.filter(n => bad.has(n.uid)).map(n => ({ uid: n.uid, loc: n.loc, type: 'หมายเหตุ', why: bad.get(n.uid) })));
+      if (Array.isArray(res.notes) && MINE && MINE.team === ME.team) { MINE.notes = res.notes; save(K.mine, MINE); }
+      save(outKey(), BOX);
+    }
+  } catch (e) {
+    NOTE.timer = setTimeout(flushNotes, 30000);
+  }
+  NOTE.sending = false;
+  bgPaint();
+}
+
 /** จำนวนโลในรายการที่ทีมนี้นับแล้ว (ชุดเดียวกับที่ locState ถือว่านับแล้ว) */
 function doneN(locs) {
   if (!ME) return 0;
@@ -624,6 +730,8 @@ function bgPaint() {
   if (box._html !== h) { box.innerHTML = h; box._html = h; }
   const w = $('locWarn');
   if (w) w.innerHTML = locWarn();
+  const nt = $('locNote');
+  if (nt) { const x = noteHTML(); if (nt._html !== x) { nt.innerHTML = x; nt._html = x; } }
   const wt = $('locWant');
   if (wt) { const x = wantHTML(); if (wt._html !== x) { wt.innerHTML = x; wt._html = x; } }
 }
@@ -644,12 +752,14 @@ async function pull() {
 function got(res, t, since) {
   const was = RD && curPass(), day = RD && RD.round.day;
   if (res.round && RD) Object.assign(RD.round, res.round);
+  if (RD && +res.v > (+RD.v || 0)) RD.v = +res.v;   // Deploy สคริปต์ใหม่ระหว่างนับ: ปุ่มหมายเหตุขึ้นเองไม่ต้องโหลดใหม่
   /* นับ 2 วัน: หัวหน้าเปิดวันที่ 2 (หรือเปลี่ยนการแบ่งวัน) รายการโลเปลี่ยน โหลดใหม่ */
   if (RD && day !== undefined && RD.round.day !== undefined && RD.round.day !== day) { DAY_MSG = RD.round.day === 2; setTimeout(loadRound, 0); }
   /* เปิดรอบใหม่ระหว่างที่หน้านี้เปิดอยู่: โหลดทีม/แผนของรอบนั้นใหม่ */
   if (RD && was && curPass() !== was) setTimeout(loadRound, 0);
   if (!ME || ME.team !== t) return;
   if (!MINE || MINE.team !== t) MINE = { round: CFG.round, team: t, since: 0, rows: [] };
+  if (Array.isArray(res.notes)) { MINE.notes = res.notes; save(K.mine, MINE); }   // หมายเหตุของทีม (สคริปต์รุ่น 12)
   /* คำตอบนี้มีแถวตั้งแต่ since ถ้าในเครื่องยังไม่ถึง since แปลว่ามีช่องโหว่ ไม่เลื่อนจุดอ่านต่อ */
   if (since > MINE.since) return;
   MINE.rows = ST.merge(MINE.rows, (res.rows || []).map(ST.fromRow));
@@ -667,6 +777,7 @@ function wire(i) {
  * ส่งซ้ำได้ปลอดภัย สคริปต์ตัดแถวที่เคยรับแล้วด้วยรหัสแถว ปิดหน้าไประหว่างส่งก็ไม่หาย
  */
 async function flush() {
+  flushNotes();
   clearTimeout(NET.timer);
   if (NET.sending || !BOX.out.length || !ME || !RD) { paintTop(); return; }
   if (!navigator.onLine) { paintTop(); return; }
@@ -920,6 +1031,7 @@ function listView() {
   let rows = '', grp = '', k = 0;
   /* แถวบน ๆ ที่เห็นบนจอไล่ขึ้นทีละแถวตอนเข้าหน้า (ลำดับใน --i) ที่เหลือขึ้นพร้อมกัน */
   const nth = () => (k < 16 ? ` style="--i:${k++}"` : '');
+  const noted = new Set(noteOn() ? notesAll().map(n => n.loc) : []);   // โลที่ทีมจดหมายเหตุไว้
   show.forEach(l => {
     if (l.group !== grp) {
       grp = l.group;
@@ -935,7 +1047,7 @@ function listView() {
     const again = !s && movedLoc(l.loc);      // ของขยับหลังนับวันแรก นับใหม่
     const only = !s && !no && !again ? skuOnly(l.loc) : null;
     const label = no && !s ? 'ให้คนอื่นนับ' : again ? 'นับใหม่' : only ? `เฉพาะ ${only.length} SKU` : !s ? '' : (l.loc === NEAR ? 'เพิ่งเสร็จ · ' : '') + (s.empty ? 'ว่าง ✓' : `✓ ${s.n} กอง`);
-    rows += `<button class="ct-loc${l.loc === NEAR ? ' near' : ''}"${nth()} data-loc="${esc(l.loc)}">${esc(l.loc)}<span class="st ${s ? (s.wait ? 'wait' : 'done') : no || again || only ? 'wait' : ''}">${label}${s && s.wait ? ' · รอส่ง' : ''}</span><span class="go">›</span></button>`;
+    rows += `<button class="ct-loc${l.loc === NEAR ? ' near' : ''}"${nth()} data-loc="${esc(l.loc)}">${esc(l.loc)}${noted.has(l.loc) ? '<span class="ct-ntmk" aria-label="มีหมายเหตุ">📝</span>' : ''}<span class="st ${s ? (s.wait ? 'wait' : 'done') : no || again || only ? 'wait' : ''}">${label}${s && s.wait ? ' · รอส่ง' : ''}</span><span class="go">›</span></button>`;
   });
   /* รอบ MFG ที่มีคำใบ้: สลับดูตาม SKU (SKU ละแถว โลที่มันอยู่เป็นปุ่ม) ชิปกรองนับเป็น SKU แทนโล */
   const bySku = hintOn() && BY === 'sku';
@@ -1012,6 +1124,7 @@ function locView() {
   return `<div class="ct-lochead"><button class="ct-btn sm" data-act="back" aria-label="กลับไปรายการโล">‹ โล</button>
       <div class="nm">${esc(LOC)}${myLocs().some(l => ST.up(l.loc) === LOC) ? '' : '<span class="ct-tag">นอกรายการ</span>'}<small>แถว ${esc(p.group)}${piles.length ? ` · ${piles.length} กอง` : ''}</small></div></div>
     <div id="locWarn">${locWarn()}</div>
+    <div id="locNote" class="ct-notes">${noteHTML()}</div>
     <div id="locWant">${wantHTML()}</div>
     <div class="ct-piles" id="piles">${pilesHTML()}</div>
     <div class="ct-form ${editing ? 'edit' : ''}">
@@ -1645,6 +1758,7 @@ window.addEventListener('popstate', () => {
   if (o === 'scan') scanClose(true);
   else if (o === 'addloc') addLocClose(true);
   else if (o === 'dup') dupClose(true);
+  else if (o === 'note') noteClose(true);
 });
 
 /* ── สแกนบาร์โค้ดช่อง SKU (มีไว้เผื่อ จะพิมพ์เองก็ได้) ─────────────────────
@@ -1845,6 +1959,7 @@ document.addEventListener('click', (e) => {
   if (d.by) { BY = d.by; paintMain(); return; }
   if (d.addsug) { const q = $('addQ'); q.value = d.addsug; addLocHint(); q.focus(); return; }
   if (d.loc) { openLoc(d.loc, d.want); return; }
+  if (d.noteedit) { noteOpen(d.noteedit); return; }
   if (d.pile) { EDIT === d.pile ? (EDIT = '', FORM = { sku: '', long: '', lot: '', po: '', qty: '' }, paint(), hints()) : editPile(d.pile); return; }
   if (d.sku) { FORM.sku = d.sku; $('fSku').value = d.sku; hints(); $('fLot').focus(); return; }
   if (d.po) { FORM.po = d.po; $('fPo').value = d.po; hints(); $('fQty').focus(); return; }
@@ -1896,6 +2011,10 @@ document.addEventListener('click', (e) => {
     case 'dup-drop': dupPick('drop'); break;
     case 'dup-add': dupPick('add'); break;
     case 'addloc-go': addLocGo(); break;
+    case 'note': noteOpen(''); break;
+    case 'note-close': noteClose(); break;
+    case 'note-save': noteSave(); break;
+    case 'note-del': if (NOTE.edit && confirm('ลบหมายเหตุนี้?')) notePut(''); break;
   }
 });
 

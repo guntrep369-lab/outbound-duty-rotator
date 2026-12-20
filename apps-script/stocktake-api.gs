@@ -62,8 +62,10 @@
    รุ่น 9 นับได้ถึงรอบ 3 และนับ 2 วันมีรอบ 2/3 ของแต่ละวัน: ไม่เพิ่ม API_V ปุ่มรอบ 3 / ปิดรับรอบ 1 วันแรก บอกให้ Deploy เอง
    รุ่น 10 ประวัติหัวหน้า + st-edit / st-hlog: ไม่เพิ่ม API_V สคริปต์รุ่นเก่ายังนับได้ หน้าเว็บบอกให้ Deploy ตรงที่ใช้
    รุ่น 11 รอบ 2/3 นับเฉพาะ SKU: ส่งรายการ SKU ให้มือถือ (แผน [โล, ห้ามนับ, รอบ, SKU]) และลิงก์ Audit (planSku)
-     ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าปิดชิปนับเฉพาะ SKU เอง ทุกโลนับทั้งโลแบบเดิม */
-var VERSION = 11;
+     ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าปิดชิปนับเฉพาะ SKU เอง ทุกโลนับทั้งโลแบบเดิม
+   รุ่น 12 หมายเหตุคนนับ (st-note แท็บหมายเหตุคนนับ แยกจากบันทึกนับ ยอดไม่เปลี่ยน)
+     ไม่เพิ่ม API_V สคริปต์เก่า = มือถือไม่ขึ้นปุ่มจดหมายเหตุ */
+var VERSION = 12;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -80,6 +82,7 @@ var T_SUM = 'ผลสรุป';
 var T_PLAN = 'แผนนับรอบ 2';
 var T_PLAN3 = 'แผนนับรอบ 3';   // หน้าตาเดียวกับแผนรอบ 2 (โลที่รอบ 1 กับรอบ 2 นับไม่ตรงกัน)
 var T_HLOG = 'ประวัติหัวหน้า';  // ต่อท้ายอย่างเดียว ไม่มีคำสั่งไหนลบหรือเขียนทับ
+var T_NOTE = 'หมายเหตุคนนับ';   // ต่อท้ายอย่างเดียว แก้ = แถวใหม่ชี้แถวเดิม ลบ = แถวใหม่ข้อความว่าง
 
 /* หัวตาราง และคอลัมน์ที่ต้องเก็บเป็นข้อความ (เลขเริ่ม 1) ไม่งั้นชีตแปลงเอง: LOT 08 กลายเป็น 8 วันที่กลายเป็นอย่างอื่น */
 var TABS = {};
@@ -125,6 +128,11 @@ TABS[T_HLOG] = {
   head: ['บันทึกเมื่อ', 'รหัสรอบ', 'ชื่อรอบ', 'ทำอะไร', 'โดย', 'รายการ', 'ค่าเดิม', 'ค่าใหม่', 'รายละเอียด'],
   text: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
+/* หมายเหตุที่คนนับจดไว้ให้หัวหน้ารีเช็ค (ไม่ใช่ผลนับ ไม่มีผลกับยอด) */
+TABS[T_NOTE] = {
+  head: ['บันทึกเมื่อ', 'รหัสรอบ', 'รอบนับ', 'รหัสทีม', 'ประเภท', 'คนจด', 'Location', 'หมายเหตุ', 'รหัสแถว', 'แทนแถว', 'เครื่อง'],
+  text: [2, 4, 5, 6, 7, 8, 9, 10, 11],
+};
 
 var STATUS_SETUP = 'ตั้งค่า';
 var STATUS_COUNT1 = 'นับรอบ 1';
@@ -138,6 +146,8 @@ var STATUS_DELETED = 'ลบแล้ว';
 var KINDS = ['Inventory', 'Audit'];
 var TYPES = ['นับ', 'ว่าง', 'ยกเลิก'];   // แก้กอง = แถวนับใหม่ที่ชี้แถวเดิมในช่องแทนแถว ลบกอง = ยกเลิก
 var BATCH_MAX = 200;                     // แถวต่อหนึ่งครั้งที่ส่ง หน้ากรอกส่งทีละไม่เกิน 40 อยู่แล้ว
+var NOTE_BATCH = 20;                     // หมายเหตุต่อหนึ่งครั้งที่ส่ง
+var NOTE_MAX = 200;                      // ตัวอักษรต่อหมายเหตุ
 var PILES_MAX = 40000;                   // กองในยอดตั้งต้น เกินนี้น่าจะส่งผิดของมา
 var PLAN_MAX = 20000;                    // โลในแผนนับรอบ 2
 var LOCK_MS = 30000;
@@ -153,6 +163,7 @@ function doGet(e) {
       head_(p.t);
       var lv = logView_(String(p.round || ''), +p.since || 0, '');
       lv.devices = devices_(lv.round.id);   // มือถือที่ยังค้างส่ง (ห้องควบคุม / ก่อนปิดรับนับ)
+      lv.notes = notesOf_(lv.round.id, '', 0);   // หมายเหตุคนนับทั้งหมด (น้อย ส่งทั้งชุดทุกครั้ง)
       return out_(lv);
     }
     if (p.api === 'st-hlog') { head_(p.t); return out_(hlogView_(String(p.round || ''))); }
@@ -161,6 +172,7 @@ function doGet(e) {
       counter_(p.k);
       if (!p.team) return out_({ error: 'ไม่ได้บอกทีม' });
       var mv = logView_(String(p.round || ''), +p.since || 0, String(p.team));
+      mv.notes = notesOf_(mv.round.id, String(p.team), +p.pass || 0);   // เฉพาะทีมและรอบนับของคนถาม (รอบ 2 ไม่เห็นที่รอบ 1 จด)
       seen_(p, 0);
       return out_(mv);
     }
@@ -182,6 +194,7 @@ function doPost(e) {
       return out_(cr);
     }
     if (req.op === 'st-open') { counter_(req.k); var op = open_(req); seen_(req, 0); return out_(op); }
+    if (req.op === 'st-note') { counter_(req.k); var nt = note_(req); seen_(req, 0); return out_(nt); }
     if (req.op === 'st-round-save') { head_(req.t); return out_(roundSave_(req)); }
     if (req.op === 'st-baseline') { head_(req.t); return out_(baseline_(req)); }
     if (req.op === 'st-teams') { head_(req.t); return out_(teams_(req)); }
@@ -237,7 +250,7 @@ function tab_(name) {
 }
 
 function setup_() {
-  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3, T_HLOG].forEach(tab_);
+  [T_ROUND, T_TEAM, T_LOC, T_BASE, T_MASTER, T_LOG, T_SUM, T_PLAN, T_PLAN3, T_HLOG, T_NOTE].forEach(tab_);
 }
 
 /** แถวข้อมูลทั้งแท็บ (ไม่รวมหัว) ไม่มีแถวได้ [] */
@@ -1153,6 +1166,7 @@ function headView_(id) {
     teams: teamsOf_(r.id), locs: locsOf_(r.id), piles: baseRows_(r), skus: m.skus, pos: m.pos,
     plan: planOf_(r.id), plan3: planOf_(r.id, 3), sum: r.status === STATUS_CLOSED ? sumOf_(r.id) : null,
     edits: edits_(r.id),   // ยอดสุดท้ายที่หัวหน้าแก้ (จากประวัติหัวหน้า) ทุกเครื่องเห็นตรงกัน
+    notes: notesOf_(r.id, '', 0),   // หมายเหตุคนนับ (รุ่น 12)
   };
 }
 
@@ -1431,6 +1445,56 @@ function decide_(req) {
  * 15 เครื่องส่งพร้อมกันได้ ทุกครั้งเขียนภายใต้ล็อกเดียว แถวไม่ทับกัน
  * คำตอบมีแถวของทีมนี้ที่ใหม่กว่า since ด้วย เครื่องของเพื่อนในทีมจะเห็นกันโดยไม่ต้องถามแยก
  */
+/**
+ * หมายเหตุคนนับ: items = [{uid, pass, team, who, loc, text, ref, at}] ส่งซ้ำได้ (ตัดด้วยรหัสแถว)
+ * ref = รหัสหมายเหตุเดิมที่แก้ / ลบ (ข้อความว่าง = ลบ) · ไม่แตะแท็บบันทึกนับ
+ * ตอบ notes = หมายเหตุของทีมและรอบนับที่ส่งมา ให้มือถือเห็นของเพื่อนในทีม
+ */
+function note_(req) {
+  var items = Array.isArray(req.items) ? req.items : [];
+  if (items.length > NOTE_BATCH) return { error: 'ส่งหมายเหตุได้ครั้งละไม่เกิน ' + NOTE_BATCH + ' รายการ' };
+  var device = plain_(req.device, 40);
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว จดหมายเหตุไม่ได้' };
+    if (!r.pass) return { error: 'รอบนี้ยังไม่เปิดนับ' };
+    var teams = {};
+    teamsOf_(r.id).forEach(function (t) { teams[t.pass + '|' + t.id] = t; });
+    var have = {};
+    rows_(T_NOTE).forEach(function (c) { if (text_(c[8])) have[text_(c[8])] = 1; });
+    var now = new Date(), rows = [], rejected = [], dup = 0;
+    items.forEach(function (i) {
+      i = i || {};
+      var uid = plain_(i.uid, 60);
+      function no(why) { rejected.push({ uid: uid, why: why }); }
+      if (!uid) return no('ไม่มีรหัสแถว');
+      if (have[uid]) { dup++; return; }
+      var pass = +i.pass || 1;
+      var team = teams[pass + '|' + text_(i.team)];
+      if (!team) return no('ไม่มีทีม ' + text_(i.team) + ' ในรอบนับ ' + pass);
+      var who = plain_(i.who, 40);
+      if (!who) return no('ไม่มีชื่อคนจด');
+      var loc = code_(i.loc, 30);
+      if (!loc) return no('ไม่มี Location');
+      var text = plain_(i.text, NOTE_MAX), ref = plain_(i.ref, 60);
+      if (!text && !ref) return no('ไม่มีข้อความ');
+      have[uid] = 1;
+      rows.push([now, r.id, pass, team.id, team.kind, who, loc, text, uid, ref, device]);
+    });
+    append_(T_NOTE, rows);
+    return { app: 'stocktake', saved: rows.length, dup: dup, rejected: rejected, notes: notesOf_(r.id, text_(req.team), +req.pass || 0) };
+  });
+}
+
+/** หมายเหตุของรอบ [เวลา ms, รอบนับ, ทีม, ประเภท, คนจด, โล, ข้อความ, รหัส, แทนแถว] · team ว่าง = ทุกทีม (หัวหน้า) · ใส่ team ต้องใส่ pass ด้วย */
+function notesOf_(id, team, pass) {
+  return rows_(T_NOTE).filter(function (c) {
+    return text_(c[1]) === id && text_(c[8]) && (!team || (text_(c[3]) === team && (+c[2] || 1) === pass));
+  }).map(function (c) {
+    return [ms_(c[0]), +c[2] || 1, text_(c[3]), text_(c[4]), text_(c[5]), text_(c[6]), text_(c[7]), text_(c[8]), text_(c[9])];
+  });
+}
+
 function count_(req) {
   var items = Array.isArray(req.items) ? req.items : [];
   if (items.length > BATCH_MAX) return { error: 'ส่งได้ครั้งละไม่เกิน ' + BATCH_MAX + ' แถว' };
