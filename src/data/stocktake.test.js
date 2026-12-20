@@ -955,7 +955,7 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
 
     it('ค่าเริ่มต้น: ทุกกลุ่มปัญหา ต่าง ≥ 1 ได้ทุกโลที่มีปัญหา พร้อมเหตุผลสั้น ๆ', () => {
       const p = S.plan2(R, { teams: T2, locs: LOCS2 });
-      expect(p.opts).toMatchObject({ groups: S.GROUPS, minQty: 1, hotPct: 30, hotMin: 2 });
+      expect(p.opts).toMatchObject({ groups: S.GROUPS, minQty: 1, hotPct: 40, hotMin: 2 });
       expect(p.locs.map((l) => [l.loc, l.why])).toEqual([
         ['R1-01-01', 'Inv≠บัญชี 1'],
         ['R1-01-02', 'LOT/PO ผิด 6'],
@@ -1016,7 +1016,7 @@ describe('WmsStocktake.analyze — แยกกลุ่มปัญหา', () 
     });
 
     it('ค่าที่ส่งมาผิดใช้ค่าเริ่มต้น กลุ่มที่ไม่รู้จักตัดทิ้ง', () => {
-      expect(S.r2Opts({ minQty: '', hotPct: 'x', hotMin: 0, groups: ['ขาด', 'อะไร'] })).toMatchObject({ minQty: 1, hotPct: 30, hotMin: 1, groups: ['ขาด'] });
+      expect(S.r2Opts({ minQty: '', hotPct: 'x', hotMin: 0, groups: ['ขาด', 'อะไร'] })).toMatchObject({ minQty: 1, hotPct: 40, hotMin: 1, groups: ['ขาด'] });
       expect(S.plan2(R, { teams: T2, locs: LOCS2, opts: { groups: ['ยังไม่นับ'] } }).locs.map((l) => l.loc)).toEqual(['A-01-03']);
     });
 
