@@ -493,6 +493,7 @@
    * แถวจากสคริปต์ [เวลา ms, รอบนับ, ทีม, ประเภท, คนจด, โล, ข้อความ, รหัส, แทนแถว] · ในเครื่อง = object ช่องเดียวกัน
    * แก้ = แถวใหม่ที่ชี้แถวเดิม · ลบ = แถวใหม่ข้อความว่างที่ชี้แถวเดิม */
   var NOTE_V = 12;      // สคริปต์รุ่นที่รับหมายเหตุ รุ่นเก่า = มือถือไม่ขึ้นปุ่ม
+  var KEEP_V = 13;      // สคริปต์รุ่นที่ให้หัวหน้าเลือกใช้ผลวันแรกของโลที่ขยับ (st-day2-keep)
   var NOTE_MAX = 200;   // ตัวอักษรต่อหมายเหตุ
   function cNote(x) {
     if (Array.isArray(x)) {
@@ -549,12 +550,13 @@
     var byId = {}, next = {};
     all.forEach(function (e) { if (e && e.uid) byId[e.uid] = e; });
     all.forEach(function (e) { if (e && e.ref && byId[e.ref]) next[e.ref] = e; });
-    var used = null;
+    var used = null, kept = {};
     if (o.used) { used = {}; o.used.forEach(function (e) { if (e && e.uid) used[e.uid] = 1; }); }
+    (o.kept || []).forEach(function (l) { kept[up(l)] = 1; });
     var out = all.filter(function (e) { return e && e.uid && (!want || up(e.loc) === want); }).map(function (e) {
       var ref = e.ref ? byId[e.ref] : null, nx = next[e.uid];
       var act = e.type === 'ยกเลิก' ? (ref && ref.type === 'ว่าง' ? 'ยกเลิกว่าง' : 'ลบ') : e.type === 'นับ' && ref ? 'แก้' : e.type;
-      var state = e.type === 'ยกเลิก' ? '' : nx ? (nx.type === 'ยกเลิก' ? 'ถูกลบ' : 'ถูกแก้') : used && !used[e.uid] ? 'ไม่ใช้ (โลขยับ นับใหม่วันที่ 2)' : 'ใช้อยู่';
+      var state = e.type === 'ยกเลิก' ? '' : nx ? (nx.type === 'ยกเลิก' ? 'ถูกลบ' : 'ถูกแก้') : used && !used[e.uid] ? (kept[up(e.loc)] ? 'ไม่ใช้ (หัวหน้าเลือกใช้ผลวันแรก)' : 'ไม่ใช้ (โลขยับ นับใหม่วันที่ 2)') : 'ใช้อยู่';
       var src = act === 'ลบ' && ref ? ref : e;
       return {
         uid: e.uid, row: e.row || 0, ms: countedAt(e), pass: e.pass || 1, team: e.team || '', kind: e.kind || '', who: e.who || '', loc: up(e.loc),
@@ -592,7 +594,7 @@
     (o.skus || []).forEach(function (s) { if (s[1]) names[norm(s[1])] = s[2] || ''; if (s[0]) names[norm(s[0])] = names[norm(s[0])] || s[2] || ''; });
     var aoa = [['วันที่', 'เวลา', 'รอบนับ', 'ทีม', 'ประเภท', 'คนนับ', 'Location', 'SKU', 'SKU เต็ม', 'ชื่อสินค้า', 'LOT', 'PO', 'จำนวน',
       'ทำอะไร', 'รายละเอียด', 'สถานะตอนนี้', 'แก้ / ลบโดย', 'แก้ / ลบเมื่อ']];
-    history(entries, { used: o.used }).forEach(function (h) {
+    history(entries, { used: o.used, kept: o.kept }).forEach(function (h) {
       var tt = thaiTime(h.ms), bt = h.by ? thaiTime(h.by.ms) : null;
       aoa.push([tt.d, tt.t, h.pass, T[h.team] || h.team, h.kind, h.who, h.loc, h.sku, h.long, names[norm(h.long)] || names[norm(h.sku)] || '',
         h.lot, h.po, h.qty === '' || h.qty === null || h.qty === undefined ? '' : +h.qty, h.act, historyText(h), h.state,
@@ -1060,7 +1062,7 @@
     var list = function (v) { return (Array.isArray(v) ? v : []).map(up).filter(function (x) { return x; }); };
     var zones = list(d.zones), locs = list(d.locs);
     if (!zones.length && !locs.length && !d.openToo) return null;
-    return { zones: zones, locs: locs, openToo: d.openToo ? 1 : 0, row1: +d.row1 || 0, on: d.on ? 1 : 0, at: +d.at || 0, moved: list(d.moved) };
+    return { zones: zones, locs: locs, openToo: d.openToo ? 1 : 0, row1: +d.row1 || 0, on: d.on ? 1 : 0, at: +d.at || 0, moved: list(d.moved), kept: list(d.kept) };
   }
 
   /** ตัวเช็คว่าโลนี้นับวันที่ 2 ไหม (อยู่ในโซนที่เลือก หรือเป็นโลเปิดที่ระบุ) ไม่ได้แบ่งวัน = ไม่ใช่ทุกโล */
@@ -1137,17 +1139,36 @@
   /** เวลานับของแถว (ms) */
   function countedAt(e) { return stampOf(e)[0]; }
 
-  /** ตัดผลนับวันแรกของโลที่ขยับหลังนับออก (โลนั้นนับใหม่วันที่ 2) แถวที่นับหลังเปิดวันที่ 2 อยู่ครบ */
+  /**
+   * โลวันแรกที่ขยับหลังนับ (moved): ตัดผลนับวันแรกออก ใช้แถวที่นับหลังเปิดวันที่ 2
+   * โลที่หัวหน้าเลือกใช้ผลวันแรก (kept, สคริปต์รุ่น 13): กลับกัน ตัดแถวรอบ 1 ที่นับหลังเปิดวันที่ 2 ออก (รอบ 2/3 วันนี้ใช้ตามปกติ)
+   * ใช้เส้นเวลาเดียวกัน แถวหนึ่งจึงไม่มีทางถูกนับทั้งสองชุด
+   */
   function voidMoved(entries, day2) {
     var list = entries || [];
-    if (!day2 || !day2.on || !day2.at || !(day2.moved || []).length) return list;
-    var m = {};
-    day2.moved.forEach(function (l) { m[up(l)] = 1; });
+    if (!day2 || !day2.on || !day2.at || !((day2.moved || []).length + (day2.kept || []).length)) return list;
+    var m = {}, k = {};
+    (day2.moved || []).forEach(function (l) { m[up(l)] = 1; });
+    (day2.kept || []).forEach(function (l) { k[up(l)] = 1; });
     return list.filter(function (e) {
-      if (!m[up(e.loc)]) return true;
-      var t = stampOf(e);
-      return t[0] >= day2.at - (t[1] ? 0 : DAY2_SLACK);
+      var u = up(e.loc);
+      if (!m[u] && !k[u]) return true;
+      var t = stampOf(e), late = t[0] >= day2.at - (t[1] ? 0 : DAY2_SLACK);
+      return m[u] ? late : !late || (+e.pass || 1) !== 1;
     });
+  }
+
+  /** โลวันแรกที่ขยับ: กองวันแรก กับกองที่นับรอบ 1 หลังเปิดวันที่ 2 (ไว้บอกหัวหน้าก่อนเลือกใช้ผลวันไหน) */
+  function day2Split(entries, day2, loc) {
+    var u = up(loc), d1 = [], d2 = [];
+    if (!day2 || !day2.at) return { day1: 0, today: 0 };
+    (entries || []).forEach(function (e) {
+      if (!e || up(e.loc) !== u || (+e.pass || 1) !== 1) return;
+      var t = stampOf(e);
+      (t[0] >= day2.at - (t[1] ? 0 : DAY2_SLACK) ? d2 : d1).push(e);
+    });
+    var n = function (a) { return effective(a).filter(function (e) { return e.type === 'นับ'; }).length; };
+    return { day1: n(d1), today: n(d2) };
   }
 
   /**
@@ -3656,6 +3677,7 @@
     R2: R2, R2_MULTI: R2_MULTI, R2_MUST: R2_MUST, r2Must: r2Must, SRC: SRC, FLAG: FLAG, r2Opts: r2Opts,
     SKU_V: SKU_V, skuTag: skuTag, skuScope: skuScope, whyPlain: whyPlain, carryRows: carryRows,
     NOTE_V: NOTE_V, NOTE_MAX: NOTE_MAX, cNote: cNote, notesLive: notesLive, notesSheet: notesSheet,
+    KEEP_V: KEEP_V, day2Split: day2Split,
     API_V: API_V, oldScript: oldScript, pileWarn: pileWarn, plan2: plan2, planRows: planRows, progress2: progress2,
     R3: R3, R3_V: R3_V, HLOG_V: HLOG_V, r3Opts: r3Opts, plan3: plan3, progressN: progressN, planItem: planItem, curPass: curPass, topPass: topPass,
     finalLines: finalLines, closeCheck: closeCheck, finalTotals: finalTotals, closeReport: closeReport, parsePrices: parsePrices, workMs: workMs, closeRows: closeRows, pairAdjust: pairAdjust, adjustBook: adjustBook,

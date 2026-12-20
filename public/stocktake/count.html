@@ -544,6 +544,8 @@ function entries() {
 let DAY_MSG = false;      // เพิ่งรู้ว่าหัวหน้าเปิดวันที่ 2 ระหว่างที่หน้านี้เปิดอยู่ โหลดรายการเสร็จแล้วบอกคนนับ
 function day2On() { return !!(RD && RD.day2 && RD.day2.on); }
 /** โลวันแรกที่ของขยับหลังนับ ต้องนับใหม่วันที่ 2 */
+/** ลายเซ็นรายการนับใหม่ / ใช้ผลวันแรก แบบเดียวกับ mv_ ในสคริปต์ */
+function mvSig(d) { return d && d.on ? (d.moved || []).length + ':' + (d.kept || []).length : ''; }
 function movedLoc(loc) { return day2On() && (RD.day2.moved || []).includes(ST.up(loc)); }
 /** โลที่ยังนับไม่ได้ (รอวันที่ 2): อยู่ในรายการรอ หรืออยู่ในโซนที่นับวันที่ 2 (โลนอกรายการที่คนพิมพ์เพิ่มเอง) */
 function waitLoc(loc) {
@@ -752,6 +754,8 @@ async function pull() {
 function got(res, t, since) {
   const was = RD && curPass(), day = RD && RD.round.day;
   if (res.round && RD) Object.assign(RD.round, res.round);
+  /* วันที่ 2: หัวหน้าเลือกใช้ผลวันแรก / กลับไปนับใหม่ (สคริปต์รุ่น 13) รายการโลที่ต้องนับใหม่ในเครื่องไม่ตรงกับสคริปต์ = โหลดใหม่ */
+  if (RD && RD.day2 && RD.round.mv !== undefined && RD.round.day === day && RD.round.mv !== mvSig(RD.day2)) setTimeout(loadRound, 0);
   if (RD && +res.v > (+RD.v || 0)) RD.v = +res.v;   // Deploy สคริปต์ใหม่ระหว่างนับ: ปุ่มหมายเหตุขึ้นเองไม่ต้องโหลดใหม่
   /* นับ 2 วัน: หัวหน้าเปิดวันที่ 2 (หรือเปลี่ยนการแบ่งวัน) รายการโลเปลี่ยน โหลดใหม่ */
   if (RD && day !== undefined && RD.round.day !== undefined && RD.round.day !== day) { DAY_MSG = RD.round.day === 2; setTimeout(loadRound, 0); }

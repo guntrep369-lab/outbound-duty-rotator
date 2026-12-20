@@ -384,7 +384,7 @@ describe('stocktake-api.gs — หน้ากรอกของคนนับ'
     const id = ready(api);
     expect(api.get({ api: 'st-round', round: id }).v).toBeGreaterThanOrEqual(S.API_V);   // สคริปต์ใหม่กว่าได้ (ลิงก์ Audit รุ่น 8 ไม่บังคับ)
     expect(api.get({ api: 'st-head', round: id, t: HEAD }).v).toBeGreaterThanOrEqual(S.API_V);
-    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.NOTE_V });
+    expect(api.post({ op: 'ไม่มี' })).toMatchObject({ error: expect.any(String), v: S.KEEP_V });
     expect(S.oldScript(api.get({ api: 'st-round', round: id }))).toBe(null);
     expect(S.oldScript({ app: 'stocktake' })).toEqual({ have: 0, need: S.API_V });
     expect(S.oldScript({ v: S.API_V - 1 })).toEqual({ have: S.API_V - 1, need: S.API_V });
@@ -3922,7 +3922,7 @@ describe('index.html / count.html — นับเฉพาะ SKU + ดึง�
     expect(fn(IDX, 'analysis3', 'editKey')).toContain('ST.carryRows(S.log, plan, [analysis2(), analysis()], 3)');
   });
 
-  it('day1Zones: เฉพาะวันที่ 2 · draft = ที่เลือกอยู่ · ไม่ใส่ = รวมที่บันทึกแล้ว · day1Locs ไม่เอาโลวันที่ 2 / โลที่ขยับ', () => {
+  it('day1Zones: เฉพาะวันที่ 2 · draft = ที่เลือกอยู่ · ไม่ใส่ = รวมที่บันทึกแล้ว · day1Scope ไม่เอาโลวันที่ 2 / โลที่ขยับ', () => {
     const code = IDX.slice(IDX.indexOf('function day1Zones('), IDX.indexOf('const skuOld'));
     const ctx = { ST: S, D2: { zones: ['S', 'A', 'B'], on: true, moved: ['C-01-02'] }, SAVED: { day1: ['D'] }, DRAFT: { day1: ['C'] },
       LOCS: ['C-01-01', 'C-01-02', 'D-01-01', 'R1-01-01', 'A-01-01'].map((loc) => ({ loc })) };
@@ -3934,9 +3934,9 @@ describe('index.html / count.html — นับเฉพาะ SKU + ดึง�
       function countLocsAll() { return LOCS; }`, ctx);
     expect(vm.runInContext('day1Zones(true)', ctx)).toEqual(['C']);
     expect(vm.runInContext('day1Zones()', ctx)).toEqual(['C', 'D']);
-    expect(vm.runInContext('day1Locs(["C", "D"])', ctx)).toEqual(['C-01-01', 'D-01-01']);
-    expect(vm.runInContext('day1Locs()', ctx)).toEqual(['C-01-01', 'D-01-01', 'R1-01-01']);
-    expect(vm.runInContext('day1Locs([])', ctx)).toEqual([]);
+    expect(vm.runInContext('day1Scope(["C", "D"])', ctx)).toEqual(['C-01-01', 'D-01-01']);
+    expect(vm.runInContext('day1Scope()', ctx)).toEqual(['C-01-01', 'D-01-01', 'R1-01-01']);
+    expect(vm.runInContext('day1Scope([])', ctx)).toEqual([]);
     ctx.D2.on = false;
     expect(vm.runInContext('day1Zones()', ctx), 'วันแรกยังไม่มีชิปนี้').toEqual([]);
   });
@@ -4075,5 +4075,111 @@ describe('หมายเหตุคนนับ — จดไว้ให้�
     expect(vm.runInContext('notesBox()', ctx)).toContain('หมายเหตุจากคนนับ <b>1</b>');
     ctx.S.head.notes = [];
     expect(vm.runInContext('notesBox()', ctx), 'ไม่มีหมายเหตุ = ไม่ขึ้นอะไร').toBe('');
+  });
+});
+
+describe('วันที่ 2 ใช้ผลวันแรก — โลวันแรกที่ขยับ หัวหน้าเลือกไม่นับใหม่ได้รายโล (2026-12-20)', () => {
+  const IDX = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/index.html'), 'utf8');
+  const CNT = fs.readFileSync(path.resolve(__dirname, '../../public/stocktake/count.html'), 'utf8');
+  const D2 = { zones: ['A'], locs: [], openToo: 0 };
+
+  function opened(api) {
+    const id = ready(api);
+    api.post({ op: 'st-day2', t: HEAD, round: id, day2: D2 });
+    api.post({ op: 'st-day2-open', t: HEAD, round: id, moved: ['R1-01-01', 'R1-01-02'], by: 'หัวหน้าสมมติ' });
+    return id;
+  }
+
+  it('st-day2-keep: ย้ายจากนับใหม่ไปใช้ผลวันแรก · back = กลับไปนับใหม่ · หัวหน้าเท่านั้น · ลงประวัติหัวหน้า', () => {
+    const api = loadStocktake();
+    const id = opened(api);
+    expect(api.post({ op: 'st-day2-keep', round: id, locs: ['R1-01-01'] }).error).toMatch(/รหัสหัวหน้า/);
+    const res = api.post({ op: 'st-day2-keep', t: HEAD, round: id, locs: ['r1-01-01'], by: 'หัวหน้าสมมติ' });
+    expect(res).toMatchObject({ moved: ['R1-01-02'], kept: ['R1-01-01'] });
+    expect(res.round.settings.day2).toMatchObject({ on: 1, moved: ['R1-01-02'], kept: ['R1-01-01'], by: 'หัวหน้าสมมติ' });
+    expect(api.post({ op: 'st-day2-keep', t: HEAD, round: id, locs: ['R1-01-01'] }).error, 'ตั้งซ้ำ').toMatch(/ไม่อยู่ในรายการนับใหม่/);
+    expect(api.post({ op: 'st-day2-keep', t: HEAD, round: id, locs: [] }).error).toMatch(/ไม่ได้เลือกโล/);
+    const view = api.get({ api: 'st-round', round: id });
+    expect(view.day2).toMatchObject({ moved: ['R1-01-02'], kept: ['R1-01-01'] });
+    expect(view.round.mv).toBe('1:1');
+    expect(api.get({ api: 'st-mine', round: id, team: 'INV1', since: 0 }).round.mv).toBe('1:1');
+    const back = api.post({ op: 'st-day2-keep', t: HEAD, round: id, locs: ['R1-01-01'], back: 1 });
+    expect(back).toMatchObject({ moved: ['R1-01-02', 'R1-01-01'], kept: [] });
+    expect(api.get({ api: 'st-round', round: id }).round.mv).toBe('2:0');
+    const h = api.get({ api: 'st-hlog', t: HEAD, round: id }).rows.filter((x) => /ผลวันแรก|นับใหม่/.test(x[1]));
+    expect(h.map((x) => [x[1], x[3], x[4], x[5]])).toEqual([
+      ['ใช้ผลวันแรก', 'R1-01-01', 'นับใหม่วันที่ 2', 'ใช้ผลวันแรก'],
+      ['กลับไปนับใหม่', 'R1-01-01', 'ใช้ผลวันแรก', 'นับใหม่วันที่ 2'],
+    ]);
+  });
+
+  it('ยังไม่เปิดวันที่ 2 ตั้งไม่ได้ · รอบที่ไม่ได้แบ่งวัน mv ว่าง', () => {
+    const api = loadStocktake();
+    const id = ready(api);
+    expect(api.post({ op: 'st-day2-keep', t: HEAD, round: id, locs: ['R1-01-01'] }).error).toMatch(/ยังไม่ได้เปิดนับวันที่ 2/);
+    expect(api.get({ api: 'st-round', round: id }).round.mv).toBe('');
+  });
+
+  it('voidMoved: โลที่ใช้ผลวันแรก ใช้แถวรอบ 1 ก่อนเปิดวันที่ 2 เท่านั้น · รอบ 2 วันนี้ใช้ตามปกติ · day2Split นับกองแต่ละวัน', () => {
+    const at = Date.parse('2026-12-20T09:00:00+07:00');
+    const d = S.day2Of({ day2: { ...D2, on: 1, at, moved: ['R1-01-02'], kept: ['r1-01-01'] } });
+    expect(d.kept).toEqual(['R1-01-01']);
+    const e = (o) => ({ uid: o.uid, pass: 1, loc: 'R1-01-01', type: 'นับ', sku: 'AAA001', at: at - 20 * 3600000, ...o });
+    const rows = [
+      e({ uid: 'k-day1' }), e({ uid: 'k-day1b', sku: 'BBB001' }),
+      e({ uid: 'k-today', at: at + 3600000 }),
+      e({ uid: 'k-r2', pass: 2, at: at + 7200000 }),
+      e({ uid: 'm-day1', loc: 'R1-01-02' }), e({ uid: 'm-today', loc: 'R1-01-02', at: at + 3600000 }),
+      e({ uid: 'other', loc: 'A-01-01', at: at + 3600000 }),
+    ];
+    expect(S.voidMoved(rows, d).map((x) => x.uid)).toEqual(['k-day1', 'k-day1b', 'k-r2', 'm-today', 'other']);
+    expect(S.day2Split(rows, d, 'r1-01-01')).toEqual({ day1: 2, today: 1 });
+    expect(S.day2Split(rows, d, 'R1-01-02')).toEqual({ day1: 1, today: 1 });
+    /* ประวัติบอกเหตุผลให้ตรง: แถววันนี้ของโลที่ใช้ผลวันแรก = หัวหน้าเลือก */
+    const used = S.voidMoved(rows, d);
+    const h = S.history(rows, { loc: 'R1-01-01', used, kept: d.kept });
+    expect(h.find((x) => x.uid === 'k-today').state).toBe('ไม่ใช้ (หัวหน้าเลือกใช้ผลวันแรก)');
+    expect(S.history(rows, { loc: 'R1-01-02', used, kept: d.kept }).find((x) => x.uid === 'm-day1').state).toBe('ไม่ใช้ (โลขยับ นับใหม่วันที่ 2)');
+  });
+
+  it('มือถือ: รายการในเครื่องไม่ตรงกับสคริปต์ (mv) = โหลดรายการโลใหม่เอง', () => {
+    const fn = (name, next) => CNT.slice(CNT.indexOf('function ' + name + '('), CNT.indexOf('function ' + next + '('));
+    const ctx = {};
+    vm.createContext(ctx);
+    vm.runInContext(fn('mvSig', 'movedLoc'), ctx);
+    expect(vm.runInContext('mvSig({ on: 1, moved: ["A", "B"], kept: ["C"] })', ctx)).toBe('2:1');
+    expect(vm.runInContext('mvSig({ on: 1, moved: ["A"] })', ctx), 'สคริปต์รุ่นเก่าไม่มี kept').toBe('1:0');
+    expect(vm.runInContext('mvSig({ on: 0, moved: [] })', ctx)).toBe('');
+    expect(vm.runInContext('mvSig(null)', ctx)).toBe('');
+    expect(fn('got', 'wire')).toContain('RD.round.mv !== mvSig(RD.day2)) setTimeout(loadRound, 0);');
+    const GS = fs.readFileSync(path.resolve(__dirname, '../../apps-script/stocktake-api.gs'), 'utf8');
+    expect(GS).toContain("function mv_(d) { return d && d.on ? d.moved.length + ':' + d.kept.length : ''; }");
+  });
+
+  it('หน้าหัวหน้า: ปุ่มใช้ผลวันแรก / กลับไปนับใหม่ · โลที่ใช้ผลวันแรกอยู่ในแผนรอบ 2 วันนี้เอง ไม่ต้องกดชิปโซน', () => {
+    expect(IDX).toContain("if (d.keep) { keepDay1(d.keep, !!d.back); return; }");
+    expect(IDX).toContain("await post({ op: 'st-day2-keep', round: R().id, locs: [loc], back: back ? 1 : 0 });");
+    expect(IDX).toContain('${mv}${keepBox()}${notesBox()}');
+    expect(IDX).toContain('(d.moved || []).map(ST.up), (d.kept || []).map(ST.up)));');
+    const code = IDX.slice(IDX.indexOf('function day1Scope('), IDX.indexOf('const skuOld'));
+    const ctx = { ST: S, D: S.day2Of({ day2: { zones: ['S'], locs: [], on: 1, at: 1, moved: ['C-01-01'], kept: ['QA'] } }),
+      LOCS: ['C-01-01', 'C-01-02', 'QA', 'S-01-01'].map((loc) => ({ loc })) };
+    vm.createContext(ctx);
+    vm.runInContext(code + `
+      function day2() { return D; }
+      function countLocsAll() { return LOCS; }`, ctx);
+    expect(vm.runInContext('day1Scope()', ctx), 'โลที่ขยับ / ใช้ผลวันแรก ไม่ใช่โลวันแรกที่ต้องกดชิป').toEqual(['C-01-02']);
+  });
+
+  it('ชื่อฟังก์ชันไม่ซ้ำ: day1Locs(list) ของช่อง → นับวันแรก ไม่ถูกตัวคิดขอบเขตแผนรอบ 2 ทับ (บั๊กจาก 2ba23cb)', () => {
+    const defs = (name) => IDX.split('function ' + name + '(').length - 1;
+    expect(defs('day1Locs')).toBe(1);
+    expect(defs('day1Scope')).toBe(1);
+    expect(IDX).toContain('day1Locs(ST.parseLocList(e.target.value));');
+    /* ทุกฟังก์ชันระดับบนสุดในหน้าหัวหน้าและหน้ากรอก มีชื่อเดียว */
+    [IDX, CNT].forEach((src) => {
+      const names = [...src.matchAll(/^(?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+      expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    });
   });
 });

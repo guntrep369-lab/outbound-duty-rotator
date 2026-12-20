@@ -45,6 +45,7 @@
  * POST {op:'st-round-del'}   ลบรอบ (รอบทดลอง / ตั้งผิด) ต้องพิมพ์ชื่อรอบยืนยัน ลบแถวของรอบออกจากทุกแท็บ (หัวหน้า)
  * POST {op:'st-day2'}        ตั้ง / ยกเลิกการแบ่งนับ 2 วัน: โซนกับโลเปิดที่นับวันที่ 2 (หัวหน้า)
  * POST {op:'st-day2-open'}   เปิดนับวันที่ 2 พร้อมรายการโลวันแรกที่ขยับ ต้องนับใหม่ (หัวหน้า)
+ * POST {op:'st-day2-keep'}   โลวันแรกที่ขยับ: ใช้ผลนับวันแรก (back = กลับไปนับใหม่) (หัวหน้า)
  * POST {op:'st-count'}       ส่งผลนับเป็นชุด ส่งซ้ำได้ แถวที่เคยรับแล้วไม่ถูกเขียนซ้ำ (คนนับ)
  * POST {op:'st-open'}        เครื่องนี้เปิดโลไหนอยู่ ตอบว่ามีใครในงานเดียวกันเปิดโลนั้นอยู่ (คนนับ ไม่ลงชีต)
  * POST {op:'st-boss-key'}    ทำลิงก์เจ้านายของรอบ MFG รหัสใหม่ทุกครั้ง ลิงก์เก่าใช้ไม่ได้ (หัวหน้า)
@@ -64,8 +65,10 @@
    รุ่น 11 รอบ 2/3 นับเฉพาะ SKU: ส่งรายการ SKU ให้มือถือ (แผน [โล, ห้ามนับ, รอบ, SKU]) และลิงก์ Audit (planSku)
      ไม่เพิ่ม API_V สคริปต์เก่า = หน้าหัวหน้าปิดชิปนับเฉพาะ SKU เอง ทุกโลนับทั้งโลแบบเดิม
    รุ่น 12 หมายเหตุคนนับ (st-note แท็บหมายเหตุคนนับ แยกจากบันทึกนับ ยอดไม่เปลี่ยน)
-     ไม่เพิ่ม API_V สคริปต์เก่า = มือถือไม่ขึ้นปุ่มจดหมายเหตุ */
-var VERSION = 12;
+     ไม่เพิ่ม API_V สคริปต์เก่า = มือถือไม่ขึ้นปุ่มจดหมายเหตุ
+   รุ่น 13 ใช้ผลวันแรก (st-day2-keep: หัวหน้าเอาโลวันแรกที่ขยับออกจากรายการนับใหม่ ใช้ผลนับวันแรกแทน หรือกลับไปนับใหม่)
+     หน้ากรอกได้ mv ในข้อมูลรอบ รายการเปลี่ยน = โหลดรายการโลใหม่เอง · ไม่เพิ่ม API_V */
+var VERSION = 13;
 
 // รหัสหัวหน้า ตั้งเป็นคำที่เดายาก เช่น 'stock-หัวหน้า-2569' แล้วใส่คำเดียวกันในหน้านับสต๊อกใหญ่
 var HEAD_TOKEN = '';
@@ -205,6 +208,7 @@ function doPost(e) {
     if (req.op === 'st-round-del') { head_(req.t); var rd = roundDel_(req); if (!rd.error) devicesClear_(text_(req.round)); return out_(rd); }
     if (req.op === 'st-day2') { head_(req.t); return out_(day2Set_(req)); }
     if (req.op === 'st-day2-open') { head_(req.t); return out_(day2Open_(req)); }
+    if (req.op === 'st-day2-keep') { head_(req.t); return out_(day2Keep_(req)); }
     if (req.op === 'st-boss-key') { head_(req.t); return out_(bossKey_(req)); }
     if (req.op === 'st-look-key') { head_(req.t); return out_(lookKey_(req)); }
     if (req.op === 'st-edit') { head_(req.t); return out_(edit_(req)); }
@@ -872,7 +876,8 @@ var SUM_NUM = [6, 7, 8, 9, 10, 11];
  * วันแรกนับโลที่ไม่มีของขายออก (R กับโลปิด) Outbound ยังส่งของจากโลเปิดได้ · วันที่ 2 นับโลที่ยังขายอยู่ในวันแรก
  * ตัดยอดเช้าวันที่ 2 ครั้งเดียว ผลนับวันแรกเทียบกับยอดนั้นได้ถ้าโลนั้นไม่มีรายการในสมุดหลังเริ่มนับ (หน้าหัวหน้าเช็คจากสมุดตอนเปิดวันที่ 2)
  * ค่าตั้งของรอบ settings.day2 = { zones: [โซนที่นับวันที่ 2 ทั้งโซน], locs: [โลเปิดในโซนอื่น], openToo, row1: แถวสุดท้ายในสมุดตอนเริ่มวันแรก,
- *   on: 1 = เปิดนับวันที่ 2 แล้ว, at: เวลาที่เปิด (ms), moved: [โลวันแรกที่ขยับ นับใหม่วันที่ 2] }
+ *   on: 1 = เปิดนับวันที่ 2 แล้ว, at: เวลาที่เปิด (ms), moved: [โลวันแรกที่ขยับ นับใหม่วันที่ 2],
+ *   kept: [โลที่ขยับแต่หัวหน้าเลือกใช้ผลนับวันแรก] }
  */
 var DAY2_ZONES_MAX = 40;
 var DAY2_LOCS_MAX = 3000;
@@ -892,8 +897,11 @@ function day2_(r) {
   if (!d || typeof d !== 'object') return null;
   var zones = codes_(d.zones, 20), locs = codes_(d.locs, 40);
   if (!zones.length && !locs.length && !d.openToo) return null;
-  return { zones: zones, locs: locs, openToo: d.openToo ? 1 : 0, row1: +d.row1 || 0, on: d.on ? 1 : 0, at: +d.at || 0, moved: codes_(d.moved, 40) };
+  return { zones: zones, locs: locs, openToo: d.openToo ? 1 : 0, row1: +d.row1 || 0, on: d.on ? 1 : 0, at: +d.at || 0, moved: codes_(d.moved, 40), kept: codes_(d.kept, 40) };
 }
+
+/** ลายเซ็นรายการนับใหม่ / ใช้ผลวันแรก หน้ากรอกเห็นเปลี่ยน = โหลดรายการโลใหม่ */
+function mv_(d) { return d && d.on ? d.moved.length + ':' + d.kept.length : ''; }
 
 /** โลในรายการของรอบที่ยังนับไม่ได้ (รอวันที่ 2) → {โล: 1} เปิดวันที่ 2 แล้ว หรือไม่ได้แบ่งวัน = ว่าง */
 function day2Wait_(r, d, locs) {
@@ -909,7 +917,7 @@ function day2Wait_(r, d, locs) {
 /** สิ่งที่หน้ากรอกต้องรู้ทุกครั้งที่คุยกับสคริปต์: สถานะ รอบนับ และวันนับ (0 = นับวันเดียว) วันเปลี่ยน = โหลดรายการโลใหม่ */
 function lite_(r) {
   var d = day2_(r);
-  return { id: r.id, status: r.status, pass: r.pass, cur: curPass_(r), day: d ? (d.on ? 2 : 1) : 0 };
+  return { id: r.id, status: r.status, pass: r.pass, cur: curPass_(r), day: d ? (d.on ? 2 : 1) : 0, mv: mv_(d) };
 }
 
 /** ตั้ง / ยกเลิก (day2 ว่าง) การแบ่งนับ 2 วัน ได้ตอนตั้งค่าหรือระหว่างนับรอบ 1 ก่อนเปิดวันที่ 2 */
@@ -969,6 +977,38 @@ function day2Open_(req) {
     hlog_(r, who, [['เปิดนับวันที่ 2', 'วันนับ', 'วันแรก', 'วันที่ 2 (เริ่มรอบ 1 ใหม่)',
       'โลวันแรกที่ขยับ นับใหม่ ' + moved.length + ' โล' + (moved.length ? ': ' + moved.join(', ') : '')]]);
     return { app: 'stocktake', round: public_(r), moved: moved.length };
+  });
+}
+
+/**
+ * โลวันแรกที่ขยับ (นับใหม่วันที่ 2): หัวหน้าเลือกใช้ผลนับวันแรกแทน (ย้ายจาก moved ไป kept) · back = กลับไปนับใหม่
+ * แถวบันทึกนับไม่ถูกแตะ หน้าเว็บเลือกเองว่าใช้แถววันไหน (kept = แถวรอบ 1 ก่อนเปิดวันที่ 2 · moved = แถวหลังเปิด)
+ */
+function day2Keep_(req) {
+  var locs = codes_(req.locs, 40), back = !!req.back;
+  if (!locs.length) return { error: 'ไม่ได้เลือกโล' };
+  var who = plain_(req.by, 60);
+  return withLock_(function () {
+    var r = round_(text_(req.round));
+    var d = day2_(r);
+    if (!d || !d.on) return { error: 'ยังไม่ได้เปิดนับวันที่ 2' };
+    if (r.status === STATUS_CLOSED) return { error: 'รอบนี้ปิดแล้ว' };
+    var moved = d.moved.slice(), kept = d.kept.slice(), done = [];
+    locs.forEach(function (l) {
+      var from = back ? kept : moved, to = back ? moved : kept, i = from.indexOf(l);
+      if (i < 0) return;
+      from.splice(i, 1);
+      if (to.indexOf(l) < 0) to.push(l);
+      done.push(l);
+    });
+    if (!done.length) return { error: back ? 'โลนี้ไม่ได้ตั้งใช้ผลวันแรกไว้' : 'โลนี้ไม่อยู่ในรายการนับใหม่วันที่ 2' };
+    r.settings.day2.moved = moved;
+    r.settings.day2.kept = kept;
+    r.editBy = who; r.editAt = stamp_();
+    writeRound_(r);
+    hlog_(r, who, [[back ? 'กลับไปนับใหม่' : 'ใช้ผลวันแรก', done.join(', '), back ? 'ใช้ผลวันแรก' : 'นับใหม่วันที่ 2',
+      back ? 'นับใหม่วันที่ 2' : 'ใช้ผลวันแรก', 'นับใหม่ ' + moved.length + ' โล · ใช้ผลวันแรก ' + kept.length + ' โล']]);
+    return { app: 'stocktake', round: public_(r), moved: moved, kept: kept };
   });
 }
 
@@ -1181,11 +1221,11 @@ function countView_(id) {
   var wait = day2Wait_(r, d, all);
   return {
     app: 'stocktake',
-    round: { id: r.id, name: r.name, date: r.date, status: r.status, pass: r.pass, cur: curPass_(r), auditMin: +(r.settings && r.settings.auditMin) || 0, day: d ? (d.on ? 2 : 1) : 0 },
+    round: { id: r.id, name: r.name, date: r.date, status: r.status, pass: r.pass, cur: curPass_(r), auditMin: +(r.settings && r.settings.auditMin) || 0, day: d ? (d.on ? 2 : 1) : 0, mv: mv_(d) },
     teams: teamsOf_(r.id).map(function (t) { return { pass: t.pass, id: t.id, kind: t.kind, name: t.name, members: t.members, zones: t.zones }; }),
     locs: all.filter(function (l) { return !wait[l[0]]; }).map(function (l) { return [l[0], l[2]]; }),
     wait: all.filter(function (l) { return wait[l[0]]; }).map(function (l) { return [l[0], l[2]]; }),
-    day2: d ? { zones: d.zones, on: d.on, at: d.at, moved: d.moved } : null,
+    day2: d ? { zones: d.zones, on: d.on, at: d.at, moved: d.moved, kept: d.kept } : null,
     skus: m.skus, pos: m.pos,
     /* รอบ 2: โล + คนที่ห้ามนับซ้ำ (ไม่มีเหตุผล ไม่มีตัวเลข คนนับไม่รู้ว่าโลนี้ผิดอะไร)
        + รายการ SKU ที่นับเฉพาะ (ตัดมาจากหน้าเหตุผลแค่ [SKU:...] ส่วนที่มีตัวเลขไม่ส่ง) ว่าง = นับทั้งโล */
@@ -1292,7 +1332,7 @@ function lookView_(id, a, since) {
   }).map(function (b) { return [b[0], b[1], b[2], b[3], b[4], b[5]]; });
   out.skus = master_(r.id).skus;
   out.skip = (r.settings && r.settings.skip) || [];
-  out.day2 = d ? { zones: d.zones, locs: d.locs, on: d.on, at: d.at, moved: d.moved } : null;
+  out.day2 = d ? { zones: d.zones, locs: d.locs, on: d.on, at: d.at, moved: d.moved, kept: d.kept } : null;
   var p2 = planOf_(r.id), p3 = planOf_(r.id, 3);
   out.plan = p2.map(function (p) { return p[0]; });
   out.plan3 = p3.map(function (p) { return p[0]; });

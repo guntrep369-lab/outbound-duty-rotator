@@ -289,6 +289,12 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-nts{margin-top:6px;padding:6px 10px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;font-size:12.5px;line-height:1.7}
 .st-nts .tm{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
 .st-ntmk{font-size:12px;cursor:help;white-space:nowrap}
+.st-keep{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;font-size:13px}
+.st-keep .ls{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.st-keep .no{color:#B91C1C;font-weight:600;margin-top:4px}
+.st-kp{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--wms-surface);border:1px solid #DDD6FE;cursor:default}
+.st-kp small{color:var(--wms-muted)}
+.st-kp.on{background:#ECFDF5;border-color:#A7F3D0}
 .st-ntbox{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;font-size:13px}
 .st-ntbox summary{cursor:pointer}
 .st-ntbox .st-wrap{max-height:320px;overflow:auto;background:var(--wms-surface)}
@@ -891,8 +897,10 @@ function setupView() {
     const n2 = all.filter(l => is2(l.loc)).length;
     const can = c1 || st === 'วิเคราะห์';
     sd = d2.on
-      ? step('d2', '', 'เปิดนับวันที่ 2', 'done', `เปิดเมื่อ ${esc(r.settings.day2.when || '')} · โลวันแรกที่ขยับ <b>${f(d2.moved.length)}</b> โล`, '',
-        d2.moved.length ? `โลวันแรกที่ขยับ นับใหม่วันที่ 2: ${esc(d2.moved.slice(0, 40).join(', '))}${d2.moved.length > 40 ? ' …' : ''}` : '')
+      ? step('d2', '', 'เปิดนับวันที่ 2', 'done', `เปิดเมื่อ ${esc(r.settings.day2.when || '')} · โลวันแรกที่ขยับ นับใหม่ <b>${f(d2.moved.length)}</b> โล${d2.kept.length ? ` · ใช้ผลวันแรก <b>${f(d2.kept.length)}</b> โล` : ''}`,
+        d2.moved.length + d2.kept.length ? '<button class="st-btn" data-go="progress">เลือกใช้ผลวันแรก</button>' : '',
+        (d2.moved.length ? `โลวันแรกที่ขยับ นับใหม่วันที่ 2: ${esc(d2.moved.slice(0, 40).join(', '))}${d2.moved.length > 40 ? ' …' : ''}` : '') +
+        (d2.kept.length ? `${d2.moved.length ? ' · ' : ''}ใช้ผลวันแรก: ${esc(d2.kept.slice(0, 40).join(', '))}` : ''))
       : step('d2', '', 'เปิดนับวันที่ 2', can ? 'idle' : 'next',
         `วันแรก <b>${f(all.length - n2)}</b> โล · วันที่ 2 อีก <b>${f(n2)}</b> โล${st === 'นับรอบ 2' || st === 'นับรอบ 3' ? ` · <span class="no">ปิดรับ${esc(st)}ก่อน</span>` : ''}`,
         can ? `<button class="st-btn ${pc('d2')}" data-act="day2-open" ${S.busy ? 'disabled' : ''}>เปิดนับวันที่ 2</button>` : '',
@@ -1986,9 +1994,9 @@ function progressView() {
         ${OPEN.has('#moves') ? `<div style="margin-top:6px">${MOVES.list.slice(0, 50).map(m => `แถว <b>${f(m.row)}</b> ${esc(m.date || '')} ${esc(m.type)} ${esc(m.sku)} × ${f(m.qty)} ${esc(m.from || '')}${m.to ? ' → ' + esc(m.to) : ''} · <b>${esc(m.when)}</b>`).join('<br>')}
           <br>${MOVES.day1 ? 'โลพวกนี้จะถูกให้นับใหม่ตอนเปิดนับวันที่ 2 · วันแรกห้ามเบิก / เติมของจากโลที่นับวันแรก (R กับโลปิด)' : 'ก่อนตัดยอด = ของที่ขาย/รับก่อนตัดยอดแต่เพิ่งลง → ดึงยอดตั้งต้นใหม่ · ระหว่างนับ = มีของเข้า-ออกจริง → โลนั้นต้องนับใหม่'}</div>` : ''}</div>`
     : '';
-  return `${mv}${notesBox()}<div class="st-bar">
+  return `${mv}${keepBox()}${notesBox()}<div class="st-bar">
       ${(d => !d ? '' : d.on
-        ? `<span class="st-chip plain green">วันที่ 2${d.moved.length ? ` · นับใหม่ <b>${f(d.moved.length)}</b> โล` : ''}</span>`
+        ? `<span class="st-chip plain green">วันที่ 2${d.moved.length ? ` · นับใหม่ <b>${f(d.moved.length)}</b> โล` : ''}${d.kept.length ? ` · ใช้ผลวันแรก <b>${f(d.kept.length)}</b> โล` : ''}</span>`
         : `<span class="st-chip plain amber">วันแรก · รอวันที่ 2 <b>${f(countLocsAll().length - countLocs().length)}</b> โล</span>`)(day2())}
       ${chip('', 'นับครบ', `${f(p.done)}/${f(p.total)} · ${p.pct}%`, p.pct === 100 ? 'green' : '')}
       ${p.teams.filter(t => t.kind !== 'Audit').map(t => chip(t.id, t.name, t.pct + '%', t.pct === 100 ? 'green' : '')).join('')}
@@ -2058,6 +2066,50 @@ const signed = (n) => (n > 0 ? '+' : '') + f(n);
  * k = SKU ของแถวที่เปิดอยู่ แถวของ SKU นี้ตัวหนา · ยาวเกิน HIST_MAX ครั้ง ขึ้นเฉพาะล่าสุด (ทั้งหมดอยู่ใน Excel ผลนับทั้งหมด)
  */
 const HIST_MAX = 20;
+/* ── วันที่ 2: โลวันแรกที่ของขยับ เลือกใช้ผลนับวันแรกแทนนับใหม่ได้รายโล (สคริปต์รุ่น 13, ผู้ใช้ขอ 2026-12-20) ── */
+let KEEP_W = null;
+/** แถวสมุดที่ทำให้โลขยับ (มีเมื่อหน้านี้อ่านสมุดไว้แล้ว) → Map โล → ข้อความ */
+function keepWhy(d) {
+  const fx = typeof FIFO !== 'undefined' && FIFO && FIFO.data;
+  if (!fx) return new Map();
+  if (KEEP_W && KEEP_W.at === FIFO.at && KEEP_W.n === d.moved.length + d.kept.length) return KEEP_W.m;
+  const m = new Map();
+  ST.day2Moved(fx, d, d.moved.concat(d.kept)).forEach(x => m.set(x.loc, x.rows.slice(0, 8).map(r =>
+    `แถว ${r.row} ${r.date || ''} ${r.type} ${r.sku} × ${r.qty} ${r.from || ''}${r.to ? ' → ' + r.to : ''}`).join('\n')));
+  KEEP_W = { at: FIFO.at, n: d.moved.length + d.kept.length, m };
+  return m;
+}
+function keepBox() {
+  const d = day2(), r = R();
+  if (!d || !d.on || !(d.moved.length + d.kept.length) || !r || r.status === 'ปิดแล้ว') return '';
+  const old = (S.ver || 0) < (ST.KEEP_V || 13), why = keepWhy(d);
+  const item = (loc, kept) => {
+    const sp = ST.day2Split(S.raw, d, loc), t = why.get(loc);
+    return `<span class="st-kp ${kept ? 'on' : ''}"${t ? ` title="${esc(t)}"` : ''}><b>${esc(loc)}</b> <small>${kept ? `ใช้ผลวันแรก ${f(sp.day1)} กอง`
+      : `วันแรก ${f(sp.day1)} กอง${sp.today ? ` · วันนี้นับใหม่ ${f(sp.today)} กอง` : ' · ยังไม่มีใครนับใหม่'}`}</small>` +
+      (old ? '' : `<button class="st-btn ${kept ? '' : 'p'}" data-keep="${esc(loc)}" data-back="${kept ? '1' : ''}" ${S.busy ? 'disabled' : ''}>${kept ? 'กลับไปนับใหม่' : 'ใช้ผลวันแรก'}</button>`) + '</span>';
+  };
+  return `<div class="st-keep"><b>โลวันแรกที่ของขยับ</b> <span class="mu">สมุดมีรายการหลังเริ่มนับวันแรก ระบบจึงให้นับใหม่ · กดใช้ผลวันแรกได้ ถ้าของขยับหลังนับจริง จะขึ้นขาด/เกินแค่ SKU นั้น แล้วส่งนับรอบ 2</span>
+    ${old ? `<div class="no">ต้องใช้สคริปต์นับสต๊อกรุ่น ${ST.KEEP_V || 13} · วาง stocktake-api.gs ล่าสุดแล้ว Deploy เป็น New version</div>` : ''}
+    <div class="ls">${d.moved.map(l => item(l, false)).join('')}${d.kept.map(l => item(l, true)).join('')}</div></div>`;
+}
+async function keepDay1(loc, back) {
+  const d = day2();
+  if (!d || !d.on) return;
+  const sp = ST.day2Split(S.raw, d, loc);
+  const msg = back
+    ? `กลับไปนับ ${loc} ใหม่?\n\n• ผลนับวันแรก ${sp.day1} กองจะไม่ใช้ (แถวยังอยู่ในชีต)\n• มือถือจะขึ้นให้นับโลนี้ใหม่ภายในประมาณ 1 นาที`
+    : `ใช้ผลนับวันแรกของ ${loc}?\n\n• ใช้ ${sp.day1} กองที่นับไว้วันแรก` +
+      (sp.today ? `\n• ⚠ วันนี้มีคนนับใหม่ไปแล้ว ${sp.today} กอง ผลที่นับวันนี้จะไม่ใช้ (แถวยังอยู่ในชีต)` : '') +
+      `\n• มือถือจะเลิกให้นับโลนี้ภายในประมาณ 1 นาที\n• ถ้าของขยับหลังนับวันแรก จะขึ้นเป็นขาด/เกินแค่ SKU นั้น ส่งไปนับรอบ 2 ได้`;
+  if (!confirm(msg)) return;
+  await job(back ? 'กำลังตั้งให้นับใหม่…' : 'กำลังตั้งใช้ผลวันแรก…', async () => {
+    await post({ op: 'st-day2-keep', round: R().id, locs: [loc], back: back ? 1 : 0 });
+    await loadHead();
+    S.ok = back ? `✓ ${loc} กลับไปนับใหม่วันที่ 2 แล้ว` : `✓ ${loc} ใช้ผลนับวันแรกแล้ว · มือถือเลิกให้นับใหม่ภายในประมาณ 1 นาที`;
+  });
+}
+
 /* ── หมายเหตุคนนับ (สคริปต์รุ่น 12): คนนับจดไว้ให้รีเช็ค แท็บแยก ไม่ใช่ผลนับ ยอดไม่เปลี่ยน ── */
 let NOTE_C = null;
 function noteMap() {
@@ -2095,7 +2147,7 @@ function notesBox() {
 }
 
 function histHtml(loc, k) {
-  const list = ST.history(S.raw, { loc, used: S.log });
+  const list = ST.history(S.raw, { loc, used: S.log, kept: (day2() || {}).kept });
   if (!list.length) return notesHtml(loc) + '<div class="st-hist"><b>ประวัติโลนี้</b> · ยังไม่มีใครกดบันทึก</div>';
   const tn = {};
   (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
@@ -2236,8 +2288,9 @@ function scopeSet(draft) {
   if (d && !d.on) set = new Set(countLocs().map(l => ST.up(l.loc)));
   else if (d) {
     const is2 = ST.day2Test(d);
-    set = new Set(countLocsAll().filter(l => is2(l.loc)).map(l => ST.up(l.loc)).concat((d.moved || []).map(ST.up)));
-    day1Locs(zs).forEach(u => set.add(u));
+    /* โลที่ขยับ (นับใหม่) กับโลที่หัวหน้าเลือกใช้ผลวันแรก เป็นงานของวันนี้ทั้งคู่ ไม่ต้องกดชิปโซน */
+    set = new Set(countLocsAll().filter(l => is2(l.loc)).map(l => ST.up(l.loc)).concat((d.moved || []).map(ST.up), (d.kept || []).map(ST.up)));
+    day1Scope(zs).forEach(u => set.add(u));
   }
   SC.m[key] = set;
   return set;
@@ -2252,10 +2305,10 @@ function day1Zones(draft) {
   return a.concat(b.filter(z => !a.includes(z))).sort();
 }
 /** โลวันแรก (ไม่ใช่โลวันที่ 2 ไม่ใช่โลที่ขยับ) · zones = เฉพาะโซนพวกนี้ · ไม่ใส่ = ทุกโซน */
-function day1Locs(zones) {
+function day1Scope(zones) {
   const d = day2();
   if (!d || !d.on || (zones && !zones.length)) return [];
-  const is2 = ST.day2Test(d), mv = new Set((d.moved || []).map(ST.up)), zs = zones ? new Set(zones) : null;
+  const is2 = ST.day2Test(d), mv = new Set((d.moved || []).concat(d.kept || []).map(ST.up)), zs = zones ? new Set(zones) : null;
   return countLocsAll().map(l => ST.up(l.loc)).filter(u => !is2(u) && !mv.has(u) && (!zs || zs.has(ST.parseLoc(u).zone)));
 }
 /* นับเฉพาะ SKU ต้องใช้สคริปต์รุ่น 11 (ส่งรายการ SKU ให้มือถือ) สคริปต์เก่า = นับทั้งโลแบบเดิม */
@@ -2335,7 +2388,7 @@ function d1Plan() {
   const a = analysis(), key = JSON.stringify(r2Draft().opts);
   if (D1P && D1P.a === a && D1P.key === key && D1P.head === S.head) return D1P.locs;
   const o = r2Draft().opts;
-  const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts: { ...o, add: [], drop: [], set: {} }, scope: day1Locs() });
+  const p = ST.plan2(a, { teams: S.head.teams, locs: countLocs(), opts: { ...o, add: [], drop: [], set: {} }, scope: day1Scope() });
   D1P = { a, key, head: S.head, locs: p.locs };
   return p.locs;
 }
@@ -2389,8 +2442,8 @@ function round2View() {
   if (d2On()) {
     const pool = d1Plan();
     const savedD1 = ST.r2Opts(r.settings.r2).day1 || [];
-    const lock = new Set(planSaved().filter(x => day1Locs().includes(ST.up(x.loc))).map(x => ST.parseLoc(ST.up(x.loc)).zone).filter(z => !savedD1.includes(z)));
-    const zs = [...new Set(day1Locs().map(u => ST.parseLoc(u).zone))].sort(ST.natCmp || undefined);
+    const lock = new Set(planSaved().filter(x => day1Scope().includes(ST.up(x.loc))).map(x => ST.parseLoc(ST.up(x.loc)).zone).filter(z => !savedD1.includes(z)));
+    const zs = [...new Set(day1Scope().map(u => ST.parseLoc(u).zone))].sort(ST.natCmp || undefined);
     d1Bar = !zs.length ? '' : `<div class="st-bar"><span class="st-lbl">ดึงโลวันแรกที่ไม่ตรง</span>${zs.map(z => {
       const n = pool.filter(l => l.zone === z).length, on = (o.day1 || []).includes(z), lk = lock.has(z);
       return `<button class="st-chip ${on ? 'on' : ''}" data-r2d1="${esc(z)}" ${closed || lk || (!n && !on) ? 'disabled' : ''} title="${lk ? 'วันแรกทำแผนรอบ 2 ของโซนนี้ไปแล้ว' : `โลวันแรกโซน ${esc(z)} ที่ไม่ตรง ${f(n)} โล`}">${esc(z)} <b>${f(n)}</b></button>`;
@@ -2881,7 +2934,7 @@ async function downloadLog() {
   if (!S.raw.length) { S.err = 'ยังไม่มีผลนับในรอบนี้'; paintSrc(); return; }
   const tn = {};
   (S.head.teams || []).forEach(t => { if (t && t.id) tn[t.id] = t.name || t.id; });
-  const sh = ST.historySheet(S.raw, { skus: S.head.skus, teamName: tn, used: S.log });
+  const sh = ST.historySheet(S.raw, { skus: S.head.skus, teamName: tn, used: S.log, kept: (day2() || {}).kept });
   /* แผ่นที่ 2 หมายเหตุคนนับ (มีเมื่อมีคนจด) */
   const nt = ST.notesSheet && (S.head.notes || []).length ? ST.notesSheet(S.head.notes, tn) : null;
   await job('กำลังสร้างไฟล์ Excel…', async () => {
@@ -3742,6 +3795,7 @@ document.addEventListener('click', (e) => {
   if (d.filter !== undefined) { FILTER = FILTER === d.filter ? '' : d.filter; paintBody(); return; }
   if (d.rdy !== undefined) { RDY_F = RDY_F === d.rdy ? '' : d.rdy; paintBody(); return; }
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
+  if (d.keep) { keepDay1(d.keep, !!d.back); return; }
   if (d.r2sku) { r2Set(o => { o.bySku = !o.bySku; }); return; }
   if (d.r2d1) { r2Set(o => { o.day1 = o.day1.includes(d.r2d1) ? o.day1.filter(z => z !== d.r2d1) : o.day1.concat([d.r2d1]); }); return; }
   if (d.r3sku) { r3Set(o => { o.bySku = o.bySku === false; }); return; }
