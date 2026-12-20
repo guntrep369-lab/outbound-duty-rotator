@@ -339,8 +339,11 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-xl td.aud-off{background:#FEF3C7;font-weight:700}
 /* แก้หลังปิดรอบ */
 .st-xl td.fx{background:#FEF3C7}
-.st-xl td.fxw{white-space:nowrap}
-.st-xl td.fxw input{min-width:180px;margin-right:4px}
+.st-xl input.fxv{width:90px;min-width:90px;border-color:var(--wms-border2);background:#fff}
+.st-xl td.fxw{padding:0 4px}
+.fxw-in{display:flex;align-items:center;gap:4px}
+.fxw-in input.st-in{flex:1;width:auto;min-width:200px;border-color:var(--wms-border2);background:#fff}
+.fxw-in .st-btn{flex:none}
 .st-fix{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1px solid #F59E0B;background:#FFFBEB;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}
 .st-fix .sp{flex:1}
 .st-fix .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
@@ -3026,10 +3029,10 @@ function closeView() {
     const open = OPEN.has('c:' + l.id);
     const edited = !closed && l.src === ST.SRC.EDIT;
     const fk = ST.fixKey(l), dr = FIXF[fk] || {};
-    const fcell = fm ? `<td><input class="st-in num ${fixed(l) ? 'ed' : ''}" data-fx="${esc(fk)}" data-ff="v" value="${esc(dr.v !== undefined ? dr.v : l.final)}" inputmode="decimal" aria-label="ยอดใหม่ ${esc(l.loc)} ${esc(l.sku)}"></td>`
+    const fcell = fm ? `<td><input class="st-in num fxv ${fixed(l) ? 'ed' : ''}" data-fx="${esc(fk)}" data-ff="v" value="${esc(dr.v !== undefined ? dr.v : l.final)}" inputmode="decimal" aria-label="ยอดใหม่ ${esc(l.loc)} ${esc(l.sku)}"></td>`
       : closed ? `<td class="num k ${fixed(l) ? 'fx' : ''}">${f(l.final)}</td>`
       : `<td><input class="st-in num ${edited ? 'ed' : ''}" data-edit="${esc(l.id)}" value="${esc(l.final)}" inputmode="decimal" aria-label="ยอดสุดท้าย ${esc(l.loc)} ${esc(l.sku)}"></td>`;
-    const fwhy = fm ? `<td class="fxw"><input class="st-in" data-fx="${esc(fk)}" data-ff="why" value="${esc(dr.why || '')}" maxlength="200" placeholder="เหตุผลที่แก้" aria-label="เหตุผลที่แก้ ${esc(l.loc)} ${esc(l.sku)}"><button class="st-btn" data-fxsave="${esc(fk)}" ${S.busy ? 'disabled' : ''}>บันทึก</button></td>` : '';
+    const fwhy = fm ? `<td class="fxw"><div class="fxw-in"><input class="st-in" data-fx="${esc(fk)}" data-ff="why" value="${esc(dr.why || '')}" maxlength="200" placeholder="เหตุผลที่แก้" aria-label="เหตุผลที่แก้ ${esc(l.loc)} ${esc(l.sku)}"><button class="st-btn" data-fxsave="${esc(fk)}" ${S.busy ? 'disabled' : ''}>บันทึก</button></div></td>` : '';
     const who = closed ? `${esc(l.teamText || '—')} · ${esc(l.whoText || '—')}`
       : `${l.who3 && l.who3.length ? `รอบ 3: ${esc(T[l.team3] || l.team3)} · ${esc(l.who3.join(', '))} · ` : ''}${l.who2 && l.who2.length ? `รอบ 2: ${esc(T[l.team2] || l.team2)} · ${esc(l.who2.join(', '))} · ` : ''}รอบ 1: ${esc(T[l.team] || l.team || '—')} · ${esc((l.who || []).join(', ') || '—')}`;
     return `<tr><td><span class="st-g ${GCLS[l.group] || ''}">${esc(l.group)}</span>${l.flag ? `<span class="st-flag">${esc(l.flag)}</span>` : ''}${fixed(l) && l.group !== 'เพิ่มหลังปิด' ? '<span class="st-flag">แก้หลังปิด</span>' : ''}</td>
