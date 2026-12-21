@@ -352,6 +352,8 @@ select.st-in{cursor:pointer;padding-right:2px}
 .st-fix input.st-in.w{width:240px}
 /* ตามหา diff */
 .wh-kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.wh-whs{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--wms-muted)}
+.wh-whs .st-chip{height:26px;padding:0 10px}
 .wh-kpi>div{border:1px solid var(--wms-border);border-left:4px solid var(--wms-border2);border-radius:10px;padding:7px 12px;background:var(--wms-surface)}
 .wh-kpi span{display:block;font-size:12px;color:var(--wms-muted)}
 .wh-kpi b{display:block;font-size:19px;font-variant-numeric:tabular-nums;color:var(--wms-text)}
@@ -3332,21 +3334,48 @@ function trcNeed() {
     .finally(() => { TRC_BUSY = false; if (TAB === 'trc' || TAB === 'report' || TAB === 'why') { paintBody(); paintTabs(); } });
 }
 
-function trcCalc(data, slot) {
-  const r = R(), closed = r.status === 'ปิดแล้ว', ed = closed ? '' : JSON.stringify(edits()), pm = prices(), c = TRRS[slot];
+/** w = คลังที่ตามหา diff เลือกเทียบ {main, qa, loss} ไม่ส่ง = ทุกคลัง (แท็บกระทบ TRcloud) */
+function trcCalc(data, slot, w) {
+  const r = R(), closed = r.status === 'ปิดแล้ว', ed = closed ? '' : JSON.stringify(edits()), pm = prices(), c = TRRS[slot], ws = w ? JSON.stringify(w) : '';
   if (c && c.head === S.head && c.n === S.log.length && c.since === S.since && c.closed === closed && c.ed === ed
-    && c.trc === TRC && c.data === data && c.fifo === FIFO && c.pat === pm.at) return c.res;
-  const res = ST.trcRecon({ lines: opFinals(), trc: data, convert: FIFO && FIFO.data ? FIFO.data.convert : null, prices: pm.map,
+    && c.trc === TRC && c.data === data && c.ws === ws && c.fifo === FIFO && c.pat === pm.at) return c.res;
+  const res = ST.trcRecon({ lines: whyLines(w), trc: whyData(data, w), convert: FIFO && FIFO.data ? FIFO.data.convert : null, prices: pm.map,
     date: String(r.cutoff || r.date || '').slice(0, 10), ref: r.id });
-  TRRS[slot] = { head: S.head, n: S.log.length, since: S.since, closed, ed, trc: TRC, data, fifo: FIFO, pat: pm.at, res };
+  TRRS[slot] = { head: S.head, n: S.log.length, since: S.since, closed, ed, trc: TRC, data, ws, fifo: FIFO, pat: pm.at, res };
   return res;
+}
+/* คลังที่ตามหา diff เทียบ (ผู้ใช้ขอ 2026-12-21): WH-02 / QA / WH-Loss ติ๊กได้ เก็บในเครื่อง ค่าเริ่ม WH-02 + QA
+   คลังที่ไม่เลือก: ตัดแถวนับของโลในคลังนั้นออก และยอด TRcloud ของคลังนั้นเป็น 0 · WH-Loss ไม่เลือก = ไม่ใช้ยอด Loss เลย (ไม่มี เจอของที่เคยหาย) */
+const WHY_WH_KEY = 'wms:st:whyWh';
+const WHY_WHS = [['main', 'WH-02'], ['qa', 'QA'], ['loss', 'WH-Loss']];
+function whyWh() {
+  try { const o = JSON.parse(load(WHY_WH_KEY) || 'null'); if (o && (o.main || o.qa)) return { main: !!o.main, qa: !!o.qa, loss: !!o.loss }; } catch (e) { /* ค่าเสีย ใช้ค่าเริ่ม */ }
+  return { main: true, qa: true, loss: false };
+}
+function whyWhText(w) { return WHY_WHS.filter(x => w[x[0]]).map(x => x[1]).join(' + '); }
+function whyWhSet(k) {
+  const w = whyWh();
+  w[k] = !w[k];
+  if (!w.main && !w.qa) { S.err = 'ต้องเลือก WH-02 หรือ QA อย่างน้อยหนึ่งคลัง'; paintBody(); return; }
+  save(WHY_WH_KEY, JSON.stringify(w));
+  S.err = ''; WHR = null; paintBody(); paintTabs();
+}
+function whyLines(w) {
+  const lines = opFinals();
+  return w && !(w.main && w.qa) ? lines.filter(l => (ST.whOf(l.loc) === ST.WH.QA ? w.qa : w.main)) : lines;
+}
+function whyData(data, w) {
+  if (!w || !data) return data;
+  const st = {}, T = data.stock || {};
+  Object.keys(T).forEach(k => { st[k] = Object.assign({}, T[k], { main: w.main ? T[k].main : 0, qa: w.qa ? T[k].qa : 0 }); });
+  return Object.assign({}, data, { stock: st, loss: w.loss ? data.loss : null });
 }
 /** แท็บกระทบ TRcloud: เทียบกับยอด TRcloud ปัจจุบัน (แท็บ Stock) */
 function trcRes() { return trcCalc(TRC.data, 'main'); }
 /** ยอด TRcloud ก่อนนับ (แท็บ Stock ก่อนนับ ในชีตสต๊อก stock-api รุ่น 4) ไม่มีหรือว่าง = null */
 function whyPre() { const d = TRC && TRC.data; return d && d.pre && d.pre.n ? d.pre : null; }
 /** ตามหา diff เทียบกับยอดก่อนนับถ้ามี (ลงปรับยอดนับใน TRcloud ไปแล้ว ยอดปัจจุบันจะตรงหมด) ไม่งั้นยอดปัจจุบัน */
-function whyBase() { const p = whyPre(); return p ? trcCalc(p, 'pre') : trcRes(); }
+function whyBase() { const p = whyPre(); return trcCalc(p || TRC.data, p ? 'pre' : 'why', whyWh()); }
 function whyBaseText() { const p = whyPre(); return p ? `ยอดก่อนนับ (แท็บ ${p.tabs.stock || 'Stock ก่อนนับ'}${p.loss ? ' + ' + (p.tabs.loss || 'WH-Loss ก่อนนับ') : ''})` : 'ยอดปัจจุบัน (แท็บ Stock)'; }
 
 function trcView() {
@@ -3479,17 +3508,17 @@ const whyObj = (a, local) => ({ uid: a[0], at: +a[1] || 0, sku: a[2], name: a[3]
 function whyList() { return (whySrv() ? S.head.why.map(a => whyObj(a, false)) : []).concat(whyLocal().map(a => whyObj(a, true))); }
 
 function whyRes() {
-  const k = whyBase(), list = whyList(), sig = JSON.stringify(list.map(w => [w.uid, w.kind, w.qty]));
+  const k = whyBase(), list = whyList(), wh = whyWh(), sig = JSON.stringify([list.map(w => [w.uid, w.kind, w.qty]), wh]);
   if (WHR && WHR.k === k && WHR.sig === sig) return WHR;
-  const clues = ST.whyClues(k, FIFO && FIFO.data ? FIFO.data.convert : null);
-  WHR = { k, sig, clues, why: ST.whyCalc(k, list) };
+  const clues = ST.whyClues(k, FIFO && FIFO.data ? FIFO.data.convert : null, wh);
+  WHR = { k, sig, wh, clues, why: ST.whyCalc(k, list, wh) };
   return WHR;
 }
 /** ผลกระทบ TRcloud ถ้าลงเอกสารฝั่ง TRcloud ครบและแก้ยอดนับตามสาเหตุแล้ว = ส่วนที่ต้องลง WH-Loss จริง */
 function whyAfter() {
   const r = R(), W = whyRes();
   if (W.after) return W.after;
-  W.after = ST.trcRecon({ lines: opFinals(), trc: ST.whyTrc(whyPre() || TRC.data, W.why), convert: FIFO && FIFO.data ? FIFO.data.convert : null, prices: prices().map,
+  W.after = ST.trcRecon({ lines: whyLines(W.wh), trc: ST.whyTrc(whyData(whyPre() || TRC.data, W.wh), W.why), convert: FIFO && FIFO.data ? FIFO.data.convert : null, prices: prices().map,
     date: String(r.cutoff || r.date || '').slice(0, 10), ref: r.id });
   return W.after;
 }
@@ -3557,16 +3586,18 @@ function whyView() {
   const store = !whySrv()
     ? `<div class="st-warn">สาเหตุเก็บในเครื่องนี้ไว้ก่อน — Deploy สคริปต์นับสต๊อก (stocktake-api.gs) รุ่น ${ST.WHY_V} ให้เก็บในชีต ทุกเครื่องเห็นตรงกัน แล้วกดส่งขึ้นชีตทีหลังได้</div>`
     : nLocal ? `<div class="st-warn">มีสาเหตุที่ใส่ไว้ในเครื่องนี้ ${f(nLocal)} รายการ ยังไม่ขึ้นชีต <button class="st-btn p" data-act="why-up" ${S.busy ? 'disabled' : ''}>ส่งขึ้นชีต</button></div>` : '';
-  const kp = t.kinds[REAL], d = TRC.data, pre = whyPre();
+  const kp = t.kinds[REAL], d = TRC.data, pre = whyPre(), wh = W.wh;
+  const whChips = WHY_WHS.map(([k, label]) => `<button class="st-chip ${wh[k] ? 'on' : ''}" data-whwh="${k}" aria-pressed="${wh[k] ? 'true' : 'false'}">${wh[k] ? '✓ ' : ''}${label}</button>`).join('');
   /* ลงปรับยอดนับใน TRcloud แล้ว แท็บ Stock = ยอดนับ ส่วนต่างหายหมด ต้องวางยอดก่อนนับไว้เทียบ */
   const preWarn = d.preErr ? `<div class="st-warn"><b>แท็บ Stock ก่อนนับ อ่านไม่ได้</b> — ${esc(d.preErr)} · ตอนนี้เทียบกับยอดปัจจุบันไปก่อน</div>`
     : !pre && r.status === 'ปิดแล้ว' ? `<div class="st-warn"><b>เทียบกับยอด TRcloud ปัจจุบัน</b> — ถ้าลงปรับยอดนับใน TRcloud ไปแล้ว ส่วนต่างจะหายเกือบหมด ·
         ในชีตสต๊อกเพิ่มแท็บ <b>Stock ก่อนนับ</b> (หน้าตาเหมือนแท็บ Stock) กับ <b>WH-Loss ก่อนนับ</b> (เหมือนแท็บ WH-Loss) วางยอด TRcloud ก่อนลงปรับยอด แล้วกด โหลด TRcloud ใหม่${d.v < 4 ? ' · ต้องวางสคริปต์ stock-api.gs รุ่น 4 ทับ แล้ว Deploy เวอร์ชันใหม่ก่อน' : ''}</div>` : '';
-  const lossWarn = pre ? (!pre.loss ? '<div class="st-warn">ไม่มีแท็บ WH-Loss ก่อนนับ — ยอด Loss ก่อนนับถือเป็น 0 (ตัวเลข หายเพิ่ม / เจอของที่เคยหาย อาจไม่ตรง)</div>' : '')
+  const lossWarn = !wh.loss ? '' : pre ? (!pre.loss ? '<div class="st-warn">ไม่มีแท็บ WH-Loss ก่อนนับ — ยอด Loss ก่อนนับถือเป็น 0 (ตัวเลข หายเพิ่ม / เจอของที่เคยหาย อาจไม่ตรง)</div>' : '')
     : !d.loss ? '<div class="st-warn">ไม่เจอแท็บ WH-Loss ในชีตสต๊อก — ยอดคลัง Loss ถือเป็น 0</div>' : '';
   return `${store}${preWarn}${lossWarn}
     <div class="st-tot">
-      <span>เทียบกับ TRcloud <b>${esc(whyBaseText())}</b>${pre ? ` · ${f(pre.n)} SKU` : ''} · โหลดเมื่อ <b>${hm(TRC.at)}</b></span><span>มูลค่าสต๊อกตาม TRcloud <b>${wBaht(t.stockV)}</b></span><span class="sp"></span>
+      <span>เทียบกับ TRcloud <b>${esc(whyBaseText())}</b>${pre ? ` · ${f(pre.n)} SKU` : ''} · โหลดเมื่อ <b>${hm(TRC.at)}</b></span>
+      <span class="wh-whs">คลังที่เทียบ ${whChips}</span><span>มูลค่าสต๊อกตาม TRcloud <b>${wBaht(t.stockV)}</b></span><span class="sp"></span>
       <button class="st-btn p" data-act="why-html" ${S.busy ? 'disabled' : ''}>สรุปให้หัวหน้า (HTML)</button>
       <button class="st-btn" data-act="why-xlsx" ${S.busy ? 'disabled' : ''}>Excel</button>
       <button class="st-btn" data-act="trc-load" ${S.busy || TRC_BUSY ? 'disabled' : ''}>โหลด TRcloud ใหม่</button>
@@ -3589,7 +3620,7 @@ function whyView() {
       <th>เบาะแส</th><th>ใส่แล้ว</th><th class="num">ยังไม่รู้</th><th>สาเหตุ</th><th class="num">ชิ้น</th><th>หมายเหตุ / เลขเอกสาร</th><th></th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="14" class="mu">${all.length ? 'ไม่มีรายการตามที่กรอง' : 'ยอดนับตรงกับ TRcloud ทุก SKU'}</td></tr>`}</tbody></table></div>
     ${list.length > AN_LIMIT ? `<div class="st-note">แสดง ${AN_LIMIT} จาก ${f(list.length)} SKU — กดชิปหรือค้นหาเพื่อกรอง (Excel มีครบ)</div>` : ''}
-    <div class="st-note">ต่าง = นับได้ − TRcloud (WH-02 + WH-QA) · กดชิปเบาะแสให้เติมสาเหตุกับจำนวนให้ แล้วกด ใส่ (Enter ก็ได้) · SKU เดียวใส่ได้หลายสาเหตุ ·
+    <div class="st-note">ต่าง = นับได้ − TRcloud (${esc(whyWhText(wh))})${wh.loss ? ' · ติ๊ก WH-Loss = ยอด TRcloud รวมของที่ลง Loss ไว้รอบก่อน' : ''}${!(wh.main && wh.qa) ? ' · คลังที่ไม่ติ๊ก ไม่เอาทั้งยอดนับและยอด TRcloud' : ''} · กดชิปเบาะแสให้เติมสาเหตุกับจำนวนให้ แล้วกด ใส่ (Enter ก็ได้) · SKU เดียวใส่ได้หลายสาเหตุ ·
       ฝั่ง TRcloud (เอกสารค้าง เบิกผิดรหัส สลับสี/ไซซ์) ต้องลงเอกสารใน TRcloud เอง · นับผิด ต้องแก้สมุดเองด้วย · หาย/เกินจริง = ยืนยันว่าต่างจริง ยังนับเป็นส่วนต่าง ·
       ส่วนต่างเหลือหลังแก้ = หาย/เกินจริง + ยังไม่รู้สาเหตุ · ${pre ? 'เทียบยอด TRcloud ก่อนนับ: Excel ไม่มีชีตลง TRcloud (ลงปรับยอดนับไปแล้ว)' : 'Excel มีชีต ลง TRcloud หลังแก้ (ใช้หลังลงเอกสารฝั่ง TRcloud ครบ)'} · แอปไม่แก้ TRcloud หรือสมุด</div>`;
 }
@@ -3650,10 +3681,10 @@ async function whyXlsx() {
   await job('กำลังสร้างไฟล์ Excel…', async () => {
     const X = await xlsxLib();
     const wb = X.utils.book_new();
-    const meta = { id: r.id, name: r.name, cutoff: r.cutoff, trcAt: new Date(TRC.at).toLocaleString('th-TH'), base: whyBaseText(), approvedBy: r.status === 'ปิดแล้ว' ? r.approvedBy : '' };
+    const meta = { id: r.id, name: r.name, cutoff: r.cutoff, trcAt: new Date(TRC.at).toLocaleString('th-TH'), base: whyBaseText(), whs: whyWhText(W.wh), approvedBy: r.status === 'ปิดแล้ว' ? r.approvedBy : '' };
     const sheets = ST.whyBook(W.why, W.clues, meta);
     /* เทียบยอดก่อนนับ = ลงปรับยอดนับใน TRcloud ไปแล้ว ไฟล์ลง TRcloud หลังแก้ใช้ลงไม่ได้ จึงไม่ใส่ */
-    if (!whyPre()) {
+    if (!whyPre() && W.wh.main && W.wh.qa) {
       const trc = ST.trcBook(k2, { id: r.id, name: r.name, date: String(r.cutoff || r.date || '').slice(0, 10), cutoff: r.cutoff })[0];
       sheets.splice(2, 0, { name: 'ลง TRcloud หลังแก้', aoa: trc.aoa, cols: trc.cols });
     }
@@ -3741,7 +3772,7 @@ td.k{font-weight:600;white-space:nowrap}td.nm{color:var(--mu)}.pos{color:var(--g
 <div class="sub">รอบ ${esc(r.id)} · เทียบยอดนับกับ TRcloud แล้วตามหาสาเหตุของส่วนต่างทีละ SKU</div>
 <div class="meta"><span>วันนับ <b>${day(r.date)}</b></span><span>ตัดยอด <b>${day(r.cutoff)}</b></span>
 ${closed ? `<span>อนุมัติยอดนับ <b>${day(r.approvedAt)}</b> · ${esc(r.approvedBy)}</span>` : '<span><b>ยังไม่อนุมัติยอดนับ (ร่าง)</b></span>'}
-<span>${whyPre() ? 'ยอด TRcloud <b>ก่อนนับ</b>' : `ยอด TRcloud ณ <b>${esc(new Date(TRC.at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }))}</b>`}</span></div></header>
+<span>${whyPre() ? 'ยอด TRcloud <b>ก่อนนับ</b>' : `ยอด TRcloud ณ <b>${esc(new Date(TRC.at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }))}</b>`}</span><span>คลังที่เทียบ <b>${esc(whyWhText(W.wh))}</b></span></div></header>
 <section class="hero"><div class="box"><div class="lbl">ส่วนต่างที่เหลือหลังตามหา (ขาด + เกิน ไม่หักกัน · ราคาทุน)</div>
 <span class="big">${wBaht(t.after.value)}</span><div class="mu">${pctOf(t.after.value, t.stockV)} ของมูลค่าสต๊อก · สุทธิ ${wBahtS(t.after.net)} (${pctOf(t.after.net, t.stockV)})</div>
 <div class="flow"><div class="v"><small>ส่วนต่างก่อนตามหา</small>${wBaht(t.before.value)} · ${pctOf(t.before.value, t.stockV)}</div><span>→</span>
@@ -3757,7 +3788,7 @@ ${closed ? `<span>อนุมัติยอดนับ <b>${day(r.approvedAt)
 <div class="k4" style="--c:var(--green)"><div class="t">ได้ของคืน</div><b>${wBaht(v2.found)}</b><p>${n(k2.found)} ชิ้น · ก่อนตามหา ${wBaht(v1.found)}</p></div>
 <div class="k4" style="--c:var(--red)"><div class="t">หายเพิ่ม</div><b>${wBaht(v2.lossNew)}</b><p>${n(k2.lossNew)} ชิ้น · ก่อนตามหา ${wBaht(v1.lossNew)}</p></div>
 <div class="k4" style="--c:var(--amber)"><div class="t">เกินเพิ่ม</div><b>${wBaht(v2.overNew)}</b><p>${n(k2.overNew)} ชิ้น · ก่อนตามหา ${wBaht(v1.overNew)}</p></div>
-<div class="k4" style="--c:var(--blue)"><div class="t">สุทธิ (นับได้ − TRcloud)</div><b>${wBahtS(-(v2.net || 0))}</b><p>ก่อนตามหา ${wBahtS(-(v1.net || 0))}</p></div></div>
+<div class="k4" style="--c:var(--blue)"><div class="t">สุทธิ (นับได้ − TRcloud)</div><b>${wBahtS(t.after.net)}</b><p>ก่อนตามหา ${wBahtS(t.before.net)}</p></div></div>
 ${entRows ? `<h2>สาเหตุที่เจอ 15 อันดับแรก <small>ตามมูลค่า</small></h2><div class="box" style="padding:8px 14px"><table><thead><tr><th>SKU</th><th class="hm">สินค้า</th><th>สาเหตุ</th><th class="n">ชิ้น</th><th class="n">มูลค่า</th><th class="hm">หมายเหตุ</th></tr></thead><tbody>${entRows}</tbody></table></div>` : ''}
 ${realRows ? `<h2>ยืนยันหาย/เกินจริง <small>ลง WH-Loss ตามจริง</small></h2><div class="box" style="padding:8px 14px"><table><thead><tr><th>SKU</th><th class="hm">สินค้า</th><th class="n">จำนวน</th><th class="n">มูลค่า</th><th class="hm">หมายเหตุ</th></tr></thead><tbody>${realRows}</tbody></table></div>` : ''}
 ${unkRows ? `<h2>ยังไม่รู้สาเหตุ 15 อันดับแรก <small>ต้องตามหาต่อ</small></h2><div class="box" style="padding:8px 14px"><table><thead><tr><th>SKU</th><th class="hm">สินค้า</th><th class="n hm">TRcloud</th><th class="n hm">นับได้</th><th class="n">ต่าง</th><th class="n">ยังไม่รู้</th><th class="n">มูลค่า</th></tr></thead><tbody>${unkRows}</tbody></table></div>` : ''}
@@ -4306,6 +4337,7 @@ document.addEventListener('click', (e) => {
   if (d.open) { OPEN.has(d.open) ? OPEN.delete(d.open) : OPEN.add(d.open); paintBody(); return; }
   if (d.keep) { keepDay1(d.keep, !!d.back); return; }
   /* ตามหา diff: ชิปเบาะแสเติมสาเหตุกับจำนวนให้ · ใส่ · ลบ */
+  if (d.whwh) { whyWhSet(d.whwh); return; }
   if (d.wclue !== undefined) { const c = (whyRes().clues[d.wclue] || [])[+d.wi]; if (c) { WHYF[d.wclue] = { kind: c.kind, qty: c.qty || '', note: c.text }; paintBody(); } return; }
   if (d.wadd) { whyAdd(d.wadd); return; }
   if (d.fxsave) { fixSave(d.fxsave); return; }

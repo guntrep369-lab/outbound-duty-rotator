@@ -3623,10 +3623,16 @@
    * convert = tx-fifo convert (คู่ SKU แปลง) ไม่มีก็ได้
    * @returns {Object} key → [{kind, qty, text}] qty = จำนวนที่เบาะแสนี้น่าจะอธิบายได้ (0 = แค่ให้ดู)
    */
-  function whyClues(res, convert) {
+  /** ยอด TRcloud ที่เทียบ (WH-02 + QA + WH-Loss ถ้าเลือก) กับยอดนับ ราย SKU · คลังที่ไม่เลือก หน้าเว็บตัดออกก่อนส่งเข้า trcRecon แล้ว */
+  function whyTC(x, opt) {
+    var t = round3(x.t02 + x.tqa + (opt && opt.loss ? x.loss || 0 : 0)), c = round3(x.c02 + x.cqa);
+    return { t: t, c: c, d: round3(c - t) };
+  }
+
+  function whyClues(res, convert, opt) {
     var items = ((res && res.items) || []).filter(function (x) { return x.inTrc; });
     var by = {}, out = {};
-    items.forEach(function (x) { x.d = round3(x.c02 + x.cqa - x.t02 - x.tqa); by[x.key] = x; });
+    items.forEach(function (x) { x.d = whyTC(x, opt).d; by[x.key] = x; });
     var sg = function (n) { return (n > 0 ? '+' : '') + f3(n); };
     var name = function (x) { return x.sku; };
     function add(x, c) { (out[x.key] = out[x.key] || []).push(c); }
@@ -3662,7 +3668,7 @@
     });
     items.forEach(function (x) {
       if (!x.d) return;
-      var t = round3(x.t02 + x.tqa), c = round3(x.c02 + x.cqa);
+      var tc = whyTC(x, opt), t = tc.t, c = tc.c;
       /* สมุดกับ TRcloud ไม่ตรงกัน และสมุดใกล้ยอดนับกว่า = TRcloud น่าจะขาดเอกสาร */
       if (x.bk !== t && Math.abs(x.bk - c) < Math.abs(t - c)) {
         add(x, { kind: WHY.DOC, qty: round3(Math.min(Math.abs(x.d), Math.abs(x.bk - t))),
@@ -3685,7 +3691,7 @@
    *   by {สาเหตุ: จำนวนที่ใช้}, rest ส่วนต่างที่เหลือหลังแก้ (มีเครื่องหมาย), over ใส่เกิน, list สาเหตุของ SKU
    *   tot: stockV มูลค่า TRcloud, before/after {skus, units, value (ไม่หักกัน), net (หักกัน)}, kinds, unknown, done, noPrice
    */
-  function whyCalc(res, list) {
+  function whyCalc(res, list, opt) {
     var mine = {};
     (list || []).forEach(function (w) { if (w && w.sku && WHY_LIST.indexOf(w.kind) >= 0 && +w.qty > 0) (mine[norm(w.sku)] = mine[norm(w.sku)] || []).push(w); });
     var zero = function () { return { skus: 0, units: 0, value: 0 }; };
@@ -3695,7 +3701,7 @@
     var items = [];
     ((res && res.items) || []).forEach(function (x) {
       if (!x.inTrc) return;
-      var p = x.price, t = round3(x.t02 + x.tqa), c = round3(x.c02 + x.cqa), d = round3(c - t), ws = mine[x.key] || [];
+      var tc = whyTC(x, opt), p = x.price, t = tc.t, c = tc.c, d = tc.d, ws = mine[x.key] || [];
       if (p !== null) { tot.stockV += t * p; tot.countV += c * p; }
       if (!d && !ws.length) return;
       var abs = Math.abs(d), sgn = d < 0 ? -1 : 1, room = abs, use = {}, ex = 0, real = 0, given = 0;
@@ -3769,7 +3775,7 @@
     var pct = function (v) { return t.stockV ? Math.round(v / t.stockV * 10000) / 100 + '%' : ''; };
     var a3 = [['หัวข้อ', 'ค่า'],
       ['รหัสรอบ', m.id || ''], ['ชื่อรอบ', m.name || ''], ['เวลาตัดยอด', m.cutoff || ''], ['อนุมัติยอดนับ', m.approvedBy || 'ยังไม่อนุมัติ'],
-      ['สต๊อก TRcloud โหลดเมื่อ', m.trcAt || ''], ['ยอด TRcloud ที่เทียบ', m.base || 'ยอดปัจจุบัน (แท็บ Stock)'], ['มูลค่าสต๊อกตาม TRcloud (ราคาทุน)', Math.round(t.stockV)],
+      ['สต๊อก TRcloud โหลดเมื่อ', m.trcAt || ''], ['ยอด TRcloud ที่เทียบ', m.base || 'ยอดปัจจุบัน (แท็บ Stock)'], ['คลังที่เทียบ', m.whs || 'WH-02 + QA'], ['มูลค่าสต๊อกตาม TRcloud (ราคาทุน)', Math.round(t.stockV)],
       ['ส่วนต่างก่อนตามหา: SKU', t.before.skus], ['ส่วนต่างก่อนตามหา: ชิ้น (ขาด+เกิน)', t.before.units], ['ส่วนต่างก่อนตามหา: มูลค่า (ขาด+เกิน)', t.before.value],
       ['ส่วนต่างก่อนตามหา: % ของสต๊อก', pct(t.before.value)], ['ส่วนต่างก่อนตามหา: มูลค่าสุทธิ (นับ − TRcloud)', t.before.net]]
       .concat(WHY_LIST.map(function (k) { var x = t.kinds[k]; return [k + ' (' + WHY_FIX[k] + ')', x.skus + ' SKU · ' + x.units + ' ชิ้น · ' + x.value + ' บาท']; }))
