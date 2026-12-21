@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════
-// Google Apps Script — Stock API v3
+// Google Apps Script — Stock API v4
 // วิธีใช้:
 // 1. เปิด Google Sheet สต๊อก
 // 2. Extensions → Apps Script → วางโค้ดนี้ทับของเดิม → Save
@@ -9,10 +9,12 @@
 //
 // เรียกแบบเดิม (หน้าเทียบ Order หน้าสต๊อก) ได้ array ของแท็บ Stock เหมือน v2 ทุกอย่าง
 // ?api=stock-all  ให้หน้านับสต๊อกใหญ่ แท็บกระทบ TRcloud:
-//   { app: 'stock', v: 3, at, stock: [...], loss: [...] | null, cost: [...] | null, tabs: {stock, loss, cost} }
+//   { app: 'stock', v: 4, at, stock: [...], loss: [...] | null, cost: [...] | null, tabs: {stock, loss, cost}, pre: {...} | null }
 //   loss = แท็บ WH-Loss (ยอดคงเหลือในคลัง WH-Loss จาก TRcloud: SKU กับจำนวน)
 //   cost = แท็บ ราคาทุน (SKU กับราคาทุนต่อชิ้น)
 //   ไม่มีแท็บ = null · ชื่อแท็บพิมพ์ต่างนิดหน่อยได้ (WH Loss, wh-loss)
+//   pre = ยอด TRcloud ก่อนนับสต๊อก ให้แท็บตามหา diff (รุ่น 4): { stock: แท็บ Stock ก่อนนับ, loss: แท็บ WH-Loss ก่อนนับ | null, tabs }
+//         ไม่มีแท็บ Stock ก่อนนับ = null · หน้าตาเหมือนแท็บ Stock / WH-Loss วางยอดก่อนลงปรับยอดนับใน TRcloud
 //   หัวตารางไม่ต้องอยู่แถว 1 (ไฟล์ export จาก TRcloud มักมีชื่อรายงานอยู่ข้างบน) หาแถวที่มีคำว่า SKU หรือ รหัสสินค้า
 // สคริปต์อ่านอย่างเดียว ไม่เขียนอะไรลงชีต
 // ════════════════════════════════════════════════════
@@ -20,7 +22,9 @@
 const SHEET_NAME = 'Stock';     // ← แก้ชื่อ Sheet ตรงนี้
 const LOSS_SHEET = 'WH-Loss';
 const COST_SHEET = 'ราคาทุน';
-const VERSION = 3;
+const PRE_STOCK = 'Stock ก่อนนับ';     // ยอด TRcloud ก่อนนับสต๊อก (แท็บตามหา diff)
+const PRE_LOSS = 'WH-Loss ก่อนนับ';
+const VERSION = 4;
 
 function doGet(e) {
   try {
@@ -32,10 +36,12 @@ function doGet(e) {
       if (!stock) return respond({ error: 'ไม่พบ Sheet: ' + SHEET_NAME });
       const loss = tab_(ss, LOSS_SHEET);
       const cost = tab_(ss, COST_SHEET);
+      const pre = tab_(ss, PRE_STOCK), preLoss = pre ? tab_(ss, PRE_LOSS) : null;
       return respond({
         app: 'stock', v: VERSION, at: Date.now(),
         stock: stock.rows, loss: loss ? loss.rows : null, cost: cost ? cost.rows : null,
         tabs: { stock: stock.name, loss: loss ? loss.name : '', cost: cost ? cost.name : '' },
+        pre: pre ? { stock: pre.rows, loss: preLoss ? preLoss.rows : null, tabs: { stock: pre.name, loss: preLoss ? preLoss.name : '' } } : null,
       });
     }
 

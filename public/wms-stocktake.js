@@ -3437,6 +3437,15 @@
     if (!old) {
       out.loss = side(json.loss, [/loss/i, /คงเหลือ|จำนวน|qty|total|ยอด/i], 'loss');
       out.cost = side(json.cost, [/ราคาทุน|ทุน|cost/i, /ราคา|price/i], 'cost');
+      /* ยอด TRcloud ก่อนนับ (stock-api รุ่น 4 แท็บ Stock ก่อนนับ / WH-Loss ก่อนนับ) ให้แท็บตามหา diff · ราคาทุนใช้ชุดเดียวกัน
+         อ่านไม่ได้ไม่ทำให้แท็บกระทบ TRcloud พัง แค่เก็บข้อความไว้เตือน */
+      if (json.pre && Array.isArray(json.pre.stock)) {
+        try {
+          out.pre = trcParse({ v: json.v, at: json.at, stock: json.pre.stock, loss: json.pre.loss, cost: null, tabs: json.pre.tabs || {} });
+          out.pre.cost = out.cost;
+          if (out.cols.cost) out.pre.cols.cost = out.cols.cost;
+        } catch (e) { out.preErr = e.message; }
+      }
     }
     return out;
   }
@@ -3760,7 +3769,7 @@
     var pct = function (v) { return t.stockV ? Math.round(v / t.stockV * 10000) / 100 + '%' : ''; };
     var a3 = [['หัวข้อ', 'ค่า'],
       ['รหัสรอบ', m.id || ''], ['ชื่อรอบ', m.name || ''], ['เวลาตัดยอด', m.cutoff || ''], ['อนุมัติยอดนับ', m.approvedBy || 'ยังไม่อนุมัติ'],
-      ['สต๊อก TRcloud โหลดเมื่อ', m.trcAt || ''], ['มูลค่าสต๊อกตาม TRcloud (ราคาทุน)', Math.round(t.stockV)],
+      ['สต๊อก TRcloud โหลดเมื่อ', m.trcAt || ''], ['ยอด TRcloud ที่เทียบ', m.base || 'ยอดปัจจุบัน (แท็บ Stock)'], ['มูลค่าสต๊อกตาม TRcloud (ราคาทุน)', Math.round(t.stockV)],
       ['ส่วนต่างก่อนตามหา: SKU', t.before.skus], ['ส่วนต่างก่อนตามหา: ชิ้น (ขาด+เกิน)', t.before.units], ['ส่วนต่างก่อนตามหา: มูลค่า (ขาด+เกิน)', t.before.value],
       ['ส่วนต่างก่อนตามหา: % ของสต๊อก', pct(t.before.value)], ['ส่วนต่างก่อนตามหา: มูลค่าสุทธิ (นับ − TRcloud)', t.before.net]]
       .concat(WHY_LIST.map(function (k) { var x = t.kinds[k]; return [k + ' (' + WHY_FIX[k] + ')', x.skus + ' SKU · ' + x.units + ' ชิ้น · ' + x.value + ' บาท']; }))
