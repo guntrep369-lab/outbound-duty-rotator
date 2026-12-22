@@ -273,6 +273,11 @@ async function story({ api, login }) {
   await step('A กลับรายการที่ตัดเบิก', () => api.undo(cutRows.find((m) => m.kind === 'out').id, ''));
   await login('c');
   await step('C อ่านแถวนับตัดเบิก', async () => (await api.load(D(-1), D(-1))).moves.filter((m) => m.cnt != null || m.kind === 'undo').map((m) => [m.item, m.kind, m.qty, m.cnt, m.who, m.note]));
+  // 🛡 จุดสั่งแนะนำ: ส่งแค่ min_qty หลายรายการ ช่องอื่นอยู่เดิม · คนดูตั้งไม่ได้
+  await step('C ตั้งจุดสั่ง', () => api.saveItems([{ id: 'S0001', min_qty: 26 }]));
+  await login('a');
+  await step('A ตั้งจุดสั่งจากค่าแนะนำ', async () => (await api.saveItems([{ id: 'S0001', min_qty: 26 }, { id: 'S0002', min_qty: 5 }])).items
+    .filter((i) => i.id === 'S0001' || i.id === 'S0002').map((i) => [i.id, i.name, i.unit, i.min_qty, i.price, i.lead_days]));
   return out;
 }
 
@@ -428,6 +433,8 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
       ['S0001', 'out', -2, Q.S0001 - 2], ['S0002', 'adj', 0, Q.S0002], ['S0004', 'adj', 1.5, Q.S0004 + 1.5],
       ['S0002', 'undo', 0, Q.S0002], ['S0001', 'undo', 2, Q.S0001 - 2],
     ]);
+    expect(at('C ตั้งจุดสั่ง')).toMatch(/^ERR /);
+    expect(at('A ตั้งจุดสั่งจากค่าแนะนำ')).toEqual([['S0001', 'กล่อง A สมมติ', 'กล่อง', 26, 12.5, 5], ['S0002', 'เทปใส สมมติ', 'ชิ้น', 5, 34, 7]]);
   });
 });
 

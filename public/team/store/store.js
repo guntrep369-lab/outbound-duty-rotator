@@ -57,6 +57,8 @@
  *                                     ส่งครบ % = เฉลี่ยแต่ละรายการแต่ละงวด (ได้ภายในวันงวด ÷ ที่ขอ) · ช้าเฉลี่ย = วันที่ได้ครบ − วันงวด (เฉพาะที่มาช้า)
  *                                     ค้างอยู่ = งวดที่เลยแล้วยังมาไม่ครบ · ใบยกเลิกนับเฉพาะงวดก่อนวันยกเลิก · ไม่แบ่งงวด = 1 งวดที่วันของเข้า (ไม่มีวัน = ไม่นับ)
  *                                     ของเข้า = เบิก/รับ kind in + กลับรายการ undo ที่ผูกใบ (รับก่อนช่วงที่โหลด = ถือว่ามาทัน)
+ *                                     items = {ของ: {n งวด, late งวดที่ไม่ครบในวันงวด, days วันที่ช้ารวม}} — ย้ายที่ขาดไปงวดหน้า = ช้าถึงงวดถัดไป
+ *   safety(items, moves, po, o)       🛡 จุดสั่งแนะนำ (ของกันขาด) ต่อรายการ · o = {today, from, rows: plan()} — ดูกฎที่ตัวฟังก์ชัน
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamStore
  */
@@ -572,7 +574,7 @@
       var o = rec[m.po + '|' + m.item] || (rec[m.po + '|' + m.item] = {});
       o[m.day] = r2((o[m.day] || 0) + m.qty);
     });
-    var S = {}, bad = [];
+    var S = {}, bad = [], IT = {};
     (po || []).forEach(function (p) {
       var stop = p.status === 'cancel' ? bkkDay(p.closed) || p.day : '', sup = String(p.sup || '').trim() || 'ไม่ระบุร้าน';
       (p.lines || []).forEach(function (l) {
@@ -589,7 +591,7 @@
         var cum = function (d) { var s = pre; ds.forEach(function (x) { if (x <= d) s += days[x]; }); return r2(s); };
         var fin = function (need) { var s = pre; if (s >= need) return ''; for (var j = 0; j < ds.length; j++) { s = r2(s + days[ds[j]]); if (s >= need) return ds[j]; } return null; };
         var C = 0;
-        R.forEach(function (r) {
+        R.forEach(function (r, ri) {
           var prev = C; C = r2(C + r.qty);
           if (r.due < from || r.due >= t || (stop && r.due >= stop)) return;
           var ask = r2(r.qty + r.cut), got = Math.min(r.qty, Math.max(0, r2(cum(r.due) - prev))), end = r.qty > 0 ? fin(C) : null;
@@ -603,6 +605,12 @@
           if (ask > 0) { A.rs += got / ask; A.nl++; }
           if (st === 'late') A.lates.push(late);
           if (st !== 'ok') bad.push({ sup: sup, po: p.id, no: p.no, item: l.item, due: r.due, ask: ask, got: got, cut: r.cut, st: st, late: late, done: st === 'late' ? end : '' });
+          if (st !== 'cancel') {   // ต่อของ — ใช้เผื่อร้านส่งช้าในจุดสั่งแนะนำ
+            var I = IT[l.item] || (IT[l.item] = { n: 0, late: 0, days: 0 });
+            I.n++;
+            var ld = st === 'moved' ? (R[ri + 1] ? dayDiff(r.due, R[ri + 1].due) : 7) : late;
+            if (st !== 'ok' && ld > 0) { I.late++; I.days += ld; }
+          }
         });
       });
     });
@@ -613,8 +621,65 @@
         open: dl.filter(function (x) { return x.open; }).length };
     }).sort(function (a, b) { return a.okPct - b.okPct || b.n - a.n || (a.sup < b.sup ? -1 : 1); });
     bad.sort(function (a, b) { return a.due < b.due ? 1 : a.due > b.due ? -1 : a.no < b.no ? -1 : 1; });
-    return { rows: rows, bad: bad };
+    return { rows: rows, bad: bad, items: IT };
   }
+
+  /**
+   * 🛡 จุดสั่งแนะนำ = ของกันขาด — plan() สั่งเมื่อ คงเหลือ + ค้างรับ ≤ ใช้ต่อวัน × วันรอของ + จุดสั่ง
+   * ยอดใช้ต่อสัปดาห์: นับตัดเบิก ≥ 2 ครั้ง = ช่วงระหว่างวันนับ (3–21 วัน ปรับเป็นต่อ 7 วัน)
+   *                   ไม่งั้น = สัปดาห์ จ.–อา. ที่จบก่อนวันนี้ ตั้งแต่ของเริ่มมีข้อมูล · เอา 12 สัปดาห์ล่าสุด
+   * มี ≥ 4 สัปดาห์: กันยอดแกว่ง = 1.65 × SD ต่อสัปดาห์ × √(ช่วงเสี่ยง ÷ 7) — ไม่ขาด 19 จาก 20 รอบ
+   *                 ช่วงเสี่ยง = วันรอของ (+ 7 ถ้านับตัดเบิก เพราะเห็นของจริงสัปดาห์ละครั้ง)
+   *                 + กันร้านส่งช้า = ใช้ต่อวัน × ช้าเฉลี่ย (เฉพาะของที่ช้า ≥ 1 ใน 10 งวด ช่วง 6 เดือน) · อย่างน้อยใช้ 2 วัน
+   * ไม่ถึง 4 สัปดาห์: ชั่วคราว — กล่อง / เทป ใช้ 7 วัน · อื่น ๆ 3 วัน · ยังไม่มียอดใช้ = ไม่แนะนำ
+   * วันโปรไม่รวม (แท็บวันโปรคิดเพิ่มให้แยก) · flag: zero ยังเป็น 0 · low ต่ำกว่าแนะนำเกิน 30% · high พอใช้ ≥ 21 วัน และเกินแนะนำ 1.5 เท่า · ok · none
+   */
+  var SAFE_Z = 1.65, SAFE_N = 4, SAFE_W = 12;
+  function weekStart(d) { var x = new Date(d + 'T00:00:00Z').getUTCDay(); return addDays(d, -((x + 6) % 7)); }
+  function sdev(a) {
+    var m = a.reduce(function (s, x) { return s + x; }, 0) / a.length;
+    return Math.sqrt(a.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / (a.length - 1));
+  }
+  function safety(items, moves, po, o) {
+    o = o || {};
+    var t = o.today, U = useDays(moves), C = cutDays(moves), per = {}, f0 = {};
+    (o.rows || []).forEach(function (r) { per[r.id] = r.per || 0; });
+    // เริ่มนับสัปดาห์ตั้งแต่วันแรกที่มีเบิก — ก่อนหน้านั้นลงแค่รับเข้า ยังไม่ได้ลงเบิก ไม่ใช่สัปดาห์ที่ใช้ 0
+    Object.keys(U).forEach(function (k) { f0[k] = Object.keys(U[k]).sort()[0]; });
+    var L = supScore(po, moves, addDays(t, -182), t).items;
+    return (items || []).filter(function (i) { return i.active; }).map(function (i) {
+      var p = per[i.id] || 0, lead = i.lead_days || 0, smp = [], mode = 'week';
+      var cd = (C[i.id] || []).filter(function (d) { return d <= t && (!o.from || d >= o.from); });
+      if (cd.length >= 2) {
+        mode = 'cut';
+        for (var k = 1; k < cd.length; k++) {
+          var len = dayDiff(cd[k - 1], cd[k]);
+          if (len >= 3 && len <= 21) smp.push(r2(Math.max(0, sumUse(U[i.id], addDays(cd[k - 1], 1), cd[k])) / len * 7));
+        }
+      } else if (f0[i.id]) {
+        var a = o.from && o.from > f0[i.id] ? o.from : f0[i.id], ws = weekStart(a);
+        if (ws < a && a !== f0[i.id]) ws = addDays(ws, 7);   // ช่วงที่โหลดตัดกลางสัปดาห์ = ไม่ครบ ข้าม · สัปดาห์ที่เบิกครั้งแรกนับ
+        for (; addDays(ws, 6) < t; ws = addDays(ws, 7)) smp.push(Math.max(0, sumUse(U[i.id], ws, addDays(ws, 6))));
+      }
+      smp = smp.slice(-SAFE_W);
+      var exp = lead + (mode === 'cut' ? 7 : 0), S = L[i.id] || { n: 0, late: 0, days: 0 };
+      var late = S.late && S.late / S.n >= 0.1 ? r2(S.days / S.late) : 0;
+      var how = 'none', ss = null, sd = null, swing = 0, rule = null;
+      if (smp.length >= SAFE_N && smp.some(function (x) { return x > 0; })) {
+        how = 'stat'; sd = r2(sdev(smp)); swing = r2(SAFE_Z * sd * Math.sqrt(exp / 7));
+        ss = Math.ceil(r2(Math.max(swing + p * late, p * 2)));
+      } else if (p > 0) {
+        how = 'rule'; rule = /กล่อง|เทป|box|tape/i.test((i.cat || '') + ' ' + (i.name || '')) ? 7 : 3;
+        ss = Math.ceil(r2(p * rule));
+      }
+      if (ss != null && ss <= 0) { how = 'none'; ss = null; }
+      var cur = i.min_qty || 0;
+      var flag = ss == null ? 'none' : cur <= 0 ? 'zero' : cur < ss * 0.7 ? 'low' : p > 0 && cur / p >= 21 && cur > ss * 1.5 ? 'high' : 'ok';
+      return { id: i.id, item: i, per: p, lead: lead, mode: mode, exp: exp, weeks: smp, sd: sd, swing: swing, late: late, lateN: S.late, lateOf: S.n,
+        rule: rule, how: how, ss: ss, ssDays: ss != null && p > 0 ? r2(ss / p) : null, cur: cur, curDays: p > 0 ? r2(cur / p) : null, flag: flag };
+    });
+  }
+
   function arrivals(po, items, skip) {
     var lead = {}, out = [];
     (items || []).forEach(function (i) { lead[i.id] = i.lead_days || 0; });
@@ -715,6 +780,6 @@
     monthEnd: monthEnd, dowTh: dowTh, weekdays: weekdays, split: split, roundUse: roundUse, rounds: rounds, dueNow: dueNow,
     poRounds: poRounds, nextRound: nextRound, poLate: poLate, arrivals: arrivals, useModel: useModel, project: project, monthNeed: monthNeed,
     nextMonth: nextMonth, moveShort: moveShort, supScore: supScore,
-    kindOf: kindOf, cutDays: cutDays, cutWin: cutWin, useDays: useDays, sumUse: sumUse, costPerOrder: costPerOrder,
+    kindOf: kindOf, cutDays: cutDays, cutWin: cutWin, useDays: useDays, sumUse: sumUse, costPerOrder: costPerOrder, safety: safety, weekStart: weekStart,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

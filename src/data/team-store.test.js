@@ -383,7 +383,70 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
     expect(TS.supScore(po, moves, '2027-01-12', '2027-01-25').rows.map((x) => [x.sup, x.n, x.okPct])).toEqual([['ร้าน ข สมมติ', 2, 0], ['ร้าน ก สมมติ', 1, 0]]);
     // รับก่อนช่วงที่โหลดมา (got มากกว่าที่เห็นในประวัติ) = ถือว่ามาทัน
     expect(TS.supScore([po[1]], [], '2027-01-01', '2027-01-25').rows[0]).toMatchObject({ n: 1, ok: 1, okPct: 100, fill: 100 });
-    expect(TS.supScore([], [], '2027-01-01', '2027-01-25')).toEqual({ rows: [], bad: [] });
+    expect(TS.supScore([], [], '2027-01-01', '2027-01-25')).toEqual({ rows: [], bad: [], items: {} });
+  });
+});
+
+describe('store.js — 🛡 จุดสั่งแนะนำ (ของกันขาด)', () => {
+  const D = (n) => TS.addDays(T, n);   // T = ศ. 11 ธ.ค.
+  // กล่อง: นับตัดทุกศุกร์ · เทป: เบิกทุกอังคาร + ใบสั่งแบ่ง 4 งวด ร้านช้า 2 งวด (2 + 4 วัน) · ถุงมือ: ข้อมูลไม่ถึง 4 สัปดาห์ · S0004 ไม่มียอดใช้
+  const fixture = () => {
+    seq = 0;
+    const items = [item('S0001', { cat: 'กล่อง', lead_days: 5, qty: 300 }), item('S0002', { cat: 'เทป', lead_days: 3, min_qty: 4, qty: 20 }),
+      item('S0003', { cat: 'ของใช้', lead_days: 3, min_qty: 20, qty: 30 }), item('S0004', { lead_days: 3, qty: 10 })];
+    const moves = [mv(D(-42), 'S0001', 'in', 800)];
+    let c = 800;
+    [70, 84, 63, 77, 91].forEach((u, k) => { c -= u; moves.push(mv(D(-35 + 7 * k), 'S0001', 'out', -u, { cnt: c })); });
+    moves.push(mv('2026-11-09', 'S0002', 'in', 10));
+    [['2026-11-10', 10], ['2026-11-17', 12], ['2026-11-24', 8], ['2026-12-01', 10], ['2026-12-08', 9]].forEach(([d, q]) => moves.push(mv(d, 'S0002', 'out', -q, { who: 'สมมติ' })));
+    [['2026-11-12', 10], ['2026-11-21', 10], ['2026-11-26', 10], ['2026-12-07', 10]].forEach(([d, q]) => moves.push(mv(d, 'S0002', 'in', q, { po: 1 })));
+    moves.push(mv('2026-12-01', 'S0003', 'in', 36), mv('2026-12-02', 'S0003', 'out', -6, { who: 'สมมติ' }), mv('2026-12-01', 'S0004', 'in', 10));
+    const po = [{ id: 1, no: 'PO-1', sup: 'ร้านสมมติ', status: 'done', day: '2026-11-05', due: null,
+      lines: [{ item: 'S0002', qty: 40, got: 40, plan: ['2026-11-12', '2026-11-19', '2026-11-26', '2026-12-03'].map((due) => ({ due, qty: 10 })) }] }];
+    return { items, moves, po };
+  };
+  const run = (items, moves, po, o) => TS.safety(items, moves, po, { today: T, rows: TS.plan(items, moves, po, { today: T, days: 30, cover: 30 }), ...o });
+  const pick = (r) => ({ how: r.how, mode: r.mode, exp: r.exp, weeks: r.weeks, sd: r.sd, swing: r.swing, late: r.late, rule: r.rule, ss: r.ss, ssDays: r.ssDays, flag: r.flag });
+
+  it('supScore.items: งวดต่อของ + งวดที่ช้า + วันที่ช้ารวม · ย้ายที่ขาดไปงวดหน้า = ช้าถึงงวดถัดไป', () => {
+    const { moves, po } = fixture();
+    expect(TS.supScore(po, moves, D(-182), T).items).toEqual({ S0002: { n: 4, late: 2, days: 6 } });
+    seq = 0;
+    const po2 = [{ id: 2, no: 'PO-2', sup: 'ร้านสมมติ', status: 'done', day: '2026-11-05', due: null,
+      lines: [{ item: 'S0009', qty: 20, got: 20, plan: [{ due: '2026-11-12', qty: 5 }, { due: '2026-11-19', qty: 15 }], short: [{ due: '2026-11-12', qty: 5 }] }] }];
+    const mv2 = [mv('2026-11-12', 'S0009', 'in', 5, { po: 2 }), mv('2026-11-19', 'S0009', 'in', 15, { po: 2 })];
+    expect(TS.supScore(po2, mv2, D(-182), T).items).toEqual({ S0009: { n: 2, late: 1, days: 7 } });
+  });
+
+  it('นับตัดเบิก: ยอดใช้ต่อรอบนับ · ช่วงเสี่ยง = รอของ + 7 · ลงเบิก: สัปดาห์ จ.–อา. + ร้านส่งช้า · ข้อมูลน้อย = กฎชั่วคราว · ไม่มียอดใช้ = ไม่แนะนำ', () => {
+    const { items, moves, po } = fixture();
+    const R = run(items, moves, po);
+    expect(R.map(pick)).toEqual([
+      { how: 'stat', mode: 'cut', exp: 12, weeks: [84, 63, 77, 91], sd: 11.95, swing: 25.82, late: 0, rule: null, ss: 26, ssDays: 2.31, flag: 'zero' },
+      { how: 'stat', mode: 'week', exp: 3, weeks: [10, 12, 8, 10], sd: 1.63, swing: 1.76, late: 3, rule: null, ss: 6, ssDays: 4.62, flag: 'low' },
+      { how: 'rule', mode: 'week', exp: 3, weeks: [6], sd: null, swing: 0, late: 0, rule: 3, ss: 1, ssDays: 5, flag: 'high' },
+      { how: 'none', mode: 'week', exp: 3, weeks: [], sd: null, swing: 0, late: 0, rule: null, ss: null, ssDays: null, flag: 'none' },
+    ]);
+    expect(R[1]).toMatchObject({ lateN: 2, lateOf: 4, cur: 4, curDays: 3.08, per: 1.3 });
+  });
+
+  it('จุดสั่งพอดี = ok · ต่ำกว่าแนะนำเกิน 30% = low · ชื่อมีกล่องก็ใช้ 7 วัน · ร้านช้าน้อยกว่า 1 ใน 10 ไม่เผื่อ · ขั้นต่ำใช้ 2 วัน · from ตัดรอบนับก่อนช่วงที่โหลด', () => {
+    const { items, moves, po } = fixture();
+    items[0].min_qty = 26; items[1].min_qty = 6;
+    expect(run(items, moves, po).slice(0, 2).map((r) => r.flag)).toEqual(['ok', 'ok']);
+    items[0].min_qty = 18;
+    expect(run(items, moves, po)[0].flag).toBe('low');
+    items[2].cat = ''; items[2].name = 'กล่องพัสดุ สมมติ';
+    expect(run(items, moves, po)[2]).toMatchObject({ how: 'rule', rule: 7, ss: 2 });
+    // ร้านช้า 1 ใน 12 งวด → ไม่เผื่อ · ยอดใช้นิ่ง → ขั้นต่ำ 2 วัน
+    const po12 = [{ ...po[0], lines: [{ item: 'S0002', qty: 120, got: 120, plan: Array.from({ length: 12 }, (_, k) => ({ due: TS.addDays('2026-09-17', 7 * k), qty: 10 })) }] }];
+    const mv12 = moves.filter((m) => m.po !== 1);
+    po12[0].lines[0].plan.forEach((r, k) => mv12.push(mv(k === 3 ? TS.addDays(r.due, 2) : r.due, 'S0002', 'in', 10, { po: 1 })));
+    const r12 = run(items, mv12, po12)[1];
+    expect(r12).toMatchObject({ lateN: 1, lateOf: 12, late: 0 });
+    expect(r12.ss).toBe(3);   // แกว่ง 1.76 < ใช้ 2 วัน (2.6) → 3 · สัปดาห์ก่อนเบิกครั้งแรก (มีแค่รับเข้า) ไม่นับเป็นใช้ 0
+    expect(r12.weeks).toEqual([10, 12, 8, 10]);
+    expect(run(items, moves, po, { from: D(-20) })[0]).toMatchObject({ mode: 'cut', weeks: [91], how: 'rule', rule: 7 });
   });
 });
 
@@ -481,12 +544,23 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
 
   it('🏅 คะแนนร้าน: ปุ่มที่ 3 ในแท็บสั่งซื้อ (#order/sup) · โหลดย้อนไม่เกิน 400 วัน และครั้งเดียวต่อช่วง (ไม่วนโหลดซ้ำ) · Excel', () => {
     expect(html).toContain('<button type="button" data-om="sup">🏅 คะแนนร้าน</button>');
-    expect(html).toContain("if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' ? p[1] : 'plan';");
+    expect(html).toContain("if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';");
     expect(html).toContain("cap = TS.addDays(t, -400);");
     expect(html).toContain("if (RANGE.from > X.need && !spTried[X.need]) {");
     expect(html).toContain("spBusy = false; spTried[X.need] = true;");
     expect(html).toContain("S: TS.supScore(D.po, D.moves, from, t)");
     expect(html).toMatch(/download\('คลังของใช้-คะแนนร้าน-'/);
+  });
+
+  it('🛡 จุดสั่ง: มุมมองที่ 4 ในสั่งซื้อ (#order/safe) · หัวหน้าติ๊กแล้วบันทึกแค่ min_qty · ใช้ปกติมีปุ่มเตือนจุดสั่งไม่พอ', () => {
+    expect(html).toContain('<button type="button" data-om="safe">🛡 จุดสั่ง</button>');
+    expect(html).toContain("p[1] === 'safe' ? p[1] : 'plan'");
+    expect(html).toContain("TS.safety(D.items, D.moves, D.po, { today: today(), from: RANGE.from, rows: planRows() })");
+    expect(html).toContain('return { id: id, min_qty: n };');
+    expect(html).toContain('await api.saveItems(lines);');
+    expect(html).toContain('data-om="safe">🛡 จุดสั่งยังไม่พอ');
+    expect(html).toContain("ensureFrom(need)");
+    expect(html).toContain('id="o-safeinfo"');
   });
 
   it('🔢 นับสต๊อก: ค่าเริ่มเป็นนับตัดเบิก (post cut) · ✏ ปรับยอดแยกไว้แก้ยอดผิด · ควรสั่งแสดงคงเหลือคาด ≈ · สรุปเดือนมีค่าของใช้ต่อออเดอร์', () => {
