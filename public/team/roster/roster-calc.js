@@ -213,40 +213,32 @@
     return { base: base, min: min, hol: hol, need: min === null || hol ? null : Math.max(0, min - base) };
   }
   /**
-   * แถวชีต HR รายวัน (ชีตที่หัวหน้ากรอกให้ HR ทุกวัน) — วัน d ทั้งสองกะรวมกัน · null ถ้าวันนั้นไม่อยู่ในคาบไหน
+   * แถวชีต HR ของวัน d — แยกกะ แถวละกะ ตามลำดับกะ (เช้า บ่าย) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
+   * แผนก (B) = dept + ชื่อกะสั้น เช่น "Outbound เช้า" / "Outbound บ่าย" — ตรงกับตัวเลือกในชีต HR
    * ลำดับคอลัมน์ตามชีต (hrCells): A วันที่ · B แผนก · C พนักงานประจำที่มา · D OS ประจำที่มา · E OS เสริมขอ ·
    * F OS เสริมมาจริง · G เหตุผลเรียก OS เสริม · H รายละเอียด (G–H ว่างไว้ หัวหน้าเลือกในชีต) ·
    * I OT พนักงานประจำ (ชม.) · J คนทำ OT พนักงาน · K OT Outsource (ชม. — OS ประจำ + OS เสริม) · L คนทำ OT Outsource
-   * คนมานับแบบเดียวกับแถว "มาทำงาน" (headcount) · OT ประจำจาก ot['วัน|ชื่อ'] · OT OS เสริมจาก osExtra (osOt)
-   * miss = กะที่ขอ OS เสริมไว้แต่ยังไม่ใส่มาจริง → got เป็น null (ช่อง F ว่าง ไม่เดาตัวเลขให้ HR)
+   * คนมานับแบบเดียวกับแถว "มาทำงาน" (headcount) · OT แบ่งกะแบบเดียวกับสมุดกะ (otOf — ตามกลุ่มวันนั้น
+   * เว้นแต่หัวหน้ากะอื่นกรอกให้) · miss = ขอ OS เสริมไว้แต่ยังไม่ใส่มาจริง → got เป็น null (ช่อง F ว่าง ไม่เดาตัวเลขให้ HR)
    */
+  var HR_SH = { morning: 'เช้า', evening: 'บ่าย' };
   function hrDay(data, d, dept) {
     if (!perAt(data, d)) return null;
-    var X = data.osExtra || {}, ot = data.ot || {}, num = function (v) { return typeof v === 'number' ? v : null; };
-    var r = { date: d, dept: dept || 'Outbound', staff: 0, osr: 0, req: 0, got: 0, otStaffH: 0, otStaffN: 0, otOsH: 0, otOsN: 0, miss: [] };
-    G.WmsShifts.IDS.forEach(function (id) {
-      var hc = headcount(data, d, id), e = X[d + '|' + id] || {}, q = num(e.req), g = num(e.got), o = osOt(e);
-      r.staff += hc.staff; r.osr += hc.os; r.req += q || 0;
-      if (g !== null) r.got += g; else if (q) r.miss.push(id);
-      r.otOsH += o.hours; r.otOsN += o.people;
+    var X = data.osExtra || {}, num = function (v) { return typeof v === 'number' ? v : null; };
+    var sum = function (L) { return r2(L.reduce(function (a, x) { return a + x.h; }, 0)); };
+    return G.WmsShifts.IDS.map(function (id) {
+      var hc = headcount(data, d, id), e = X[d + '|' + id] || {}, q = num(e.req), g = num(e.got), o = otOf(data, d, id);
+      var st = o.people.filter(function (x) { return !x.os; }), os = o.people.filter(function (x) { return x.os; });
+      return { date: d, shift: id, dept: (dept || 'Outbound') + ' ' + (HR_SH[id] || id), staff: hc.staff, osr: hc.os,
+        req: q || 0, got: g !== null ? g : q ? null : 0, miss: g === null && !!q,
+        otStaffH: sum(st), otStaffN: st.length, otOsH: r2(sum(os) + o.os.hours), otOsN: os.length + o.os.people };
     });
-    [[data.employees, false], [data.outsource, true]].forEach(function (L) {
-      (L[0] || []).forEach(function (x) {
-        if (!x || typeof x.name !== 'string') return;
-        var h = Number(ot[d + '|' + x.name]) || 0;
-        if (h <= 0) return;
-        if (L[1]) { r.otOsH += h; r.otOsN++; } else { r.otStaffH += h; r.otStaffN++; }
-      });
-    });
-    if (r.miss.length) r.got = null;
-    r.otStaffH = r2(r.otStaffH); r.otOsH = r2(r.otOsH);
-    return r;
   }
   /** ช่อง A–L ของแถวชีต HR ตามลำดับในชีต — G เหตุผล / H รายละเอียด ว่าง */
   function hrCells(r) {
     return [r.date, r.dept, r.staff, r.osr, r.req, r.got === null ? '' : r.got, '', '', r.otStaffH, r.otStaffN, r.otOsH, r.otOsN];
   }
-  /** หลายแถวเป็นข้อความคั่นแท็บ — วางในชีตแล้วลงช่อง A–L ของแต่ละแถวเอง (ไม่มีหัวตาราง) */
+  /** หลายแถว (แถวละกะ) เป็นข้อความคั่นแท็บ — วางในชีตแล้วลงช่อง A–L ของแต่ละแถวเอง (ไม่มีหัวตาราง) */
   function hrTsv(rows) {
     return rows.map(function (r) {
       return hrCells(r).map(function (v) { return String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t');

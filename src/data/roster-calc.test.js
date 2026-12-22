@@ -96,7 +96,7 @@ describe('บอร์ดรายวัน (dayBoard) — ใครมา ใ�
   });
 });
 
-describe('แถวชีต HR รายวัน (hrDay / hrTsv) — คัดลอกไปวางในชีตที่ HR ให้กรอก', () => {
+describe('แถวชีต HR (hrDay / hrTsv) — แยกกะ แถวละกะ คัดลอกไปวางในชีตที่ HR ให้กรอก', () => {
   const w = {};
   for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
   const B = w.RosterCalc;
@@ -106,34 +106,43 @@ describe('แถวชีต HR รายวัน (hrDay / hrTsv) — คัด
     outsource: [{ name: 'โอ', group: 'A', dayOff: -1 }, { name: 'บี', group: 'B', dayOff: -1 }],
     periods: [{ id: 'p1', start: '2026-11-15', groupA: 'morning' }],
     holidays: [], overrides: { '2026-12-04|ข': 'SL' },
-    ot: { '2026-12-04|ก': 2, '2026-12-04|ง': 1.5, '2026-12-04|โอ': 3, '2026-12-05|ก': 0 },
+    ot: { '2026-12-04|ก': 2, '2026-12-04|ง': 1.5, '2026-12-04|โอ': 3, '2026-12-04|บี': 1, '2026-12-05|ก': 0, '2026-12-06|ค': 2 },
     osExtra: {
       '2026-12-04|morning': { req: 3, got: 2, ot: [{ name: 'สมชาย', h: 2 }, { n: 2, h: 1.5 }] },
       '2026-12-04|evening': { got: 1 },
       '2026-12-05|morning': { req: 2 },
+      // ค (กะเช้า) อยู่ต่อช่วงกะบ่าย หัวหน้ากะบ่ายกรอก OT ให้ — นับเป็นของกะบ่าย
+      '2026-12-06|evening': { otWho: { 'ค': 'หัวหน้าบ่าย' } },
     },
     shiftDefs: [],
   };
-  it('ศ. 4 ธ.ค. — สองกะรวมกัน: คนมา · OS เสริมขอ / มาจริง · OT แยกพนักงานกับ Outsource (OS ประจำ + OS เสริม)', () => {
-    const r = B.hrDay(D, '2026-12-04');
-    // กะเช้า: ก ค มา (ข ลาป่วย) + โอ · กะบ่าย: ง + บี
-    expect([r.staff, r.osr, r.req, r.got, r.miss]).toEqual([3, 2, 3, 3, []]);
-    expect([r.otStaffH, r.otStaffN, r.otOsH, r.otOsN]).toEqual([3.5, 2, 8, 4]);
-    expect(B.hrCells(r)).toEqual(['2026-12-04', 'Outbound', 3, 2, 3, 3, '', '', 3.5, 2, 8, 4]);
+  it('ศ. 4 ธ.ค. — สองแถว เช้า / บ่าย: คนมา · OS เสริมขอ / มาจริง · OT แยกพนักงานกับ Outsource ตามกะ', () => {
+    const [m, e] = B.hrDay(D, '2026-12-04');
+    // กะเช้า (กลุ่ม A): ก ค มา (ข ลาป่วย) + โอ · OT ก 2 · โอ 3 + OS เสริม สมชาย 2 + 2 คน × 1.5
+    expect(B.hrCells(m)).toEqual(['2026-12-04', 'Outbound เช้า', 2, 1, 3, 2, '', '', 2, 1, 8, 4]);
+    // กะบ่าย (กลุ่ม B): ง + บี · ไม่ได้ขอ OS เสริมแต่มา 1 · OT ง 1.5 · บี 1
+    expect(B.hrCells(e)).toEqual(['2026-12-04', 'Outbound บ่าย', 1, 1, 0, 1, '', '', 1.5, 1, 1, 1]);
+    expect([m.shift, e.shift, m.miss, e.miss]).toEqual(['morning', 'evening', false, false]);
   });
-  it('ขอ OS เสริมแต่ยังไม่ใส่มาจริง — ช่อง F ว่าง + บอกกะที่ขาด · OT 0 ไม่นับคน · นอกคาบ = null', () => {
-    const r = B.hrDay(D, '2026-12-05');
-    expect([r.req, r.got, r.miss, r.otStaffN, r.otOsN]).toEqual([2, null, ['morning'], 0, 0]);
-    expect(B.hrCells(r)[5]).toBe('');
+  it('ขอ OS เสริมแต่ยังไม่ใส่มาจริง — ช่อง F ว่างเฉพาะกะนั้น · OT 0 ไม่นับคน · นอกคาบ = null', () => {
+    const [m, e] = B.hrDay(D, '2026-12-05');
+    expect([m.req, m.got, m.miss, m.otStaffN, m.otOsN]).toEqual([2, null, true, 0, 0]);
+    expect([e.req, e.got, e.miss]).toEqual([0, 0, false]);
+    expect(B.hrCells(m)[5]).toBe('');
     expect(B.hrDay(D, '2026-11-01')).toBe(null);
   });
-  it('หลายวันเป็นข้อความคั่นแท็บ แถวละวัน 12 ช่อง (A–L) · แผนกเปลี่ยนได้ · ไม่มีแท็บ / ขึ้นบรรทัดหลุดในช่อง', () => {
-    const t = B.hrTsv([B.hrDay(D, '2026-12-04', 'Out\tbound'), B.hrDay(D, '2026-12-05')]);
+  it('OT ที่หัวหน้ากะอื่นกรอกให้ — ไปอยู่แถวกะนั้น (กติกาเดียวกับสมุดกะ)', () => {
+    const [m, e] = B.hrDay(D, '2026-12-06');
+    expect([m.otStaffH, m.otStaffN, e.otStaffH, e.otStaffN]).toEqual([0, 0, 2, 1]);
+  });
+  it('หลายวันเป็นข้อความคั่นแท็บ แถวละกะ 12 ช่อง (A–L) · แผนกเปลี่ยนได้ · ไม่มีแท็บ / ขึ้นบรรทัดหลุดในช่อง', () => {
+    const t = B.hrTsv(B.hrDay(D, '2026-12-04', 'Out\tbound').concat(B.hrDay(D, '2026-12-05')));
     const lines = t.split('\n');
-    expect(lines.length).toBe(2);
-    expect(lines.map((l) => l.split('\t').length)).toEqual([12, 12]);
-    expect(lines[0]).toBe('2026-12-04\tOut bound\t3\t2\t3\t3\t\t\t3.5\t2\t8\t4');
-    expect(lines[1].split('\t').slice(0, 6)).toEqual(['2026-12-05', 'Outbound', '4', '2', '2', '']);
+    expect(lines.length).toBe(4);
+    expect(lines.map((l) => l.split('\t').length)).toEqual([12, 12, 12, 12]);
+    expect(lines[0]).toBe('2026-12-04\tOut bound เช้า\t2\t1\t3\t2\t\t\t2\t1\t8\t4');
+    expect(lines[2].split('\t').slice(0, 6)).toEqual(['2026-12-05', 'Outbound เช้า', '3', '1', '2', '']);
+    expect(lines[3].split('\t').slice(0, 6)).toEqual(['2026-12-05', 'Outbound บ่าย', '1', '1', '0', '0']);
   });
 });
 
