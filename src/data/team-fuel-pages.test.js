@@ -43,7 +43,10 @@ describe('หน้าวันนี้ (team/index.html) — การ์ด�
   const html = read('team/index.html');
   it('โหลดตัวคิด / ฐาน / การ์ด เติมน้ำมัน · การ์ดอยู่บนสุดของหน้าวันนี้ · ช่องเติมน้ำมันอยู่ในแถวตัวเลข', () => {
     expect(html).toMatch(/<script src="fuel\/fuel\.js"><\/script>\s*<script src="fuel\/fuel-db\.js"><\/script>\s*<script src="fuel\/fuel-press\.js"><\/script>/);
-    expect(html).toContain("$('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '')");
+    // หัวหน้า: การ์ดบนสุด · พนักงาน: หน้าแบบสั้น (staffHome) — วันที่เป็นเวรมีแถวในต้องทำวันนี้ และการ์ดต่อท้ายรายการจนกว่าจะกดกลับคลัง
+    expect(html).toContain("$('td-body').innerHTML = t && staff ? staffHome(t, d, now)");
+    expect(html).toContain(": t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '')");
+    expect(html).toContain('if (fuelRow && !fuelRow.done) todo += fc;');
     expect(html).toContain('errTile(t.err) + fuelTile(t) + storeTile()');
     expect(html).toContain('storeSum(); loadPts(); rmLoad(); fuelLoad();');
   });
