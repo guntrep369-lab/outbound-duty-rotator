@@ -1,0 +1,291 @@
+// ส่งมอบด่วน — โหมดซ้อม (PickupDB.mem) ต้องทำตามกฎชุดเดียวกับฟังก์ชัน pickup_* + policy ของ Storage ใน supabase/team.sql
+// เดินเรื่องเดียวกันกับสองที่: โหมดซ้อม กับ SQL จริงบน PGlite (ผ่าน PickupDB.supa ตัวเดียวกับของจริง) ผลต้องเหมือนกันทุกขั้น
+// Storage จำลองแบบ Supabase: อัปโหลด = insert แถวใน storage.objects ผ่าน RLS · ลบ = delete ผ่าน RLS · ดู / โหลด = select ผ่าน RLS
+// ข้อมูลในเทสต์เป็นของสมมติทั้งหมด (เลขออเดอร์ ทะเบียน ชื่อ)
+import { describe, it, expect } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { STUB, SQL } from './team-pg.js';
+
+await import('../../public/team/team-db.js');
+await import('../../public/team/pickup/pickup.js');
+await import('../../public/team/pickup/pickup-db.js');
+await import('../../public/team/pickup/pickup-box.js');
+const T = globalThis.TeamDB;
+const P = globalThis.TeamPickup;
+const PDB = globalThis.PickupDB;
+
+const STORAGE = `
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], created_at timestamptz default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id),
+  name text not null, owner uuid, created_at timestamptz default now(), unique (bucket_id, name));
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
+grant select on storage.buckets to authenticated;
+`;
+
+const U = (n) => '00000000-0000-0000-0000-00000000000' + n;
+const EA = 'นายเอ สมมติ', EB = 'นายบี สมมติ';
+// [uid, อีเมล, ชื่อในทีม, บทบาท, ชื่อในตารางกะ] — พนักงานผูกชื่อในตารางกะ ชื่อในทีม = ชื่อเล่น
+const PEOPLE = {
+  a: [U(1), 'a@t.test', 'หัวหน้า ก', 'head', null], b: [U(2), 'b@t.test', 'หัวหน้ากะ ข', 'lead', null], c: [U(3), 'c@t.test', 'คนดู ค', 'viewer', null],
+  s1: [U(4), 's1@t.test', 'เอ', 'staff', EA], s2: [U(5), 's2@t.test', 'บี', 'staff', EB], x: [U(6), 'x@t.test', '', null, null],
+};
+const EMPLOYEES = [EA, EB].map((name, i) => ({ name, nick: ['เอ', 'บี'][i], group: 'A', dayOff: 0 }));
+const ID1 = 'aaaaaaaa-1111-4111-8111-11111111111a', ID2 = 'bbbbbbbb-2222-4222-8222-22222222222b', ID3 = 'cccccccc-3333-4333-8333-33333333333c';
+const FILES = ['car.jpg', 'boxes.jpg', 'load.jpg', 'sign.png'];
+const img = (t, type = 'image/jpeg') => new Blob([t], { type });
+const DENY = 'ไม่มีสิทธิ์ส่งรูปนี้ — ส่งได้เฉพาะเครื่องที่บันทึก ภายใน 30 วัน';
+
+/** PickupDB.supa คุยกับ PGlite ในฐานะคนที่ล็อกอินอยู่ — rpc แบบ TeamDB.rpc · storage แบบ supabase-js (คืน {data, error}) */
+async function pgSide() {
+  const db = new PGlite();
+  await db.exec(STUB); await db.exec(STORAGE); await db.exec(SQL);
+  for (const [uid, email, name, role, emp] of Object.values(PEOPLE)) {
+    await db.query('insert into auth.users values ($1, $2)', [uid, email]);
+    if (role) await db.query('insert into public.team_members (user_id, email, name, role, by, emp) values ($1, $2, $3, $4, $5, $6)', [uid, email, name, role, 'เทสต์', emp]);
+  }
+  let cur = null;
+  async function as(uid) {
+    await db.exec('reset role');
+    if (!uid) return;
+    await db.query('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)",
+      [uid, JSON.stringify({ sub: uid, role: 'authenticated' })]);
+  }
+  const blobs = new Map();
+  const seen = async (bucket, name) => (await db.query('select 1 from storage.objects where bucket_id = $1 and name = $2', [bucket, name])).rows.length > 0;
+  const bucketApi = (bucket) => ({
+    async upload(path, blob, opts) {
+      await as(null);
+      const b = (await db.query('select file_size_limit, allowed_mime_types from storage.buckets where id = $1', [bucket])).rows[0];
+      if (blob.size > b.file_size_limit) return { data: null, error: { message: 'The object exceeded the maximum allowed size', statusCode: '413' } };
+      const type = (opts && opts.contentType) || blob.type;
+      if (b.allowed_mime_types && !b.allowed_mime_types.includes(type)) return { data: null, error: { message: `mime type ${type} is not supported`, statusCode: '415' } };
+      await as(cur);
+      try {
+        await db.query('insert into storage.objects (bucket_id, name, owner) values ($1, $2, auth.uid())', [bucket, path]);
+      } catch (e) {
+        if (/duplicate key/.test(e.message)) return { data: null, error: { message: 'The resource already exists', statusCode: '409' } };
+        return { data: null, error: { message: e.message, statusCode: '403' } };
+      }
+      blobs.set(path, blob);
+      return { data: { path }, error: null };
+    },
+    async createSignedUrl(path, sec) {
+      await as(cur);
+      return (await seen(bucket, path)) ? { data: { signedUrl: 'https://signed.test/' + path + '?e=' + sec }, error: null }
+        : { data: null, error: { message: 'Object not found', statusCode: '404' } };
+    },
+    async download(path) {
+      await as(cur);
+      return (await seen(bucket, path)) ? { data: blobs.get(path), error: null } : { data: null, error: { message: 'Object not found', statusCode: '404' } };
+    },
+    async remove(paths) {
+      await as(cur);
+      const r = (await db.query('delete from storage.objects where bucket_id = $1 and name = any ($2) returning name', [bucket, paths])).rows;
+      r.forEach((x) => blobs.delete(x.name));
+      return { data: r, error: null };
+    },
+  });
+  const team = {
+    mode: 'pg',
+    async rpc(name, args) {
+      await as(cur);
+      const keys = Object.keys(args || {});
+      const sql = `select public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) r`;
+      const vals = keys.map((k) => { const v = args[k]; return v !== null && typeof v === 'object' ? JSON.stringify(v) : v; });
+      try { return (await db.query(sql, vals)).rows[0].r; } catch (e) { throw new Error(T.thai(e)); }
+    },
+    storage: { from: bucketApi },
+    onTables: () => () => {},
+  };
+  return {
+    api: PDB.open(team),
+    login: async (who) => { cur = PEOPLE[who][0]; },
+    age: async (id, days) => { await as(null); await db.query(`update public.pickup_rec set at = now() - interval '${days} days' where id = $1`, [id]); },
+  };
+}
+
+/** โหมดซ้อมเต็มทาง: TeamDB.mem (สมัคร / ขอเข้าทีม / อนุมัติ) + PickupDB.mem + รูปในที่เก็บในเครื่อง (PickupBox แบบหน่วยความจำ) */
+async function demoSide() {
+  const team = T.mem(null);
+  for (const k of Object.keys(PEOPLE)) await team.signUp(PEOPLE[k][1], 'pass123');
+  await team.signIn(PEOPLE.a[1], 'pass123'); await team.claimHead(PEOPLE.a[2]);
+  await team.kvSave([{ k: 'roster/employees', v: EMPLOYEES, base: 0 }], 'เทสต์');
+  for (const k of ['b', 'c', 's1', 's2']) { await team.signIn(PEOPLE[k][1], 'pass123'); await team.request(PEOPLE[k][2]); }
+  await team.signIn(PEOPLE.a[1], 'pass123');
+  for (const r of await team.requests()) {
+    const k = Object.keys(PEOPLE).find((x) => PEOPLE[x][1] === r.email);
+    await team.approve(r.user_id, PEOPLE[k][3], PEOPLE[k][4]);
+  }
+  const box = globalThis.PickupBox.memBox();
+  const api = PDB.open(team, null, box.files);
+  return { api, login: (who) => team.signIn(PEOPLE[who][1], 'pass123'), age: async (id, days) => api._age(id, days) };
+}
+
+/** เวลาเซิร์ฟเวอร์ / เวลาเครื่อง = มีค่าหรือไม่ (สองที่เวลาไม่ตรงกันอยู่แล้ว) · ลิงก์รูป = มีหรือไม่ */
+const norm = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v, (k, x) => {
+  if (k === 'at' || k === 'dev_at' || k === 'gone_at') return x ? 'T' : x;
+  return x;
+}));
+
+const good = (o = {}) => ({ id: ID1, kind: 'app', app: ' Lalamove ', orders: ['cr-90001', ' CR-90002 ', 'cr-90001', null], boxes: 3,
+  plate: ' 1กก   1234 ', link: '', plate_ok: true, bad: false, bad_note: 'ไม่ควรเก็บ', receiver: '  สมมติ   ใจดี ', files: FILES,
+  dev_at: new Date().toISOString(), ...o });
+
+async function story(side) {
+  const { api, login, age } = side;
+  const out = [];
+  const step = async (label, fn) => {
+    try { out.push([label, norm(await fn())]); } catch (e) { out.push([label, 'ERR ' + e.message]); }
+  };
+  const ups = async (id, names, by) => { const r = []; for (const n of names) r.push(await api.upload(id, n, img(by + ':' + n, n.endsWith('.png') ? 'image/png' : 'image/jpeg'))); return r; };
+
+  await login('x');
+  await step('X นอกทีม อ่าน', () => api.list());
+  await step('X นอกทีม บันทึก', () => api.save(good()));
+  await step('X นอกทีม ถามรูปครบ', () => api.upDone(ID1));
+  await login('c');
+  await step('C ดูอย่างเดียว บันทึก', () => api.save(good()));
+  await step('C อ่าน (ว่าง)', () => api.list());
+
+  await login('s1');
+  await step('S1 ไม่ใช่ object', () => api.save([1]));
+  await step('S1 id ผิด', () => api.save(good({ id: 'abc' })));
+  await step('S1 id ตัวใหญ่', () => api.save(good({ id: ID1.toUpperCase() })));
+  await step('S1 ไม่เลือกประเภท', () => api.save(good({ kind: 'bike' })));
+  await step('S1 แอปว่าง', () => api.save(good({ app: '   ' })));
+  await step('S1 แอปยาว', () => api.save(good({ app: 'ก'.repeat(41) })));
+  await step('S1 เลขออเดอร์ผิด', () => api.save(good({ orders: ['CR-1', 'ออเดอร์ไทย'] })));
+  await step('S1 เลขออเดอร์สั้น', () => api.save(good({ orders: ['AB'] })));
+  await step('S1 ไม่มีเลขออเดอร์', () => api.save(good({ orders: [' ', null] })));
+  await step('S1 เลขออเดอร์ไม่ใช่ array', () => api.save(good({ orders: 'CR-90001' })));
+  await step('S1 เลขออเดอร์ 31 เลข', () => api.save(good({ orders: Array.from({ length: 31 }, (_, i) => 'CR-' + (10000 + i)) })));
+  await step('S1 กล่อง 0', () => api.save(good({ boxes: 0 })));
+  await step('S1 กล่องทศนิยม', () => api.save(good({ boxes: 2.5 })));
+  await step('S1 กล่องเป็นข้อความ', () => api.save(good({ boxes: '3' })));
+  await step('S1 กล่อง 1000', () => api.save(good({ boxes: 1000 })));
+  await step('S1 ทะเบียนยาว', () => api.save(good({ plate: '1'.repeat(21) })));
+  await step('S1 ลิงก์ผิด', () => api.save(good({ link: 'lalamove.test/x' })));
+  await step('S1 ลิงก์มีเว้นวรรค', () => api.save(good({ link: 'https://a.test/x y' })));
+  await step('S1 หมายเหตุยาว', () => api.save(good({ bad: true, bad_note: 'ก'.repeat(201) })));
+  await step('S1 ไม่ใส่ชื่อผู้รับ', () => api.save(good({ receiver: '  ' })));
+  await step('S1 ชื่อผู้รับยาว', () => api.save(good({ receiver: 'ก'.repeat(61) })));
+  await step('S1 ไม่มีลายเซ็น', () => api.save(good({ files: ['car.jpg', 'boxes.jpg', 'load.jpg'] })));
+  await step('S1 ไฟล์ซ้ำ', () => api.save(good({ files: [...FILES, 'car.jpg'] })));
+  await step('S1 ไฟล์แปลก', () => api.save(good({ files: [...FILES, 'x7.jpg'] })));
+  await step('S1 ไฟล์ไม่ใช่ array', () => api.save(good({ files: 'car.jpg' })));
+  await step('S1 ยังไม่มีรายการ อ่าน', () => api.list());
+
+  await step('S1 บันทึก', () => api.save(good()));
+  await step('S1 ส่งซ้ำ (เน็ตหลุดตอนรอคำตอบ) ได้ของเดิม', () => api.save(good({ boxes: 9 })));
+  await step('S1 ถามรูปครบ (ยังไม่มี)', () => api.upDone(ID1));
+  await step('S1 ถามรูปครบ รายการไม่มีจริง', () => api.upDone(ID3));
+  await login('s2');
+  await step('S2 ใช้ id ซ้ำของคนอื่น', () => api.save(good({ receiver: 'คนอื่น' })));
+  await step('S2 ส่งรูปของรายการคนอื่น', () => api.upload(ID1, 'car.jpg', img('x')));
+  await login('c');
+  await step('C ดูอย่างเดียว ส่งรูป', () => api.upload(ID1, 'car.jpg', img('x')));
+  await login('s1');
+  await step('S1 ส่งรูปที่ไม่ได้แจ้งไว้', () => api.upload(ID1, 'x1.jpg', img('x')));
+  await step('S1 ส่งรูปรายการที่ไม่มี', () => api.upload(ID3, 'car.jpg', img('x')));
+  await step('S1 ส่งรูปใหญ่เกิน', () => api.upload(ID1, 'car.jpg', img(new Uint8Array(1048577))));
+  await step('S1 ส่งรูป 2 ใบ', () => ups(ID1, ['car.jpg', 'sign.png'], 's1'));
+  await step('S1 ถามรูปครบ (ขาด 2)', () => api.upDone(ID1));
+  await step('S1 ส่งรูปเดิมซ้ำ = ผ่าน ไม่ทับ', () => api.upload(ID1, 'car.jpg', img('ใหม่')));
+  await step('S1 ส่งรูปที่เหลือ', () => ups(ID1, ['boxes.jpg', 'load.jpg'], 's1'));
+  await step('S1 ถามรูปครบ', () => api.upDone(ID1));
+  await step('S1 ถามรูปครบอีกที', () => api.upDone(ID1));
+
+  await login('c');
+  await step('C อ่าน', () => api.list());
+  await step('C โหลดรูปรถ', async () => (await api.blob(ID1, 'car.jpg')).text());
+  await step('C ลิงก์รูป', async () => typeof (await api.url(ID1, 'sign.png')) === 'string');
+  await step('C โหลดรูปที่ไม่มี', () => api.blob(ID1, 'x1.jpg'));
+
+  await login('a');
+  await step('A ลูกค้ารับเอง มีลิงก์ กล่องบุบ', () => api.save(good({ id: ID2, kind: 'self', app: 'Grab', orders: ['wb-55501'], boxes: 1, plate: '',
+    link: ' https://track.test/a1 ', plate_ok: 'yes', bad: true, bad_note: '  มุมบุบ 1 กล่อง ', receiver: 'ลูกค้า สมมติ',
+    files: [...FILES, 'x1.jpg'], dev_at: '2020-01-01T00:00:00Z' })));
+  await step('A อ่าน (ใหม่ก่อน)', async () => (await api.list()).map((r) => r.id));
+  await step('A อ่านทีละ 1', async () => (await api.list(null, 1)).map((r) => r.id));
+  await step('A ถามรูปครบ ของคนอื่น', () => api.upDone(ID1));
+
+  await step('A ครบปีหรือยัง (ยัง)', () => api.due());
+  await step('A ลบรูปก่อนครบปี', () => api.remove([ID1 + '/car.jpg']));
+  await step('A บอกลบแล้ว ก่อนครบปี', () => api.gone(ID1));
+  await step('C โหลดรูปหลังลองลบ ยังอยู่', async () => { await login('c'); return (await api.blob(ID1, 'car.jpg')).text(); });
+
+  await age(ID1, 31);
+  await login('s1');
+  await step('S1 ส่งรูปหลัง 30 วัน', () => api.upload(ID1, 'x1.jpg', img('x')));
+  await age(ID1, 366);
+  await login('b');
+  await step('B ครบปี', () => api.due());
+  await step('B บอกลบแล้ว ทั้งที่รูปยังอยู่', () => api.gone(ID1));
+  await login('x');
+  await step('X นอกทีม ลบรูป', () => api.remove(FILES.map((f) => ID1 + '/' + f)));
+  await login('c');
+  await step('C ลบรูปอายุครบปี', () => api.remove([...FILES, 'x1.jpg'].map((f) => ID1 + '/' + f)));
+  await step('C บอกลบแล้ว', () => api.gone(ID1));
+  await step('C บอกลบแล้วซ้ำ', () => api.gone(ID1));
+  await step('C ครบปี (หมดแล้ว)', () => api.due());
+  await step('C ถามรูปครบ หลังลบ', () => api.upDone(ID1));
+  await step('C โหลดรูปหลังลบ', () => api.blob(ID1, 'car.jpg'));
+  await step('C บอกลบแล้ว รายการไม่มีจริง', () => api.gone(ID3));
+  await age(ID2, 400);
+  await login('s2');
+  await step('S2 ลบอัตโนมัติ (TeamPickup.purge)', () => P.purge(api));
+  await step('S2 อ่านหลังลบ', async () => (await api.list()).map((r) => [r.id, !!r.gone_at, r.up_ok]));
+  return out;
+}
+
+describe('ส่งมอบด่วน — โหมดซ้อมกับ SQL จริงได้ผลเดียวกันทุกขั้น', () => {
+  it('เรื่องเดียวกันทั้งเรื่อง', async () => {
+    const pg = await story(await pgSide());
+    const demo = await story(await demoSide());
+    expect(demo.length).toBe(pg.length);
+    for (let i = 0; i < pg.length; i++) expect([i, ...demo[i]]).toEqual([i, ...pg[i]]);
+    // จุดที่ต้องเป็นจริง (กันทั้งสองฝั่งผิดเหมือนกัน)
+    const get = (label) => pg.find((s) => s[0] === label)[1];
+    expect(get('X นอกทีม อ่าน')).toEqual([]);
+    expect(get('X นอกทีม บันทึก')).toBe('ERR ไม่มีสิทธิ์บันทึกส่งมอบ');
+    expect(get('C ดูอย่างเดียว บันทึก')).toBe('ERR ไม่มีสิทธิ์บันทึกส่งมอบ');
+    expect(get('S1 id ตัวใหญ่')).toBe('ERR รหัสรายการไม่ถูกต้อง');
+    expect(get('S1 เลขออเดอร์ผิด')).toBe('ERR เลขออเดอร์ "ออเดอร์ไทย" ไม่ถูกต้อง');
+    expect(get('S1 ไม่มีเลขออเดอร์')).toBe('ERR ใส่เลขออเดอร์อย่างน้อย 1 เลข');
+    expect(get('S1 กล่องเป็นข้อความ')).toBe('ERR จำนวนกล่องต้องเป็น 1–999');
+    expect(get('S1 ลิงก์มีเว้นวรรค')).toBe('ERR ลิงก์ติดตามต้องขึ้นต้นด้วย https://');
+    expect(get('S1 ไฟล์แปลก')).toBe('ERR รูปไม่ครบ — ต้องมีรูปรถ กล่องทั้งหมด กล่องบนรถ และลายเซ็นผู้รับ');
+    expect(get('S1 บันทึก')).toMatchObject({ id: ID1, kind: 'app', app: 'Lalamove', orders: ['CR-90001', 'CR-90002'], boxes: 3, plate: '1กก 1234',
+      link: '', plate_ok: null, bad: false, bad_note: '', receiver: 'สมมติ ใจดี', files: FILES, up_ok: false, by: 'เอ', at: 'T', dev_at: 'T', gone_at: null });
+    expect(get('S1 บันทึก')).not.toHaveProperty('uid');
+    expect(get('S1 ส่งซ้ำ (เน็ตหลุดตอนรอคำตอบ) ได้ของเดิม')).toMatchObject({ boxes: 3 });
+    expect(get('S2 ใช้ id ซ้ำของคนอื่น')).toBe('ERR รหัสรายการซ้ำกับของคนอื่น');
+    for (const k of ['S2 ส่งรูปของรายการคนอื่น', 'C ดูอย่างเดียว ส่งรูป', 'S1 ส่งรูปที่ไม่ได้แจ้งไว้', 'S1 ส่งรูปรายการที่ไม่มี', 'S1 ส่งรูปหลัง 30 วัน']) expect(get(k), k).toBe('ERR ' + DENY);
+    expect(get('S1 ส่งรูปใหญ่เกิน')).toBe('ERR รูปใหญ่เกิน 1 MB');
+    expect(get('S1 ถามรูปครบ (ยังไม่มี)')).toEqual({ ok: false, missing: ['boxes.jpg', 'car.jpg', 'load.jpg', 'sign.png'] });
+    expect(get('S1 ถามรูปครบ (ขาด 2)')).toEqual({ ok: false, missing: ['boxes.jpg', 'load.jpg'] });
+    expect(get('S1 ถามรูปครบ')).toEqual({ ok: true, missing: [] });
+    expect(get('C โหลดรูปรถ')).toBe('s1:car.jpg');      // ส่งซ้ำไม่ทับของเดิม
+    expect(get('C อ่าน')[0]).toMatchObject({ id: ID1, up_ok: true });
+    expect(get('A ลูกค้ารับเอง มีลิงก์ กล่องบุบ')).toMatchObject({ kind: 'self', app: '', link: 'https://track.test/a1', plate_ok: false,
+      bad: true, bad_note: 'มุมบุบ 1 กล่อง', dev_at: null, by: 'หัวหน้า ก' });
+    expect(get('A อ่าน (ใหม่ก่อน)')).toEqual([ID2, ID1]);
+    expect(get('A อ่านทีละ 1')).toEqual([ID2]);
+    expect(get('A ครบปีหรือยัง (ยัง)')).toEqual([]);
+    expect(get('A ลบรูปก่อนครบปี')).toBe(0);
+    expect(get('A บอกลบแล้ว ก่อนครบปี')).toBe('ERR รายการนี้ยังไม่ครบ 1 ปี — ลบรูปไม่ได้');
+    expect(get('B ครบปี')).toEqual([{ id: ID1, files: FILES }]);
+    expect(get('B บอกลบแล้ว ทั้งที่รูปยังอยู่')).toBe('ERR ยังลบรูปไม่หมด (เหลือ 4 ไฟล์)');
+    expect(get('X นอกทีม ลบรูป')).toBe(0);
+    expect(get('C ลบรูปอายุครบปี')).toBe(4);
+    expect(get('C บอกลบแล้ว')).toMatchObject({ id: ID1, gone_at: 'T' });
+    expect(get('C โหลดรูปหลังลบ')).toBe('ERR ไม่พบรูปนี้ (อาจลบแล้วเมื่อครบ 1 ปี)');
+    expect(get('S2 ลบอัตโนมัติ (TeamPickup.purge)')).toBe(1);
+    expect(get('S2 อ่านหลังลบ')).toEqual([[ID1, true, true], [ID2, true, false]]);
+  }, 60000);
+});

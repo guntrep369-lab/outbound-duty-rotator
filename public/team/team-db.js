@@ -23,6 +23,7 @@
  *   backup(token) → {kind:'outbound-team-backup', v, made, rows:[{k, v, rev, at, by}]} ทุกก้อน — ที่สคริปต์สำรองเรียก (team-backup.gs)
  *   skillShare(token) → {app:'skill', at, people, cfg, log} — หน้าน้อง (skill/view.html) แบบ team_share_skill ไม่ต้องล็อกอิน
  *   ของจริงเท่านั้น: rpc(ชื่อฟังก์ชัน, args) · onTables([ตาราง…], fn) — ใช้โดยคลังของใช้ (store/store-db.js มีโหมดซ้อมของตัวเอง)
+ *   ของจริงเท่านั้น: storage = ที่เก็บไฟล์ของ Supabase (ส่งมอบด่วน pickup/pickup-db.js · bucket 'pickup' · โหมดซ้อมเก็บในเครื่องเอง)
  *
  * โหลดเป็น classic script เปิดเป็น window.TeamDB
  */
@@ -372,6 +373,8 @@
       backup: function (token) { return rpc('team_backup', { p_token: token == null ? '' : String(token) }); },
       /** เรียกฟังก์ชันใน SQL ตรง ๆ (คลังของใช้ — public/team/store/store-db.js) */
       rpc: rpc,
+      /** ที่เก็บไฟล์ (รูปส่งมอบด่วน — public/team/pickup/pickup-db.js) · ใช้บัญชีที่ล็อกอินอยู่ สิทธิ์ตาม RLS ของ storage.objects */
+      storage: c.storage,
       /** ฟังตารางอื่นของทีม (เช่น store_*) มีแถวเปลี่ยน = fn(ชื่อตาราง) · คืนตัวหยุดฟัง */
       onTables: function (tables, fn) {
         var ch = c.channel('team-' + tables.join('-'));

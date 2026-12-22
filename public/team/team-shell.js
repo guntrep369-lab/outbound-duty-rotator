@@ -19,7 +19,7 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | skill | tasks | team | setup
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | skill | tasks | team | setup
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
@@ -53,6 +53,7 @@
     award: '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     fuel: '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+    truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
@@ -60,6 +61,7 @@
     { id: 'home', label: 'วันนี้', icon: 'sun', tip: 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้' },
     { id: 'roster', label: 'ตารางกะ', icon: 'calendar', page: 'roster/', tip: 'กะ · คาบ · วันลา · OS เสริม · KPI' },
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
+    { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'truck', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
     { id: 'remind', label: 'เตือนปิดกะ', icon: 'bell', page: 'remind/', tip: 'มือถือเด้งเตือนเมื่อใกล้เลิกกะแต่ยังไม่มีใครปิดกะ' },
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
@@ -213,7 +215,7 @@
   function tbadge(n, old) { return n ? '<b class="tsh-badge' + (old ? ' old' : '') + '">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
   function tabsHtml(o) {
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
-    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks' || o.active === 'store' || o.active === 'remind';
+    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks' || o.active === 'store' || o.active === 'remind' || o.active === 'pickup';
     return TABS.map(function (it) {
       var on = it.id === o.active;
       return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +

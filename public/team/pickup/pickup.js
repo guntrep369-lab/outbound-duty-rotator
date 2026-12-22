@@ -1,0 +1,254 @@
+/**
+ * @file pickup.js — ส่งมอบด่วน: ตัวคิดที่ไม่แตะหน้าจอ (เทสต์ได้ใน node)
+ *
+ * ออเดอร์ด่วนออกจากคลังสองทาง: ไรเดอร์แอปขนส่งมารับ หรือลูกค้ามารับเอง — รถ 1 คัน = 1 รายการ
+ * ข้อมูลอยู่ในตาราง pickup_rec + Storage bucket 'pickup' (supabase/team.sql team_v15_pickup)
+ *
+ * window.TeamPickup
+ *   APPS SLOTS EXTRA_MAX FILES_REQ          ชิปแอป · ช่องรูปบังคับ 3 ช่อง · รูปเพิ่มได้กี่ใบ · ไฟล์บังคับ
+ *   orderIds(text) → ['CR-1234', …]        เลขออเดอร์ทุกตัวในข้อความที่วางจาก LINE (รูปเดียวกับ ShiftLog.errOrderId)
+ *   addOrders(list, text, paste) → {list, added, dup, bad, none}   พิมพ์ / สแกน / วาง
+ *   normOrder(s) validOrder(s)
+ *   fitSize(w, h, max) → {w, h}            ย่อรูปให้ด้านยาวไม่เกิน max
+ *   nextQuality(bytes, q) → q | null       ไฟล์ใหญ่เกินเป้า ลดคุณภาพลงอีกขั้น
+ *   stampLines(orders, at, name) → [บรรทัด 1, บรรทัด 2]   ตัวหนังสือที่พิมพ์ลงรูป
+ *   check(draft) → {ok, miss:[…]}         ให้ผู้รับเซ็นได้หรือยัง (ขาดอะไร)
+ *   files(draft) → ['car.jpg', …, 'sign.png']   payload(draft, receiver, devAt) → p ของ pickup_save
+ *   clean(p, now) → แถวที่ผ่านกฎ          กฎชุดเดียวกับ pickup_save ใน SQL (โหมดซ้อมใช้) · ผิด = throw ข้อความไทย
+ *   statement(d) typeText(r) whenText(d) dayKey(d) match(r, q) chipOf(r, chip, now)
+ *   syncOne(item, api, box) syncAll(items, api, box) purge(api)   ส่งของที่ค้างในเครื่อง · ลบรูปอายุครบ 1 ปี
+ */
+(function (G) {
+  'use strict';
+
+  var APPS = ['Lalamove', 'Grab', 'LINE MAN', 'อื่นๆ'];
+  var SLOTS = [
+    { k: 'car', file: 'car.jpg', label: 'รถ + ทะเบียน', short: 'รูปรถ', hint: 'ให้เห็นป้ายทะเบียน' },
+    { k: 'boxes', file: 'boxes.jpg', label: 'กล่องทั้งหมด', short: 'รูปกล่องทั้งหมด', hint: 'วางรวมกันให้นับได้' },
+    { k: 'load', file: 'load.jpg', label: 'กล่องบนรถ', short: 'รูปกล่องบนรถ', hint: 'ตอนขึ้นรถแล้ว' },
+  ];
+  var EXTRA_MAX = 6;
+  var ORDER_MAX = 30;
+  var FILES_REQ = ['car.jpg', 'boxes.jpg', 'load.jpg', 'sign.png'];
+  var FILE_RE = /^((car|boxes|load|x[1-6])\.jpg|sign\.png)$/;
+  var ORDER_RE = /^[A-Z0-9][A-Z0-9_./#-]{2,39}$/;
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var KEEP_MS = 365 * 86400000;      // รูปเก็บ 1 ปี
+  var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+  function fail(m) { var e = new Error(m); e.team = true; return e; }
+  function str(v) { return v == null ? '' : String(v); }
+  function squash(s) { return str(s).replace(/\s+/g, ' ').trim(); }
+  function len(s) { return Array.from(s).length; }
+
+  /* ── เลขออเดอร์ ── */
+  function normOrder(s) { return str(s).replace(/\s+/g, '').toUpperCase(); }
+  function validOrder(s) { return ORDER_RE.test(s); }
+  /** เลขออเดอร์ทุกตัวในข้อความ LINE — รูปเดียวกับ ShiftLog.errOrderId (ตัวแรกตรงกันเสมอ) แต่เก็บทุกตัว ไม่ซ้ำ */
+  function orderIds(text) {
+    var re = /(^|[^A-Za-z0-9])([A-Za-z]{2,4}-\d{4,})(?![0-9])/g, out = [], m, t = str(text);
+    while ((m = re.exec(t))) {
+      var id = m[2].toUpperCase();
+      if (out.indexOf(id) < 0) out.push(id);
+      if (m[0] === '') re.lastIndex++;
+    }
+    return out;
+  }
+  /**
+   * เติมเลขออเดอร์ — paste = วางข้อความแชท: หยิบเฉพาะเลขในข้อความ (ไม่เจอ = none)
+   * ไม่ใช่ paste = พิมพ์ / สแกน: คั่นด้วยเว้นวรรค จุลภาค ขึ้นบรรทัด · ตัวที่รูปแบบผิดอยู่ใน bad
+   */
+  function addOrders(list, text, paste) {
+    var cur = (list || []).slice(), added = [], dup = [], bad = [];
+    var got = paste ? orderIds(text) : str(text).split(/[\s,;]+/).map(normOrder).filter(Boolean);
+    got.forEach(function (o) {
+      if (!validOrder(o)) { bad.push(o); return; }
+      if (cur.indexOf(o) >= 0) { if (dup.indexOf(o) < 0) dup.push(o); return; }
+      if (cur.length >= ORDER_MAX) { bad.push(o); return; }
+      cur.push(o); added.push(o);
+    });
+    return { list: cur, added: added, dup: dup, bad: bad, none: !!paste && !got.length };
+  }
+
+  /* ── รูป ── */
+  function fitSize(w, h, max) {
+    max = max || 1280; w = Math.max(1, Math.round(w || 1)); h = Math.max(1, Math.round(h || 1));
+    var k = Math.min(1, max / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+  }
+  /** เป้า ~150 KB ต่อรูป — ใหญ่เกิน 260 KB ลดคุณภาพทีละขั้น 0.7 → 0.6 → 0.5 (ไม่ต่ำกว่านั้น) */
+  var Q_STEPS = [0.7, 0.6, 0.5], Q_MAX_BYTES = 260 * 1024;
+  function nextQuality(bytes, q) {
+    if (bytes <= Q_MAX_BYTES) return null;
+    var i = Q_STEPS.indexOf(q);
+    return i >= 0 && i < Q_STEPS.length - 1 ? Q_STEPS[i + 1] : null;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /** 22 ธ.ค. 69 14:05 (ปี พ.ศ. 2 หลัก · เวลาของเครื่อง) */
+  function whenText(d) {
+    d = d instanceof Date ? d : new Date(d);
+    if (isNaN(d)) return '';
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + pad((d.getFullYear() + 543) % 100) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function dayKey(d) { d = d instanceof Date ? d : new Date(d); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  /** ตัวหนังสือบนรูป: เลขออเดอร์ (เกิน 3 เลขย่อ +n) · วันเวลา · ชื่อคนถ่าย */
+  function stampLines(orders, at, name) {
+    var o = (orders || []).slice(0, 3).join(' ') + ((orders || []).length > 3 ? ' +' + (orders.length - 3) : '');
+    return [o || 'ยังไม่ใส่เลขออเดอร์', whenText(at) + (name ? ' · ' + name : '')];
+  }
+
+  /* ── ฟอร์ม ── */
+  /** draft = {kind, app, appOther, orders[], boxes, plate, link, plateOk, bad, badNote, shots:{car, boxes, load}, extra:[…]} */
+  function linkOk(s) { s = str(s).trim(); return !s || (/^https?:\/\/\S+$/i.test(s) && s.length <= 500); }
+  function appName(d) { return d.app === 'อื่นๆ' ? (squash(d.appOther) || 'อื่นๆ') : str(d.app); }
+  function check(d) {
+    d = d || {}; var miss = [], sh = d.shots || {};
+    if (d.kind !== 'app' && d.kind !== 'self') miss.push('ประเภท');
+    else if (d.kind === 'app' && !d.app) miss.push('แอปขนส่ง');
+    if (!(d.orders || []).length) miss.push('เลขออเดอร์');
+    var b = Number(d.boxes);
+    if (!(Number.isInteger(b) && b >= 1 && b <= 999)) miss.push('จำนวนกล่อง');
+    SLOTS.forEach(function (s) { if (!sh[s.k]) miss.push(s.short); });
+    if (!linkOk(d.link)) miss.push('ลิงก์ (ต้องขึ้นต้น https://)');
+    return { ok: !miss.length, miss: miss };
+  }
+  function files(d) {
+    var f = SLOTS.map(function (s) { return s.file; });
+    ((d && d.extra) || []).slice(0, EXTRA_MAX).forEach(function (x, i) { f.push('x' + (i + 1) + '.jpg'); });
+    f.push('sign.png');
+    return f;
+  }
+  function payload(d, receiver, devAt) {
+    var link = str(d.link).trim();
+    return {
+      id: d.id, kind: d.kind, app: d.kind === 'app' ? appName(d) : '', orders: (d.orders || []).slice(), boxes: Number(d.boxes),
+      plate: squash(d.plate), link: link, plate_ok: link ? !!d.plateOk : null, bad: !!d.bad, bad_note: d.bad ? str(d.badNote).trim() : '',
+      receiver: squash(receiver), files: files(d), dev_at: devAt ? new Date(devAt).toISOString() : new Date().toISOString(),
+    };
+  }
+  /** ข้อความที่ผู้รับเซ็นรับรอง */
+  function statement(d) {
+    var n = Number(d.boxes) || 0, o = (d.orders || []).join(', ');
+    return 'รับสินค้า ' + n + ' กล่อง ออเดอร์ ' + (o || '—') +
+      (d.bad ? ' ครบตามจำนวน · รับทราบว่ากล่องมีปัญหา' + (str(d.badNote || d.bad_note).trim() ? ': ' + str(d.badNote || d.bad_note).trim() : '')
+        : ' สภาพเรียบร้อย ครบตามจำนวน');
+  }
+  function typeText(r) { return r.kind === 'self' ? 'ลูกค้ารับเอง' : (r.app || 'แอปขนส่ง'); }
+
+  /* ── กฎชุดเดียวกับ pickup_save (supabase/team.sql) — โหมดซ้อมใช้ ── */
+  function clean(p, now) {
+    now = now instanceof Date ? now : new Date(now || Date.now());
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
+    if (!UUID_RE.test(str(p.id))) throw fail('รหัสรายการไม่ถูกต้อง');
+    var kind = p.kind;
+    if (kind !== 'app' && kind !== 'self') throw fail('เลือกประเภท: แอปขนส่ง หรือ ลูกค้ารับเอง');
+    var app = kind === 'app' ? squash(p.app) : '';
+    if (kind === 'app' && !app) throw fail('เลือกแอปขนส่ง');
+    if (len(app) > 40) throw fail('ชื่อแอปยาวเกิน 40 ตัว');
+    var ord = [];
+    (Array.isArray(p.orders) ? p.orders : []).forEach(function (x) {
+      var o = normOrder(x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : x);
+      if (!o || ord.indexOf(o) >= 0) return;
+      if (!validOrder(o)) throw fail('เลขออเดอร์ "' + Array.from(o).slice(0, 40).join('') + '" ไม่ถูกต้อง');
+      ord.push(o);
+    });
+    if (!ord.length) throw fail('ใส่เลขออเดอร์อย่างน้อย 1 เลข');
+    if (ord.length > ORDER_MAX) throw fail('ใส่เลขออเดอร์ได้ไม่เกิน 30 เลขต่อคัน');
+    if (typeof p.boxes !== 'number' || !Number.isInteger(p.boxes) || p.boxes < 1 || p.boxes > 999) throw fail('จำนวนกล่องต้องเป็น 1–999');
+    var plate = squash(p.plate);
+    if (len(plate) > 20) throw fail('ทะเบียนยาวเกิน 20 ตัว');
+    var link = str(p.link).trim();
+    if (link && !(/^https?:\/\/\S+$/i.test(link) && len(link) <= 500)) throw fail('ลิงก์ติดตามต้องขึ้นต้นด้วย https://');
+    var bad = p.bad === true, note = bad ? str(p.bad_note).trim() : '';
+    if (len(note) > 200) throw fail('หมายเหตุกล่องยาวเกิน 200 ตัว');
+    var rcv = squash(p.receiver);
+    if (!rcv) throw fail('ใส่ชื่อผู้รับ');
+    if (len(rcv) > 60) throw fail('ชื่อผู้รับยาวเกิน 60 ตัว');
+    var f = (Array.isArray(p.files) ? p.files : []).map(str);
+    var fok = FILES_REQ.every(function (x) { return f.indexOf(x) >= 0; }) && f.length <= 10 &&
+      f.every(function (x, i) { return FILE_RE.test(x) && f.indexOf(x) === i; });
+    if (!fok) throw fail('รูปไม่ครบ — ต้องมีรูปรถ กล่องทั้งหมด กล่องบนรถ และลายเซ็นผู้รับ');
+    var dev = p.dev_at ? new Date(p.dev_at) : null;
+    if (!dev || isNaN(dev) || dev - now > 600000 || now - dev > 30 * 86400000) dev = null;
+    return { id: p.id, kind: kind, app: app, orders: ord, boxes: p.boxes, plate: plate, link: link, plate_ok: link ? p.plate_ok === true : null,
+      bad: bad, bad_note: note, receiver: rcv, files: f, dev_at: dev ? dev.toISOString() : null };
+  }
+
+  /* ── รายการ ── */
+  function match(r, q) {
+    q = str(q).trim().toLowerCase();
+    if (!q) return true;
+    var hay = [(r.orders || []).join(' '), r.plate, str(r.plate).replace(/\s+/g, ''), r.receiver, r.by, r.app, r.kind === 'self' ? 'ลูกค้ารับเอง' : ''].join(' ').toLowerCase();
+    return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0 || hay.replace(/[\s-]+/g, '').indexOf(w.replace(/[\s-]+/g, '')) >= 0; });
+  }
+  /** ชิปกรองรายการ: all · today · week · bad กล่องมีปัญหา · wait ยังไม่ส่งขึ้น / รูปยังไม่ครบ */
+  function chipOf(r, chip, now) {
+    now = now instanceof Date ? now : new Date(now || Date.now());
+    var at = new Date(r.at || r.dev_at || now);
+    if (chip === 'today') return dayKey(at) === dayKey(now);
+    if (chip === 'week') return now - at <= 7 * 86400000;
+    if (chip === 'bad') return !!r.bad;
+    if (chip === 'wait') return !!r.local || (!r.up_ok && !r.gone_at);
+    return true;
+  }
+  function expired(r, now) { return Date.parse(r.at) < (now || Date.now()) - KEEP_MS; }
+
+  /* ── ส่งของที่ค้างในเครื่องขึ้น (เน็ตอ่อน) ──
+   * item = {id, uid, mode, p, blobs:{ไฟล์: Blob}, done:[ไฟล์ที่ขึ้นแล้ว], saved, rec, err, tries}
+   * api = PickupDB (save upload upDone) · box = ที่เก็บในเครื่อง (outPut outDel)
+   * ทำทีละขั้น จำทุกขั้น — หลุดตรงไหนก็ต่อจากตรงนั้น · ส่งซ้ำได้ (id เดิม / ไฟล์มีแล้ว = ผ่าน)
+   */
+  async function syncOne(item, api, box) {
+    item.done = item.done || [];
+    if (!item.saved) { item.rec = await api.save(item.p); item.saved = true; await box.outPut(item); }
+    var names = (item.p && item.p.files) || [];
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (item.done.indexOf(n) >= 0) continue;
+      var b = item.blobs && item.blobs[n];
+      if (!b) throw fail('ไม่พบรูป ' + n + ' ในเครื่องนี้');
+      await api.upload(item.id, n, b);
+      item.done.push(n);
+      await box.outPut(item);
+    }
+    var r = await api.upDone(item.id);
+    if (r && r.ok) { await box.outDel(item.id); return item.rec; }
+    var miss = (r && r.missing) || [];
+    item.done = item.done.filter(function (x) { return miss.indexOf(x) < 0; });
+    await box.outPut(item);
+    throw fail('รูปยังขึ้นไม่ครบ (' + miss.join(', ') + ') — จะส่งใหม่');
+  }
+  /** ส่งทุกรายการที่ค้าง (ของบัญชีนี้ในโหมดนี้) · คืน {sent:[rec], left, err} — ไม่ throw */
+  async function syncAll(items, api, box) {
+    var sent = [], left = 0, err = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      try { sent.push(await syncOne(it, api, box)); }
+      catch (e) {
+        left++; err = err || str(e && e.message || e);
+        it.err = str(e && e.message || e); it.tries = (it.tries || 0) + 1; it.tried = Date.now();
+        try { await box.outPut(it); } catch (x) {}
+      }
+    }
+    return { sent: sent, left: left, err: err };
+  }
+  /** รายการอายุครบ 1 ปี: ลบไฟล์ผ่าน Storage API แล้วบอกฐานว่าลบแล้ว (ตัวหนังสือเก็บต่อ) · คืนจำนวนรายการ */
+  async function purge(api) {
+    var due = await api.due(), n = 0;
+    for (var i = 0; i < due.length; i++) {
+      var d = due[i];
+      await api.remove((d.files || []).map(function (f) { return d.id + '/' + f; }));
+      await api.gone(d.id);
+      n++;
+    }
+    return n;
+  }
+
+  G.TeamPickup = {
+    APPS: APPS, SLOTS: SLOTS, EXTRA_MAX: EXTRA_MAX, ORDER_MAX: ORDER_MAX, FILES_REQ: FILES_REQ, KEEP_MS: KEEP_MS, Q_STEPS: Q_STEPS, Q_MAX_BYTES: Q_MAX_BYTES,
+    orderIds: orderIds, addOrders: addOrders, normOrder: normOrder, validOrder: validOrder,
+    fitSize: fitSize, nextQuality: nextQuality, stampLines: stampLines, whenText: whenText, dayKey: dayKey,
+    linkOk: linkOk, appName: appName, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
+    match: match, chipOf: chipOf, expired: expired, syncOne: syncOne, syncAll: syncAll, purge: purge, fail: fail,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

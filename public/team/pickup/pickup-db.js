@@ -1,0 +1,212 @@
+/**
+ * @file pickup-db.js — ที่เก็บข้อมูลของหน้าส่งมอบด่วน
+ *
+ * ของจริง = ฟังก์ชัน pickup_* ใน supabase/team.sql (TeamDB.rpc) + Storage bucket 'pickup' (TeamDB.storage)
+ * โหมดซ้อม (?team=demo / ยังไม่ตั้ง Supabase) = กฎชุดเดียวกัน เก็บในเครื่องนี้:
+ *   รายการใน localStorage wms:team:demo:pickup · รูปใน IndexedDB (PickupBox — ส่ง files มาเอง)
+ * — tests เดินเรื่องเดียวกันกับสองแบบแล้วผลต้องเหมือนกัน (src/data/team-pickup-db.test.js)
+ *
+ * ทุกคำสั่ง async · ผิดกฎ = throw Error ข้อความไทยพร้อมแสดง (e.team)
+ *   list(before?, limit?) → [rec]                 ใหม่ก่อน · before = เก่ากว่าเวลานี้
+ *   save(p) → rec                                  บันทึกส่งมอบ (ส่ง id เดิมซ้ำ = ได้ของเดิม)
+ *   upload(id, ไฟล์, blob) → true                  ส่งรูป · มีไฟล์นี้แล้ว = ผ่าน (ส่งซ้ำได้)
+ *   upDone(id) → {ok, missing}                     รูปขึ้นครบไหม
+ *   url(id, ไฟล์) → ลิงก์ดูรูป (ของจริง = signed URL 1 ชม.) · blob(id, ไฟล์) → Blob
+ *   due() → [{id, files}] · remove([path]) → n · gone(id) → rec      ลบรูปอายุครบ 1 ปี
+ *   onChange(fn) → หยุดฟัง
+ * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at}
+ *
+ * โหลดเป็น classic script ต่อจาก pickup.js เปิดเป็น window.PickupDB
+ */
+(function (G) {
+  'use strict';
+
+  var KEY = 'wms:team:demo:pickup';
+  var BUCKET = 'pickup';
+  var MAX_BYTES = 1048576;
+  var TYPES = { jpg: 'image/jpeg', png: 'image/png' };
+  var DENY = 'ไม่มีสิทธิ์ส่งรูปนี้ — ส่งได้เฉพาะเครื่องที่บันทึก ภายใน 30 วัน';
+
+  function P() { return G.TeamPickup; }
+  function fail(m) { var e = new Error(m); e.team = true; return e; }
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function typeOf(name) { return TYPES[String(name).split('.').pop()] || 'application/octet-stream'; }
+  function pathOf(id, name) { return id + '/' + name; }
+  var PATH_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([a-z0-9.]{1,20})$/;
+
+  /** ข้อความจาก Storage (อังกฤษ) → ไทย */
+  function storageThai(e) {
+    var m = String((e && (e.message || e.error)) || e || '');
+    if (/row-level security|unauthorized|not allowed|403/i.test(m)) return DENY;
+    if (/too large|maximum allowed size|413/i.test(m)) return 'รูปใหญ่เกิน 1 MB';
+    if (/mime type|not supported/i.test(m)) return 'ชนิดไฟล์นี้ส่งไม่ได้ (รับแค่ JPEG / PNG)';
+    if (/not found|404/i.test(m)) return 'ไม่พบรูปนี้ (อาจลบแล้วเมื่อครบ 1 ปี)';
+    return G.TeamDB ? G.TeamDB.thai(e) : m || 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง';
+  }
+  function dupErr(e) {
+    var m = String((e && (e.message || e.error)) || ''), c = String((e && (e.statusCode || e.status)) || '');
+    return c === '409' || /already exists|duplicate/i.test(m);
+  }
+
+  /* ══ ของจริง — Supabase ══ */
+  function supa(team) {
+    function rpc(n, a) { return team.rpc(n, a || {}); }
+    function bucket() {
+      if (!team.storage) throw fail('ตัวเชื่อมแอปทีมรุ่นเก่า — รีเฟรชหน้านี้');
+      return team.storage.from(BUCKET);
+    }
+    return {
+      mode: 'live',
+      list: function (before, limit) { return rpc('pickup_list', { p_before: before || null, p_limit: limit || 300 }); },
+      save: function (p) { return rpc('pickup_save', { p: p || {} }); },
+      upload: async function (id, name, blob) {
+        var r = await bucket().upload(pathOf(id, name), blob, { contentType: typeOf(name), upsert: false, cacheControl: '31536000' });
+        if (r.error && !dupErr(r.error)) throw fail(storageThai(r.error));
+        return true;
+      },
+      upDone: function (id) { return rpc('pickup_up_done', { p_id: id }); },
+      url: async function (id, name) {
+        var r = await bucket().createSignedUrl(pathOf(id, name), 3600);
+        if (r.error) throw fail(storageThai(r.error));
+        return r.data.signedUrl;
+      },
+      blob: async function (id, name) {
+        var r = await bucket().download(pathOf(id, name));
+        if (r.error) throw fail(storageThai(r.error));
+        return r.data;
+      },
+      due: function () { return rpc('pickup_due'); },
+      remove: async function (paths) {
+        if (!paths || !paths.length) return 0;
+        var r = await bucket().remove(paths);
+        if (r.error) throw fail(storageThai(r.error));
+        return (r.data || []).length;
+      },
+      gone: function (id) { return rpc('pickup_gone', { p_id: id }); },
+      onChange: function (fn) { return team.onTables ? team.onTables(['pickup_rec'], fn) : function () {}; },
+    };
+  }
+
+  /* ══ โหมดซ้อม — กฎชุดเดียวกับ pickup_* ใน supabase/team.sql ══
+   * files = ที่เก็บรูป {get(path), put(path, blob), del(path), keys()} (PickupBox.files หรือ Map ในเทสต์)
+   * opts.now() = นาฬิกา (เทสต์เลื่อนเวลาได้) */
+  function mem(team, store, files, opts) {
+    opts = opts || {};
+    var key = opts.key || KEY, clock = opts.now || function () { return new Date(); }, subs = [];
+    function load() {
+      try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && Array.isArray(s.rec)) return s; } catch (e) {}
+      return { rec: [] };
+    }
+    var S = load();
+    function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
+    function fire() { subs.slice().forEach(function (fn) { try { fn('pickup_rec'); } catch (e) {} }); }
+    function now() { return +clock(); }
+    function out(r) { var o = clone(r); delete o.uid; return o; }
+    function find(id) { return S.rec.filter(function (r) { return r.id === id; })[0] || null; }
+    async function member() { try { var m = (await team.me()).member; return m && m.active ? m : null; } catch (e) { return null; } }
+    async function uidNow() { try { var s = await team.session(); return s ? s.uid : null; } catch (e) { return null; } }
+    async function writer() {
+      var m = await member();
+      if (!m || ['head', 'lead', 'staff'].indexOf(m.role) < 0) throw fail('ไม่มีสิทธิ์บันทึกส่งมอบ');
+      return m;
+    }
+    async function anyone() { var m = await member(); if (!m) throw fail('ไม่มีสิทธิ์'); return m; }
+    function older(r, ms) { return Date.parse(r.at) < now() - ms; }
+    async function canUpload(path) {
+      var m = PATH_RE.exec(path), r = m && find(m[1]), me = await member();
+      return !!(r && me && ['head', 'lead', 'staff'].indexOf(me.role) >= 0 && r.uid === me.user_id && r.files.indexOf(m[2]) >= 0 &&
+        !r.gone_at && !older(r, 30 * 86400000));
+    }
+    async function canDelete(path) { var m = PATH_RE.exec(path), r = m && find(m[1]); return !!(r && await member() && older(r, P().KEEP_MS)); }
+
+    return {
+      mode: 'demo',
+      list: async function (before, limit) {
+        if (!await member()) return [];
+        var lim = Math.min(Math.max(limit || 300, 1), 500);
+        return S.rec.filter(function (r) { return !before || r.at < new Date(before).toISOString(); })
+          .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, lim).map(out);
+      },
+      save: async function (p) {
+        var m = await writer();
+        if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(p.id || ''))) throw fail('รหัสรายการไม่ถูกต้อง');
+        var had = find(p.id);
+        if (had) { if (had.uid !== m.user_id) throw fail('รหัสรายการซ้ำกับของคนอื่น'); return out(had); }
+        var c = P().clean(p, new Date(now()));
+        var r = Object.assign(c, { up_ok: false, at: new Date(now()).toISOString(), by: m.name || ({ head: 'หัวหน้า', lead: 'หัวหน้ากะ' }[m.role] || 'พนักงาน'),
+          uid: m.user_id, gone_at: null });
+        S.rec.push(r); keep(); fire();
+        return out(r);
+      },
+      upload: async function (id, name, blob) {
+        var path = pathOf(id, name);
+        if (!await canUpload(path)) throw fail(DENY);         // RLS ตรวจก่อน แบบ Postgres
+        if (await files.get(path)) return true;               // มีแล้ว = ส่งซ้ำ ผ่าน (ไม่ทับ)
+        if (blob && blob.size > MAX_BYTES) throw fail('รูปใหญ่เกิน 1 MB');
+        // ชนิดไฟล์ตามชื่อ (.jpg / .png) แบบของจริงที่ส่ง contentType จากชื่อ — ชื่อผ่านกฎแล้วจึงเป็น JPEG / PNG เสมอ
+        await files.put(path, blob);
+        return true;
+      },
+      upDone: async function (id) {
+        await anyone();
+        var r = find(id);
+        if (!r) throw fail('ไม่พบรายการส่งมอบนี้');
+        if (r.up_ok || r.gone_at) return { ok: true, missing: [] };
+        var miss = [];
+        for (var i = 0; i < r.files.length; i++) if (!await files.get(pathOf(id, r.files[i]))) miss.push(r.files[i]);
+        miss.sort();
+        if (!miss.length) { r.up_ok = true; keep(); fire(); }
+        return { ok: !miss.length, missing: miss };
+      },
+      url: async function (id, name) {
+        var b = await this.blob(id, name);
+        return G.URL && G.URL.createObjectURL ? G.URL.createObjectURL(b) : '';
+      },
+      blob: async function (id, name) {
+        if (!await member()) throw fail(storageThai('not found'));
+        var b = await files.get(pathOf(id, name));
+        if (!b) throw fail(storageThai('not found'));
+        return b;
+      },
+      due: async function () {
+        if (!await member()) return [];
+        return S.rec.filter(function (r) { return !r.gone_at && older(r, P().KEEP_MS); })
+          .sort(function (a, b) { return a.at < b.at ? -1 : 1; }).slice(0, 50).map(function (r) { return { id: r.id, files: r.files.slice() }; });
+      },
+      remove: async function (paths) {
+        var n = 0;
+        for (var i = 0; i < (paths || []).length; i++) {
+          if (await canDelete(paths[i]) && await files.get(paths[i])) { await files.del(paths[i]); n++; }
+        }
+        return n;
+      },
+      gone: async function (id) {
+        await anyone();
+        var r = find(id);
+        if (!r) throw fail('ไม่พบรายการส่งมอบนี้');
+        if (r.gone_at) return out(r);
+        if (!older(r, P().KEEP_MS)) throw fail('รายการนี้ยังไม่ครบ 1 ปี — ลบรูปไม่ได้');
+        var left = 0;
+        for (var i = 0; i < r.files.length; i++) if (await files.get(pathOf(id, r.files[i]))) left++;
+        if (left) throw fail('ยังลบรูปไม่หมด (เหลือ ' + left + ' ไฟล์)');
+        r.gone_at = new Date(now()).toISOString(); keep(); fire();
+        return out(r);
+      },
+      onChange: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
+      /** เทสต์ / ปุ่มล้างโหมดซ้อม */
+      reset: function () { S = { rec: [] }; keep(); },
+      /** เทสต์: เลื่อนเวลารายการ (แทน update at ของ SQL) */
+      _age: function (id, days) { var r = find(id); if (r) { r.at = new Date(now() - days * 86400000).toISOString(); keep(); } },
+      _uid: uidNow,
+    };
+  }
+
+  /** เปิดคู่กับ TeamDB: โหมดซ้อม = เก็บในเครื่องนี้ · ของจริง = Supabase */
+  function open(team, store, files) {
+    if (team && team.mode === 'demo') return mem(team, store !== undefined ? store : G.localStorage, files);
+    return supa(team);
+  }
+
+  G.PickupDB = { open: open, mem: mem, supa: supa, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
+})(typeof window !== 'undefined' ? window : globalThis);

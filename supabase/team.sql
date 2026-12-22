@@ -2715,4 +2715,260 @@ begin
   end if;
 end $$;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  ส่งมอบด่วน (team_v15_pickup) — หน้า public/team/pickup/
+--   • ออเดอร์ด่วนออกจากคลังสองทาง: ไรเดอร์แอปขนส่งมารับ (Lalamove / Grab / LINE MAN / อื่นๆ) หรือลูกค้ามารับเอง
+--     รถ 1 คัน = 1 รายการ · Outbound บันทึกเองทั้งหมด ทีมอื่นไม่ต้องทำอะไร · ผู้รับเซ็นบนจอ
+--   • รูปบังคับ 3 ใบ (รถเห็นทะเบียน · กล่องทั้งหมด · กล่องบนรถ) + รูปเพิ่มได้ 6 ใบ + ลายเซ็น
+--     อยู่ใน Storage bucket 'pickup' (ส่วนตัว · ดูผ่าน signed URL) ที่ <id รายการ>/<ไฟล์>
+--   • บันทึกตัวรายการก่อน แล้วค่อยส่งรูป — เน็ตอ่อน มือถือเก็บไว้ในเครื่องแล้วส่งเองทีหลัง (ส่งซ้ำได้ ไม่เบิ้ล)
+--     ส่งรูปได้เฉพาะเครื่องของคนที่บันทึก · เฉพาะไฟล์ที่แจ้งไว้ · ภายใน 30 วัน · ทับ / แก้ไฟล์เดิมไม่ได้
+--   • at = เวลาเซิร์ฟเวอร์ · dev_at = เวลาในมือถือตอนกดบันทึก (เผื่อเน็ตหลุดแล้วส่งขึ้นทีหลัง)
+--   • ไม่มีใครลบรูปได้จนรายการอายุครบ 1 ปี — แอปลบไฟล์ผ่าน Storage API แล้วเรียก pickup_gone
+--     (ห้ามลบแถวใน storage.objects ด้วย SQL) · ตัวหนังสือของรายการเก็บต่อ
+--   • คนในทีมทุกสิทธิ์อ่านได้ · บันทึกได้: หัวหน้า หัวหน้ากะ พนักงาน (คนดูอย่างเดียวบันทึกไม่ได้)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.pickup_rec (
+  id       uuid primary key,                                            -- มือถือสร้างเอง ส่งซ้ำได้ไม่เบิ้ล
+  kind     text not null check (kind in ('app', 'self')),               -- app ไรเดอร์แอปขนส่ง · self ลูกค้ารับเอง
+  app      text not null default '' check (length(app) <= 40),          -- ชื่อแอปขนส่ง (kind = app)
+  orders   text[] not null check (cardinality(orders) between 1 and 30),
+  boxes    integer not null check (boxes between 1 and 999),
+  plate    text not null default '' check (length(plate) <= 20),
+  link     text not null default '' check (length(link) <= 500),        -- ลิงก์ติดตามจากแอป
+  plate_ok boolean,                                                     -- ติ๊กว่าทะเบียนตรงกับลิงก์ (มีลิงก์เท่านั้น)
+  bad      boolean not null default false,                              -- ⚠ กล่องมีปัญหา
+  bad_note text not null default '' check (length(bad_note) <= 200),
+  receiver text not null check (length(receiver) between 1 and 60),
+  files    text[] not null,                                             -- ไฟล์ที่ต้องขึ้นครบ (pickup_files_ok)
+  up_ok    boolean not null default false,                              -- รูปขึ้นครบแล้ว (pickup_up_done)
+  dev_at   timestamptz,
+  at       timestamptz not null default now(),
+  by       text not null default '',
+  uid      uuid,
+  gone_at  timestamptz                                                  -- ลบรูปแล้ว (อายุครบ 1 ปี)
+);
+create index if not exists pickup_rec_at on public.pickup_rec (at desc);
+create index if not exists pickup_rec_keep on public.pickup_rec (at) where gone_at is null;   -- pickup_due
+
+alter table public.pickup_rec enable row level security;
+revoke insert, update, delete, truncate on public.pickup_rec from anon, authenticated;
+revoke all on public.pickup_rec from anon;
+grant select on public.pickup_rec to authenticated;
+drop policy if exists pickup_rec_read on public.pickup_rec;
+create policy pickup_rec_read on public.pickup_rec for select to authenticated using ((select public.team_role()) is not null);
+
+-- ไฟล์ที่รายการหนึ่งมีได้: car.jpg boxes.jpg load.jpg + sign.png (บังคับ) · x1–x6.jpg (รูปเพิ่ม) · ไม่ซ้ำ
+create or replace function public.pickup_files_ok(f text[]) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(f @> array['car.jpg', 'boxes.jpg', 'load.jpg', 'sign.png']
+    and cardinality(f) <= 10
+    and cardinality(f) = (select count(distinct x) from unnest(f) x)
+    and not exists (select 1 from unnest(f) x where x !~ '^((car|boxes|load|x[1-6])\.jpg|sign\.png)$'), false)
+$$;
+
+-- '<uuid>/<ไฟล์>' → uuid ของรายการ · รูปแบบอื่น = null
+create or replace function public.pickup_path_id(p_name text) returns uuid
+language sql immutable set search_path = public as $$
+  select case when p_name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z0-9.]{1,20}$'
+    then split_part(p_name, '/', 1)::uuid end
+$$;
+
+-- คนบันทึก: หัวหน้า / หัวหน้ากะ / พนักงาน ที่ใช้งานอยู่ · คืนชื่อในทีม (พนักงาน = ชื่อเล่นในตารางกะ)
+create or replace function public.pickup_who() returns text
+language plpgsql stable security definer set search_path = public as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found or m.role not in ('head', 'lead', 'staff') then
+    raise exception 'ไม่มีสิทธิ์บันทึกส่งมอบ' using errcode = 'P0001';
+  end if;
+  return coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' else 'พนักงาน' end);
+end $$;
+
+create or replace function public.pickup_out(r public.pickup_rec) returns jsonb
+language sql stable set search_path = public as $$ select to_jsonb(r) - 'uid' $$;
+
+-- บันทึกส่งมอบ 1 คัน · p = {id, kind, app, orders[], boxes, plate, link, plate_ok, bad, bad_note, receiver, files[], dev_at}
+-- ส่ง id เดิมซ้ำ (เน็ตหลุดตอนรอคำตอบ) = ได้รายการเดิมคืน ไม่เบิ้ล · ผู้ส่งมอบ = ชื่อบัญชี · เวลา = เซิร์ฟเวอร์
+create or replace function public.pickup_save(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_by text := public.pickup_who(); v_id uuid; r public.pickup_rec;
+  v_kind text; v_app text; v_ord text[] := '{}'; v_o text; v_box integer; v_plate text; v_link text;
+  v_bad boolean; v_note text; v_rcv text; v_files text[]; v_dev timestamptz;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'รหัสรายการไม่ถูกต้อง' using errcode = 'P0001';
+  end if;
+  v_id := (p ->> 'id')::uuid;
+  select * into r from public.pickup_rec where id = v_id;
+  if found then
+    if r.uid is distinct from auth.uid() then raise exception 'รหัสรายการซ้ำกับของคนอื่น' using errcode = 'P0001'; end if;
+    return public.pickup_out(r);
+  end if;
+
+  v_kind := p ->> 'kind';
+  if v_kind is null or v_kind not in ('app', 'self') then
+    raise exception 'เลือกประเภท: แอปขนส่ง หรือ ลูกค้ารับเอง' using errcode = 'P0001';
+  end if;
+  v_app := case when v_kind = 'app' then regexp_replace(btrim(coalesce(p ->> 'app', '')), '\s+', ' ', 'g') else '' end;
+  if v_kind = 'app' and v_app = '' then raise exception 'เลือกแอปขนส่ง' using errcode = 'P0001'; end if;
+  if char_length(v_app) > 40 then raise exception 'ชื่อแอปยาวเกิน 40 ตัว' using errcode = 'P0001'; end if;
+
+  for v_o in select upper(regexp_replace(x, '\s', '', 'g'))
+      from jsonb_array_elements_text(case when jsonb_typeof(p -> 'orders') = 'array' then p -> 'orders' else '[]'::jsonb end) x loop
+    continue when coalesce(v_o, '') = '' or v_o = any (v_ord);   -- null ในรายการ = ข้าม (ไม่ใส่ช่องว่างลงตาราง)
+    if v_o !~ '^[A-Z0-9][A-Z0-9_./#-]{2,39}$' then
+      raise exception 'เลขออเดอร์ "%" ไม่ถูกต้อง', left(v_o, 40) using errcode = 'P0001';
+    end if;
+    v_ord := v_ord || v_o;
+  end loop;
+  if cardinality(v_ord) = 0 then raise exception 'ใส่เลขออเดอร์อย่างน้อย 1 เลข' using errcode = 'P0001'; end if;
+  if cardinality(v_ord) > 30 then raise exception 'ใส่เลขออเดอร์ได้ไม่เกิน 30 เลขต่อคัน' using errcode = 'P0001'; end if;
+
+  if coalesce(jsonb_typeof(p -> 'boxes'), '') <> 'number' or (p ->> 'boxes')::numeric <> trunc((p ->> 'boxes')::numeric)
+     or (p ->> 'boxes')::numeric not between 1 and 999 then
+    raise exception 'จำนวนกล่องต้องเป็น 1–999' using errcode = 'P0001';
+  end if;
+  v_box := (p ->> 'boxes')::integer;
+
+  v_plate := regexp_replace(btrim(coalesce(p ->> 'plate', '')), '\s+', ' ', 'g');
+  if char_length(v_plate) > 20 then raise exception 'ทะเบียนยาวเกิน 20 ตัว' using errcode = 'P0001'; end if;
+  v_link := btrim(coalesce(p ->> 'link', ''));
+  if v_link <> '' and (v_link !~* '^https?://\S+$' or char_length(v_link) > 500) then
+    raise exception 'ลิงก์ติดตามต้องขึ้นต้นด้วย https://' using errcode = 'P0001';
+  end if;
+  v_bad := coalesce(p -> 'bad' = 'true'::jsonb, false);
+  v_note := case when v_bad then btrim(coalesce(p ->> 'bad_note', '')) else '' end;
+  if char_length(v_note) > 200 then raise exception 'หมายเหตุกล่องยาวเกิน 200 ตัว' using errcode = 'P0001'; end if;
+  v_rcv := regexp_replace(btrim(coalesce(p ->> 'receiver', '')), '\s+', ' ', 'g');
+  if v_rcv = '' then raise exception 'ใส่ชื่อผู้รับ' using errcode = 'P0001'; end if;
+  if char_length(v_rcv) > 60 then raise exception 'ชื่อผู้รับยาวเกิน 60 ตัว' using errcode = 'P0001'; end if;
+
+  select coalesce(array_agg(x order by o), '{}') into v_files
+    from jsonb_array_elements_text(case when jsonb_typeof(p -> 'files') = 'array' then p -> 'files' else '[]'::jsonb end) with ordinality t(x, o);
+  if not public.pickup_files_ok(v_files) then
+    raise exception 'รูปไม่ครบ — ต้องมีรูปรถ กล่องทั้งหมด กล่องบนรถ และลายเซ็นผู้รับ' using errcode = 'P0001';
+  end if;
+  begin v_dev := (p ->> 'dev_at')::timestamptz; exception when others then v_dev := null; end;
+  if v_dev > now() + interval '10 minutes' or v_dev < now() - interval '30 days' then v_dev := null; end if;
+
+  insert into public.pickup_rec (id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, dev_at, by, uid)
+    values (v_id, v_kind, v_app, v_ord, v_box, v_plate, v_link,
+      case when v_link = '' then null else coalesce(p -> 'plate_ok' = 'true'::jsonb, false) end,
+      v_bad, v_note, v_rcv, v_files, v_dev, v_by, auth.uid())
+    on conflict (id) do nothing
+    returning * into r;
+  if not found then                                   -- สองคำขอเข้ามาพร้อมกัน — เอาของที่บันทึกไปก่อน
+    select * into r from public.pickup_rec where id = v_id;
+    if r.uid is distinct from auth.uid() then raise exception 'รหัสรายการซ้ำกับของคนอื่น' using errcode = 'P0001'; end if;
+  end if;
+  return public.pickup_out(r);
+end $$;
+
+-- รายการล่าสุด ใหม่ก่อน · p_before = เก่ากว่าเวลานี้ (กดโหลดเพิ่ม) · ทีละไม่เกิน 500 · คนนอกทีม = ว่าง
+create or replace function public.pickup_list(p_before timestamptz, p_limit integer) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.team_role() is null then '[]'::jsonb else coalesce((
+    select jsonb_agg(to_jsonb(r) - 'uid' order by r.at desc) from (
+      select * from public.pickup_rec where p_before is null or at < p_before
+      order by at desc limit least(greatest(coalesce(p_limit, 300), 1), 500)) r), '[]'::jsonb) end
+$$;
+
+-- ส่งรูปขึ้นได้ไหม (RLS ของ storage.objects ตอน insert): เครื่องของคนที่บันทึก · ไฟล์ที่แจ้งไว้ · ภายใน 30 วัน
+create or replace function public.pickup_can_upload(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.pickup_rec r
+    join public.team_members m on m.user_id = r.uid and m.active and m.role in ('head', 'lead', 'staff')
+    where r.id = public.pickup_path_id(p_name)
+      and r.uid = auth.uid()
+      and split_part(p_name, '/', 2) = any (r.files)
+      and r.gone_at is null
+      and r.at > now() - interval '30 days')
+$$;
+
+-- ลบรูปได้ไหม (RLS ตอน delete): เฉพาะรายการอายุครบ 1 ปี — ก่อนนั้นไม่มีใครลบหลักฐานได้
+create or replace function public.pickup_can_delete(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.team_role() is not null and exists (select 1 from public.pickup_rec r
+    where r.id = public.pickup_path_id(p_name) and r.at < now() - interval '1 year')
+$$;
+
+-- รูปของรายการนี้ขึ้นครบไหม → up_ok · คืน {ok, missing:[ไฟล์ที่ยังไม่มี]}
+create or replace function public.pickup_up_done(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r public.pickup_rec; v_miss text[];
+begin
+  if public.team_role() is null then raise exception 'ไม่มีสิทธิ์' using errcode = 'P0001'; end if;
+  select * into r from public.pickup_rec where id = p_id;
+  if not found then raise exception 'ไม่พบรายการส่งมอบนี้' using errcode = 'P0001'; end if;
+  if r.up_ok or r.gone_at is not null then return jsonb_build_object('ok', true, 'missing', '[]'::jsonb); end if;
+  select coalesce(array_agg(f order by f), '{}') into v_miss from unnest(r.files) f
+    where not exists (select 1 from storage.objects o where o.bucket_id = 'pickup' and o.name = r.id::text || '/' || f);
+  if cardinality(v_miss) = 0 then update public.pickup_rec set up_ok = true where id = p_id; end if;
+  return jsonb_build_object('ok', cardinality(v_miss) = 0, 'missing', to_jsonb(v_miss));
+end $$;
+
+-- รายการที่อายุครบ 1 ปีแต่ยังไม่ได้ลบรูป (ทีละ 50 · เก่าก่อน) — แอปลบไฟล์ผ่าน Storage API แล้วเรียก pickup_gone
+create or replace function public.pickup_due() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.team_role() is null then '[]'::jsonb else coalesce((
+    select jsonb_agg(jsonb_build_object('id', s.id, 'files', s.files) order by s.at) from (
+      select id, files, at from public.pickup_rec where gone_at is null and at < now() - interval '1 year' order by at limit 50) s), '[]'::jsonb) end
+$$;
+
+-- ลบรูปครบแล้ว → gone_at (ต้องอายุครบ 1 ปี และไม่เหลือไฟล์ใน bucket)
+create or replace function public.pickup_gone(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r public.pickup_rec; v_left integer;
+begin
+  if public.team_role() is null then raise exception 'ไม่มีสิทธิ์' using errcode = 'P0001'; end if;
+  select * into r from public.pickup_rec where id = p_id for update;
+  if not found then raise exception 'ไม่พบรายการส่งมอบนี้' using errcode = 'P0001'; end if;
+  if r.gone_at is not null then return public.pickup_out(r); end if;
+  if r.at >= now() - interval '1 year' then raise exception 'รายการนี้ยังไม่ครบ 1 ปี — ลบรูปไม่ได้' using errcode = 'P0001'; end if;
+  select count(*) into v_left from storage.objects o where o.bucket_id = 'pickup' and o.name like r.id::text || '/%';
+  if v_left > 0 then raise exception 'ยังลบรูปไม่หมด (เหลือ % ไฟล์)', v_left using errcode = 'P0001'; end if;
+  update public.pickup_rec set gone_at = now() where id = p_id returning * into r;
+  return public.pickup_out(r);
+end $$;
+
+revoke execute on function public.pickup_files_ok(text[]), public.pickup_path_id(text), public.pickup_who(), public.pickup_out(public.pickup_rec),
+  public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text), public.pickup_can_delete(text),
+  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid)
+  from public, anon, authenticated;
+grant execute on function public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text),
+  public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid)
+  to authenticated;
+
+-- ── Storage: bucket ส่วนตัว + สิทธิ์ไฟล์ (ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้) ──
+-- อ่าน (signed URL / ดาวน์โหลด) = คนในทีม · ส่งขึ้น = pickup_can_upload · ลบ = pickup_can_delete · ไม่มีสิทธิ์แก้ / ทับไฟล์
+do $$
+begin
+  if to_regclass('storage.objects') is null or to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('pickup', 'pickup', false, 1048576, array['image/jpeg', 'image/png'])
+    on conflict (id) do nothing;
+  execute 'drop policy if exists pickup_read on storage.objects';
+  execute $q$create policy pickup_read on storage.objects for select to authenticated
+    using (bucket_id = 'pickup' and (select public.team_role()) is not null)$q$;
+  execute 'drop policy if exists pickup_add on storage.objects';
+  execute $q$create policy pickup_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'pickup' and public.pickup_can_upload(name))$q$;
+  execute 'drop policy if exists pickup_drop on storage.objects';
+  execute $q$create policy pickup_drop on storage.objects for delete to authenticated
+    using (bucket_id = 'pickup' and public.pickup_can_delete(name))$q$;
+end $$;
+
+-- เครื่องอื่นเห็นรายการใหม่ทันที (หัวหน้า / คนค้น) — Realtime ตามสิทธิ์อ่านด้านบน
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and
+     not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'pickup_rec') then
+    alter publication supabase_realtime add table public.pickup_rec;
+  end if;
+end $$;
+
 select 'Outbound Team พร้อมใช้ ✓' as result;
