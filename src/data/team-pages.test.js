@@ -612,3 +612,22 @@ describe('ตารางกะบนมือถือ — คอลัมน�
     expect(ph).toContain('.rs-actions.open .btn-sec{display:inline-flex}');
   });
 });
+
+describe('ขอบหน้า — ทุกหน้าในแอปทีมชิดขอบจอ', () => {
+  it('ทุกหน้า .html ใต้ team/ ตั้ง margin ของ body เป็น 0 (ไม่งั้นเบราว์เซอร์เว้น 8px เมนูข้างเลื่อนลง)', () => {
+    const dir = path.resolve(__dirname, '../../public/team');
+    const pages = [];
+    (function walk(d) {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) { if (e.name !== 'art') walk(p); } else if (e.name.endsWith('.html')) pages.push(p);
+      }
+    })(dir);
+    expect(pages.length).toBeGreaterThan(8);
+    const bad = pages.filter((p) => {
+      const css = (fs.readFileSync(p, 'utf8').match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).join('');
+      return !/(^|[}\s])(\*|body)\s*\{[^}]*\bmargin\s*:\s*0\b/m.test(css);
+    }).map((p) => path.relative(dir, p));
+    expect(bad).toEqual([]);
+  });
+});
