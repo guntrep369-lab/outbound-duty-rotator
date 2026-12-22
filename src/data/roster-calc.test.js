@@ -136,3 +136,27 @@ describe('แถวชีต HR รายวัน (hrDay / hrTsv) — คัด
     expect(lines[1].split('\t').slice(0, 6)).toEqual(['2026-12-05', 'Outbound', '4', '2', '2', '']);
   });
 });
+
+describe('OS เสริมที่ควรขอ (oxNeed) — ขั้นต่ำ − คนตามตาราง', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const D = {
+    employees: [{ name: 'ก', group: 'A', dayOff: 1 }, { name: 'ข', group: 'A', dayOff: 2 }, { name: 'ค', group: 'B', dayOff: 0 }],
+    outsource: [{ name: 'โอ', group: 'A', dayOff: -1 }],
+    periods: [{ id: 'p1', start: '2026-11-15', groupA: 'morning' }],
+    holidays: [{ date: '2026-12-10', name: 'วันรัฐธรรมนูญ' }],
+    overrides: { '2026-12-04|ข': 'SL' }, minStaff: { morning: 4 },
+    osExtra: { '2026-12-04|morning': { req: 9, got: 9 } }, shiftDefs: [],
+  };
+  it('ศ. 4 ธ.ค. กะเช้า: ก + โอ มา (ข ลาป่วย) = 2 คน ขั้นต่ำ 4 → ขอ 2 · OS เสริมที่ขอไว้แล้วไม่นับเป็นคนตามตาราง', () => {
+    expect(B.oxNeed(D, '2026-12-04', 'morning')).toEqual({ base: 2, min: 4, hol: false, need: 2 });
+  });
+  it('คนเกินขั้นต่ำ → 0 · ไม่ตั้งขั้นต่ำ / วันหยุดพิเศษ → need null · นอกคาบ → null', () => {
+    const D2 = { ...D, minStaff: { morning: 1 } };
+    expect(B.oxNeed(D2, '2026-12-04', 'morning').need).toBe(0);
+    expect(B.oxNeed(D, '2026-12-04', 'evening')).toEqual({ base: 1, min: null, hol: false, need: null });
+    expect(B.oxNeed(D, '2026-12-10', 'morning')).toMatchObject({ hol: true, need: null });
+    expect(B.oxNeed(D, '2026-11-01', 'morning')).toBe(null);
+  });
+});

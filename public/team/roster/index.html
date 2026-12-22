@@ -151,7 +151,10 @@
 .ipop-btns .btn-cancel,.ipop-btns .btn-ok{font-size:12px;padding:5px 10px;min-height:0}
 
 /* ═══ วางแผน OS เสริม ═══ */
-.ox-modal{width:600px}
+.ox-modal{width:760px}
+.ox-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.ox-tools .btn-sec{font-size:12.5px;padding:6px 12px}
+.ox-msg{font-size:12px;color:var(--txt2);min-height:17px;margin-bottom:4px}
 .ox-week{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .ox-range{flex:1;text-align:center;font-weight:700;color:var(--txt)}
 .ox-tbl{border-collapse:collapse;width:100%}
@@ -163,7 +166,21 @@
 .ox-tbl tr.ox-got td,.ox-tbl tr.ox-got th{padding-bottom:12px}
 .ox-tbl input{width:48px;text-align:center;padding:6px 4px}
 .ox-hint{font-size:11.5px;color:var(--txt3);margin-top:4px}
-.ox-copy{margin-right:auto}
+.ox-tbl td{vertical-align:top;padding:4px 2px}
+.ox-tbl .ox-min{display:block;margin:0;border:0;background:none;padding:0;font:inherit;font-size:11px;font-weight:600;color:var(--primary);cursor:pointer}
+.ox-tbl thead .ox-min{margin:2px auto 0}
+.ox-tbl tbody tr+tr th,.ox-tbl tbody tr+tr td{border-top:1px solid var(--border)}
+.oxs{display:inline-flex;align-items:stretch;border:1px solid var(--border2);border-radius:8px;overflow:hidden;background:var(--surface)}
+.oxs button{border:0;background:var(--surface2);color:var(--txt2);font:inherit;font-size:15px;font-weight:700;width:24px;padding:0;cursor:pointer;line-height:1}
+.oxs button:hover{color:var(--primary)}
+.ox-tbl .oxs input{width:30px;border:0;border-radius:0;padding:5px 0;text-align:center;background:transparent;-moz-appearance:textfield;appearance:textfield}
+.oxs input::-webkit-inner-spin-button,.oxs input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.oxn{display:block;font-size:11px;line-height:1.35;color:var(--txt3);white-space:nowrap;margin-bottom:2px}
+.oxn.short{color:#dc2626;font-weight:700}
+.oxn.ok{color:#15803d;font-weight:600}
+.oxg{display:block;font-size:10.5px;color:var(--txt3);margin-top:2px}
+html.tm-dark .oxn.short{color:#F87171}
+html.tm-dark .oxn.ok{color:#86EFAC}
 
 /* ═══ 📋 คัดลอกลงชีต HR — ตารางตัวอย่างเรียงคอลัมน์ A–L ตามชีต ═══ */
 .hrs-modal{width:920px}
@@ -862,10 +879,15 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <div class="ox-range" id="ox-range"></div>
       <button type="button" class="btn-nav" onclick="oxWeek(7)" aria-label="สัปดาห์ถัดไป">›</button>
     </div>
+    <div class="ox-tools">
+      <button type="button" class="btn-sec" onclick="oxFill()" title="ขอ = ขั้นต่ำ − คนที่มาตามตาราง (พนักงาน + OS ประจำ) ทุกวันของสัปดาห์นี้">✨ เติมตามที่ขาด</button>
+      <button type="button" class="btn-sec" id="ox-pro" onclick="oxPro()" title="เพิ่ม 1 คนทุกกะในวันโปรฯ ของสัปดาห์นี้">+1 วันโปรฯ</button>
+      <button type="button" class="btn-sec" onclick="oxCopyPrev()">คัดลอกจากสัปดาห์ก่อน</button>
+    </div>
+    <div class="ox-msg" id="ox-msg" role="status"></div>
     <div class="tbl-x"><table class="ox-tbl" id="ox-tbl"></table></div>
-    <div class="ox-hint">ใส่จำนวนคน · เว้นว่าง = ไม่มี · มาจริงใส่ทีหลังได้ · เลื่อนสัปดาห์ได้เลย ตัวเลขยังอยู่จนกดบันทึก</div>
+    <div class="ox-hint">กด − / + หรือพิมพ์จำนวนคน · เว้นว่าง = ไม่ขอ · มาจริงหัวหน้ากะกรอกในสมุดกะ · เลื่อนสัปดาห์ได้ ตัวเลขยังอยู่จนกดบันทึก</div>
     <div class="modal-btns">
-      <button type="button" class="btn-cancel ox-copy" onclick="oxCopyPrev()">คัดลอกจำนวนขอจากสัปดาห์ก่อน</button>
       <button type="button" class="btn-cancel" onclick="closeModal('ox-modal')">ยกเลิก</button>
       <button type="button" class="btn-ok" onclick="oxSave()">บันทึก</button>
     </div>
@@ -1001,7 +1023,7 @@ var curPer=0,curPage='schedule';
    หมุนจอ / ย่อหน้าต่างข้ามเส้นนี้ ก็วาดใหม่ทันที */
 var PHQ=window.matchMedia?window.matchMedia('(max-width:640px)'):null;
 function isPh(){return !!(PHQ&&PHQ.matches);}
-if(PHQ){var _phCh=function(){if(curPage==='schedule')renderSchedule();};if(PHQ.addEventListener)PHQ.addEventListener('change',_phCh);else if(PHQ.addListener)PHQ.addListener(_phCh);}
+if(PHQ){var _phCh=function(){if(curPage==='schedule')renderSchedule();if(document.getElementById('ox-modal').classList.contains('open')&&oxRead())renderOxPlan();};if(PHQ.addEventListener)PHQ.addEventListener('change',_phCh);else if(PHQ.addListener)PHQ.addListener(_phCh);}
 
 function copy(v){return JSON.parse(JSON.stringify(v));}
 function arr(v,def){return Array.isArray(v)?copy(v):copy(def);}
@@ -1796,7 +1818,9 @@ function saveInline(){
     if(t==='')delete minStaff[_iField];
     else if(/^\d+$/.test(t))minStaff[_iField]=+t;
     else{fieldErr('#ipop-input','ใส่เป็นจำนวนคน เช่น 6');return;}
-    changed();closeInline();renderSchedule();return;
+    changed();closeInline();renderSchedule();
+    if(document.getElementById('ox-modal').classList.contains('open')&&oxRead())renderOxPlan();   // ตั้งขั้นต่ำจากหน้าต่างวางแผน
+    return;
   }
   var p=_iType==='os'?outsource[_iIdx]:employees[_iIdx];
   if(!p){closeInline();return;}
@@ -1826,13 +1850,10 @@ function toggleOS(e,idx){e.stopPropagation();closeInline();closeCell();moveGrp(o
 // แก้ในชุดร่างก่อน เลื่อนสัปดาห์ไปมาได้ กดบันทึกถึงจะใช้จริง กดยกเลิกก็ทิ้งทั้งหมด
 var _oxDraft=null,_oxMon='';
 // แถวของสัปดาห์นั้น — สัปดาห์ที่คร่อมวันเปลี่ยนกะ กะเดียวกันมีสองชื่อ (กะบ่าย / กะสาย)
-function oxRows(days){
-  var a=SH.at(shiftDefs,days[0]),b=SH.at(shiftDefs,days[6]),out=[];
-  SH.IDS.forEach(function(id){
-    var x=a.shifts[id].name,y=b.shifts[id].name,nm=x===y?x:x+' / '+y;
-    out.push([id,'req',nm+' · ขอ'],[id,'got',nm+' · มาจริง']);
-  });
-  return out;
+/* ชื่อกะในหัวตาราง — สัปดาห์ที่ตั้งกะใหม่กลางสัปดาห์ เห็นทั้งชื่อเดิมและชื่อใหม่ */
+function oxShName(days,id){
+  var x=SH.at(shiftDefs,days[0]).shifts[id].name,y=SH.at(shiftDefs,days[6]).shifts[id].name;
+  return x===y?x:x+' / '+y;
 }
 function monOf(s){return addD(s,-((pd(s).getDay()+6)%7));}
 // ── รูปตารางกะรายสัปดาห์ (ส่ง HR ใน LINE) — หน้าต่างอยู่ใน roster-week.js ใช้ร่วมกับหน้า HR ──
@@ -1842,29 +1863,66 @@ function openWeekShot(){
   closeInline();closeCell();
   RosterWeek.open({data:_data(),period:p,periods:sp,today:today()});
 }
+/* ═══ วางแผน OS เสริม — ทีละสัปดาห์ แก้เฉพาะจำนวน "ขอ" (มาจริงหัวหน้ากะกรอกในสมุดกะ เห็นเป็นตัวเล็ก)
+   แต่ละช่องบอกคนที่ยังขาด = ขั้นต่ำ − คนตามตาราง − ที่ขอ (RosterCalc.oxNeed) เปลี่ยนสีทันทีที่กด − / +
+   ✨ เติมตามที่ขาด = ใส่ขอเท่ากับที่ขาดทุกวันในสัปดาห์ (ยังเป็นร่าง กดยกเลิกได้)
+   คอม: วันเป็นคอลัมน์ กะเป็นแถว · มือถือ: วันเป็นแถว กะเป็นคอลัมน์ (ไม่ต้องเลื่อนข้าง) ═══ */
 function openOxPlan(e){
   if(e)e.stopPropagation();closeInline();closeCell();
   // เปิดที่สัปดาห์นี้ถ้ากำลังดูคาบที่มีวันนี้ ไม่งั้นเปิดที่สัปดาห์แรกของคาบที่ดูอยู่
   var sp=sorted(),p=sp[curPer],base=fd(new Date());
   if(p&&(base<p.start||base>perEnd(p,sp)))base=p.start;
-  _oxDraft=copy(osExtra);_oxMon=monOf(base);renderOxPlan();
+  _oxDraft=copy(osExtra);_oxMon=monOf(base);oxMsg('');renderOxPlan();
   document.getElementById('ox-modal').classList.add('open');
+}
+function oxMsg(t){document.getElementById('ox-msg').textContent=t;}
+/* ช่องของวัน d กะ id: คนที่ยังขาด · ปุ่ม − ช่องตัวเลข + · มาจริง (ถ้ากรอกแล้ว) */
+function oxCell(data,d,id){
+  var n=RC.oxNeed(data,d,id),q=oxGet(d,id,'req',_oxDraft),g=oxGet(d,id,'got',_oxDraft),dd=pd(d);
+  var lbl=SH.name(shiftDefs,d,id)+' '+dd.getDate()+' '+MON[dd.getMonth()];
+  var nx=!n?'<span class="oxn">นอกคาบ</span>':n.hol?'<span class="oxn">วันหยุด</span>':n.min===null?'<span class="oxn" title="ยังไม่ตั้งขั้นต่ำกะนี้">มา '+n.base+'</span>':
+    '<span class="oxn" data-base="'+n.base+'" data-min="'+n.min+'"></span>';
+  return nx+'<div class="oxs"><button type="button" onclick="oxStep(this,-1)" aria-label="ลด OS เสริม'+esc(lbl)+'">−</button>'+
+    '<input type="number" min="0" step="1" inputmode="numeric" data-d="'+d+'" data-sh="'+id+'" data-f="req" value="'+(q===null?'':q)+'" oninput="oxLive(this)" aria-label="ขอ OS เสริม'+esc(lbl)+'">'+
+    '<button type="button" onclick="oxStep(this,1)" aria-label="เพิ่ม OS เสริม'+esc(lbl)+'">+</button></div>'+
+    (g!==null?'<span class="oxg" title="หัวหน้ากะกรอกในสมุดกะ">มาจริง '+g+'</span>':'');
+}
+function oxMinBtn(id){
+  var m=typeof minStaff[id]==='number'?minStaff[id]:null;
+  return '<button type="button" class="ox-min" onclick="openMin(event,'+jsAttr(id)+')" title="คนขั้นต่ำของกะนี้ — ใช้คิดว่าขาดกี่คน">'+(m===null?'ตั้งขั้นต่ำ ✎':'ขั้นต่ำ '+m+' ✎')+'</button>';
 }
 function renderOxPlan(){
   var days=[];for(var i=0;i<7;i++)days.push(addD(_oxMon,i));
-  var a=pd(days[0]),b=pd(days[6]);
+  var a=pd(days[0]),b=pd(days[6]),data=_data(),ph=isPh();
   document.getElementById('ox-range').textContent=a.getDate()+' '+MON[a.getMonth()]+' – '+b.getDate()+' '+MON[b.getMonth()]+' '+(b.getFullYear()+543);
-  var h='<thead><tr><th></th>';
-  days.forEach(function(d){var dd=pd(d),hol=isHol(d);
-    h+='<th'+(hol?' class="ox-hol" title="'+esc(holN(d))+'"':'')+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+'</th>';});
-  h+='</tr></thead><tbody>';
-  oxRows(days).forEach(function(r){
-    h+='<tr'+(r[1]==='got'?' class="ox-got"':'')+'><th>'+esc(r[2])+'</th>';
-    days.forEach(function(d){var v=oxGet(d,r[0],r[1],_oxDraft);
-      h+='<td><input type="number" min="0" step="1" inputmode="numeric" data-d="'+d+'" data-sh="'+r[0]+'" data-f="'+r[1]+'" value="'+(v===null?'':v)+'" aria-label="'+esc(r[2])+' '+d+'"></td>';});
-    h+='</tr>';
-  });
+  var dh=function(d,tag){var dd=pd(d),hol=isHol(d),pro=isPro(d)||isXP(d);
+    return '<'+tag+(hol?' class="ox-hol" title="'+esc(holN(d))+'"':pro?' title="วันโปรฯ"':'')+'>'+DOW[dd.getDay()]+(tag==='th'&&!ph?'<br>':' ')+dd.getDate()+(pro?' ⚡':'')+'</'+tag+'>';};
+  var h;
+  if(ph){
+    h='<thead><tr><th></th>'+SH.IDS.map(function(id){return '<th>'+esc(oxShName(days,id))+'<br>'+oxMinBtn(id)+'</th>';}).join('')+'</tr></thead><tbody>';
+    days.forEach(function(d){h+='<tr>'+dh(d,'th')+SH.IDS.map(function(id){return '<td>'+oxCell(data,d,id)+'</td>';}).join('')+'</tr>';});
+  }else{
+    h='<thead><tr><th></th>'+days.map(function(d){return dh(d,'th');}).join('')+'</tr></thead><tbody>';
+    SH.IDS.forEach(function(id){
+      h+='<tr><th>'+esc(oxShName(days,id))+oxMinBtn(id)+'</th>'+days.map(function(d){return '<td>'+oxCell(data,d,id)+'</td>';}).join('')+'</tr>';
+    });
+  }
   document.getElementById('ox-tbl').innerHTML=h+'</tbody>';
+  document.querySelectorAll('#ox-tbl input').forEach(oxLive);
+  document.getElementById('ox-pro').hidden=!days.some(function(d){return isPro(d)||isXP(d);});
+}
+/* ข้อความเหนือช่อง — ขาดกี่คนหลังนับที่ขอ (แดง) หรือครบแล้ว (เขียว) */
+function oxLive(inp){
+  var s=inp.parentNode.previousElementSibling;
+  if(!s||!s.hasAttribute('data-min'))return;
+  var base=+s.getAttribute('data-base'),min=+s.getAttribute('data-min'),q=parseInt(inp.value,10)||0,left=min-base-q;
+  s.className='oxn '+(left>0?'short':'ok');
+  s.textContent=left>0?'ขาด '+left:'ครบ '+(base+q)+'/'+min;
+  s.title='ตามตาราง (พนักงาน + OS ประจำ) '+base+' คน · ขอ OS เสริม '+q+' · ขั้นต่ำ '+min;
+}
+function oxStep(btn,n){
+  var inp=btn.parentNode.querySelector('input'),v=Math.max(0,(parseInt(inp.value,10)||0)+n);
+  inp.value=v?v:'';oxLive(inp);
 }
 // ตัวเลขในช่องเข้าชุดร่าง — ทำก่อนเลื่อนสัปดาห์และก่อนบันทึก
 function oxRead(){
@@ -1877,12 +1935,36 @@ function oxRead(){
   if(!ok)fieldErr(bad,'ใส่เป็นจำนวนคนเต็ม ๆ เช่น 3');
   return ok;
 }
-function oxWeek(n){if(!oxRead())return;_oxMon=addD(_oxMon,n);renderOxPlan();}
+function oxWeek(n){if(!oxRead())return;_oxMon=addD(_oxMon,n);oxMsg('');renderOxPlan();}
+/* ขอ = ที่ขาดของแต่ละวัน (ไม่ขาด = ว่าง) · ไม่แตะ: กะที่ยังไม่ตั้งขั้นต่ำ / วันหยุดพิเศษ / นอกคาบ /
+   วันที่ผ่านไปแล้ว และช่องที่หัวหน้ากะกรอกมาจริงแล้ว (ตัวเลขขอของวันนั้นไปลงชีต HR แล้ว) */
+function oxFill(){
+  var n=0,days=0,td=today(),min=false;
+  document.querySelectorAll('#ox-tbl input').forEach(function(inp){
+    var s=inp.parentNode.previousElementSibling,d=inp.dataset.d;
+    if(!s||!s.hasAttribute('data-min'))return;
+    min=true;
+    if(d<td||oxGet(d,inp.dataset.sh,'got',_oxDraft)!==null)return;
+    var need=Math.max(0,+s.getAttribute('data-min')-+s.getAttribute('data-base'));
+    inp.value=need?need:'';oxLive(inp);n++;if(need)days++;
+  });
+  oxMsg(!min?'ยังคิดไม่ได้ — ตั้งขั้นต่ำของกะก่อน (กด "ตั้งขั้นต่ำ ✎" ที่ชื่อกะ)':
+    !n?'สัปดาห์นี้ผ่านไปแล้ว — ไม่ได้เติม':
+    '✨ เติมตามที่ขาดแล้ว · ต้องขอ '+days+' ช่อง · วันที่ผ่านไปแล้วไม่แตะ · ปรับด้วย − / + ได้ · ยังไม่บันทึกจนกดบันทึก');
+}
+function oxPro(){
+  var n=0;
+  document.querySelectorAll('#ox-tbl input').forEach(function(inp){
+    var d=inp.dataset.d;if(!(isPro(d)||isXP(d))||isHol(d))return;
+    inp.value=(parseInt(inp.value,10)||0)+1;oxLive(inp);n++;
+  });
+  oxMsg(n?'+1 คนทุกกะในวันโปรฯ แล้ว · ยังไม่บันทึกจนกดบันทึก':'');
+}
 function oxCopyPrev(){
   document.querySelectorAll('#ox-tbl input').forEach(function(inp){
-    if(inp.dataset.f!=='req')return;
-    var v=oxGet(addD(inp.dataset.d,-7),inp.dataset.sh,'req',_oxDraft);inp.value=v===null?'':v;
+    var v=oxGet(addD(inp.dataset.d,-7),inp.dataset.sh,'req',_oxDraft);inp.value=v===null?'':v;oxLive(inp);
   });
+  oxMsg('คัดลอกจำนวนขอจากสัปดาห์ก่อนแล้ว · ยังไม่บันทึกจนกดบันทึก');
 }
 function oxSave(){if(!oxRead())return;osExtra=_oxDraft;_oxDraft=null;changed();closeModal('ox-modal');renderSchedule();}
 document.addEventListener('click',function(e){

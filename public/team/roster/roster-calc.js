@@ -154,6 +154,18 @@
   }
 
   /**
+   * OS เสริมที่ควรขอ วัน d กะ shift = ขั้นต่ำ − คนที่มาตามตาราง (พนักงาน + OS ประจำ ไม่นับ OS เสริม)
+   * คืน {base: คนตามตาราง, min, hol, need} · need = null ถ้ายังไม่ตั้งขั้นต่ำ หรือวันหยุดพิเศษ (ทั้งทีมหยุด)
+   * null ถ้าวันนั้นไม่อยู่ในคาบไหน — ใช้ในหน้าต่าง "วางแผน OS เสริม" (ปุ่มเติมตามที่ขาด)
+   */
+  function oxNeed(data, d, shift) {
+    var hc = headcount(data, d, shift);
+    if (!hc) return null;
+    var ms = data.minStaff || {}, min = typeof ms[shift] === 'number' ? ms[shift] : null, hol = isHol(data.holidays, d);
+    var base = hc.staff + hc.os;
+    return { base: base, min: min, hol: hol, need: min === null || hol ? null : Math.max(0, min - base) };
+  }
+  /**
    * แถวชีต HR รายวัน (ชีตที่หัวหน้ากรอกให้ HR ทุกวัน) — วัน d ทั้งสองกะรวมกัน · null ถ้าวันนั้นไม่อยู่ในคาบไหน
    * ลำดับคอลัมน์ตามชีต (hrCells): A วันที่ · B แผนก · C พนักงานประจำที่มา · D OS ประจำที่มา · E OS เสริมขอ ·
    * F OS เสริมมาจริง · G เหตุผลเรียก OS เสริม · H รายละเอียด (G–H ว่างไว้ หัวหน้าเลือกในชีต) ·
@@ -250,6 +262,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, oxNeed: oxNeed, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();
