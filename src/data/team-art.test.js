@@ -31,12 +31,12 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   it('ใส่ CSS กลาง (#ta-css) ครั้งเดียว · พิมพ์แล้วไม่มีรูป', () => {
     expect(added).toHaveLength(1);
     expect(added[0].id).toBe('ta-css');
-    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab{display:none}}');
+    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn{display:none}}');
     expect(added[0].textContent).toContain('var(--wms-muted');   // โหมดมืดตามตัวแปรของหน้า
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(56);
+    expect(A.NAMES).toHaveLength(75);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -214,10 +214,11 @@ describe('ไอคอนแท็บ (TABS) — รูปแทน emoji หน
     const text = (v) => ({ nodeType: 3, nodeValue: v });
     const btns = tabs.map(([key, label]) => {
       const b = { key, kids: [text(label)], attr: { 'data-page': key } };
+      b.kids[0].parentNode = b;
       b.getAttribute = (k) => b.attr[k];
       b.querySelector = () => b.kids.find((k) => k.className === 'ta-tab') || null;
       b.insertBefore = (n, ref) => { n.parentNode = b; b.kids.splice(b.kids.indexOf(ref), 0, n); };
-      b.replaceChild = (n, old) => { b.kids[b.kids.indexOf(old)] = n; };
+      b.removeChild = (n) => { b.kids.splice(b.kids.indexOf(n), 1); };
       Object.defineProperty(b, 'firstChild', { get: () => b.kids[0] });
       return b;
     });
@@ -252,8 +253,70 @@ describe('ไอคอนแท็บ (TABS) — รูปแทน emoji หน
     const d = fakeDoc('fuel', [['over', '📅 ภาพรวม']]);
     A.tabIcons(d);
     d.btns[0].kids[0].onerror();
-    expect(label(d.btns[0])).toBe('📅ภาพรวม');
+    expect(label(d.btns[0])).toBe('📅 ภาพรวม');
+    expect(A.tabIcons(d)).toBe(0);   // รูปพังแล้วไม่ลองซ้ำ
     expect(A.tabIcons(fakeDoc('other', [['over', '📅 ภาพรวม']]))).toBe(0);
     expect(A.tabIcons({})).toBe(0);
+  });
+});
+
+describe('ไอคอนปุ่ม (BTNS) — emoji ตัวแรกของปุ่ม → รูป', () => {
+  it('ทุกรูปใน BTNS อยู่ใน NAMES และมีไฟล์จริง · เครื่องหมาย / รูปน้องกล่องทั้งตัว ไม่อยู่ในรายการ', () => {
+    expect(Object.keys(A.BTNS).length).toBeGreaterThan(35);
+    for (const [e, n] of Object.entries(A.BTNS)) {
+      expect(Array.from(e), `คีย์ ${e} ต้องเป็น emoji ตัวเดียว`).toHaveLength(1);
+      expect(A.NAMES).toContain(n);
+      expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
+    }
+    for (const e of ['✕', '✓', '⬇', '⬆', '✎', '✏', '🎉', '🔢', '🔒']) expect(A.BTNS[e]).toBeUndefined();
+  });
+
+  it('ทุกหน้าที่มีปุ่ม emoji ในรายการโหลด team-art.js', () => {
+    for (const f of ['team/index.html', 'team/roster/index.html', 'team/shiftlog/index.html', 'team/store/index.html', 'team/skill/index.html', 'team/fuel/index.html', 'team/remind/index.html']) {
+      expect(read(f), f).toMatch(/<script src="(\.\.\/)?team-art\.js"><\/script>/);
+    }
+  });
+
+  // DOM จำลอง: ปุ่มมีข้อความเป็นลูกตัวแรก (บางปุ่มมีลูกต่อ)
+  const text = (v) => ({ nodeType: 3, nodeValue: v });
+  function btn(label, cls = '', more = []) {
+    const b = { kids: [text(label), ...more], classList: { contains: (c) => cls.split(' ').includes(c) } };
+    b.kids.forEach((k) => { k.parentNode = b; });
+    b.querySelector = (q) => (q === '.ta-btn' ? b.kids.find((k) => k.className === 'ta-btn') || null : null);
+    b.insertBefore = (n, ref) => { n.parentNode = b; b.kids.splice(b.kids.indexOf(ref), 0, n); };
+    b.removeChild = (n) => { b.kids.splice(b.kids.indexOf(n), 1); };
+    Object.defineProperty(b, 'firstChild', { get: () => b.kids[0] });
+    b.kids.forEach((k, i) => Object.defineProperty(k, 'nextSibling', { get: () => b.kids[b.kids.indexOf(k) + 1] || null, configurable: true }));
+    return b;
+  }
+  function root(btns) {
+    const d = { createElement: () => ({}), createTextNode: text };
+    return { btns, ownerDocument: d, querySelectorAll: (q) => (q === 'button, a' ? btns : []) };
+  }
+  const label = (b) => b.kids.map((k) => (k.nodeType === 3 ? k.nodeValue : k.className === 'ta-btn' ? '[' + k.src.split('/').pop() + ']' : '<el>')).join('');
+
+  it('emoji ในรายการ → รูป + เว้นวรรค · emoji มีตัวแปร (FE0F) ก็จับได้ · เรียกซ้ำไม่ซ้อน', () => {
+    const r = root([btn('📷 รูปส่ง LINE'), btn('🛡️ จุดสั่ง'), btn('🖨 พิมพ์ A4'), btn('🏁 งานเสร็จ · 📦 ออเดอร์')]);
+    expect(A.btnIcons(r)).toBe(4);
+    expect(r.btns.map(label)).toEqual(['[btn-camera.webp] รูปส่ง LINE', '[btn-shield.webp] จุดสั่ง', '[tab-print.webp] พิมพ์ A4', '[btn-finish.webp] งานเสร็จ · 📦 ออเดอร์']);
+    expect(r.btns[0].kids[0].alt).toBe('');
+    expect(A.btnIcons(r)).toBe(0);
+  });
+
+  it('ข้าม: เครื่องหมาย ✕ ✓ · emoji นอกรายการ · ปุ่มที่มีแต่ emoji · แท็บ (.mod-tab) · ไม่มี emoji', () => {
+    const r = root([btn('✕ ยกเลิก'), btn('✓ ตรวจแล้ว'), btn('🎉 วันโปร'), btn('📍'), btn('📍 ', '', [{ nodeType: 1 }]), btn('📅 ตารางกะ', 'mod-tab'), btn('บันทึก')]);
+    expect(A.btnIcons(r)).toBe(1);   // '📍 ' + ลูกอีกตัว (มีอย่างอื่นในปุ่ม) ใส่รูปได้
+    expect(r.btns.map(label)).toEqual(['✕ ยกเลิก', '✓ ตรวจแล้ว', '🎉 วันโปร', '📍', '[btn-location.webp] <el>', '📅 ตารางกะ', 'บันทึก']);
+  });
+
+  it('รูปโหลดไม่ขึ้น = คืน emoji เดิม แล้วไม่ลองซ้ำ (หน้าวาดปุ่มใหม่ก็ไม่วนโหลดรูปพัง) · ไม่มี DOM = ไม่ทำอะไร', () => {
+    const r = root([btn('🔔 เปิดรับเตือน')]);
+    A.btnIcons(r);
+    r.btns[0].kids[0].onerror();
+    expect(label(r.btns[0])).toBe('🔔 เปิดรับเตือน');
+    expect(r.btns[0].kids).toHaveLength(1);
+    expect(A.btnIcons(r)).toBe(0);
+    expect(A.btnIcons(root([btn('🔔 ลองส่งหาตัวเอง')]))).toBe(0);
+    expect(A.btnIcons({})).toBe(0);
   });
 });
