@@ -1106,6 +1106,10 @@ function acctName(){return (window.TeamGate&&TeamGate.name())||'';}
 /** บัญชีพนักงาน (staff) — ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ ไม่มีช่องเลือกชื่อ (ฐานข้อมูลก็ใส่ชื่อบัญชีให้เอง) */
 function isStaff(){return !!(window.TeamGate&&TeamGate.role&&TeamGate.role()==='staff');}
 function author(){return isStaff()?acctName():(devWho()||acctName());}
+/* แต้มลงข้อมูล (skill/pts.js) — รายการใหม่ที่กดจากบัญชีของคนนั้นเองใส่ acc ให้ฐานรู้ว่าขอแต้ม (ฐานใส่ชื่อจริงของบัญชีเอง)
+   เครื่องกลางที่เลือกชื่อคนอื่น / บัญชีที่ไม่ได้ผูกชื่อในตารางกะ = ไม่ใส่ = ไม่ได้แต้ม */
+function accFor(who){var e=window.TeamGate&&TeamGate.emp?TeamGate.emp():'';return e&&(isStaff()||who===acctName())?e:'';}
+function withAcc(rec,who){var a=accFor(who);if(a)rec.acc=a;return rec;}
 /** พนักงานลบได้เฉพาะรายการที่ตัวเองบันทึก (กฎเดียวกับ kv_save) */
 function mayDelete(e){
   if(!isStaff()||String((e&&e.by)||'')===acctName())return true;
@@ -1359,7 +1363,7 @@ function renderOrd(){
   ssMark();
 }
 function ordWho(){var who=author();if(!who){who=prompt('ชื่อคนกรอก (กะเช้า)');if(who===null||!who.trim())return '';who=who.trim();}return who;}
-function ordFill(d,sh,n,pc){var who=ordWho();if(!who)return;log()[L.ordersId(d)]={kind:'orders',date:d,shift:sh,orders:n,pieces:pc,by:who,at:Date.now()};changed();}
+function ordFill(d,sh,n,pc){var who=ordWho();if(!who)return;log()[L.ordersId(d)]=withAcc({kind:'orders',date:d,shift:sh,orders:n,pieces:pc,by:who,at:Date.now()},who);changed();}
 function renderOrdNow(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();renderOrd();}
 el('ord-bar').addEventListener('change',function(ev){
   var i=ev.target,f=i.dataset.f;if(!f||!i.dataset.d)return;
@@ -1369,7 +1373,7 @@ el('ord-bar').addEventListener('change',function(ev){
     if(f!=='orders'||t==='')return;   // ยังไม่มียอด — รอใส่ช่องออเดอร์ก่อน
     var who=ordWho();if(!who){renderOrdNow();return;}
     var pc=i.closest('.oxr').querySelector('[data-f="pieces"]').value.trim();
-    e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};
+    e=withAcc({kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()},who);
     if(/^\d{1,7}$/.test(pc))e.pieces=+pc;
     log()[id]=e;i.blur();changed();return;
   }
@@ -1529,7 +1533,15 @@ function otSetH(name,v){
   if(v===null)delete data.ot[ok];else data.ot[ok]=v;
   WmsShifts.IDS.forEach(function(id){var x=m[otKey(d,id)];if(x&&x.otWho){delete x.otWho[name];if(!Object.keys(x.otWho).length)delete x.otWho;if(oxEmpty(x))delete m[otKey(d,id)];}});
   if(v!==null){var e=otEntry(k,true);e.otWho=e.otWho||{};e.otWho[name]=who;}
+  var me=otMe();if(me&&me.name===name)otAns(d,name,v,who);
   changed();otFill();
+}
+/* ตอบ OT ของตัวเองแล้ว (มีกี่ ชม. หรือ "ไม่มี") — otans-<วัน>-<ชื่อ> ในสมุดกะ · แต้มลงข้อมูลให้ที่ตอบ ไม่ใช่ที่มี OT (skill/pts.js)
+   ตอบใหม่ = แก้ h ของเดิม (เวลาที่ตอบครั้งแรกนับแต้ม) */
+function otAns(d,name,v,who){
+  var id='otans-'+d+'-'+name,e=log()[id],now=Date.now();
+  if(e&&e.kind==='otans'){e.h=v||0;e.editedAt=now;return;}
+  log()[id]=withAcc({kind:'otans',date:d,name:name,h:v||0,by:who,at:now},who);
 }
 /* OS เสริม — เพิ่มชื่อ (ชื่อซ้ำในกะเดียวกัน = แก้ชั่วโมงของคนเดิม) */
 function otxAdd(){
@@ -1658,14 +1670,14 @@ function renderDone(){
 function doneWho(){var who=author();if(!who){who=prompt('ชื่อหัวหน้ากะ');if(who===null||!who.trim())return '';who=who.trim();}return who;}
 function doneNow(d,sh){
   var who=doneWho();if(!who)return;
-  log()[L.doneId(d,sh)]={kind:'done',date:d,shift:sh,time:hhmm(new Date()),by:who,at:Date.now()};changed();
+  log()[L.doneId(d,sh)]=withAcc({kind:'done',date:d,shift:sh,time:hhmm(new Date()),by:who,at:Date.now()},who);changed();
 }
 /* ลืมกด — ใส่เวลาที่เสร็จจริงย้อนหลัง */
 function doneLate(d,sh,btn){
   var row=btn.closest('.oxr'),v=function(f){var q=row.querySelector('[data-f="'+f+'"]');return q?q.value.trim():'';},t=v('time');
   if(!/^\d{1,2}:\d{2}$/.test(t)){fieldErr(row.querySelector('[data-f="time"]'),'ใส่เวลาที่งานเสร็จ เช่น 23:10');return;}
   var who=doneWho();if(!who)return;
-  var rec={kind:'done',date:d,shift:sh,time:t,by:who,at:Date.now()};
+  var rec=withAcc({kind:'done',date:d,shift:sh,time:t,by:who,at:Date.now()},who);
   if(v('reason'))rec.reason=v('reason');
   log()[L.doneId(d,sh)]=rec;changed();
 }
@@ -1838,7 +1850,7 @@ function csSave(){
   var ot=csHas('cs-ot')?csPick('cs-ot'):'',at=Date.now();
   if(wv!==null&&wv!==devWho())setWho(wv);   // เลือกชื่อแล้ว เครื่องนี้จำไว้
   // 🏁 งานเสร็จ
-  var old=L.doneOf(log(),d,s),rec=old?Object.assign({},old):{kind:'done',date:d,shift:s,by:who,at:at},why=v('cs-why');
+  var old=L.doneOf(log(),d,s),rec=old?Object.assign({},old):withAcc({kind:'done',date:d,shift:s,by:who,at:at},who),why=v('cs-why');
   if(old&&old.time!==t){rec.editedAt=at;rec.editedBy=who;}
   rec.time=t;
   if(L.overMin(t,sh)>0&&why)rec.reason=why;else delete rec.reason;
@@ -1846,7 +1858,7 @@ function csSave(){
   // 📦 ออเดอร์ของวัน
   if(ordOn){
     var o=L.ordersOf(log(),d);
-    if(!o){o={kind:'orders',date:d,shift:s,orders:+on,by:who,at:at};if(pc)o.pieces=+pc;log()[L.ordersId(d)]=o;}
+    if(!o){o=withAcc({kind:'orders',date:d,shift:s,orders:+on,by:who,at:at},who);if(pc)o.pieces=+pc;log()[L.ordersId(d)]=o;}
     else if(o.orders!==+on||(pc?o.pieces!==+pc:typeof o.pieces==='number')){
       o.orders=+on;if(pc)o.pieces=+pc;else delete o.pieces;o.editedAt=at;o.editedBy=who;
     }
@@ -3231,7 +3243,7 @@ function rqBasis(m){
 function rqOrders(d,v){
   var id=L.ordersId(d),e=L.ordersOf(log(),d);
   if(v===null){if(!e){renderReq();return;}if(!confirm('ลบยอดออเดอร์ของ '+L.dayText(d)+'?')){_rq.next=null;renderReq();return;}delete log()[id];changed();return;}
-  if(!e){var who=ordWho();if(!who){_rq.next=null;renderReq();return;}log()[id]={kind:'orders',date:d,shift:WmsShifts.order(defs(),d)[0],orders:v,by:who,at:Date.now()};changed();return;}
+  if(!e){var who=ordWho();if(!who){_rq.next=null;renderReq();return;}log()[id]=withAcc({kind:'orders',date:d,shift:WmsShifts.order(defs(),d)[0],orders:v,by:who,at:Date.now()},who);changed();return;}
   e.orders=v;e.editedAt=Date.now();var w=author();if(w)e.editedBy=w;changed();
 }
 el('page-req').addEventListener('click',function(ev){var b=ev.target.closest('[data-qn]');if(b)rqN(+b.dataset.qn);});

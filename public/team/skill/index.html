@@ -30,6 +30,8 @@
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
 <script src="skill.js"></script>
+<script src="pts.js"></script><!-- แต้มลงข้อมูล (คิดจากสมุดกะ) -->
+<script src="shop-db.js"></script><!-- คำขอแลกของจากร้านแลกแต้ม -->
 <!-- พาสปอร์ตทักษะ — น้องเรียนงาน หัวหน้าทดสอบผ่านให้แสตมป์ + แต้ม แลกน้ำ / ขนม / ข้าว · ข้อมูลอยู่ในก้อน skill/ ของ team_kv (skill.js) -->
 <style>
 *{box-sizing:border-box}
@@ -173,6 +175,31 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .hist li{padding:6px 0;border-bottom:1px dashed var(--wms-border);display:flex;gap:8px;align-items:center}
 .hist li .d{color:var(--wms-faint);min-width:56px}
 .hist li.gone{color:var(--wms-faint)} .hist li.gone .what{text-decoration:line-through}
+/* ร้านแลกแต้ม (หัวหน้า) */
+.tag.nopt{background:var(--bad-bg);color:var(--bad)} .tag.auto{background:var(--l1);color:var(--l1t)}
+.rq-sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.rq-sum .box{flex:1;min-width:240px;margin:0}
+.bud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.bud b{font-size:15px;font-variant-numeric:tabular-nums}
+.bud .gbar{flex:1;min-width:140px;height:10px;background:var(--mute-bg);border-radius:999px;overflow:hidden}
+.bud .gbar i{display:block;height:100%;background:#534AB7;border-radius:999px}
+.bud.over .gbar i{background:var(--bad)} .bud.over b{color:var(--bad)}
+.tri{width:100%;border-collapse:collapse;font-size:13px}
+.tri td,.tri th{padding:4px 6px;text-align:right;border-bottom:1px dashed var(--wms-border);white-space:nowrap}
+.tri th{color:var(--wms-muted);font-weight:600;font-size:12px}
+.tri td:first-child,.tri th:first-child{text-align:left}
+.up{color:var(--ok);font-weight:700} .down{color:var(--bad);font-weight:700}
+.lowpts{color:var(--bad);font-weight:700;font-size:12px}
+details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px;color:var(--wms-muted);padding:4px 0}
+.rq{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--wms-border);border-radius:10px;overflow:hidden;background:var(--wms-surface)}
+.rq li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--wms-border);background:var(--warn-bg);font-size:14px}
+.rq li:first-child{border-top:0}
+.rq .rwi{width:30px;height:30px}
+.rq-w{flex:1 1 220px;min-width:0}
+.rq-w .sub{display:block}
+.rq-b{display:flex;gap:6px;margin-left:auto}
+.shopgo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px solid var(--wms-primary);border-radius:12px;padding:12px 14px;background:var(--wms-surface);margin-bottom:12px;font-size:14px}
+.shopgo img{width:48px;height:48px;object-fit:contain}
 /* ตั้งค่า */
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .form .full{grid-column:1/-1}
@@ -207,10 +234,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         <div>
           <h2>พาสปอร์ตทักษะ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>น้องเรียนงานใหม่ → หัวหน้าให้ทำให้ดูจริงตามเช็กลิสต์ → ผ่านได้แสตมป์ + แต้ม · พี่เลี้ยงที่สอนจนผ่านได้แต้มด้วย · แต้มแลกน้ำ / ขนม / ข้าวได้ · ทำผิดไม่หักแต้ม · ระดับ 1 ดูงาน · 2 ทำได้มีคนดู · 3 ทำเองได้ถูก · 4 สอนคนอื่นได้ · ให้แสตมป์ / แต้มได้เฉพาะหัวหน้า</p>
+          <p>น้องเรียนงานใหม่ → หัวหน้าให้ทำให้ดูจริงตามเช็กลิสต์ → ผ่านได้แสตมป์ + แต้ม · พี่เลี้ยงที่สอนจนผ่านได้แต้มด้วย · แต้มแลกน้ำ / ขนม / ข้าวได้ · เปิดร้านแลกแต้มแล้ว: ปิดกะ / ลงออเดอร์ / ตอบ OT ตรงเวลาจากบัญชีตัวเองได้แต้มด้วย น้องขอแลกเองในแอป หัวหน้ากดให้ของที่ 🎁 แลกของ · ทำผิดไม่หักแต้ม · ระดับ 1 ดูงาน · 2 ทำได้มีคนดู · 3 ทำเองได้ถูก · 4 สอนคนอื่นได้ · ให้แสตมป์ / แต้มได้เฉพาะหัวหน้า</p>
         </div>
       </div>
       <span id="sk-state" class="sk-state" role="status"></span>
+      <a class="btn" id="b-shop" href="shop.html" hidden>🛒 ร้านแลกแต้ม</a>
       <button type="button" class="btn" id="b-link" hidden>🔗 ลิงก์ให้น้อง</button>
       <button type="button" class="btn" id="b-reload" aria-label="โหลดใหม่">↻</button>
     </div>
@@ -258,8 +286,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
 <!-- ═══ แลกของ ═══ -->
 <section id="p-reward" class="page">
+  <div id="r-shop"></div>
   <p class="note" id="r-note"></p>
   <div class="wrap" id="r-wrap"></div>
+  <div id="r-month"></div>
 </section>
 
 <!-- ═══ 7 วันข้างหน้า ═══ -->
@@ -279,8 +309,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div class="form box" id="s-pts"></div>
 
   <div class="h3">ของรางวัล</div>
-  <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
+  <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="num" title="ราคาจริง — นับงบเดือน">บาท</th><th class="num" title="แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด">จำกัด/เดือน</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-reward">＋ เพิ่มของรางวัล</button></div>
+
+  <div class="h3">แต้มลงข้อมูล + ร้านแลกแต้ม <span class="muted" style="font-weight:400;font-size:12.5px">แต้มคิดจากสมุดกะ — ได้เฉพาะที่กดจากบัญชีของตัวเอง · ลงช้าได้ 0 · น้องขอแลกของเองในแอป หัวหน้ากดให้ของ</span></div>
+  <div class="form box" id="s-auto"></div>
 
   <div class="h3">แต้มพิเศษที่ใช้บ่อย <span class="muted" style="font-weight:400;font-size:12.5px">กดเลือกได้ตอนให้แต้มพิเศษ</span></div>
   <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>เพราะอะไร</th><th class="num">แต้ม</th><th></th></tr></thead><tbody id="s-bonus"></tbody></table></div>
@@ -340,7 +373,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function hhmm(ts) { return ts ? new Date(ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''; }
 
   var db = null, role = null, api = null, D = null, ST = null, R = null, DAYS = [], COV = [], loading = null, sync = null;
-  var UI = { tab: 'grid', mode: 'stamp', shift: 'all', month: '', person: '', type: 'all' };
+  var P = window.TeamPts, SHOP = null, REQS = [], W = null;     // ร้านแลกแต้ม: คำขอ · กระเป๋า (pts.js wallet)
+  var UI = { tab: 'grid', mode: 'stamp', shift: 'all', month: '', person: '', type: 'all', rmonth: '' };
   var EDIT = null;     // ตั้งค่าที่กำลังแก้ (ยังไม่บันทึก)
   function isHead() { return role === 'head'; }
 
@@ -396,7 +430,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   }
   function compute() {
     R = readRoster();
-    ST = K.build(D.cfg, D.list, people(), K.ymd(new Date()));
+    W = P.wallet(D, R, REQS, new Date(), people());     // แต้มพาสปอร์ต + แต้มลงข้อมูล − แลกแล้ว · จองรอหัวหน้า
+    ST = W.st;
     DAYS = days();
     COV = K.coverage(D.cfg, ST, DAYS);
   }
@@ -406,7 +441,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!quiet) state('⏳ กำลังโหลด…');
     loading = (async function () {
       try {
-        D = await api.load();
+        var got = await Promise.all([api.load(), SHOP ? SHOP.list('').catch(function () { return REQS; }) : []]);
+        D = got[0]; REQS = got[1] || [];
         compute();
         if (!EDIT || !EDIT.dirty) EDIT = null;
         state('☁ ล่าสุด ' + hhmm(Date.now()));
@@ -444,6 +480,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   function render() {
     if (!D) return;
+    $('b-shop').hidden = !(D.cfg.auto.on && G.emp() && D.cfg.hide.indexOf(G.emp()) < 0);
+    $('b-shop').href = 'shop.html' + G.q();
     renderGoal();
     if (UI.tab === 'grid') renderGrid();
     else if (UI.tab === 'log') renderLog();
@@ -574,24 +612,34 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (e.t === 'base') return 'ตั้งต้น ' + n + ' ระดับ ' + e.lv;
     if (e.t === 'stamp') return 'ผ่าน ' + n + ' ระดับ ' + e.lv + (e.m ? ' · พี่เลี้ยง ' + shortOf(e.m) : '');
     if (e.t === 'teach') return 'สอนจนผ่าน ' + n + ' ระดับ ' + e.lv;
-    if (e.t === 'redeem') return 'แลก ' + (e.why || n);
+    if (e.t === 'redeem') return 'แลก ' + (e.why || n) + (e.rq ? ' (ร้าน)' : '');
+    if (e.t === 'nopt') return autoText(e.ref) + ' · ' + (e.why || '');
     return e.why || 'แต้มพิเศษ';
+  }
+  /** ช่องแต้มลงข้อมูล 'close|วัน|กะ' / 'orders|วัน' / 'ot|วัน|ชื่อ' → ข้อความ */
+  function autoText(ref) {
+    var x = String(ref || '').split('|'), k = { close: 'close', orders: 'orders', ot: 'ot', team: 'team' }[x[0]];
+    if (!k) return ref || '';
+    var sh = x[0] === 'close' && W ? (W.names[x[1] + '|' + x[2]] || '') : '';
+    return P.KINDS[k] + (sh ? ' ' + sh : '') + ' ' + dshort(x[1]);
   }
   function shortOf(name) { var r = rowOf(name); return r ? r.short : K.short({ name: name }); }
   function ptsHtml(v) { return v > 0 ? '<span class="pos">+' + v + '</span>' : v < 0 ? '<span class="neg">' + v + '</span>' : '<span class="faint">0</span>'; }
   function openPerson(p) {
     var r = rowOf(p);
     if (!r) return;
-    var nx = K.nextOf(D.cfg, ST, p), rw = K.nextReward(D.cfg, r.pts);
+    var nx = K.nextOf(D.cfg, ST, p), rw = K.nextReward(D.cfg, r.use);
     var mine = ST.all.filter(function (e) { return e.p === p; }).slice().reverse();
     var body = '<div class="pp-top"><div class="pp-pts"><b>' + r.pts + '</b><small>แต้มที่มี</small></div><div class="pp-pts"><b>' + r.stamps + '</b><small>แสตมป์ทั้งหมด</small></div>' +
-      '<div class="pp-pts"><b>' + r.earned + '</b><small>แต้มที่ได้รวม</small></div><div class="muted" style="font-size:12.5px">' + esc(r.name) + (r.shift ? '<br>' + esc(r.shift) : '') + '</div></div>' +
+      '<div class="pp-pts"><b>' + r.earned + '</b><small>แต้มที่ได้รวม</small></div>' +
+      (D.cfg.auto.on ? '<div class="pp-pts"><b>' + r.auto + '</b><small>จากลงข้อมูล</small></div>' : '') + (r.hold ? '<div class="pp-pts"><b>' + r.hold + '</b><small>จองรอให้ของ</small></div>' : '') +
+      '<div class="muted" style="font-size:12.5px">' + esc(r.name) + (r.shift ? '<br>' + esc(r.shift) : '') + '</div></div>' +
       '<div class="stamps">' + K.onSkills(D.cfg).map(function (s) {
         var v = r.lv[s.id];
         return '<div class="st">' + stamp(s, v) + esc(s.name) + '</div>';
       }).join('') + '</div>' +
       (nx ? '<div class="nx">🎯 ถัดไป: <b>' + esc(nx.skill.name) + ' ระดับ ' + nx.next + '</b> (+' + nx.pts + ') · พี่เลี้ยง: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีระดับ 4') + '</div>' : '<div class="nx">🏅 ทำเองได้ทุกทักษะแล้ว — ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง</div>') +
-      '<div class="muted" style="font-size:12.5px">' + (rw ? (art(K_ART.rw(rw.id), 'rwi') || '🎁 ') + 'อีก ' + (rw.cost - r.pts) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>' +
+      '<div class="muted" style="font-size:12.5px">' + (rw ? (art(K_ART.rw(rw.id), 'rwi') || '🎁 ') + 'อีก ' + (rw.cost - r.use) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>' +
       (isHead() ? '<div class="acts"><button type="button" class="btn" data-act="bonus">＋ แต้มพิเศษ</button><button type="button" class="btn" data-act="redeem">🎁 แลกของ</button></div>' : '') +
       '<div class="h3">ประวัติ</div>' + (mine.length ? '<ul class="hist">' + mine.slice(0, 40).map(function (e) {
         return '<li class="' + (e.void ? 'gone' : '') + '"><span class="d">' + esc(dshort(e.d)) + '</span><span class="what" style="flex:1">' + esc(desc(e)) +
@@ -625,19 +673,21 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       save($('bn-ok'), rows).then(function (ok) { if (ok) toast('＋' + rows[0].pts + ' แต้ม ให้ ' + r.short); });
     };
   }
+  /** คำขอที่รอหัวหน้าของคนนี้ ของชิ้นนี้ (นับรวมกับที่จำกัดต่อเดือน) */
+  function waitsOf(p, rid) { return REQS.filter(function (q) { return q.st === 'wait' && q.emp === p && q.rw === rid; }).length; }
   function openRedeem(p) {
     var r = rowOf(p), list = D.cfg.rewards.filter(function (x) { return x.on; });
-    openDlg('แลกของ · ' + r.short + ' (มี ' + r.pts + ' แต้ม)',
+    openDlg('แลกของ · ' + r.short + ' (ใช้ได้ ' + r.use + ' แต้ม' + (r.hold ? ' · จอง ' + r.hold : '') + ')',
       list.length ? '<div class="acts" style="flex-direction:column;align-items:stretch">' + list.map(function (x) {
-        var ok = r.pts >= x.cost;
+        var ok = r.use >= x.cost;
         return '<button type="button" class="btn' + (ok ? '' : ' ') + '" data-r="' + esc(x.id) + '" style="justify-content:space-between">' +
-          '<span>' + (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + '</span><span>' + x.cost + ' แต้ม' + (ok ? '' : ' · <span class="neg">ขาด ' + (x.cost - r.pts) + '</span>') + '</span></button>';
+          '<span>' + (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + '</span><span>' + x.cost + ' แต้ม' + (ok ? '' : ' · <span class="neg">ขาด ' + (x.cost - r.use) + '</span>') + '</span></button>';
       }).join('') + '</div><div class="err" role="alert"></div>' : '<p class="muted">ยังไม่มีของรางวัล — เพิ่มที่แท็บตั้งค่า</p>',
       '<button type="button" class="btn" data-close>ปิด</button>');
     $('dlg-b').addEventListener('click', function (e) {
       var b = e.target.closest('[data-r]'); if (!b) return;
       var rows;
-      try { rows = K.checkRedeem(D.cfg, ST, p, b.getAttribute('data-r')); } catch (x) { return dlgErr(x.message); }
+      try { rows = K.checkRedeem(D.cfg, ST, p, b.getAttribute('data-r'), waitsOf(p, b.getAttribute('data-r'))); } catch (x) { return dlgErr(x.message); }
       if (!confirm('ให้ ' + r.short + ' แลก ' + rows[0].why + ' ใช้ ' + -rows[0].pts + ' แต้ม?\n\nเหลือ ' + (r.pts + rows[0].pts) + ' แต้ม')) return;
       save(b, rows).then(function (ok) { if (ok) toast('🎁 ' + r.short + ' แลก ' + rows[0].why + ' แล้ว'); });
     });
@@ -651,31 +701,56 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (UI.month === 'all') $('l-month').value = 'all';
     var ppl = {};
     ST.all.forEach(function (e) { ppl[e.p] = 1; });
+    W.ev.forEach(function (x) { ppl[x.p] = 1; });
     $('l-person').innerHTML = '<option value="">ทุกคน</option>' + Object.keys(ppl).sort().map(function (n) {
       return '<option value="' + esc(n) + '"' + (n === UI.person ? ' selected' : '') + '>' + esc(shortOf(n)) + (rowOf(n) ? '' : ' (ไม่อยู่ในรายชื่อ)') + '</option>';
     }).join('');
-    var types = [['all', 'ทั้งหมด']].concat(Object.keys(K.TYPES).map(function (t) { return [t, K.TYPES[t]]; }));
+    var types = [['all', 'ทั้งหมด']].concat(D.cfg.auto.on || W.ev.length ? [['auto', 'แต้มลงข้อมูล']] : [], Object.keys(K.TYPES).map(function (t) { return [t, K.TYPES[t]]; }));
     $('l-type').innerHTML = types.map(function (t) { return '<button type="button" class="chip' + (UI.type === t[0] ? ' on' : '') + '" data-t="' + t[0] + '" aria-pressed="' + (UI.type === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('');
     var rows = logRows();
     if (!rows.length) { $('l-wrap').innerHTML = '<div class="empty"><img src="../art/empty-log.webp" alt="" onerror="this.classList.add(\'img-gone\')">ยังไม่มีรายการในช่วงนี้</div>'; return; }
     $('l-wrap').innerHTML = '<table class="t"><thead><tr><th>วันที่</th><th>ชื่อ</th><th>รายการ</th><th class="num">แต้ม</th><th class="hide-sm">โดย</th><th></th></tr></thead><tbody>' +
       rows.map(function (e) {
+        if (e.auto) return autoRow(e.auto);
         return '<tr class="' + (e.void ? 'gone' : '') + '"><td>' + esc(dshort(e.d)) + ' <span class="faint">' + esc(hhmm(e.at)) + '</span></td><td class="nm">' + esc(shortOf(e.p)) + '</td>' +
           '<td><span class="tag ' + e.t + '">' + esc(K.TYPES[e.t]) + '</span> <span class="what">' + esc(desc(e)) + '</span>' +
           (e.void ? '<span class="sub">ยกเลิก: ' + esc(e.void.why) + ' · ' + esc(e.void.by || '') + '</span>' : '') + '</td>' +
           '<td class="num">' + ptsHtml(e.pts) + '</td><td class="hide-sm muted">' + esc(e.by || '') + '</td>' +
-          '<td>' + (isHead() && !e.void && !(e.t === 'teach' && e.ref) ? '<button type="button" class="btn sm danger" data-void="' + esc(e.id) + '">ยกเลิก</button>' : '') + '</td></tr>';
+          '<td>' + (isHead() && !e.void && !(e.t === 'teach' && e.ref) && !(e.t === 'redeem' && e.rq) && e.t !== 'nopt' ? '<button type="button" class="btn sm danger" data-void="' + esc(e.id) + '">ยกเลิก</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
+  /** แถวแต้มลงข้อมูล (คิดจากสมุดกะ — แก้ตัวเลขไม่ได้ · หัวหน้ายกเลิกช่องนั้นได้ = รายการ nopt ในสมุดแต้ม) */
+  function autoNote(x) { return x.why === 'late' ? 'ลงช้า' : x.why === 'cap' ? (x.pts ? 'ชนเพดานเดือน' : 'เต็มเดือน') : x.why === 'void' ? 'ยกเลิก: ' + (x.nopt.why || '') : ''; }
+  function autoRow(x) {
+    var note = autoNote(x);
+    var btn = !isHead() ? '' : x.why === 'void' ? '<button type="button" class="btn sm" data-unnopt="' + esc(x.nopt.id) + '">คืนแต้ม</button>'
+      : x.pts > 0 ? '<button type="button" class="btn sm danger" data-nopt="' + esc(x.id) + '">ยกเลิกแต้ม</button>' : '';
+    return '<tr class="' + (x.why === 'void' ? 'gone' : '') + '"><td>' + esc(dshort(K.ymd(new Date(x.at)))) + ' <span class="faint">' + esc(hhmm(x.at)) + '</span></td><td class="nm">' + esc(shortOf(x.p)) + '</td>' +
+      '<td><span class="tag auto">แต้มลงข้อมูล</span> <span class="what">' + esc(autoText(x.id)) + '</span>' + (note ? '<span class="sub">' + esc(note) + '</span>' : '') + '</td>' +
+      '<td class="num">' + ptsHtml(x.pts) + '</td><td class="hide-sm muted">อัตโนมัติ</td><td>' + btn + '</td></tr>';
+  }
   function logRows() {
-    return ST.all.filter(function (e) {
+    var a = ST.all.filter(function (e) {
       return (UI.month === 'all' || e.d.slice(0, 7) === UI.month) && (!UI.person || e.p === UI.person) && (UI.type === 'all' || e.t === UI.type);
-    }).slice().reverse();
+    });
+    var b = UI.type === 'all' || UI.type === 'auto' ? W.ev.filter(function (x) {
+      return (UI.month === 'all' || x.d.slice(0, 7) === UI.month) && (!UI.person || x.p === UI.person);
+    }).map(function (x) { return { auto: x, at: x.at, d: x.d }; }) : [];
+    return a.concat(b).sort(function (x, y) { return (y.at || 0) - (x.at || 0) || (y.d < x.d ? -1 : y.d > x.d ? 1 : 0); });
   }
   $('l-month').addEventListener('change', function () { UI.month = this.value; renderLog(); });
   $('l-person').addEventListener('change', function () { UI.person = this.value; renderLog(); });
   $('l-type').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) { UI.type = b.getAttribute('data-t'); renderLog(); } });
   $('l-wrap').addEventListener('click', function (e) {
+    var n = e.target.closest('[data-nopt]'), u = e.target.closest('[data-unnopt]');
+    if (n) { back = n; return openNopt(n.getAttribute('data-nopt')); }
+    if (u) {
+      var ne = ST.all.filter(function (x) { return x.id === u.getAttribute('data-unnopt'); })[0]; if (!ne) return;
+      if (!confirm('คืนแต้ม ' + autoText(ne.ref) + ' ให้ ' + shortOf(ne.p) + '?')) return;
+      return busy(u, async function () {
+        try { await api.voidIt(ST, K.checkVoid(D.cfg, ST, ne.id), 'คืนแต้ม'); toast('คืนแต้มแล้ว'); await reload(true); } catch (x) { toast('⚠ ' + errText(x), true); }
+      });
+    }
     var b = e.target.closest('[data-void]'); if (!b) return;
     back = b;
     var id = b.getAttribute('data-void'), ent = ST.all.filter(function (x) { return x.id === id; })[0], ids;
@@ -694,9 +769,25 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       });
     };
   });
+  /** หัวหน้ายกเลิกแต้มลงข้อมูล 1 ช่อง (เช่น กดปิดกะแทนคนอื่น) — บอกเหตุผล · คืนได้ทีหลัง */
+  function openNopt(id) {
+    var x = W.ev.filter(function (s) { return s.id === id; })[0]; if (!x) return;
+    openDlg('ยกเลิกแต้มลงข้อมูล',
+      '<p style="margin-top:0"><b>' + esc(shortOf(x.p)) + '</b> · ' + esc(autoText(x.id)) + ' ' + ptsHtml(x.pts) + '</p>' +
+      '<label class="lbl">เหตุผล<input class="inp" id="np-why" maxlength="80" autocomplete="off" autofocus placeholder="กดปิดกะแทนคนอื่น"></label><div class="err" role="alert"></div>',
+      '<button type="button" class="btn" data-close>ไม่ทำ</button><button type="button" class="btn pri" id="np-ok">ยกเลิกแต้มนี้</button>');
+    $('np-why').addEventListener('input', function () { dlgErr(''); });
+    $('np-ok').onclick = function () {
+      var rows;
+      try { rows = K.checkNopt(D.cfg, ST, x, $('np-why').value); } catch (e) { dlgErr(e.message); return $('np-why').focus(); }
+      save($('np-ok'), rows).then(function (ok) { if (ok) toast('ยกเลิกแต้มแล้ว'); });
+    };
+  }
   $('l-csv').addEventListener('click', function () {
     var rows = logRows(), q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var csv = '﻿' + [['วันที่', 'เวลา', 'ชื่อ', 'ชนิด', 'รายการ', 'แต้ม', 'โดย', 'ยกเลิก']].concat(rows.map(function (e) {
+      var x = e.auto;
+      if (x) return [K.ymd(new Date(x.at)), hhmm(x.at), x.p, 'แต้มลงข้อมูล', autoText(x.id), x.pts, 'อัตโนมัติ', autoNote(x)];
       return [e.d, hhmm(e.at), e.p, K.TYPES[e.t], desc(e), e.pts, e.by || '', e.void ? e.void.why : ''];
     })).map(function (r) { return r.map(q).join(','); }).join('\r\n');
     var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
@@ -704,28 +795,129 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   });
 
-  /* ── แลกของ ── */
+  /* ── แลกของ: คำขอจากร้าน · งบ · ก่อน/หลัง · ตารางแต้ม · สรุปเดือน ── */
+  function thb(n) { return Number(n || 0).toLocaleString('th-TH'); }
+  function pct(v) { return v === null ? '–' : v + '%'; }
   function renderReward() {
-    var list = D.cfg.rewards.filter(function (x) { return x.on; }), rows = ST.people.slice().sort(function (a, b) { return b.pts - a.pts; });
+    var A = D.cfg.auto, list = D.cfg.rewards.filter(function (x) { return x.on; }), ym = K.ymd(new Date()).slice(0, 7);
+    if (!isHead()) {
+      // ไม่มีลำดับบนหน้าน้อง — ร้านเปิดอยู่ไปแลกเองที่ร้าน · ปิดอยู่ดูตารางเรียงตามชื่อ
+      $('r-shop').innerHTML = A.on ? '<div class="shopgo">' + art(K_ART.rw('snack'), '') + '<span style="flex:1">แลกของเองได้ที่ <b>ร้านแลกแต้ม</b> — แตะของ ส่งคำขอถึงหัวหน้า</span><a class="btn pri" href="shop.html' + G.q() + '">🛒 ไปร้าน</a></div>' : '';
+      $('r-month').innerHTML = '';
+      if (A.on) { $('r-note').innerHTML = ''; $('r-wrap').innerHTML = ''; $('r-wrap').hidden = true; return; }
+    } else {
+      $('r-shop').innerHTML = reqHtml(ym) + budgetHtml(ym) + trialHtml();
+      $('r-month').innerHTML = monthHtml();
+    }
+    $('r-wrap').hidden = false;
+    var rows = ST.people.slice().sort(isHead() ? function (a, b) { return b.use - a.use; } : function (a, b) { return a.short.localeCompare(b.short, 'th'); });
     $('r-note').innerHTML = list.length ? 'ของรางวัล: ' + list.map(function (x) { return (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + ' <b>' + x.cost + '</b>'; }).join(' · ') +
-      (isHead() ? ' · กด <b>แลก</b> ตอนให้ของจริง แต้มหักทันที' : ' · แลกได้ที่หัวหน้า') : 'ยังไม่มีของรางวัล' + (isHead() ? ' — เพิ่มที่แท็บตั้งค่า' : '');
+      (isHead() ? ' · กด <b>แลก</b> = ให้ของตรงนี้เลย แต้มหักทันที (ไม่ต้องรอคำขอ)' : ' · แลกได้ที่หัวหน้า') : 'ยังไม่มีของรางวัล' + (isHead() ? ' — เพิ่มที่แท็บตั้งค่า' : '');
     if (!rows.length) { $('r-wrap').innerHTML = '<div class="empty">ยังไม่มีรายชื่อพนักงาน</div>'; return; }
-    $('r-wrap').innerHTML = '<table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">แต้มที่มี</th><th class="num hide-sm">ได้รวม</th>' +
-      list.map(function (x) { return '<th class="ctr">' + art(K_ART.rw(x.id), 'rwi') + esc(x.name) + '<span class="sub">' + x.cost + ' แต้ม</span></th>'; }).join('') + '</tr></thead><tbody>' +
+    $('r-wrap').innerHTML = '<table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">ใช้ได้</th><th class="num hide-sm" title="รอหัวหน้าให้ของ">จอง</th><th class="num hide-sm">ได้รวม</th>' +
+      list.map(function (x) { return '<th class="ctr">' + art(K_ART.rw(x.id), 'rwi') + esc(x.name) + '<span class="sub">' + x.cost + ' แต้ม' + (x.lim ? ' · เดือนละ ' + x.lim : '') + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) {
         return '<tr><td class="stk"><button type="button" class="who" data-who="' + esc(r.name) + '"><span class="nm">' + esc(r.short) + '</span></button></td>' +
-          '<td class="num"><b>' + r.pts + '</b></td><td class="num hide-sm muted">' + r.earned + '</td>' + list.map(function (x) {
-            return '<td class="ctr">' + (r.pts >= x.cost ? (isHead() ? '<button type="button" class="btn sm" data-rp="' + esc(r.name) + '" data-rr="' + esc(x.id) + '">แลก</button>' : '<span class="pos">แลกได้</span>')
-              : '<span class="faint">ขาด ' + (x.cost - r.pts) + '</span>') + '</td>';
+          '<td class="num"><b>' + r.use + '</b></td><td class="num hide-sm muted">' + (r.hold || '') + '</td><td class="num hide-sm muted">' + r.earned + '</td>' + list.map(function (x) {
+            return '<td class="ctr">' + (r.use >= x.cost ? (isHead() ? '<button type="button" class="btn sm" data-rp="' + esc(r.name) + '" data-rr="' + esc(x.id) + '">แลก</button>' : '<span class="pos">แลกได้</span>')
+              : '<span class="faint">ขาด ' + (x.cost - r.use) + '</span>') + '</td>';
           }).join('') + '</tr>';
       }).join('') + '</tbody></table>';
   }
+  /** คำขอรอให้ของ — ให้ของแล้ว (หักแต้ม) / ไม่อนุมัติ · แต้มไม่พอ = กดให้ไม่ได้ */
+  function reqHtml(ym) {
+    var A = D.cfg.auto, w = REQS.filter(function (q) { return q.st === 'wait'; }).slice().reverse();
+    if (!A.on && !w.length) return '';
+    var h = '<div class="h3" style="margin-top:0">🛒 คำขอรอให้ของ <span class="tag' + (w.length ? ' redeem' : '') + '">' + w.length + '</span>' +
+      (A.on ? '' : ' <span class="muted" style="font-weight:400;font-size:12.5px">ร้านปิดอยู่ — คำขอที่ค้างยังกดได้</span>') + '</div>';
+    h += w.length ? '<ul class="rq">' + w.map(function (q) {
+        var r = rowOf(q.emp), have = r ? r.pts : 0, ok = have >= q.cost;
+        return '<li>' + (art(K_ART.rw(q.rw), 'rwi') || '🎁') + '<span class="rq-w"><b class="nm">' + esc(shortOf(q.emp)) + '</b> · ' + esc(q.name) + ' · <b>' + q.cost + '</b> แต้ม' +
+          '<span class="sub">' + esc(dshort(K.ymd(new Date(q.at)))) + ' ' + esc(hhmm(Date.parse(q.at))) + ' · ' + thb(q.baht) + ' บาท · มี ' + have + ' แต้ม' + (r && r.hold > q.cost ? ' (จองรวม ' + r.hold + ')' : '') + '</span>' +
+          (ok ? '' : '<span class="sub lowpts">แต้มไม่พอ — ไม่อนุมัติ หรือรอให้มีแต้มก่อน</span>') + '</span>' +
+          '<span class="rq-b"><button type="button" class="btn sm pri" data-give="' + q.id + '"' + (ok ? '' : ' disabled') + '>ให้ของแล้ว</button><button type="button" class="btn sm" data-deny="' + q.id + '">ไม่อนุมัติ</button></span></li>';
+      }).join('') + '</ul>' : '<p class="note">ไม่มีคำขอรอ · น้องขอแลกเองที่ร้านแลกแต้ม — มีคำขอใหม่มือถือหัวหน้าเด้งเตือน (ถ้าเปิดรับเตือนไว้)</p>';
+    var done = REQS.filter(function (q) { return q.st !== 'wait' && String(q.dec_at || q.at).slice(0, 7) === ym; });
+    if (done.length) h += '<details class="dec"><summary>คำขอที่จบแล้วเดือนนี้ (' + done.length + ')</summary><ul class="hist">' + done.map(function (q) {
+      return '<li><span class="d">' + esc(dshort(K.ymd(new Date(q.dec_at || q.at)))) + '</span><span class="what" style="flex:1">' + esc(shortOf(q.emp)) + ' · ' + esc(q.name) +
+        (q.note ? ' <span class="faint">(' + esc(q.note) + ')</span>' : '') + '</span><span class="tag ' + (q.st === 'given' ? 'bonus' : '') + '">' + esc(P.ST_TEXT[q.st] || q.st) + '</span></li>';
+    }).join('') + '</ul></details>';
+    return h;
+  }
+  function budgetHtml(ym) {
+    var A = D.cfg.auto;
+    if (!A.on && !A.start) return '';
+    var b = P.budget(D.cfg, D.list, REQS, ym), cap = b.cap, pc = cap ? Math.min(100, Math.round(b.used / cap * 100)) : 0;
+    return '<div class="rq-sum"><div class="box bud' + (cap && b.used > cap ? ' over' : '') + '"><span>💰 งบของรางวัล ' + esc(mname(ym)) + '</span><b>' + thb(b.used) + (cap ? ' / ' + thb(cap) : '') + ' บาท</b>' +
+      (cap ? '<span class="gbar" role="progressbar" aria-label="งบของรางวัลเดือนนี้" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + Math.min(b.used, cap) + '"><i style="width:' + pc + '%"></i></span>' : '') +
+      '<span class="muted">ให้แล้ว ' + b.n + ' ชิ้น' + (b.wait ? ' · รออนุมัติ ' + thb(b.wait) + ' บาท' : '') + '</span></div></div>';
+  }
+  /** ทดลอง 1 เดือน: % ปิดกะตรงเวลา · % ลงออเดอร์วันเดียวกัน — 30 วันก่อนเริ่ม เทียบหลังเริ่ม */
+  function trialHtml() {
+    var A = D.cfg.auto;
+    if (!A.start || !R) return '';
+    var t = P.trial(R.shiftLog, A, W.defs, K.ymd(new Date()), W.worked);
+    if (!t) return '';
+    var arrow = function (a, b) { return a === null || b === null || a === b ? '' : b > a ? ' <span class="up">↑' + (b - a) + '</span>' : ' <span class="down">↓' + (a - b) + '</span>'; };
+    var row = function (lab, k, n, d) {
+      return '<tr><td>' + lab + '</td><td>' + pct(t.before[k]) + ' <span class="faint">' + t.before[n] + '/' + t.before[d] + '</span></td><td><b>' + pct(t.after[k]) + '</b>' + arrow(t.before[k], t.after[k]) + ' <span class="faint">' + t.after[n] + '/' + t.after[d] + '</span></td></tr>';
+    };
+    return '<div class="box"><b>📊 ก่อน / หลังเริ่มให้แต้ม</b> <span class="muted" style="font-size:12.5px">เริ่ม ' + esc(dshort(A.start)) + ' · นับทุกคนที่กด · เฉพาะกะที่มีคนทำงาน</span>' +
+      '<table class="tri" style="margin-top:6px"><thead><tr><th></th><th>30 วันก่อนเริ่ม</th><th>หลังเริ่ม' + (t.after.days ? ' (' + t.after.days + ' วัน)' : '') + '</th></tr></thead><tbody>' +
+      row('🏁 ปิดกะตรงเวลา (' + A.closeH + ' ชม.)', 'closePct', 'closed', 'shifts') + row('📦 ลงออเดอร์วันเดียวกัน', 'ordPct', 'ordered', 'days') + '</tbody></table></div>';
+  }
+  /** สรุปแต้มลงข้อมูลรายคนของเดือน — เรียงตามชื่อ ไม่จัดอันดับ */
+  function monthHtml() {
+    var A = D.cfg.auto;
+    if (!A.start) return '';
+    var now = K.ymd(new Date()).slice(0, 7), ms = K.months(A.start.slice(0, 7), now < A.start.slice(0, 7) ? A.start.slice(0, 7) : now).reverse();
+    if (!UI.rmonth || ms.indexOf(UI.rmonth) < 0) UI.rmonth = ms[0];
+    var m = P.monthBy(W.ev, UI.rmonth), team = A.team.on;
+    var ppl = ST.people.slice().sort(function (a, b) { return a.short.localeCompare(b.short, 'th'); });
+    var tot = { close: 0, orders: 0, ot: 0, team: 0, late: 0, pts: 0 };
+    var body = ppl.map(function (r) {
+      var x = m[r.name] || { close: 0, orders: 0, ot: 0, team: 0, late: 0, pts: 0 };
+      Object.keys(tot).forEach(function (k) { tot[k] += x[k]; });
+      return '<tr><td class="stk nm">' + esc(r.short) + '</td><td class="num">' + (x.close || '') + '</td><td class="num">' + (x.orders || '') + '</td><td class="num">' + (x.ot || '') + '</td>' +
+        (team ? '<td class="num">' + (x.team || '') + '</td>' : '') + '<td class="num muted">' + (x.late || '') + '</td><td class="num"><b>' + x.pts + '</b>' + (A.cap && x.pts >= A.cap ? ' <span class="faint">เต็ม</span>' : '') + '</td></tr>';
+    }).join('');
+    return '<div class="h3">📋 แต้มลงข้อมูลรายคน <select class="inp" id="r-mon" aria-label="เดือน" style="min-height:30px;padding:2px 8px;font-size:13px">' +
+      ms.map(function (x) { return '<option value="' + x + '"' + (x === UI.rmonth ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select>' +
+      '<span class="muted" style="font-weight:400;font-size:12.5px">นับครั้งที่ได้แต้ม · เรียงตามชื่อ</span></div>' +
+      '<div class="wrap" style="max-height:none"><table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">🏁 ปิดกะ</th><th class="num">📦 ออเดอร์</th><th class="num">⏱ ตอบ OT</th>' +
+      (team ? '<th class="num">🤝 ทีม</th>' : '') + '<th class="num">ลงช้า</th><th class="num">แต้ม' + (A.cap ? ' / ' + A.cap : '') + '</th></tr></thead><tbody>' + body + '</tbody>' +
+      '<tfoot><tr><td class="stk">รวม</td><td class="num">' + tot.close + '</td><td class="num">' + tot.orders + '</td><td class="num">' + tot.ot + '</td>' + (team ? '<td class="num">' + tot.team + '</td>' : '') +
+      '<td class="num">' + tot.late + '</td><td class="num">' + tot.pts + '</td></tr></tfoot></table></div>';
+  }
+  $('r-month').addEventListener('change', function (e) { if (e.target.id === 'r-mon') { UI.rmonth = e.target.value; $('r-month').innerHTML = monthHtml(); } });
+  $('r-shop').addEventListener('click', function (e) {
+    var g = e.target.closest('[data-give]'), n = e.target.closest('[data-deny]');
+    if (!g && !n) return;
+    var id = (g || n).getAttribute(g ? 'data-give' : 'data-deny'), q = REQS.filter(function (x) { return String(x.id) === id; })[0];
+    if (!q) return;
+    back = g || n;
+    if (g) {
+      if (!confirm('ให้ ' + q.name + ' กับ ' + shortOf(q.emp) + ' แล้ว?\n\nหัก ' + q.cost + ' แต้ม · นับงบ ' + thb(q.baht) + ' บาท')) return;
+      return busy(g, async function () {
+        try { await SHOP.decide(q.id, true, ''); toast('🎁 ให้' + q.name + 'กับ ' + shortOf(q.emp) + ' แล้ว'); await reload(true); } catch (x) { toast('⚠ ' + errText(x), true); }
+      });
+    }
+    openDlg('ไม่อนุมัติ · ' + shortOf(q.emp),
+      '<p style="margin-top:0">' + esc(q.name) + ' · ' + q.cost + ' แต้ม — แต้มที่จองไว้คืนให้น้อง</p>' +
+      '<label class="lbl">บอกน้องว่าเพราะอะไร (ไม่บังคับ)<input class="inp" id="dn-note" maxlength="120" autocomplete="off" autofocus placeholder="ของหมด สัปดาห์หน้ามา"></label><div class="err" role="alert"></div>',
+      '<button type="button" class="btn" data-close>ไม่ทำ</button><button type="button" class="btn pri" id="dn-ok">ไม่อนุมัติ</button>');
+    $('dn-ok').onclick = function () {
+      busy($('dn-ok'), async function () {
+        try { await SHOP.decide(q.id, false, $('dn-note').value); closeDlg(); toast('ไม่อนุมัติแล้ว · แต้มคืนให้ ' + shortOf(q.emp)); await reload(true); } catch (x) { dlgErr(errText(x)); }
+      });
+    };
+  });
   $('r-wrap').addEventListener('click', function (e) {
     var w = e.target.closest('[data-who]');
     if (w) { back = w; return openPerson(w.getAttribute('data-who')); }
     var b = e.target.closest('[data-rp]'); if (!b) return;
-    var p = b.getAttribute('data-rp'), r = rowOf(p), rows;
-    try { rows = K.checkRedeem(D.cfg, ST, p, b.getAttribute('data-rr')); } catch (x) { return toast('⚠ ' + x.message, true); }
+    var p = b.getAttribute('data-rp'), r = rowOf(p), rid = b.getAttribute('data-rr'), rows;
+    try { rows = K.checkRedeem(D.cfg, ST, p, rid, waitsOf(p, rid)); } catch (x) { return toast('⚠ ' + x.message, true); }
     if (!confirm('ให้ ' + r.short + ' แลก ' + rows[0].why + ' ใช้ ' + -rows[0].pts + ' แต้ม?\n\nเหลือ ' + (r.pts + rows[0].pts) + ' แต้ม')) return;
     busy(b, async function () {
       try { await api.add(rows); toast('🎁 ' + r.short + ' แลก ' + rows[0].why + ' แล้ว'); await reload(true); }
@@ -775,8 +967,21 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('s-rewards').innerHTML = c.rewards.map(function (r, i) {
       return '<tr><td style="width:100%"><input class="inp" data-f="rw-name" data-i="' + i + '" maxlength="40" value="' + esc(r.name) + '" aria-label="ชื่อของรางวัล"></td>' +
         '<td class="num"><input class="inp n" type="number" min="1" max="9999" step="1" inputmode="numeric" data-f="rw-cost" data-i="' + i + '" value="' + r.cost + '" aria-label="แต้มที่ใช้แลก ' + esc(r.name) + '"></td>' +
+        '<td class="num"><input class="inp n" type="number" min="0" max="99999" step="1" inputmode="numeric" data-f="rw-baht" data-i="' + i + '" value="' + (r.baht || 0) + '" aria-label="ราคาบาท ' + esc(r.name) + '"></td>' +
+        '<td class="num"><input class="inp n" type="number" min="0" max="99" step="1" inputmode="numeric" data-f="rw-lim" data-i="' + i + '" value="' + (r.lim || 0) + '" aria-label="จำกัดต่อเดือน ' + esc(r.name) + ' (0 = ไม่จำกัด)"></td>' +
         '<td class="ctr"><input type="checkbox" data-f="rw-on" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="ใช้ ' + esc(r.name) + '"></td></tr>';
     }).join('');
+    var A = c.auto, num = function (f, lab, v, lo, hi, tip) {
+      return '<label class="lbl">' + lab + (tip ? ' <span class="faint" style="font-weight:400">' + tip + '</span>' : '') + '<input class="inp" type="number" min="' + lo + '" max="' + hi + '" step="1" inputmode="numeric" data-f="' + f + '" value="' + v + '"></label>';
+    };
+    $('s-auto').innerHTML = '<label class="ck full" style="border:0"><input type="checkbox" data-f="au-on"' + (A.on ? ' checked' : '') + '> <b>เปิดใช้แต้มลงข้อมูล + ร้านแลกแต้ม</b>' +
+        ' <span class="muted" style="font-size:12.5px">ปิด = ไม่มีแต้มใหม่ · ร้านปิด · คำขอที่ค้างยังกดให้ของ / ไม่อนุมัติได้</span></label>' +
+      '<label class="lbl">เริ่มนับตั้งแต่วันที่<input class="inp" type="date" data-f="au-start" value="' + esc(A.start) + '"></label>' +
+      num('au-close', '🏁 ปิดกะตรงเวลา +', A.close, 0, 20) + num('au-closeH', 'ปิดกะภายใน (ชม. หลังเลิกกะ)', A.closeH, 0, 12) +
+      num('au-orders', '📦 ลงออเดอร์วันเดียวกัน +', A.orders, 0, 20) + num('au-ot', '⏱ ตอบ OT ของตัวเอง +', A.ot, 0, 20, 'มี / ไม่มี ได้เท่ากัน') +
+      num('au-cap', 'เพดานต่อคนต่อเดือน', A.cap, 0, 999, '0 = ไม่จำกัด') + num('au-budget', '💰 งบของรางวัลต่อเดือน (บาท)', A.budget, 0, 999999) +
+      '<label class="ck full" style="border:0"><input type="checkbox" data-f="au-team"' + (A.team.on ? ' checked' : '') + '> 🤝 โบนัสทีมรายสัปดาห์ <span class="muted" style="font-size:12.5px">ทั้งทีมปิดกะ + ลงออเดอร์ตรงเวลาครบตามเกณฑ์ → ทุกคนที่มีส่วนได้เพิ่ม</span></label>' +
+      (A.team.on ? num('au-tpts', 'โบนัสทีม +', A.team.pts, 0, 50) + num('au-tpct', 'เกณฑ์ตรงเวลา (%)', A.team.pct, 50, 100) : '');
     $('s-bonus').innerHTML = c.bonus.map(function (b, i) {
       return '<tr><td style="width:100%"><input class="inp" data-f="bn-name" data-i="' + i + '" maxlength="40" value="' + esc(b.name) + '" aria-label="แต้มพิเศษเพราะอะไร"></td>' +
         '<td class="num"><input class="inp n" type="number" min="1" max="200" step="1" inputmode="numeric" data-f="bn-pts" data-i="' + i + '" value="' + b.pts + '" aria-label="แต้ม ' + esc(b.name) + '"></td>' +
@@ -802,6 +1007,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     else if (f === 'pt-teach') c.pts.teach = Number(v);
     else if (f === 'rw-name') c.rewards[i].name = v;
     else if (f === 'rw-cost') c.rewards[i].cost = Number(v);
+    else if (f === 'rw-baht') c.rewards[i].baht = v === '' ? 0 : Number(v);
+    else if (f === 'rw-lim') c.rewards[i].lim = v === '' ? 0 : Number(v);
+    else if (/^au-(close|closeH|orders|ot|cap|budget)$/.test(f)) c.auto[f.slice(3)] = v === '' ? 0 : Number(v);
+    else if (f === 'au-tpts') c.auto.team.pts = v === '' ? 0 : Number(v);
+    else if (f === 'au-tpct') c.auto.team.pct = v === '' ? 0 : Number(v);
     else if (f === 'bn-name') c.bonus[i].name = v;
     else if (f === 'bn-pts') c.bonus[i].pts = Number(v);
     else return;
@@ -811,18 +1021,22 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var t = e.target, f = t.getAttribute('data-f'), i = +t.getAttribute('data-i'), c = editCfg();
     if (f === 'sk-on') c.skills[i].on = t.checked;
     else if (f === 'rw-on') c.rewards[i].on = t.checked;
+    else if (f === 'au-on') { c.auto.on = t.checked; if (t.checked && !c.auto.start) c.auto.start = K.ymd(new Date()); dirty(); return renderSetup(); }
+    else if (f === 'au-start') c.auto.start = t.value;
+    else if (f === 'au-team') { c.auto.team.on = t.checked; dirty(); return renderSetup(); }
     else if (f === 'hide') c.hide = [].filter.call($('s-hide').querySelectorAll('[data-f=hide]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     else return;
     dirty();
   });
   function newId(prefix, list) { var id; do { id = prefix + Math.random().toString(36).slice(2, 7); } while (list.some(function (x) { return x.id === id; })); return id; }
   $('s-add-skill').addEventListener('click', function () { var c = editCfg(); c.skills.push({ id: newId('s', c.skills), name: '', checks: [], on: true }); dirty(); renderSetup(); var el = $('s-skills').querySelector('tr:last-child [data-f=sk-name]'); if (el) el.focus(); });
-  $('s-add-reward').addEventListener('click', function () { var c = editCfg(); c.rewards.push({ id: newId('r', c.rewards), name: '', cost: 20, on: true }); dirty(); renderSetup(); var el = $('s-rewards').querySelector('tr:last-child [data-f=rw-name]'); if (el) el.focus(); });
+  $('s-add-reward').addEventListener('click', function () { var c = editCfg(); c.rewards.push({ id: newId('r', c.rewards), name: '', cost: 20, on: true, baht: 0, lim: 0 }); dirty(); renderSetup(); var el = $('s-rewards').querySelector('tr:last-child [data-f=rw-name]'); if (el) el.focus(); });
   $('s-add-bonus').addEventListener('click', function () { var c = editCfg(); c.bonus.push({ name: '', pts: 5 }); dirty(); renderSetup(); var el = $('s-bonus').querySelector('tr:last-child [data-f=bn-name]'); if (el) el.focus(); });
   $('s-bonus').addEventListener('click', function (e) { var b = e.target.closest('[data-del-bonus]'); if (!b) return; editCfg().bonus.splice(+b.getAttribute('data-del-bonus'), 1); dirty(); renderSetup(); });
   $('s-reset').addEventListener('click', function () { EDIT = null; $('s-err').textContent = ''; renderSetup(); });
   /** ช่องที่ผิด → ข้อความแดงใต้ช่องนั้น (team-ui.js) */
   function bad(sel, msg) { $('s-err').textContent = '⚠ ' + msg; if (window.fieldErr && document.querySelector(sel)) fieldErr(sel, msg); return false; }
+  function intIn(v, lo, hi) { return typeof v === 'number' && v === Math.floor(v) && v >= lo && v <= hi; }
   function checkEdit(c) {
     for (var i = 0; i < c.skills.length; i++) {
       if (!c.skills[i].name.trim()) return bad('[data-f=sk-name][data-i="' + i + '"]', 'ใส่ชื่อทักษะ');
@@ -834,7 +1048,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     for (var j = 0; j < c.rewards.length; j++) {
       if (!c.rewards[j].name.trim()) return bad('[data-f=rw-name][data-i="' + j + '"]', 'ใส่ชื่อของรางวัล');
       if (!(c.rewards[j].cost >= 1 && c.rewards[j].cost <= 9999 && c.rewards[j].cost === Math.floor(c.rewards[j].cost))) return bad('[data-f=rw-cost][data-i="' + j + '"]', 'แต้มต้องเป็น 1–9999');
+      if (!intIn(c.rewards[j].baht, 0, 99999)) return bad('[data-f=rw-baht][data-i="' + j + '"]', 'ราคาต้องเป็น 0–99,999 บาท');
+      if (!intIn(c.rewards[j].lim, 0, 99)) return bad('[data-f=rw-lim][data-i="' + j + '"]', 'จำกัดต่อเดือนต้องเป็น 0–99 (0 = ไม่จำกัด)');
     }
+    var A = c.auto;
+    if (A.on && !/^\d{4}-\d\d-\d\d$/.test(A.start || '')) return bad('[data-f=au-start]', 'ใส่วันที่เริ่มนับ');
+    var lims = [['close', 0, 20], ['closeH', 0, 12], ['orders', 0, 20], ['ot', 0, 20], ['cap', 0, 999], ['budget', 0, 999999]];
+    for (var a = 0; a < lims.length; a++) if (!intIn(A[lims[a][0]], lims[a][1], lims[a][2])) return bad('[data-f=au-' + lims[a][0] + ']', 'ต้องเป็นเลขเต็ม ' + lims[a][1] + '–' + lims[a][2]);
+    if (A.team.on && !intIn(A.team.pts, 0, 50)) return bad('[data-f=au-tpts]', 'โบนัสทีมต้องเป็น 0–50');
+    if (A.team.on && !intIn(A.team.pct, 50, 100)) return bad('[data-f=au-tpct]', 'เกณฑ์ต้องเป็น 50–100%');
     for (var k = 0; k < c.bonus.length; k++) {
       if (!c.bonus[k].name.trim()) return bad('[data-f=bn-name][data-i="' + k + '"]', 'ใส่ว่าเพราะอะไร');
       if (!(c.bonus[k].pts >= 1 && c.bonus[k].pts <= 200 && c.bonus[k].pts === Math.floor(c.bonus[k].pts))) return bad('[data-f=bn-pts][data-i="' + k + '"]', 'แต้มต้องเป็น 1–200');
@@ -901,6 +1123,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   G.ready.then(function (r) {
     db = r.db; role = r.role;
     api = K.store(db, function () { return G.name(); });
+    SHOP = window.TeamShop ? TeamShop.open(db) : null;
     $('tab-setup').hidden = !isHead();
     $('b-link').hidden = !isHead();
     showTab(UI.tab);
@@ -924,6 +1147,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     reload();
     // เครื่องอื่นบันทึก → โหลดใหม่ (ของจริงฟังทันที · ทุกนาทีกันพลาด) — มีหน้าต่างเปิดค้างอยู่รอไว้ก่อน
     if (db.onChange) db.onChange(function (row) { if (row && /^skill\//.test(row.k) && !dlg.open) reload(true); });
+    if (SHOP) SHOP.onChange(function () { if (!dlg.open) reload(true); });     // คำขอแลกของใหม่ / น้องยกเลิก
     setInterval(function () { if (!document.hidden && !dlg.open) { reload(true); if (sync) sync.poll(); } }, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && !dlg.open) reload(true); });
   });

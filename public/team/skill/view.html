@@ -250,7 +250,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
   function meHtml(m) {
     var sk = K.onSkills(CFG), nx = K.nextOf(CFG, ST, m.name), rw = K.nextReward(CFG, m.pts), g = ST.goal;
     var h = '<div class="card"><div class="me"><div class="who"><b>' + esc(m.short) + '</b><span>' + esc(m.name) + ' · แสตมป์ ' + m.stamps + ' ดวง</span></div>' +
-      '<div class="pts"><b>' + m.pts + '</b><small>แต้มที่มี</small></div></div>' +
+      (CFG.auto.on ? '<div class="pts"><b>' + m.earned + '</b><small>แต้มพาสปอร์ต</small></div></div>' : '<div class="pts"><b>' + m.pts + '</b><small>แต้มที่มี</small></div></div>') +
       '<div class="stamps">' + sk.map(function (s) {
         var v = m.lv[s.id];
         return '<div class="st">' + stamp(s, v) + esc(s.name) + '<small>' + esc(K.LEVELS[v]) + '</small></div>';
@@ -264,7 +264,9 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
       h += '<div class="next"><div class="k">🏅 เก่งมาก</div><div class="v">ทำเองได้ทุกทักษะแล้ว</div><div class="row"><span>ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง สอนน้องจนผ่านได้ +' + CFG.pts.teach + ' ทุกครั้ง</span></div></div>';
     }
     var rws = CFG.rewards.filter(function (x) { return x.on; });
-    h += '<div class="card"><h2>🎁 ของรางวัล <span style="font-weight:400;font-size:12.5px;color:var(--wms-muted)">แลกได้ที่หัวหน้า</span></h2>' +
+    // ร้านแลกแต้มเปิดแล้ว: แต้มรวมแต้มลงข้อมูล (คิดจากสมุดกะ) ซึ่งลิงก์นี้ไม่เห็น — ดูแต้มรวม / แลกของในแอปทีม
+    if (CFG.auto.on) h += '<div class="card"><h2>🛒 ร้านแลกแต้ม</h2><p class="hint" style="margin:0">แต้มรวม (พาสปอร์ต + ปิดกะ / ลงออเดอร์ / ตอบ OT ตรงเวลา) และการแลกของ ดูในแอปทีม → ร้านแลกแต้ม (ล็อกอินบัญชีของตัวเอง)</p></div>';
+    else h += '<div class="card"><h2>🎁 ของรางวัล <span style="font-weight:400;font-size:12.5px;color:var(--wms-muted)">แลกได้ที่หัวหน้า</span></h2>' +
       (rw ? '<div class="row"><span>อีก <b>' + (rw.cost - m.pts) + '</b> แต้ม ได้' + esc(rw.name) + '</span><span>' + m.pts + ' / ' + rw.cost + '</span></div><div class="bar"><i style="width:' + Math.min(100, Math.round(m.pts / rw.cost * 100)) + '%"></i></div>' : '') +
       rws.map(function (x) {
         return '<div class="rw">' + art(TA && TA.rewardArt ? TA.rewardArt(x.id) : '', 'pic') + '<span class="n">' + esc(x.name) + '</span><span class="c">' + x.cost + '</span>' + (m.pts >= x.cost ? '<span class="yes">แลกได้แล้ว</span>' : '<span class="no">ขาด ' + (x.cost - m.pts) + '</span>') + '</div>';
@@ -274,7 +276,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
         '<div class="bar' + (g.done ? ' ok' : '') + '"><i style="width:' + Math.min(100, Math.round(g.got / g.n * 100)) + '%"></i></div>' +
         '<div class="row"><span>' + (g.done ? '🎉 ครบแล้ว!' : 'ของฉันเดือนนี้ ' + m.month + ' ดวง · ช่วยกันอีก ' + (g.n - g.got)) + '</span></div></div>';
     }
-    var mine = ST.list.filter(function (e) { return e.p === m.name; }).slice().reverse().slice(0, 15);
+    var mine = ST.list.filter(function (e) { return e.p === m.name && e.t !== 'nopt'; }).slice().reverse().slice(0, 15);
     h += '<div class="card"><h2>📒 ประวัติของฉัน</h2>' + (mine.length ? '<ul class="hist">' + mine.map(function (e) {
       return '<li><span class="d">' + esc(dshort(e.d)) + '</span><span class="w">' + esc(desc(e)) + '</span>' + ptsHtml(e.pts) + '</li>';
     }).join('') + '</ul>' : '<div class="empty">ยังไม่มี — เริ่มจากทักษะที่ 🎯 เรียนต่อ บอกหัวหน้าเมื่อพร้อมทดสอบ</div>') + '</div>';

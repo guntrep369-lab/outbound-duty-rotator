@@ -49,6 +49,10 @@
  *
  * 📣 ใบขอคน (request.js): ยอดออเดอร์ที่คาด { kind: 'fcast', date, orders, by, at } รหัส fcast-<วันที่> — ไม่ใช่งาน (NOT_ROWS)
  *
+ * ตอบ OT ของตัวเองแล้ว: { kind: 'otans', date, name, h (0 = ไม่มี OT), by, at, acc?, sat?, editedAt? } รหัส otans-<วันที่>-<ชื่อ>
+ * (แต้มลงข้อมูล skill/pts.js) · ไม่ใช่งาน (NOT_ROWS) · ชั่วโมงจริงยังอยู่ที่ ot['วัน|ชื่อ'] เหมือนเดิม
+ * acc / sat (ทุกชนิด): ชื่อในตารางกะของบัญชีที่กด + เวลาเซิร์ฟเวอร์ — ฐานใส่ให้เอง ใช้คิดแต้มลงข้อมูล
+ *
  * OT (ไม่ได้อยู่ใน shiftLog): หัวหน้ากะกรอกในแถบ ⏱ OT — พนักงาน / OS ประจำลง ot['วัน|ชื่อ'] ช่องเดียวกับ
  * หน้าตารางกะ · OS เสริมลง osExtra['วัน|กะ'].ot = [{n, h}] (ไม่มีชื่อ จึงเก็บเป็นกลุ่มคน × ชั่วโมง)
  * คิดรวมด้วย RosterCalc.otOf · otDays() บอกว่ากรอกของวันไหนกะไหนได้
@@ -168,7 +172,7 @@
   }
 
   // ไม่ใช่งานที่ต้องตาม — ไม่ขึ้นในรายการค้าง รายวัน หรือสรุปเดือนของออเดอร์ติดปัญหา
-  var NOT_ROWS = { ack: 1, done: 1, orders: 1, err: 1, errq: 1, rnote: 1, mrep: 1, fcast: 1 };   // rnote / mrep = โน้ตของรายงานเดือน (report.js) · fcast = ยอดคาดของใบขอคน (request.js)
+  var NOT_ROWS = { ack: 1, done: 1, orders: 1, err: 1, errq: 1, rnote: 1, mrep: 1, fcast: 1, otans: 1 };   // rnote / mrep = โน้ตของรายงานเดือน (report.js) · fcast = ยอดคาดของใบขอคน (request.js)
   function rows(log) {
     var out = [];
     for (var id in log) {

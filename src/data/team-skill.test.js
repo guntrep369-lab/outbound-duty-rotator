@@ -37,7 +37,7 @@ describe('ตั้งค่า (cfgOf)', () => {
     });
     expect(c.skills).toEqual([{ id: 'pick', name: 'หยิบของ', checks: ['ทำให้ดูได้ถูกต้อง'], on: true }, { id: 'load', name: 'ขึ้นรถ', checks: ['เรียงตามคิว'], on: false }]);
     expect(c.pts).toEqual({ lv: [0, 6, 10, 20, 40], teach: 15 });
-    expect(c.rewards).toEqual([{ id: 'c', name: 'กาแฟ', cost: 25, on: true }]);
+    expect(c.rewards).toEqual([{ id: 'c', name: 'กาแฟ', cost: 25, on: true, baht: 0, lim: 0 }]);
     expect(c.goal).toEqual({ n: 0, prize: '' });
     expect(c.hide).toEqual(['สมหญิง ทดสอบ']);
     expect(K.onSkills(c).map((s) => s.id)).toEqual(['pick']);
@@ -85,7 +85,7 @@ describe('ระดับ แต้ม เป้าทีม (build)', () => {
   });
   it('แลกของ: แต้มไม่พอบอกว่าขาดเท่าไร · ตั้งต้น / แต้มพิเศษ ตรวจค่า', () => {
     expect(() => K.checkRedeem(cfg0, st, B, 'meal')).toThrow('หญิง มี 15 แต้ม — ยังขาดอีก 45 แต้ม');
-    expect(K.checkRedeem(cfg0, st, B, 'snack')).toEqual([{ t: 'redeem', p: B, s: 'snack', why: 'ขนม 1 ห่อ', pts: -15 }]);
+    expect(K.checkRedeem(cfg0, st, B, 'snack')).toEqual([{ t: 'redeem', p: B, s: 'snack', why: 'ขนม 1 ห่อ', pts: -15, baht: 20 }]);
     expect(() => K.checkBase(cfg0, st, A, 'pick', 4)).toThrow('อยู่ระดับ 4 อยู่แล้ว');
     expect(() => K.checkBase(cfg0, st, A, 'pick', 5)).toThrow('ระดับต้องเป็น 0–4');
     expect(() => K.checkBonus(cfg0, st, C, ' ', 5)).toThrow('บอกว่าให้แต้มเพราะอะไร');

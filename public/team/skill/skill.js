@@ -14,8 +14,14 @@
  *       stamp   ทดสอบผ่านขึ้นระดับ lv ของทักษะ s ได้ pts ตามระดับ · m = พี่เลี้ยงที่สอน
  *       teach   แต้มของพี่เลี้ยง (p = พี่เลี้ยง) ref = id ของ stamp ที่สอนจนผ่าน
  *       bonus   แต้มพิเศษ why = เพราะอะไร (แจ้งเกือบเกิดเหตุ / ไอเดีย …)
- *       redeem  แลกของ pts ติดลบ why = ชื่อของรางวัล
+ *       redeem  แลกของ pts ติดลบ why = ชื่อของรางวัล · baht = ราคาตอนแลก (งบเดือน) · rq = เลขคำขอจากร้านแลกแต้ม (team_redeem)
+ *       nopt    หัวหน้ายกเลิกแต้มลงข้อมูลอัตโนมัติ 1 ช่อง (pts 0) · ref = รหัสช่อง เช่น close|2026-12-22|morning (pts.js)
+ *               ยกเลิก nopt (void) = แต้มช่องนั้นกลับมา
  *   void = {by, at, why} ยกเลิกแล้ว ไม่นับ
+ *
+ * กระเป๋าเดียว (ร้านแลกแต้ม 22 ธ.ค. 2569): แต้มที่มี = สมุดแต้มนี้ + แต้มลงข้อมูลที่คิดจากสมุดกะ (pts.js) − ที่แลกไป
+ *   คำขอแลกที่รอหัวหน้า "จอง" แต้มไว้ — ใช้ได้ = แต้มที่มี − ที่จอง · build(…, extra {auto, hold}) รวมให้
+ *   cfg.auto = ตั้งค่าแต้มลงข้อมูล (autoOf) · ของรางวัลมี baht (ราคา) + lim (แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด)
  * ระดับ: 0 ยังไม่เคย · 1 ดูงาน · 2 ทำได้มีคนดู · 3 ทำเองได้ถูก · 4 สอนคนอื่นได้
  *
  * เปิดเป็น window.TeamSkill
@@ -30,7 +36,7 @@
   var MAX = 4;                    // ระดับสูงสุด
   var GOOD = 3;                   // ระดับนี้ขึ้นไป = ทำเองได้ (นับว่ากะนี้มีคนทำเป็น)
   var LEVELS = ['ยังไม่เคย', 'ดูงาน', 'ทำได้มีคนดู', 'ทำเองได้ถูก', 'สอนคนอื่นได้'];
-  var TYPES = { base: 'ตั้งต้น', stamp: 'ผ่านทักษะ', teach: 'สอนจนผ่าน', bonus: 'แต้มพิเศษ', redeem: 'แลกของ' };
+  var TYPES = { base: 'ตั้งต้น', stamp: 'ผ่านทักษะ', teach: 'สอนจนผ่าน', bonus: 'แต้มพิเศษ', redeem: 'แลกของ', nopt: 'ยกเลิกแต้มลงข้อมูล' };
 
   /** ค่าที่หัวหน้าตกลงไว้ (12 ธ.ค. 2569) — id ทักษะ / ของรางวัล ห้ามเปลี่ยน สมุดแต้มผูกกับ id */
   var DEFAULTS = {
@@ -46,9 +52,9 @@
     ],
     pts: { lv: [0, 5, 10, 20, 30], teach: 15 },
     rewards: [
-      { id: 'water', name: 'น้ำ 1 ขวด', cost: 10 },
-      { id: 'snack', name: 'ขนม 1 ห่อ', cost: 15 },
-      { id: 'meal', name: 'เลี้ยงข้าว 1 มื้อ', cost: 60 },
+      { id: 'water', name: 'น้ำ 1 ขวด', cost: 10, baht: 10, lim: 0 },
+      { id: 'snack', name: 'ขนม 1 ห่อ', cost: 15, baht: 20, lim: 0 },
+      { id: 'meal', name: 'เลี้ยงข้าว 1 มื้อ', cost: 60, baht: 60, lim: 1 },
     ],
     bonus: [
       { name: 'แจ้งเกือบเกิดเหตุ', pts: 5 },
@@ -57,6 +63,13 @@
     ],
     goal: { n: 30, prize: 'เลี้ยงข้าวทั้งทีม 1 มื้อ' },
     hide: [],
+    /**
+     * แต้มลงข้อมูล + ร้านแลกแต้ม (หัวหน้าตกลง 22 ธ.ค. 2569) — ปิดไว้จนหัวหน้ากดเปิด · start = วันแรกที่นับ (ตั้งตอนเปิด)
+     * close ปิดกะตรงเวลา · orders ลงออเดอร์ของวัน · ot ตอบ OT ของตัวเอง (ไม่มีก็ได้แต้ม) · cap เพดานต่อคนต่อเดือน
+     * closeH = ปิดกะได้ถึงกี่ชั่วโมงหลังเลิกกะ (ออเดอร์ / OT = วันเดียวกัน) · budget บาทต่อเดือน
+     * team = โบนัสทีมรายสัปดาห์ (ยังไม่ใช้ — ปิดไว้): สัปดาห์ที่ปิดกะตรงเวลา + ลงออเดอร์ครบ ≥ pct% ทุกคนที่ได้แต้มลงข้อมูลสัปดาห์นั้นได้ +pts
+     */
+    auto: { on: false, start: '', close: 2, orders: 1, ot: 1, cap: 30, closeH: 2, budget: 1000, team: { on: false, pts: 5, pct: 100 } },
   };
 
   function fail(m) { var e = new Error(m); e.team = true; return e; }
@@ -78,6 +91,17 @@
     return out;
   }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function bool(v, def) { return typeof v === 'boolean' ? v : def; }
+  /** ตั้งค่าแต้มลงข้อมูล — ช่องเสีย = ค่าเริ่มต้นของช่องนั้น */
+  function autoOf(raw) {
+    var r = isObj(raw) ? raw : {}, d = DEFAULTS.auto, t = isObj(r.team) ? r.team : {};
+    return {
+      on: bool(r.on, d.on), start: typeof r.start === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.start) ? r.start : '',
+      close: int(r.close, 0, 20, d.close), orders: int(r.orders, 0, 20, d.orders), ot: int(r.ot, 0, 20, d.ot),
+      cap: int(r.cap, 0, 999, d.cap), closeH: int(r.closeH, 0, 12, d.closeH), budget: int(r.budget, 0, 999999, d.budget),
+      team: { on: bool(t.on, d.team.on), pts: int(t.pts, 0, 50, d.team.pts), pct: int(t.pct, 50, 100, d.team.pct) },
+    };
+  }
 
   /**
    * ตั้งค่าที่ใช้ได้จริงจากก้อน skill/cfg — ช่องไหนเสีย / ไม่มี ใช้ค่าเริ่มต้นของช่องนั้น
@@ -103,12 +127,17 @@
     out.rewards = (Array.isArray(r.rewards) ? r.rewards : d.rewards).filter(function (x) {
       if (!isObj(x) || !/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(x.id || '') || rs[x.id] || !txt(x.name, 40) || int(x.cost, 1, 9999, 0) === 0) return false;
       return (rs[x.id] = true);
-    }).map(function (x) { return { id: x.id, name: txt(x.name, 40), cost: x.cost, on: x.on !== false }; });
+    }).map(function (x) {
+      var dd = d.rewards.filter(function (y) { return y.id === x.id; })[0] || {};
+      return { id: x.id, name: txt(x.name, 40), cost: x.cost, on: x.on !== false,
+        baht: int(x.baht, 0, 99999, typeof dd.baht === 'number' ? dd.baht : 0), lim: int(x.lim, 0, 99, typeof dd.lim === 'number' ? dd.lim : 0) };
+    });
     out.bonus = (Array.isArray(r.bonus) ? r.bonus : d.bonus).filter(function (x) { return isObj(x) && txt(x.name, 40) && int(x.pts, 1, 200, 0); })
       .map(function (x) { return { name: txt(x.name, 40), pts: x.pts }; }).slice(0, 12);
     var g = isObj(r.goal) ? r.goal : d.goal;
     out.goal = { n: int(g.n, 0, 999, d.goal.n), prize: txt(g.prize, 60) || (g.n === 0 ? '' : d.goal.prize) };
     out.hide = (Array.isArray(r.hide) ? r.hide : []).map(function (x) { return txt(x, 80); }).filter(Boolean);
+    out.auto = autoOf(r.auto);
     return out;
   }
 
@@ -135,12 +164,15 @@
   /**
    * สถานะทั้งทีมจากสมุดแต้ม
    * @param people [{name, nick?}] พนักงาน (ไม่รวม OS) ตามรายชื่อในตารางกะ — คนที่ซ่อนใน cfg.hide ไม่ขึ้นตาราง
-   * @returns {people:[{name, nick, short, lv:{s:n}, pts, earned, stamps, month}], lv(p,s), pts(p), goal:{n, got, prize, month},
-   *           list (รายการที่ไม่ถูกยกเลิก), all (ทั้งหมดรวมที่ยกเลิก)}
+   * @param extra {auto:{ชื่อ: แต้มลงข้อมูล}, hold:{ชื่อ: แต้มที่คำขอรอหัวหน้าจองไว้}} (pts.js) — ไม่ส่ง = สมุดแต้มอย่างเดียว
+   * @returns {people:[{name, nick, short, lv:{s:n}, pts, earned, stamps, month, auto, hold, use}], lv(p,s), pts(p), use(p),
+   *           goal:{n, got, prize, month}, list (รายการที่ไม่ถูกยกเลิก), all (ทั้งหมดรวมที่ยกเลิก)}
+   *   pts = แต้มที่มี (สมุดแต้ม + แต้มลงข้อมูล) · use = ใช้ได้ (pts − ที่จอง)
    */
-  function build(cfg, list, people, today) {
+  function build(cfg, list, people, today, extra) {
     today = today || ymd(new Date());
     var mon = today.slice(0, 7), L = {}, P = {}, E = {}, ST = {}, MS = {}, live = [];
+    var AU = (extra && isObj(extra.auto)) ? extra.auto : {}, HO = (extra && isObj(extra.hold)) ? extra.hold : {};
     function lvOf(p, s) { return (L[p] && L[p][s]) || 0; }
     (list || []).forEach(function (e) {
       if (e.void) return;
@@ -156,18 +188,20 @@
         if (e.d.slice(0, 7) === mon) MS[p] = (MS[p] || 0) + 1;
       }
     });
+    Object.keys(AU).forEach(function (p) { var v = +AU[p] || 0; if (v) { P[p] = (P[p] || 0) + v; if (v > 0) E[p] = (E[p] || 0) + v; } });
+    function hold(p) { return Math.max(0, +HO[p] || 0); }
     var hide = {};
     cfg.hide.forEach(function (n) { hide[n] = true; });
     var rows = (people || []).filter(function (x) { return x && typeof x.name === 'string' && x.name && !hide[x.name]; }).map(function (x) {
       var lv = {};
       cfg.skills.forEach(function (s) { lv[s.id] = lvOf(x.name, s.id); });
       return { name: x.name, nick: x.nick || '', short: short(x), lv: lv, pts: P[x.name] || 0, earned: E[x.name] || 0,
-        stamps: ST[x.name] || 0, month: MS[x.name] || 0 };
+        stamps: ST[x.name] || 0, month: MS[x.name] || 0, auto: +AU[x.name] || 0, hold: hold(x.name), use: (P[x.name] || 0) - hold(x.name) };
     });
     var got = live.filter(function (e) { return e.t === 'stamp' && e.d.slice(0, 7) === mon; }).length;
     return {
       today: today, people: rows, list: live, all: list || [],
-      lv: lvOf, pts: function (p) { return P[p] || 0; },
+      lv: lvOf, pts: function (p) { return P[p] || 0; }, use: function (p) { return (P[p] || 0) - hold(p); },
       goal: { n: cfg.goal.n, got: got, prize: cfg.goal.prize, month: mon, done: cfg.goal.n > 0 && got >= cfg.goal.n },
     };
   }
@@ -220,11 +254,29 @@
     if (int(pts, 1, 200, 0) === 0) throw fail('แต้มพิเศษต้องเป็น 1–200');
     return [{ t: 'bonus', p: p, why: w, pts: pts }];
   }
-  function checkRedeem(cfg, st, p, rid) {
+  /** แลกของนี้ไปแล้วกี่ครั้งเดือนนี้ (สมุดแต้ม ไม่นับที่ยกเลิก) + คำขอที่ยังรอหัวหน้า (waits = จำนวนรอของ p ชิ้นนี้) */
+  function usedOf(st, p, rid, mon, waits) {
+    return st.list.filter(function (e) { return e.t === 'redeem' && e.p === p && e.s === rid && e.d.slice(0, 7) === mon; }).length + (waits || 0);
+  }
+  /** หัวหน้ากดแลกให้ตรง ๆ — ใช้ได้ (ไม่นับที่จองไว้) ต้องพอ · ของที่จำกัดต่อเดือนต้องยังไม่ครบ · waits = คำขอของชิ้นนี้ที่รออยู่ */
+  function checkRedeem(cfg, st, p, rid, waits) {
     var x = person(st, p), r = cfg.rewards.filter(function (y) { return y.id === rid && y.on; })[0];
     if (!r) throw fail('ไม่พบของรางวัลนี้');
-    if (x.pts < r.cost) throw fail(x.short + ' มี ' + x.pts + ' แต้ม — ยังขาดอีก ' + (r.cost - x.pts) + ' แต้ม');
-    return [{ t: 'redeem', p: p, s: rid, why: r.name, pts: -r.cost }];
+    var use = typeof x.use === 'number' ? x.use : x.pts;
+    if (r.lim && usedOf(st, p, rid, st.today.slice(0, 7), waits) >= r.lim) throw fail(x.short + ' แลก' + r.name + 'ครบ ' + r.lim + ' ครั้งของเดือนนี้แล้ว');
+    if (use < r.cost) throw fail(x.short + ' มี ' + use + ' แต้ม' + (x.hold ? ' (จองไว้ ' + x.hold + ')' : '') + ' — ยังขาดอีก ' + (r.cost - use) + ' แต้ม');
+    var e = { t: 'redeem', p: p, s: rid, why: r.name, pts: -r.cost };
+    if (r.baht) e.baht = r.baht;
+    return [e];
+  }
+  /** หัวหน้ายกเลิกแต้มลงข้อมูล 1 ช่อง (pts.js events) — บอกเหตุผล · ช่องที่ยกเลิกอยู่แล้วซ้ำไม่ได้ */
+  function checkNopt(cfg, st, ev, why) {
+    if (!ev || typeof ev.id !== 'string' || !ev.p) throw fail('ไม่พบแต้มนี้');
+    if (st.list.some(function (e) { return e.t === 'nopt' && e.ref === ev.id; })) throw fail('แต้มนี้ยกเลิกไปแล้ว');
+    var w = txt(why, 80);
+    if (!w) throw fail('บอกเหตุผลที่ยกเลิก');
+    if (ev.pts > 0 && st.pts(ev.p) - ev.pts < 0) throw fail('ยกเลิกไม่ได้ — แต้มของ ' + ev.p + ' จะติดลบ (แลกของไปแล้ว)');
+    return [{ t: 'nopt', p: ev.p, ref: ev.id, why: w, pts: 0 }];
   }
   /**
    * ยกเลิกรายการ → id ที่ต้องยกเลิกพร้อมกัน (stamp พาแต้มพี่เลี้ยงไปด้วย)
@@ -236,6 +288,7 @@
     if (e.void) throw fail('รายการนี้ยกเลิกไปแล้ว');
     var ids = [id];
     if (e.t === 'teach' && e.ref) throw fail('แต้มพี่เลี้ยงผูกกับแสตมป์ — ยกเลิกที่แสตมป์ของน้อง');
+    if (e.t === 'redeem' && e.rq) throw fail('ของที่แลกจากร้านแลกแต้ม — ให้ไปแล้ว ยกเลิกในสมุดไม่ได้');
     if (e.t === 'stamp' || e.t === 'base') {
       var later = st.list.filter(function (x) { return x !== e && x.p === e.p && x.s === e.s && (x.t === 'stamp' || x.t === 'base') && (x.at || 0) >= (e.at || 0); })[0];
       if (later) throw fail('มี' + TYPES[later.t] + 'ระดับ ' + later.lv + ' ตามมาแล้ว — ยกเลิกอันล่าสุดก่อน');
@@ -358,7 +411,7 @@
   }
   G.TeamSkill = {
     START: START, CFG: CFG, LOG: LOG, MAX: MAX, GOOD: GOOD, LEVELS: LEVELS, TYPES: TYPES, DEFAULTS: DEFAULTS,
-    cfgOf: cfgOf, onSkills: onSkills, skillOf: skillOf, listOf: listOf, build: build, short: short, months: months, ymd: ymd,
+    cfgOf: cfgOf, autoOf: autoOf, usedOf: usedOf, checkNopt: checkNopt, onSkills: onSkills, skillOf: skillOf, listOf: listOf, build: build, short: short, months: months, ymd: ymd,
     checkStamp: checkStamp, checkBase: checkBase, checkBonus: checkBonus, checkRedeem: checkRedeem, checkVoid: checkVoid,
     coverage: coverage, nextOf: nextOf, nextReward: nextReward, store: store,
   };

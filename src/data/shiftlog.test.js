@@ -639,7 +639,7 @@ describe('หน้าสมุดกะ — ออเดอร์กะเช�
   const html = read('team/shiftlog/index.html');
   it('มีแถบออเดอร์ก่อนแถบงานเสร็จ · บันทึกเป็นรายการ orders-<วันที่>', () => {
     expect(html).toContain('<div id="ord-bar" class="ox-bar no-print"></div>\n      <div id="ot-bar" class="ox-bar no-print"></div>\n      <div id="done-bar"');
-    expect(html).toContain("e={kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()};");
+    expect(html).toContain("e=withAcc({kind:'orders',date:d,shift:i.dataset.s,orders:+t,by:who,at:Date.now()},who);");
     const done = html.slice(html.indexOf('function renderDone(){'), html.indexOf('function doneUndo('));
     expect(done).not.toContain('data-f="orders"');
     expect(done).not.toContain('dayOrders(');

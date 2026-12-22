@@ -61,7 +61,7 @@ describe('supabase/team.sql — Postgres จริง', () => {
       from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'team_%' or p.proname = 'kv_save') order by 1`);
     expect(rows.filter((r) => r.anon).map((r) => r.f)).toEqual(['team_backup', 'team_ping', 'team_share_hr', 'team_share_logis', 'team_share_skill']);
     expect(rows.filter((r) => !r.auth).map((r) => r.f)).toEqual(['team_by_name', 'team_emp_label', 'team_hash', 'team_hr_osextra', 'team_hr_people',
-      'team_keep_head', 'team_need_head', 'team_pick', 'team_roster_at', 'team_roster_list', 'team_roster_map',
+      'team_keep_head', 'team_need_head', 'team_pick', 'team_redeem_int', 'team_redeem_out', 'team_roster_at', 'team_roster_list', 'team_roster_map',
       'team_share_used', 'team_shift_defs', 'team_staff_key', 'team_str', 'team_truthy']);
   });
 
@@ -180,6 +180,6 @@ describe('supabase/team.sql — Postgres จริง', () => {
     expect((await q('select count(*)::int n from public.team_kv'))[0].n).toBe(n);
     expect((await q('select count(*)::int n from public.team_members'))[0].n).toBe(4);
     expect((await q("select tablename from pg_publication_tables where pubname = 'supabase_realtime'")).map((r) => r.tablename).sort())
-      .toEqual(['fuel_rec', 'pickup_rec', 'store_elog', 'store_equip', 'store_items', 'store_moves', 'store_po', 'team_kv']);
+      .toEqual(['fuel_rec', 'pickup_rec', 'store_elog', 'store_equip', 'store_items', 'store_moves', 'store_po', 'team_kv', 'team_redeem']);
   });
 });

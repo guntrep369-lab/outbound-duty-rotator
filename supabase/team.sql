@@ -1616,7 +1616,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'test', 'fuel')),
+  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1629,9 +1629,9 @@ create index if not exists team_push_outbox_unsent on public.team_push_outbox (i
 create index if not exists team_push_outbox_user on public.team_push_outbox (user_id, at);
 -- เรื่องเดียวกันเตือนคนเดียวกันครั้งเดียว (tag มีวัน + กะอยู่แล้ว)
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
--- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้
+-- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop'));
 
 alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
@@ -1884,6 +1884,210 @@ revoke execute on function public.team_remind_get(), public.team_remind_set(json
 grant execute on function public.team_remind_get(), public.team_remind_set(jsonb), public.team_plan_set(jsonb),
   public.team_push_key(), public.team_push_save(jsonb), public.team_push_delete(text), public.team_push_status(),
   public.team_push_test(), public.team_push_who() to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  แต้มลงข้อมูล + ร้านแลกแต้ม (team_v16_points) — public/team/skill/ (pts.js · shop.html · shop-db.js)
+--   • แต้มไม่ได้เก็บเป็นตัวเลข — แอปคิดจากสมุดกะ (ปิดกะ · ออเดอร์ของวัน · ตอบ OT ของตัวเอง) ทุกครั้งที่เปิด
+--     ได้แต้มเฉพาะรายการที่กดจากบัญชีของคนนั้นเอง: ฐานใส่ acc = ชื่อในตารางกะของบัญชีที่บันทึก + sat = เวลาเซิร์ฟเวอร์
+--     ให้รายการใหม่ในสมุดกะ (team_private.kv_stamp) · รายการเดิม acc / sat ไม่เปลี่ยนตลอด แก้ JSON เองก็ไม่ได้แต้ม
+--     หน้าเว็บส่ง acc มาเฉพาะตอนกดจากบัญชีตัวเอง (เครื่องกลางที่เลือกชื่อเล่น ไม่ส่ง) · หัวหน้าส่งอะไรมาเก็บตามนั้น (กู้ข้อมูล)
+--   • คำขอแลกของ (team_redeem): คนในทีมที่ผูกชื่อในตารางกะขอได้เฉพาะของตัวเอง (team_redeem_ask) — รอหัวหน้า = จองแต้ม
+--     หัวหน้าเท่านั้นกด ให้ของแล้ว (ลงรายการ redeem ในสมุดแต้ม skill/log/<เดือน> ทันทีในคำสั่งเดียว) / ไม่อนุมัติ
+--     คนขอยกเลิกคำขอที่ยังรอได้ · พนักงานเห็นแค่คำขอของตัวเอง หัวหน้าเห็นทั้งหมด · เขียนตารางตรง ๆ ไม่ได้
+--   • ตรวจที่ฐาน: ร้านเปิดอยู่ (skill/cfg auto.on) · ของมีจริง · รอได้ไม่เกิน 3 คำขอ · ของจำกัดต่อเดือน (lim) ไม่เกิน
+--     แต้มพอไหมคิดในแอป (ต้องรู้สมุดกะ + เวลากะ) — หัวหน้าเห็นแต้มที่ใช้ได้ก่อนกดให้ของ
+--   • คำขอใหม่ → เด้งเตือนมือถือหัวหน้า (คิวเดียวกับเตือนปิดกะ kind 'shop' · ข้อความไม่มีชื่อคน)
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- ── ใส่ acc / sat ให้รายการใหม่ในสมุดกะ (roster/shiftLog/<เดือน>) ──────────────────
+create or replace function team_private.kv_stamp() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid(); v_role text; v_emp text; v_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+  e record; o jsonb; nv jsonb; x jsonb;
+begin
+  if v_uid is null or jsonb_typeof(new.v) is distinct from 'object' then return new; end if;
+  select m.role, nullif(m.emp, '') into v_role, v_emp from public.team_members m where m.user_id = v_uid and m.active;
+  nv := new.v;
+  for e in select key, value from jsonb_each(new.v) where jsonb_typeof(value) = 'object' loop
+    o := case when tg_op = 'UPDATE' and jsonb_typeof(old.v) = 'object' then old.v -> e.key end;
+    if jsonb_typeof(o) = 'object' then
+      -- รายการเดิม: acc / sat ของเดิมเสมอ (ใครแก้ก็ไม่ย้ายแต้ม)
+      if (e.value -> 'acc') is distinct from (o -> 'acc') or (e.value -> 'sat') is distinct from (o -> 'sat') then
+        x := (e.value - 'acc' - 'sat') || jsonb_strip_nulls(jsonb_build_object('acc', o -> 'acc', 'sat', o -> 'sat'));
+        nv := jsonb_set(nv, array[e.key], x);
+      end if;
+    elsif v_role is distinct from 'head' and (e.value ? 'acc' or e.value ? 'sat') then
+      -- รายการใหม่: acc = ชื่อในตารางกะของบัญชีนี้ (ส่ง acc ว่างมา = ไม่ขอแต้ม) · sat = เวลาเซิร์ฟเวอร์
+      if coalesce(e.value ->> 'acc', '') <> '' and v_emp is not null then
+        x := (e.value - 'acc' - 'sat') || jsonb_build_object('acc', v_emp, 'sat', v_ms);
+      else
+        x := e.value - 'acc' - 'sat';
+      end if;
+      nv := jsonb_set(nv, array[e.key], x);
+    end if;
+  end loop;
+  new.v := nv;
+  return new;
+end $$;
+drop trigger if exists team_kv_stamp on public.team_kv;
+create trigger team_kv_stamp before insert or update on public.team_kv
+  for each row when (new.k like 'roster/shiftLog/%') execute function team_private.kv_stamp();
+
+-- ── คำขอแลกของ ────────────────────────────────────────────────────────────────
+create table if not exists public.team_redeem (
+  id      bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  emp     text not null check (length(emp) between 1 and 80),            -- ชื่อในตารางกะ (= p ในสมุดแต้ม)
+  rw      text not null check (rw ~ '^[A-Za-z][A-Za-z0-9]{0,11}$'),       -- id ของรางวัลใน skill/cfg
+  name    text not null check (length(name) between 1 and 40),
+  cost    integer not null check (cost between 1 and 9999),              -- แต้ม (ตอนขอ)
+  baht    integer not null default 0 check (baht between 0 and 99999),   -- ราคา (ตอนขอ) — งบเดือน
+  st      text not null default 'wait' check (st in ('wait', 'given', 'no', 'cancel')),
+  at      timestamptz not null default now(),
+  dec_at  timestamptz,
+  dec_by  text not null default '',
+  note    text not null default '' check (length(note) <= 120)
+);
+create index if not exists team_redeem_user on public.team_redeem (user_id, at desc);
+create index if not exists team_redeem_wait on public.team_redeem (at) where st = 'wait';
+alter table public.team_redeem enable row level security;
+revoke all on public.team_redeem from anon, authenticated;
+grant select on public.team_redeem to authenticated;
+-- อ่าน: ของตัวเอง · หัวหน้าเห็นทั้งหมด (Realtime ใช้กฎนี้ด้วย) · เขียนผ่านฟังก์ชันด้านล่างเท่านั้น
+drop policy if exists team_redeem_read on public.team_redeem;
+create policy team_redeem_read on public.team_redeem for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.team_role()) = 'head');
+
+-- คิวเตือนมือถือรับเรื่อง 'shop' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
+alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop'));
+
+create or replace function public.team_redeem_out(q public.team_redeem) returns jsonb
+language sql stable set search_path = public as $$
+  select (to_jsonb(q) - 'user_id') || jsonb_build_object('mine', q.user_id = auth.uid())
+$$;
+
+/** ตัวเลขเต็มจาก JSON ของตั้งค่า (ไม่ใช่ตัวเลข / เกินช่วง = null) */
+create or replace function public.team_redeem_int(j jsonb, lo integer, hi integer) returns integer
+language sql immutable set search_path = public as $$
+  select case when jsonb_typeof(j) = 'number' and (j #>> '{}')::numeric = round((j #>> '{}')::numeric)
+    and (j #>> '{}')::numeric between lo and hi then (j #>> '{}')::integer end
+$$;
+
+-- น้องขอแลกของ 1 ชิ้น (ของตัวเอง) → คำขอรอหัวหน้า · เด้งเตือนหัวหน้า
+create or replace function public.team_redeem_ask(p_rw text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  m public.team_members; c jsonb; r jsonb; q public.team_redeem; u record;
+  v_cost integer; v_baht integer; v_lim integer; v_ym text := to_char(team_private.bkk(now()), 'YYYY-MM');
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  if m.role = 'viewer' then raise exception 'บัญชีดูอย่างเดียวแลกของไม่ได้' using errcode = 'P0001'; end if;
+  if coalesce(m.emp, '') = '' then raise exception 'บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ — บอกหัวหน้า' using errcode = 'P0001'; end if;
+  select v into c from public.team_kv where k = 'skill/cfg';
+  if jsonb_typeof(c) is distinct from 'object' or jsonb_typeof(c -> 'auto') is distinct from 'object' or (c -> 'auto' -> 'on') is distinct from 'true'::jsonb then
+    raise exception 'ร้านแลกแต้มยังปิดอยู่ — รอหัวหน้าเปิด' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(c -> 'hide') = 'array' and (c -> 'hide') ? m.emp then
+    raise exception 'คุณไม่ได้อยู่ในพาสปอร์ตทักษะ — บอกหัวหน้า' using errcode = 'P0001';
+  end if;
+  select x into r from jsonb_array_elements(case when jsonb_typeof(c -> 'rewards') = 'array' then c -> 'rewards' else '[]'::jsonb end) x
+    where jsonb_typeof(x) = 'object' and x ->> 'id' = p_rw and (x -> 'on') is distinct from 'false'::jsonb limit 1;
+  v_cost := public.team_redeem_int(r -> 'cost', 1, 9999);
+  if r is null or v_cost is null or coalesce(trim(r ->> 'name'), '') = '' or coalesce(p_rw, '') !~ '^[A-Za-z][A-Za-z0-9]{0,11}$' then
+    raise exception 'ไม่พบของรางวัลนี้' using errcode = 'P0001';
+  end if;
+  v_baht := coalesce(public.team_redeem_int(r -> 'baht', 0, 99999), 0);
+  v_lim := coalesce(public.team_redeem_int(r -> 'lim', 0, 99), 0);
+  -- กดซ้ำเร็ว ๆ สองครั้ง ไม่ให้เกินเงื่อนไข — คนเดียวกันทำทีละคำขอ
+  perform pg_advisory_xact_lock(hashtext('team_redeem'), hashtext(m.user_id::text));
+  if (select count(*) from public.team_redeem where user_id = m.user_id and st = 'wait') >= 3 then
+    raise exception 'มีคำขอรอหัวหน้าอยู่ 3 รายการแล้ว — รอหัวหน้าให้ของก่อน' using errcode = 'P0001';
+  end if;
+  if v_lim > 0 and (
+      (select count(*) from public.team_kv kv, jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
+        where kv.k = 'skill/log/' || v_ym and jsonb_typeof(e.value) = 'object' and e.value ->> 't' = 'redeem'
+          and e.value ->> 'p' = m.emp and e.value ->> 's' = p_rw and not (e.value ? 'void'))
+      + (select count(*) from public.team_redeem where user_id = m.user_id and rw = p_rw and st = 'wait')) >= v_lim then
+    raise exception 'เดือนนี้แลก% ครบ % ครั้งแล้ว', left(trim(r ->> 'name'), 40), v_lim using errcode = 'P0001';
+  end if;
+  insert into public.team_redeem (user_id, emp, rw, name, cost, baht)
+  values (m.user_id, m.emp, p_rw, left(trim(r ->> 'name'), 40), v_cost, v_baht) returning * into q;
+  for u in select user_id from public.team_members where active and role = 'head' loop
+    perform team_private.notify(u.user_id, 'shop', 'มีคำขอแลกของ', q.name || ' · ' || q.cost || ' แต้ม — แตะเพื่อดูคำขอ', 'skill/#reward', 'shop|' || q.id);
+  end loop;
+  return public.team_redeem_out(q);
+end $$;
+
+-- คนขอยกเลิกคำขอของตัวเองที่ยังรอ → แต้มที่จองคืน
+create or replace function public.team_redeem_cancel(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare q public.team_redeem;
+begin
+  if public.team_role() is null then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  update public.team_redeem set st = 'cancel', dec_at = now(),
+    dec_by = left(coalesce((select name from public.team_members where user_id = auth.uid()), ''), 60)
+  where id = p_id and user_id = auth.uid() and st = 'wait' returning * into q;
+  if not found then raise exception 'ยกเลิกได้เฉพาะคำขอของคุณที่ยังรอหัวหน้า' using errcode = 'P0001'; end if;
+  return public.team_redeem_out(q);
+end $$;
+
+-- หัวหน้า: ให้ของแล้ว (ลงสมุดแต้ม · หักแต้มจริง) / ไม่อนุมัติ (แต้มที่จองคืน)
+create or replace function public.team_redeem_decide(p_id bigint, p_ok boolean, p_note text default '') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.team_need_head(); q public.team_redeem; d date := team_private.bkk(now()); v_k text; nrev bigint;
+begin
+  select * into q from public.team_redeem where id = p_id for update;
+  if not found then raise exception 'ไม่พบคำขอนี้' using errcode = 'P0001'; end if;
+  if q.st <> 'wait' then
+    raise exception 'คำขอนี้%ไปแล้ว', case q.st when 'given' then 'ให้ของ' when 'no' then 'ไม่อนุมัติ' else 'ถูกยกเลิก' end using errcode = 'P0001';
+  end if;
+  if p_ok then
+    v_k := 'skill/log/' || to_char(d, 'YYYY-MM');
+    nrev := nextval('public.team_rev');
+    insert into public.team_kv (k, v, rev, at, by)
+    values (v_k, jsonb_build_object('q' || q.id, jsonb_build_object('d', to_char(d, 'YYYY-MM-DD'), 'at', (extract(epoch from now()) * 1000)::bigint,
+      'p', q.emp, 't', 'redeem', 's', q.rw, 'why', q.name, 'pts', -q.cost, 'baht', q.baht, 'rq', q.id, 'by', who)), nrev, now(), who)
+    on conflict (k) do update set v = (case when jsonb_typeof(public.team_kv.v) = 'object' then public.team_kv.v else '{}'::jsonb end) || excluded.v,
+      rev = excluded.rev, at = excluded.at, by = excluded.by;
+    insert into public.team_kv_log (k, rev, uid, by) values (v_k, nrev, auth.uid(), who);
+  end if;
+  update public.team_redeem set st = case when p_ok then 'given' else 'no' end, dec_at = now(), dec_by = who,
+    note = left(trim(coalesce(p_note, '')), 120)
+  where id = p_id returning * into q;
+  return public.team_redeem_out(q);
+end $$;
+
+-- คำขอที่เห็นได้: ที่ยังรอทั้งหมด + ตั้งแต่วัน p_since ('YYYY-MM-DD' · ว่าง = 400 วัน) · พนักงานเห็นของตัวเอง หัวหน้าเห็นทั้งหมด
+create or replace function public.team_redeem_list(p_since text default '') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r text := public.team_role(); s date := current_date - 400;
+begin
+  if r is null then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  if coalesce(p_since, '') ~ '^\d{4}-\d{2}-\d{2}$' then s := p_since::date; end if;
+  return coalesce((select jsonb_agg(public.team_redeem_out(q) order by q.at desc, q.id desc) from public.team_redeem q
+    where (q.st = 'wait' or q.at >= s) and (q.user_id = auth.uid() or r = 'head')), '[]'::jsonb);
+end $$;
+
+revoke all on function team_private.kv_stamp() from public;
+revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer),
+  public.team_redeem_ask(text), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
+  public.team_redeem_list(text) from public, anon;
+revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer) from authenticated;
+grant execute on function public.team_redeem_ask(text), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
+  public.team_redeem_list(text) to authenticated;
+
+-- หัวหน้าเห็นคำขอใหม่ทันที · น้องเห็นหัวหน้าให้ของ — Realtime ตามสิทธิ์อ่านด้านบน
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and
+     not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'team_redeem') then
+    alter publication supabase_realtime add table public.team_redeem;
+  end if;
+end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  ลงเวลาเติมน้ำมัน (team_v12_fuel) — หน้า public/team/fuel/ · ใช้เบิกค่าเดินทาง ส่ง HR ทุกรอบ 21–20

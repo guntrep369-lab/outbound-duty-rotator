@@ -39,6 +39,31 @@
   var DEMO_KEY = 'wms:team:demo';
 
   function fail(msg) { var e = new Error(msg); e.team = true; return e; }
+  /**
+   * team_private.kv_stamp — ก้อน roster/shiftLog/…: รายการใหม่ที่ส่ง acc มา = ชื่อในตารางกะของบัญชีนี้ + sat เวลาเซิร์ฟเวอร์
+   * รายการเดิมเก็บ acc / sat เดิมเสมอ · หัวหน้าส่งอะไรมาเก็บตามนั้น (แต้มลงข้อมูล skill/pts.js) · nv = ค่าใหม่ทั้งก้อน · ov = ค่าเดิม
+   */
+  function stamp(nv, ov, role, emp, ms) {
+    if (!nv || typeof nv !== 'object' || Array.isArray(nv)) return nv;
+    var old = ov && typeof ov === 'object' && !Array.isArray(ov) ? ov : {}, isO = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+    Object.keys(nv).forEach(function (id) {
+      var e = nv[id], o = old[id];
+      if (!isO(e)) return;
+      if (isO(o)) {
+        if (JSON.stringify(e.acc) === JSON.stringify(o.acc) && JSON.stringify(e.sat) === JSON.stringify(o.sat)) return;
+        e = Object.assign({}, e); delete e.acc; delete e.sat;
+        if (o.acc != null) e.acc = o.acc;
+        if (o.sat != null) e.sat = o.sat;
+        nv[id] = e;
+      } else if (role !== 'head' && ('acc' in e || 'sat' in e)) {
+        var a = typeof e.acc === 'string' ? e.acc : e.acc == null ? '' : String(e.acc);
+        e = Object.assign({}, e); delete e.acc; delete e.sat;
+        if (a && emp) { e.acc = emp; e.sat = ms; }
+        nv[id] = e;
+      }
+    });
+    return nv;
+  }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function now() { return new Date().toISOString(); }
   function trim60(s) { return String(s == null ? '' : s).trim().slice(0, 60); }
@@ -233,9 +258,10 @@
             });
           });
         }
-        var who = trim60(by) || (S.members[me.uid].name || ''), revs = {}, rows = [];
+        var who = trim60(by) || (S.members[me.uid].name || ''), revs = {}, rows = [], mm = S.members[me.uid];
         items.forEach(function (it) {
           var row = { k: it.k, v: it.v === undefined ? null : clone(it.v), rev: ++S.rev, at: now(), by: who };
+          if (/^roster\/shiftLog\//.test(it.k)) row.v = stamp(row.v, S.kv[it.k] && S.kv[it.k].v, r, mm.emp || '', Date.now());
           S.kv[it.k] = row; revs[it.k] = row.rev; rows.push(row);
           S.log.push({ k: it.k, rev: row.rev, uid: me.uid, by: who, at: row.at });
         });
@@ -416,5 +442,5 @@
   }
 
   G.TeamDB = { open: open, mem: mem, supa: supa, thai: thai, configured: configured, pickMode: pickMode,
-    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden };
+    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden, stamp: stamp };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -682,6 +682,9 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
+<script src="skill/pts.js"></script>
+<script src="skill/shop-db.js"></script>
+<script src="skill/pts-ui.js"></script>
 <script src="team-remind.js"></script>
 <script src="fuel/fuel.js"></script>
 <script src="fuel/fuel-db.js"></script>
@@ -998,7 +1001,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
     $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
-    $('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + shiftCards(t) + todayTiles(t)
+    $('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
@@ -1028,7 +1031,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
     var otb = emp ? '<a class="td-me-rm" href="shiftlog/' + Q + '#ot">⏱ ลง OT</a>' : '';
     return '<div class="td-me' + (todo && sh.ended ? ' warn' : '') + '"><div class="td-me-h"><b>' + head + '</b>' + (sub ? '<div>' + sub + '</div>' : '') + '</div>' +
       '<div class="td-me-n"><span>OT เดือนนี้<b>' + n(ot) + ' ชม.</b></span><span>ปิดกะเดือนนี้<b>' + closeCount(m.name) + ' ครั้ง</b></span>' +
-      '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span></div>' +
+      (ptsOn() ? '' : '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span>') + '</div>' +
       (go || rm || otb ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + go + otb + rm + '</div>' : '') + '</div>';
   }
   /** เตือนปิดกะ: เครื่องนี้เปิดรับหรือยัง (ชวนในการ์ดของฉัน) · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือน — ไม่เกินนาทีละครั้ง */
@@ -1045,16 +1048,30 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
       if (ask !== rmAsk) { rmAsk = ask; if (tab === 'home') renderHome(); }
     } catch (e) { /* เบราว์เซอร์ไม่ให้ดู — ไม่ชวน */ }
   }
-  /** แต้มพาสปอร์ตของฉัน — อ่านสมุดแต้มไม่เกินนาทีละครั้ง */
+  /** แต้มพาสปอร์ตของฉัน + ร้านแลกแต้ม — อ่านสมุดแต้ม / คำขอแลกของไม่เกินนาทีละครั้ง (คนที่ผูกชื่อในตารางกะ) */
+  var PTS = null, ptsSig = '';
   async function loadPts() {
     var m = myMember();
-    if (!isStaff() || !m.emp || !window.TeamSkill || !db || Date.now() - ptsAt < 60000) return;
+    if (!m || !m.emp || !window.TeamSkill || !db || Date.now() - ptsAt < 60000) return;
     ptsAt = Date.now();
     try {
-      var r = await TeamSkill.store(db, '').load(new Date());
+      var r = await TeamSkill.store(db, '').load(new Date()), reqs = [];
+      if (r.cfg.auto.on && window.TeamShop) { try { reqs = await TeamShop.open(db).list(''); } catch (e) { /* ร้านยังไม่พร้อม — ไม่จอง */ } }
       var v = TeamSkill.build(r.cfg, r.list, []).pts(m.emp);
-      if (v !== myPts) { myPts = v; if (tab === 'home') renderHome(); }
+      var sig = JSON.stringify([v, r.cfgRev, r.list.length, reqs.map(function (q) { return q.id + q.st; })]);
+      PTS = { d: r, reqs: reqs }; myPts = v;
+      if (sig !== ptsSig) { ptsSig = sig; if (tab === 'home') renderHome(); }
     } catch (e) { /* อ่านไม่ได้ — โชว์ – ไว้ */ }
+  }
+  /** ร้านแลกแต้มเปิดอยู่ และฉันเข้าร่วม (ไม่ได้ถูกซ่อน) */
+  function ptsOn() { var m = myMember(); return !!(PTS && m && m.emp && PTS.d.cfg.auto.on && PTS.d.cfg.hide.indexOf(m.emp) < 0); }
+  /** การ์ดแต้มของฉัน (skill/pts-ui.js) — แต้มใช้ได้ · วันนี้ได้อะไร ยังได้อะไรอีก · เดือนนี้เทียบเพดาน · ปุ่มไปร้าน */
+  function ptsCard(d, now) {
+    if (!ptsOn() || !window.TeamPtsUI || !d) return '';
+    try {
+      var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now);
+      return TeamPtsUI.card({ w: w, cfg: PTS.d.cfg, emp: myMember().emp, R: d, now: now, base: '', q: Q, shop: true });
+    } catch (e) { return ''; }
   }
   /** การ์ดกะของวันนี้ เรียงตามเวลาเข้า — กะที่ทำงานอยู่ขอบสีม่วง · กะที่เลยเวลาเลิกแล้วยังไม่กด 🏁 เตือน */
   function shiftCards(t) {
