@@ -214,6 +214,26 @@ describe('รูปใน Storage', () => {
   });
 });
 
+describe('สำรองไป Drive ทุกคืน (team_backup)', () => {
+  it('ได้ตัวหนังสือทุกรายการเป็นก้อน pickup/rec/ปปปป-ดด ตามเดือนไทย · ไม่มี uid · ไม่มีรูป · เรียก pickup_rows ตรง ๆ ไม่ได้', async () => {
+    const CODE = 'Abcd2345Efgh6789Jkmn2345Pqrs6789';
+    await q(HEAD, 'select public.team_set_share($1, $2)', ['backup', CODE]);
+    const bk = await rpc('anon', 'team_backup', CODE);
+    const ks = bk.rows.map((r) => r.k);
+    expect(ks).toEqual([...ks].sort());
+    const mine = bk.rows.filter((r) => r.k.startsWith('pickup/'));
+    const months = (await q('owner', "select distinct to_char((at at time zone 'UTC') + interval '7 hours', 'YYYY-MM') m from public.pickup_rec order by 1")).rows.map((r) => r.m);
+    expect(months.length).toBeGreaterThan(1);   // ID1 ย้อนไป 1 ปีแล้ว — อยู่คนละก้อน
+    expect(mine.map((r) => r.k)).toEqual(months.map((m) => 'pickup/rec/' + m));
+    const recs = mine.flatMap((r) => r.v);
+    expect(recs).toHaveLength(Number((await q('owner', 'select count(*) n from public.pickup_rec')).rows[0].n));
+    expect(recs.find((r) => r.id === ID1)).toMatchObject({ orders: ['CR-90001', 'CR-90002'], receiver: 'สมมติ ใจดี', files: FILES });
+    expect(recs.find((r) => r.id === ID1).gone_at).not.toBe(null);   // ลบรูปแล้ว ตัวหนังสือยังอยู่ในไฟล์สำรอง
+    expect(JSON.stringify(mine)).not.toContain('"uid"');
+    for (const who of [A, HEAD, 'anon']) expect(await fail(who, 'pickup_rows'), who).toMatch('permission denied');
+  });
+});
+
 describe('ฐานที่ไม่มี Storage', () => {
   it('team.sql วางได้ (ข้าม bucket / policy) · ฟังก์ชันที่ไม่แตะไฟล์ใช้ได้', async () => {
     const d = new PGlite();

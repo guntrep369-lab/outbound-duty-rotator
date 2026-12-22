@@ -572,7 +572,7 @@ end $$;
 -- ════════════════════════════════════════════════════════════════════════════
 --  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
 --  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
---  + ก้อนของลงเวลาเติมน้ำมัน (fuel_rows)
+--  + ก้อนของลงเวลาเติมน้ำมัน (fuel_rows) + ก้อนของส่งมอบด่วน (pickup_rows · ตัวหนังสือเท่านั้น ไม่มีรูป / ลายเซ็น)
 --  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
 --  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
@@ -590,7 +590,9 @@ begin
     union all
     select value from jsonb_array_elements(public.store_rows())
     union all
-    select value from jsonb_array_elements(public.fuel_rows())) s;
+    select value from jsonb_array_elements(public.fuel_rows())
+    union all
+    select value from jsonb_array_elements(public.pickup_rows())) s;
   update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
   return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
 end $$;
@@ -2727,6 +2729,7 @@ end $$;
 --   • ไม่มีใครลบรูปได้จนรายการอายุครบ 1 ปี — แอปลบไฟล์ผ่าน Storage API แล้วเรียก pickup_gone
 --     (ห้ามลบแถวใน storage.objects ด้วย SQL) · ตัวหนังสือของรายการเก็บต่อ
 --   • คนในทีมทุกสิทธิ์อ่านได้ · บันทึกได้: หัวหน้า หัวหน้ากะ พนักงาน (คนดูอย่างเดียวบันทึกไม่ได้)
+--   • สำรองไป Drive ทุกคืน (team_backup) ได้ตัวหนังสือทุกรายการ — รูป / ลายเซ็นไม่อยู่ในไฟล์ (เพิ่มทีหลังใน team_v15_pickup_backup)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.pickup_rec (
   id       uuid primary key,                                            -- มือถือสร้างเอง ส่งซ้ำได้ไม่เบิ้ล
@@ -2935,9 +2938,21 @@ begin
   return public.pickup_out(r);
 end $$;
 
+-- ── สำรอง ──────────────────────────────────────────────────────────────────────────
+-- ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): pickup/rec/ปปปป-ดด ตามเดือนไทยของเวลาบันทึก · ตัวหนังสือเท่านั้น ไม่มี uid
+-- ตารางว่าง = ไม่มีก้อน · ใช้ภายใน (team_backup ของสคริปต์ Drive) · ยังไม่มีปุ่มกู้ — ต้องกู้ = ยกแถวจากไฟล์ด้วย SQL
+create or replace function public.pickup_rows() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(z.r order by z.r ->> 'k' collate "C"), '[]'::jsonb) from (
+    select jsonb_build_object('k', 'pickup/rec/' || to_char((x.at at time zone 'UTC') + interval '7 hours', 'YYYY-MM'),
+      'v', jsonb_agg(to_jsonb(x) - 'uid' order by x.at, x.id), 'rev', 0, 'at', max(x.at), 'by', '') r
+      from public.pickup_rec x group by to_char((x.at at time zone 'UTC') + interval '7 hours', 'YYYY-MM')
+  ) z
+$$;
+
 revoke execute on function public.pickup_files_ok(text[]), public.pickup_path_id(text), public.pickup_who(), public.pickup_out(public.pickup_rec),
   public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text), public.pickup_can_delete(text),
-  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid)
+  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_rows()
   from public, anon, authenticated;
 grant execute on function public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text),
   public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid)
