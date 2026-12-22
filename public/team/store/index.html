@@ -79,8 +79,46 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .sf-why b{color:var(--wms-text)}
 .sf-t td.sfv{width:120px}
 #m-grid td.po-pick{min-width:235px}
-#m-grid .po-sm{display:none;margin-top:4px}
-@media (max-width:600px){ #m-grid .po-sm{display:block} }   /* มือถือ: ใบสั่งอยู่ใต้ชื่อของ ไม่ต้องเลื่อนขวา */
+/* เบิก / รับ บนมือถือ (หน้างานน้องใช้): รายการของแตะ ＋ / − แทนตารางพิมพ์ · วันที่ / เลขเอกสาร / หมายเหตุ พับไว้ */
+.m-mob,.mm-more{display:none}
+.mm-find{display:flex;gap:8px;margin-bottom:8px}
+.mm-find .inp{flex:1;min-width:0}
+.mm-find .btn{min-width:48px;font-size:18px}
+.mm-chips{margin-bottom:8px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.mm-chips::-webkit-scrollbar{display:none}
+.mm-chips .chip{padding:7px 13px;font-size:13.5px}
+.mm-list{border:1px solid var(--wms-border);border-radius:12px;overflow:hidden;background:var(--wms-surface)}
+.mm-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--wms-border);min-height:60px}
+.mm-it:first-child{border-top:0}
+.mm-it.on{background:var(--sel-bg,rgba(99,102,241,.08))}
+.mm-it.off{opacity:.55}
+.mm-nm{flex:1;min-width:0}
+.mm-nm b{display:block;font-size:15px;font-weight:600;line-height:1.35;color:var(--wms-text)}
+.mm-nm small{display:block;font-size:12.5px;color:var(--wms-muted);margin-top:2px}
+.mm-nm small.bad{color:var(--bad);font-weight:600}
+.mm-it{flex-wrap:wrap}
+.mm-po{flex-basis:100%}
+.mm-po select{display:block;width:100%;height:38px;padding:0 8px;font:inherit;font-size:14px;border:1px solid var(--fld-bd);border-radius:9px;background:var(--fld-bg);color:var(--wms-text)}
+.mm-step{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.mm-step button{font:inherit;width:44px;height:44px;border-radius:12px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);font-size:22px;line-height:1;cursor:pointer;touch-action:manipulation}
+.mm-step button.add{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+.mm-step button:disabled{opacity:.4;cursor:default}
+.mm-step input{width:64px;height:44px;text-align:center;font:inherit;font-size:17px;font-weight:700;border:1px solid var(--fld-bd);border-radius:10px;background:var(--fld-bg);color:inherit}
+.mm-step input.bad{border-color:var(--bad);color:var(--bad)}
+.mm-empty{padding:22px 12px;text-align:center;color:var(--wms-muted);font-size:14px}
+@media (max-width:600px){
+  .m-mob{display:block}
+  .m-desk{display:none !important}
+  #m-form:not(.more) .m-opt{display:none}
+  .mm-more{display:block;font:inherit;font-size:13px;text-align:left;border:1px dashed var(--wms-border2);background:none;color:var(--wms-muted);border-radius:9px;padding:9px 12px;cursor:pointer;grid-column:1 / -1}
+  .mm-more.warn{border-color:var(--warn);color:var(--warn);font-weight:600}
+  #m-form .form{grid-template-columns:1fr}
+  #m-kind{display:flex;width:100%}
+  #m-kind button{flex:1;min-height:46px;font-size:15px}
+  #p-move .sticky-foot .btn{min-height:46px}
+  #p-move .sticky-foot #m-save{flex:1;font-size:16px}
+  #m-sum{font-weight:600;color:var(--wms-text)}
+}
 .po-warn{border:1px solid var(--warn);background:var(--warn-bg);color:var(--wms-text);border-radius:9px;padding:9px 12px;margin-bottom:10px;font-size:13px;line-height:1.6}
 .po-warn b{color:var(--warn)}
 @media (max-width:600px){   /* มือถือ: ชื่อของหักบรรทัดได้ ป้ายลงบรรทัดใหม่ · ช่องแนะนำแคบลง ให้ตารางพอดีจอ */
@@ -377,7 +415,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
 <!-- ═══ เบิก / รับ / คืน ═══ -->
 <section id="p-move" class="page">
-  <div id="m-ro" class="box" hidden>บัญชีนี้ดูอย่างเดียว — เบิก / รับ / คืน ต้องเป็นหัวหน้ากะขึ้นไป</div>
+  <div id="m-ro" class="box" hidden>บัญชีนี้ดูอย่างเดียว — บันทึกเบิก / รับ / คืนไม่ได้</div>
   <div id="m-form">
     <div class="bar">
       <div class="seg" id="m-kind" role="radiogroup" aria-label="รายการ">
@@ -385,18 +423,27 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         <button type="button" data-k="in">＋ รับเข้า</button>
         <button type="button" data-k="ret">↩ คืน</button>
       </div>
-      <span class="sp"></span>
-      <button type="button" class="btn" id="m-scan">📷 สแกน</button>
+      <span class="sp m-desk"></span>
+      <button type="button" class="btn m-desk" id="m-scan">📷 สแกน</button>
     </div>
     <div class="form" style="margin-bottom:10px">
-      <label class="lbl">วันที่<input id="m-day" class="inp" type="date"></label>
+      <label class="lbl m-opt">วันที่<input id="m-day" class="inp" type="date"></label>
       <label class="lbl"><span id="m-who-l">คนเบิก</span><input id="m-who" class="inp" data-ac="people" maxlength="60" autocomplete="off"></label>
-      <label class="lbl">เลขเอกสาร<input id="m-doc" class="inp" maxlength="40" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
-      <label class="lbl">หมายเหตุ<input id="m-note" class="inp" maxlength="120" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
+      <label class="lbl m-opt">เลขเอกสาร<input id="m-doc" class="inp" maxlength="40" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
+      <label class="lbl m-opt">หมายเหตุ<input id="m-note" class="inp" maxlength="120" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
+      <button type="button" class="mm-more" id="m-more" aria-expanded="false"></button>
     </div>
-    <div class="wrap free"><table class="t" id="m-grid"></table></div>
+    <div class="m-mob" id="m-mob">
+      <div class="mm-find">
+        <input id="mm-q" class="inp" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด" autocomplete="off" enterkeyhint="search" aria-label="ค้นหาของ">
+        <button type="button" class="btn" id="mm-scan" aria-label="สแกนบาร์โค้ด">📷</button>
+      </div>
+      <div id="mm-chips" class="chips mm-chips"></div>
+      <div id="mm-list" class="mm-list"></div>
+    </div>
+    <div class="wrap free m-desk"><table class="t" id="m-grid"></table></div>
     <div id="m-ponote" class="note" hidden>📦 ของที่มีใบสั่งค้างรับ ระบบผูกใบเก่าสุดให้ — บันทึกแล้วตัดค้างรับในใบนั้นด้วย · ของซื้อเอง / ของแถม เลือก "ไม่ใช่ของใบสั่ง" · ราคาใช้ตามใบสั่ง</div>
-    <div class="note">พิมพ์ชื่อ / บาร์โค้ด หรือกด 📷 สแกน · Enter = ช่องถัดไป · วางจาก Excel ได้ (ชื่อของ ⇥ จำนวน)</div>
+    <div class="note m-desk">พิมพ์ชื่อ / บาร์โค้ด หรือกด 📷 สแกน · Enter = ช่องถัดไป · วางจาก Excel ได้ (ชื่อของ ⇥ จำนวน)</div>
     <div class="foot sticky-foot">
       <span id="m-sum" class="muted"></span><span class="sp"></span>
       <button type="button" class="btn" id="m-clear">ล้าง</button>
@@ -566,6 +613,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   var MV = { kind: 'out', lines: [] };
   function isHead() { return role === 'head'; }
   function canEdit() { return role === 'head' || role === 'lead'; }
+  /** เบิก / คืน / รับเข้า (รวมรับตามใบ) — พนักงานทำได้ด้วย ชื่อคนเบิก / คืน = ชื่อบัญชีตัวเอง (= store_who_mv) */
+  function canMove() { return role === 'head' || role === 'lead' || role === 'staff'; }
+  function isStaff() { return role === 'staff'; }
+  var STAFF_TABS = ['stock', 'move', 'eq', 'log'];   // พนักงานไม่เห็นสั่งซื้อ / สรุปเดือน (เงิน · งานหัวหน้า)
   function today() { return D ? D.today : SD.today(); }
   function localDay(ts) { var d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function hhmm(ts) { return ts ? new Date(ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''; }
@@ -824,7 +875,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   }
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, '')), p = h.split('/');
-    var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : 'stock';
+    var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : isStaff() ? 'move' : 'stock';
+    if (isStaff() && STAFF_TABS.indexOf(tab) < 0) tab = 'move';
     if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
   }
@@ -935,7 +987,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<div style="min-width:240px;flex:1"><b style="font-size:12px" class="muted">ล่าสุด</b><ul class="hist">' + (last.length ? last.map(function (m) {
         return '<li><span class="d">' + TS.thDay(m.day, today()) + '</span><span>' + esc(TS.kindOf(m)) + ' <b class="' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</b> ' + esc(m.who) + '</span></li>';
       }).join('') : '<li class="faint">ยังไม่มีในช่วงที่โหลด</li>') + '</ul></div>' +
-      (canEdit() ? '<div class="acts"><button type="button" class="btn sm" data-go="out" data-id="' + esc(i.id) + '">− เบิก</button><button type="button" class="btn sm" data-go="in" data-id="' + esc(i.id) + '">＋ รับเข้า</button></div>' : '') + '</div>';
+      (canMove() ? '<div class="acts"><button type="button" class="btn sm" data-go="out" data-id="' + esc(i.id) + '">− เบิก</button><button type="button" class="btn sm" data-go="in" data-id="' + esc(i.id) + '">＋ รับเข้า</button></div>' : '') + '</div>';
   }
   function stockCsv() {
     var rows = stockFilter(planRows());
@@ -1209,13 +1261,17 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }, 60);
   }
   function renderMove() {
-    var ro = !canEdit();
+    var ro = !canMove();
     $('m-ro').hidden = !ro; $('m-form').hidden = ro;
     if (!ro) {
       [].forEach.call($('m-kind').children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === MV.kind); });
       $('m-who-l').textContent = MV.kind === 'out' ? 'คนเบิก *' : MV.kind === 'ret' ? 'คนคืน *' : 'ร้าน / คนส่ง';
       $('m-who').setAttribute('data-ac', MV.kind === 'in' ? 'sup' : 'people');
+      var me = isStaff() && MV.kind !== 'in';   // พนักงานเบิก / คืน ในชื่อตัวเอง (ฐานข้อมูลล็อกอยู่แล้ว)
+      $('m-who').readOnly = me; if (me) $('m-who').value = G.name();
+      if (me) $('m-who-l').textContent = (MV.kind === 'out' ? 'คนเบิก' : 'คนคืน') + ' (คุณ)';
       var d = $('m-day'); d.max = today(); d.min = TS.addDays(today(), -62); if (!d.value) d.value = today();
+      moreLabel();
       $('m-save').textContent = MV.kind === 'out' ? 'บันทึกเบิก' : MV.kind === 'ret' ? 'บันทึกคืน' : 'บันทึกรับเข้า';
       ensureBlank(); drawLines();
     }
@@ -1239,6 +1295,106 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var sl = poSel(l, k);
     return sl ? '<td class="po-pick hide-sm">' + sl + '</td>' : '<td class="faint hide-sm">' + (l.item ? '—' : '') + '</td>';
   }
+  /** มือถือ: ปุ่มเปิดวันที่ / เลขเอกสาร / หมายเหตุ — บอกถ้าไม่ใช่วันนี้หรือมีค่าค้างไว้ */
+  function moreLabel() {
+    var d = $('m-day').value, t = today(), b = $('m-more'), open = $('m-form').classList.contains('more');
+    var x = [d && d !== t ? '📅 ' + TS.thDay(d, t) + ' (ย้อนหลัง)' : '📅 วันนี้'];
+    if ($('m-doc').value.trim()) x.push('เลขที่ ' + $('m-doc').value.trim());
+    if ($('m-note').value.trim()) x.push('มีหมายเหตุ');
+    b.textContent = x.join(' · ') + (open ? ' ▴ ซ่อน' : ' · เลขเอกสาร / หมายเหตุ ▾');
+    b.classList.toggle('warn', !!d && d !== t);
+    b.setAttribute('aria-expanded', open);
+  }
+  $('m-more').addEventListener('click', function () { $('m-form').classList.toggle('more'); moreLabel(); });
+  ['m-day', 'm-doc', 'm-note'].forEach(function (id) { $(id).addEventListener('change', moreLabel); });
+
+  /* ── มือถือ: รายการของแตะ ＋ / − (ตะกร้าเดียวกับตาราง = MV.lines) ── */
+  var MM = { q: '', chip: 'all' };
+  function mvLine(id) { return MV.lines.filter(function (l) { return l.item === id; })[0]; }
+  function mvSet(id, q) {
+    var l = mvLine(id), i = item(id);
+    if (q > 0) {
+      if (l) l.qty = String(q);
+      else { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: id, qty: String(q), price: '', note: '', po: '' }); }
+    } else if (l) MV.lines.splice(MV.lines.indexOf(l), 1);
+    ensureBlank(); drawLines();
+  }
+  /** ลำดับของในมือถือ: รับเข้า = ของที่มีใบสั่งค้างรับก่อน · เบิก / คืน = ที่ใช้บ่อย 30 วันก่อน · แล้วตามชื่อ */
+  function mmOrder() {
+    var t = today(), n = {}, po = MV.kind === 'in' ? TS.onOrder(D.po) : {};
+    TS.live(D.moves).list.forEach(function (m) { if (m.kind === 'out' && m.day >= TS.addDays(t, -30)) n[m.item] = (n[m.item] || 0) + 1; });
+    return D.items.filter(function (i) { return i.active; }).sort(function (a, b) {
+      return ((po[b.id] ? 1 : 0) - (po[a.id] ? 1 : 0)) || ((n[b.id] || 0) - (n[a.id] || 0)) || a.name.localeCompare(b.name, 'th');
+    });
+  }
+  function mmMatch(i, q) {
+    return !q || (i.name + ' ' + i.id + ' ' + (i.barcode || '') + ' ' + (i.cat || '')).toLowerCase().indexOf(q) >= 0;
+  }
+  function drawMob() {
+    if (!D || !$('mm-list')) return;
+    var all = mmOrder(), q = MM.q.trim().toLowerCase(), inK = MV.kind === 'in', outK = MV.kind === 'out';
+    var cats = {}, nCart = 0;
+    all.forEach(function (i) { if (i.cat) cats[i.cat] = 1; if (mvLine(i.id) && TS.parseNum(mvLine(i.id).qty) > 0) nCart++; });
+    if (MM.chip !== 'all' && MM.chip !== 'cart' && !cats[MM.chip]) MM.chip = 'all';
+    $('mm-chips').innerHTML = [['all', 'ทั้งหมด'], ['cart', '🧺 เลือกแล้ว', nCart]].concat(Object.keys(cats).sort().map(function (c) { return [c, c]; })).map(function (c) {
+      return '<button type="button" class="chip' + (MM.chip === c[0] ? ' on' : '') + '" data-mmchip="' + esc(c[0]) + '">' + esc(c[1]) + (c[2] != null ? '<b>' + c[2] + '</b>' : '') + '</button>';
+    }).join('');
+    var list = all.filter(function (i) {
+      var l = mvLine(i.id);
+      if (MM.chip === 'cart') return !!l && TS.parseNum(l.qty) > 0;
+      if (MM.chip !== 'all' && i.cat !== MM.chip) return false;
+      return mmMatch(i, q);
+    });
+    if (!list.length) {
+      $('mm-list').innerHTML = '<div class="mm-empty">' + (MM.chip === 'cart' ? 'ยังไม่ได้เลือกของ — กด ＋ ที่ของ' : q ? 'ไม่พบ "' + esc(MM.q.trim()) + '"' : 'ยังไม่มีของในคลัง') + '</div>';
+      return;
+    }
+    $('mm-list').innerHTML = list.map(function (i) {
+      var l = mvLine(i.id), v = l ? TS.parseNum(l.qty) : 0, on = v > 0, k = l ? MV.lines.indexOf(l) : -1;
+      var lp = on && inK ? linePO(l) : null, over = on && (outK ? v > i.qty : !!lp && v > lp.left), none = outK && !(i.qty > 0) && !on;
+      var sub = over ? (outK ? 'เกินที่เหลือ ' + f(i.qty) + ' ' + esc(i.unit) : 'เกินค้างในใบ ' + f(lp.left) + ' ' + esc(i.unit)) : 'เหลือ ' + f(i.qty) + ' ' + esc(i.unit) + (inK && TS.poOpenFor(D.po, i.id).length ? ' · มีใบสั่งค้างรับ' : '');
+      return '<div class="mm-it' + (on ? ' on' : '') + (none ? ' off' : '') + '" data-mi="' + esc(i.id) + '">' +
+        '<div class="mm-nm"><b>' + esc(i.name) + '</b><small' + (over ? ' class="bad"' : '') + '>' + (none ? 'หมด' : sub) + '</small></div>' +
+        '<div class="mm-step">' + (on
+          ? '<button type="button" data-mm="-" aria-label="ลด ' + esc(i.name) + '">−</button><input inputmode="decimal" data-mmq="' + esc(i.id) + '" value="' + esc(l.qty) + '"' + (over ? ' class="bad"' : '') + ' aria-label="จำนวน ' + esc(i.name) + '"><button type="button" data-mm="+" aria-label="เพิ่ม ' + esc(i.name) + '">+</button>'
+          : '<button type="button" class="add" data-mm="+"' + (none ? ' disabled' : '') + ' aria-label="เลือก ' + esc(i.name) + '">＋</button>') + '</div>' +
+        (on && inK && poSel(l, k) ? '<div class="mm-po">' + poSel(l, k) + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  $('mm-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-mm]'), row = e.target.closest('[data-mi]');
+    if (!row || e.target.closest('select,input')) return;
+    var id = row.getAttribute('data-mi'), l = mvLine(id), v = l ? TS.parseNum(l.qty) || 0 : 0;
+    if (b) return mvSet(id, b.getAttribute('data-mm') === '+' ? TS.r2(Math.floor(v) + 1) : Math.max(0, TS.r2(Math.ceil(v) - 1)));
+    if (!v && !row.classList.contains('off')) mvSet(id, 1);   // แตะทั้งแถว = เลือก 1
+  });
+  $('mm-list').addEventListener('input', function (e) {
+    var t = e.target; if (!t.matches('[data-mmq]')) return;
+    var id = t.getAttribute('data-mmq'), l = mvLine(id), i = item(id), lp = linePO(l), v = TS.parseNum(t.value);
+    if (l) l.qty = t.value;
+    t.classList.toggle('bad', MV.kind === 'out' ? v > i.qty : !!lp && v > lp.left);
+    var n = MV.lines.filter(function (x) { return x.item && TS.parseNum(x.qty) > 0; }).length;
+    $('m-sum').textContent = n ? n + ' รายการ' : '';
+  });
+  $('mm-list').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches('[data-f="po"]')) { MV.lines[+t.getAttribute('data-l')].po = t.value; return drawLines(); }
+    if (t.matches('[data-mmq]')) { var v = TS.parseNum(t.value); mvSet(t.getAttribute('data-mmq'), v > 0 ? v : 0); }
+  });
+  $('mm-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-mmchip]'); if (!b) return; MM.chip = b.getAttribute('data-mmchip'); drawMob(); });
+  $('mm-q').addEventListener('input', function () { MM.q = this.value; if (MM.chip === 'cart') MM.chip = 'all'; drawMob(); });
+  $('mm-q').addEventListener('keydown', function (e) {   // เครื่องยิงบาร์โค้ด / Enter: ตรงชิ้นเดียว = เพิ่ม 1
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var q = this.value.trim(), i = q ? TS.matchItem(D.items, q) : null;
+    if (!i) { var hit = mmOrder().filter(function (x) { return mmMatch(x, q.toLowerCase()); }); i = hit.length === 1 ? hit[0] : null; }
+    if (!i) return toast(q ? 'ไม่พบของที่ตรงกับ "' + q + '" ชิ้นเดียว — แตะ ＋ ที่ของ' : 'พิมพ์ชื่อหรือบาร์โค้ด', true);
+    var l = mvLine(i.id); mvSet(i.id, TS.r2((l ? TS.parseNum(l.qty) || 0 : 0) + 1));
+    this.value = ''; MM.q = ''; drawMob();
+    toast('＋ ' + i.name + ' (' + mvLine(i.id).qty + ')');
+  });
+  $('mm-scan').addEventListener('click', function () { $('m-scan').click(); });
+
   function drawLines() {
     var inK = MV.kind === 'in', anyPO = false;
     var h = '<thead><tr><th style="width:34px">#</th><th>ของ</th><th class="num hide-sm">คงเหลือ</th><th class="num" style="width:110px">จำนวน</th><th class="hide-sm">หน่วย</th>' +
@@ -1248,7 +1404,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var lp = inK ? linePO(l) : null, over = i && MV.kind === 'out' && TS.parseNum(l.qty) > i.qty, pover = !!lp && TS.parseNum(l.qty) > lp.left;
       if (lp) anyPO = true;
       h += '<tr><td class="faint">' + (k + 1) + '</td>' +
-        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + (inK && l.item && poSel(l, k) ? '<div class="po-sm">' + poSel(l, k) + '</div>' : '') + '</td>' +
+        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + '</td>' +
         '<td class="num hide-sm">' + (i ? f(i.qty) : '') + '</td>' +
         '<td><input class="cell num' + (over || pover ? ' bad' : '') + '" inputmode="decimal" data-l="' + k + '" data-f="qty" value="' + esc(l.qty) + '" aria-label="จำนวน แถว ' + (k + 1) + '">' + (over ? '<span class="sub" style="color:var(--bad)">เกินที่เหลือ</span>' : pover ? '<span class="sub" style="color:var(--bad)">เกินค้าง ' + f(lp.left) + '</span>' : '') + '</td>' +
         '<td class="hide-sm">' + (i ? esc(i.unit) : '') + '</td>' +
@@ -1259,6 +1415,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
     $('m-grid').innerHTML = h + '</tbody>';
     $('m-ponote').hidden = !anyPO;
+    drawMob();
     var n = MV.lines.filter(function (l) { return l.item && TS.parseNum(l.qty) > 0; }).length;
     $('m-sum').textContent = n ? n + ' รายการ' : '';
   }
@@ -1330,12 +1487,12 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         return toast('⚠ บันทึกแล้ว ' + n + ' รายการ · ที่เหลือในฟอร์มยังไม่บันทึก: ' + errText(e), true);
       }
       toast('✓ ' + ({ out: 'เบิก', in: 'รับเข้า', ret: 'คืน' })[MV.kind] + 'แล้ว ' + n + ' รายการ' + (nos.length ? ' · ตัดค้างรับใบ ' + nos.join(', ') : ''), false, MV.kind === 'in' ? 'st-delivery' : '');
-      MV.lines = []; $('m-doc').value = ''; $('m-note').value = '';
+      MV.lines = []; $('m-doc').value = ''; $('m-note').value = ''; MM.q = ''; MM.chip = 'all'; $('mm-q').value = ''; $('m-form').classList.remove('more');
       await reload();
       var first = $('m-grid').querySelector('[data-f="q"]'); if (first) first.focus();
     });
   }
-  $('m-kind').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; MV.kind = b.getAttribute('data-k'); $('m-who').value = ''; renderMove(); });
+  $('m-kind').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; MV.kind = b.getAttribute('data-k'); $('m-who').value = ''; MM.chip = MM.chip === 'cart' ? 'cart' : 'all'; renderMove(); });
   $('m-save').addEventListener('click', function () { saveMove(this); });
   $('m-clear').addEventListener('click', function () { if (MV.lines.some(function (l) { return l.q.trim(); }) && !confirm('ล้างรายการที่กรอกไว้?')) return; MV.lines = []; renderMove(); });
   $('m-grid').addEventListener('change', function (e) {
@@ -1380,7 +1537,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('m-grid').addEventListener('paste', function (e) { pasteMove(e, +e.target.getAttribute('data-l')); });
   // วางได้ทุกที่ในแท็บเบิก / รับ (ไม่ต้องคลิกช่องก่อน) — ต่อท้ายแถวที่กรอกแล้ว
   document.addEventListener('paste', function (e) {
-    if (UI.tab !== 'move' || !canEdit() || !e.target.closest || e.target.closest('input,textarea,select,dialog')) return;
+    if (UI.tab !== 'move' || !canMove() || !e.target.closest || e.target.closest('input,textarea,select,dialog')) return;
     var k = MV.lines.findIndex(function (l) { return !l.q.trim(); });
     pasteMove(e, k < 0 ? MV.lines.length : k);
   });
@@ -2162,7 +2319,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       p.lines.forEach(function (l) { q += l.qty; g += Math.min(l.got, l.qty); v += l.qty * l.price; });
       var st = PO_TAG[p.status], open = UI.o.open[p.id];
       var acts = '<button type="button" class="btn sm" data-po="doc" data-id="' + p.id + '" title="พิมพ์ A4 / รูปส่ง LINE" aria-label="ใบสั่ง ' + esc(p.no) + ' พิมพ์ A4 หรือรูปส่ง LINE">📄</button> ';
-      if ((p.status === 'open' || p.status === 'part') && canEdit()) acts += '<button type="button" class="btn sm pri" data-po="recv" data-id="' + p.id + '">รับของ</button> ';
+      if ((p.status === 'open' || p.status === 'part') && canMove()) acts += '<button type="button" class="btn sm pri" data-po="recv" data-id="' + p.id + '">รับของ</button> ';
       if ((p.status === 'open' || p.status === 'part') && isHead()) acts += '<button type="button" class="btn sm" data-po="edit" data-id="' + p.id + '">แก้</button> <button type="button" class="btn sm danger" data-po="cancel" data-id="' + p.id + '">ยกเลิก</button>';
       h += '<tr class="' + (p.status === 'cancel' ? 'off' : '') + '"><td class="nm">' + esc(p.no) + '</td><td>' + esc(p.sup) + '</td><td class="hide-sm">' + TS.thDay(p.day, t) + '</td>' +
         '<td' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (nr && (p.status === 'open' || p.status === 'part') ? '📅 งวด ' + nr.k + '/' + nr.n + ' · ' + TS.thDay(nr.due, t)
@@ -3107,6 +3264,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   G.ready.then(async function (x) {
     role = x.role;
     api = SD.open(x.db); TDB = x.db;
+    if (isStaff()) [].forEach.call(document.querySelectorAll('#tabs .mod-tab'), function (b) { if (STAFF_TABS.indexOf(b.getAttribute('data-page')) < 0) b.style.display = 'none'; });
     var t = SD.today();
     RANGE.from = monthStart(t, 2); RANGE.to = t;
     await load(RANGE.from, RANGE.to);

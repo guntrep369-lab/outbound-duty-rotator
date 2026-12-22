@@ -10,7 +10,10 @@ const T = globalThis.TeamDB;
 const SD = globalThis.StoreDB;
 
 const U = (n) => '00000000-0000-0000-0000-00000000000' + n;
-const PEOPLE = { a: [U(1), 'a@t.test', 'หัวหน้า ก', 'head'], b: [U(2), 'b@t.test', 'บี', 'lead'], c: [U(3), 'c@t.test', 'ซี', 'viewer'], x: [U(4), 'x@t.test', '', null] };
+// [uid, อีเมล, ชื่อในทีม, บทบาท, ชื่อในตารางกะ] — พนักงาน (staff) ต้องผูกคนในตารางกะ ชื่อในทีม = ชื่อเล่น
+const PEOPLE = { a: [U(1), 'a@t.test', 'หัวหน้า ก', 'head'], b: [U(2), 'b@t.test', 'บี', 'lead'], c: [U(3), 'c@t.test', 'ซี', 'viewer'], x: [U(4), 'x@t.test', '', null],
+  s: [U(5), 's@t.test', 'เอส', 'staff', 'นายเอส สมมติ'] };
+const EMPLOYEES = [{ name: 'นายเอส สมมติ', nick: 'เอส', group: 'A', dayOff: 0 }];
 const TODAY = SD.today();
 const D = (n) => SD.addDays(TODAY, n);
 
@@ -18,8 +21,8 @@ const D = (n) => SD.addDays(TODAY, n);
 async function pgSide() {
   const pg = await teamPg(Object.values(PEOPLE).map((p) => [p[0], p[1]]));
   await pg.as('owner');
-  for (const [uid, email, name, role] of Object.values(PEOPLE)) {
-    if (role) await pg.q('insert into public.team_members (user_id, email, name, role, by) values ($1, $2, $3, $4, $5)', [uid, email, name, role, 'เทสต์']);
+  for (const [uid, email, name, role, emp] of Object.values(PEOPLE)) {
+    if (role) await pg.q('insert into public.team_members (user_id, email, name, role, by, emp) values ($1, $2, $3, $4, $5, $6)', [uid, email, name, role, 'เทสต์', emp || null]);
   }
   let cur = null;
   const team = {
@@ -39,11 +42,15 @@ async function pgSide() {
 /** โหมดซ้อมเต็มทาง: TeamDB.mem (สมัคร / ขอเข้าทีม / อนุมัติ) + StoreDB.mem */
 async function demoSide() {
   const team = T.mem(null);
-  for (const k of ['a', 'b', 'c', 'x']) await team.signUp(PEOPLE[k][1], 'pass123');
+  for (const k of ['a', 'b', 'c', 'x', 's']) await team.signUp(PEOPLE[k][1], 'pass123');
   await team.signIn(PEOPLE.a[1], 'pass123'); await team.claimHead(PEOPLE.a[2]);
-  for (const k of ['b', 'c']) { await team.signIn(PEOPLE[k][1], 'pass123'); await team.request(PEOPLE[k][2]); }
+  await team.kvSave([{ k: 'roster/employees', v: EMPLOYEES, base: 0 }], 'เทสต์');
+  for (const k of ['b', 'c', 's']) { await team.signIn(PEOPLE[k][1], 'pass123'); await team.request(PEOPLE[k][2]); }
   await team.signIn(PEOPLE.a[1], 'pass123');
-  for (const r of await team.requests()) await team.approve(r.user_id, r.email === PEOPLE.b[1] ? 'lead' : 'viewer');
+  for (const r of await team.requests()) {
+    const k = Object.keys(PEOPLE).find((x) => PEOPLE[x][1] === r.email);
+    await team.approve(r.user_id, PEOPLE[k][3], PEOPLE[k][4]);
+  }
   return { api: SD.mem(team, null), login: (who) => team.signIn(PEOPLE[who][1], 'pass123') };
 }
 
@@ -278,6 +285,24 @@ async function story({ api, login }) {
   await login('a');
   await step('A ตั้งจุดสั่งจากค่าแนะนำ', async () => (await api.saveItems([{ id: 'S0001', min_qty: 26 }, { id: 'S0002', min_qty: 5 }])).items
     .filter((i) => i.id === 'S0001' || i.id === 'S0002').map((i) => [i.id, i.name, i.unit, i.min_qty, i.price, i.lead_days]));
+  // พนักงาน (staff) หน้างาน: เบิก / คืน (ชื่อคนเบิกล็อกเป็นชื่อตัวเอง) / รับเข้า / รับตามใบ ได้ · นับ ปรับ กลับรายการ ใบสั่ง ของ ไม่ได้
+  const sPO = (await api.savePO({ sup: 'ร้านสมมติ', day: TODAY, lines: [{ item: 'S0002', qty: 5 }] })).id;
+  await login('s');
+  const mvs = (r) => r.moves.map((m) => [m.item, m.kind, m.qty, m.who, m.by, m.po == null ? null : 'PO']);
+  await step('S พนักงานเบิก ใส่ชื่อคนอื่น', async () => mvs(await api.post('out', TODAY, [{ item: 'S0002', qty: 1 }], 'คนอื่น สมมติ', '', '')));
+  await step('S พนักงานเบิก ไม่ใส่ชื่อ', async () => mvs(await api.post('out', TODAY, [{ item: 'S0002', qty: 1 }], '', '', '')));
+  await step('S พนักงานคืน', async () => mvs(await api.post('ret', TODAY, [{ item: 'S0002', qty: 1 }], 'คนอื่น สมมติ', '', '')));
+  await step('S พนักงานรับเข้า', async () => mvs(await api.post('in', TODAY, [{ item: 'S0002', qty: 2, price: 99 }], 'ร้านสมมติ', '', '')));
+  await step('S พนักงานรับตามใบ', async () => { const r = await api.receivePO(sPO, TODAY, [{ item: 'S0002', qty: 2 }], '', ''); return [mvs(r), r.po.status, r.po.lines[0].got]; });
+  await step('S พนักงานนับ', () => api.post('count', TODAY, [{ item: 'S0002', qty: 1 }], '', '', ''));
+  await step('S พนักงานนับตัดเบิก', () => api.post('cut', TODAY, [{ item: 'S0002', qty: 1 }], 'เอส', '', ''));
+  await step('S พนักงานกลับรายการ', async () => api.undo((await api.load(TODAY, TODAY)).moves.slice(-1)[0].id, ''));
+  await step('S พนักงานแก้ของ', () => api.saveItems([{ id: 'S0002', min_qty: 1 }]));
+  await step('S พนักงานสร้างใบสั่ง', () => api.savePO({ sup: 'ร้านสมมติ', lines: [{ item: 'S0002', qty: 1 }] }));
+  await step('S พนักงานยกเลิกใบ', () => api.cancelPO(sPO, ''));
+  await login('c');
+  await step('C คนดูเบิก', () => api.post('out', TODAY, [{ item: 'S0002', qty: 1 }], 'ซี', '', ''));
+  await step('C คนดูรับตามใบ', () => api.receivePO(sPO, TODAY, [{ item: 'S0002', qty: 1 }], '', ''));
   return out;
 }
 
@@ -434,6 +459,15 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
       ['S0002', 'undo', 0, Q.S0002], ['S0001', 'undo', 2, Q.S0001 - 2],
     ]);
     expect(at('C ตั้งจุดสั่ง')).toMatch(/^ERR /);
+    // พนักงาน: เบิก / คืน ในชื่อตัวเอง · รับเข้าเก็บชื่อร้านตามที่ใส่ · ผู้บันทึก = ชื่อบัญชี
+    expect(at('S พนักงานเบิก ใส่ชื่อคนอื่น')).toEqual([['S0002', 'out', -1, 'เอส', 'เอส', null]]);
+    expect(at('S พนักงานเบิก ไม่ใส่ชื่อ')).toEqual([['S0002', 'out', -1, 'เอส', 'เอส', null]]);
+    expect(at('S พนักงานคืน')).toEqual([['S0002', 'ret', 1, 'เอส', 'เอส', null]]);
+    expect(at('S พนักงานรับเข้า')).toEqual([['S0002', 'in', 2, 'ร้านสมมติ', 'เอส', null]]);
+    expect(at('S พนักงานรับตามใบ')).toEqual([[['S0002', 'in', 2, 'ร้านสมมติ', 'เอส', 'PO']], 'part', 2]);
+    for (const k of ['S พนักงานนับ', 'S พนักงานนับตัดเบิก', 'S พนักงานกลับรายการ', 'S พนักงานแก้ของ', 'S พนักงานสร้างใบสั่ง', 'S พนักงานยกเลิกใบ', 'C คนดูเบิก', 'C คนดูรับตามใบ']) {
+      expect([k, at(k)]).toEqual([k, expect.stringMatching(/^ERR (ไม่มีสิทธิ์บันทึก|เฉพาะหัวหน้า)/)]);
+    }
     expect(at('A ตั้งจุดสั่งจากค่าแนะนำ')).toEqual([['S0001', 'กล่อง A สมมติ', 'กล่อง', 26, 12.5, 5], ['S0002', 'เทปใส สมมติ', 'ชิ้น', 5, 34, 7]]);
   });
 });
@@ -447,7 +481,7 @@ describe('คลังของใช้ — กันคนนอก / กั�
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'store\\_%' order by 1`);
     expect(rows.filter((r) => r.anon)).toEqual([]);
     expect(rows.filter((r) => !r.auth).map((r) => r.f)).toEqual(['store_date', 'store_day', 'store_eq_do', 'store_num', 'store_po_fix',
-      'store_po_late', 'store_rows', 'store_st', 'store_str', 'store_today', 'store_txt', 'store_who']);
+      'store_po_late', 'store_rows', 'store_st', 'store_str', 'store_today', 'store_txt', 'store_who', 'store_who_mv']);
   });
 
   it('เขียนตารางตรง ๆ ไม่ได้แม้เป็นหัวหน้า · คนนอกทีมอ่านไม่ได้ · คนไม่ล็อกอินไม่เห็นตาราง', async () => {

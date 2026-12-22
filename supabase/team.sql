@@ -791,6 +791,19 @@ begin
   return coalesce(nullif(m.name, ''), case when m.role = 'head' then 'หัวหน้า' else 'หัวหน้ากะ' end);
 end $$;
 
+-- เบิก / คืน / รับเข้า (รวมรับตามใบสั่ง): พนักงาน (staff) บันทึกได้ด้วย — หน้างานใช้มือถือเอง · staff = true ให้ store_post ล็อกชื่อคนเบิก / คืน เป็นชื่อบัญชีตัวเอง
+-- นับ / ปรับ / กลับรายการ / ใบสั่ง / ของ ยังใช้ store_who เดิม (หัวหน้ากะขึ้นไป)
+create or replace function public.store_who_mv(out who text, out staff boolean)
+language plpgsql security definer set search_path = public as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found or m.role not in ('head', 'lead', 'staff') then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(7262001);
+  staff := m.role = 'staff';
+  who := coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' else 'พนักงาน' end);
+end $$;
+
 -- ชื่อสถานะอุปกรณ์ในข้อความแจ้ง
 create or replace function public.store_st(s text) returns text
 language sql immutable set search_path = public as $$
@@ -914,11 +927,15 @@ end $$;
 create or replace function public.store_post(p_kind text, p_day text, p_lines jsonb, p_who text, p_doc text, p_note text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  who text := public.store_who(false);
+  who text; staff boolean := false;
   d date; v_who text := public.store_str(p_who, 60); v_doc text := public.store_str(p_doc, 40); v_note text := public.store_str(p_note, 120);
   l jsonb; i public.store_items; q numeric; dq numeric; pr numeric; v_item text; seen text[] := '{}'; k int;
   mv public.store_moves; n bigint; bat bigint; out_moves jsonb := '[]'; out_items jsonb := '[]';
 begin
+  -- เบิก / คืน / รับเข้า: พนักงานทำได้ (เบิก / คืน ในชื่อตัวเอง) · นับ = หัวหน้ากะขึ้นไป
+  if coalesce(p_kind, '') in ('in', 'out', 'ret') then select w.who, w.staff into who, staff from public.store_who_mv() w;
+  else who := public.store_who(false); end if;
+  if staff and p_kind in ('out', 'ret') then v_who := who; end if;
   if p_kind is null or p_kind not in ('in', 'out', 'ret', 'count', 'cut') then raise exception 'ไม่รู้จักรายการนี้' using errcode = 'P0001'; end if;
   d := public.store_day(p_day);
   if jsonb_typeof(p_lines) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
@@ -1113,7 +1130,7 @@ end $$;
 create or replace function public.store_po_receive(p_id bigint, p_day text, p_lines jsonb, p_doc text, p_note text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  who text := public.store_who(false);
+  who text := (select w.who from public.store_who_mv() w);   -- พนักงานรับของตามใบได้ด้วย
   po public.store_po; d date; l jsonb; pl jsonb; v_item text; i public.store_items; q numeric; pr numeric; seen text[] := '{}'; k int;
   v_doc text; mv public.store_moves; n bigint; bat bigint; out_moves jsonb := '[]'; out_items jsonb := '[]';
 begin
@@ -1459,7 +1476,7 @@ end $$;
 
 -- ── ใครเรียกฟังก์ชันไหนได้ (ตัวช่วยไม่มีใครเรียกตรงได้ · คนนอกเรียกไม่ได้สักตัว) ─────────
 revoke execute on function public.store_today(), public.store_txt(jsonb, integer), public.store_str(text, integer), public.store_num(jsonb),
-  public.store_date(text), public.store_day(text), public.store_who(boolean), public.store_st(text), public.store_po_fix(bigint),
+  public.store_date(text), public.store_day(text), public.store_who(boolean), public.store_who_mv(), public.store_st(text), public.store_po_fix(bigint),
   public.store_po_late(public.store_po, date), public.store_items_save(jsonb), public.store_post(text, text, jsonb, text, text, text), public.store_undo(bigint, text),
   public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_cancel(bigint, text),
   public.store_eq_save(jsonb), public.store_eq_do(text, text, text, jsonb, date), public.store_eq_act(text, text, jsonb),

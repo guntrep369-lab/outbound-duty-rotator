@@ -286,12 +286,12 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(html).toContain('<div class="tm-gate" id="gate">');
   });
 
-  it('พนักงาน (staff): เมนูไม่มีคลังของใช้ / สมาชิกทีม / งานหัวหน้า / ตั้งค่า · มือถือก็ไม่มี', () => {
+  it('พนักงาน (staff): เมนูมีคลังของใช้ (เบิก / รับ หน้างาน) · ไม่มีสมาชิกทีม / งานหัวหน้า / ตั้งค่า', () => {
     const { S } = shell();
     const h = S.html({ base: BASE, q: '', active: 'home', role: 'staff', roleLabel: 'พนักงาน' });
-    ['store', 'team', 'tasks', 'setup'].forEach((m) => expect(h, m).not.toContain('data-mod="' + m + '"'));
-    ['home', 'roster', 'shiftlog', 'skill'].forEach((m) => expect(h, m).toContain('data-mod="' + m + '"'));
-    expect(h).not.toContain('>คลังของใช้</span>');
+    ['team', 'tasks', 'setup'].forEach((m) => expect(h, m).not.toContain('data-mod="' + m + '"'));
+    ['home', 'roster', 'shiftlog', 'skill', 'store'].forEach((m) => expect(h, m).toContain('data-mod="' + m + '"'));
+    expect(h).toContain('>คลังของใช้</span>');
     expect(h).not.toContain('>สมาชิกทีม</span>');
     const lead = S.html({ base: BASE, q: '', active: 'home', role: 'lead' });
     expect(lead).toContain('data-mod="store"');

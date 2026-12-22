@@ -114,6 +114,12 @@
       if (head && m.role !== 'head') throw fail('เฉพาะหัวหน้า');
       return m.name || (m.role === 'head' ? 'หัวหน้า' : 'หัวหน้ากะ');
     }
+    /** เบิก / คืน / รับเข้า — พนักงานทำได้ด้วย (= store_who_mv) · {who, staff} */
+    async function whoMv() {
+      var m = await member();
+      if (!m || (m.role !== 'head' && m.role !== 'lead' && m.role !== 'staff')) throw fail('ไม่มีสิทธิ์บันทึก');
+      return { who: m.name || (m.role === 'head' ? 'หัวหน้า' : m.role === 'lead' ? 'หัวหน้ากะ' : 'พนักงาน'), staff: m.role === 'staff' };
+    }
     function newMove(D, o, by) {
       var m = { id: nextId(D.moves), day: o.day, at: now(), item: o.item, kind: o.kind, qty: o.qty, who: o.who || '', doc: o.doc || '',
         note: o.note || '', po: o.po == null ? null : o.po, undo: o.undo == null ? null : o.undo, batch: 0, by: by, cnt: o.cnt == null ? null : o.cnt };
@@ -281,10 +287,10 @@
         return { items: outI, moves: outM };
       },
       post: async function (kind, d0, ls, w, doc, note) {
-        var by = await who(false);
+        var mvk = kind === 'in' || kind === 'out' || kind === 'ret', W = mvk ? await whoMv() : { who: await who(false), staff: false }, by = W.who;
         ls = clone(ls);
         if (['in', 'out', 'ret', 'count', 'cut'].indexOf(kind) < 0) throw fail('ไม่รู้จักรายการนี้');
-        var d = day(d0 == null ? null : String(d0)), vw = str(w, 60), vd = str(doc, 40), vn = str(note, 120);
+        var d = day(d0 == null ? null : String(d0)), vw = W.staff && kind !== 'in' ? by : str(w, 60), vd = str(doc, 40), vn = str(note, 120);   // พนักงานเบิก / คืน ในชื่อตัวเอง
         lines(ls, 100);
         if (kind === 'out' && !vw) throw fail('ใส่ชื่อคนเบิก');
         if (kind === 'ret' && !vw) throw fail('ใส่ชื่อคนคืน');
@@ -427,7 +433,7 @@
         return clone(cur);
       },
       receivePO: async function (id, d0, ls, doc, note) {
-        var by = await who(false), D = clone(S);
+        var by = (await whoMv()).who, D = clone(S);   // พนักงานรับของตามใบได้ด้วย
         ls = clone(ls);
         var p = byId(D.po, Number(id));
         if (!p) throw fail('ไม่พบใบสั่งซื้อนี้');

@@ -594,7 +594,19 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("var body = looseBox(p, t) + ");
     expect(html).toContain("if (dup.length && !confirm('อาจรับซ้ำ: '");
     expect(html).toContain("tag('warn', 'อาจรับซ้ำ')");
-    expect(html).toContain('<div class="po-sm">');
+  });
+
+  it('เบิก / รับ มือถือ (หน้างาน): รายการแตะ ＋ / − ใช้ตะกร้าเดียวกับตาราง · พนักงานเบิก / คืน / รับเข้าได้ ชื่อตัวเอง · ไม่เห็นสั่งซื้อ / สรุปเดือน', () => {
+    expect(html).toContain('<div class="m-mob" id="m-mob">');
+    expect(html).toContain('<div class="wrap free m-desk"><table class="t" id="m-grid"></table></div>');
+    expect(html).toMatch(/@media \(max-width:600px\)\{\s*\.m-mob\{display:block\}\s*\.m-desk\{display:none !important\}/);
+    expect(html).toContain("function canMove() { return role === 'head' || role === 'lead' || role === 'staff'; }");
+    expect(html).toContain("var ro = !canMove();");
+    expect(html).toContain("var STAFF_TABS = ['stock', 'move', 'eq', 'log'];");
+    expect(html).toContain("$('m-who').readOnly = me; if (me) $('m-who').value = G.name();");
+    expect(html).toContain("if (!v && !row.classList.contains('off')) mvSet(id, 1);");
+    expect(html).toContain('drawMob();\n    var n = MV.lines.filter');
+    expect(html).toContain("#m-form:not(.more) .m-opt{display:none}");
   });
 
   it('🛡 จุดสั่ง: มุมมองที่ 4 ในสั่งซื้อ (#order/safe) · หัวหน้าติ๊กแล้วบันทึกแค่ min_qty · ใช้ปกติมีปุ่มเตือนจุดสั่งไม่พอ', () => {
