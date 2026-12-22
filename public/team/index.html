@@ -68,6 +68,26 @@ body{background:var(--wms-bg);min-height:100vh}
 @keyframes tm-yay{0%{transform:translateY(0) scale(1,1)}20%{transform:translateY(4px) scale(1.08,.9)}55%{transform:translateY(-38px) scale(.96,1.05)}80%{transform:translateY(0) scale(1.05,.95)}100%{transform:translateY(0) scale(1,1)}}
 @keyframes tm-oops{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}45%{transform:rotate(6deg)}70%{transform:rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){ .tm-hero *,.tm-hero::after{animation:none!important} }
+/* ต้อนรับครั้งแรกของวัน: คลิปน้องกล่องตามเวลา (art/intro-*.mp4) + คำทักชื่อ — แตะ / กดปุ่มใดก็เข้า · จบคลิปเข้าเอง
+   พื้นหลังเป็นภาพแรกของคลิปเบลอ (--intro-bg) คอม / มือถือใช้แบบเดียวกัน กรอบคลิปย่อตามจอ */
+.tm-intro{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0F172A;color:#fff;cursor:pointer;overflow:hidden;transition:opacity .45s ease,visibility .45s}
+.tm-intro[hidden]{display:none}
+.tm-intro::before{content:'';position:absolute;inset:-60px;background:var(--intro-bg) center/cover no-repeat;filter:blur(30px) saturate(1.25);opacity:.5}
+.tm-intro>*{position:relative}
+.tm-intro.out{opacity:0;visibility:hidden}
+.tm-intro:focus{outline:none}
+.tm-intro-v{width:min(86vw,56vh,540px);aspect-ratio:1/1;border-radius:28px;overflow:hidden;background:#1E293B;box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08);animation:tm-in-pop .6s cubic-bezier(.2,.9,.3,1.15) both}
+.tm-intro-v video,.tm-intro-v img{width:100%;height:100%;object-fit:cover;display:block}
+.tm-intro-bar{width:min(86vw,56vh,540px);height:3px;margin-top:-4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.tm-intro-bar i{display:block;width:0;height:100%;background:#A5B4FC;transition:width .25s linear}
+.tm-intro-t{text-align:center;animation:tm-in-up .6s ease .2s both}
+.tm-intro-t b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.3}
+.tm-intro-t span{display:block;margin-top:4px;font-size:15px;color:#CBD5E1}
+.tm-intro small{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));font-size:12.5px;color:#94A3B8}
+@keyframes tm-in-pop{from{opacity:0;transform:scale(.92)}}
+@keyframes tm-in-up{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){ .tm-intro,.tm-intro-v,.tm-intro-t{animation:none;transition:none} }
+@media print{ .tm-intro{display:none!important} }
 .tm-brand{display:flex;align-items:center;gap:12px}
 .tm-brand img{width:40px;height:40px;border-radius:10px;display:block;flex-shrink:0}
 .tm-brand b{display:block;font-size:20px;color:#fff;letter-spacing:-.01em}
@@ -419,6 +439,13 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 </head>
 <body>
 
+<!-- ต้อนรับครั้งแรกของวัน — intro() ใส่คลิป / คำทัก ตอนเข้าแอป -->
+<div class="tm-intro" id="intro" hidden role="dialog" aria-label="ต้อนรับเข้าแอปทีม" tabindex="-1">
+  <div class="tm-intro-v" id="intro-v"></div>
+  <div class="tm-intro-bar" id="intro-bar-w" aria-hidden="true"><i id="intro-bar"></i></div>
+  <div class="tm-intro-t"><b id="intro-hi"></b><span id="intro-date"></span></div>
+  <small>แตะที่ไหนก็ได้เพื่อเข้าแอป</small>
+</div>
 <div class="tm-gate" id="gate">
   <aside class="tm-side">
     <img class="tm-scene" id="scene" alt="" decoding="async" onerror="this.classList.add('img-gone')">
@@ -706,6 +733,50 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
     return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function myMember() { return me && me.member && me.member.active ? me.member : null; }
+
+  /* ── ต้อนรับครั้งแรกของวัน: คลิปน้องกล่องตามเวลา (เช้า / เย็น / กลางคืน · 25 ธ.ค.–5 ม.ค. = ชุดปีใหม่) ──
+     แต่ละเครื่องเห็นวันละครั้ง (INTRO_KEY = วันที่ของเครื่อง) · แตะ / กดปุ่มใดก็เข้า · จบคลิป / 9 วิ เข้าเอง
+     ลดการเคลื่อนไหว / ประหยัดเน็ต / เล่นเองไม่ได้ = ภาพนิ่ง 1.6 วิ · 3.5 วิแล้วคลิปยังไม่ขยับ (เน็ตช้า / ไม่มีไฟล์) = เข้าเลย
+     ?nointro ในที่อยู่ = ไม่แสดง */
+  var INTRO_KEY = 'wms:team:intro';
+  function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  function introClip(t) { return 'intro-' + (window.TeamArt && TeamArt.newYear && TeamArt.newYear(t) ? 'ny' : TeamToday.scene(t)); }
+  function introDue(t) { try { return localStorage.getItem(INTRO_KEY) !== ymd(t); } catch (e) { return false; } }
+  function intro(m) {
+    var t = new Date(), box = $('intro'), TDy = window.TeamToday;
+    if (!box || !TDy || !box.hidden || !introDue(t) || /[?&]nointro\b/.test(location.search)) return;
+    try { localStorage.setItem(INTRO_KEY, ymd(t)); } catch (e) {}
+    var clip = introClip(t), poster = 'art/' + clip + '.webp', v = $('intro-v'), bar = $('intro-bar'), timers = [], done = false;
+    var still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
+    $('intro-hi').textContent = TDy.greet(t) + (m && m.name ? ' ' + m.name : '');
+    $('intro-date').textContent = TDy.dateText(t);
+    box.style.setProperty('--intro-bg', 'url("' + poster + '")');
+    bar.style.width = '0'; $('intro-bar-w').hidden = still;
+    v.innerHTML = still ? '<img src="' + poster + '" alt="">'
+      : '<video muted playsinline autoplay preload="auto" poster="' + poster + '" aria-hidden="true"><source src="art/' + clip + '.mp4" type="video/mp4"></video>';
+    function close() {
+      if (done) return; done = true;
+      timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey, true);
+      box.classList.add('out');
+      setTimeout(function () { box.hidden = true; box.classList.remove('out'); v.innerHTML = ''; }, 450);
+    }
+    function onKey(e) { e.preventDefault(); e.stopPropagation(); close(); }
+    box.onclick = close;
+    document.addEventListener('keydown', onKey, true);
+    box.hidden = false;
+    try { box.focus({ preventScroll: true }); } catch (e) {}
+    var vid = v.querySelector('video');
+    if (!vid) { timers.push(setTimeout(close, 1600)); return; }
+    vid.muted = true;   // ต้องเงียบ เครื่องถึงยอมให้เล่นเองตอนเปิดแอป
+    vid.addEventListener('ended', close);
+    vid.addEventListener('error', close, true);   // ไฟล์คลิปไม่มี / เสีย (error ของ <source> จับตอนวิ่งลง)
+    vid.addEventListener('timeupdate', function () { if (vid.duration) bar.style.width = Math.min(100, vid.currentTime / vid.duration * 100) + '%'; });
+    var p = vid.play && vid.play();
+    if (p && p.catch) p.catch(function () { timers.push(setTimeout(close, 1600)); });   // เครื่องไม่ให้เล่นเอง = ภาพแรกนิ่ง ๆ แล้วเข้า
+    timers.push(setTimeout(function () { if (!(vid.currentTime > 0.1)) close(); }, 3500));
+    timers.push(setTimeout(close, 9000));
+  }
   function isHead() { var m = myMember(); return !!(m && m.role === 'head'); }
   function isStaff() { var m = myMember(); return !!(m && m.role === 'staff'); }
 
@@ -746,7 +817,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
       var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel)(?:&|$)/.exec(location.search);
       if (nx) { location.replace(nx[1] + '/' + Q); return; }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
-      show('app'); return openTab(tabFromHash());
+      show('app'); intro(myMember()); return openTab(tabFromHash());
     }
     if (me.member) { $('off-email').textContent = sess.email; return show('off'); }
     if (me.request) {

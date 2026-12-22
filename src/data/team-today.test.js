@@ -225,3 +225,125 @@ describe('🎯 ส่งถูกเดือนนี้ — มีสมุด
     expect(page).toContain("href=\"shiftlog/' + Q + '#err\"");
   });
 });
+
+describe('ต้อนรับครั้งแรกของวัน — คลิปน้องกล่องตามเวลา', () => {
+  const PAGE = read('team/index.html');
+  const art = (n) => path.resolve(__dirname, '../../public/team/art', n);
+  const CODE = /\n  var INTRO_KEY[\s\S]*?timers\.push\(setTimeout\(close, 9000\)\);\n  \}/.exec(PAGE)[0];
+
+  /** ฟังก์ชัน intro() จากหน้าจริง รันบนหน้าปลอม — คืนของที่ใช้ตรวจ */
+  function load({ search = '', reduce = false, saveData = false, play = 'ok', store = {} } = {}) {
+    const timers = [];
+    const listeners = {};
+    const vid = { muted: false, currentTime: 0, duration: 5, on: {}, addEventListener(k, f) { this.on[k] = f; }, play() { return play === 'ok' ? Promise.resolve() : Promise.reject(new Error('blocked')); } };
+    const el = (id) => ({ id, hidden: id === 'intro', innerHTML: '', textContent: '', style: { width: '', props: {}, setProperty(k, v) { this.props[k] = v; } },
+      classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); } },
+      querySelector() { return /<video/.test(this.innerHTML) ? vid : null; }, focus() {} });
+    const els = {}; ['intro', 'intro-v', 'intro-bar', 'intro-bar-w', 'intro-hi', 'intro-date'].forEach((k) => { els[k] = el(k); });
+    const ls = { ...store, getItem(k) { return k in this ? this[k] : null; }, setItem(k, v) { this[k] = String(v); } };
+    const doc = { addEventListener(k, f) { listeners[k] = f; }, removeEventListener(k) { delete listeners[k]; } };
+    const g = {
+      $: (id) => els[id], localStorage: ls, document: doc, location: { search },
+      navigator: { connection: saveData ? { saveData: true } : undefined },
+      matchMedia: () => ({ matches: reduce }),
+      setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (i) => { if (timers[i - 1]) timers[i - 1].f = () => {}; },
+      TeamToday: TD, TeamArt: { newYear: (t) => (t.getMonth() === 11 && t.getDate() >= 25) || (t.getMonth() === 0 && t.getDate() <= 5) },
+    };
+    g.window = g;
+    const run = new Function(...Object.keys(g), CODE + '\nreturn { intro: intro, introClip: introClip, ymd: ymd };');
+    const api = run(...Object.values(g));
+    const fire = (ms) => timers.filter((x) => x.ms === ms).forEach((x) => x.f());
+    return { ...api, els, vid, ls, timers, listeners, fire };
+  }
+
+  it('มีคลิป + ภาพแรกครบ เช้า / เย็น / กลางคืน / ปีใหม่ · ไฟล์เล็กพอโหลดบนมือถือ', () => {
+    for (const n of ['morning', 'evening', 'night', 'ny']) {
+      expect(fs.existsSync(art(`intro-${n}.mp4`)), `ไม่มี intro-${n}.mp4`).toBe(true);
+      expect(fs.existsSync(art(`intro-${n}.webp`)), `ไม่มี intro-${n}.webp`).toBe(true);
+      expect(fs.statSync(art(`intro-${n}.mp4`)).size, `intro-${n}.mp4 ใหญ่เกิน`).toBeLessThan(900 * 1024);
+    }
+  });
+
+  it('เลือกคลิปตามเวลา · 25 ธ.ค. – 5 ม.ค. ใช้ชุดปีใหม่', () => {
+    const { introClip } = load();
+    expect(introClip(new Date(2026, 5, 10, 8))).toBe('intro-' + TD.scene(new Date(2026, 5, 10, 8)));
+    expect(introClip(new Date(2026, 5, 10, 22))).toBe('intro-' + TD.scene(new Date(2026, 5, 10, 22)));
+    expect(introClip(new Date(2026, 11, 31, 21))).toBe('intro-ny');
+    expect(introClip(new Date(2027, 0, 5, 9))).toBe('intro-ny');
+    expect(introClip(new Date(2027, 0, 6, 9))).not.toBe('intro-ny');
+  });
+
+  it('ขึ้นวันละครั้งต่อเครื่อง: ครั้งแรกเล่นคลิปเงียบ ทักชื่อ · เปิดซ้ำวันเดียวกันไม่ขึ้น', () => {
+    const x = load();
+    x.intro({ name: 'บอย' });
+    expect(x.els.intro.hidden).toBe(false);
+    expect(x.els['intro-v'].innerHTML).toMatch(/<video muted playsinline autoplay[^>]*poster="art\/intro-\w+\.webp"[\s\S]*src="art\/intro-\w+\.mp4"/);
+    expect(x.vid.muted).toBe(true);
+    expect(x.els['intro-hi'].textContent).toMatch(/ บอย$/);
+    expect(x.ls['wms:team:intro']).toBe(x.ymd(new Date()));
+    // จบคลิป = เข้าแอป
+    x.vid.on.ended(); x.fire(450);
+    expect(x.els.intro.hidden).toBe(true);
+    expect(x.els['intro-v'].innerHTML).toBe('');
+    // วันเดียวกันเปิดอีก
+    x.intro({ name: 'บอย' });
+    expect(x.els.intro.hidden).toBe(true);
+  });
+
+  it('เมื่อวานเคยเห็น = วันนี้ขึ้นอีก · ?nointro = ไม่ขึ้น', () => {
+    const y = load({ store: { 'wms:team:intro': '2000-01-01' } });
+    y.intro(null);
+    expect(y.els.intro.hidden).toBe(false);
+    expect(y.els['intro-hi'].textContent).toBe(TD.greet(new Date()));
+    const n = load({ search: '?nointro' });
+    n.intro(null);
+    expect(n.els.intro.hidden).toBe(true);
+  });
+
+  it('แตะ / กดปุ่มใดก็เข้า · กดปุ่มแล้วไม่ไปทำงานในหน้า', () => {
+    const x = load();
+    x.intro(null);
+    x.els.intro.onclick(); x.fire(450);
+    expect(x.els.intro.hidden).toBe(true);
+    const k = load();
+    k.intro(null);
+    const ev = { prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+    k.listeners.keydown(ev); k.fire(450);
+    expect(ev.prevented && ev.stopped).toBe(true);
+    expect(k.els.intro.hidden).toBe(true);
+    expect(k.listeners.keydown).toBeUndefined();
+  });
+
+  it('ลดการเคลื่อนไหว / ประหยัดเน็ต = ภาพนิ่ง 1.6 วิ ไม่โหลดคลิป', () => {
+    for (const o of [{ reduce: true }, { saveData: true }]) {
+      const x = load(o);
+      x.intro(null);
+      expect(x.els['intro-v'].innerHTML).toMatch(/^<img src="art\/intro-\w+\.webp"/);
+      expect(x.els['intro-bar-w'].hidden).toBe(true);
+      x.fire(1600); x.fire(450);
+      expect(x.els.intro.hidden).toBe(true);
+    }
+  });
+
+  it('ไม่มีไฟล์ / เน็ตช้า / เครื่องไม่ให้เล่นเอง — ไม่ค้าง เข้าแอปเอง', async () => {
+    const e = load(); e.intro(null); e.vid.on.error(); e.fire(450);
+    expect(e.els.intro.hidden).toBe(true);
+    const slow = load(); slow.intro(null); slow.fire(3500); slow.fire(450);
+    expect(slow.els.intro.hidden).toBe(true);
+    const moving = load(); moving.intro(null); moving.vid.currentTime = 1.2; moving.fire(3500);
+    expect(moving.els.intro.hidden).toBe(false);   // คลิปเล่นอยู่ ไม่ตัด
+    moving.fire(9000); moving.fire(450);
+    expect(moving.els.intro.hidden).toBe(true);
+    const blocked = load({ play: 'no' }); blocked.intro(null);
+    await Promise.resolve(); await Promise.resolve();
+    expect(blocked.timers.some((t) => t.ms === 1600)).toBe(true);
+  });
+
+  it('หน้าแอปเรียกตอนเข้าแอปเท่านั้น (ไม่ใช่ตอนพาไปหน้าอื่นด้วย ?next=) · ซ้อนบนทุกอย่าง · พิมพ์ไม่ติด', () => {
+    expect(PAGE).toContain("show('app'); intro(myMember()); return openTab(tabFromHash());");
+    expect(PAGE.indexOf("if (nx) { location.replace(")).toBeLessThan(PAGE.indexOf('intro(myMember())'));
+    expect(PAGE).toContain('<div class="tm-intro" id="intro" hidden role="dialog"');
+    expect(PAGE).toContain('.tm-intro{position:fixed;inset:0;z-index:5000;');
+    expect(PAGE).toContain('@media print{ .tm-intro{display:none!important} }');
+  });
+});
