@@ -50,7 +50,9 @@ describe('หน้าวันนี้ (team/index.html) — การ์ด�
   it('ถามฐานไม่เกินนาทีละครั้ง · จำในเครื่องให้เมนูรู้ (อยู่ในรายชื่อไหม · คนตรวจ · รอตรวจ) · ไม่มีคนไป = ช่องแดง', () => {
     expect(html).toContain("var FUEL_ME = 'wms:team:fuel:me'");
     expect(html).toContain('Date.now() - fuelAt < 60000');
-    expect(html).toMatch(/localStorage\.setItem\(FUEL_ME, JSON\.stringify\(\{ listed: !!r\.me\.fuel, boss: !!r\.me\.boss, wait:/);
+    // ปิดใช้งานในรายชื่อ = ไม่นับว่าอยู่ในรายชื่อ (ไม่เห็นเมนู) · ยังไม่มีใครเปิดใช้งาน = ไม่มีช่องหัวหน้า (ช่วงเตรียมก่อนเปิดใช้)
+    expect(html).toMatch(/localStorage\.setItem\(FUEL_ME, JSON\.stringify\(\{ listed: !!\(r\.me\.fuel && r\.me\.fuel\.active\), boss: !!r\.me\.boss, wait:/);
+    expect(html).toContain("if (isStaff() || !fuel || !fuel.people.some(function (p) { return p.active; })) return '';");
     expect(html).toContain("head = 'วันนี้ยังไม่มีคนไปเติม — จัดคน'; cls = ' bad';");
     expect(html).toMatch(/\.td-tile\.bad\{/);
     // การ์ดขึ้นเฉพาะวันที่เป็นเวร (การ์ดใหญ่ / เล็ก) หรือกดไปแล้ววันนี้ · ไม่ใช่เวร = ไปกดที่เมนูเติมน้ำมัน
@@ -116,6 +118,16 @@ describe('หน้าเติมน้ำมัน (fuel/index.html)', () => {
     expect(html).toContain('<div data-team-bar></div>');
     expect(html).toContain("return r && /^fuel\\//.test(r.k);");
     expect(html).toContain("(G.demo() ? '?team=demo' : '')");
+    expect(html).toContain('listed: !!(L.me.fuel && L.me.fuel.active), boss: !!L.me.boss');
+  });
+  it('ยกจากชีตเดิม: อ่านเป็นไบต์ (UTF-8 / ภาษาไทยแบบเก่า) · ตรวจทุกแถวด้วย TeamFuel.oldImport · ผิด = บอกแถว ไม่ส่ง · บอกว่าไม่ต้องเปิดใน Excel', () => {
+    expect(html).toContain('rd.readAsArrayBuffer(file);');
+    expect(html).toContain('F.oldImport(F.csvText(new Uint8Array(rd.result)), L.people, today(), nick)');
+    expect(html).toMatch(/if \(x\.err\) return toast\('⚠ ' \+ x\.err, true\);\s*if \(x\.bad\.length\) return alert\('⚠ ยังยกไม่ได้ — ยังไม่ได้ยกสักแถว/);
+    expect(html).toContain("แล้วเลือกไฟล์ใหม่\\n\\n' + x.badText);");
+    expect(html).not.toContain('function parseCsv');
+    expect(html).toContain('<b>ไม่ต้องเปิดใน Excel</b>');
+    expect(html).toContain('<b>ใส่รหัสให้ครบทุกคน</b>');
   });
 });
 

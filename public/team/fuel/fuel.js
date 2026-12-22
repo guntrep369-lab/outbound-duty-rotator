@@ -313,6 +313,97 @@
     return out;
   }
 
+  /* ── ยกข้อมูลจากชีตเดิม (CSV แท็บ CheckIns ของแอปเติมน้ำมันรุ่นแรก) ─────────────────────────────
+     ไฟล์ที่ดาวน์โหลดจาก Google Sheet = UTF-8 · ไฟล์ที่ Excel บันทึกเอง = ภาษาไทยแบบเก่า (windows-874) — อ่านได้ทั้งสองแบบ
+     ไฟล์ที่ Excel เปิดผิดภาษาแล้วกดบันทึก ตัวอักษรเพี้ยนถาวร ("เธฃเธซ…") → บอกให้ดาวน์โหลดใหม่ ไม่ยก
+     ตรวจทุกแถวที่นี่ก่อนส่ง (ฐานตรวจซ้ำ แต่ผิดแถวเดียวฐานไม่ยกสักแถว และบอกแถวไม่ตรงกับไฟล์) */
+  var OLD_FLAG = { 'เกินเวลาถึงปั๊ม': 'late_arr', 'เกินเวลากลับคลัง': 'late_ret', 'นอกพื้นที่ปั๊ม': 'out_st', 'นอกพื้นที่คลัง': 'out_wh', 'ไม่มีตำแหน่งที่ปั๊ม': 'nogps_st',
+    'ไม่มีตำแหน่งที่คลัง': 'nogps_wh', 'วันหยุด': 'holiday', 'หัวหน้าแก้': 'edited', 'หัวหน้าบันทึกแทน': 'boss' };
+  var BROKEN = 'ภาษาไทยในไฟล์นี้เพี้ยน (ไฟล์ถูกเปิดแล้วกดบันทึกใน Excel) — ดาวน์โหลด CSV ใหม่จาก Google Sheet แล้วเลือกไฟล์นั้นเลย ไม่ต้องเปิดใน Excel';
+  /** ไบต์ของไฟล์ → ข้อความ (UTF-8 ก่อน · อ่านไม่ออก = ลอง windows-874) */
+  function csvText(bytes) {
+    var u = new TextDecoder('utf-8').decode(bytes);
+    if (u.indexOf('\ufffd') < 0) return u;
+    try { return new TextDecoder('windows-874').decode(bytes); } catch (e) { return u; }
+  }
+  function parseCsv(text) {
+    var rows = [], row = [], v = '', q = false;
+    text = String(text).replace(/^\ufeff/, '');
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(v); v = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(v); rows.push(row); row = []; v = ''; }
+      else v += c;
+    }
+    if (v !== '' || row.length) { row.push(v); rows.push(row); }
+    return rows;
+  }
+  /** '21/10/2026' · '21/10/2569' · '2026-10-21' → '2026-10-21' (อ่านไม่ออก = คืนตามเดิม) */
+  function oldDay(s) {
+    s = String(s || '').trim();
+    var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) { var y = +m[3]; if (y > 2400) y -= 543; return y + '-' + p2(+m[2]) + '-' + p2(+m[1]); }
+    m = s.match(/^(\d{4})-(\d\d)-(\d\d)/);
+    return m ? (+m[1] > 2400 ? (+m[1] - 543) : m[1]) + '-' + m[2] + '-' + m[3] : s;
+  }
+  /** '7:05' · '07:05:00' → '07:05' · ว่าง / อ่านไม่ออก = '' */
+  function oldHm(s) { var m = String(s || '').match(/(\d{1,2}):(\d\d)/); return m && +m[1] < 24 && +m[2] < 60 ? p2(+m[1]) + ':' + m[2] : ''; }
+  /**
+   * ข้อความไฟล์ → รายการที่จะส่งให้ฐาน (FuelDB importRows)
+   * people = รายชื่อคนเติม (จับคู่ด้วยรหัส แล้วค่อยชื่อ-สกุล / ชื่อในตารางกะ · คอลัมน์ "ไปแทน" ของชีตเดิมเป็นรหัส)
+   * day = วันนี้ (ห้ามวันล่วงหน้า) · nk(emp) = ชื่อเล่นไว้เขียนข้อความ
+   * → {err} ไฟล์ใช้ไม่ได้ · หรือ {rows, miss: ชื่อที่จับคู่ไม่ได้ (ข้าม), bad: [{msg, lines}], badText}
+   *   มี bad = ห้ามส่ง · lines = แถวในชีต (หัวตาราง = แถว 1)
+   */
+  function oldImport(text, people, day, nk) {
+    nk = typeof nk === 'function' ? nk : function (e) { return e; };
+    text = String(text || '');
+    var t = parseCsv(text), lines = [], h;
+    t = t.filter(function (r, i) { var keep = r.some(function (x) { return String(x).trim() !== ''; }); if (keep) lines.push(i + 1); return keep; });
+    h = (t.shift() || []).map(function (x) { return String(x).trim(); }); lines.shift();
+    var col = function (n) { return h.indexOf(n); };
+    if (col('วันที่') < 0 || col('เวลาถึงปั๊ม') < 0) {
+      return { err: /\ufffd|เธ|เน/.test(h.join(',')) ? BROKEN : 'ไฟล์นี้ไม่ใช่แท็บ CheckIns ของชีตเดิม (ไม่มีหัว "วันที่" / "เวลาถึงปั๊ม")' };
+    }
+    if (text.indexOf('\ufffd') >= 0) return { err: BROKEN };
+    var pp = arr(people);
+    function by(v, keys) { v = String(v || '').trim(); if (!v) return null; return pp.filter(function (p) { return p && keys.some(function (k) { return String(p[k] || '').trim() === v; }); })[0] || null; }
+    var rows = [], miss = {}, bad = {}, order = [], nb = 0;
+    function oops(line, msg) { if (!bad[msg]) { bad[msg] = []; order.push(msg); } bad[msg].push(line); nb++; }
+    t.forEach(function (r, ix) {
+      var line = lines[ix], g = function (n) { var i = col(n); return i < 0 ? '' : String(r[i] || '').trim(); };
+      var p = by(g('รหัสพนักงาน'), ['code']) || by(g('ชื่อ-สกุล'), ['fname', 'emp']);
+      if (!p) { miss[g('ชื่อ-สกุล') || g('รหัสพนักงาน') || '?'] = 1; return; }
+      var who = nk(p.emp), s = g('ไปแทน'), sp = s ? (by(s, ['code']) || by(s, ['fname', 'emp'])) : null, b0 = nb;
+      var d = oldDay(g('วันที่')), a = oldHm(g('เวลาถึงปั๊ม')), b = oldHm(g('เวลากลับคลัง'));
+      if (!okDay(d)) oops(line, 'วันที่ "' + g('วันที่') + '" อ่านไม่ออก — ใช้แบบ 21/10/2026');
+      else if (day && d > day) oops(line, 'วันที่ ' + dmy(d) + ' ยังไม่ถึง');
+      if (!a) oops(line, g('เวลาถึงปั๊ม') ? 'เวลาถึงปั๊ม "' + g('เวลาถึงปั๊ม') + '" อ่านไม่ออก — ใช้แบบ 06:45' : 'ไม่มีเวลาถึงปั๊ม');
+      if (g('เวลากลับคลัง') && !b) oops(line, 'เวลากลับคลัง "' + g('เวลากลับคลัง') + '" อ่านไม่ออก — ใช้แบบ 09:30');
+      if (a && b && b < a) oops(line, 'เวลากลับคลังก่อนเวลาถึงปั๊ม');
+      if (s && !sp) oops(line, 'ไม่พบคนที่ไปแทน (' + s + ') ในรายชื่อ — ใส่รหัสพนักงานของคนนั้นในรายชื่อก่อน');
+      else if (sp && sp.emp === p.emp) oops(line, who + ' ไปแทนตัวเอง');
+      else if (sp && p.kind !== 'spare') oops(line, who + ' ไปแทน' + nk(sp.emp) + ' แต่ในรายชื่อเป็นคนประจำ — ตั้ง' + who + 'เป็นคนสำรอง');
+      else if (sp && sp.kind !== 'main') oops(line, who + ' ไปแทน' + nk(sp.emp) + ' แต่' + nk(sp.emp) + 'ไม่ใช่คนประจำ — คนที่ถูกไปแทนต้องเป็นคนประจำ');
+      else if (!sp && p.kind === 'spare') oops(line, who + ' เป็นคนสำรอง แต่ในไฟล์ไม่ได้บอกว่าไปแทนใคร — ถ้า' + who + 'ไปเป็นประจำ ให้ตั้งเป็นคนประจำ');
+      if (nb > b0) return;
+      var aw = '', rw = '';
+      g('เหตุผลเกินเวลา').split(' / ').forEach(function (w) {
+        if (/^ถึงปั๊ม:\s*/.test(w)) aw = w.replace(/^ถึงปั๊ม:\s*/, ''); else if (/^กลับคลัง:\s*/.test(w)) rw = w.replace(/^กลับคลัง:\s*/, ''); else if (w) aw = aw || w;
+      });
+      var st = g('สถานะตรวจ');
+      rows.push({ day: d, emp: p.emp, sub: sp ? sp.emp : '', arr: a, ret: b,
+        flags: g('ป้าย').split(/\s*,\s*/).map(function (x) { return OLD_FLAG[x]; }).filter(Boolean), arr_why: aw, ret_why: rw,
+        review: st === 'รอตรวจ' ? 'wait' : st === 'ไม่ต้องตรวจ' ? 'none' : 'done', counted: g('นับวัน') !== 'ไม่', nc_why: g('เหตุผลไม่นับ') });
+    });
+    var list = order.map(function (m) { return { msg: m, lines: bad[m] }; });
+    return { rows: rows, miss: Object.keys(miss), bad: list,
+      badText: list.slice(0, 6).map(function (x) { return '• ' + x.msg + ' (แถว ' + x.lines.slice(0, 5).join(', ') + (x.lines.length > 5 ? ' …อีก ' + (x.lines.length - 5) + ' แถว' : '') + ')'; }).join('\n') +
+        (list.length > 6 ? '\n• …อีก ' + (list.length - 6) + ' เรื่อง' : '') };
+  }
+
   G.TeamFuel = {
     FLAG: FLAG, KIND: KIND, WHY: WHY, FIX: FIX, TD: TD, MON: MON,
     addDays: addDays, dow: dow, okDay: okDay, today: today, hmNow: hmNow, at: at, mins: mins,
@@ -320,7 +411,7 @@
     cycleOf: cycleOf, cycleById: cycleById, cycleStep: cycleStep, cycleList: cycleList, cycleDays: cycleDays, inCycle: inCycle,
     holSet: holSet, workday: workday, dueOf: dueOf, left: left,
     has: has, isLate: isLate, flagList: flagList, tone: tone, toneText: toneText, countedIn: countedIn, tally: tally, money: money, baht: baht,
-    docNote: docNote, spotPick: spotPick,
+    docNote: docNote, spotPick: spotPick, csvText: csvText, parseCsv: parseCsv, oldDay: oldDay, oldHm: oldHm, oldImport: oldImport,
     nick: nick, fuelShift: fuelShift, where: where, duty: duty, cardFor: cardFor, subChoices: subChoices, onFuelShift: onFuelShift, bands: bands,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

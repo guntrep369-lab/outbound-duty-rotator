@@ -390,7 +390,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function reload() { if (dlg.open) { pendingReload = true; return; } return load(); }
   /** จำในเครื่องว่าคนนี้อยู่ในรายชื่อไหม — เมนู "เติมน้ำมัน" ในแอปทีมขึ้นตามนี้ */
   function remember() {
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ listed: !!L.me.fuel, boss: !!L.me.boss, wait: L.me.boss ? L.recs.filter(function (r) { return r.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ listed: !!(L.me.fuel && L.me.fuel.active), boss: !!L.me.boss, wait: L.me.boss ? L.recs.filter(function (r) { return r.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
     if (window.TeamShell && TeamShell.refresh) TeamShell.refresh();
   }
 
@@ -829,8 +829,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
     h += '<div class="err" id="s-err"></div><div class="bar" style="margin:6px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="cfg">บันทึกค่าตั้งค่า</button></div></div>';
     h += peopleHtml() + bossHtml() +
-      '<div class="box"><div class="h3" style="margin-top:0">📥 ยกข้อมูลจากชีตเดิม</div><p class="note" style="margin-top:0">ชีต Google เดิม (แอปเติมน้ำมันรุ่นแรก) → แท็บ CheckIns → ไฟล์ › ดาวน์โหลด › CSV แล้วเลือกไฟล์ที่นี่ · ' +
-      'จับคู่คนด้วยรหัสพนักงาน / ชื่อ-สกุลในรายชื่อข้างบน (ใส่ให้ครบก่อน) · วันที่มีรายการอยู่แล้วข้าม ไม่ทับ · ยกซ้ำได้</p>' +
+      '<div class="box"><div class="h3" style="margin-top:0">📥 ยกข้อมูลจากชีตเดิม</div><p class="note" style="margin-top:0">ชีต Google เดิม (แอปเติมน้ำมันรุ่นแรก) → แท็บ CheckIns → ไฟล์ › ดาวน์โหลด › CSV แล้วเลือกไฟล์ที่นี่เลย <b>ไม่ต้องเปิดใน Excel</b> (Excel แสดงภาษาไทยเพี้ยน ถ้ากดบันทึกจะเสียจริง) · ' +
+      'จับคู่คนด้วยรหัสพนักงาน / ชื่อ-สกุลในรายชื่อข้างบน — <b>ใส่รหัสให้ครบทุกคน</b> (ช่อง "ไปแทน" ในชีตเดิมเป็นรหัส) · ประจำ / สำรองต้องตรงกับที่ไปจริง · ' +
+      'ยังไม่เปิดใช้ ให้เอาติ๊ก "ใช้งาน" ออกได้ ยกได้เหมือนกัน · วันที่มีรายการอยู่แล้วข้าม ไม่ทับ · ยกซ้ำได้</p>' +
       '<button type="button" class="btn" data-s="import">📥 เลือกไฟล์ CSV</button></div>' +
       '<div class="box"><div class="h3" style="margin-top:0">☁ สำรอง</div><p class="note" style="margin-top:0">ข้อมูลเติมน้ำมันรวมอยู่ในปุ่มสำรองของแอปทีม (หน้าตั้งค่า) แล้ว · ปุ่มนี้ดาวน์โหลดเฉพาะเติมน้ำมัน</p>' +
       '<button type="button" class="btn" data-s="export">⬇ ไฟล์สำรองเติมน้ำมัน</button> <button type="button" class="btn danger" data-s="restore">♻ กู้จากไฟล์…</button></div>';
@@ -932,63 +933,24 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
   async function members() { try { UI.members = await team.members(); } catch (e) { UI.members = []; } if (UI.tab === 'set') renderSet(); }
 
-  /* ── ยกข้อมูลจากชีตเดิม (CSV ของแท็บ CheckIns) ── */
-  var OLD_FLAG = { 'เกินเวลาถึงปั๊ม': 'late_arr', 'เกินเวลากลับคลัง': 'late_ret', 'นอกพื้นที่ปั๊ม': 'out_st', 'นอกพื้นที่คลัง': 'out_wh', 'ไม่มีตำแหน่งที่ปั๊ม': 'nogps_st',
-    'ไม่มีตำแหน่งที่คลัง': 'nogps_wh', 'วันหยุด': 'holiday', 'หัวหน้าแก้': 'edited', 'หัวหน้าบันทึกแทน': 'boss' };
-  function parseCsv(text) {
-    var rows = [], row = [], v = '', q = false;
-    text = String(text).replace(/^\ufeff/, '');
-    for (var i = 0; i < text.length; i++) {
-      var c = text[i];
-      if (q) { if (c === '"') { if (text[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += c; }
-      else if (c === '"') q = true;
-      else if (c === ',') { row.push(v); v = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(v); rows.push(row); row = []; v = ''; }
-      else v += c;
-    }
-    if (v !== '' || row.length) { row.push(v); rows.push(row); }
-    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
-  }
-  function oldDay(s) {
-    s = String(s || '').trim();
-    var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    if (m) { var y = +m[3]; if (y > 2400) y -= 543; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
-    m = s.match(/^(\d{4})-(\d\d)-(\d\d)/);
-    return m ? (+m[1] > 2400 ? (+m[1] - 543) : m[1]) + '-' + m[2] + '-' + m[3] : s;
-  }
-  function oldHm(s) { var m = String(s || '').match(/(\d{1,2}):(\d\d)/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+  /* ── ยกข้อมูลจากชีตเดิม (CSV ของแท็บ CheckIns) — อ่าน / ตรวจทุกแถวใน TeamFuel.oldImport ก่อนส่ง ── */
   $('f-import').addEventListener('change', function () {
     var inp = this, file = inp.files && inp.files[0]; inp.value = '';
     if (!file) return;
     var rd = new FileReader();
     rd.onload = async function () {
-      var t = parseCsv(rd.result), h = t.shift() || [], col = function (n) { return h.indexOf(n); };
-      var need = ['วันที่', 'เวลาถึงปั๊ม'];
-      if (need.some(function (n) { return col(n) < 0; })) return toast('⚠ ไฟล์นี้ไม่ใช่แท็บ CheckIns ของชีตเดิม (ไม่มีหัว "วันที่" / "เวลาถึงปั๊ม")', true);
-      function by(v, keys) { v = String(v || '').trim(); if (!v) return null; return L.people.filter(function (p) { return keys.some(function (k) { return String(p[k] || '').trim() === v; }); })[0] || null; }
-      var rows = [], miss = {};
-      t.forEach(function (r) {
-        var g = function (n) { var i = col(n); return i < 0 ? '' : String(r[i] || '').trim(); };
-        var p = by(g('รหัสพนักงาน'), ['code']) || by(g('ชื่อ-สกุล'), ['fname', 'emp']);
-        if (!p) { miss[g('ชื่อ-สกุล') || g('รหัสพนักงาน') || '?'] = 1; return; }
-        var s = g('ไปแทน'), sp = s ? (by(s, ['code']) || by(s, ['fname', 'emp'])) : null;
-        var why = g('เหตุผลเกินเวลา').split(' / '), aw = '', rw = '';
-        why.forEach(function (w) { if (/^ถึงปั๊ม:\s*/.test(w)) aw = w.replace(/^ถึงปั๊ม:\s*/, ''); else if (/^กลับคลัง:\s*/.test(w)) rw = w.replace(/^กลับคลัง:\s*/, ''); else if (w) aw = aw || w; });
-        rows.push({ day: oldDay(g('วันที่')), emp: p.emp, sub: sp ? sp.emp : '', arr: oldHm(g('เวลาถึงปั๊ม')), ret: oldHm(g('เวลากลับคลัง')),
-          flags: g('ป้าย').split(/\s*,\s*/).map(function (x) { return OLD_FLAG[x]; }).filter(Boolean), arr_why: aw, ret_why: rw,
-          review: g('สถานะตรวจ') === 'รอตรวจ' ? 'wait' : g('สถานะตรวจ') === 'ไม่ต้องตรวจ' ? 'none' : 'done',
-          counted: g('นับวัน') !== 'ไม่', nc_why: g('เหตุผลไม่นับ') });
-      });
-      var mk = Object.keys(miss);
-      if (!rows.length) return toast('⚠ จับคู่คนไม่ได้เลย — ใส่รหัส / ชื่อ-สกุลในรายชื่อให้ตรงชีตเดิมก่อน (' + mk.slice(0, 3).join(', ') + ')', true);
-      if (!confirm('ยกจากไฟล์ ' + file.name + '?\n\n' + rows.length + ' รายการ' + (mk.length ? '\n⚠ จับคู่ไม่ได้ ' + mk.length + ' คน (ข้าม): ' + mk.slice(0, 5).join(', ') : '') + '\n\nวันที่มีรายการอยู่แล้วจะข้าม ไม่ทับ')) return;
+      var x = F.oldImport(F.csvText(new Uint8Array(rd.result)), L.people, today(), nick), mk = x.miss || [];
+      if (x.err) return toast('⚠ ' + x.err, true);
+      if (x.bad.length) return alert('⚠ ยังยกไม่ได้ — ยังไม่ได้ยกสักแถว\nแก้ตามนี้ (รายชื่อในตั้งค่า หรือในชีตเดิม) แล้วเลือกไฟล์ใหม่\n\n' + x.badText);
+      if (!x.rows.length) return toast('⚠ จับคู่คนไม่ได้เลย — ใส่รหัส / ชื่อ-สกุลในรายชื่อให้ตรงชีตเดิมก่อน (' + mk.slice(0, 3).join(', ') + ')', true);
+      if (!confirm('ยกจากไฟล์ ' + file.name + '?\n\n' + x.rows.length + ' รายการ' + (mk.length ? '\n⚠ จับคู่ไม่ได้ ' + mk.length + ' คน (ข้าม): ' + mk.slice(0, 5).join(', ') : '') + '\n\nวันที่มีรายการอยู่แล้วจะข้าม ไม่ทับ')) return;
       try {
-        var x = { added: 0, skipped: 0 };
-        for (var i = 0; i < rows.length; i += 500) { var y = await api.importRows(rows.slice(i, i + 500)); x.added += y.added; x.skipped += y.skipped; }
-        toast('✓ ยกแล้ว ' + x.added + ' รายการ · ข้าม ' + x.skipped); await load();
+        var n = { added: 0, skipped: 0 };
+        for (var i = 0; i < x.rows.length; i += 500) { var y = await api.importRows(x.rows.slice(i, i + 500)); n.added += y.added; n.skipped += y.skipped; }
+        toast('✓ ยกแล้ว ' + n.added + ' รายการ · ข้าม ' + n.skipped); await load();
       } catch (e) { toast('⚠ ' + errText(e), true); }
     };
-    rd.readAsText(file);
+    rd.readAsArrayBuffer(file);
   });
 
   /* ── กู้จากไฟล์สำรอง (ไฟล์ของปุ่มนี้ / ปุ่มสำรองของแอปทีม / Drive) — ทับข้อมูลเติมน้ำมันทั้งหมด ── */

@@ -1025,7 +1025,8 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
   /* ── ⛽ เติมน้ำมัน (fuel/) ──
      น้องในรายชื่อ: การ์ดบนสุดเฉพาะวันที่เป็นเวร (ประจำเข้ากะที่ไปเติม = การ์ดใหญ่ · สำรองวันที่ประจำไม่มาสักคน = การ์ดเล็ก) กดถึงปั๊ม / กลับคลังได้เลย
      หัวหน้า / คนตรวจ / หัวหน้ากะ: ช่องในแถวตัวเลข — วันนี้ใครไป · ไม่มีใครไปขึ้นแดง · รอตรวจ · ส่ง HR อีกกี่วัน
-     ถามฐานไม่เกินนาทีละครั้ง · จำในเครื่อง (wms:team:fuel:me) ให้เมนูรู้ว่าคนนี้เห็นเมนูเติมน้ำมันไหม + เลขรอตรวจ */
+     ถามฐานไม่เกินนาทีละครั้ง · จำในเครื่อง (wms:team:fuel:me) ให้เมนูรู้ว่าคนนี้เห็นเมนูเติมน้ำมันไหม (อยู่ในรายชื่อและเปิดใช้งาน) + เลขรอตรวจ
+     ยังไม่มีใครในรายชื่อเปิดใช้งาน (ช่วงเตรียมก่อนเปิดใช้) = ไม่มีการ์ด ไม่มีช่องหัวหน้า */
   var FUEL_ME = 'wms:team:fuel:me', fuel = null, fuelAt = 0, fuelApi = null;
   async function fuelLoad(force) {
     if (!window.FuelDB || !db || !myMember() || (!force && Date.now() - fuelAt < 60000)) return;
@@ -1035,7 +1036,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
       var F = TeamFuel, t = F.today(), c = F.cycleStep(F.cycleOf(t, fuel && fuel.cfg), -1, fuel && fuel.cfg);
       var r = await fuelApi.load(c.start, t), old = fuel ? JSON.stringify(fuel) : '';
       fuel = r;
-      try { localStorage.setItem(FUEL_ME, JSON.stringify({ listed: !!r.me.fuel, boss: !!r.me.boss, wait: r.me.boss ? r.recs.filter(function (x) { return x.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
+      try { localStorage.setItem(FUEL_ME, JSON.stringify({ listed: !!(r.me.fuel && r.me.fuel.active), boss: !!r.me.boss, wait: r.me.boss ? r.recs.filter(function (x) { return x.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
       if (JSON.stringify(r) !== old && tab === 'home') renderHome(); else shell();
     } catch (e) { /* ยังไม่ได้ลงตารางเติมน้ำมัน / เน็ตหลุด — ไม่ขึ้นการ์ด */ }
   }
@@ -1071,7 +1072,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
   }
   /** หัวหน้า / คนตรวจ / หัวหน้ากะ: ช่องเติมน้ำมันในแถวตัวเลข — ยังไม่มีรายชื่อคนเติม = ไม่ขึ้น */
   function fuelTile(t) {
-    if (isStaff() || !fuel || !fuel.people.length) return '';
+    if (isStaff() || !fuel || !fuel.people.some(function (p) { return p.active; })) return '';
     var x = fuelToday(readKey(STORE_KEY)), F = x.F, D = x.D, nk = function (e) { return F.nick(readKey(STORE_KEY) || {}, e); };
     var cur = F.cycleOf(x.day, fuel.cfg), prev = F.cycleStep(cur, -1, fuel.cfg), pd = F.dueOf(prev, fuel.cfg, fuel.holidays);
     var dc = F.left(pd.ms).late ? cur : prev, due = F.dueOf(dc, fuel.cfg, fuel.holidays), lf = F.left(due.ms);

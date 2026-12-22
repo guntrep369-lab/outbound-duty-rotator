@@ -734,7 +734,12 @@ from 21 Jan 2570 the old Sheet is imported and kept read-only.
   and Excel. 🖨 เอกสารส่ง HR: one A4 page per person (rows tighten past 16 / 24 days so a full 31-day cycle
   still fits one page with the three signatures), plus the HR link. ⚙ ตั้งค่า (head): station and
   warehouse GPS, times, cycle, document names, rate per day (empty = days only), the fuel list, checkers,
-  📥 import from the old Sheet (CSV of the CheckIns tab) and a fuel-only backup / restore. 🕘 ประวัติแก้ไข:
+  📥 import from the old Sheet (CSV of the CheckIns tab) and a fuel-only backup / restore. The import
+  (`TeamFuel.oldImport`) reads the file as UTF-8 or Excel's Thai (windows-874), says when Excel has
+  garbled it, and checks every row first: people match by รหัส (the old ไปแทน column holds codes), and a
+  wrong row is listed by its Sheet row number with nothing sent. People switched off can still be
+  imported; while nobody on the list is on, staff see no fuel menu or card and the head's Today box stays
+  hidden. 🕘 ประวัติแก้ไข:
   every change with who, when and why. Edits show the old time struck through and need a reason; the
   document marks edited times with a red `*`.
 - **Elsewhere:** the วันนี้ page has a ⛽ box for heads (who went, red "วันนี้ยังไม่มีคนไปเติม — จัดคน" when
