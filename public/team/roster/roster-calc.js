@@ -153,6 +153,47 @@
     };
   }
 
+  /**
+   * แถวชีต HR รายวัน (ชีตที่หัวหน้ากรอกให้ HR ทุกวัน) — วัน d ทั้งสองกะรวมกัน · null ถ้าวันนั้นไม่อยู่ในคาบไหน
+   * ลำดับคอลัมน์ตามชีต (hrCells): A วันที่ · B แผนก · C พนักงานประจำที่มา · D OS ประจำที่มา · E OS เสริมขอ ·
+   * F OS เสริมมาจริง · G เหตุผลเรียก OS เสริม · H รายละเอียด (G–H ว่างไว้ หัวหน้าเลือกในชีต) ·
+   * I OT พนักงานประจำ (ชม.) · J คนทำ OT พนักงาน · K OT Outsource (ชม. — OS ประจำ + OS เสริม) · L คนทำ OT Outsource
+   * คนมานับแบบเดียวกับแถว "มาทำงาน" (headcount) · OT ประจำจาก ot['วัน|ชื่อ'] · OT OS เสริมจาก osExtra (osOt)
+   * miss = กะที่ขอ OS เสริมไว้แต่ยังไม่ใส่มาจริง → got เป็น null (ช่อง F ว่าง ไม่เดาตัวเลขให้ HR)
+   */
+  function hrDay(data, d, dept) {
+    if (!perAt(data, d)) return null;
+    var X = data.osExtra || {}, ot = data.ot || {}, num = function (v) { return typeof v === 'number' ? v : null; };
+    var r = { date: d, dept: dept || 'Outbound', staff: 0, osr: 0, req: 0, got: 0, otStaffH: 0, otStaffN: 0, otOsH: 0, otOsN: 0, miss: [] };
+    G.WmsShifts.IDS.forEach(function (id) {
+      var hc = headcount(data, d, id), e = X[d + '|' + id] || {}, q = num(e.req), g = num(e.got), o = osOt(e);
+      r.staff += hc.staff; r.osr += hc.os; r.req += q || 0;
+      if (g !== null) r.got += g; else if (q) r.miss.push(id);
+      r.otOsH += o.hours; r.otOsN += o.people;
+    });
+    [[data.employees, false], [data.outsource, true]].forEach(function (L) {
+      (L[0] || []).forEach(function (x) {
+        if (!x || typeof x.name !== 'string') return;
+        var h = Number(ot[d + '|' + x.name]) || 0;
+        if (h <= 0) return;
+        if (L[1]) { r.otOsH += h; r.otOsN++; } else { r.otStaffH += h; r.otStaffN++; }
+      });
+    });
+    if (r.miss.length) r.got = null;
+    r.otStaffH = r2(r.otStaffH); r.otOsH = r2(r.otOsH);
+    return r;
+  }
+  /** ช่อง A–L ของแถวชีต HR ตามลำดับในชีต — G เหตุผล / H รายละเอียด ว่าง */
+  function hrCells(r) {
+    return [r.date, r.dept, r.staff, r.osr, r.req, r.got === null ? '' : r.got, '', '', r.otStaffH, r.otStaffN, r.otOsH, r.otOsN];
+  }
+  /** หลายแถวเป็นข้อความคั่นแท็บ — วางในชีตแล้วลงช่อง A–L ของแต่ละแถวเอง (ไม่มีหัวตาราง) */
+  function hrTsv(rows) {
+    return rows.map(function (r) {
+      return hrCells(r).map(function (v) { return String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t');
+    }).join('\n');
+  }
+
   function r2(v) { return Math.round(v * 100) / 100; }
   /**
    * OT ของ OS เสริม — osExtra['วัน|กะ'].ot = [{name, n: 1, h}] ใส่ชื่อทีละคน · [{n: กี่คน, h}] กลุ่มแบบเก่า (ไม่มีชื่อ)
@@ -209,6 +250,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

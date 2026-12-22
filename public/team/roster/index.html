@@ -165,6 +165,24 @@
 .ox-hint{font-size:11.5px;color:var(--txt3);margin-top:4px}
 .ox-copy{margin-right:auto}
 
+/* ═══ 📋 คัดลอกลงชีต HR — ตารางตัวอย่างเรียงคอลัมน์ A–L ตามชีต ═══ */
+.hrs-modal{width:920px}
+.hrs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px;font-size:12.5px;color:var(--txt2)}
+.hrs-bar input[type=date]{padding:5px 6px;font-size:12.5px}
+.hrs-bar .rchips{display:flex;gap:5px}
+.hrs-tbl{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.hrs-tbl th,.hrs-tbl td{border:1px solid var(--border);padding:4px 6px;text-align:center;white-space:nowrap;color:var(--txt)}
+.hrs-tbl thead th{background:var(--surface2);color:var(--txt2);font-weight:600;font-size:10.5px;line-height:1.25;white-space:normal;min-width:46px}
+.hrs-tbl thead tr.hrs-col th{font-size:10px;color:var(--txt3);padding:1px 4px}
+.hrs-tbl td.hrs-g{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--surface2) 5px 7px)}
+.hrs-tbl td.miss{background:#fff7ed;color:#c2410c;font-weight:700}
+.hrs-tbl tr.na td{color:var(--txt3)}
+.hrs-warn{font-size:12px;color:#b45309;margin-top:8px;display:flex;flex-direction:column;gap:3px}
+.hrs-warn textarea{width:100%;height:70px;font:12px monospace;margin-top:4px}
+html.tm-dark .hrs-tbl td.miss{background:#3B2A12;color:#FDBA74}
+html.tm-dark .hrs-warn{color:#FBBF24}
+.bd-hr{display:flex;justify-content:center;margin-top:12px}
+
 /* ═══ INLINE POPUP ═══ */
 #ipop{display:none;position:fixed;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
   padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:600;min-width:220px}
@@ -502,6 +520,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <div class="rs-actions">
         <span id="save-state" class="rs-saved"></span>
         <button type="button" class="btn-sec rs-more" onclick="this.parentNode.classList.toggle('open')" aria-label="ส่งออก / นำเข้า / พิมพ์ / ลิงก์ HR">⋯</button>
+        <button type="button" class="btn-sec" onclick="openHrs()" title="แถวสรุปรายวันสำหรับชีตที่ HR ให้กรอก (คนมา · OS เสริม · OT) — คัดลอกแล้ววางในชีตได้เลย">📋 ชีต HR</button>
         <button type="button" class="btn-sec" onclick="exportFile()" title="เก็บข้อมูลตารางกะเป็นไฟล์ ไว้ย้ายเครื่องหรือสำรอง">⬇ ส่งออกไฟล์</button>
         <button type="button" class="btn-sec" onclick="document.getElementById('import-file').click()" title="รับไฟล์ที่ส่งออกจากหน้านี้ หรือ shift-program.html ที่บันทึกจากโปรแกรมเดิม">⬆ นำเข้าไฟล์</button>
         <input type="file" id="import-file" accept=".json,.html,.htm" hidden onchange="importFile(this)">
@@ -853,6 +872,24 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   </div>
 </div>
 
+<div class="overlay" id="hr-modal">
+  <div class="modal hrs-modal">
+    <div class="modal-title">📋 คัดลอกลงชีต HR</div>
+    <div class="hrs-bar">
+      <label>ตั้งแต่ <input type="date" id="hrs-from" onchange="hrsRender()"></label>
+      <label>ถึง <input type="date" id="hrs-to" onchange="hrsRender()"></label>
+      <span class="rchips" id="hrs-chips" role="group" aria-label="เลือกวันเร็ว"></span>
+    </div>
+    <div class="tbl-x"><table class="hrs-tbl" id="hrs-tbl"></table></div>
+    <div class="hrs-warn" id="hrs-warn" role="status"></div>
+    <div class="ox-hint">ในชีต HR คลิกช่อง A ของแถวว่างแถวแรก แล้วกด Ctrl+V — ลงครบ 12 ช่อง (A–L) แถวละวัน · ช่องเหตุผล (G–H) เว้นว่าง เลือกในชีตเหมือนเดิม</div>
+    <div class="modal-btns">
+      <button type="button" class="btn-cancel" onclick="closeModal('hr-modal')">ปิด</button>
+      <button type="button" class="btn-ok" id="hrs-copy" onclick="hrsCopy()">📋 คัดลอก</button>
+    </div>
+  </div>
+</div>
+
 <!-- inline popup -->
 <div id="ipop">
   <div id="ipop-title"></div>
@@ -1061,6 +1098,69 @@ function hrLink(){
     if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(link).then(done,ask);
     else ask();
   },function(e){setSaveState('err','⚠ '+((e&&e.message)||e));});
+}
+// ── 📋 คัดลอกลงชีต HR ──
+/* ชีตที่ HR ให้หัวหน้ากรอกทุกวัน (วันที่ · แผนก · คนมา · OS เสริม · OT) — คิดจากตารางกะ (RosterCalc.hrDay)
+   คัดลอกเป็นข้อความคั่นแท็บ แถวละวัน ไปวางที่ช่อง A ในชีต ลงครบ 12 ช่อง · เหตุผล G–H เว้นว่างให้เลือกในชีต
+   OS เสริมที่ขอไว้แต่ยังไม่ใส่มาจริง ช่อง F ว่าง + เตือน — ไม่เดาตัวเลขให้ HR
+   เปิดจากปุ่มบนสุด: ก่อนเที่ยงเป็นเมื่อวาน (กะบ่ายจบเที่ยงคืน) หลังเที่ยงเป็นวันนี้ · เปิดจากบอร์ดรายวัน = วันที่ดูอยู่ */
+var _hrsRows=[];
+var HRS_COLS=[['A','วันที่'],['B','แผนก'],['C','พนักงานประจำ (คน)'],['D','OS ประจำ (คน)'],['E','OS เสริม ขอ (คน)'],['F','OS เสริม มาจริง (คน)'],
+  ['G','เหตุผลเรียก OS เสริม'],['H','รายละเอียด'],['I','OT พนักงาน (ชม.)'],['J','คนทำ OT พนักงาน'],['K','OT Outsource (ชม.)'],['L','คนทำ OT Outsource']];
+function openHrs(d){
+  if(!d){var t=today();d=new Date().getHours()<12?addD(t,-1):t;}
+  document.getElementById('hrs-from').value=d;document.getElementById('hrs-to').value=d;
+  closeInline();closeCell();hrsRender();
+  document.getElementById('hr-modal').classList.add('open');
+}
+function hrsPick(a,b){var t=today();document.getElementById('hrs-from').value=addD(t,a);document.getElementById('hrs-to').value=addD(t,b);hrsRender();}
+function hrsRender(){
+  var f=document.getElementById('hrs-from').value,t=document.getElementById('hrs-to').value,td=today(),data=_data(),ok=/^\d{4}-\d\d-\d\d$/;
+  if(ok.test(f)&&ok.test(t)&&f>t){var x=f;f=t;t=x;}
+  var days=[];if(ok.test(f)&&ok.test(t))for(var d=f;d<=t&&days.length<62;d=addD(d,1))days.push(d);
+  document.getElementById('hrs-chips').innerHTML=[['เมื่อวาน',-1,-1],['วันนี้',0,0],['7 วันก่อน',-7,-1]].map(function(c){
+    return '<button type="button" class="rchip" aria-pressed="'+(f===addD(td,c[1])&&t===addD(td,c[2]))+'" onclick="hrsPick('+c[1]+','+c[2]+')">'+c[0]+'</button>';}).join('');
+  var h='<thead><tr class="hrs-col">'+HRS_COLS.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+'</tr><tr>'+
+    HRS_COLS.map(function(c){return '<th>'+c[1]+'</th>';}).join('')+'</tr></thead><tbody>',warn=[];
+  _hrsRows=[];
+  days.forEach(function(d){
+    var r=RC.hrDay(data,d);
+    if(!r){h+='<tr class="na"><td>'+d+'</td><td colspan="11">ไม่อยู่ในคาบไหน — ไม่คัดลอกวันนี้</td></tr>';return;}
+    _hrsRows.push(r);
+    if(r.miss.length)warn.push(thd(d)+' ขอ OS เสริม'+r.miss.map(function(id){return SH.name(shiftDefs,d,id);}).join(' / ')+'ไว้ แต่ยังไม่ใส่มาจริง — ช่อง F จะว่าง (ใส่ที่แถว OS เสริม · มาจริง ก่อนแล้วค่อยคัดลอก)');
+    if(d>=td)warn.push(thd(d)+(d===td?' ยังไม่จบวัน':' ยังมาไม่ถึง')+' — OT กับ OS เสริมมาจริงอาจยังไม่ครบ');
+    h+='<tr>'+RC.hrCells(r).map(function(v,i){
+      if(i===5&&r.miss.length)return '<td class="miss" title="ยังไม่ใส่ OS เสริมมาจริง — ช่องนี้จะว่าง">?</td>';
+      if(i===6||i===7)return '<td class="hrs-g" title="เว้นว่าง — เลือกในชีต HR"></td>';
+      return '<td>'+esc(String(v))+'</td>';}).join('')+'</tr>';
+  });
+  if(!days.length)h+='<tr class="na"><td colspan="12">เลือกวันก่อน</td></tr>';
+  document.getElementById('hrs-tbl').innerHTML=h+'</tbody>';
+  document.getElementById('hrs-warn').innerHTML=warn.map(function(w){return '<div>⚠ '+esc(w)+'</div>';}).join('');
+  var b=document.getElementById('hrs-copy');b.disabled=!_hrsRows.length;
+  b.textContent='📋 คัดลอก'+(_hrsRows.length>1?' '+_hrsRows.length+' แถว':'');
+}
+/* คัดลอกลงคลิปบอร์ด — เบราว์เซอร์ไม่ยอมก็เปิดกล่องข้อความให้กด Ctrl+C เอง */
+function copyText(t){
+  var old=function(){return new Promise(function(ok,no){
+    var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:-9999px;top:0';
+    document.body.appendChild(a);a.select();var r=false;try{r=document.execCommand('copy');}catch(e){}
+    document.body.removeChild(a);if(r)ok();else no(new Error('copy'));
+  });};
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).catch(old);
+  return old();
+}
+function hrsCopy(){
+  if(!_hrsRows.length)return;
+  var t=RC.hrTsv(_hrsRows),n=_hrsRows.length,b=document.getElementById('hrs-copy');
+  copyText(t).then(function(){
+    b.textContent='✓ คัดลอกแล้ว — ไปวางในชีตได้เลย';
+    setSaveState('ok','📋 คัดลอก '+n+' แถวแล้ว — วางที่ช่อง A ในชีต HR (Ctrl+V)',true);
+  },function(){
+    var w=document.getElementById('hrs-warn');
+    w.innerHTML='<div>คัดลอกเองไม่ได้ — กด Ctrl+C ที่กล่องนี้ แล้วไปวางในชีต</div><textarea readonly aria-label="ข้อความสำหรับวางในชีต HR"></textarea>';
+    var a=w.querySelector('textarea');a.value=t;a.focus();a.select();
+  });
 }
 function exportFile(){
   var file={app:'WMS Management by gun',kind:'roster',at:Date.now(),data:_data()};
@@ -1635,6 +1735,7 @@ function renderBoard(){
     var fl=(b.hol?'<span class="f-hol">🏖️ วันหยุด — '+esc(b.hol)+'</span>':'')+(b.pro?'<span class="f-pro">วันโปรฯ</span>':'')+(b.last?'<span class="f-last">วันสุดท้ายคาบ</span>':'');
     if(fl)h+='<div class="bd-flag">'+fl+'</div>';
     h+='<div class="bd-grid">'+b.shifts.map(function(s){return bdCard(b,s);}).join('')+'</div>';
+    h+='<div class="bd-hr"><button type="button" class="btn-sec" onclick="openHrs('+jsAttr(d)+')" title="แถวของวันนี้สำหรับชีตที่ HR ให้กรอก">📋 คัดลอกลงชีต HR</button></div>';
     h+='<p class="bd-hint">แตะชื่อ = ลา / ขาด / หยุด / สาย / OT · แตะตัวเลขคนมา = ตั้งขั้นต่ำ'+(PHQ&&PHQ.matches?' · ปัดซ้าย-ขวาเปลี่ยนวัน':'')+'</p>';
   }
   var out=document.getElementById('schedule-out');
@@ -2406,7 +2507,7 @@ document.addEventListener('keydown',function(e){
     if(document.getElementById('ipop').style.display==='block')saveInline();
     else if(document.getElementById('kpi-overlay').classList.contains('open'))saveKPIInp();
   }
-  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ox-modal');gReturn();}
+  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('hr-modal');closeModal('ox-modal');gReturn();}
 });
 
 // ── เก็บบนแอปทีม (Supabase ของทีม) — ทุกเครื่องในทีมเห็นชุดเดียวกัน ──
