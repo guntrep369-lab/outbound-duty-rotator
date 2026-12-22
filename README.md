@@ -746,6 +746,15 @@ from 21 Jan 2570 the old Sheet is imported and kept read-only.
   nobody is due, รอตรวจ, days to HR). The menu item shows the รอตรวจ count and is hidden from staff who
   are not on the list. Head jobs 🎲 เทียบสลิปเติมน้ำมัน (21st) and ⛽ พิมพ์ใบเติมน้ำมัน ส่ง HR (22nd), from 21 Jan
   2570.
+- **🔔 Phone reminders** (migration `team_v13_fuel_remind`, applied 2026-12-22): `team_private.fuel_tick`
+  runs inside the 5-minute `team_private.tick` and uses the same queue and sender as the shift-end
+  reminders (kind `fuel`, once per person per day). Four reminders, times in ⚙ ตั้งค่า (empty = off):
+  the person due who has not pressed ถึงปั๊ม (07:30), someone who has not pressed กลับคลัง (09:30, not
+  imported rows), nobody has gone yet → head + the leads in that shift (08:00), and the workday before HR
+  is due → head + checkers (09:00, with the รอตรวจ count). Who is due comes from the shift plan the head's
+  device sends (`team_plan`); nothing is sent while nobody on the fuel list is on. Staff on the list without
+  a phone set up see a 🔔 เปิดเตือนบนมือถือ strip on their card; the head sees who has it on under the
+  reminder times.
 - **HR page** [`fuel/hr.html`](public/team/fuel/hr.html): no login, the same HR code as the ตารางกะ HR page
   (a device that has opened that page gets in straight away). It shows the last closed cycle, counted days
   only, with view / print per person.
@@ -763,7 +772,8 @@ for them. Realtime is on for `fuel_rec`.
 Tests: [`team-fuel.test.js`](src/data/team-fuel.test.js) (cycle, counts, who is due),
 [`team-fuel-sql.test.js`](src/data/team-fuel-sql.test.js) (the SQL rules on PGlite),
 [`team-fuel-db.test.js`](src/data/team-fuel-db.test.js) (practice mode equals the SQL at every step) and
-[`team-fuel-pages.test.js`](src/data/team-fuel-pages.test.js) (pages wired together, card, A4 page).
+[`team-fuel-pages.test.js`](src/data/team-fuel-pages.test.js) (pages wired together, card, A4 page),
+[`team-fuel-remind-sql.test.js`](src/data/team-fuel-remind-sql.test.js) (who gets which phone reminder, when).
 
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),

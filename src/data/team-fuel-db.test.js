@@ -117,6 +117,12 @@ async function story(side, clock) {
   await step('A ไม่ใช่ object', () => api.cfgSave([1]));
   await step('A ค่าเดินทาง 60.555 + ชื่อปั๊มเป็นเลข', () => api.cfgSave({ rate: 60.555, station: 123 }));
   await step('A ค่าเดินทางเป็นข้อความ', () => api.cfgSave({ rate: '60', station: 'ปั๊มสมมติ', due_shift: 'prev' }));
+  // เตือนบนมือถือ: 'HH:MM' หรือว่าง (ไม่เตือน)
+  await step('A เวลาเตือนผิดรูป', () => api.cfgSave({ rm_arr: '7 โมงครึ่ง' }));
+  await step('A เวลาเตือนเป็นตัวเลข', () => api.cfgSave({ rm_ret: 930 }));
+  await step('A เวลาเตือน null', () => api.cfgSave({ rm_none: null }));
+  await step('A เวลาเตือน 24:00', () => api.cfgSave({ rm_hr: '24:00' }));
+  await step('A เวลาเตือน', () => api.cfgSave({ rm_arr: ' 07:15 ', rm_ret: '', rm_none: '08:10', rm_hr: '10:00' }));
   await step('A รายชื่อไม่ใช่ array', () => api.peopleSave({}));
   await step('A รายชื่อไม่มีชื่อ', () => api.peopleSave([{ emp: ' ', kind: 'main' }]));
   await step('A รายชื่อไม่อยู่ในตารางกะ', () => api.peopleSave([{ emp: 'นายใคร ไม่รู้', kind: 'main' }]));
@@ -256,6 +262,13 @@ async function story(side, clock) {
   await step('A กู้ไม่มีรายชื่อ', () => api.restore([{ k: 'fuel/rec/2026-12', v: [] }]));
   await step('A กู้', () => api.restore(rows));
   await step('A อ่านหลังกู้เท่าเดิม', async () => stable(norm(await api.load(...W), ids)) === stable(before));
+  // ไฟล์สำรองรุ่นก่อน (ไม่มีเวลาเตือน) = ใช้เวลาเตือนที่ตั้งอยู่ · ไฟล์ที่มี = ใช้ของในไฟล์
+  await step('A ตั้งเวลาเตือนก่อนกู้ไฟล์เก่า', () => api.cfgSave({ rm_arr: '07:40', rm_ret: '09:20' }));
+  const old = rows.map((r) => (r.k === 'fuel/cfg' ? { ...r, v: Object.fromEntries(Object.entries(r.v).filter(([k]) => !k.startsWith('rm_'))) } : r));
+  await step('A กู้ไฟล์รุ่นก่อน', () => api.restore(old));
+  await step('A เวลาเตือนหลังกู้ไฟล์รุ่นก่อน', async () => { const c = (await api.load(...W)).cfg; return [c.rm_arr, c.rm_ret, c.rm_none, c.rm_hr]; });
+  await step('A กู้ไฟล์ที่มีเวลาเตือน', () => api.restore(rows));
+  await step('A เวลาเตือนหลังกู้', async () => { const c = (await api.load(...W)).cfg; return [c.rm_arr, c.rm_ret, c.rm_none, c.rm_hr]; });
   await step('A ประวัติหลังกู้', async () => (await api.logList(today, today)).slice(0, 2));
   return out;
 }
@@ -281,5 +294,11 @@ describe('เติมน้ำมัน — โหมดซ้อมกับ S
     expect(get('A เพิ่มแทนวันหยุด').rec).toMatchObject({ flags: ['boss', 'holiday'], src: 'boss', review: 'done' });
     expect(get('A ยก')).toEqual({ added: 3, skipped: 2 });   // วันซ้ำในชุด + วันที่มีอยู่แล้ว = ข้าม
     expect(get('A อ่านหลังกู้เท่าเดิม')).toBe(true);
+    expect(get('A ตั้งค่า')).toMatchObject({ rm_arr: '07:30', rm_ret: '09:30', rm_none: '08:00', rm_hr: '09:00' });   // ค่าเริ่ม
+    for (const k of ['A เวลาเตือนผิดรูป', 'A เวลาเตือนเป็นตัวเลข', 'A เวลาเตือน 24:00']) expect(get(k), k).toBe('ERR เวลาเตือนต้องเป็นแบบ 07:30 (ว่าง = ไม่เตือน)');
+    expect(get('A เวลาเตือน null')).toMatch(/^ERR ค่าตั้งค่าไม่ถูกต้อง/);
+    expect(get('A เวลาเตือน')).toMatchObject({ rm_arr: '07:15', rm_ret: '', rm_none: '08:10', rm_hr: '10:00' });
+    expect(get('A เวลาเตือนหลังกู้ไฟล์รุ่นก่อน')).toEqual(['07:40', '09:20', '08:10', '10:00']);
+    expect(get('A เวลาเตือนหลังกู้')).toEqual(['07:15', '', '08:10', '10:00']);
   }, 60000);
 });

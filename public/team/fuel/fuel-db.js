@@ -29,11 +29,14 @@
   var KEY = 'wms:team:demo:fuel';
   var TABLES = ['fuel_rec'];
   var CFG_KEYS = ['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at',
-    'end_day', 'due_day', 'due_at', 'due_shift', 'rate', 'company', 'head_ob', 'head_tp'];
+    'end_day', 'due_day', 'due_at', 'due_shift', 'rate', 'company', 'head_ob', 'head_tp', 'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'];
+  var RM_KEYS = ['rm_arr', 'rm_ret', 'rm_none', 'rm_hr'];   // เวลาเตือนบนมือถือ · '' = ไม่เตือน
+  var RM_DEF = { rm_arr: '07:30', rm_ret: '09:30', rm_none: '08:00', rm_hr: '09:00' };
   var NUM_KEYS = ['st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'end_day', 'due_day', 'rate'];
   var FLAGS = ['late_arr', 'late_ret', 'out_st', 'out_wh', 'nogps_st', 'nogps_wh', 'holiday', 'edited', 'boss'];
   var HR_FLAGS = ['late_arr', 'late_ret', 'holiday', 'edited', 'boss'];
   var HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var HM_OR_NONE = /^(([01]\d|2[0-3]):[0-5]\d)?$/;
   var ROLE_NAME = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน' };
   var BAD_CFG = 'ค่าตั้งค่าไม่ถูกต้อง — ดูช่วงที่ใส่ได้ใต้แต่ละช่อง';
 
@@ -90,7 +93,8 @@
   function cfgText(k, v) { return v == null ? '' : k === 'rate' ? Number(v).toFixed(2) : typeof v === 'string' ? v : String(v); }
   function blankCfg(at) {
     return { station: '', st_lat: null, st_lng: null, wh_lat: null, wh_lng: null, radius: 300, open_at: '06:00', late_at: '08:00', back_at: '10:00',
-      end_day: 20, due_day: 22, due_at: '12:00', due_shift: 'next', rate: null, company: '', head_ob: '', head_tp: '', at: at, by: '' };
+      end_day: 20, due_day: 22, due_at: '12:00', due_shift: 'next', rate: null, company: '', head_ob: '', head_tp: '',
+      rm_arr: RM_DEF.rm_arr, rm_ret: RM_DEF.rm_ret, rm_none: RM_DEF.rm_none, rm_hr: RM_DEF.rm_hr, at: at, by: '' };
   }
 
   /* ── แปลงค่าตั้งค่าแบบ jsonb_populate_record (ผิด = BAD_CFG) ── */
@@ -122,6 +126,7 @@
     x.rate = r;
     x.company = asText(n.company); need(x.company !== null && Array.from(x.company).length <= 120);
     ['head_ob', 'head_tp'].forEach(function (k) { x[k] = asText(n[k]); need(x[k] !== null && Array.from(x[k]).length <= 80); });
+    RM_KEYS.forEach(function (k) { x[k] = asText(n[k]); need(x[k] !== null && HM_OR_NONE.test(x[k])); });
     return pickAll(x, CFG_KEYS);
   }
 
@@ -133,7 +138,11 @@
     function stamp() { return new Date().toISOString(); }
     function blank() { return { cfg: blankCfg(stamp()), people: [], boss: [], rec: [], log: [] }; }
     function load() {
-      try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && Array.isArray(s.rec) && isObj(s.cfg)) return s; } catch (e) {}
+      try {
+        var s = JSON.parse((store && store.getItem(key)) || 'null');
+        // ข้อมูลซ้อมรุ่นก่อนไม่มีเวลาเตือน = ค่าเริ่ม (แบบ add column ... default ของ SQL)
+        if (s && Array.isArray(s.rec) && isObj(s.cfg)) { RM_KEYS.forEach(function (k) { if (!has(s.cfg, k)) s.cfg[k] = RM_DEF[k]; }); return s; }
+      } catch (e) {}
       return blank();
     }
     function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
@@ -331,6 +340,7 @@
         var o = cfgOut(S.cfg), n = clone(o);
         CFG_KEYS.forEach(function (k) { if (has(p, k)) n[k] = typeof p[k] === 'string' && NUM_KEYS.indexOf(k) < 0 ? p[k].replace(/^ +| +$/g, '') : p[k]; });
         ['open_at', 'late_at', 'back_at', 'due_at'].forEach(function (k) { if (!HM.test(asText(n[k]) || '')) throw fail('เวลาต้องเป็นแบบ 06:00'); });
+        RM_KEYS.forEach(function (k) { if (!HM_OR_NONE.test(asText(n[k]) || '')) throw fail('เวลาเตือนต้องเป็นแบบ 07:30 (ว่าง = ไม่เตือน)'); });
         if ((n.st_lat === null) !== (n.st_lng === null) || (n.wh_lat === null) !== (n.wh_lng === null)) throw fail('พิกัดต้องมีทั้งละติจูดและลองจิจูด');
         var x = populate(n);
         if (x.late_at < x.open_at) throw fail('เวลาเกินกำหนดต้องไม่ก่อนเวลาเริ่มกด');
@@ -468,6 +478,8 @@
           !full(log, ['id', 'at', 'by', 'act', 'field', 'old', 'new', 'why']) || (cfg && !full([cfg], ['radius', 'open_at', 'late_at', 'back_at', 'end_day', 'due_day', 'due_at', 'due_shift']))) {
           throw fail('ไฟล์เติมน้ำมันเสีย กู้ไม่ได้');
         }
+        // ไฟล์สำรองรุ่นก่อนไม่มีเวลาเตือน = ใช้ที่ตั้งอยู่ตอนนี้ (แบบ fuel_restore)
+        if (cfg) cfg = Object.assign(pickAll(S.cfg, RM_KEYS), cfg);
         var D = { cfg: cfg ? populateAll(cfg) : clone(S.cfg), boss: S.boss.slice(),
           people: pp.map(function (x) { return pickAll(x, ['emp', 'kind', 'fname', 'code', 'pos', 'active', 'sort', 'at', 'by']); }),
           rec: rec.map(function (x) { return pickAll(x, REC_KEYS); }),

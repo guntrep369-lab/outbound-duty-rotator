@@ -1522,6 +1522,7 @@ end $$;
 --   • ทุก 5 นาที team_private.tick() (ตั้งใน supabase/team-server.sql) ดูแผนกะ → เข้าคิว team_push_outbox
 --     → ตัวส่ง supabase/functions/team-notify ส่งถึงมือถือ · หัวหน้ายังไม่บันทึกตั้งค่า (team_remind_cfg) = ไม่เตือนเลย
 --   • กุญแจส่ง (VAPID) ตัวส่งสร้างเองครั้งแรก เก็บใน team_private ซึ่งไม่มีใครอ่านผ่านเว็บได้
+--   • เติมน้ำมัน (team_v13_fuel_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ตั้งเวลาในหน้าเติมน้ำมัน (fuel_cfg.rm_*) ดู team_private.fuel_tick
 -- ════════════════════════════════════════════════════════════════════════════
 create schema if not exists team_private;
 revoke all on schema team_private from public;
@@ -1575,7 +1576,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'test')),
+  kind    text not null check (kind in ('end', 'late', 'test', 'fuel')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1588,6 +1589,9 @@ create index if not exists team_push_outbox_unsent on public.team_push_outbox (i
 create index if not exists team_push_outbox_user on public.team_push_outbox (user_id, at);
 -- เรื่องเดียวกันเตือนคนเดียวกันครั้งเดียว (tag มีวัน + กะอยู่แล้ว)
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
+-- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้
+alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel'));
 
 alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
@@ -1706,6 +1710,12 @@ begin
       end if;
     end loop;
   end if;
+  -- เติมน้ำมัน (ตั้งเวลาในหน้าเติมน้ำมัน ไม่ขึ้นกับตั้งค่าเตือนปิดกะ) · ส่วนนี้พัง เตือนปิดกะยังไปตามปกติ
+  begin
+    n := n + team_private.fuel_tick(v_now);
+  exception when others then
+    raise warning 'fuel_tick: %', sqlerrm;
+  end;
   if exists (select 1 from public.team_push_outbox where sent_at is null and tries < 3 and at > v_now - interval '1 day') then
     perform team_private.push_kick();
   end if;
@@ -1871,6 +1881,11 @@ create table if not exists public.fuel_cfg (
   by        text not null default ''
 );
 insert into public.fuel_cfg (id) values (1) on conflict (id) do nothing;
+-- เตือนบนมือถือ (team_v13_fuel_remind) เวลาไทย 'HH:MM' · '' = ไม่เตือนเรื่องนั้น · เตือนเฉพาะคนที่ใช้งานอยู่ (ดู team_private.fuel_tick)
+alter table public.fuel_cfg add column if not exists rm_arr  text not null default '07:30' check (rm_arr  ~ '^(([01]\d|2[0-3]):[0-5]\d)?$');  -- เวรยังไม่กดถึงปั๊ม → คนที่ต้องไป
+alter table public.fuel_cfg add column if not exists rm_ret  text not null default '09:30' check (rm_ret  ~ '^(([01]\d|2[0-3]):[0-5]\d)?$');  -- ยังไม่กดกลับคลัง → คนนั้น
+alter table public.fuel_cfg add column if not exists rm_none text not null default '08:00' check (rm_none ~ '^(([01]\d|2[0-3]):[0-5]\d)?$');  -- ยังไม่มีใครไป → หัวหน้ากะในกะ + หัวหน้า
+alter table public.fuel_cfg add column if not exists rm_hr   text not null default '09:00' check (rm_hr   ~ '^(([01]\d|2[0-3]):[0-5]\d)?$');  -- วันทำการก่อนส่ง HR → หัวหน้า + คนตรวจ
 
 -- คนที่ไปเติมน้ำมัน: emp = ชื่อในตารางกะ · main ประจำ / spare สำรอง · ชื่อเต็ม รหัส ตำแหน่ง ไว้พิมพ์บนเอกสาร
 create table if not exists public.fuel_people (
@@ -2229,7 +2244,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   who text := public.fuel_who('head'); c public.fuel_cfg := public.fuel_conf(); o jsonb; n jsonb; x public.fuel_cfg; k text;
   keys text[] := array['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at',
-    'end_day', 'due_day', 'due_at', 'due_shift', 'rate', 'company', 'head_ob', 'head_tp'];
+    'end_day', 'due_day', 'due_at', 'due_shift', 'rate', 'company', 'head_ob', 'head_tp', 'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'];
 begin
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
   o := to_jsonb(c);
@@ -2240,6 +2255,9 @@ begin
   for k in select unnest(array['open_at', 'late_at', 'back_at', 'due_at']) loop
     if coalesce(n ->> k, '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'เวลาต้องเป็นแบบ 06:00' using errcode = 'P0001'; end if;
   end loop;
+  for k in select unnest(array['rm_arr', 'rm_ret', 'rm_none', 'rm_hr']) loop
+    if coalesce(n ->> k, '') !~ '^(([01]\d|2[0-3]):[0-5]\d)?$' then raise exception 'เวลาเตือนต้องเป็นแบบ 07:30 (ว่าง = ไม่เตือน)' using errcode = 'P0001'; end if;
+  end loop;
   if (n -> 'st_lat' = 'null'::jsonb) <> (n -> 'st_lng' = 'null'::jsonb) or (n -> 'wh_lat' = 'null'::jsonb) <> (n -> 'wh_lng' = 'null'::jsonb) then
     raise exception 'พิกัดต้องมีทั้งละติจูดและลองจิจูด' using errcode = 'P0001';
   end if;
@@ -2248,7 +2266,7 @@ begin
     update public.fuel_cfg set station = x.station, st_lat = x.st_lat, st_lng = x.st_lng, wh_lat = x.wh_lat, wh_lng = x.wh_lng,
       radius = x.radius, open_at = x.open_at, late_at = x.late_at, back_at = x.back_at, end_day = x.end_day, due_day = x.due_day,
       due_at = x.due_at, due_shift = x.due_shift, rate = x.rate, company = x.company, head_ob = x.head_ob, head_tp = x.head_tp,
-      at = now(), by = who
+      rm_arr = x.rm_arr, rm_ret = x.rm_ret, rm_none = x.rm_none, rm_hr = x.rm_hr, at = now(), by = who
     where id = 1 returning * into x;
   exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range or datatype_mismatch then
     raise exception 'ค่าตั้งค่าไม่ถูกต้อง — ดูช่วงที่ใส่ได้ใต้แต่ละช่อง' using errcode = 'P0001';
@@ -2481,6 +2499,9 @@ begin
     delete from public.fuel_rec where true;
     delete from public.fuel_people where true;
     if v_cfg is not null then
+      -- ไฟล์สำรองรุ่นก่อนไม่มีเวลาเตือน = ใช้ที่ตั้งอยู่ตอนนี้
+      v_cfg := coalesce((select jsonb_build_object('rm_arr', c.rm_arr, 'rm_ret', c.rm_ret, 'rm_none', c.rm_none, 'rm_hr', c.rm_hr)
+        from public.fuel_cfg c where c.id = 1), '{}'::jsonb) || v_cfg;
       x := jsonb_populate_record(null::public.fuel_cfg, v_cfg || '{"id": 1}'::jsonb);
       delete from public.fuel_cfg where true;
       insert into public.fuel_cfg values (x.*);
@@ -2496,6 +2517,121 @@ begin
   perform public.fuel_note(null, null, 'restore', '', '', jsonb_array_length(v_rec) || ' รายการ', '', who);
   return jsonb_build_object('people', jsonb_array_length(v_pp), 'recs', jsonb_array_length(v_rec), 'log', jsonb_array_length(v_log));
 end $$;
+
+-- ── เตือนบนมือถือ (team_v13_fuel_remind) — team_private.tick เรียกทุก 5 นาที ────────────────
+--   ใช้คิว / ตัวส่งเดียวกับเตือนปิดกะ (kind 'fuel') · แต่ละเรื่องเตือนคนละครั้งต่อวัน (tag) · ข้อความไม่มีชื่อคน
+--   ยังไม่มีใครในรายชื่อเปิดใช้งาน = ไม่เตือนเลย · ใครอยู่กะไหนดูจากแผนกะ (team_plan) ที่เครื่องหัวหน้า / หัวหน้ากะส่งขึ้นมา
+--   กะที่ไปเติม = กะที่เข้าเร็วสุดของวัน · คนที่ต้องไป = คนประจำที่เข้ากะนั้น (ไม่มีสักคน = คนสำรองที่เข้ากะ) แบบเดียวกับ fuel.js duty
+
+/** เวลาไทย hm ของวัน d เป็น timestamptz */
+create or replace function team_private.fuel_at(d date, p_hm text) returns timestamptz
+language sql stable set search_path = '' as $$ select ((d + p_hm::time) - interval '7 hours') at time zone 'UTC' $$;
+
+/** ตอนนี้อยู่ในช่วงเตือนเรื่องนั้นไหม (ตั้งแต่เวลาที่ตั้ง ไม่เกิน p_mins นาที — ตัวจับเวลาสะดุดก็ยังเตือนทัน) */
+create or replace function team_private.fuel_win(p_now timestamptz, d date, p_hm text, p_mins integer) returns boolean
+language sql stable set search_path = '' as $$
+  select p_hm <> '' and p_now >= team_private.fuel_at(d, p_hm) and p_now < team_private.fuel_at(d, p_hm) + make_interval(mins => p_mins)
+$$;
+
+/** วันทำการของ HR: จันทร์–ศุกร์ ที่ไม่ใช่วันหยุดในตารางกะ (fuel.js workday) */
+create or replace function team_private.fuel_wd(d date) returns boolean
+language sql stable security definer set search_path = '' as $$ select extract(isodow from d) < 6 and not public.fuel_hol(d) $$;
+
+/** วันส่ง HR ของรอบที่ปิดวัน p_end (fuel.js dueOf) */
+create or replace function team_private.fuel_due(p_end date, c public.fuel_cfg) returns date
+language plpgsql stable security definer set search_path = '' as $$
+declare y integer := extract(year from p_end); m integer := extract(month from p_end); d date; i integer := 0;
+begin
+  if c.due_day <= c.end_day then m := m + 1; if m > 12 then m := 1; y := y + 1; end if; end if;
+  d := make_date(y, m, c.due_day);
+  while not team_private.fuel_wd(d) and i < 31 loop
+    d := d + case when c.due_shift = 'prev' then -1 else 1 end; i := i + 1;
+  end loop;
+  return d;
+end $$;
+
+/** "ศ. 22 ม.ค." */
+create or replace function team_private.fuel_dm(d date) returns text
+language sql immutable set search_path = '' as $$
+  select (array['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'])[extract(dow from d)::integer + 1] || ' ' || extract(day from d)::integer || ' ' ||
+    (array['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'])[extract(month from d)::integer]
+$$;
+
+/** เข้าคิวเตือนเติมน้ำมันรอบนี้ · คืนจำนวนข้อความ */
+create or replace function team_private.fuel_tick(p_now timestamptz) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  t date := team_private.bkk(p_now); c public.fuel_cfg; r public.team_plan; has_plan boolean; went boolean;
+  goes text[] := '{}'; spare boolean := false; u record; n integer := 0; e date; s date; due date; rd date; k integer;
+begin
+  select * into c from public.fuel_cfg where id = 1;
+  if not found or not exists (select 1 from public.fuel_people where active) then return 0; end if;
+  select * into r from public.team_plan where day = t order by start_at limit 1;
+  has_plan := found;
+  went := exists (select 1 from public.fuel_rec where day = t);
+  if has_plan then
+    select coalesce(array_agg(emp), '{}') into goes from public.fuel_people where active and kind = 'main' and emp = any (r.emps);
+    if cardinality(goes) = 0 then
+      select coalesce(array_agg(emp), '{}') into goes from public.fuel_people where active and kind = 'spare' and emp = any (r.emps);
+      spare := cardinality(goes) > 0;
+    end if;
+  end if;
+
+  -- 1) เวรวันนี้ยังไม่มีใครกดถึงปั๊ม → คนที่ต้องไป
+  if not went and cardinality(goes) > 0 and team_private.fuel_win(p_now, t, c.rm_arr, 120) then
+    for u in select m.user_id from public.team_members m where m.active and m.emp = any (goes) loop
+      if team_private.notify(u.user_id, 'fuel', 'ยังไม่ได้กดถึงปั๊ม',
+        case when spare then 'วันนี้คนประจำไม่มา · ถ้าไปเติมแทน ถึงปั๊มแล้วแตะเพื่อกด "ถึงปั๊ม"'
+             else 'วันนี้เป็นเวรเติมน้ำมัน · ถึงปั๊มแล้วแตะเพื่อกด "ถึงปั๊ม"' end,
+        'fuel/', 'fuel-arr|' || t) then n := n + 1; end if;
+    end loop;
+  end if;
+
+  -- 2) กดถึงปั๊มแล้ว ยังไม่กดกลับคลัง → คนนั้น (รายการที่ยกจากชีตเดิมไม่นับ)
+  if team_private.fuel_win(p_now, t, c.rm_ret, 180) then
+    for u in select m.user_id from public.fuel_rec x join public.team_members m on m.active and m.emp = x.emp
+             where x.day = t and x.ret_at is null and x.src <> 'import' loop
+      if team_private.notify(u.user_id, 'fuel', 'ยังไม่ได้กดกลับคลัง', 'กลับถึงคลังแล้วแตะเพื่อกด "กลับถึงคลัง"',
+        'fuel/', 'fuel-ret|' || t) then n := n + 1; end if;
+    end loop;
+  end if;
+
+  -- 3) ยังไม่มีใครไปเติม → หัวหน้ากะที่เข้ากะนั้น + หัวหน้า (กะนั้นไม่มีใครเข้าเลย / ไม่มีแผนกะ = ไม่เตือน)
+  if not went and has_plan and cardinality(r.emps) > 0 and team_private.fuel_win(p_now, t, c.rm_none, 180) then
+    for u in select m.user_id from public.team_members m
+             where m.active and (m.role = 'head' or (m.role = 'lead' and m.emp = any (r.emps))) loop
+      if team_private.notify(u.user_id, 'fuel', 'ยังไม่มีใครไปเติมน้ำมัน',
+        case when cardinality(goes) = 0 then 'วันนี้ตามตารางกะไม่มีคนเติมน้ำมันเข้า' || r.name || ' · แตะเพื่อดู / บันทึกแทน'
+             else 'เลย ' || c.rm_none || ' แล้ว ยังไม่มีใครกด "ถึงปั๊ม" · แตะเพื่อดู' end,
+        'fuel/', 'fuel-none|' || t) then n := n + 1; end if;
+    end loop;
+  end if;
+
+  -- 4) วันทำการก่อนวันส่ง HR → หัวหน้า + คนตรวจ · ดูรอบนี้กับรอบก่อน (รอบที่มีรายการ)
+  if team_private.fuel_win(p_now, t, c.rm_hr, 180) then
+    e := make_date(extract(year from t)::integer, extract(month from t)::integer, c.end_day);
+    if extract(day from t) > c.end_day then e := (e + interval '1 month')::date; end if;
+    for i in 0..1 loop
+      s := (e - interval '1 month')::date + 1;
+      due := team_private.fuel_due(e, c);
+      rd := due - 1; k := 0;
+      while not team_private.fuel_wd(rd) and k < 31 loop rd := rd - 1; k := k + 1; end loop;
+      if rd = t and exists (select 1 from public.fuel_rec where day between s and e) then
+        select count(*) into k from public.fuel_rec where day between s and e and review = 'wait';
+        for u in select m.user_id from public.team_members m where m.active and (m.role = 'head'
+                   or (m.role in ('lead', 'viewer') and exists (select 1 from public.fuel_boss b where b.user_id = m.user_id))) loop
+          if team_private.notify(u.user_id, 'fuel', 'ใกล้ส่ง HR — เอกสารเติมน้ำมัน',
+            'ส่ง ' || team_private.fuel_dm(due) || ' ก่อน ' || c.due_at || ' · ' ||
+              case when k > 0 then 'ยังรอตรวจ ' || k || ' รายการ · ' else '' end || 'พิมพ์เอกสาร เซ็นให้ครบ 3 คน',
+            'fuel/#doc', 'fuel-hr|' || to_char(e, 'YYYY-MM')) then n := n + 1; end if;
+        end loop;
+      end if;
+      e := (e - interval '1 month')::date;
+    end loop;
+  end if;
+  return n;
+end $$;
+revoke all on all functions in schema team_private from public;
 
 -- ── ใครอ่านอะไรได้ (ตาราง) ─────────────────────────────────────────────────────────
 drop policy if exists fuel_cfg_read on public.fuel_cfg;

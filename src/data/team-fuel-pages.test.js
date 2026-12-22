@@ -129,6 +129,20 @@ describe('หน้าเติมน้ำมัน (fuel/index.html)', () => {
     expect(html).toContain('<b>ไม่ต้องเปิดใน Excel</b>');
     expect(html).toContain('<b>ใส่รหัสให้ครบทุกคน</b>');
   });
+  it('เตือนบนมือถือ: หัวหน้าตั้งเวลา 4 เรื่องในตั้งค่า (ส่งไปกับปุ่มบันทึกค่าตั้งค่า) · เห็นว่าใครในรายชื่อเปิดรับแล้ว · น้องที่ยังไม่เปิดรับมีแถบชวน', () => {
+    expect(html).toContain('<script src="../team-remind.js"></script>');
+    for (const k of ['rm_arr', 'rm_ret', 'rm_none', 'rm_hr']) expect(html).toMatch(new RegExp("\\['" + k + "', '[^']+', 'time', '"));
+    expect(html).toMatch(/var CFG_KEYS = \[[^\]]*'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'\];/);
+    expect(html).toContain('CFG_KEYS.forEach(function (k) {');
+    expect(html).toContain("h += '</div>' + (g[2] ? g[2]() : '');");
+    expect(html).toContain('pushWhoHtml]');
+    expect(html).toContain('who = await RM.open(team).pushWho();');
+    // ชวนเฉพาะคนในรายชื่อที่ใช้งานอยู่ และเครื่องนี้ยังไม่เปิดรับ · ลิงก์ไปหน้าเตือน (คงโหมดซ้อม)
+    expect(html).toContain("if (p && p.active && (sup === 'ok' || sup === 'ios-install')) ask = !(await RM.device(demo, '../'));");
+    expect(html).toContain('<a class="rm-ask" href="../remind/\' + esc(location.search) + \'">🔔 เปิดเตือนบนมือถือ');
+    expect(html).toContain("base: '../' }) + pushAsk();");
+    expect(read('team/remind/index.html')).toContain('คนเติมน้ำมันได้เตือนเมื่อยังไม่กดถึงปั๊ม / กลับคลังด้วย');
+  });
 });
 
 describe('การ์ดกด (fuel-press.js)', () => {

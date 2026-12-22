@@ -30,6 +30,7 @@
 <script src="../../wms-shifts.js"></script>
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
+<script src="../team-remind.js"></script><!-- เครื่องนี้รับเตือนบนมือถือไหม · หัวหน้าดูว่าใครเปิดรับแล้ว -->
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
 <script src="fuel.js"></script>
@@ -94,6 +95,8 @@ select.inp{cursor:pointer}
 .note{font-size:12.5px;color:var(--wms-muted);margin:6px 0 10px;line-height:1.6}
 .box{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .box.warn{border-color:var(--warn);background:var(--warn-bg)}
+.rm-ask{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 14px;border:1px dashed var(--c-go);border-radius:12px;color:var(--c-go);font-weight:600;font-size:13.5px;text-decoration:none;background:var(--wms-surface)}
+.rm-ask:hover{background:var(--c-boss-bg)}
 .box.bad{border-color:var(--bad);background:var(--bad-bg)}
 .h3{font-size:14px;font-weight:700;margin:16px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .empty{text-align:center;padding:26px 10px;color:var(--wms-muted);font-size:13px}
@@ -439,7 +442,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var d = today(), D = duty(d), c = D ? F.cardFor(D, me.emp) : { card: 'none', me: null, sub: null }, rec = recOf(d, me.emp);
     var who = c.me || { kind: p.kind, nick: nick(me.emp) };
     // หน้านี้เปิดเองแล้ว = การ์ดใหญ่เสมอ (การ์ดเล็กของคนสำรองอยู่ในหน้าวันนี้)
-    box.innerHTML = FP.cardHtml({ kind: c.card === 'none' || c.card === 'out' ? 'menu' : 'big', rec: rec, cfg: L.cfg, duty: D, me: who, base: '../' });
+    box.innerHTML = FP.cardHtml({ kind: c.card === 'none' || c.card === 'out' ? 'menu' : 'big', rec: rec, cfg: L.cfg, duty: D, me: who, base: '../' }) + pushAsk();
     if (!p.active) { box.innerHTML = '<div class="box warn">ชื่อของคุณถูกปิดใช้งานในรายชื่อคนเติมน้ำมัน — กดไม่ได้ บอกหัวหน้าถ้าต้องไป</div>'; return; }
     FP.wire(box, {
       api: api, cfg: L.cfg, base: '../', kind: p.kind, sub: c.sub ? c.sub.emp : '',
@@ -808,7 +811,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       ['due_shift', 'วันส่งตรงวันหยุด', 'shift', 'ส. อา. / วันหยุดในตารางกะ']]],
     ['เอกสาร', [['company', 'ชื่อบริษัท', 'text', 'ไม่เกิน 120 ตัว'], ['head_ob', 'หัวหน้า Outbound (เซ็น)', 'text', ''], ['head_tp', 'หัวหน้า Transport (เซ็น)', 'text', ''],
       ['rate', 'ค่าเดินทางต่อวัน (บาท)', 'number', 'ว่าง = เอกสารแสดงแค่จำนวนวัน']]],
+    ['🔔 เตือนบนมือถือ <span class="muted" style="font-weight:400;font-size:12px">ลบเวลาออก = ไม่เตือนเรื่องนั้น · เตือนเฉพาะคนที่ "ใช้งาน" และเปิดรับเตือนในมือถือแล้ว · เรื่องละครั้งต่อวัน</span>',
+      [['rm_arr', 'เวรยังไม่กดถึงปั๊ม', 'time', 'เตือนคนประจำที่เข้ากะ (ไม่มีคนประจำ = คนสำรอง) · มีคนกดแล้วไม่เตือน'],
+        ['rm_ret', 'ยังไม่กดกลับคลัง', 'time', 'เตือนคนที่กดถึงปั๊มแล้วแต่ยังไม่กดกลับ'],
+        ['rm_none', 'ยังไม่มีใครไปเติม', 'time', 'เตือนหัวหน้ากะที่เข้ากะนั้น + หัวหน้า'],
+        ['rm_hr', 'ก่อนวันส่ง HR 1 วันทำการ', 'time', 'เตือนหัวหน้า + คนตรวจ · บอกจำนวนที่ยังรอตรวจ']], pushWhoHtml],
   ];
+  var CFG_KEYS = ['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at', 'end_day', 'due_day', 'due_at', 'due_shift',
+    'company', 'head_ob', 'head_tp', 'rate', 'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'];
   var PEOPLE_EDIT = null;
   function renderSet() {
     var c = L.cfg, h = '<div class="box"><div class="h3" style="margin-top:0">⚙ ค่าตั้งค่า <span class="sp"></span>' + (c.by ? '<span class="muted" style="font-weight:400;font-size:12px">แก้ล่าสุด ' + esc(c.by) + '</span>' : '') + '</div>';
@@ -826,7 +836,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           h += '<label class="lbl">' + f[1] + '<input class="inp" name="' + k + '" type="' + (f[2] === 'number' ? 'text' : f[2]) + '"' + (f[2] === 'number' ? ' inputmode="decimal"' : '') + ' value="' + esc(v == null ? '' : v) + '"><small>' + f[3] + '</small></label>';
         }
       });
-      h += '</div>';
+      h += '</div>' + (g[2] ? g[2]() : '');
     });
     h += '<div class="err" id="s-err"></div><div class="bar" style="margin:6px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="cfg">บันทึกค่าตั้งค่า</button></div></div>';
     h += peopleHtml() + bossHtml() +
@@ -910,7 +920,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var a = b.getAttribute('data-s');
     if (a === 'cfg') return busy(b, async function () {
       var o = {}, B = $('s-body');
-      ['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at', 'end_day', 'due_day', 'due_at', 'due_shift', 'company', 'head_ob', 'head_tp', 'rate'].forEach(function (k) {
+      CFG_KEYS.forEach(function (k) {
         var v = B.querySelector('[name="' + k + '"]').value.trim();
         o[k] = /_lat$|_lng$|^rate$/.test(k) ? (v === '' ? null : v.replace(/,/g, '')) : v;
       });
@@ -933,6 +943,37 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     });
   });
   async function members() { try { UI.members = await team.members(); } catch (e) { UI.members = []; } if (UI.tab === 'set') renderSet(); }
+
+  /* ── เตือนบนมือถือ: คนในรายชื่อที่เครื่องนี้ยังไม่เปิดรับ = ชวนเปิด · หัวหน้าเห็นว่าใครเปิดแล้ว (ไม่เกินนาทีละครั้ง) ── */
+  var PUSH = { ask: false, who: null, at: 0 };
+  async function pushCheck() {
+    var RM = window.TeamRemind;
+    if (!RM || !team || !L || Date.now() - PUSH.at < 60000) return;
+    PUSH.at = Date.now();
+    var demo = team.mode === 'demo', p = L.me.fuel, ask = false, who = PUSH.who;
+    try {
+      var sup = RM.support(demo);
+      if (p && p.active && (sup === 'ok' || sup === 'ios-install')) ask = !(await RM.device(demo, '../'));
+    } catch (e) { ask = false; }
+    if (isHead()) { try { who = await RM.open(team).pushWho(); } catch (e) { who = null; } }
+    if (ask !== PUSH.ask || JSON.stringify(who) !== JSON.stringify(PUSH.who)) { PUSH.ask = ask; PUSH.who = who; if (!dlg.open) render(); }
+  }
+  function pushAsk() {
+    return PUSH.ask ? '<a class="rm-ask" href="../remind/' + esc(location.search) + '">🔔 เปิดเตือนบนมือถือ — จะได้ไม่ลืมกดถึงปั๊ม / กลับคลัง</a>' : '';
+  }
+  /** ในตั้งค่า: คนในรายชื่อที่ใช้งานอยู่ เปิดรับเตือนในมือถือแล้วหรือยัง */
+  function pushWhoHtml() {
+    if (!PUSH.who || !UI.members) return '';
+    var on = [], off = [], none = [];
+    L.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
+      var m = UI.members.filter(function (x) { return x.emp === p.emp && x.active; })[0], nk = esc(nick(p.emp) || p.emp);
+      if (!m) none.push(nk); else if (PUSH.who[m.user_id] > 0) on.push(nk); else off.push(nk);
+    });
+    if (!on.length && !off.length && !none.length) return '<p class="note" style="margin:2px 0 0">ยังไม่มีใครในรายชื่อเปิดใช้งาน — ยังไม่เตือนใคร</p>';
+    return '<p class="note" style="margin:2px 0 0">เปิดรับเตือนในมือถือแล้ว: ' + (on.join(' · ') || '—') +
+      (off.length ? ' · <b>ยังไม่เปิด: ' + off.join(' · ') + '</b> (ให้เข้าเมนู 🔔 เตือนปิดกะ แล้วกด "เปิดรับเตือนในเครื่องนี้")' : '') +
+      (none.length ? ' · ไม่มีบัญชีในแอป (ไม่ได้รับเตือน): ' + none.join(' · ') : '') + '</p>';
+  }
 
   /* ── ยกข้อมูลจากชีตเดิม (CSV ของแท็บ CheckIns) — อ่าน / ตรวจทุกแถวใน TeamFuel.oldImport ก่อนส่ง ── */
   $('f-import').addEventListener('change', function () {
@@ -1019,8 +1060,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     await load();
     route();
     if (role === 'head') members();
+    pushCheck();
     if (api.onChange) api.onChange(function () { clearTimeout(reloadT); reloadT = setTimeout(reload, 700); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && L) { reload(); if (sync) sync.poll(); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && L) { reload(); pushCheck(); if (sync) sync.poll(); } });
     window.addEventListener('storage', function (e) { if (e.key === ROSTER_KEY) { R = readRoster(); if (!dlg.open) render(); } });
     setInterval(function () { if (!document.hidden && L && !dlg.open && (UI.tab === 'over' || UI.tab === 'me')) render(); }, 60000);
   });
