@@ -6,6 +6,8 @@
  *
  * build(data, now) → {
  *   date, dateText, greet, holiday,
+ *   notes: {today:[{kind, name, from, to}], tomorrow:[…]}   โปร / กิจกรรม / วันสำคัญ / ท้ายคาบ (RosterCalc.periodNotes)
+ *          วันนี้ไม่มีวันหยุด (ขึ้นที่ holiday อยู่แล้ว) · พรุ่งนี้ไม่ซ้ำกับที่วันนี้มีอยู่ (โปรหลายวันขึ้นครั้งเดียว)
  *   shifts: [{id, name, time, now, ended, art, staff, os, extra, extraReq, total,
  *             people:[{name, nick, os}], done:{time, by}|null}],   เรียงตามเวลาเข้า
  *   leave: [{name, nick, label, shift}]      ลา / ขาด วันนี้ (ทุกกะ)
@@ -125,9 +127,17 @@
       err = { accuracy: em.accuracy, oneIn: em.oneIn, escaped: em.escaped, caught: em.caught, unanswered: em.unanswered.length, partial: em.partial };
     }
 
+    // วันนี้ / พรุ่งนี้มีอะไร — โปรบริษัท วันโปรฯ กิจกรรม วันสำคัญ วันสุดท้ายคาบ เริ่มคาบใหม่ (สลับกะ)
+    var tmr = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)), notes = { today: [], tomorrow: [] };
+    if (RC.periodNotes) {
+      notes.today = RC.periodNotes(data, today, today).filter(function (n) { return n.kind !== 'hol'; });
+      var has = function (n) { return notes.today.some(function (x) { return x.kind === n.kind && x.name === n.name && x.from === n.from; }); };
+      notes.tomorrow = RC.periodNotes(data, tmr, tmr).filter(function (n) { return !has(n); });
+    }
+
     return {
       date: today, dateText: dateText(now), greet: greet(now),
-      holiday: RC.holName(data.holidays, today) || '',
+      holiday: RC.holName(data.holidays, today) || '', notes: notes,
       noPeriod: !pa, shifts: shifts, leave: leave, late: late,
       open: openOf(log, today),
       orders: { today: ordersOf(log, today), yDone: yDone }, err: err,

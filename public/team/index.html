@@ -181,6 +181,13 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 .td-hi b{display:block;font-size:19px;line-height:1.3}
 .td-hi span{font-size:13px;color:var(--wms-muted)}
 .td-hol{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;vertical-align:1px}
+/* วันนี้ / พรุ่งนี้มีอะไร (โปรบริษัท วันโปรฯ กิจกรรม …) ข้างวันที่ — สีเดียวกับกล่องใต้ตารางกะ */
+.td-nt{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:1px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#F1F5F9;color:#475569}
+.td-nt.k-promo{background:#FDF2F8;color:#BE185D;box-shadow:inset 0 0 0 1px #F9A8D4}
+.td-nt.k-pro{background:#FFF7ED;color:#C2410C}
+.td-nt.k-event{background:#F0F9FF;color:#0369A1}
+.td-nt.k-hol{background:#FEF2F2;color:#DC2626}
+.td-nt.tmr{font-weight:500}
 .td-sync{font-size:12px;color:var(--wms-faint);white-space:nowrap}
 .td-sync.bad{color:#B45309;font-weight:600}
 .td-shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px}
@@ -976,11 +983,21 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
   /** รูปใน art/ — ยังไม่มีไฟล์ก็ซ่อนตัวเอง หน้าใช้ได้เหมือนเดิม */
   function img(name, cls) { return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + ART + name + '.webp" alt="" onerror="this.classList.add(\'img-gone\')">'; }
   function dshort(s) { var p = String(s).split('-'); return p.length === 3 ? +p[2] + ' ' + MON[+p[1] - 1] : s; }
+  /** วันนี้ / พรุ่งนี้มีอะไร — ป้ายข้างวันที่ (team-today.js notes) · โปรหลายวันบอกว่าถึงวันไหน */
+  var TD_IC = { promo: '🎉', pro: '⚡', event: '📌', day: '📅', last: '⏰', per: '🔄', hol: '🏖️' };
+  function tdNotes(t) {
+    var n = t.notes || { today: [], tomorrow: [] };
+    return n.today.map(function (x) {
+      return '<span class="td-nt k-' + x.kind + '" title="' + esc(x.name) + '">' + (TD_IC[x.kind] || '') + ' ' + esc(x.name) + (x.to > t.date ? ' · ถึง ' + dshort(x.to) : '') + '</span>';
+    }).join('') + n.tomorrow.map(function (x) {
+      return '<span class="td-nt tmr k-' + x.kind + '" title="พรุ่งนี้ · ' + esc(x.name) + '">พรุ่งนี้ ' + (TD_IC[x.kind] || '') + ' ' + esc(x.name) + '</span>';
+    }).join('');
+  }
   function renderHome() {
     [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q + (a.getAttribute('data-h') || ''); });
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
     $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
-    $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '');
+    $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
     $('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +

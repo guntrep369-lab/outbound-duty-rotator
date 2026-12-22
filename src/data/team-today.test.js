@@ -158,6 +158,21 @@ describe('หน้าเข้าสู่ระบบแอปทีม', () =
   });
 });
 
+describe('หน้าวันนี้ — วันนี้ / พรุ่งนี้มีอะไร', () => {
+  const D = { ...DATA, extraPro: [],
+    events: [{ id: 'e1', from: '2026-12-07', to: '2026-12-10', name: 'ลดสมมติ', kind: 'promo' }, { id: 'e2', from: '2026-12-09', name: 'นับสต๊อก', kind: 'event' }] };
+  it('8 ธ.ค.: วันนี้มีโปรบริษัท · พรุ่งนี้กิจกรรม (โปรเดิมไม่ขึ้นซ้ำ)', () => {
+    const t = TD.build(D, at(8, 9));
+    expect(t.notes.today.map((n) => [n.kind, n.name])).toEqual([['promo', 'ลดสมมติ']]);
+    expect(t.notes.tomorrow.map((n) => [n.kind, n.name])).toEqual([['event', 'นับสต๊อก']]);
+  });
+  it('11 ธ.ค.: พรุ่งนี้ 12.12 วันโปรฯ + วันสุดท้ายคาบ · 4 ธ.ค.: พรุ่งนี้วันหยุด (วันนี้ไม่ขึ้นวันหยุดซ้ำกับป้าย)', () => {
+    expect(TD.build(D, at(11, 9)).notes.tomorrow.map((n) => n.kind)).toEqual(['pro', 'last']);
+    expect(TD.build(D, at(4, 9)).notes.tomorrow.map((n) => [n.kind, n.name])).toEqual([['hol', 'วันพ่อแห่งชาติ']]);
+    expect(TD.build(D, at(5, 9)).notes.today).toEqual([]);   // วันหยุด 5 ธ.ค. ขึ้นที่ holiday · วันพ่อไม่ขึ้นซ้ำ
+  });
+});
+
 describe('หน้าแรกแอปทีมใช้หน้าวันนี้', () => {
   const PAGE = read('team/index.html'), LOG = read('team/shiftlog/index.html'), SHELL = read('team/team-shell.js');
 

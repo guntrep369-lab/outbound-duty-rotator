@@ -92,6 +92,28 @@ describe('ข้อมูลของรูป', () => {
   });
 });
 
+describe('รูปบอกว่าสัปดาห์นี้มีอะไร (โปร / วันหยุด / กิจกรรม)', () => {
+  const D = { ...DATA, extraPro: [{ date: '2026-12-09', name: 'โปรเพิ่มเอง' }],
+    events: [{ id: 'e1', from: '2026-12-05', to: '2026-12-08', name: 'ลดสมมติ', kind: 'promo' }, { id: 'e2', from: '2026-12-11', name: 'นับสต๊อก', kind: 'event' }] };
+  it('กล่องใต้ตาราง: เรียงตามวัน · โปรที่เริ่มก่อนสัปดาห์ก็ขึ้น · ไม่มีวันสุดท้ายคาบ / คาบใหม่', () => {
+    const m = W.model(D, '2026-12-07', '2026-12-12');
+    expect(m.notes.map((n) => [n.kind, n.name])).toEqual([
+      ['promo', 'ลดสมมติ'], ['pro', 'โปรเพิ่มเอง'], ['hol', 'วันรัฐธรรมนูญ'], ['event', 'นับสต๊อก'], ['pro', 'วันเลขเบิ้ล 12.12'],
+    ]);
+  });
+  it('หัววันที่: วันโปรฯ (ตามกติกา + เพิ่มเอง) · วันในช่วงโปรบริษัท', () => {
+    const m = W.model(D, '2026-12-07', '2026-12-12');
+    expect(m.days.filter((d) => d.pro).map((d) => d.date)).toEqual([9, 12]);
+    expect(m.days.filter((d) => d.promo).map((d) => d.date)).toEqual([7, 8]);
+  });
+  it('ไม่มีอะไร = กล่องว่าง (ไม่วาด) · วันที่ในกล่อง', () => {
+    expect(W.model({ ...DATA, holidays: [] }, '2026-12-01', '2026-12-03').notes).toEqual([]);
+    expect(W.noteDate('2026-12-25', '2026-12-25')).toBe('ศ 25 ธ.ค.');
+    expect(W.noteDate('2026-12-26', '2026-12-31')).toBe('26–31 ธ.ค.');
+    expect(W.noteDate('2026-12-30', '2027-01-02')).toBe('30 ธ.ค.–2 ม.ค.');
+  });
+});
+
 describe('สองหน้าใช้หน้าต่างทำรูปตัวเดียวกัน', () => {
   it.each(['team/roster/index.html', 'team/roster/hr.html'])('%s โหลด roster-week.js แล้วเรียก RosterWeek.open · แถวขอ OS เสริมมีคลาส osx-req', (f) => {
     const html = read(f);

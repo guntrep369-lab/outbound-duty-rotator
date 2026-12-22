@@ -7,7 +7,9 @@
  *
  * แถว "ขอ OS เสริม" เป็นสีเหลืองเด่นกว่าแถวอื่น เพราะ HR ใช้ตัวเลขนี้ไปเรียกคนเสริม
  * ช่วงวันต้องอยู่ในคาบเดียว — ข้ามคาบแล้วกลุ่มสลับกะ ตารางจะอ่านยาก จึงตัดให้อยู่ในคาบที่วันแรกอยู่
- * รูปไม่แสดงวันโปรฯ กับมาสาย / OT เพราะ HR ใช้ดูว่าใครเข้ากะไหน หยุดวันไหน ลาวันไหน
+ * รูปไม่แสดงมาสาย / OT เพราะ HR ใช้ดูว่าใครเข้ากะไหน หยุดวันไหน ลาวันไหน
+ * ใต้ตารางมีกล่อง "สัปดาห์นี้มีอะไร" (RosterCalc.periodNotes: วันหยุด · โปรบริษัท · วันโปรฯ · กิจกรรม · วันสำคัญ)
+ * หัววันที่: วันโปรฯ ตัวเลขสีส้ม · โปรบริษัทขีดชมพูใต้วันที่ — ทีมเห็นว่าวันไหนงานหนัก
  *
  * ต้องโหลด wms-shifts.js, roster-people.js, roster-calc.js ก่อน · เปิดเป็น window.RosterWeek
  */
@@ -50,8 +52,12 @@
     var def = SH.at(data.shiftDefs, p.start), hols = data.holidays || [], lastT = RC.lastOf(def);
     var days = dates.map(function (d) {
       return { d: d, dow: RC.pd(d).getDay(), date: RC.pd(d).getDate(), mon: RC.pd(d).getMonth(),
-        hol: RC.isHol(hols, d), holName: RC.holName(hols, d), last: !!lastT && d === endS };
+        hol: RC.isHol(hols, d), holName: RC.holName(hols, d), last: !!lastT && d === endS,
+        pro: RC.isPro(d) || RC.isXP(data.extraPro, d), promo: false };
     });
+    // สัปดาห์นี้มีอะไร — ไม่เอาวันสุดท้ายคาบ (ช่องในตารางบอกอยู่แล้ว) / เริ่มคาบ (รูปอยู่ในคาบเดียว)
+    var notes = RC.periodNotes(data, from, to).filter(function (n) { return n.kind !== 'last' && n.kind !== 'per'; });
+    notes.forEach(function (n) { if (n.kind === 'promo') days.forEach(function (x) { if (n.from <= x.d && x.d <= n.to) x.promo = true; }); });
     var sections = SH.IDS.map(function (id) {
       var g = RC.groupOf(p, id), sh = def.shifts[id];
       var rowsOf = function (list, isOS) {
@@ -75,7 +81,7 @@
       };
     });
     return { from: from, to: to, range: rangeText(from, to), period: i + 1, perStart: p.start, perEnd: endS,
-      perText: rangeText(p.start, endS), lastT: lastT, days: days, sections: sections,
+      perText: rangeText(p.start, endS), lastT: lastT, days: days, sections: sections, notes: notes,
       oxTotal: sections.reduce(function (a, s) { return a + s.oxSum; }, 0) };
   }
 
@@ -90,6 +96,19 @@
   /* แถวขอ OS เสริม — สีเดียวกับ .osx-req ใน roster-table.css */
   var REQ = { bar: '#F59E0B', bg: '#FEF3C7', cell: '#FBBF24', ink: '#451A03', soft: '#92400E', none: '#D6A64A' };
   var BAR = { morning: '#92400E', evening: '#4C1D95' };
+  /* ป้ายในกล่องสัปดาห์นี้มีอะไร [พื้น, ตัวอักษร, กรอบ, ข้อความ] — สีเดียวกับกล่องใต้ตารางกะ (.k-*) */
+  var NOTE = {
+    hol: ['#FEF2F2', '#DC2626', '#FCA5A5', 'วันหยุด'], promo: ['#FDF2F8', '#BE185D', '#EC4899', 'โปรบริษัท'],
+    pro: ['#FFF7ED', '#C2410C', '#FED7AA', 'วันโปรฯ'], event: ['#F0F9FF', '#0369A1', '#7DD3FC', 'กิจกรรม'],
+    day: ['#F8FAFC', '#475569', '#E2E8F0', 'วันสำคัญ'],
+  };
+  /** "ศ 25 ธ.ค." · ช่วง "26–31 ธ.ค." · ข้ามเดือน "30 ธ.ค.–2 ม.ค." */
+  function noteDate(a, b) {
+    var RC = G.RosterCalc, x = RC.pd(a);
+    if (a === b) return DOW[x.getDay()] + ' ' + x.getDate() + ' ' + MON[x.getMonth()];
+    var z = RC.pd(b);
+    return x.getDate() + (x.getMonth() === z.getMonth() ? '' : ' ' + MON[x.getMonth()]) + '–' + z.getDate() + ' ' + MON[z.getMonth()];
+  }
 
   /** วาด model ลง canvas — opt.at = ข้อความเวลาที่ทำรูป · opt.scale (ตั้งต้น 2 ให้คมบนมือถือ)
    *  opt.art = รูปแถบหัว (art/line-week.webp โหลดแล้ว) — มีก็วาดแถบน้องกล่อง + ชื่อสีขาว ไม่มีก็หัวตัวหนังสือแบบเดิม */
@@ -165,8 +184,10 @@
     m.days.forEach(function (d, j) {
       var x = XD + j * DW, cx = x + DW / 2, we = d.dow === 0 || d.dow === 6;
       if (d.hol) rect(x, y, DW, HH, '#FEF2F2');
+      else if (d.pro) rect(x, y, DW, HH, NOTE.pro[0]);
       txt(DOW[d.dow], cx, y + 12, 11, 600, d.hol ? '#DC2626' : we ? '#DC2626' : INK.muted, 'center');
-      txt(d.date + ' ' + MON[d.mon], cx, y + 28, 12, 700, d.hol ? '#DC2626' : INK.text, 'center');
+      txt(d.date + ' ' + MON[d.mon], cx, y + 28, 12, 700, d.hol ? '#DC2626' : d.pro ? NOTE.pro[1] : INK.text, 'center');
+      if (d.promo) rect(x + 1, y + HH - 4, DW - 1, 4, NOTE.promo[2]);
     });
     grid(y, HH);
     y += HH + 8;
@@ -241,10 +262,26 @@
       lx += w;
     });
     y += 22;
-    var hl = m.days.filter(function (d) { return d.hol; });
-    if (hl.length) {
-      txt(fit('วันหยุดพิเศษ: ' + hl.map(function (d) { return d.date + ' ' + MON[d.mon] + ' ' + d.holName; }).join(' · '), W - P * 2, 11, 600), X0, y, 11, 600, '#DC2626');
-      y += 20;
+    if (m.notes && m.notes.length) {   // สัปดาห์นี้มีอะไร — แถวละเรื่อง: วันที่ · ป้ายสี · ชื่อ
+      var NR = 24, DX = 104, KW = 76;
+      txt('สัปดาห์นี้มีอะไร', X0, y, 13, 700, INK.text);
+      if (m.notes.some(function (n) { return n.kind === 'promo'; })) {
+        rect(W - P - 150, y - 2, 22, 4, NOTE.promo[2]);
+        txt('ขีดชมพูใต้วันที่ = โปรบริษัท', W - P, y, 11, 400, INK.muted, 'right');
+      }
+      y += 16;
+      m.notes.forEach(function (n) {
+        var k = NOTE[n.kind] || NOTE.day;
+        rect(X0, y, W - P * 2, NR, '#FFFFFF');
+        c.fillStyle = INK.line; c.fillRect(X0, y + NR - 1, W - P * 2, 1);
+        txt(noteDate(n.from, n.to), X0 + 4, y + NR / 2, 12, 600, INK.muted);
+        rect(X0 + DX, y + 4, KW, NR - 8, k[0]);
+        c.strokeStyle = k[2]; c.lineWidth = 1; c.strokeRect(X0 + DX + 0.5, y + 4.5, KW - 1, NR - 9);
+        txt(k[3], X0 + DX + KW / 2, y + NR / 2, 11, 700, k[1], 'center');
+        txt(fit(n.name, W - P * 2 - DX - KW - 16, 12, 500), X0 + DX + KW + 10, y + NR / 2, 12, 500, INK.text);
+        y += NR;
+      });
+      y += 12;
     }
     c.fillStyle = INK.line; c.fillRect(X0, y, W - P * 2, 1);
     y += 14;
@@ -381,5 +418,5 @@
     q('.rw-prev img').removeAttribute('src');
   }
 
-  G.RosterWeek = { FONT: FONT, weeks: weeks, rangeText: rangeText, model: model, draw: draw, open: open, close: close };
+  G.RosterWeek = { FONT: FONT, weeks: weeks, rangeText: rangeText, noteDate: noteDate, model: model, draw: draw, open: open, close: close };
 })();

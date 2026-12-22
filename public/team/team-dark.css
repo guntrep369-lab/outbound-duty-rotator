@@ -61,6 +61,11 @@ html.tm-dark .tm-tile.warn b,html.tm-dark .td-tile.warn b{color:#FBBF24}
 html.tm-dark .tm-tile.bad{background:#3B2332;border-color:#7F2F3A}
 html.tm-dark .tm-tile.bad b{color:#FCA5A5}
 html.tm-dark .td-hol{background:#3C3328;color:#FCD34D}
+html.tm-dark .td-nt{background:#1E293B;color:#CBD5E1}
+html.tm-dark .td-nt.k-promo{background:#3A2032;color:#F9A8D4;box-shadow:inset 0 0 0 1px #83285A}
+html.tm-dark .td-nt.k-pro{background:#33282B;color:#FDBA74}
+html.tm-dark .td-nt.k-event{background:#16304A;color:#7DD3FC}
+html.tm-dark .td-nt.k-hol{background:#3B2332;color:#FCA5A5}
 html.tm-dark .td-sync.bad,html.tm-dark .td-done.miss,html.tm-dark .tm-warn{color:#FBBF24}
 html.tm-dark .td-band{background:#1E2649}
 html.tm-dark .td-band.morning{background:#3C3328}
