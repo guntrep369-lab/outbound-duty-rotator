@@ -149,6 +149,11 @@
 
 /* ═══ วางแผน OS เสริม ═══ */
 .ox-modal{width:760px}
+/* สัปดาห์นี้มีอะไร (บนตาราง) · หัววันที่โปรบริษัทมีขีดชมพู — วันไหนควรขอคนเพิ่ม */
+.ox-nt{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.ox-nt .nt-k{font-weight:600}
+.ox-tbl thead th.ox-promo{box-shadow:inset 0 -3px 0 #ec4899}
+.ox-tbl tbody th.ox-promo{box-shadow:inset 3px 0 0 #ec4899}
 /* 📌 ช่วงนี้มีอะไร — ใต้ตารางกะ: วันหยุด · โปรบริษัท · วันโปรฯ · กิจกรรม · วันสำคัญ · ท้ายคาบ / คาบใหม่ */
 .nt{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-top:12px;overflow:hidden}
 .nt-h{display:flex;align-items:center;gap:8px;padding:7px 12px}
@@ -944,9 +949,10 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <div class="ox-range" id="ox-range"></div>
       <button type="button" class="btn-nav" onclick="oxWeek(7)" aria-label="สัปดาห์ถัดไป">›</button>
     </div>
+    <div class="ox-nt" id="ox-nt"></div>
     <div class="ox-tools">
       <button type="button" class="btn-sec" onclick="oxFill()" title="ขอ = ขั้นต่ำ − คนที่มาตามตาราง (พนักงาน + OS ประจำ) ทุกวันของสัปดาห์นี้">✨ เติมตามที่ขาด</button>
-      <button type="button" class="btn-sec" id="ox-pro" onclick="oxPro()" title="เพิ่ม 1 คนทุกกะในวันโปรฯ ของสัปดาห์นี้">+1 วันโปรฯ</button>
+      <button type="button" class="btn-sec" id="ox-pro" onclick="oxPro()" title="เพิ่ม 1 คนทุกกะในวันโปรฯ ⚡ และวันโปรบริษัท 🎉 ของสัปดาห์นี้ (ไม่รวมวันหยุด)">+1 วันโปร</button>
       <button type="button" class="btn-sec" onclick="oxCopyPrev()">คัดลอกจากสัปดาห์ก่อน</button>
     </div>
     <div class="ox-msg" id="ox-msg" role="status"></div>
@@ -2082,8 +2088,10 @@ function renderOxPlan(){
   var days=[];for(var i=0;i<7;i++)days.push(addD(_oxMon,i));
   var a=pd(days[0]),b=pd(days[6]),data=_data(),ph=isPh();
   document.getElementById('ox-range').textContent=a.getDate()+' '+MON[a.getMonth()]+' – '+b.getDate()+' '+MON[b.getMonth()]+' '+(b.getFullYear()+543);
-  var dh=function(d,tag){var dd=pd(d),hol=isHol(d),pro=isPro(d)||isXP(d);
-    return '<'+tag+(hol?' class="ox-hol" title="'+esc(holN(d))+'"':pro?' title="วันโปรฯ"':'')+'>'+DOW[dd.getDay()]+(tag==='th'&&!ph?'<br>':' ')+dd.getDate()+(pro?' ⚡':'')+'</'+tag+'>';};
+  // หัววันที่: วันหยุด (แดง) · วันโปรฯ ⚡ · โปรบริษัท 🎉 + ขีดชมพู — ชื่อโปรอยู่ใน title
+  var dh=function(d,tag){var dd=pd(d),hol=isHol(d),pro=isPro(d)||isXP(d),pm=promoOn(d);
+    var cls=(hol?' ox-hol':'')+(pm.length?' ox-promo':''),tip=[hol?holN(d):'',pro?'วันโปรฯ':''].concat(pm.map(function(n){return 'โปรบริษัท: '+n;})).filter(Boolean).join(' · ');
+    return '<'+tag+(cls?' class="'+cls.slice(1)+'"':'')+(tip?' title="'+esc(tip)+'"':'')+'>'+DOW[dd.getDay()]+(tag==='th'&&!ph?'<br>':' ')+dd.getDate()+(pro?' ⚡':'')+(pm.length?' 🎉':'')+'</'+tag+'>';};
   var h;
   if(ph){
     h='<thead><tr><th></th>'+SH.IDS.map(function(id){return '<th>'+esc(oxShName(days,id))+'<br>'+oxMinBtn(id)+'</th>';}).join('')+'</tr></thead><tbody>';
@@ -2096,7 +2104,11 @@ function renderOxPlan(){
   }
   document.getElementById('ox-tbl').innerHTML=h+'</tbody>';
   document.querySelectorAll('#ox-tbl input').forEach(oxLive);
-  document.getElementById('ox-pro').hidden=!days.some(function(d){return isPro(d)||isXP(d);});
+  document.getElementById('ox-pro').hidden=!days.some(function(d){return RC.proDay(data,d)&&!isHol(d);});
+  // สัปดาห์นี้มีอะไร — แบบเดียวกับกล่องใต้ตาราง ไม่เอาท้ายคาบ / คาบใหม่
+  var nt=RC.periodNotes(data,days[0],days[6]).filter(function(n){return n.kind!=='last'&&n.kind!=='per';});
+  document.getElementById('ox-nt').innerHTML=nt.map(function(n){
+    return '<span class="nt-k k-'+n.kind+'" title="'+esc(EV_K[n.kind])+'">'+EV_K[n.kind].split(' ')[0]+' '+esc(n.name)+' · '+ntDate(n.from,n.to)+'</span>';}).join('');
 }
 /* ข้อความเหนือช่อง — ขาดกี่คนหลังนับที่ขอ (แดง) หรือครบแล้ว (เขียว) */
 function oxLive(inp){
@@ -2139,13 +2151,15 @@ function oxFill(){
     !n?'สัปดาห์นี้ผ่านไปแล้ว — ไม่ได้เติม':
     '✨ เติมตามที่ขาดแล้ว · ต้องขอ '+days+' ช่อง · วันที่ผ่านไปแล้วไม่แตะ · ปรับด้วย − / + ได้ · ยังไม่บันทึกจนกดบันทึก');
 }
+/* +1 ทุกกะในวันโปร = วันโปรฯ ตามกติกา / ที่เพิ่มเอง / โปรบริษัท (RosterCalc.proDay — ตัวเดียวกับเหตุผลช่อง G) · ข้ามวันหยุด */
 function oxPro(){
-  var n=0;
+  var data=_data(),dd={};
   document.querySelectorAll('#ox-tbl input').forEach(function(inp){
-    var d=inp.dataset.d;if(!(isPro(d)||isXP(d))||isHol(d))return;
-    inp.value=(parseInt(inp.value,10)||0)+1;oxLive(inp);n++;
+    var d=inp.dataset.d;if(!RC.proDay(data,d)||isHol(d))return;
+    inp.value=(parseInt(inp.value,10)||0)+1;oxLive(inp);dd[d]=1;
   });
-  oxMsg(n?'+1 คนทุกกะในวันโปรฯ แล้ว · ยังไม่บันทึกจนกดบันทึก':'');
+  var n=Object.keys(dd).length;
+  oxMsg(n?'+1 คนทุกกะในวันโปร '+n+' วัน (วันโปรฯ ⚡ / โปรบริษัท 🎉) · ยังไม่บันทึกจนกดบันทึก':'');
 }
 function oxCopyPrev(){
   document.querySelectorAll('#ox-tbl input').forEach(function(inp){

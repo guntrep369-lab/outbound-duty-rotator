@@ -254,3 +254,22 @@ describe('ช่วงนี้มีอะไร (periodNotes) — วันห
     expect(B.periodNotes(E, '2026-12-31', '2027-01-01').filter((x) => x.kind === 'day').map((x) => x.name)).toEqual(['วันสิ้นปี', 'วันขึ้นปีใหม่']);
   });
 });
+
+describe('วางแผน OS เสริมรู้จักโปรบริษัท', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const data = { extraPro: [{ date: '2026-12-17' }],
+    events: [{ id: 'e1', from: '2026-12-21', to: '2026-12-23', name: 'โปรสมมติ', kind: 'promo' }, { id: 'e2', from: '2026-12-09', name: 'นับสต๊อก', kind: 'event' }] };
+  it('วันโปร = วันโปรฯ ตามกติกา / ที่เพิ่มเอง / ช่วงโปรบริษัท · กิจกรรมไม่นับ', () => {
+    expect(['2026-12-08', '2026-12-09', '2026-12-12', '2026-12-17', '2026-12-20', '2026-12-21', '2026-12-23', '2026-12-24']
+      .filter((d) => B.proDay(data, d))).toEqual(['2026-12-12', '2026-12-17', '2026-12-21', '2026-12-23']);
+  });
+  it('หน้าตารางกะ: ปุ่ม +1 วันโปร ใช้ proDay ตัวเดียวกับช่อง G · หัววันที่โปรบริษัทขีดชมพู · แถบสัปดาห์นี้มีอะไร', () => {
+    const html = read('team/roster/index.html');
+    expect(html).toContain("if(!RC.proDay(data,d)||isHol(d))return;");
+    expect(html).toContain('>+1 วันโปร</button>');
+    expect(html).toContain('.ox-tbl thead th.ox-promo{box-shadow:inset 0 -3px 0 #ec4899}');
+    expect(html).toContain('<div class="ox-nt" id="ox-nt"></div>');
+  });
+});
