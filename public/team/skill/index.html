@@ -156,6 +156,17 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .stamps .dot{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;border:1.5px dashed var(--wms-border2);color:var(--wms-faint)}
 .stamps .dot.l1{background:var(--l1);color:var(--l1t);border:0} .stamps .dot.l2{background:var(--l2);color:var(--l2t);border:0}
 .stamps .dot.l3{background:var(--l3);color:var(--l3t);border:0} .stamps .dot.l4{background:var(--l4);color:var(--l4t);border:0}
+/* แสตมป์รูป (team-art.js sk-<id>): ยังไม่ถึง "ทำเองได้ถูก" = สีเทาจาง · ถึงแล้ว = สีเต็ม · เลขระดับมุมขวาล่าง */
+.stamps .sp{position:relative;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.stamps .sp img{width:46px;height:46px;object-fit:contain;filter:grayscale(1);opacity:.3}
+.stamps .sp.l1 img,.stamps .sp.l2 img{opacity:.55}
+.stamps .sp.got img{filter:none;opacity:1}
+.stamps .sp i{position:absolute;right:-5px;bottom:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.stamps .sp i.l1{background:var(--l1);color:var(--l1t)} .stamps .sp i.l2{background:var(--l2);color:var(--l2t)}
+.stamps .sp i.l3{background:var(--l3);color:var(--l3t)} .stamps .sp i.l4{background:var(--l4);color:var(--l4t)}
+.skh{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:3px}
+.rwi{width:22px;height:22px;object-fit:contain;vertical-align:-6px;margin-right:4px}
+@media print{.sp img,.skh,.rwi{display:none}}
 .nx{border:1px solid var(--wms-primary);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .hist{list-style:none;margin:0;padding:0;font-size:12.5px}
@@ -306,6 +317,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 (function () {
   'use strict';
   var K = window.TeamSkill, G = window.TeamGate, TD = window.TeamToday;
+  /* รูปทักษะ / ของรางวัล (team-art.js) — ทักษะ / ของที่หัวหน้าเพิ่มเองไม่มีรูป ใช้แบบเดิม */
+  var TA = window.TeamArt, K_ART = { sk: function (id) { return TA && TA.skillArt ? TA.skillArt(id) : ''; }, rw: function (id) { return TA && TA.rewardArt ? TA.rewardArt(id) : ''; } };
+  function art(name, cls) { return name ? '<img class="' + cls + '" src="' + esc(TA.url(name)) + '" alt="" decoding="async" onerror="this.remove()">' : ''; }
+  /** แสตมป์ในพาสปอร์ต: มีรูป = รูปแสตมป์ (ถึงระดับทำเองได้ถูกแล้วสีเต็ม) · ไม่มีรูป = วงกลมเลขระดับแบบเดิม */
+  function stamp(s, v) {
+    var a = K_ART.sk(s.id), tt = ' title="' + esc(K.LEVELS[v]) + '"';
+    if (!a) return '<span class="dot l' + v + '"' + tt + '>' + (v || '') + '</span>';
+    return '<span class="sp l' + v + (v >= K.GOOD ? ' got' : '') + '"' + tt + '>' + art(a, '') + (v ? '<i class="l' + v + '">' + v + '</i>' : '') + '</span>';
+  }
   var ROSTER_KEY = 'wms:team:roster', SYNC_KEY = 'wms:team:sync', CODE_KEY = 'wms:team:skillCode';
   var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   var DAY = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -464,7 +484,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     var show = rows.filter(function (r) { return UI.shift === 'all' || r.shift === UI.shift; });
     var h = '<table class="t' + (isHead() ? ' can' : '') + '"><thead><tr><th class="stk">ชื่อ</th><th class="hide-sm">กะ</th>' +
-      sk.map(function (s) { return '<th class="ctr">' + esc(s.name) + '</th>'; }).join('') + '<th class="num">แต้ม</th><th class="num" title="แสตมป์เดือนนี้">เดือนนี้</th></tr></thead><tbody>';
+      sk.map(function (s) { return '<th class="ctr">' + art(K_ART.sk(s.id), 'skh') + esc(s.name) + '</th>'; }).join('') + '<th class="num">แต้ม</th><th class="num" title="แสตมป์เดือนนี้">เดือนนี้</th></tr></thead><tbody>';
     h += show.map(function (r) {
       return '<tr><td class="stk"><button type="button" class="who" data-who="' + esc(r.name) + '"><span class="nm">' + esc(r.short) + '</span><span class="sub">' + esc(r.name) + '</span></button></td>' +
         '<td class="hide-sm muted">' + esc(r.shift || '—') + '</td>' + sk.map(function (s) { return lvCell(r, s); }).join('') +
@@ -568,10 +588,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<div class="pp-pts"><b>' + r.earned + '</b><small>แต้มที่ได้รวม</small></div><div class="muted" style="font-size:12.5px">' + esc(r.name) + (r.shift ? '<br>' + esc(r.shift) : '') + '</div></div>' +
       '<div class="stamps">' + K.onSkills(D.cfg).map(function (s) {
         var v = r.lv[s.id];
-        return '<div class="st"><span class="dot l' + v + '" title="' + esc(K.LEVELS[v]) + '">' + (v || '') + '</span>' + esc(s.name) + '</div>';
+        return '<div class="st">' + stamp(s, v) + esc(s.name) + '</div>';
       }).join('') + '</div>' +
       (nx ? '<div class="nx">🎯 ถัดไป: <b>' + esc(nx.skill.name) + ' ระดับ ' + nx.next + '</b> (+' + nx.pts + ') · พี่เลี้ยง: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีระดับ 4') + '</div>' : '<div class="nx">🏅 ทำเองได้ทุกทักษะแล้ว — ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง</div>') +
-      '<div class="muted" style="font-size:12.5px">' + (rw ? '🎁 อีก ' + (rw.cost - r.pts) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>' +
+      '<div class="muted" style="font-size:12.5px">' + (rw ? (art(K_ART.rw(rw.id), 'rwi') || '🎁 ') + 'อีก ' + (rw.cost - r.pts) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>' +
       (isHead() ? '<div class="acts"><button type="button" class="btn" data-act="bonus">＋ แต้มพิเศษ</button><button type="button" class="btn" data-act="redeem">🎁 แลกของ</button></div>' : '') +
       '<div class="h3">ประวัติ</div>' + (mine.length ? '<ul class="hist">' + mine.slice(0, 40).map(function (e) {
         return '<li class="' + (e.void ? 'gone' : '') + '"><span class="d">' + esc(dshort(e.d)) + '</span><span class="what" style="flex:1">' + esc(desc(e)) +
@@ -611,7 +631,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       list.length ? '<div class="acts" style="flex-direction:column;align-items:stretch">' + list.map(function (x) {
         var ok = r.pts >= x.cost;
         return '<button type="button" class="btn' + (ok ? '' : ' ') + '" data-r="' + esc(x.id) + '" style="justify-content:space-between">' +
-          '<span>🎁 ' + esc(x.name) + '</span><span>' + x.cost + ' แต้ม' + (ok ? '' : ' · <span class="neg">ขาด ' + (x.cost - r.pts) + '</span>') + '</span></button>';
+          '<span>' + (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + '</span><span>' + x.cost + ' แต้ม' + (ok ? '' : ' · <span class="neg">ขาด ' + (x.cost - r.pts) + '</span>') + '</span></button>';
       }).join('') + '</div><div class="err" role="alert"></div>' : '<p class="muted">ยังไม่มีของรางวัล — เพิ่มที่แท็บตั้งค่า</p>',
       '<button type="button" class="btn" data-close>ปิด</button>');
     $('dlg-b').addEventListener('click', function (e) {
@@ -687,11 +707,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ── แลกของ ── */
   function renderReward() {
     var list = D.cfg.rewards.filter(function (x) { return x.on; }), rows = ST.people.slice().sort(function (a, b) { return b.pts - a.pts; });
-    $('r-note').innerHTML = list.length ? 'ของรางวัล: ' + list.map(function (x) { return '🎁 ' + esc(x.name) + ' <b>' + x.cost + '</b>'; }).join(' · ') +
+    $('r-note').innerHTML = list.length ? 'ของรางวัล: ' + list.map(function (x) { return (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + ' <b>' + x.cost + '</b>'; }).join(' · ') +
       (isHead() ? ' · กด <b>แลก</b> ตอนให้ของจริง แต้มหักทันที' : ' · แลกได้ที่หัวหน้า') : 'ยังไม่มีของรางวัล' + (isHead() ? ' — เพิ่มที่แท็บตั้งค่า' : '');
     if (!rows.length) { $('r-wrap').innerHTML = '<div class="empty">ยังไม่มีรายชื่อพนักงาน</div>'; return; }
     $('r-wrap').innerHTML = '<table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">แต้มที่มี</th><th class="num hide-sm">ได้รวม</th>' +
-      list.map(function (x) { return '<th class="ctr">' + esc(x.name) + '<span class="sub">' + x.cost + ' แต้ม</span></th>'; }).join('') + '</tr></thead><tbody>' +
+      list.map(function (x) { return '<th class="ctr">' + art(K_ART.rw(x.id), 'rwi') + esc(x.name) + '<span class="sub">' + x.cost + ' แต้ม</span></th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) {
         return '<tr><td class="stk"><button type="button" class="who" data-who="' + esc(r.name) + '"><span class="nm">' + esc(r.short) + '</span></button></td>' +
           '<td class="num"><b>' + r.pts + '</b></td><td class="num hide-sm muted">' + r.earned + '</td>' + list.map(function (x) {

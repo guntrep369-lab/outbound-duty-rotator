@@ -956,7 +956,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!list.length) h += '<tr><td colspan="9" class="empty sm"><img src="../art/empty-shelf.webp" alt="" onerror="this.remove()">ไม่มีของที่ตรงกับที่เลือก</td></tr>';
     list.forEach(function (r) {
       var i = r.item, st = ST_TAG[r.status], open = UI.s.open[i.id];
-      h += '<tr><td><span class="nm">' + esc(i.name) + '</span>' + (i.size || i.cat ? '<span class="sub">' + esc([i.size, i.cat].filter(Boolean).join(' · ')) + '</span>' : '') + '</td>' +
+      h += '<tr><td>' + pic(i.name, i.cat) + '<span class="nm">' + esc(i.name) + '</span>' + (i.size || i.cat ? '<span class="sub">' + esc([i.size, i.cat].filter(Boolean).join(' · ')) + '</span>' : '') + '</td>' +
         '<td class="hide-sm">' + esc(i.place) + '</td>' +
         '<td class="num qty' + (r.status === 'out' ? ' neg' : '') + '">' + f(i.qty) + ' <span class="sub" style="display:inline">' + esc(i.unit) + '</span></td>' +
         '<td class="num hide-sm">' + (i.min_qty ? f(i.min_qty) : '<span class="faint">—</span>') + '</td>' +
@@ -1354,7 +1354,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var lp = on && inK ? linePO(l) : null, over = on && (outK ? v > i.qty : !!lp && v > lp.left), none = outK && !(i.qty > 0) && !on;
       var sub = over ? (outK ? 'เกินที่เหลือ ' + f(i.qty) + ' ' + esc(i.unit) : 'เกินค้างในใบ ' + f(lp.left) + ' ' + esc(i.unit)) : 'เหลือ ' + f(i.qty) + ' ' + esc(i.unit) + (inK && TS.poOpenFor(D.po, i.id).length ? ' · มีใบสั่งค้างรับ' : '');
       return '<div class="mm-it' + (on ? ' on' : '') + (none ? ' off' : '') + '" data-mi="' + esc(i.id) + '">' +
-        '<div class="mm-nm"><b>' + esc(i.name) + '</b><small' + (over ? ' class="bad"' : '') + '>' + (none ? 'หมด' : sub) + '</small></div>' +
+        pic(i.name, i.cat, 'lg') + '<div class="mm-nm"><b>' + esc(i.name) + '</b><small' + (over ? ' class="bad"' : '') + '>' + (none ? 'หมด' : sub) + '</small></div>' +
         '<div class="mm-step">' + (on
           ? '<button type="button" data-mm="-" aria-label="ลด ' + esc(i.name) + '">−</button><input inputmode="decimal" data-mmq="' + esc(i.id) + '" value="' + esc(l.qty) + '"' + (over ? ' class="bad"' : '') + ' aria-label="จำนวน ' + esc(i.name) + '"><button type="button" data-mm="+" aria-label="เพิ่ม ' + esc(i.name) + '">+</button>'
           : '<button type="button" class="add" data-mm="+"' + (none ? ' disabled' : '') + ' aria-label="เลือก ' + esc(i.name) + '">＋</button>') + '</div>' +
@@ -1625,6 +1625,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return true;
     });
   }
+  /** รูปของ / อุปกรณ์ตามชนิด (team-art.js) — ไม่มีรูปหรือไฟล์ไม่โหลด = ไม่มีอะไร */
+  function pic(name, kind, cls) { return window.TeamArt && TeamArt.itemImg ? TeamArt.itemImg(name, kind, cls) : ''; }
   function typeName(t) { var x = TS.EQ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : t; }
   function renderEq() {
     var t = today(), all = D.equip, n = { all: 0, ok: 0, use: 0, late: 0, fix: 0, bad: 0, off: 0 };
@@ -1664,7 +1666,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     list.forEach(function (e) {
       var late = TS.eqLate(e, t), due = TS.eqCheckDue(e, t, 30);
       h += '<tr class="' + (e.status === 'off' ? 'off' : '') + '"><td class="nm">' + esc(e.id) + '</td>' +
-        '<td>' + esc(e.name) + (e.model ? '<span class="sub">' + esc(e.model) + '</span>' : '') + '</td>' +
+        '<td>' + pic(e.name, e.type) + esc(e.name) + (e.model ? '<span class="sub">' + esc(e.model) + '</span>' : '') + '</td>' +
         '<td class="hide-sm">' + esc(e.serial) + '</td><td class="hide-sm">' + esc(e.place) + '</td>' +
         '<td>' + tag(EQ_TAG[e.status], TS.EQ_ST[e.status]) + '</td>' +
         '<td>' + (e.status === 'use' ? esc(e.holder) + '<span class="sub"' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (e.due ? (late ? 'เลยกำหนด ' : 'คืน ') + TS.thDay(e.due, t) : 'ไม่กำหนดวันคืน') + '</span>' : '') + '</td>' +
@@ -1771,7 +1773,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<div class="wrap"><table class="t"><thead><tr><th>รหัส</th><th>ชื่อ</th><th class="hide-sm">สถานะ</th><th class="hide-sm">ตรวจล่าสุด</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody>';
     list.forEach(function (e) {
       var c = UI.check[e.id] || {};
-      h += '<tr><td class="nm">' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td class="hide-sm">' + tag(EQ_TAG[e.status], TS.EQ_ST[e.status]) + '</td>' +
+      h += '<tr><td class="nm">' + esc(e.id) + '</td><td>' + pic(e.name, e.type) + esc(e.name) + '</td><td class="hide-sm">' + tag(EQ_TAG[e.status], TS.EQ_ST[e.status]) + '</td>' +
         '<td class="hide-sm">' + (e.checked ? TS.thDay(e.checked, t) : '—') + '</td>' +
         '<td><span class="seg"><button type="button" data-ck="' + esc(e.id) + '" data-v="1" class="' + (c.ok === true ? 'on' : '') + '">ผ่าน</button><button type="button" data-ck="' + esc(e.id) + '" data-v="0" class="' + (c.ok === false ? 'on' : '') + '">ไม่ผ่าน</button></span></td>' +
         '<td><input class="cell" data-cn="' + esc(e.id) + '" value="' + esc(c.note || '') + '" maxlength="120" placeholder="' + (c.ok === false ? 'เหตุที่ไม่ผ่าน *' : '') + '" aria-label="หมายเหตุ ' + esc(e.id) + '"></td></tr>';

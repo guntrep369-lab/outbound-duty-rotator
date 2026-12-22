@@ -133,9 +133,12 @@ describe('หน้าเข้าสู่ระบบแอปทีม', () =
   const PAGE = read('team/index.html');
   const art = (n) => path.resolve(__dirname, '../../public/team/art', n);
 
-  it('ฉากโกดังซ้ายมีครบ 3 ช่วงเวลา · ไม่มีไฟล์ = ซ่อนรูป เหลือพื้นกรมท่า', () => {
-    for (const s of ['morning', 'evening', 'night']) expect(fs.existsSync(art(`login-${s}.webp`)), `ไม่มี login-${s}.webp`).toBe(true);
-    expect(PAGE).toContain("src = 'art/login-' + sc + '.webp'");
+  it('ฉากโกดังซ้ายมีครบ 3 ช่วงเวลา (+ ชุดปีใหม่) · ไม่มีไฟล์ = ซ่อนรูป เหลือพื้นกรมท่า', () => {
+    for (const s of ['morning', 'evening', 'night']) {
+      expect(fs.existsSync(art(`login-${s}.webp`)), `ไม่มี login-${s}.webp`).toBe(true);
+      expect(fs.existsSync(art(`login-${s}-ny.webp`)), `ไม่มี login-${s}-ny.webp`).toBe(true);
+    }
+    expect(PAGE).toContain("plain = 'art/login-' + sc + '.webp', src = window.TeamArt ? TeamArt.url('login-' + sc, t) : plain");
     expect(PAGE).toMatch(/<img class="tm-scene" id="scene"[^>]*onerror="this\.classList\.add\('img-gone'\)"/);
   });
 

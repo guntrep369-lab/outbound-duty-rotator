@@ -59,6 +59,15 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
 .dot.l1{background:var(--l1);color:var(--l1t);border:0}.dot.l2{background:var(--l2);color:var(--l2t);border:0}
 .dot.l3{background:var(--l3);color:var(--l3t);border:0}.dot.l4{background:var(--l4);color:var(--l4t);border:0;box-shadow:0 0 0 3px #CECBF6}
 .st small{color:var(--wms-faint);font-size:11px}
+/* แสตมป์รูป (team-art.js sk-<id>): ยังไม่ถึง "ทำเองได้" = สีเทาจาง · ถึงแล้วสีเต็ม · เลขระดับมุมขวาล่าง */
+.sp{position:relative;width:56px;height:56px;display:flex;align-items:center;justify-content:center}
+.sp img{width:56px;height:56px;object-fit:contain;filter:grayscale(1);opacity:.3}
+.sp.l1 img,.sp.l2 img{opacity:.55}
+.sp.got img{filter:none;opacity:1}
+.sp i{position:absolute;right:-4px;bottom:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font-style:normal;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.sp i.l1{background:var(--l1);color:var(--l1t)}.sp i.l2{background:var(--l2);color:var(--l2t)}
+.sp i.l3{background:var(--l3);color:var(--l3t)}.sp i.l4{background:var(--l4);color:var(--l4t);box-shadow:0 0 0 2px #CECBF6}
+.rw .pic{width:30px;height:30px;object-fit:contain;flex-shrink:0}
 .lg{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--wms-muted);margin-top:10px;justify-content:center}
 .lg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:3px;vertical-align:-1px}
 .next{border:2px solid #534AB7;border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--wms-surface)}
@@ -138,6 +147,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
 <script src="../team-share.js"></script>
 <script src="../team-ui.js"></script>
 <script src="skill.js"></script>
+<script src="../team-art.js"></script><!-- แสตมป์ทักษะ / รูปของรางวัล -->
 <script>
 (function () {
   'use strict';
@@ -229,13 +239,21 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
   }
   function shortOf(name) { var r = ST.people.filter(function (x) { return x.name === name; })[0]; return r ? r.short : K.short({ name: name }); }
 
+  /* รูปทักษะ / ของรางวัล (team-art.js) — ทักษะ / ของที่หัวหน้าเพิ่มเองไม่มีรูป ใช้แบบเดิม */
+  var TA = window.TeamArt;
+  function art(name, cls) { return name && TA ? '<img class="' + cls + '" src="' + esc(TA.url(name)) + '" alt="" decoding="async" onerror="this.remove()">' : ''; }
+  function stamp(s, v) {
+    var a = TA && TA.skillArt ? TA.skillArt(s.id) : '';
+    if (!a) return '<span class="dot l' + v + '">' + (v || '') + '</span>';
+    return '<span class="sp l' + v + (v >= K.GOOD ? ' got' : '') + '">' + art(a, '') + (v ? '<i class="l' + v + '">' + v + '</i>' : '') + '</span>';
+  }
   function meHtml(m) {
     var sk = K.onSkills(CFG), nx = K.nextOf(CFG, ST, m.name), rw = K.nextReward(CFG, m.pts), g = ST.goal;
     var h = '<div class="card"><div class="me"><div class="who"><b>' + esc(m.short) + '</b><span>' + esc(m.name) + ' · แสตมป์ ' + m.stamps + ' ดวง</span></div>' +
       '<div class="pts"><b>' + m.pts + '</b><small>แต้มที่มี</small></div></div>' +
       '<div class="stamps">' + sk.map(function (s) {
         var v = m.lv[s.id];
-        return '<div class="st"><span class="dot l' + v + '">' + (v || '') + '</span>' + esc(s.name) + '<small>' + esc(K.LEVELS[v]) + '</small></div>';
+        return '<div class="st">' + stamp(s, v) + esc(s.name) + '<small>' + esc(K.LEVELS[v]) + '</small></div>';
       }).join('') + '</div>' +
       '<div class="lg"><span><i style="background:var(--l1)"></i>1 ดูงาน</span><span><i style="background:var(--l2)"></i>2 มีคนดู</span><span><i style="background:var(--l3)"></i>3 ทำเองได้</span><span><i style="background:var(--l4)"></i>4 สอนได้</span></div></div>';
     if (nx) {
@@ -249,7 +267,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
     h += '<div class="card"><h2>🎁 ของรางวัล <span style="font-weight:400;font-size:12.5px;color:var(--wms-muted)">แลกได้ที่หัวหน้า</span></h2>' +
       (rw ? '<div class="row"><span>อีก <b>' + (rw.cost - m.pts) + '</b> แต้ม ได้' + esc(rw.name) + '</span><span>' + m.pts + ' / ' + rw.cost + '</span></div><div class="bar"><i style="width:' + Math.min(100, Math.round(m.pts / rw.cost * 100)) + '%"></i></div>' : '') +
       rws.map(function (x) {
-        return '<div class="rw"><span class="n">' + esc(x.name) + '</span><span class="c">' + x.cost + '</span>' + (m.pts >= x.cost ? '<span class="yes">แลกได้แล้ว</span>' : '<span class="no">ขาด ' + (x.cost - m.pts) + '</span>') + '</div>';
+        return '<div class="rw">' + art(TA && TA.rewardArt ? TA.rewardArt(x.id) : '', 'pic') + '<span class="n">' + esc(x.name) + '</span><span class="c">' + x.cost + '</span>' + (m.pts >= x.cost ? '<span class="yes">แลกได้แล้ว</span>' : '<span class="no">ขาด ' + (x.cost - m.pts) + '</span>') + '</div>';
       }).join('') + '</div>';
     if (g.n) {
       h += '<div class="card"><h2>🎯 เป้าทีมเดือนนี้</h2><div class="row"><span>แสตมป์ทั้งทีม → ' + esc(g.prize) + '</span><b>' + g.got + ' / ' + g.n + '</b></div>' +

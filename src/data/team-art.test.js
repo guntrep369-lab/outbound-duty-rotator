@@ -31,12 +31,12 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   it('ใส่ CSS กลาง (#ta-css) ครั้งเดียว · พิมพ์แล้วไม่มีรูป', () => {
     expect(added).toHaveLength(1);
     expect(added[0].id).toBe('ta-css');
-    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn{display:none}}');
+    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item{display:none}}');
     expect(added[0].textContent).toContain('var(--wms-muted');   // โหมดมืดตามตัวแปรของหน้า
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(75);
+    expect(A.NAMES).toHaveLength(103);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -139,7 +139,7 @@ describe('หน้าในแอปทีมใช้รูปจาก team-a
     const names = new Set();
     for (const s of Object.values(SRC)) {
       for (const m of s.matchAll(/art\/([a-z]+-[a-z-]+)\.webp/g)) names.add(m[1]);
-      for (const m of s.matchAll(/(?:artEmpty|artIcon|loadArt|TeamArt\.(?:url|img|empty))\('([a-z-]+)'/g)) names.add(m[1]);
+      for (const m of s.matchAll(/(?:artEmpty|artIcon|loadArt|TeamArt\.(?:url|img|empty))\('([a-z-]*[a-z])'\s*[,)]/g)) names.add(m[1]);
       for (const m of s.matchAll(/'((?:st|ic)-[a-z]+)'/g)) names.add(m[1]);
     }
     expect(names.size).toBeGreaterThan(20);
@@ -318,5 +318,114 @@ describe('ไอคอนปุ่ม (BTNS) — emoji ตัวแรกขอ�
     expect(A.btnIcons(r)).toBe(0);
     expect(A.btnIcons(root([btn('🔔 ลองส่งหาตัวเอง')]))).toBe(0);
     expect(A.btnIcons({})).toBe(0);
+  });
+});
+
+describe('ปีใหม่ (SEASON) — 25 ธ.ค. – 5 ม.ค. ใช้รูปชุดปีใหม่เอง', () => {
+  const day = (m, d) => new Date(2026, m - 1, d, 9, 0);
+  it('ช่วงปีใหม่: 25 ธ.ค. ถึง 5 ม.ค. (รวมทั้งสองวัน)', () => {
+    expect(A.newYear(day(12, 24))).toBe(false);
+    expect(A.newYear(day(12, 25))).toBe(true);
+    expect(A.newYear(day(12, 31))).toBe(true);
+    expect(A.newYear(day(1, 1))).toBe(true);
+    expect(A.newYear(day(1, 5))).toBe(true);
+    expect(A.newYear(day(1, 6))).toBe(false);
+    expect(A.newYear(day(7, 1))).toBe(false);
+  });
+  it('ทุกรูปในรายการมีรูปปีใหม่ (<ชื่อ>-ny) อยู่ใน NAMES และมีไฟล์จริง', () => {
+    expect(A.SEASON).toEqual(['login-morning', 'login-evening', 'login-night', 'line-week', 'line-month', 'mascot-hello']);
+    for (const n of A.SEASON) {
+      expect(A.NAMES).toContain(n + '-ny');
+      expect(has(n + '-ny'), `ไม่มีไฟล์ team/art/${n}-ny.webp`).toBe(true);
+    }
+  });
+  it('url(): ช่วงปีใหม่ให้รูปปีใหม่ · นอกช่วง / รูปที่ไม่อยู่ในรายการ = รูปเดิม', () => {
+    expect(A.url('line-week', day(12, 28))).toBe('https://x.test/team/art/line-week-ny.webp');
+    expect(A.url('line-week', day(2, 1))).toBe('https://x.test/team/art/line-week.webp');
+    expect(A.url('ic-roster', day(12, 28))).toBe('https://x.test/team/art/ic-roster.webp');
+    expect(A.seasonal('mascot-hello', day(1, 3))).toBe('mascot-hello-ny');
+  });
+  it('seasonImgs(): <img> รูปเดิมในหน้า → รูปปีใหม่ · โหลดไม่ขึ้นกลับรูปเดิม แล้ว onerror เดิมทำงานต่อ · นอกช่วงไม่แตะ', () => {
+    const mk = (src) => { const im = { tagName: 'IMG', getAttribute: () => src, src, onerror: null }; return im; };
+    const old = () => 'old';
+    const a = mk('art/mascot-hello.webp'), b = mk('../art/ic-roster.webp'), c = mk('https://x.test/team/art/login-night.webp');
+    a.onerror = old;
+    const root = { querySelectorAll: () => [a, b, c] };
+    expect(A.seasonImgs(root, day(6, 1))).toBe(0);
+    expect(a.src).toBe('art/mascot-hello.webp');
+    expect(A.seasonImgs(root, day(12, 31))).toBe(2);
+    expect(a.src).toBe('art/mascot-hello-ny.webp');
+    expect(c.src).toBe('https://x.test/team/art/login-night-ny.webp');
+    expect(b.src).toBe('../art/ic-roster.webp');
+    a.onerror();
+    expect(a.src).toBe('art/mascot-hello.webp');
+    expect(a.onerror).toBe(old);
+    expect(A.seasonImgs(root, day(12, 31))).toBe(0);   // ทำแล้วไม่ทำซ้ำ
+  });
+  it('หน้าเข้าสู่ระบบ: ฉากตามเวลาผ่าน TeamArt.url (ช่วงปีใหม่ได้ฉากปีใหม่) · ฉากปีใหม่ไม่ขึ้นกลับฉากเดิม', () => {
+    const s = read('team/index.html');
+    expect(s).toContain("src = window.TeamArt ? TeamArt.url('login-' + sc, t) : plain");
+    expect(s).toContain("img.onerror = function () { if (img.getAttribute('src') !== plain) img.src = plain; else img.classList.add('img-gone'); };");
+  });
+});
+
+describe('คลังของใช้ — รูปตามชนิดของ (itemArt)', () => {
+  it('ของใช้ในคลังจริง: ดูคำในชื่อ / หมวด', () => {
+    expect(A.itemArt('ถุงกลาง ขนาด 45x60', 'ถุง')).toBe('item-bag');
+    expect(A.itemArt('AIR BUBBLE เล็ก', 'อุปกรณ์')).toBe('item-bubble');
+    expect(A.itemArt('OPP Tape เทปใส แกน3นิ้ว', 'อุปกรณ์')).toBe('item-tape');
+    expect(A.itemArt('STRECTH FILM สีดำ', 'อุปกรณ์')).toBe('item-film');
+    expect(A.itemArt('สติกเกอร์ Label', 'อุปกรณ์')).toBe('item-label');
+    expect(A.itemArt('สายรัด', 'อุปกรณ์')).toBe('item-strap');
+    expect(A.itemArt('Drems Town L-1', 'บรรจุภัณฑ์')).toBe('btn-box');
+    expect(A.itemArt('ไม้กวาด', 'ทำความสะอาด')).toBe('');
+  });
+  it('อุปกรณ์: ดูรหัสชนิดก่อนชื่อ · ชนิดที่ไม่มีรูป (แท็บเล็ต วิทยุ รถเข็น) = ไม่มีรูป', () => {
+    expect(A.itemArt('กล้อง CCTV-Station1', 'CAM')).toBe('eq-cctv');
+    expect(A.itemArt('คอมพิวเตอร์-เครื่องกลาง', 'COM')).toBe('eq-pc');
+    expect(A.itemArt('จอมอนิเตอร์-Station1', 'MON')).toBe('eq-monitor');
+    expect(A.itemArt('เครื่อง PDA-1', 'PDA')).toBe('eq-pda');
+    expect(A.itemArt('เครื่องพิมพ์-1', 'PRT')).toBe('tab-print');
+    expect(A.itemArt('เครื่องสแกนบาร์โค้ด-Station1', 'SCN')).toBe('eq-scanner');
+    expect(A.itemArt('วิทยุ 1', 'RAD')).toBe('');
+    expect(A.itemArt('รถเข็น 2', 'CRT')).toBe('');
+  });
+  it('ทุกรูปที่ itemArt ให้ได้อยู่ใน NAMES · <img> ลบตัวเองถ้าโหลดไม่ขึ้น · ไม่มีรูป = ว่าง', () => {
+    const src = read('team/team-art.js');
+    for (const m of src.matchAll(/'((?:item|eq)-[a-z]+)'/g)) { expect(A.NAMES).toContain(m[1]); expect(has(m[1])).toBe(true); }
+    expect(A.itemImg('สายรัด', 'อุปกรณ์', 'lg')).toBe('<img class="ta-item lg" src="https://x.test/team/art/item-strap.webp" alt="" decoding="async" onerror="this.remove()">');
+    expect(A.itemImg('ไม้กวาด', '')).toBe('');
+  });
+  it('หน้าคลังของใช้: รูปข้างชื่อในตารางคลัง รายการเบิกบนมือถือ และตารางอุปกรณ์ · ไม่มี TeamArt = ไม่มีรูป', () => {
+    const s = read('team/store/index.html');
+    expect(s).toContain("function pic(name, kind, cls) { return window.TeamArt && TeamArt.itemImg ? TeamArt.itemImg(name, kind, cls) : ''; }");
+    expect(s).toContain("'<tr><td>' + pic(i.name, i.cat) + '<span class=\"nm\">'");
+    expect(s).toContain("pic(i.name, i.cat, 'lg') + '<div class=\"mm-nm\">");
+    expect(s.split('pic(e.name, e.type)').length - 1).toBe(2);
+  });
+});
+
+describe('พาสปอร์ตทักษะ — แสตมป์ทักษะ / รูปของรางวัล', () => {
+  it('ทักษะ + ของรางวัลที่หัวหน้าตกลงไว้ (skill.js DEFAULTS) มีรูปครบทุก id · id ที่เพิ่มเอง = ไม่มีรูป', () => {
+    const ids = [...read('team/skill/skill.js').matchAll(/\{ id: '(\w+)', name: /g)].map((m) => m[1]);
+    expect(ids.length).toBe(11);
+    for (const id of ids) {
+      const a = A.skillArt(id) || A.rewardArt(id);
+      expect(a, id).not.toBe('');
+      expect(A.NAMES).toContain(a);
+      expect(has(a), a).toBe(true);
+    }
+    expect(A.skillArt('forklift')).toBe('');
+    expect(A.rewardArt('movie')).toBe('');
+  });
+  it('หน้าหัวหน้าและหน้าพนักงาน: แสตมป์ถึงระดับทำเองได้ (GOOD) สีเต็ม ยังไม่ถึงสีเทา · ไม่มีรูปใช้วงกลมเลขเดิม', () => {
+    for (const p of ['team/skill/index.html', 'team/skill/view.html']) {
+      const s = read(p);
+      expect(s).toContain("(v >= K.GOOD ? ' got' : '')");
+      expect(s).toContain("if (!a) return '<span class=\"dot l' + v + '\"");
+      expect(s).toContain('onerror="this.remove()"');
+      expect(s).toMatch(/\.sp\.got img\{filter:none;opacity:1\}/);
+    }
+    expect(read('team/skill/view.html')).toMatch(/<script src="skill\.js"><\/script>\s*<script src="\.\.\/team-art\.js"><\/script>/);
   });
 });

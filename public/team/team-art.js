@@ -11,6 +11,9 @@
  * TeamArt.load(src)              โหลดรูปไว้วาดลง canvas (ไม่ขึ้นใน 4 วิ = null)
  * TeamArt.band(c, im, x, y, w, h) แถบหัวรูปส่ง LINE — คืนความกว้างของรูปที่วาด
  * TeamArt.tabIcons(doc, page)    รูปหน้าชื่อแท็บแทน emoji (TABS) — โหลดไฟล์นี้แล้วทำเอง
+ * TeamArt.btnIcons(root)         รูปหน้าปุ่มแทน emoji (BTNS) — ปุ่มที่หน้าวาดใหม่ก็ได้รูปเอง
+ * TeamArt.itemImg(name, kind)    รูปของในคลังของใช้ตามชนิด · skillArt(id) / rewardArt(id) แสตมป์ทักษะ / ของรางวัล
+ * TeamArt.newYear(t)             ช่วงปีใหม่ 25 ธ.ค. – 5 ม.ค. — url() / seasonImgs() ใช้รูปชุดปีใหม่เอง
  */
 (function (G) {
   var doc = G.document;
@@ -32,7 +35,59 @@
     // ไอคอนปุ่ม (BTNS ด้านล่าง)
     'btn-camera', 'btn-copy', 'btn-finish', 'btn-bell', 'btn-link', 'btn-shield', 'btn-ot', 'btn-share', 'btn-eye', 'btn-box',
     'btn-write', 'btn-cloud', 'btn-pin', 'btn-key', 'btn-location', 'btn-palette', 'btn-auto', 'btn-calc', 'btn-qr',
+    // คลังของใช้ — รูปตามชนิดของ (itemArt)
+    'item-bag', 'item-bubble', 'item-tape', 'item-film', 'item-label', 'item-strap',
+    'eq-cctv', 'eq-pc', 'eq-monitor', 'eq-pda', 'eq-scanner',
+    // พาสปอร์ตทักษะ — แสตมป์ทักษะ (sk-<id>) + ของรางวัล (rw-<id>)
+    'sk-pick', 'sk-packL', 'sk-packS', 'sk-qcS', 'sk-qcL', 'sk-key', 'sk-check', 'sk-print',
+    'rw-water', 'rw-snack', 'rw-meal',
+    // ปีใหม่ — ใช้แทนรูปเดิมเองช่วง 25 ธ.ค. – 5 ม.ค. (SEASON)
+    'login-morning-ny', 'login-evening-ny', 'login-night-ny', 'line-week-ny', 'line-month-ny', 'mascot-hello-ny',
   ];
+
+  /* ช่วงปีใหม่ 25 ธ.ค. – 5 ม.ค.: รูปในรายการนี้ใช้ชุดปีใหม่ (<ชื่อ>-ny) แทนเอง ไม่ต้องแก้หน้าไหน
+     — url() ให้ที่อยู่รูปปีใหม่ · <img src=".../art/mascot-hello.webp"> ที่เขียนไว้ในหน้า seasonImgs() เปลี่ยนให้
+     รูปปีใหม่โหลดไม่ขึ้น = กลับไปรูปเดิม */
+  var SEASON = ['login-morning', 'login-evening', 'login-night', 'line-week', 'line-month', 'mascot-hello'];
+  var SEASON_RE = /(?:^|\/)art\/(login-morning|login-evening|login-night|line-week|line-month|mascot-hello)\.webp$/;
+  function newYear(t) {
+    t = t || new Date();
+    var m = t.getMonth(), d = t.getDate();
+    return (m === 11 && d >= 25) || (m === 0 && d <= 5);
+  }
+  function seasonal(name, t) { return SEASON.indexOf(name) >= 0 && newYear(t) ? name + '-ny' : name; }
+
+  /* คลังของใช้ — รูปตามชนิดของ: อุปกรณ์ดูรหัสชนิด (store.js EQ_TYPES) ของใช้ดูคำในชื่อ / หมวด
+     ของใหม่ที่ชื่อเข้าชนิดก็ได้รูปเอง · ไม่เข้าชนิดไหน (แท็บเล็ต วิทยุ รถเข็น ฯลฯ) = ไม่มีรูป */
+  var EQ_ART = { CAM: 'eq-cctv', COM: 'eq-pc', MON: 'eq-monitor', PDA: 'eq-pda', PRT: 'tab-print', SCN: 'eq-scanner' };
+  var ITEM_ART = [
+    [/bubble|บับเบิ้ล|บั๊บเบิ้ล|กันกระแทก/i, 'item-bubble'],
+    [/stretch|strecth|ฟิล์ม|film/i, 'item-film'],
+    [/tape|เทป/i, 'item-tape'],
+    [/label|ลาเบล|สติ๊?กเกอร์|ฉลาก/i, 'item-label'],
+    [/สายรัด|strap/i, 'item-strap'],
+    [/ถุง|ซอง|\bbags?\b/i, 'item-bag'],
+    [/cctv|กล้อง/i, 'eq-cctv'],
+    [/\bpda\b/i, 'eq-pda'],
+    [/สแกน|scanner/i, 'eq-scanner'],
+    [/เครื่องพิมพ์|ปริ้น|printer/i, 'tab-print'],
+    [/จอ|monitor/i, 'eq-monitor'],
+    [/คอมพิวเตอร์|computer/i, 'eq-pc'],
+    [/กล่อง|บรรจุภัณฑ์|carton|\bbox/i, 'btn-box'],
+  ];
+  /** ชื่อรูปของของในคลัง · kind = รหัสชนิดอุปกรณ์ หรือหมวดของใช้ · ไม่มีรูป = '' */
+  function itemArt(name, kind) {
+    if (kind && EQ_ART[kind]) return EQ_ART[kind];
+    var s = (name || '') + ' ' + (kind || '');
+    for (var i = 0; i < ITEM_ART.length; i++) if (ITEM_ART[i][0].test(s)) return ITEM_ART[i][1];
+    return '';
+  }
+
+  /* พาสปอร์ตทักษะ — id ทักษะ / ของรางวัลที่หัวหน้าตกลงไว้ (skill.js DEFAULTS) · ทักษะ / ของที่เพิ่มเอง = ไม่มีรูป */
+  var SKILL_ART = ['pick', 'packL', 'packS', 'qcS', 'qcL', 'key', 'check', 'print'];
+  var REWARD_ART = ['water', 'snack', 'meal'];
+  function skillArt(id) { return SKILL_ART.indexOf(id) >= 0 ? 'sk-' + id : ''; }
+  function rewardArt(id) { return REWARD_ART.indexOf(id) >= 0 ? 'rw-' + id : ''; }
 
   /* ไอคอนปุ่ม — emoji ตัวแรกของปุ่ม / ลิงก์ → รูป (emoji เดียวกันได้รูปเดียวกันทุกหน้า)
      ไม่อยู่ในรายการ = คงเป็นตัวอักษร: เครื่องหมาย ✕ ✓ ⬇ ✎ และ 🎉 🔢 🔒 (รูปเดิมเป็นน้องกล่องทั้งตัว เล็กแล้วดูไม่ออก) */
@@ -61,7 +116,14 @@
   var LEAD = /^\s*[^\s\p{L}\p{N}]+\s*/u;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function url(name) { return BASE + name + '.webp'; }
+  /** t = วันที่ใช้ดูช่วงปีใหม่ (ไม่ส่ง = ตอนนี้) */
+  function url(name, t) { return BASE + seasonal(name, t) + '.webp'; }
+
+  /** <img> รูปของในคลัง (ไม่มีรูป = '') · cls 'lg' = รูปใหญ่ในรายการเบิกบนมือถือ */
+  function itemImg(name, kind, cls) {
+    var a = itemArt(name, kind);
+    return a ? img(a, 'ta-item' + (cls ? ' ' + cls : '')) : '';
+  }
 
   function img(name, cls, fallback) {
     var err = fallback ? "this.onerror=null;this.src='" + esc(fallback) + "'" : 'this.remove()';
@@ -126,7 +188,10 @@
       '@media (prefers-reduced-motion:reduce){.ta-tab{transition:none}.mod-tab:hover .ta-tab{transform:none}}' +
       // ปุ่ม: ขนาดตามตัวหนังสือของปุ่ม ไม่ดันปุ่มสูงขึ้น · ขอบขาวบาง ๆ ให้เห็นบนปุ่มสีม่วง
       '.ta-btn{width:1.3em;height:1.3em;object-fit:contain;vertical-align:-.3em;flex-shrink:0;margin:-.1em 0;filter:drop-shadow(0 0 1px rgba(255,255,255,.85))}' +
-      '@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn{display:none}}';
+      // ของในคลัง: ลอยซ้ายของชื่อ (ชื่อ + บรรทัดรองอยู่ข้างรูป) · lg = รายการเบิกบนมือถือ
+      '.ta-item{float:left;width:24px;height:24px;object-fit:contain;margin:-2px 7px -2px 0}' +
+      '.ta-item.lg{float:none;width:40px;height:40px;margin:0;flex-shrink:0}' +
+      '@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item{display:none}}';
     doc.head.appendChild(css);
   }
 
@@ -199,16 +264,33 @@
     return n;
   }
 
+  /** <img> รูปเดิมที่เขียนไว้ในหน้า (เช่น art/mascot-hello.webp) → รูปปีใหม่ช่วงปีใหม่ · รูปปีใหม่ไม่ขึ้น = กลับรูปเดิม (onerror เดิมทำงานต่อถ้ารูปเดิมก็ไม่ขึ้น) */
+  function seasonImgs(root, t) {
+    if (!newYear(t) || !root || typeof root.querySelectorAll !== 'function') return 0;
+    var n = 0, all = [].slice.call(root.querySelectorAll('img'));
+    if (root.tagName === 'IMG') all.push(root);
+    all.forEach(function (im) {
+      var src = im.getAttribute('src') || '', m = src.match(SEASON_RE);
+      if (!m || im.__taOrig) return;
+      var old = im.onerror;
+      im.__taOrig = src;
+      im.onerror = function () { im.onerror = old; im.src = src; };
+      im.src = src.slice(0, -5) + '-ny.webp';
+      n++;
+    });
+    return n;
+  }
+
   /* หน้าวาดปุ่มใหม่ตลอด (innerHTML / textContent) — ดูการเปลี่ยนแล้วใส่รูปก่อนจอวาด (MutationObserver ทำงานก่อนวาดเฟรม ไม่เห็น emoji กระพริบ) */
   function watch(d) {
     if (!G.MutationObserver || !d.body || d.body.__taWatch) return;
     d.body.__taWatch = true;
     new G.MutationObserver(function (ms) {
-      for (var i = 0; i < ms.length; i++) if (ms[i].target.nodeType === 1) btnIcons(ms[i].target);
+      for (var i = 0; i < ms.length; i++) if (ms[i].target.nodeType === 1) { btnIcons(ms[i].target); seasonImgs(ms[i].target); }
     }).observe(d.body, { childList: true, subtree: true });
   }
 
-  function start() { tabIcons(doc); btnIcons(doc); watch(doc); }
+  function start() { tabIcons(doc); btnIcons(doc); seasonImgs(doc); watch(doc); }
   // แท็บอยู่ก่อนสคริปต์นี้ (ตารางกะ / สมุดกะ) ใส่เลย · สคริปต์อยู่ใน <head> (คลังของใช้ ฯลฯ) รอหน้าโหลดเสร็จ
   if (doc && typeof doc.querySelectorAll === 'function') {
     tabIcons(doc);
@@ -216,5 +298,6 @@
     else start();
   }
 
-  G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons };
+  G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons,
+    SEASON: SEASON, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
 })(typeof window !== 'undefined' ? window : globalThis);
