@@ -160,3 +160,48 @@ describe('OS เสริมที่ควรขอ (oxNeed) — ขั้น�
     expect(B.oxNeed(D, '2026-11-01', 'morning')).toBe(null);
   });
 });
+
+describe('ช่วงนี้มีอะไร (periodNotes) — วันหยุด · วันโปรฯ · โปรบริษัท · กิจกรรม · วันสุดท้ายคาบ · คาบใหม่', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const D = {
+    employees: [], outsource: [], shiftDefs: [],
+    periods: [{ id: 'p1', start: '2026-11-15', groupA: 'morning' }, { id: 'p2', start: '2026-12-13', groupA: 'evening' }],
+    holidays: [{ date: '2026-12-10', name: 'วันรัฐธรรมนูญ' }],
+    extraPro: [{ date: '2026-12-11', name: 'โปรพิเศษ' }],
+    events: [
+      { id: 'e1', from: '2026-12-09', to: '2026-12-12', name: 'ลดทั้งร้าน 12.12', kind: 'promo' },
+      { id: 'e2', from: '2026-12-14', name: 'ตรวจนับสต๊อก', kind: 'event' },
+      { id: 'e3', from: '2026-12-01', to: '2026-12-02', name: 'นอกช่วง', kind: 'promo' },
+      { id: 'e4', from: '2026-12-10', name: '   ', kind: 'event' },
+    ],
+  };
+  it('10–14 ธ.ค.: เรียงตามวัน · โปรบริษัทที่เริ่มก่อนช่วงก็ขึ้น · ชื่อว่าง / นอกช่วงไม่ขึ้น', () => {
+    const n = B.periodNotes(D, '2026-12-10', '2026-12-14');
+    expect(n.map((x) => [x.from, x.to, x.kind, x.name])).toEqual([
+      ['2026-12-09', '2026-12-12', 'promo', 'ลดทั้งร้าน 12.12'],
+      ['2026-12-10', '2026-12-10', 'hol', 'วันรัฐธรรมนูญ'],
+      ['2026-12-11', '2026-12-11', 'pro', 'โปรพิเศษ'],
+      ['2026-12-12', '2026-12-12', 'pro', 'วันเลขเบิ้ล 12.12'],
+      ['2026-12-12', '2026-12-12', 'last', 'วันสุดท้ายคาบ · เวลาพิเศษ 10-19'],
+      ['2026-12-13', '2026-12-13', 'per', 'เริ่มคาบใหม่ · กลุ่ม A กะบ่าย · กลุ่ม B กะเช้า'],
+      ['2026-12-14', '2026-12-14', 'event', 'ตรวจนับสต๊อก'],
+    ]);
+    expect(n[0].id).toBe('e1');
+  });
+  it('วันโปรฯ ตามกติกา 15 / 25 / 28 · คาบแรกไม่ขึ้น "เริ่มคาบใหม่" · ช่วงกลับหัว = ว่าง', () => {
+    const n = B.periodNotes(D, '2026-11-15', '2026-11-28');
+    expect(n.map((x) => x.name)).toEqual(['วันโปรฯ วันที่ 15', 'วันโปรฯ วันที่ 25', 'วันโปรฯ วันที่ 28']);
+    expect(B.periodNotes({ ...D, events: undefined, holidays: undefined }, '2026-12-14', '2026-12-14')).toEqual([]);
+    expect(B.periodNotes(D, '2026-12-14', '2026-12-10')).toEqual([]);
+  });
+  it('วันสำคัญ: วันพ่อขึ้นเมื่อไม่ได้ตั้งเป็นวันหยุด · สงกรานต์เป็นช่วงเดียว · ช่วงนั้นมีวันหยุดแล้ว = ไม่ซ้ำ · ข้ามปี', () => {
+    const E = { ...D, events: [], extraPro: [], periods: [{ id: 'p', start: '2026-01-01', groupA: 'morning' }] };
+    expect(B.periodNotes(E, '2026-12-05', '2026-12-05').map((x) => [x.kind, x.name])).toEqual([['day', 'วันพ่อ']]);
+    expect(B.periodNotes(E, '2027-04-14', '2027-04-20').filter((x) => x.kind === 'day')).toEqual([{ from: '2027-04-13', to: '2027-04-15', kind: 'day', name: 'วันสงกรานต์' }]);
+    const H = { ...E, holidays: [{ date: '2027-04-14', name: 'หยุดสงกรานต์' }] };
+    expect(B.periodNotes(H, '2027-04-13', '2027-04-15').map((x) => x.kind)).toEqual(['hol', 'pro']);   // 15 = วันโปรฯ
+    expect(B.periodNotes(E, '2026-12-31', '2027-01-01').filter((x) => x.kind === 'day').map((x) => x.name)).toEqual(['วันสิ้นปี', 'วันขึ้นปีใหม่']);
+  });
+});

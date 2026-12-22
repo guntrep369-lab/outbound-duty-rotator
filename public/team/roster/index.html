@@ -125,9 +125,6 @@
 .hol-name{flex:1;font-size:13px}
 .hol-dow{font-size:11px;color:var(--txt3);width:60px;flex-shrink:0}
 .empty{color:var(--txt3);padding:14px 16px;font-size:13px}
-.period-hols{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
-.period-hols h3{font-size:12px;font-weight:700;color:var(--txt2);margin-bottom:10px}
-.hol-tag{display:inline-flex;align-items:center;gap:5px;background:var(--hol-bg);border:1px solid var(--hol-border);border-radius:20px;padding:4px 12px;font-size:11px;color:var(--hol);margin:2px;font-weight:600}
 
 /* ตารางใช้คีย์บอร์ด — ช่องที่อยู่เห็นกรอบ (เมาส์คลิกไม่ขึ้นกรอบ) */
 #schedule-out td[onclick]:focus-visible,#kpi-tbody td[onclick]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
@@ -152,6 +149,40 @@
 
 /* ═══ วางแผน OS เสริม ═══ */
 .ox-modal{width:760px}
+/* 📌 ช่วงนี้มีอะไร — ใต้ตารางกะ: วันหยุด · โปรบริษัท · วันโปรฯ · กิจกรรม · วันสำคัญ · ท้ายคาบ / คาบใหม่ */
+.nt{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-top:12px;overflow:hidden}
+.nt-h{display:flex;align-items:center;gap:8px;padding:7px 12px}
+.nt-h b{font-size:13px;color:var(--txt)}
+.nt-h small{font-size:11.5px;color:var(--txt3)}
+.nt-h .nt-add{margin-left:auto;font-size:12px;padding:5px 10px}
+.nt-row{display:grid;grid-template-columns:92px 104px 1fr 28px;align-items:center;gap:8px;padding:4px 12px;font-size:12.5px;border-top:1px solid var(--border)}
+.nt-d{font-weight:600;color:var(--txt2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nt-k{justify-self:start;border:1px solid;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.nt-n{min-width:0;color:var(--txt)}
+.nt-row.past{opacity:.5}
+.nt-row.now{background:var(--primary-l)}
+.nt-row.now .nt-d{color:var(--primary)}
+.nt-ed{border:0;background:none;color:var(--txt3);cursor:pointer;padding:2px 6px;font:inherit;border-radius:6px}
+.nt-ed:hover{background:var(--bg);color:var(--primary)}
+.nt-sub{padding:4px 12px;font-size:11px;font-weight:700;color:var(--txt3);background:var(--bg);border-top:1px solid var(--border)}
+.nt-empty{padding:9px 12px;font-size:12.5px;color:var(--txt3);border-top:1px solid var(--border)}
+.k-hol{color:var(--hol);background:var(--hol-bg);border-color:var(--hol-border)}
+.k-pro{color:var(--pro);background:var(--pro-bg);border-color:var(--pro-border)}
+.k-last{color:var(--last);background:var(--last-bg);border-color:var(--last-border)}
+.k-promo{color:#be185d;background:#fdf2f8;border-color:#f9a8d4}
+.k-event{color:#0369a1;background:#f0f9ff;border-color:#7dd3fc}
+.k-day,.k-per{color:var(--txt2);background:var(--bg);border-color:var(--border)}
+html.tm-dark .k-promo{color:#F9A8D4;background:#3A2032;border-color:#83285A}
+html.tm-dark .k-event{color:#7DD3FC;background:#16304A;border-color:#1E5A85}
+.qg th.date-hdr.is-promo{box-shadow:inset 0 -3px 0 #ec4899}
+.leg-dot.promo{background:#ec4899}
+.ev-kind{display:flex;gap:6px;margin-bottom:14px}
+.ev-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ev-del{margin-right:auto}
+@media(max-width:640px){
+  .nt-row{grid-template-columns:70px auto 1fr 26px;gap:6px;padding:5px 8px;font-size:12px}
+  .nt-h{padding:7px 8px}
+}
 .ox-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
 .ox-tools .btn-sec{font-size:12.5px;padding:6px 12px}
 .ox-msg{font-size:12px;color:var(--txt2);min-height:17px;margin-bottom:4px}
@@ -606,6 +637,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <span class="leg-item"><span class="leg-t t-ot">+3</span>OT (ชม.)</span>
       <span class="leg-item"><span class="leg-dot mLate"></span>มาสาย</span>
       <span class="leg-item"><span class="leg-dot" style="background:var(--pro-bg);border:1px solid var(--pro-border)"></span>วันโปรฯ (หัววันที่)</span>
+      <span class="leg-item"><span class="leg-dot promo" style="height:4px"></span>โปรบริษัท (ขีดใต้วันที่)</span>
       <span class="leg-item" id="leg-last"><span class="leg-dot" style="background:var(--last-bg);border:1px solid var(--last-border)"></span>วันสุดท้ายคาบ <span id="leg-last-t">10-19</span></span>
       <span class="leg-item"><span class="leg-dot cOut"></span>อยู่อีกกลุ่ม (ย้ายกลางคาบ)</span>
       <span class="leg-item"><span class="leg-dot low"></span>คนไม่ถึงขั้นต่ำ / OS เสริมมาไม่ครบ</span>
@@ -871,6 +903,28 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   </div>
 </div>
 
+<div class="overlay" id="ev-modal">
+  <div class="modal">
+    <div class="modal-title" id="ev-title">เพิ่มโปร / กิจกรรมบริษัท</div>
+    <input type="hidden" id="ev-id">
+    <div class="ev-kind" role="group" aria-label="ชนิด">
+      <button type="button" class="rchip" id="ev-k-promo" aria-pressed="true" onclick="evKind('promo')">🎉 โปรบริษัท</button>
+      <button type="button" class="rchip" id="ev-k-event" aria-pressed="false" onclick="evKind('event')">📌 กิจกรรม</button>
+    </div>
+    <div class="modal-row"><label for="ev-name">ชื่อ</label><input id="ev-name" type="text" maxlength="60" placeholder="เช่น ลดส่งท้ายปี · Flash sale · ตรวจนับสต๊อก" onkeydown="if(event.key==='Enter')saveEv()"></div>
+    <div class="ev-dates">
+      <div class="modal-row"><label for="ev-from">ตั้งแต่</label><input id="ev-from" type="date"></div>
+      <div class="modal-row"><label for="ev-to">ถึง (วันเดียวเว้นว่าง)</label><input id="ev-to" type="date"></div>
+    </div>
+    <div class="modal-hint">ขึ้นในกล่อง 📌 ช่วงนี้มีอะไร ใต้ตารางกะ และบอร์ดรายวัน · โปรบริษัทมีขีดชมพูใต้วันที่ในตาราง</div>
+    <div class="modal-btns">
+      <button type="button" class="btn-del" id="ev-del" onclick="delEv()">ลบ</button>
+      <button type="button" class="btn-cancel" onclick="closeModal('ev-modal')">ยกเลิก</button>
+      <button type="button" class="btn-ok" onclick="saveEv()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="ox-modal">
   <div class="modal ox-modal">
     <div class="modal-title">วางแผน OS เสริม</div>
@@ -1012,7 +1066,7 @@ var DEF_HOL=[
 var STORE_KEY='wms:team:roster';window.WMS_ROSTER_KEY=STORE_KEY;
 if(window.TeamSync)TeamSync.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์: ย้ายของมา / ไม่มีก็ดึงใหม่ทั้งชุด
 var D={};try{D=JSON.parse(localStorage.getItem(STORE_KEY)||'null')||{};}catch(e){}
-var employees,outsource,periods,holidays,extraPro,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs,headTasks,headDone;
+var employees,outsource,periods,holidays,extraPro,events,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs,headTasks,headDone;
 // ชื่อกับเวลาของกะ และใช้ตั้งแต่คาบไหน — ดู wms-shifts.js · แก้ได้ในแท็บ "กะ"
 var SH=window.WmsShifts;
 // กฎของช่อง (วันโปรฯ วันหยุด จบคาบ เวลาวันสุดท้าย) อยู่ใน roster-calc.js — หน้า HR ใช้ไฟล์เดียวกัน
@@ -1031,6 +1085,8 @@ function obj(v){return v&&typeof v==='object'&&!Array.isArray(v)?copy(v):{};}
 function useData(d){
   employees=arr(d.employees,DEF_EMP);outsource=arr(d.outsource,DEF_OS);
   periods=arr(d.periods,DEF_PER);holidays=arr(d.holidays,DEF_HOL);extraPro=arr(d.extraPro,[]);
+  // โปร / กิจกรรมบริษัทที่หัวหน้าเพิ่ม [{id, from, to, name, kind: promo|event}] — ขึ้นใต้ตารางกะ (ช่วงนี้มีอะไร)
+  events=arr(d.events,[]);
   overrides=obj(d.overrides);kpiData=obj(d.kpiData);minStaff=obj(d.minStaff);osExtra=obj(d.osExtra);
   // มาสายกี่นาที / OT กี่ชั่วโมง ของวัน|ชื่อ — ดู roster-people.js
   late=obj(d.late);ot=obj(d.ot);
@@ -1082,7 +1138,7 @@ function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
   return RC.osOtText(oo)+(oo.hours?' ชม.':'')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
 var _osMigrated=useData(D);
 
-function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}
+function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,events:events,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 // done = เพิ่งบันทึกสำเร็จ เครื่องหมายถูกวาดตัวเอง · ผิดสั่นครั้งเดียวตอนเพิ่งพัง ลองใหม่แล้วพังซ้ำไม่สั่นอีก
 function setSaveState(cls,txt,done){var el=document.getElementById('save-state');var was=el.classList.contains('err');el.className='rs-saved'+(cls?' '+cls:'');el.textContent=txt;
@@ -1456,12 +1512,8 @@ function renderSchedule(){
   document.getElementById('per-sub').innerHTML=all.length+' วัน · วันโปรฯ '+proCnt+' วัน'+(ovCnt?' · <span style="color:var(--pro)">แก้ไขช่อง '+ovCnt+' ช่อง</span>':'')+(lvCnt?' · ลา '+lvCnt+' วัน':'')+(abCnt?' · ขาด '+abCnt+' วัน':'')+
     (shortTxt?' · <span style="color:var(--hol);font-weight:600">⚠ คนไม่ถึงขั้นต่ำ: '+shortTxt+'</span>':'');
 
-  var pHols=holidays.filter(function(hh){return hh.date>=p.start&&hh.date<=endS;});
-  if(pHols.length){
-    h+='<div class="period-hols no-print"><h3>วันหยุดพิเศษในคาบนี้</h3>';
-    for(var i=0;i<pHols.length;i++){var hd=pd(pHols[i].date);h+='<span class="hol-tag">'+hd.getDate()+' '+MON[hd.getMonth()]+' — '+esc(pHols[i].name)+'</span>';}
-    h+='</div>';
-  }
+  // 📌 ช่วงนี้มีอะไร — ของวันที่เห็นในตาราง (สัปดาห์ที่เลือก / ทั้งคาบ) + 7 วันถัดไป
+  h+=notesPanel(dates[0],dates[dates.length-1]);
   var out=document.getElementById('schedule-out');
   out.classList.toggle('brushing',!!_brush);
   out.innerHTML=h;
@@ -1475,8 +1527,9 @@ function gridHead(dates,endS,lastT,NC){
   var h='<thead><tr><th colspan="'+NC+'" class="sc-hdr qh-c">'+lab+'</th>';
   dates.forEach(function(d,i){
     var dd=pd(d),dw=dd.getDay(),ld=!!lastT&&isLD(d,endS),hol=isHol(d),pro=isPro(d)||isXP(d);
-    var cls='date-hdr'+(hol?' is-hol':ld?' is-last':pro?' is-pro':'')+(dw===1?' wk-s':'')+(dw===0||dw===6?' we':'')+(d===td?' is-today':'');
-    var tt=thd(d)+(d===td?' · วันนี้':'')+(hol?' · '+holN(d):ld?' · วันสุดท้าย '+lastT:pro?' · วันโปรฯ':'');
+    var pm=promoOn(d);
+    var cls='date-hdr'+(hol?' is-hol':ld?' is-last':pro?' is-pro':'')+(pm.length?' is-promo':'')+(dw===1?' wk-s':'')+(dw===0||dw===6?' we':'')+(d===td?' is-today':'');
+    var tt=thd(d)+(d===td?' · วันนี้':'')+(hol?' · '+holN(d):ld?' · วันสุดท้าย '+lastT:pro?' · วันโปรฯ':'')+(pm.length?' · 🎉 '+pm.join(', '):'');
     h+='<th class="'+cls+'" data-d="'+d+'" title="'+esc(tt)+'"><small>'+DOW[dw]+'</small>'+dd.getDate()+(i&&dd.getDate()===1?'<i>'+MON[dd.getMonth()]+'</i>':'')+'</th>';
   });
   return h+'</tr></thead>';
@@ -1734,6 +1787,61 @@ function bdCard(b,s){
   if(away.length)h+='<div class="bd-sec bd-away"><div class="bd-lbl">ไม่มา '+away.length+' คน</div><div class="bd-chips">'+away.map(function(x){return bdChip(d,x);}).join('')+'</div></div>';
   return h+'</section>';
 }
+// ── 📌 ช่วงนี้มีอะไร (ใต้ตารางกะ) + โปร / กิจกรรมบริษัท (events) — รวมรายการที่ RosterCalc.periodNotes ──
+var EV_K={hol:'🏖️ วันหยุด',promo:'🎉 โปรบริษัท',pro:'⚡ วันโปรฯ',event:'📌 กิจกรรม',day:'📅 วันสำคัญ',last:'⏰ ท้ายคาบ',per:'🔄 คาบใหม่'};
+var _evK='promo';
+/** โปรบริษัทที่จัดวันนี้ (ชื่อ) — หัววันที่ในตารางมีขีดชมพู */
+function promoOn(d){return events.filter(function(e){return e&&e.kind!=='event'&&e.from<=d&&(e.to||e.from)>=d&&e.name;}).map(function(e){return e.name;});}
+/** 24 ธ.ค. (วันเดียวมีวันในสัปดาห์) · 24–26 ธ.ค. · 30 ธ.ค.–2 ม.ค. */
+function ntDate(a,b){var x=pd(a);if(a===b)return DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()];
+  var y=pd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MON[x.getMonth()])+'–'+y.getDate()+' '+MON[y.getMonth()];}
+function ntRow(n,td){
+  var st=n.to<td?' past':n.from<=td&&td<=n.to?' now':'';
+  var ed=n.id?'<button type="button" class="nt-ed no-print" onclick="openEv('+jsAttr(n.id)+')" aria-label="แก้ '+esc(n.name)+'">✎</button>':'<span></span>';
+  return '<div class="nt-row'+st+'"><span class="nt-d">'+ntDate(n.from,n.to)+'</span><span class="nt-k k-'+n.kind+'">'+EV_K[n.kind]+'</span><span class="nt-n">'+esc(n.name)+'</span>'+ed+'</div>';
+}
+function notesPanel(from,to){
+  var data=_data(),td=today(),nx=addD(to,1),ne=addD(to,7);
+  var now=RC.periodNotes(data,from,to),next=RC.periodNotes(data,nx,ne).filter(function(n){return n.from>to;});
+  var h='<div class="nt"><div class="nt-h"><b>📌 ช่วงนี้มีอะไร</b><small>'+ntDate(from,to)+'</small>'+
+    '<button type="button" class="btn-sec nt-add no-print" onclick="openEv()">+ โปร / กิจกรรม</button></div>';
+  h+=now.length?now.map(function(n){return ntRow(n,td);}).join(''):'<div class="nt-empty">ไม่มีวันหยุด โปร หรือกิจกรรมในช่วงนี้</div>';
+  if(next.length)h+='<div class="nt-sub">ถัดไป 7 วัน · '+ntDate(nx,ne)+'</div>'+next.map(function(n){return ntRow(n,td);}).join('');
+  return h+'</div>';
+}
+function evKind(k){_evK=k==='event'?'event':'promo';
+  ['promo','event'].forEach(function(x){document.getElementById('ev-k-'+x).setAttribute('aria-pressed',String(x===_evK));});}
+function openEv(id){
+  closeInline();closeCell();
+  var e=id?events.find(function(x){return x.id===id;}):null;
+  document.getElementById('ev-id').value=e?e.id:'';
+  document.getElementById('ev-title').textContent=e?'แก้โปร / กิจกรรม':'เพิ่มโปร / กิจกรรมบริษัท';
+  document.getElementById('ev-name').value=e?e.name:'';
+  document.getElementById('ev-from').value=e?e.from:today();
+  document.getElementById('ev-to').value=e&&e.to&&e.to!==e.from?e.to:'';
+  document.getElementById('ev-del').style.display=e?'':'none';
+  evKind(e?e.kind:'promo');
+  document.getElementById('ev-modal').classList.add('open');
+  setTimeout(function(){document.getElementById('ev-name').focus();},30);
+}
+function saveEv(){
+  var id=document.getElementById('ev-id').value,n=document.getElementById('ev-name').value.trim();
+  var f=document.getElementById('ev-from').value,t=document.getElementById('ev-to').value||f;
+  if(!n){fieldErr('#ev-name','ใส่ชื่อโปร / กิจกรรม');return;}
+  if(!f){fieldErr('#ev-from','เลือกวันเริ่ม');return;}
+  if(t<f){fieldErr('#ev-to','วันจบต้องไม่ก่อนวันเริ่ม');return;}
+  if((pd(t)-pd(f))/864e5>92){fieldErr('#ev-to','ยาวเกิน 3 เดือน — แบ่งเป็นช่วง ๆ');return;}
+  var e={id:id||('e'+Date.now().toString(36)),from:f,to:t,name:n,kind:_evK};
+  var i=id?events.findIndex(function(x){return x.id===id;}):-1;
+  if(i>=0)events[i]=e;else events.push(e);
+  events.sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:0;});
+  changed();closeModal('ev-modal');renderSchedule();
+}
+function delEv(){
+  var id=document.getElementById('ev-id').value,i=events.findIndex(function(x){return x.id===id;});
+  if(i<0||!confirm('ลบ "'+events[i].name+'"?'))return;
+  events.splice(i,1);changed();closeModal('ev-modal');renderSchedule();
+}
 function renderBoard(){
   var d=_bDay||(_bDay=today()),t=today(),dd=pd(d),data=_data(),b=RC.dayBoard(data,d);
   var h='<div class="bd-nav"><button type="button" class="btn-nav" onclick="bdGo(-1)" aria-label="วันก่อนหน้า">‹</button>'+
@@ -1754,7 +1862,9 @@ function renderBoard(){
   if(!b){
     h+=artEmpty('empty-periods','<b>วันนี้ไม่อยู่ในคาบไหน</b>เพิ่มคาบที่แท็บ 🔄 คาบเปลี่ยนกะ แล้วบอร์ดจะขึ้นที่นี่');
   }else{
-    var fl=(b.hol?'<span class="f-hol">🏖️ วันหยุด — '+esc(b.hol)+'</span>':'')+(b.pro?'<span class="f-pro">วันโปรฯ</span>':'')+(b.last?'<span class="f-last">วันสุดท้ายคาบ</span>':'');
+    var fl=(b.hol?'<span class="f-hol">🏖️ วันหยุด — '+esc(b.hol)+'</span>':'')+(b.pro?'<span class="f-pro">วันโปรฯ</span>':'')+(b.last?'<span class="f-last">วันสุดท้ายคาบ</span>':'')+
+      RC.periodNotes(data,d,d).filter(function(n){return n.kind==='promo'||n.kind==='event'||n.kind==='day';})
+        .map(function(n){return '<span class="nt-k k-'+n.kind+'">'+EV_K[n.kind]+' '+esc(n.name)+'</span>';}).join('');
     if(fl)h+='<div class="bd-flag">'+fl+'</div>';
     h+='<div class="bd-grid">'+b.shifts.map(function(s){return bdCard(b,s);}).join('')+'</div>';
     h+='<div class="bd-hr"><button type="button" class="btn-sec" onclick="openHrs('+jsAttr(d)+')" title="แถวของวันนี้สำหรับชีตที่ HR ให้กรอก">📋 คัดลอกลงชีต HR</button></div>';
@@ -2589,7 +2699,7 @@ document.addEventListener('keydown',function(e){
     if(document.getElementById('ipop').style.display==='block')saveInline();
     else if(document.getElementById('kpi-overlay').classList.contains('open'))saveKPIInp();
   }
-  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('hr-modal');closeModal('ox-modal');gReturn();}
+  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ev-modal');closeModal('hr-modal');closeModal('ox-modal');gReturn();}
 });
 
 // ── เก็บบนแอปทีม (Supabase ของทีม) — ทุกเครื่องในทีมเห็นชุดเดียวกัน ──

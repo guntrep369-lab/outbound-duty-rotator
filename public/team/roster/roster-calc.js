@@ -154,6 +154,53 @@
   }
 
   /**
+   * "ช่วงนี้มีอะไร" ใต้ตารางกะ / ป้ายในบอร์ดรายวัน — ช่วงวัน from..to (รวมสองวัน) · คืน [{from, to, kind, name, id?}]
+   * kind: hol วันหยุดพิเศษ · promo โปรโมชั่นบริษัท · pro วันโปรฯ · event กิจกรรม · day วันสำคัญ (ปฏิทิน ไม่ใช่วันหยุด)
+   *       · last วันสุดท้ายคาบ (เวลาพิเศษ) · per เริ่มคาบใหม่ (สลับกะ)
+   * events = [{id, from, to, name, kind: 'promo' | 'event'}] หัวหน้าเพิ่มเอง — ช่วงวันคาบเกี่ยว from..to ก็แสดง
+   * วันโปรฯ: ที่เพิ่มเอง (extraPro มีชื่อได้) ก่อน ไม่งั้นตามกติกา (เลขเบิ้ล 2.2–12.12 · 15 · 25 · 28)
+   * วันสำคัญ = วันที่ตายตัวทุกปี (DAYS) — ช่วงนั้นมีวันหยุดพิเศษอยู่แล้ว (หัวหน้าตั้งไว้) ไม่ขึ้นซ้ำ
+   * เรียงตามวันเริ่ม แล้วตามชนิด (วันหยุด → โปรบริษัท → วันโปรฯ → กิจกรรม → วันสำคัญ → วันสุดท้ายคาบ → คาบใหม่)
+   */
+  var NOTE_ORDER = { hol: 0, promo: 1, pro: 2, event: 3, day: 4, last: 5, per: 6 };
+  var DAYS = [['01-01', '01-01', 'วันขึ้นปีใหม่'], ['02-14', '02-14', 'วันวาเลนไทน์'], ['04-13', '04-15', 'วันสงกรานต์'],
+    ['05-01', '05-01', 'วันแรงงาน'], ['08-12', '08-12', 'วันแม่'], ['12-05', '12-05', 'วันพ่อ'], ['12-10', '12-10', 'วันรัฐธรรมนูญ'],
+    ['12-25', '12-25', 'วันคริสต์มาส'], ['12-31', '12-31', 'วันสิ้นปี']];
+  function periodNotes(data, from, to) {
+    var out = [], sp = sorted(data.periods), SH = G.WmsShifts, xp = data.extraPro || [];
+    if (!(from <= to)) return out;
+    (data.holidays || []).forEach(function (h) {
+      if (h && h.date >= from && h.date <= to) out.push({ from: h.date, to: h.date, kind: 'hol', name: h.name || 'วันหยุดพิเศษ' });
+    });
+    for (var y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) {
+      DAYS.forEach(function (x) {
+        var a = y + '-' + x[0], b = y + '-' + x[1];
+        if (a > to || b < from || (data.holidays || []).some(function (h) { return h && h.date >= a && h.date <= b; })) return;
+        out.push({ from: a, to: b, kind: 'day', name: x[2] });
+      });
+    }
+    (data.events || []).forEach(function (e) {
+      if (!e || typeof e.from !== 'string' || typeof e.name !== 'string' || !e.name.trim()) return;
+      var t = typeof e.to === 'string' && e.to >= e.from ? e.to : e.from;
+      if (e.from <= to && t >= from) out.push({ from: e.from, to: t, kind: e.kind === 'event' ? 'event' : 'promo', name: e.name.trim(), id: e.id });
+    });
+    for (var d = from; d <= to; d = addD(d, 1)) {
+      var x = xp.filter(function (p) { return p && p.date === d; })[0];
+      if (x) out.push({ from: d, to: d, kind: 'pro', name: x.name || 'วันโปรฯ ที่เพิ่มเอง' });
+      else if (isPro(d)) {
+        var dd = pd(d), m = dd.getMonth() + 1, day = dd.getDate();
+        out.push({ from: d, to: d, kind: 'pro', name: day === m ? 'วันเลขเบิ้ล ' + m + '.' + m : 'วันโปรฯ วันที่ ' + day });
+      }
+      for (var i = 0; i < sp.length; i++) {
+        var def = SH.at(data.shiftDefs, sp[i].start), lt = lastOf(def);
+        if (d === perEnd(sp[i], sp) && lt) out.push({ from: d, to: d, kind: 'last', name: 'วันสุดท้ายคาบ · เวลาพิเศษ ' + lt });
+        if (d === sp[i].start && i > 0) out.push({ from: d, to: d, kind: 'per', name: 'เริ่มคาบใหม่ · กลุ่ม A ' + def.shifts[sp[i].groupA === 'evening' ? 'evening' : 'morning'].name +
+          ' · กลุ่ม B ' + def.shifts[sp[i].groupA === 'evening' ? 'morning' : 'evening'].name });
+      }
+    }
+    return out.sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : NOTE_ORDER[a.kind] - NOTE_ORDER[b.kind]; });
+  }
+  /**
    * OS เสริมที่ควรขอ วัน d กะ shift = ขั้นต่ำ − คนที่มาตามตาราง (พนักงาน + OS ประจำ ไม่นับ OS เสริม)
    * คืน {base: คนตามตาราง, min, hol, need} · need = null ถ้ายังไม่ตั้งขั้นต่ำ หรือวันหยุดพิเศษ (ทั้งทีมหยุด)
    * null ถ้าวันนั้นไม่อยู่ในคาบไหน — ใช้ในหน้าต่าง "วางแผน OS เสริม" (ปุ่มเติมตามที่ขาด)
@@ -262,6 +309,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, oxNeed: oxNeed, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, periodNotes: periodNotes, oxNeed: oxNeed, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();
