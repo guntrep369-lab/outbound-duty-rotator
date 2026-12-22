@@ -31,12 +31,12 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   it('ใส่ CSS กลาง (#ta-css) ครั้งเดียว · พิมพ์แล้วไม่มีรูป', () => {
     expect(added).toHaveLength(1);
     expect(added[0].id).toBe('ta-css');
-    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal{display:none}}');
+    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab{display:none}}');
     expect(added[0].textContent).toContain('var(--wms-muted');   // โหมดมืดตามตัวแปรของหน้า
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(34);
+    expect(A.NAMES).toHaveLength(56);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -181,5 +181,79 @@ describe('หน้าในแอปทีมใช้รูปจาก team-a
 
   it('หน้าเช็คบัญชี (team-gate.js): รูปไม่ขึ้นกลับเป็นโลโก้', () => {
     expect(SRC['team/team-gate.js']).toContain("ART + (again ? 'st-offline' : 'st-sync') + '.webp\" alt=\"\" onerror=\"this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;\"");
+  });
+});
+
+describe('ไอคอนแท็บ (TABS) — รูปแทน emoji หน้าชื่อแท็บ', () => {
+  const PAGES = { roster: 'team/roster/index.html', shiftlog: 'team/shiftlog/index.html', store: 'team/store/index.html', skill: 'team/skill/index.html', fuel: 'team/fuel/index.html' };
+  const tabsOf = (html) => [...html.matchAll(/<button[^>]*class="mod-tab[^"]*"[^>]*data-page="([a-z]+)"/g)].map((m) => m[1]);
+
+  it('ทุกแท็บของ 5 หน้ามีรูป · รูปอยู่ใน NAMES และมีไฟล์จริง', () => {
+    expect(Object.keys(A.TABS).sort()).toEqual(Object.keys(PAGES).sort());
+    let n = 0;
+    for (const [page, f] of Object.entries(PAGES)) {
+      const html = read(f);
+      expect(html, f).toContain(`data-page="${page}"></script>`);   // หน้าอ่านชื่อจาก <script team-gate.js>
+      for (const t of tabsOf(html)) {
+        const name = A.TABS[page][t];
+        expect(name, `${page} แท็บ ${t} ยังไม่มีรูป`).toBeTruthy();
+        expect(A.NAMES).toContain(name);
+        expect(has(name), `ไม่มีไฟล์ team/art/${name}.webp`).toBe(true);
+        n++;
+      }
+    }
+    expect(n).toBe(29);
+  });
+
+  it('ทุกหน้าที่มีแท็บโหลด team-art.js', () => {
+    for (const f of Object.values(PAGES)) expect(read(f), f).toMatch(/<script src="\.\.\/team-art\.js"><\/script>/);
+  });
+
+  // DOM จำลองพอให้ tabIcons ทำงาน: ปุ่มมีข้อความเป็นลูกตัวแรก
+  function fakeDoc(page, tabs) {
+    const text = (v) => ({ nodeType: 3, nodeValue: v });
+    const btns = tabs.map(([key, label]) => {
+      const b = { key, kids: [text(label)], attr: { 'data-page': key } };
+      b.getAttribute = (k) => b.attr[k];
+      b.querySelector = () => b.kids.find((k) => k.className === 'ta-tab') || null;
+      b.insertBefore = (n, ref) => { n.parentNode = b; b.kids.splice(b.kids.indexOf(ref), 0, n); };
+      b.replaceChild = (n, old) => { b.kids[b.kids.indexOf(old)] = n; };
+      Object.defineProperty(b, 'firstChild', { get: () => b.kids[0] });
+      return b;
+    });
+    return {
+      btns,
+      querySelector: (q) => (q === 'script[data-page]' ? { getAttribute: () => page } : null),
+      querySelectorAll: (q) => (q === '.mod-tab[data-page]' ? btns : []),
+      createElement: () => ({}),
+      createTextNode: text,
+    };
+  }
+  const label = (b) => b.kids.map((k) => (k.nodeType === 3 ? k.nodeValue : '[' + k.src.split('/').pop() + ']')).join('');
+
+  it('ตัด emoji หน้าชื่อออก ใส่รูปแทน · เรียกซ้ำไม่ใส่ซ้อน', () => {
+    const d = fakeDoc('roster', [['schedule', '📅 ตารางกะ'], ['holidays', '🏖️ วันหยุด'], ['kpi', '📊 KPI'], ['x', '❓ ไม่มีในรายการ']]);
+    expect(A.tabIcons(d)).toBe(3);
+    expect(d.btns.map(label)).toEqual(['[ic-roster.webp]ตารางกะ', '[tab-holiday.webp]วันหยุด', '[tab-kpi.webp]KPI', '❓ ไม่มีในรายการ']);
+    expect(d.btns[0].kids[0].className).toBe('ta-tab');
+    expect(d.btns[0].kids[0].alt).toBe('');
+    expect(A.tabIcons(d)).toBe(0);
+  });
+
+  it('ชื่อแท็บที่ขึ้นด้วยตัวเลข / สัญลักษณ์ลูกศร ตัดถูกที่', () => {
+    const d = fakeDoc('skill', [['week', '📅 7 วันข้างหน้า'], ['setup', '⚙ ตั้งค่า']]);
+    const s = fakeDoc('store', [['move', '⇄ เบิก / รับ']]);
+    A.tabIcons(d); A.tabIcons(s);
+    expect(d.btns.map(label)).toEqual(['[tab-week.webp]7 วันข้างหน้า', '[ic-setup.webp]ตั้งค่า']);
+    expect(label(s.btns[0])).toBe('[tab-move.webp]เบิก / รับ');
+  });
+
+  it('รูปโหลดไม่ขึ้น = คืน emoji เดิม · หน้าที่ไม่รู้จัก / ไม่มี DOM = ไม่ทำอะไร', () => {
+    const d = fakeDoc('fuel', [['over', '📅 ภาพรวม']]);
+    A.tabIcons(d);
+    d.btns[0].kids[0].onerror();
+    expect(label(d.btns[0])).toBe('📅ภาพรวม');
+    expect(A.tabIcons(fakeDoc('other', [['over', '📅 ภาพรวม']]))).toBe(0);
+    expect(A.tabIcons({})).toBe(0);
   });
 });

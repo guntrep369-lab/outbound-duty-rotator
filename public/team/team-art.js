@@ -10,6 +10,7 @@
  * TeamArt.medal(acc, partial)    เหรียญความแม่นยำ (ส่งถูก) — ข้อมูลยังไม่ครบไม่ได้เหรียญ
  * TeamArt.load(src)              โหลดรูปไว้วาดลง canvas (ไม่ขึ้นใน 4 วิ = null)
  * TeamArt.band(c, im, x, y, w, h) แถบหัวรูปส่ง LINE — คืนความกว้างของรูปที่วาด
+ * TeamArt.tabIcons(doc, page)    รูปหน้าชื่อแท็บแทน emoji (TABS) — โหลดไฟล์นี้แล้วทำเอง
  */
 (function (G) {
   var doc = G.document;
@@ -25,7 +26,23 @@
     'hr-banner', 'logis-banner', 'line-week', 'line-month',
     // คลังของใช้ (store/)
     'ic-store', 'st-count', 'st-counted', 'st-delivery', 'st-reorder', 'st-promo', 'st-cpo-wait', 'empty-shelf', 'empty-tools', 'empty-po',
+    // ไอคอนแท็บ (TABS ด้านล่าง)
+    'tab-leave', 'tab-cycle', 'tab-clock', 'tab-holiday', 'tab-kpi', 'tab-day', 'tab-chart', 'tab-target', 'tab-report', 'tab-megaphone',
+    'tab-move', 'tab-tools', 'tab-cart', 'tab-history', 'tab-medal', 'tab-points', 'tab-gift', 'tab-week', 'tab-fuel', 'tab-list', 'tab-print', 'tab-people',
   ];
+
+  /* ไอคอนแท็บ — แทน emoji หน้าชื่อแท็บ (.mod-tab[data-page]) ทุกหน้าของแอปทีม
+     หน้า = data-page ของ <script team-gate.js> · ชื่อแท็บ = data-page ของปุ่ม
+     รูปโหลดไม่ขึ้นก็คืน emoji เดิม หน้าตาเหมือนก่อนเปลี่ยน */
+  var TABS = {
+    roster:   { schedule: 'ic-roster', employees: 'tab-people', leave: 'tab-leave', periods: 'tab-cycle', shifts: 'tab-clock', holidays: 'tab-holiday', kpi: 'tab-kpi' },
+    shiftlog: { log: 'ic-shiftlog', day: 'tab-day', month: 'tab-chart', err: 'tab-target', rep: 'tab-report', req: 'tab-megaphone' },
+    store:    { stock: 'ic-store', move: 'tab-move', eq: 'tab-tools', order: 'tab-cart', log: 'tab-history', month: 'tab-chart' },
+    skill:    { grid: 'tab-medal', log: 'tab-points', reward: 'tab-gift', week: 'tab-week', setup: 'ic-setup' },
+    fuel:     { over: 'tab-fuel', list: 'tab-list', doc: 'tab-print', set: 'ic-setup', log: 'tab-history' },
+  };
+  /** emoji / สัญลักษณ์หน้าชื่อแท็บ (ตัดจนถึงตัวอักษรหรือตัวเลขตัวแรก) */
+  var LEAD = /^\s*[^\s\p{L}\p{N}]+\s*/u;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function url(name) { return BASE + name + '.webp'; }
@@ -86,9 +103,49 @@
       '.ta-empty-t b{display:block;font-size:14px;color:var(--wms-text,#0F172A)}' +
       '.ta-empty.sm .ta-empty-art{width:64px;height:64px}' +
       '.ta-medal{width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-left:6px}' +
-      '@media print{.ta-empty-art,.ta-medal{display:none}}';
+      // 24px ยังไม่ทำให้แถบสูงขึ้น (ลบขอบบนล่างออก 4px) · มือถือ 20px
+      '.ta-tab{width:24px;height:24px;object-fit:contain;flex-shrink:0;margin:-4px 0;transition:transform .15s}' +
+      '.mod-tab:hover .ta-tab{transform:translateY(-1px) scale(1.06)}' +
+      '@media (max-width:640px){.ta-tab{width:20px;height:20px;margin:-2px 0}}' +
+      '@media (prefers-reduced-motion:reduce){.ta-tab{transition:none}.mod-tab:hover .ta-tab{transform:none}}' +
+      '@media print{.ta-empty-art,.ta-medal,.ta-tab{display:none}}';
     doc.head.appendChild(css);
   }
 
-  G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band };
+  function pageOf(d) {
+    var s = d.querySelector('script[data-page]');
+    return s ? s.getAttribute('data-page') : '';
+  }
+
+  /** ใส่รูปหน้าแท็บแทน emoji — เรียกซ้ำได้ (แท็บที่มีรูปแล้วข้าม) · คืนจำนวนแท็บที่ใส่รูปรอบนี้ */
+  function tabIcons(d, page) {
+    d = d || doc;
+    if (!d || typeof d.querySelectorAll !== 'function') return 0;
+    var map = TABS[page || pageOf(d)];
+    if (!map) return 0;
+    var n = 0;
+    [].forEach.call(d.querySelectorAll('.mod-tab[data-page]'), function (b) {
+      var name = map[b.getAttribute('data-page')], t = b.firstChild;
+      if (!name || b.querySelector('.ta-tab') || !t || t.nodeType !== 3) return;
+      var m = t.nodeValue.match(LEAD), emo = m ? m[0].trim() : '';
+      if (m) t.nodeValue = t.nodeValue.slice(m[0].length);
+      var im = d.createElement('img');
+      im.className = 'ta-tab';
+      im.alt = '';
+      im.decoding = 'async';
+      im.onerror = function () { im.onerror = null; if (im.parentNode) im.parentNode.replaceChild(d.createTextNode(emo), im); };
+      im.src = url(name);
+      b.insertBefore(im, t);
+      n++;
+    });
+    return n;
+  }
+
+  // แท็บอยู่ก่อนสคริปต์นี้ (ตารางกะ / สมุดกะ) ใส่เลย · สคริปต์อยู่ใน <head> (คลังของใช้ ฯลฯ) รอหน้าโหลดเสร็จ
+  if (doc && typeof doc.querySelectorAll === 'function') {
+    tabIcons(doc);
+    if (doc.readyState === 'loading' && doc.addEventListener) doc.addEventListener('DOMContentLoaded', function () { tabIcons(doc); });
+  }
+
+  G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons };
 })(typeof window !== 'undefined' ? window : globalThis);
