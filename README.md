@@ -744,7 +744,7 @@ from 21 Jan 2570 the old Sheet is imported and kept read-only.
 - **HR page** [`fuel/hr.html`](public/team/fuel/hr.html): no login, the same HR code as the ตารางกะ HR page
   (a device that has opened that page gets in straight away). It shows the last closed cycle, counted days
   only, with view / print per person.
-- **Data (Supabase, section `team_v12_fuel` in [`supabase/team.sql`](supabase/team.sql), not applied yet):**
+- **Data (Supabase, migration `team_v12_fuel` (section in [`supabase/team.sql`](supabase/team.sql)), applied 2026-12-22):**
   tables `fuel_cfg`, `fuel_people`, `fuel_boss`, `fuel_rec`, `fuel_log`, all with RLS; writes go through
   the `fuel_*` functions only, errors in Thai. Staff read only their own rows and the days someone covered
 for them. Realtime is on for `fuel_rec`.
