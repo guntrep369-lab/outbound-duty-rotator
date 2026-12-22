@@ -356,6 +356,7 @@ describe('หน้าแอปทีม — ส่วนสำรอง / ป�
     expect(PAGE).toMatch(/TS\.backupFile\(rows\.concat\(st \|\| \[\], fu \|\| \[\], pk \|\| \[\]\), 'browser'\)/);
     expect(PAGE).toContain('fu = await FuelDB.open(db).exportRows();');
     expect(PAGE).toContain('pk = await PickupDB.open(db).exportRows();');
+    expect(PAGE).toContain("' + ส่งมอบด่วน ' + pk.reduce(function (n, c) { return n + c.v.length; }, 0) + ' รายการ'");   // นับเป็นรายการ ไม่ใช่ก้อนเดือน
     expect(PAGE).toContain('<script src="pickup/pickup-db.js"></script>');
     expect(PAGE).toMatch(/if \(res\.backup\) doImport\(res\.data, 'backup', null, res\.backup\)/);
     expect(PAGE).toMatch(/'กู้จากไฟล์สำรอง' \+ \(bk\.made \? ' \(สำรองเมื่อ ' \+ when\(bk\.made\)/);

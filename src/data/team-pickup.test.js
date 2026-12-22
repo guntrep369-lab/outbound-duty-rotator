@@ -228,6 +228,7 @@ describe('หน้าส่งมอบด่วน (team/pickup/index.html)', 
     // ไม่มีช่องลิงก์ติดตาม (คนกดเรียกรถไม่ใช่ Outbound) · หน้าเซ็นไม่ให้ผู้รับพิมพ์ชื่อ — เซ็นอย่างเดียว
     for (const t of ['id="f-link"', 'id="s-name"', 'ทะเบียนตรงกับลิงก์แล้ว', "fieldErr('#s-name'"]) expect(html, t).not.toContain(t);
     expect(html).toContain('T.receiverOf(D)');
+    expect(html).toContain("show('new'); renderForm(); ordMsg('');");   // ข้อความ ✓ เพิ่ม … ของรายการก่อนไม่ค้างในฟอร์มใหม่
   });
   it('ไม่มีกุญแจลับ · คนดูอย่างเดียวสร้างรายการไม่ได้ · เก็บในเครื่องก่อนส่ง', () => {
     expect(html).not.toMatch(/service_role|sb_secret|eyJhbGci/);

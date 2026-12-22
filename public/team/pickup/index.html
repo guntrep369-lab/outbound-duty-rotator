@@ -411,7 +411,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (h === 'new') {
       if (!canWrite()) { location.replace('#'); return; }
       if (!D) D = DRAFT0 && hasContent(DRAFT0) ? DRAFT0 : blank();
-      show('new'); renderForm(); return;
+      show('new'); renderForm(); ordMsg(''); return;   // ข้อความ "✓ เพิ่ม …" ของรายการก่อนไม่ค้างในฟอร์มใหม่
     }
     if (h === 'sign') {
       if (!D || !T.check(D).ok) { location.replace('#new'); return; }
