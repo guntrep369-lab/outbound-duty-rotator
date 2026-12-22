@@ -116,6 +116,43 @@
     return out;
   }
 
+  /**
+   * บอร์ดรายวัน (มุมมอง "รายวัน" ของหน้าตารางกะ) — วัน d แต่ละกะมีใครมา ใครไม่มา คนพอขั้นต่ำไหม
+   * data = ข้อมูลตารางกะ (ใช้ minStaff ด้วย) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
+   * คืน {date, hol: ชื่อวันหยุดพิเศษ ('' = ไม่ใช่), pro, last: วันสุดท้ายคาบที่มีเวลาพิเศษ,
+   *   shifts: [{id, def: ค่าตั้งกะ, group, min, n: คนมารวม, staff, osr, extra, extraReq, short, req, got, otOs,
+   *   come: [{name, nick, os, v, av, edited, late, ot}], away: [...]}]}
+   * come = ช่องเป็นวันทำงาน (W / เวลาพิเศษ) · away = หยุด / ลา / ขาด · พนักงานก่อน แล้ว OS ประจำ
+   * นับคนแบบเดียวกับแถว "มาทำงาน" ในตาราง (headcount) · วันหยุดพิเศษไม่เตือนว่าคนไม่พอ
+   */
+  function dayBoard(data, d) {
+    var pa = perAt(data, d);
+    if (!pa) return null;
+    var hol = isHol(data.holidays, d), ms = data.minStaff || {};
+    var num = function (v) { return typeof v === 'number' ? v : null; };
+    return {
+      date: d, hol: hol ? (holName(data.holidays, d) || 'วันหยุด') : '', pro: isPro(d) || isXP(data.extraPro, d),
+      last: d === pa.endS && !!lastOf(pa.def),
+      shifts: G.WmsShifts.IDS.map(function (id) {
+        var g = groupOf(pa.p, id), come = [], away = [];
+        [[data.employees, false], [data.outsource, true]].forEach(function (L) {
+          (L[0] || []).forEach(function (x) {
+            if (!x || typeof x.name !== 'string') return;
+            var c = cell(data, x, d, id, pa.endS, pa.def, g, L[1]);
+            if (c.out) return;
+            (c.work ? come : away).push({ name: x.name, nick: x.nick || '', os: L[1], v: c.v, av: c.av,
+              edited: c.ov !== null, late: c.late, ot: c.ot });
+          });
+        });
+        var hc = headcount(data, d, id), min = typeof ms[id] === 'number' ? ms[id] : null;
+        var e = (data.osExtra || {})[d + '|' + id] || {};
+        return { id: id, def: pa.def.shifts[id], group: g, min: min, n: hc.total, staff: hc.staff, osr: hc.os,
+          extra: hc.extra, extraReq: hc.extraReq, short: min !== null && !hol && hc.total < min,
+          req: num(e.req), got: num(e.got), otOs: osOt(e).hours, come: come, away: away };
+      }),
+    };
+  }
+
   function r2(v) { return Math.round(v * 100) / 100; }
   /**
    * OT ของ OS เสริม — osExtra['วัน|กะ'].ot = [{name, n: 1, h}] ใส่ชื่อทีละคน · [{n: กี่คน, h}] กลุ่มแบบเก่า (ไม่มีชื่อ)
@@ -172,6 +209,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

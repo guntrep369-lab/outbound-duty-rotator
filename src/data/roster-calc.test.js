@@ -57,3 +57,41 @@ describe('ค่าช่องตามตาราง', () => {
     expect(C.isPro('2026-11-16')).toBe(false);
   });
 });
+
+describe('บอร์ดรายวัน (dayBoard) — ใครมา ใครไม่มา คนพอไหม', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const D = {
+    employees: [{ name: 'ก', nick: 'กอ', group: 'A', dayOff: 1 }, { name: 'ข', group: 'A', dayOff: 2 },
+      { name: 'ค', group: 'A', dayOff: 3 }, { name: 'ง', group: 'B', dayOff: 0 }],
+    outsource: [{ name: 'โอ', nick: 'OS1', group: 'A', dayOff: -1 }],
+    periods: [{ id: 'p1', start: '2026-11-15', groupA: 'morning' }],
+    holidays: [{ date: '2026-12-10', name: 'วันรัฐธรรมนูญ' }],
+    overrides: { '2026-12-04|ข': 'SL', '2026-12-04|ค': 'H' },
+    late: { '2026-12-04|ก': 15 }, ot: { '2026-12-04|ก': 2 },
+    minStaff: { morning: 4 }, osExtra: { '2026-12-04|morning': { req: 2 } }, shiftDefs: [],
+  };
+  it('ศ. 4 ธ.ค. กะเช้า (กลุ่ม A) — มา: ก (สาย 15 · OT 2) + OS ประจำ · ไม่มา: ข ลาป่วย, ค แก้เป็นหยุด · OS เสริมนับตามที่ขอ', () => {
+    const b = B.dayBoard(D, '2026-12-04'), m = b.shifts[0];
+    expect([b.hol, b.pro, b.last, m.id, m.group, m.def.name]).toEqual(['', false, false, 'morning', 'A', 'กะเช้า']);
+    expect(m.come.map((x) => [x.name, x.nick, x.os, x.v, x.late, x.ot])).toEqual([['ก', 'กอ', false, 'W', 15, 2], ['โอ', 'OS1', true, 'W', 0, 0]]);
+    expect(m.away.map((x) => [x.name, x.v, x.av, x.edited])).toEqual([['ข', 'SL', 'W', true], ['ค', 'H', 'W', true]]);
+    expect([m.staff, m.osr, m.extra, m.extraReq, m.n, m.min, m.short, m.req, m.got]).toEqual([1, 1, 2, true, 4, 4, false, 2, null]);
+    expect(b.shifts[1]).toMatchObject({ id: 'evening', group: 'B', min: null, short: false, n: 1 });
+  });
+  it('จ. 7 ธ.ค. ก หยุดประจำ — คนไม่ถึงขั้นต่ำ · วันหยุดพิเศษทุกคนไม่มาแต่ไม่เตือน · นอกคาบ = null', () => {
+    const m = B.dayBoard(D, '2026-12-07').shifts[0];
+    expect(m.away.map((x) => [x.name, x.v, x.edited])).toEqual([['ก', 'H', false]]);
+    expect([m.n, m.short]).toEqual([3, true]);
+    const h = B.dayBoard(D, '2026-12-10');
+    expect(h.hol).toBe('วันรัฐธรรมนูญ');
+    expect(h.shifts.every((s) => s.come.length === 0 && !s.short)).toBe(true);
+    expect(B.dayBoard(D, '2026-11-01')).toBe(null);
+  });
+  it('วันสุดท้ายคาบ — กะบ่ายรุ่นเดิมเข้า 10-19 นับเป็นคนมา', () => {
+    const b = B.dayBoard(D, '2026-12-12');
+    expect(b.last).toBe(true);
+    expect(b.shifts[1].come.map((x) => [x.name, x.v])).toEqual([['ง', '10-19']]);
+  });
+});

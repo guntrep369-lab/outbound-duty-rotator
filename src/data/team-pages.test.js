@@ -557,7 +557,8 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {
     const legend = read('team/roster/index.html').match(/<div class="legend">[\s\S]*?<\/div>/)[0];
     expect(legend).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
-    expect(legend).toContain('<span class="leg-dot cW"></span>W ทำงาน');
+    expect(legend).toContain('<span class="leg-dot cW"></span>ช่องว่าง = ทำงาน');
+    expect(legend).toContain('<span class="leg-dot q-off"></span>หยุด');
     expect(legend).toContain('<span class="leg-dot low"></span>');
   });
 });
@@ -577,10 +578,11 @@ describe('ตารางกะบนมือถือ — คอลัมน�
     expect(html).toMatch(/PHQ\.addEventListener\('change',_phCh\)/);
   });
 
-  it('ตารางไม่มี colspan="4" ตายตัว — มือถือเหลือคอลัมน์ซ้ายช่องเดียว (NC) หัวตารางไม่เลื่อนเพี้ยน', () => {
+  it('ตารางไม่มี colspan ตายตัว — คอมมีคอลัมน์ซ้ายสองช่อง (ชื่อ · หยุด) มือถือช่องเดียว (NC) หัวตารางไม่เลื่อนเพี้ยน', () => {
     expect(html).not.toContain('colspan="4"');
-    expect(fn('buildSection')).toContain('NC=ph?1:4');
-    expect(html).toContain("colspan=\"'+((isPh()?1:4)+dates.length)+'\"");
+    expect(fn('buildSection')).toContain('NC=ph?1:2');
+    expect(fn('renderSchedule')).toContain('NC=isPh()?1:2');
+    expect(fn('renderSchedule')).toContain("colspan=\"'+(NC+dates.length)+'\"");
   });
 
   it('ช่องชื่อบนมือถือ: ชื่อเล่น (ไม่มีก็คำแรกของชื่อ) + วันหยุด · ชื่อเต็มอยู่ใน title · กันอักษรพิเศษ', () => {
@@ -600,10 +602,11 @@ describe('ตารางกะบนมือถือ — คอลัมน�
     expect(fn('goDay')).toContain('th.date-hdr[data-d="');
   });
 
-  it('ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลัง ⋯ · คำอธิบายสีกดเปิด — สองปุ่มนี้ซ่อนบนคอม', () => {
+  it('ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลัง ⋯ (ซ่อนปุ่ม ⋯ บนคอม) · คำอธิบายสีกดเปิดทุกจอ', () => {
     expect(html).toMatch(/<div class="rs-actions">\s*<span id="save-state" class="rs-saved"><\/span>\s*<button type="button" class="btn-sec rs-more"/);
     expect(html).toMatch(/<div class="legend">\s*<button type="button" class="leg-tog"/);
-    expect(html).toContain('.rs-more,.leg-tog{display:none}');
+    expect(html).toContain('.rs-more{display:none}');
+    expect(html).toContain('.legend .leg-item,.legend .leg-hint{display:none}');
     const ph = html.slice(html.indexOf('@media(max-width:640px){'));
     expect(ph).toContain('.legend.open .leg-item{display:flex}');
     expect(ph).toContain('.rs-actions.open .btn-sec{display:inline-flex}');
