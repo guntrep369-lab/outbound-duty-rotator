@@ -440,6 +440,69 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .td-me-n b{font-size:16px;color:var(--wms-text)}
 .td-me-go{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:var(--wms-primary);color:#fff;font-weight:600;text-decoration:none;font-size:13px}
 .td-me-rm{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--wms-primary);color:var(--wms-primary);font-weight:600;text-decoration:none;font-size:13px;background:var(--wms-surface)}
+/* พนักงาน: หน้าวันนี้แบบสั้น (team-home.js) — ต้องทำวันนี้ · กะของฉัน / พรุ่งนี้ · สัปดาห์ของฉัน · ท้ายการ์ด · ดูเพิ่ม (พับไว้) */
+.hm{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;max-width:640px}
+.hm-card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;overflow:hidden}
+.hm-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 14px 7px;font-size:12px;color:var(--wms-muted)}
+.hm-h b{font-size:14px;color:var(--wms-text)}
+.hm-h a{color:var(--wms-primary);text-decoration:none;font-weight:600}
+.hm-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:9px 14px;border:0;border-top:1px solid var(--wms-border);background:none;color:var(--wms-text);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.hm-row:hover{background:var(--wms-surface2)}
+.hm-ic{font-size:20px;width:26px;text-align:center;flex-shrink:0}
+.hm-t{flex:1;min-width:0}
+.hm-t b{display:block;font-size:15px;font-weight:600;line-height:1.35}
+.hm-t small{display:block;font-size:12px;color:var(--wms-muted);line-height:1.4;overflow-wrap:anywhere}
+.hm-pt{flex-shrink:0;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--wms-primary-light);color:var(--wms-primary)}
+.hm-go{flex-shrink:0;color:var(--wms-faint);font-size:18px;line-height:1}
+.hm-card>.hm-row:first-child{border-top:0}
+.hm-row.due{background:#FFFBEB}
+.hm-row.due small{color:#B45309;font-weight:600}
+.hm-row.done{opacity:.55}
+.hm-row.done b{text-decoration:line-through}
+.hm-row.done .hm-pt{background:none;color:var(--wms-success)}
+.hm-ok{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #A7F3D0;border-radius:12px;background:#ECFDF5;color:#047857;font-size:15px;font-weight:600}
+.hm-ok span{font-size:20px}
+.hm-good{padding:9px 14px;border-radius:12px;background:#ECFDF5;color:#047857;font-size:14px;font-weight:600}
+.hm-me{padding:0 14px 11px}
+.hm-me-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-me-t b{font-size:17px}
+.hm-me-t span{font-size:13px;color:var(--wms-muted)}
+.hm-now{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--wms-primary);color:#fff}
+.hm-sub{font-size:13px;color:var(--wms-muted);margin-top:3px;line-height:1.5}
+.hm-sub b{color:var(--wms-text)}
+.hm-oth{display:flex;justify-content:space-between;gap:8px;padding:9px 14px;border-top:1px solid var(--wms-border);font-size:13px;color:var(--wms-text);text-decoration:none}
+.hm-oth:hover{background:var(--wms-surface2)}
+.hm-oth span:last-child{color:var(--wms-muted);white-space:nowrap}
+.hm-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 10px 10px}
+.hm-d{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 6px;border-radius:8px;border:1px solid transparent;background:var(--wms-surface2);font-size:11px;color:var(--wms-muted);min-width:0}
+.hm-d b{font-size:13px;color:var(--wms-text);white-space:nowrap}
+.hm-d.off b,.hm-d.none b{color:var(--wms-faint);font-weight:500}
+.hm-d.leave b{color:#B45309}
+.hm-d.today{border:2px solid var(--wms-primary);padding:4px 0 5px}
+.hm-d.past{opacity:.45}
+.hm-d.k-promo{background:#FDF2F8;box-shadow:inset 0 0 0 1px #F9A8D4}.hm-d.k-promo span:first-child{color:#BE185D}
+.hm-d.k-pro{background:#FFF7ED}.hm-d.k-pro span:first-child{color:#C2410C}
+.hm-d.k-event{background:#F0F9FF}.hm-d.k-event span:first-child{color:#0369A1}
+.hm-d.k-hol{background:#FEF2F2}.hm-d.k-hol span:first-child{color:#DC2626}
+.hm-ft{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--wms-muted)}
+.hm-ft a,.hm-ft button{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;border:1px solid var(--wms-border);border-radius:999px;background:var(--wms-surface);color:var(--wms-text);font:inherit;text-decoration:none;cursor:pointer}
+.hm-ft button{margin-left:auto}
+.hm-ft a b{color:var(--wms-primary)}
+.hm-more .td-tiles{margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.hm-more .td-tile>img{display:none}
+.hm-more .td-tile b{font-size:19px}
+/* ป้ายวันนี้ / พรุ่งนี้ข้างวันที่ ไม่ล้นทับ "ข้อมูลล่าสุด" บนมือถือ */
+.td-hi .td-nt{max-width:100%}
+.hm-ppl{font-size:13px;line-height:1.6;padding:9px 14px;border-top:1px solid var(--wms-border)}
+.hm-ppl:first-child{border-top:0}
+html.tm-dark .hm-row.due{background:#332E29}
+html.tm-dark .hm-now{color:#0B1220}
+html.tm-dark .hm-row.due small,html.tm-dark .hm-d.leave b{color:#FBBF24}
+html.tm-dark .hm-ok,html.tm-dark .hm-good{background:#123329;border-color:#1F6F5C;color:#6EE7B7}
+html.tm-dark .hm-d.k-promo{background:#3A2032;box-shadow:inset 0 0 0 1px #83285A}html.tm-dark .hm-d.k-promo span:first-child{color:#F9A8D4}
+html.tm-dark .hm-d.k-pro{background:#33282B}html.tm-dark .hm-d.k-pro span:first-child{color:#FDBA74}
+html.tm-dark .hm-d.k-event{background:#16304A}html.tm-dark .hm-d.k-event span:first-child{color:#7DD3FC}
+html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-child{color:#FCA5A5}
 .tm-code textarea{display:block;width:100%;margin:6px 0 8px;padding:6px 8px;border:1px solid var(--wms-border2);border-radius:6px;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--wms-text);background:#fff;resize:none;white-space:pre;overflow-x:auto}
 </style>
 <link rel="stylesheet" href="team-dark.css">
@@ -578,8 +641,8 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
       <div id="td-body"></div>
       <div class="td-acts">
         <a class="btn pri" data-go="shiftlog" data-h="#add" href="shiftlog/#add">＋ ออเดอร์ติดปัญหา</a>
-        <a class="btn" data-go="shiftlog" href="shiftlog/">🏁 งานเสร็จ · 📦 ออเดอร์</a>
-        <a class="btn" data-go="roster" href="roster/">📅 ตารางกะ</a>
+        <a class="btn" data-lead data-go="shiftlog" href="shiftlog/">🏁 งานเสร็จ · 📦 ออเดอร์</a>
+        <a class="btn" data-lead data-go="roster" href="roster/">📅 ตารางกะ</a>
       </div>
       <div class="td-head" id="td-head" hidden></div>
     </div>
@@ -679,6 +742,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 <script src="roster/roster-calc.js"></script>
 <script src="shiftlog/shiftlog.js"></script>
 <script src="team-today.js"></script>
+<script src="team-home.js"></script>
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
@@ -998,14 +1062,16 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
   }
   function renderHome() {
     [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q + (a.getAttribute('data-h') || ''); });
-    var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
-    $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
+    var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember(), staff = isStaff() && !!window.TeamHome;
+    $('td-greet').textContent = staff ? 'สวัสดี ' + (myNick(d) || (m && m.name) || '') : (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
-    $('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
+    [].forEach.call(document.querySelectorAll('.td-acts [data-lead]'), function (a) { a.hidden = staff; });
+    $('td-body').innerHTML = t && staff ? staffHome(t, d, now)
+      : t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
-    fuelWire();
+    fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
     storeSum(); loadPts(); rmLoad(); fuelLoad();
   }
@@ -1033,6 +1099,120 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
       '<div class="td-me-n"><span>OT เดือนนี้<b>' + n(ot) + ' ชม.</b></span><span>ปิดกะเดือนนี้<b>' + closeCount(m.name) + ' ครั้ง</b></span>' +
       (ptsOn() ? '' : '<span>แต้มพาสปอร์ต<b>' + (myPts === null ? '–' : n(myPts)) + '</b></span>') + '</div>' +
       (go || rm || otb ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + go + otb + rm + '</div>' : '') + '</div>';
+  }
+  /* ── พนักงาน: หน้าวันนี้แบบสั้น (team-home.js) ──
+     เห็นแค่ที่ต้องทำ (ต้องทำวันนี้ + แต้มถ้าเปิดร้าน) กับที่เปลี่ยนวันของตัวเอง (กะของฉัน → พรุ่งนี้ · สัปดาห์ของฉัน)
+     ที่เหลือพับไว้ใน ดูเพิ่ม (เปิด / ปิด จำในเครื่อง wms:team:homeMore) · ไม่มีใครลา ใครสาย ไม่มีชื่อทั้งกะ 10 คน
+     หัวหน้า / หัวหน้ากะ ยังเห็นหน้าเดิมทั้งหมด */
+  var HM_MORE = 'wms:team:homeMore';
+  /** ชื่อเล่นของฉันในตารางกะ */
+  function myNick(d) {
+    var m = myMember(), e = m && m.emp && d && Array.isArray(d.employees) ? d.employees.filter(function (x) { return x && x.name === m.emp; })[0] : null;
+    return e && TD ? TD.short(e) : '';
+  }
+  /** "ชาย วิภา นพ ก้อง +3" */
+  function hmNicks(list, max) {
+    max = max || 4;
+    return esc(list.slice(0, max).join(' ')) + (list.length > max ? ' +' + (list.length - max) : '');
+  }
+  /** ลิงก์ในแอป — ใส่ ?team=demo ก่อน # */
+  function hmHref(h) { var i = h.indexOf('#'); return i < 0 ? h + Q : h.slice(0, i) + Q + h.slice(i); }
+  function staffHome(t, d, now) {
+    var H = window.TeamHome, m = myMember(), emp = m.emp || '';
+    function n(v) { return Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }); }
+    if (!emp) return '<div class="hm"><div class="hm-card"><div class="hm-h"><b>บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ</b></div>' +
+      '<div class="hm-me"><div class="hm-sub">บอกหัวหน้าให้ผูกชื่อ — แล้วหน้านี้จะขึ้นกะและงานของคุณ</div></div></div></div>';
+    var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null;
+    if (ptsOn()) {
+      try {
+        var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now), row = w.st.people.filter(function (r) { return r.name === emp; })[0];
+        A = PTS.d.cfg.auto; evs = w.ev.filter(function (s) { return s.p === emp; });
+        full = A.cap > 0 && TeamPts.monthUsed(w.ev, emp, my.day.slice(0, 7)) >= A.cap;
+        bal = row ? row.use : null;
+      } catch (e) { A = null; evs = []; }
+    }
+    // ⛽ เวรเติมน้ำมัน — การ์ดเดิม (fuelCard) ใต้รายการ จนกดกลับคลัง
+    var fc = fuelCard(d), fuelRow = null;
+    if (fc) {
+      var fx = fuelToday(d), rec = fx ? fx.recs.filter(function (r) { return r.emp === emp; })[0] : null;
+      fuelRow = { done: !!(rec && rec.ret_at), hint: !rec ? 'เวรวันนี้ · กดในการ์ดด้านล่าง' : rec.ret_at ? 'ไป ' + rec.arr_at + ' · กลับ ' + rec.ret_at : 'ถึงปั๊ม ' + rec.arr_at + ' · ยังไม่กดกลับคลัง' };
+    }
+    var x = H.todo({ R: d, emp: emp, now: now, my: my, A: A, evs: evs, full: full, fuel: fuelRow, rm: rmAsk });
+    function rowHtml(r) {
+      var pt = r.done ? (r.got ? '<span class="hm-pt">+' + r.got + '</span>' : '') : r.pts ? '<span class="hm-pt">+' + r.pts + '</span>' : '';
+      var inner = '<span class="hm-ic" aria-hidden="true">' + r.ic + '</span><span class="hm-t"><b>' + esc(r.label) + '</b>' + (r.hint ? '<small>' + esc(r.hint) + '</small>' : '') + '</span>' +
+        pt + (r.done ? '' : '<span class="hm-go" aria-hidden="true">›</span>');
+      var cls = 'hm-row' + (r.done ? ' done' : '') + (r.due ? ' due' : '');
+      if (r.k === 'fuel') return r.done ? '<a class="' + cls + '" href="fuel/' + Q + '">' + inner + '</a>' : '<button type="button" class="' + cls + '" data-scroll="td-fuel">' + inner + '</button>';
+      return '<a class="' + cls + '" href="' + esc(hmHref(r.href)) + '">' + inner + '</a>';
+    }
+    var rm = x.rows.filter(function (r) { return r.k === 'rm'; })[0], todo = '';
+    if (x.allDone) todo = '<div class="hm-ok"><span aria-hidden="true">✓</span>เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</div>' +
+      (rm ? '<div class="hm-card">' + rowHtml(rm) + '</div>' : '');
+    else if (x.rows.length) todo = '<div class="hm-card"><div class="hm-h"><b>ต้องทำวันนี้' + (x.left ? ' · เหลือ ' + x.left : '') + '</b>' +
+      (A && full ? '<span>แต้มเดือนนี้เต็มแล้ว 🎉</span>' : '') + '</div>' + x.rows.map(rowHtml).join('') + '</div>';
+    if (fuelRow && !fuelRow.done) todo += fc;
+
+    // กะของฉัน — เลิกกะแล้วและงานเสร็จหมด = เปลี่ยนเป็นพรุ่งนี้
+    var nx = H.next(d, emp, my.day, now), ended = my.shifts.length > 0 && my.shifts.every(function (s) { return s.ended; });
+    var nxText = function (z) {
+      return '<b>' + esc(z.text) + '</b> · ' + (z.shift ? esc(z.shift.name) + ' ' + esc(z.shift.start) + (z.shift.with.length ? ' · กับ ' + hmNicks(z.shift.with) : '')
+        : z.leave ? esc(z.leave.label) : z.noPeriod ? 'ยังไม่มีตารางกะ' : 'หยุด');
+    };
+    var day;
+    if (ended && (x.allDone || !x.left)) {
+      day = '<a class="hm-card" href="roster/' + Q + '" style="display:block;color:inherit;text-decoration:none"><div class="hm-h"><b>' + nx.label + '</b><span>' + esc(nx.text) + ' ›</span></div><div class="hm-me">' +
+        (nx.shift ? '<div class="hm-me-t"><b>' + esc(nx.shift.name) + '</b><span>เข้า ' + esc(nx.shift.start) + '</span></div>' + (nx.shift.with.length ? '<div class="hm-sub">กับ ' + hmNicks(nx.shift.with, 6) + '</div>' : '')
+          : '<div class="hm-me-t"><b>' + nx.label + (nx.leave ? 'คุณ' + esc(nx.leave.label) : nx.noPeriod ? 'ยังไม่มีตารางกะ' : 'หยุด') + '</b></div>') +
+        '<div class="hm-sub">วันนี้ปิดงานแล้ว ✓</div></div></a>';
+    } else {
+      var body = my.shifts.length ? my.shifts.map(function (s) {
+          return '<div class="hm-me-t"><b>' + esc(s.name) + '</b><span>' + esc(s.time) + '</span>' + (s.now ? '<span class="hm-now">ตอนนี้</span>' : '') + '</div>' +
+            (s.with.length ? '<div class="hm-sub">กับ ' + hmNicks(s.with) + '</div>' : '');
+        }).join('') + (my.orders ? '<div class="hm-sub">วันนี้ <b>' + n(my.orders.orders) + '</b> ออเดอร์</div>' : '')
+        : my.leave ? '<div class="hm-me-t"><b>วันนี้คุณ' + esc(my.leave.label) + '</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div>'
+        : my.noPeriod ? '<div class="hm-me-t"><b>ยังไม่มีตารางกะของวันนี้</b></div><div class="hm-sub">รอหัวหน้าตั้งคาบในตารางกะ</div>'
+        : '<div class="hm-me-t"><b>วันนี้หยุด</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div>';
+      day = '<div class="hm-card"><div class="hm-h"><b>กะของฉัน</b></div><div class="hm-me">' + body + '</div>' +
+        my.others.map(function (o) { return '<a class="hm-oth" href="roster/' + Q + '"><span>' + esc(o.name) + ' ' + esc(o.time) + '</span><span>' + o.n + ' คน ›</span></a>'; }).join('') + '</div>';
+    }
+
+    // สัปดาห์ของฉัน จ.–อา. — วันนี้ขอบม่วง · ผ่านไปแล้วจาง · วันโปร / วันหยุด / กิจกรรม สีเดียวกับป้ายในตารางกะ
+    var wk = '<div class="hm-card"><div class="hm-h"><b>สัปดาห์ของฉัน</b><a href="roster/' + Q + '">ตารางกะ ›</a></div><div class="hm-wk">' +
+      H.week(d, emp, my.day).map(function (c) {
+        return '<div class="hm-d ' + c.kind + (c.today ? ' today' : '') + (c.past ? ' past' : '') + (c.mark ? ' k-' + c.mark : '') + '"' +
+          ' title="' + esc(c.dow + ' ' + c.dnum + ' · ' + c.label + (c.title ? ' · ' + c.title : '')) + '"><span>' + c.dow + '</span><b>' + esc(c.label) + '</b><span>' + c.dnum + '</span></div>';
+      }).join('') + '</div></div>';
+
+    // ข่าวดี — เฉพาะวันที่ครบหลัก (7 / 14 / 30 / 60 …)
+    var sk = H.streak(d.shiftLog, my.day), good = H.milestone(sk) ? '<div class="hm-good">🎉 ทีมส่งถูกติดกัน ' + sk + ' วัน</div>' : '';
+
+    // ท้ายการ์ด: แต้ม (ไปร้าน / พาสปอร์ต) · OT เดือนนี้ · ดูเพิ่ม
+    var ym = my.day.slice(0, 7), more = false;
+    try { more = localStorage.getItem(HM_MORE) === '1'; } catch (e) {}
+    var star = bal !== null ? '<a href="skill/shop.html' + Q + '">⭐ <b>' + n(bal) + '</b> แต้ม</a>'
+      : myPts !== null ? '<a href="skill/view.html' + Q + '">⭐ <b>' + n(myPts) + '</b> แต้ม</a>' : '';
+    var ft = '<div class="hm-ft">' + star + '<span>OT ' + MON[+ym.slice(5) - 1] + ' ' + n(H.otMonth(d, emp, ym)) + ' ชม.</span>' +
+      '<button type="button" id="hm-more-b" aria-expanded="' + more + '" aria-controls="hm-more">' + (more ? 'ซ่อน ⌃' : 'ดูเพิ่ม ⌄') + '</button></div>';
+
+    // ดูเพิ่ม: ส่งถูกเดือนนี้ · งานค้าง · ออเดอร์วันนี้ · ชื่อคนแต่ละกะ
+    var ppl = my.t.shifts.filter(function (s) { return s.people.length; });
+    var fold = '<div class="hm-more" id="hm-more"' + (more ? '' : ' hidden') + '><div class="td-tiles">' + errTile(t.err) + openTile(t) + ordersTile(t) + '</div>' +
+      (ppl.length ? '<div class="hm-card">' + ppl.map(function (s) {
+        return '<div class="hm-ppl"><b>' + esc(s.name) + '</b> · ' + s.people.map(function (p) { return esc(TD.short(p)); }).join(' · ') + '</div>';
+      }).join('') + '</div>' : '') + '</div>';
+    return '<div class="hm">' + good + todo + day + wk + ft + fold + '</div>';
+  }
+  function hmWire() {
+    var b = $('hm-more-b');
+    if (b) b.onclick = function () {
+      var box = $('hm-more'), open = box.hidden;
+      box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'ซ่อน ⌃' : 'ดูเพิ่ม ⌄';
+      try { localStorage.setItem(HM_MORE, open ? '1' : '0'); } catch (e) {}
+    };
+    [].forEach.call(document.querySelectorAll('#td-body [data-scroll]'), function (x) {
+      x.onclick = function () { var el = $(x.getAttribute('data-scroll')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    });
   }
   /** เตือนปิดกะ: เครื่องนี้เปิดรับหรือยัง (ชวนในการ์ดของฉัน) · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือน — ไม่เกินนาทีละครั้ง */
   var rmAsk = false, rmAt = 0;
@@ -1092,20 +1272,27 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
     }).join('') + '</div>';
   }
   function todayTiles(t) {
-    var lv = t.leave, lt = t.late, o = t.open, od = t.orders.today, yd = t.orders.yDone;
+    var lv = t.leave, lt = t.late;
     var who = lv.map(function (x) { return esc(TD.short(x)) + ' ' + esc(x.label); })
       .concat(lt.map(function (x) { return esc(TD.short(x)) + ' สาย ' + x.min + ' นาที'; }));
-    function n(v) { return Number(v).toLocaleString('th-TH'); }
     return '<div class="td-tiles">' +
       '<a class="td-tile' + (lv.length ? ' warn' : '') + '" href="roster/' + Q + '"><div><small>ลา / ขาด วันนี้</small><b>' + lv.length + '</b>' +
         '<div class="td-sub">' + (who.length ? who.join(' · ') : 'มาครบตามตาราง') + '</div></div></a>' +
-      '<a class="td-tile' + (o.old ? ' warn' : '') + '" href="shiftlog/' + Q + '"><div><small>งานค้างในสมุดกะ</small><b>' + o.n + '</b>' +
-        '<div class="td-sub">' + (!o.n ? 'ไม่มีงานค้าง' : o.old ? 'ค้างข้ามวัน ' + o.old + ' งาน · เก่าสุด ' + esc(dshort(o.oldest)) : 'เป็นงานของวันนี้ทั้งหมด') + '</div></div>' +
-        (o.n ? '' : img('mascot-ok')) + '</a>' +
-      '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
-        '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
-        (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>' +
-      errTile(t.err) + fuelTile(t) + storeTile() + '</div>';
+      openTile(t) + ordersTile(t) + errTile(t.err) + fuelTile(t) + storeTile() + '</div>';
+  }
+  /** งานค้างในสมุดกะ */
+  function openTile(t) {
+    var o = t.open;
+    return '<a class="td-tile' + (o.old ? ' warn' : '') + '" href="shiftlog/' + Q + '"><div><small>งานค้างในสมุดกะ</small><b>' + o.n + '</b>' +
+      '<div class="td-sub">' + (!o.n ? 'ไม่มีงานค้าง' : o.old ? 'ค้างข้ามวัน ' + o.old + ' งาน · เก่าสุด ' + esc(dshort(o.oldest)) : 'เป็นงานของวันนี้ทั้งหมด') + '</div></div>' +
+      (o.n ? '' : img('mascot-ok')) + '</a>';
+  }
+  /** ออเดอร์วันนี้ — ใครกรอก · เมื่อวานกะสุดท้ายเสร็จกี่โมง */
+  function ordersTile(t) {
+    var od = t.orders.today, yd = t.orders.yDone, n = function (v) { return Number(v).toLocaleString('th-TH'); };
+    return '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
+      '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
+      (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>';
   }
   /** คลังของใช้ — ตัวเลขจากหน้าคลัง / store_summary (จำในเครื่อง wms:team:store:sum) · ยังไม่ใส่ของเลย = ไม่ขึ้นการ์ด */
   var STORE_SUM = 'wms:team:store:sum', storeAt = 0;
