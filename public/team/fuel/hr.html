@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ค่าเดินทางเติมน้ำมัน — สำหรับ HR</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../../wms-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../../wms-logo.png">
+<link rel="apple-touch-icon" href="../../wms-icon-180.png">
+<link rel="stylesheet" href="../../wms-theme.css">
+<!--
+  หน้าดูอย่างเดียวสำหรับ HR — ไม่ต้องล็อกอิน ใช้รหัส HR ชุดเดียวกับหน้า HR ตารางกะ (เก็บในเครื่องที่ wms:team:hrView เครื่องที่เคยเปิดแล้วเข้าได้เลย)
+  ข้อมูลมาจาก fuel_share_hr ใน supabase/team.sql: เฉพาะวันที่นับ · ไม่มีพิกัด ระยะ ป้ายตำแหน่ง ประวัติแก้
+  เอกสาร A4 สร้างด้วย fuel-doc.js ตัวเดียวกับหน้าหัวหน้า · โหมดซ้อม (?team=demo) อ่านจากข้อมูลซ้อมในเครื่องนี้
+-->
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-share.js"></script>
+<script src="fuel.js"></script>
+<script src="fuel-db.js"></script>
+<script src="fuel-doc.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--wms-bg);font-family:var(--wms-font);color:var(--wms-text)}
+.hr-head{position:relative;overflow:hidden;background:var(--wms-surface);border-bottom:1px solid var(--wms-border);padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hr-title{display:flex;align-items:center;gap:12px;flex:1;min-width:220px;position:relative;z-index:1}
+.hr-title .ic{width:40px;height:40px;flex-shrink:0;font-size:30px;line-height:40px;text-align:center}
+.hr-title h1{font-size:17px;font-weight:700;margin:0}
+.hr-title p{font-size:12px;color:var(--wms-muted);margin:2px 0 0}
+.hr-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.hr-state{font-size:12px;color:var(--wms-muted)} .hr-state.err{color:var(--wms-danger);font-weight:600}
+.ext-art{position:absolute;top:0;right:0;height:100%;width:300px;object-fit:cover;object-position:100% 50%;pointer-events:none;opacity:.9;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+@media(min-width:761px){.hr-head{min-height:84px;padding-right:300px}}   /* ภาพอยู่ข้าง ๆ ไม่ทับปุ่ม / เวลาอัปเดต (แบบหน้า HR ตารางกะ) */
+@media(max-width:760px){.ext-art{display:none}}
+@media print{.ext-art{display:none}}
+.hr-main{padding:16px 20px 40px;max-width:1000px}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 6px}
+.hint{font-size:13px;color:var(--wms-muted);line-height:1.6;margin:0 0 10px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:34px;white-space:nowrap}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff;font-weight:600}
+.btn.sm{min-height:28px;padding:3px 9px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.inp{font:inherit;font-size:15px;border:1px solid var(--wms-border2);border-radius:8px;padding:8px 10px;min-width:220px}
+.cy{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cy b{font-size:16px}
+.tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:#FFFBEB;color:#B45309}
+.tag.ok{background:#ECFDF5;color:#047857}
+.wrap{overflow:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:10px}
+table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+.t th{background:#F8FAFC;color:var(--wms-muted);font-weight:600;font-size:12px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.t td{padding:8px 10px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.t .num{text-align:right;font-variant-numeric:tabular-nums}
+.t tfoot td{font-weight:700;background:#F8FAFC;border-bottom:0}
+.t small{display:block;color:var(--wms-faint);font-size:11.5px}
+.empty{text-align:center;padding:28px;color:var(--wms-muted);font-size:13px}
+.note{font-size:12.5px;color:var(--wms-muted);line-height:1.6;margin:8px 0}
+dialog{border:0;border-radius:14px;padding:0;width:min(900px,96vw);max-height:94vh;background:var(--wms-surface);box-shadow:0 20px 50px rgba(15,23,42,.35)}
+dialog::backdrop{background:rgba(15,23,42,.5)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--wms-border)}
+.dlg-h h3{margin:0;font-size:15px;flex:1}
+.dlg-b{padding:12px 16px}
+</style>
+</head>
+<body>
+<header class="hr-head">
+  <div class="hr-title">
+    <div class="ic"><img src="../art/ic-fuel.webp" alt="" width="40" height="40" onerror="this.onerror=null;this.src='../../icons/truck.png'"></div>
+    <div><h1>ค่าเดินทางเติมน้ำมัน · สำหรับ HR</h1><p>จากทีม Outbound · หน้านี้ดูได้อย่างเดียว · ตัวจริงคือใบที่เซ็นครบ 3 ช่อง</p></div>
+  </div>
+  <div class="hr-bar"><span class="hr-state" id="state"></span><button type="button" class="btn" id="reload">🔄 โหลดใหม่</button></div>
+  <img class="ext-art" src="../art/hr-banner.webp" alt="" onerror="this.remove()">
+</header>
+
+<main class="hr-main">
+  <section class="card" id="setup" hidden>
+    <h2>ใส่รหัส HR</h2>
+    <p class="hint">ใช้รหัส HR ชุดเดียวกับหน้า HR ตารางกะของทีม Outbound — เครื่องที่เคยเปิดหน้านั้นแล้วไม่ต้องใส่ใหม่</p>
+    <input id="code" class="inp" type="password" autocomplete="off" aria-label="รหัส HR"> <button type="button" class="btn pri" id="go">เปิดดู</button>
+  </section>
+  <div id="view" hidden>
+    <div class="cy" id="cy"></div>
+    <div id="body"></div>
+    <p class="note">วันที่ไป = วันที่นับค่าเดินทางหลังหัวหน้าตรวจแล้ว · <span style="color:#BE123C">*</span> ในเอกสาร = หัวหน้าแก้ / บันทึกแทน (มีเหตุผลกำกับในระบบ) ·
+      โหลดใหม่เองทุก 5 นาที · <button type="button" class="btn sm" id="reset">เปลี่ยนรหัส HR</button></p>
+  </div>
+</main>
+
+<dialog id="dlg"><div class="dlg-h"><h3 id="dlg-t"></h3><button type="button" class="btn sm" id="dlg-p">🖨 พิมพ์</button><button type="button" class="btn sm" id="dlg-x">✕</button></div><div class="dlg-b" id="dlg-b"></div></dialog>
+<div id="print-area"></div>
+
+<script>
+(function () {
+  'use strict';
+  var F = window.TeamFuel, CFG_KEY = 'wms:team:hrView', DEMO = /[?&]team=demo\b/.test(location.search);
+  var D = null, cyc = null, busy = false, demoApi = null;
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function readCode() { try { var c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); return c && c.code ? c.code : ''; } catch (e) { return ''; } }
+  function writeCode(v) { try { if (v) localStorage.setItem(CFG_KEY, JSON.stringify({ code: v })); else localStorage.removeItem(CFG_KEY); } catch (e) {} }
+  function state(t, err) { $('state').textContent = t; $('state').className = 'hr-state' + (err ? ' err' : ''); }
+  // ลิงก์ที่มีรหัสหลัง # (#k=…) — เก็บแล้วลบออกจากแถบที่อยู่ แบบเดียวกับหน้า HR ตารางกะ
+  (function () { if (!location.hash) return; var k = new URLSearchParams(location.hash.slice(1)).get('k'); if (k) writeCode(k); history.replaceState(null, '', location.pathname + location.search); })();
+
+  /** ถามฐาน: ของจริง = fuel_share_hr ผ่าน TeamShare · โหมดซ้อม = กฎเดียวกันในเครื่องนี้ */
+  async function ask(code, from, to) {
+    if (DEMO) {
+      if (!demoApi) demoApi = FuelDB.open(await TeamDB.open(window.TEAM_CONFIG, { search: '?team=demo' }));
+      return demoApi.shareHr(code, from, to);
+    }
+    return TeamShare.call('fuel', code, { timeoutMs: 60000, args: { p_from: from, p_to: to } });
+  }
+  function showSetup(msg) { $('setup').hidden = false; $('view').hidden = true; $('code').value = ''; state(msg || '', !!msg); }
+  async function load(quiet) {
+    var code = readCode();
+    if (!code) return showSetup('');
+    if (busy) return;
+    busy = true; $('reload').disabled = true;
+    if (!quiet) state('⏳ กำลังโหลด…');
+    try {
+      var t = F.today(), from = cyc ? cyc.start : F.addDays(t, -70), to = cyc ? cyc.end : t;
+      D = await ask(code, from, to);
+      if (!cyc) {
+        // ตั้งต้นที่รอบที่ปิดล่าสุด (HR รับเอกสารหลังปิดรอบ)
+        cyc = F.cycleStep(F.cycleOf(D.now.slice(0, 10), D.cfg), -1, D.cfg);
+        if (cyc.start < from) D = await ask(code, cyc.start, cyc.end);
+      }
+      $('setup').hidden = true; $('view').hidden = false;
+      state('อัปเดต ' + D.now.slice(11, 16));
+      render();
+    } catch (e) {
+      var m = e && e.message || String(e);
+      if (/รหัส HR|หน้า HR/.test(m)) showSetup('⚠ ' + m + (/ไม่ถูกต้อง/.test(m) ? ' — ขอรหัสใหม่จากทีม Outbound' : ''));
+      else state('⚠ โหลดไม่สำเร็จ: ' + m, true);
+    } finally { busy = false; $('reload').disabled = false; }
+  }
+  function nick(emp) { var p = person(emp); return F.nick({}, p && p.fname ? p.fname : emp); }
+  function person(emp) { return D.people.filter(function (p) { return p.emp === emp; })[0] || null; }
+  function render() {
+    var cur = F.cycleOf(D.now.slice(0, 10), D.cfg), due = F.dueOf(cyc, D.cfg, D.holidays), open = cyc.end >= D.now.slice(0, 10);
+    $('cy').innerHTML = '<button type="button" class="btn sm" data-cy="-1" aria-label="รอบก่อน">‹</button><b>รอบ ' + esc(FuelDoc.full(cyc.start)) + ' – ' + esc(FuelDoc.full(cyc.end)) + '</b>' +
+      '<button type="button" class="btn sm" data-cy="1" aria-label="รอบถัดไป"' + (cyc.id === cur.id ? ' disabled' : '') + '>›</button>' +
+      '<span class="tag' + (open ? '' : ' ok') + '">' + (open ? 'รอบยังไม่ปิด · ตัวเลขยังเปลี่ยนได้' : 'ส่ง ' + esc(F.dayText(due.day)) + ' ก่อน ' + esc(due.time) + ' น.') + '</span>';
+    var T = F.tally(D.recs, D.people, cyc), rate = D.cfg.rate, list = T.list.filter(function (x) { return x.n; });
+    if (!list.length) { $('body').innerHTML = '<div class="wrap"><div class="empty">รอบนี้ยังไม่มีวันที่ไป</div></div>'; return; }
+    var tot = 0;
+    $('body').innerHTML = '<div class="wrap"><table class="t"><thead><tr><th>ชื่อ-สกุล</th><th>รหัส</th><th>ประเภท</th><th class="num">วันที่ไป</th>' + (rate != null ? '<th class="num">ค่าเดินทาง (บาท)</th>' : '') + '<th></th></tr></thead><tbody>' +
+      list.map(function (x) {
+        var p = person(x.emp) || {}; tot += x.n;
+        return '<tr><td>' + esc(p.fname || x.emp) + '</td><td>' + esc(p.code || '—') + '</td><td>' + esc(F.KIND[x.kind] || '—') + '</td><td class="num"><b>' + x.n + '</b></td>' +
+          (rate != null ? '<td class="num">' + esc(F.baht(F.money(x.n, rate))) + '</td>' : '') +
+          '<td><button type="button" class="btn sm" data-v="' + esc(x.emp) + '">👁 ดู</button> <button type="button" class="btn sm" data-p="' + esc(x.emp) + '">🖨</button></td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td>รวม ' + list.length + ' คน</td><td></td><td></td><td class="num">' + tot + '</td>' +
+      (rate != null ? '<td class="num">' + esc(F.baht(F.money(tot, rate))) + '</td>' : '') + '<td><button type="button" class="btn sm pri" data-p="*">🖨 ทุกคน</button></td></tr></tfoot></table></div>' +
+      (rate != null ? '<p class="note">ค่าเดินทางวันละ ' + esc(F.baht(Number(rate))) + ' บาท</p>' : '');
+  }
+  function page(emp) {
+    var n = D.now;
+    return FuelDoc.html({ emp: emp, person: person(emp), recs: D.recs, cyc: cyc, cfg: D.cfg, holidays: D.holidays, log: null, nick: nick,
+      when: FuelDoc.full(n.slice(0, 10)) + ' ' + n.slice(11, 16), logo: '../../wms-logo.png' });
+  }
+  var shown = '';
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-cy]');
+    if (c && !c.disabled) { cyc = F.cycleStep(cyc, +c.getAttribute('data-cy'), D.cfg); load(); return; }
+    var v = e.target.closest('[data-v]');
+    if (v) { shown = v.getAttribute('data-v'); $('dlg-t').textContent = 'ใบลงเวลาเติมน้ำมัน · ' + ((person(shown) || {}).fname || shown); $('dlg-b').innerHTML = '<div class="fd-prev">' + page(shown) + '</div>'; $('dlg').showModal(); return; }
+    var p = e.target.closest('[data-p]');
+    if (p) {
+      var who = p.getAttribute('data-p'), emps = who === '*' ? F.tally(D.recs, D.people, cyc).list.filter(function (x) { return x.n; }).map(function (x) { return x.emp; }) : [who];
+      FuelDoc.print(emps.map(page));
+    }
+  });
+  $('dlg-x').onclick = function () { $('dlg').close(); };
+  $('dlg-p').onclick = function () { $('dlg').close(); FuelDoc.print([page(shown)]); };
+  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg')) $('dlg').close(); });
+  $('go').onclick = function () { var v = $('code').value.trim(); if (!v) return state('⚠ ใส่รหัส HR', true); writeCode(v); load(); };
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
+  $('reset').onclick = function () { writeCode(''); D = null; cyc = null; showSetup(''); };
+  $('reload').onclick = function () { load(); };
+  FuelDoc.css();
+  load();
+  setInterval(function () { if (!document.hidden && D) load(true); }, 300000);
+})();
+</script>
+</body>
+</html>

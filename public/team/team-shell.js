@@ -52,6 +52,7 @@
     check: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
     award: '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+    fuel: '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
@@ -61,6 +62,7 @@
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
     { id: 'remind', label: 'เตือนปิดกะ', icon: 'bell', page: 'remind/', tip: 'มือถือเด้งเตือนเมื่อใกล้เลิกกะแต่ยังไม่มีใครปิดกะ' },
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', noStaff: true, tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
+    { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
     { id: 'skill', label: 'พาสปอร์ตทักษะ', icon: 'award', page: 'skill/', tip: 'ใครทำงานไหนเป็น · แสตมป์ · แต้มแลกของ' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { sep: true },
@@ -68,6 +70,7 @@
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
   var DATA_KEY = 'wms:team:roster';
+  var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
 
   /* ── สีหน้าจอ ── */
@@ -146,6 +149,11 @@
   function storeCount() {
     try { var s = JSON.parse(G.localStorage.getItem(STORE_KEY) || 'null'); return s && s.n > 0 ? { n: +s.n, late: +s.late || 0 } : { n: 0, late: 0 }; } catch (e) { return { n: 0, late: 0 }; }
   }
+  /** เติมน้ำมัน: คนนี้อยู่ในรายชื่อไหม · รอตรวจกี่รายการ (คนตรวจ) — จากที่หน้าเติมน้ำมัน / หน้าวันนี้จำไว้ในเครื่อง */
+  function fuelMe() {
+    try { var f = JSON.parse(G.localStorage.getItem(FUEL_KEY) || 'null'); return f && typeof f === 'object' ? { listed: !!f.listed, boss: !!f.boss, wait: f.boss ? +f.wait || 0 : 0 } : { listed: false, boss: false, wait: 0 }; }
+    catch (e) { return { listed: false, boss: false, wait: 0 }; }
+  }
   function ageDays(oldest, now) {
     if (!oldest) return 0;
     var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -156,8 +164,8 @@
     return n ? '<b class="sysmod-badge' + (cls ? ' ' + cls : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (n > 99 ? '99+' : n) + '</b>' : '';
   }
 
-  /** เมนูนี้คนนี้เห็นไหม — งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม */
-  function shown(it, o) { return (!it.head || o.head) && !(it.noStaff && o.role === 'staff'); }
+  /** เมนูนี้คนนี้เห็นไหม — งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม · เติมน้ำมัน พนักงานเห็นเฉพาะคนในรายชื่อ */
+  function shown(it, o) { return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.fuel && o.role === 'staff' && !fuelMe().listed); }
   function html(o) {
     var base = o.base || './', q = o.q || '', logo = o.logo || new URL('../wms-logo.png', base).href;
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), tc = o.head ? taskCount() : { n: 0, late: 0 };
@@ -170,7 +178,8 @@
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
         it.id === 'tasks' ? badge(tc.n, tc.late ? 'old' : '', 'งานหัวหน้า' + (tc.late ? ' เลยกำหนด ' + tc.late : '') + (tc.n - tc.late ? ' · ถึงวันนี้ ' + (tc.n - tc.late) : '')) :
         it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) :
-        it.id === 'store' ? (function (sc) { return badge(sc.n, sc.late ? 'old' : '', 'ของหมด / ใกล้หมด' + (sc.late ? ' · อุปกรณ์เลยกำหนดคืน ' + sc.late : '')); })(storeCount()) : '';
+        it.id === 'store' ? (function (sc) { return badge(sc.n, sc.late ? 'old' : '', 'ของหมด / ใกล้หมด' + (sc.late ? ' · อุปกรณ์เลยกำหนดคืน ' + sc.late : '')); })(storeCount()) :
+        it.id === 'fuel' ? badge(fuelMe().wait, '', 'เติมน้ำมัน รอตรวจ') : '';
       var on = it.id === o.active;
       var attrs = on ? 'class="sysmod active" aria-current="page"' : 'class="sysmod" href="' + esc(href) + '"';
       return '<a ' + attrs + ' data-mod="' + it.id + '" title="' + esc(it.tip) + '">' + icon(it.icon, 'sysmod-ic') + '<span>' + esc(it.label) + '</span>' + b + '</a>';
@@ -222,7 +231,7 @@
     var sc = storeCount();
     var rows = ITEMS.filter(function (it) { return !it.sep && TABS.indexOf(it) < 0 && shown(it, o); }).map(function (it) {
       return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
-        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : it.id === 'store' ? tbadge(sc.n, !!sc.late) : '') + '</a>';
+        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : it.id === 'store' ? tbadge(sc.n, !!sc.late) : it.id === 'fuel' ? tbadge(fuelMe().wait) : '') + '</a>';
     }).join('');
     var inst = standalone() ? '' :
       '<button type="button" class="tsh-row" data-tsh="install">' + icon('phone', '') +
@@ -398,8 +407,8 @@
   /** เลขบนเมนูตอนวาด — เปลี่ยนเมื่อไรค่อยวาดใหม่ (refresh) */
   function sig(o) {
     var oc = openCount(), tc = o && o.head ? taskCount() : { n: 0, late: 0 };
-    var sc = storeCount();
-    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late + '/' + sc.n + '/' + sc.late;
+    var sc = storeCount(), fm = fuelMe();
+    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late + '/' + sc.n + '/' + sc.late + '/' + fm.listed + '/' + fm.wait;
   }
   function refresh() {
     if (!last) return;
@@ -440,7 +449,7 @@
     btn.setAttribute('aria-expanded', String(head.classList.toggle('info-open')));
   });
   // หน้าตารางกะ / สมุดกะ บันทึกข้อมูล (งานค้างเปลี่ยน) หรืออีกแท็บบันทึก → เลขบนเมนูตามทัน
-  G.addEventListener('storage', function (e) { if (e.key === DATA_KEY) refresh(); });
+  G.addEventListener('storage', function (e) { if (e.key === DATA_KEY || e.key === FUEL_KEY) refresh(); });
 
   G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, taskCount: taskCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml,
     theme: theme, setTheme: setTheme, dark: dark };

@@ -547,7 +547,7 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
   it('ไฟล์สำรองในหน้าตั้งค่ารวมคลังของใช้ด้วย · หน้าคลังกู้จากไฟล์สำรองเดียวกันได้ (เอาแต่ก้อน store/)', () => {
     const home = read('team/index.html');
     expect(home).toContain('st = await StoreDB.open(db).exportRows();');
-    expect(home).toContain("TS.backupFile(rows.concat(st || []), 'browser')");
+    expect(home).toContain("TS.backupFile(rows.concat(st || [], fu || []), 'browser')");
     expect(html).toContain("j.rows.filter(function (r) { return r && /^store\\//.test(r.k); })");
     expect(html).toContain("kind: 'outbound-team-backup', v: 1");
   });

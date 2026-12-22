@@ -29,16 +29,19 @@ const DATA = {
 };
 
 describe('รายการงานที่หัวหน้าตกลงไว้ (ค่าเริ่มต้น)', () => {
-  it('8 งาน · id ไม่ซ้ำ · กำหนดตามที่ตกลง', () => {
+  it('10 งาน · id ไม่ซ้ำ · กำหนดตามที่ตกลง', () => {
     const L = TK.list({});
-    expect(L.map((t) => t.id)).toEqual(['ship', 'kpi', 'box', 'supply', 'party', 'period', 'food', 'brief']);
+    expect(L.map((t) => t.id)).toEqual(['ship', 'kpi', 'box', 'supply', 'party', 'period', 'food', 'brief', 'fuelspot', 'fuelhr']);
     const by = Object.fromEntries(L.map((t) => [t.id, t]));
     expect([by.ship.day, by.kpi.day, by.box.day, by.supply.day]).toEqual([3, 5, 20, 20]);
     expect(by.party).toMatchObject({ rule: 'month', every: 3, start: '2026-03', day: 25 });
     expect(by.period).toMatchObject({ rule: 'period', before: 7 });
     expect(by.food).toMatchObject({ rule: 'pro', set: 'double', before: 3 });
     expect(by.brief).toMatchObject({ rule: 'pro', set: 'double', before: 2 });
-    expect(L.every((t) => t.on && t.warn === 3 && t.since === TK.SINCE)).toBe(true);
+    expect(L.slice(0, 8).every((t) => t.on && t.warn === 3 && t.since === TK.SINCE)).toBe(true);
+    // เติมน้ำมัน: เทียบสลิปวันที่ 21 · ส่ง HR วันที่ 22 · เริ่มรอบแรกในแอปทีม 21 ม.ค. 2570 (ก่อนนั้นไม่ขึ้นค้าง)
+    expect(by.fuelspot).toMatchObject({ rule: 'month', day: 21, since: '2027-01-21', start: '2027-01', link: 'fuel/#over', on: true });
+    expect(by.fuelhr).toMatchObject({ rule: 'month', day: 22, since: '2027-01-21', start: '2027-01', link: 'fuel/#doc', on: true });
     expect(TK.custom({})).toBe(false);
     expect(TK.custom({ headTasks: [] })).toBe(true);
   });
@@ -295,7 +298,7 @@ describe('ข้อมูลส่วนใหม่ซิงก์ครบ แ
     await dev.sync.sync();
     const sv = await server(db);
     expect(sv['roster/headDone/2026-12']).toEqual({ '2026-12|ship': { by: 'หัวหน้า', at: 5 } });
-    expect(sv['roster/headTasks'].length).toBe(8);
+    expect(sv['roster/headTasks'].length).toBe(10);
   });
 
   it('หน้ารุ่นก่อนที่เปิดค้าง (ไม่รู้จัก headTasks / headDone) บันทึกทับ — ของทั้งทีมไม่ถูกลบ และเครื่องได้คืน', async () => {

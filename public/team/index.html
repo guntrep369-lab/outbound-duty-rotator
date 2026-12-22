@@ -191,6 +191,10 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 .td-sub{font-size:12px;color:var(--wms-muted);line-height:1.5;margin-top:2px}
 .td-tile.warn{background:#FFFBEB;border-color:#FCD34D}
 .td-tile.warn b{color:#B45309}
+.td-tile.bad{background:#FFF1F2;border-color:#FDA4AF}
+.td-tile.bad b{color:#BE123C}
+html.tm-dark .td-tile.bad{background:#3B2332;border-color:#9F1239}
+html.tm-dark .td-tile.bad b{color:#FB7185}
 .td-tile img{width:46px;height:46px;object-fit:contain;flex-shrink:0;margin-left:auto}
 .td-acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .td-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--wms-muted);border-top:1px dashed var(--wms-border2);padding-top:10px}
@@ -643,6 +647,9 @@ a.td-tile:hover{border-color:var(--wms-primary)}
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
 <script src="team-remind.js"></script>
+<script src="fuel/fuel.js"></script>
+<script src="fuel/fuel-db.js"></script>
+<script src="fuel/fuel-press.js"></script>
 <script>
 (function () {
   'use strict';
@@ -734,7 +741,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind)(?:&|$)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel)(?:&|$)/.exec(location.search);
       if (nx) { location.replace(nx[1] + '/' + Q); return; }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); return openTab(tabFromHash());
@@ -895,12 +902,13 @@ a.td-tile:hover{border-color:var(--wms-primary)}
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember();
     $('td-greet').textContent = (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '');
-    $('td-body').innerHTML = t ? (isStaff() ? myCard(t, d, now) : '') + shiftCards(t) + todayTiles(t)
+    $('td-body').innerHTML = t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
+    fuelWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
-    storeSum(); loadPts(); rmLoad();
+    storeSum(); loadPts(); rmLoad(); fuelLoad();
   }
   /** พนักงาน: กะของฉันวันนี้ · ปิดกะหรือยัง · OT / ปิดกะ / แต้มพาสปอร์ต เดือนนี้ — เหตุผลให้เปิดแอปทุกวัน */
   var myPts = null, ptsAt = 0;
@@ -984,7 +992,7 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       '<a class="td-tile" href="shiftlog/' + Q + '"><div><small>ออเดอร์วันนี้</small><b>' + (od ? n(od.orders) : '–') + '</b>' +
         '<div class="td-sub">' + (od ? (od.pieces !== null ? n(od.pieces) + ' ชิ้น · ' : '') + 'กรอกโดย ' + esc(od.by || '?') : 'กะเช้ากรอกหลังรอบ cutoff สุดท้าย') +
         (yd ? '<br>เมื่อวาน' + esc(yd.name) + 'เสร็จ ' + esc(yd.time) : '') + '</div></div></a>' +
-      errTile(t.err) + storeTile() + '</div>';
+      errTile(t.err) + fuelTile(t) + storeTile() + '</div>';
   }
   /** คลังของใช้ — ตัวเลขจากหน้าคลัง / store_summary (จำในเครื่อง wms:team:store:sum) · ยังไม่ใส่ของเลย = ไม่ขึ้นการ์ด */
   var STORE_SUM = 'wms:team:store:sum', storeAt = 0;
@@ -1013,6 +1021,71 @@ a.td-tile:hover{border-color:var(--wms-primary)}
       localStorage.setItem(STORE_SUM, JSON.stringify(s));
       if (['n', 'late', 'items', 'out', 'low', 'eq', 'fix', 'po', 'po_late'].some(function (k) { return (old[k] || 0) !== s[k]; })) renderHome();
     } catch (e) { /* ยังไม่ได้อยู่ในทีม / เน็ตหลุด — ใช้ตัวเลขเดิม */ }
+  }
+  /* ── ⛽ เติมน้ำมัน (fuel/) ──
+     น้องในรายชื่อ: การ์ดบนสุดเฉพาะวันที่เป็นเวร (ประจำเข้ากะที่ไปเติม = การ์ดใหญ่ · สำรองวันที่ประจำไม่มาสักคน = การ์ดเล็ก) กดถึงปั๊ม / กลับคลังได้เลย
+     หัวหน้า / คนตรวจ / หัวหน้ากะ: ช่องในแถวตัวเลข — วันนี้ใครไป · ไม่มีใครไปขึ้นแดง · รอตรวจ · ส่ง HR อีกกี่วัน
+     ถามฐานไม่เกินนาทีละครั้ง · จำในเครื่อง (wms:team:fuel:me) ให้เมนูรู้ว่าคนนี้เห็นเมนูเติมน้ำมันไหม + เลขรอตรวจ */
+  var FUEL_ME = 'wms:team:fuel:me', fuel = null, fuelAt = 0, fuelApi = null;
+  async function fuelLoad(force) {
+    if (!window.FuelDB || !db || !myMember() || (!force && Date.now() - fuelAt < 60000)) return;
+    fuelAt = Date.now();
+    try {
+      if (!fuelApi) fuelApi = FuelDB.open(db);
+      var F = TeamFuel, t = F.today(), c = F.cycleStep(F.cycleOf(t, fuel && fuel.cfg), -1, fuel && fuel.cfg);
+      var r = await fuelApi.load(c.start, t), old = fuel ? JSON.stringify(fuel) : '';
+      fuel = r;
+      try { localStorage.setItem(FUEL_ME, JSON.stringify({ listed: !!r.me.fuel, boss: !!r.me.boss, wait: r.me.boss ? r.recs.filter(function (x) { return x.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
+      if (JSON.stringify(r) !== old && tab === 'home') renderHome(); else shell();
+    } catch (e) { /* ยังไม่ได้ลงตารางเติมน้ำมัน / เน็ตหลุด — ไม่ขึ้นการ์ด */ }
+  }
+  function fuelToday(d) {
+    if (!fuel || !window.TeamFuel) return null;
+    var F = TeamFuel, day = fuel.now.slice(0, 10), D = null;
+    try { D = d ? F.duty(d, fuel.people, day) : null; } catch (e) { D = null; }
+    return { F: F, day: day, D: D, recs: fuel.recs.filter(function (r) { return r.day === day; }) };
+  }
+  /** การ์ดของน้องในรายชื่อ — วันที่ไม่ใช่เวรและยังไม่ได้กด ไม่ขึ้น (กดได้จากเมนูเติมน้ำมัน) */
+  var fuelCtx = null;
+  function fuelCard(d) {
+    fuelCtx = null;
+    var m = myMember(), x = fuelToday(d);
+    if (!x || !fuel.me.fuel || !fuel.me.fuel.active || !m.emp) return '';
+    var F = x.F, emp = m.emp, rec = x.recs.filter(function (r) { return r.emp === emp; })[0] || null;
+    var c = x.D ? F.cardFor(x.D, emp) : { card: 'none', me: null, sub: null };
+    if (!rec && c.card !== 'big' && c.card !== 'small') return '';
+    fuelCtx = { kind: fuel.me.fuel.kind, sub: c.sub ? c.sub.emp : '', subs: x.D ? F.subChoices(x.D, fuel.people) : [] };
+    return '<div id="td-fuel">' + FuelPress.cardHtml({ kind: rec ? 'big' : c.card, rec: rec, cfg: fuel.cfg, duty: x.D, me: c.me || { kind: fuel.me.fuel.kind },
+      sub: c.sub, base: '', link: 'fuel/' + Q }) + '</div>';
+  }
+  function fuelWire() {
+    var el = $('td-fuel');
+    if (!el || !fuelCtx) { if (window.FuelPress) FuelPress.stop(); return; }
+    var emp = myMember().emp;
+    FuelPress.wire(el, { api: fuelApi, cfg: fuel.cfg, base: '', kind: fuelCtx.kind, sub: fuelCtx.sub, subs: fuelCtx.subs,
+      count: function (r) {
+        var F = TeamFuel, list = fuel.recs.filter(function (x) { return !(x.day === r.day && x.emp === r.emp); }).concat([r]);
+        return F.countedIn(list, F.cycleOf(r.day, fuel.cfg)).filter(function (x) { return x.emp === emp; }).length;
+      },
+      onSaved: function () { fuelLoad(true); }, toast: function (msg) { say('team-msg', msg); } });
+  }
+  /** หัวหน้า / คนตรวจ / หัวหน้ากะ: ช่องเติมน้ำมันในแถวตัวเลข — ยังไม่มีรายชื่อคนเติม = ไม่ขึ้น */
+  function fuelTile(t) {
+    if (isStaff() || !fuel || !fuel.people.length) return '';
+    var x = fuelToday(readKey(STORE_KEY)), F = x.F, D = x.D, nk = function (e) { return F.nick(readKey(STORE_KEY) || {}, e); };
+    var cur = F.cycleOf(x.day, fuel.cfg), prev = F.cycleStep(cur, -1, fuel.cfg), pd = F.dueOf(prev, fuel.cfg, fuel.holidays);
+    var dc = F.left(pd.ms).late ? cur : prev, due = F.dueOf(dc, fuel.cfg, fuel.holidays), lf = F.left(due.ms);
+    var wait = fuel.recs.filter(function (r) { return r.review === 'wait'; }).length, head, cls = '';
+    if (x.recs.length) head = x.recs.map(function (r) { return esc(nk(r.emp)) + ' ' + esc(r.arr_at) + (r.ret_at ? '–' + esc(r.ret_at) : '') + (r.sub ? ' <small style="display:inline;font-size:12px">แทน' + esc(nk(r.sub)) + '</small>' : ''); }).join(' · ');
+    else if (D && D.nobody && D.list.length) { head = 'วันนี้ยังไม่มีคนไปเติม — จัดคน'; cls = ' bad'; }
+    else { head = 'ยังไม่มีใครกด'; if (fuel.cfg.late_at && F.hmNow() > fuel.cfg.late_at) cls = ' warn'; }
+    var sub = [];
+    if (x.recs.length) sub.push(x.recs.every(function (r) { return r.ret_at; }) ? 'กลับคลังแล้ว' : 'ยังไม่กลับคลัง');
+    else if (D && D.goes.length) sub.push('ตามตารางกะ: ' + D.goes.map(function (g) { return esc(g.nick); }).join(' · '));
+    if (wait) { sub.push('รอตรวจ ' + wait); if (!cls) cls = ' warn'; }
+    sub.push((lf.late ? 'ส่ง HR เลยกำหนด' : 'ส่ง HR อีก ' + esc(lf.text)) + ' (' + esc(F.dm(due.day)) + ')');
+    return '<a class="td-tile' + cls + '" href="fuel/' + Q + '"><div><small>⛽ เติมน้ำมัน วันนี้</small><b style="font-size:16px">' + head + '</b>' +
+      '<div class="td-sub">' + sub.join(' · ') + '</div></div></a>';
   }
   /** ส่งถูกเดือนนี้ — ความแม่นยำจากแท็บ 🎯 ส่งผิดของสมุดกะ · เหลืองเมื่อมีหลุดถึงลูกค้า หรือมีกะยังไม่ตอบ */
   function errTile(e) {
@@ -1544,10 +1617,14 @@ a.td-tile:hover{border-color:var(--wms-primary)}
           var rows = await db.kvSince(0), st = [];
           // คลังของใช้อยู่คนละตาราง (store_*) — ใส่รวมในไฟล์เดียวกัน เหมือนสำรองไป Drive · กู้คลังที่หน้าคลังของใช้ ✏ แก้รายการ
           if (window.StoreDB) { try { st = await StoreDB.open(db).exportRows(); } catch (e) { st = null; } }
-          if (!rows.length && !(st && st.length)) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
-          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows.concat(st || []), 'browser')));
+          // เติมน้ำมันก็อยู่คนละตาราง (fuel_*) — ใส่รวมเหมือนกัน · กู้ที่หน้าเติมน้ำมัน ⚙ ตั้งค่า
+          var fu = [];
+          if (window.FuelDB) { try { fu = await FuelDB.open(db).exportRows(); } catch (e) { fu = null; } }
+          if (!rows.length && !(st && st.length) && !(fu && fu.length)) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
+          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows.concat(st || [], fu || []), 'browser')));
           return say('bk-msg', '✓ ดาวน์โหลดแล้ว ' + rows.length + ' ก้อน' + (st && st.length ? ' + คลังของใช้ ' + st.length + ' ก้อน' : st === null ? ' (คลังของใช้ดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
-            ' · กู้ตารางกะได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล · กู้คลังที่หน้าคลังของใช้', true);
+            (fu && fu.length ? ' + เติมน้ำมัน ' + fu.length + ' ก้อน' : fu === null ? ' (เติมน้ำมันดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
+            ' · กู้ตารางกะได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล · กู้คลังที่หน้าคลังของใช้ · กู้เติมน้ำมันที่หน้าเติมน้ำมัน', true);
         }
         if (act === 'off') {
           if (!confirm('ปิดการสำรองไป Drive?\n\nสคริปต์จะสำรองไม่ได้ทันที (ไฟล์เดิมใน Drive ยังอยู่)\nเลิกตั้งเวลาในสคริปต์ด้วย stopBackup')) return;

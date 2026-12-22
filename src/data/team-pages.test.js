@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -546,12 +546,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 6 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ เช็คอิน) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 7 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ เช็คอิน เติมน้ำมัน) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['index.html', 'remind/index.html', 'roster/index.html', 'shiftlog/index.html', 'skill/index.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['fuel/index.html', 'index.html', 'remind/index.html', 'roster/index.html', 'shiftlog/index.html', 'skill/index.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

@@ -26,7 +26,7 @@ The list lives in [`public/wms-modules.js`](public/wms-modules.js) (the one plac
 | ขนส่ง | ทำใบงานขนส่ง · เอกสารขนส่ง | `transport-docs/` · `transport-forms/` |
 | ขนส่ง (hidden) | ประเภทงานรถ · ผังงานรถวันนี้ | `jobs/` · `loadplan/` |
 | ทีมและระบบ | ตั้งค่า | `settings/` |
-| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log · คลังของใช้ · Team Store | `team/roster/` · `team/shiftlog/` · `team/store/` (team login, see below) |
+| Outbound Team app (not in the WMS menu) | ตารางกะ · Shift Schedule · สมุดกะ · Shift Log · คลังของใช้ · Team Store · เติมน้ำมัน · Fuel check-in | `team/roster/` · `team/shiftlog/` · `team/store/` · `team/fuel/` (team login, see below) |
 
 ตารางกะ and สมุดกะ are a separate app now (the Outbound Team app, `team/`), removed from WMS. The site
 root redirects to the first WMS page in the menu (`stocktake/` today), so every other team still lands in
@@ -713,6 +713,52 @@ or low plus equipment past its return date.
 Tests: [`src/data/team-store.test.js`](src/data/team-store.test.js) (maths and page checks) and
 [`src/data/team-store-db.test.js`](src/data/team-store-db.test.js) (practice mode and the real SQL on PGlite,
 equal at every step).
+
+**⛽ เติมน้ำมัน (fuel check-in, `team/fuel/`):** the staff who refuel the company trucks each morning press
+ถึงปั๊มแล้ว at the gas station and กลับถึงคลังแล้ว back at the warehouse. The days count towards their travel
+allowance, which goes to HR every cycle (21st – 20th, documents by the 22nd at 12:00, moved to the next
+workday when that is a holiday). It replaces the old Google Sheets check-in app (`C:\Claude\Clock-in`);
+from 21 Jan 2570 the old Sheet is imported and kept read-only.
+
+- **Who sees the card:** only people on the fuel list (⚙ ตั้งค่า), linked by their ตารางกะ name. The fuel shift
+  is the earliest shift of the day. A ประจำ (main) gets the big card at the top of วันนี้ on days they work that
+  shift. A สำรอง (spare) gets a small "ฉันไปแทน<name>" card only on days when no main of that shift is working,
+  and picks who they cover. Anyone on the list can still press from the เติมน้ำมัน menu on other days. This is
+  screen-only filtering; the database accepts any listed person.
+- **Pressing:** the location is fetched as soon as the card shows (waits at most 8 s, otherwise it saves
+  without one and the row waits for review). Late (after `late_at` / `back_at`), out of the radius, no GPS
+  or a holiday puts a tag on the row; late needs a short reason (chips or typed). The time is the server's.
+- **Heads and checkers:** the Transport head is a ดูอย่างเดียว member ticked as คนตรวจ, and checks like a
+  head. 📅 ภาพรวม: today, days this cycle, รอตรวจ, the HR countdown, a team grid (tap a cell to edit or add),
+  the wait list, and 🎲 three random days per cycle to compare with the station slip. 📋 รายการ: filters
+  and Excel. 🖨 เอกสารส่ง HR: one A4 page per person (rows tighten past 16 / 24 days so a full 31-day cycle
+  still fits one page with the three signatures), plus the HR link. ⚙ ตั้งค่า (head): station and
+  warehouse GPS, times, cycle, document names, rate per day (empty = days only), the fuel list, checkers,
+  📥 import from the old Sheet (CSV of the CheckIns tab) and a fuel-only backup / restore. 🕘 ประวัติแก้ไข:
+  every change with who, when and why. Edits show the old time struck through and need a reason; the
+  document marks edited times with a red `*`.
+- **Elsewhere:** the วันนี้ page has a ⛽ box for heads (who went, red "วันนี้ยังไม่มีคนไปเติม — จัดคน" when
+  nobody is due, รอตรวจ, days to HR). The menu item shows the รอตรวจ count and is hidden from staff who
+  are not on the list. Head jobs 🎲 เทียบสลิปเติมน้ำมัน (21st) and ⛽ พิมพ์ใบเติมน้ำมัน ส่ง HR (22nd), from 21 Jan
+  2570.
+- **HR page** [`fuel/hr.html`](public/team/fuel/hr.html): no login, the same HR code as the ตารางกะ HR page
+  (a device that has opened that page gets in straight away). It shows the last closed cycle, counted days
+  only, with view / print per person.
+- **Data (Supabase, section `team_v12_fuel` in [`supabase/team.sql`](supabase/team.sql), not applied yet):**
+  tables `fuel_cfg`, `fuel_people`, `fuel_boss`, `fuel_rec`, `fuel_log`, all with RLS; writes go through
+  the `fuel_*` functions only, errors in Thai. Staff read only their own rows and the days someone covered
+for them. Realtime is on for `fuel_rec`.
+  The rows ride in the nightly Drive backup (`team_backup`) and the ⬇ ดาวน์โหลด button (`fuel/...` keys);
+  restore them in เติมน้ำมัน → ⚙ ตั้งค่า → ♻ กู้จากไฟล์.
+- **Practice mode** (`?team=demo`): [`fuel-db.js`](public/team/fuel/fuel-db.js) keeps the same rules on the
+  device (`wms:team:demo:fuel`). The maths is in [`fuel.js`](public/team/fuel/fuel.js) (`TeamFuel`), the
+  card in [`fuel-press.js`](public/team/fuel/fuel-press.js), the A4 page in
+  [`fuel-doc.js`](public/team/fuel/fuel-doc.js).
+
+Tests: [`team-fuel.test.js`](src/data/team-fuel.test.js) (cycle, counts, who is due),
+[`team-fuel-sql.test.js`](src/data/team-fuel-sql.test.js) (the SQL rules on PGlite),
+[`team-fuel-db.test.js`](src/data/team-fuel-db.test.js) (practice mode equals the SQL at every step) and
+[`team-fuel-pages.test.js`](src/data/team-fuel-pages.test.js) (pages wired together, card, A4 page).
 
 **Setup (once, about 15 minutes):** follow the Thai click-by-click guide
 [`docs/supabase-team.md`](docs/supabase-team.md). In short: create a project (region Singapore),

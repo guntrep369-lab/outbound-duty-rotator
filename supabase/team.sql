@@ -572,6 +572,7 @@ end $$;
 -- ════════════════════════════════════════════════════════════════════════════
 --  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
 --  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
+--  + ก้อนของลงเวลาเติมน้ำมัน (fuel_rows)
 --  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
 --  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
@@ -587,7 +588,9 @@ begin
   select coalesce(jsonb_agg(x order by x ->> 'k' collate "C"), '[]'::jsonb) into items from (
     select jsonb_build_object('k', k, 'v', v, 'rev', rev, 'at', at, 'by', by) x from public.team_kv
     union all
-    select value from jsonb_array_elements(public.store_rows())) s;
+    select value from jsonb_array_elements(public.store_rows())
+    union all
+    select value from jsonb_array_elements(public.fuel_rows())) s;
   update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
   return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
 end $$;
@@ -1814,5 +1817,711 @@ revoke execute on function public.team_remind_get(), public.team_remind_set(json
 grant execute on function public.team_remind_get(), public.team_remind_set(jsonb), public.team_plan_set(jsonb),
   public.team_push_key(), public.team_push_save(jsonb), public.team_push_delete(text), public.team_push_status(),
   public.team_push_test(), public.team_push_who() to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  ลงเวลาเติมน้ำมัน (team_v12_fuel) — หน้า public/team/fuel/ · ใช้เบิกค่าเดินทาง ส่ง HR ทุกรอบ 21–20
+--   • น้องที่ไปเติมน้ำมันให้รถบริษัทกด "ถึงปั๊ม" แล้ว "กลับถึงคลัง" ได้คนละ 1 รายการต่อวัน
+--     เวลาเอาจากเซิร์ฟเวอร์ (ไม่เชื่อนาฬิกามือถือ) · ระยะห่างจากปั๊ม / คลัง คิดที่นี่จากพิกัดตอนกด
+--   • คนสำรองต้องเลือกว่าไปแทนน้องประจำคนไหน (ค่าเดินทางวันนั้นเป็นของคนที่ไปจริง)
+--   • เกินเวลา = กดได้ แต่ต้องใส่เหตุผล ติดป้ายแดง · นอกพื้นที่ / ไม่มีตำแหน่ง / วันหยุด = ติดป้ายรอตรวจ
+--   • คนตรวจ = หัวหน้า (head) + คนที่หัวหน้าเพิ่มในรายชื่อคนตรวจ (fuel_boss เช่นหัวหน้า Transport)
+--     แก้เวลา / เพิ่มแทน / ไม่นับวัน ต้องมีเหตุผล ลงประวัติ fuel_log ทุกครั้ง
+--   • คนในทีมอ่านได้ · พนักงาน (staff) เห็นแค่รายการของตัวเอง กับวันที่มีคนไปแทนตัวเอง
+--   • HR อ่านผ่านลิงก์รหัส HR เดิม (fuel_share_hr) ได้เฉพาะวันที่นับ ไม่มีพิกัด
+--   • วันหยุดใช้ชุดเดียวกับตารางกะ (roster/holidays) · คนในรายชื่อต้องเป็นชื่อในตารางกะ (roster/employees)
+--   • เวลาเก็บเป็นข้อความ 'HH:MM' ตามเวลาไทยของวันนั้น (day) · สำรองไป Drive พร้อมของอื่น (fuel_rows)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.fuel_cfg (
+  id        smallint primary key default 1 check (id = 1),
+  station   text not null default '' check (length(station) <= 80),          -- ชื่อปั๊มบนเอกสาร
+  st_lat    double precision check (st_lat between -90 and 90),              -- พิกัดปั๊ม
+  st_lng    double precision check (st_lng between -180 and 180),
+  wh_lat    double precision check (wh_lat between -90 and 90),              -- พิกัดคลัง
+  wh_lng    double precision check (wh_lng between -180 and 180),
+  radius    integer not null default 300 check (radius between 10 and 5000), -- ห่างเกินนี้ (เมตร) = นอกพื้นที่
+  open_at   text not null default '06:00' check (open_at ~ '^([01]\d|2[0-3]):[0-5]\d$'), -- เริ่มกดถึงปั๊มได้
+  late_at   text not null default '08:00' check (late_at ~ '^([01]\d|2[0-3]):[0-5]\d$'), -- ถึงปั๊มหลังนี้ = เกินเวลา
+  back_at   text not null default '10:00' check (back_at ~ '^([01]\d|2[0-3]):[0-5]\d$'), -- กลับคลังหลังนี้ = เกินเวลา
+  end_day   integer not null default 20 check (end_day between 1 and 28),   -- วันปิดรอบ
+  due_day   integer not null default 22 check (due_day between 1 and 28),   -- วันส่ง HR
+  due_at    text not null default '12:00' check (due_at ~ '^([01]\d|2[0-3]):[0-5]\d$'),
+  due_shift text not null default 'next' check (due_shift in ('next', 'prev')), -- วันส่งไม่ใช่วันทำการ: เลื่อนไปวันทำการถัดไป / ก่อนหน้า
+  rate      numeric(10,2) check (rate between 0 and 100000),                 -- ค่าเดินทางต่อวัน · ว่าง = เอกสารแสดงแค่จำนวนวัน
+  company   text not null default '' check (length(company) <= 120),
+  head_ob   text not null default '' check (length(head_ob) <= 80),         -- ชื่อหัวหน้า Outbound บนเอกสาร
+  head_tp   text not null default '' check (length(head_tp) <= 80),         -- ชื่อหัวหน้า Transport บนเอกสาร
+  at        timestamptz not null default now(),
+  by        text not null default ''
+);
+insert into public.fuel_cfg (id) values (1) on conflict (id) do nothing;
+
+-- คนที่ไปเติมน้ำมัน: emp = ชื่อในตารางกะ · main ประจำ / spare สำรอง · ชื่อเต็ม รหัส ตำแหน่ง ไว้พิมพ์บนเอกสาร
+create table if not exists public.fuel_people (
+  emp    text primary key check (length(emp) between 1 and 80),
+  kind   text not null check (kind in ('main', 'spare')),
+  fname  text not null default '' check (length(fname) <= 80),
+  code   text not null default '' check (length(code) <= 20),
+  pos    text not null default '' check (length(pos) <= 60),
+  active boolean not null default true,
+  sort   integer not null default 0,
+  at     timestamptz not null default now(),
+  by     text not null default ''
+);
+
+-- คนตรวจเพิ่ม (นอกจากหัวหน้า): หัวหน้ากะ / คนดู ที่หัวหน้าให้แก้รายการเติมน้ำมันได้ เช่นหัวหน้า Transport
+create table if not exists public.fuel_boss (
+  user_id uuid primary key references public.team_members (user_id) on delete cascade,
+  at      timestamptz not null default now(),
+  by      text not null default ''
+);
+
+-- 1 คน 1 รายการต่อวัน · flags: late_arr late_ret out_st out_wh nogps_st nogps_wh holiday edited boss
+-- review: wait รอตรวจ · done ตรวจแล้ว · none ไม่ต้องตรวจ · src: app กดเอง · boss หัวหน้าเพิ่มแทน · import ยกจากชีตเดิม
+create table if not exists public.fuel_rec (
+  day      date not null,
+  emp      text not null check (length(emp) between 1 and 80),
+  sub      text check (sub is null or (length(sub) between 1 and 80 and sub <> emp)),   -- ไปแทนน้องประจำคนนี้
+  arr_at   text not null check (arr_at ~ '^([01]\d|2[0-3]):[0-5]\d$'),
+  ret_at   text check (ret_at ~ '^([01]\d|2[0-3]):[0-5]\d$' and ret_at >= arr_at),
+  arr_lat  double precision, arr_lng double precision, arr_acc integer, arr_dist integer,
+  ret_lat  double precision, ret_lng double precision, ret_acc integer, ret_dist integer,
+  flags    text[] not null default '{}',
+  arr_why  text not null default '' check (length(arr_why) <= 200),   -- เหตุผลถึงปั๊มเกินเวลา
+  ret_why  text not null default '' check (length(ret_why) <= 200),   -- เหตุผลกลับคลังเกินเวลา
+  review   text not null default 'none' check (review in ('wait', 'done', 'none')),
+  counted  boolean not null default true,
+  nc_why   text not null default '' check (length(nc_why) <= 200),    -- เหตุผลไม่นับวัน
+  spot     text check (spot in ('ok', 'diff')),                       -- สุ่มเทียบสลิปเติมน้ำมัน: ok ตรง · diff ไม่ตรง · null ยังไม่เทียบ
+  src      text not null default 'app' check (src in ('app', 'boss', 'import')),
+  by       text not null default '',
+  uid      uuid,
+  at       timestamptz not null default now(),
+  ed_by    text not null default '',
+  ed_at    timestamptz,
+  primary key (day, emp)
+);
+create index if not exists fuel_rec_emp on public.fuel_rec (emp, day);
+
+-- ประวัติการแก้ (ไม่ลบ) · act: add edit count nocount review spot cfg people boss import restore
+create table if not exists public.fuel_log (
+  id    bigserial primary key,
+  at    timestamptz not null default now(),
+  by    text not null default '',
+  uid   uuid,
+  day   date,
+  emp   text,
+  act   text not null,
+  field text not null default '',
+  old   text not null default '',
+  new   text not null default '',
+  why   text not null default ''
+);
+create index if not exists fuel_log_at on public.fuel_log (at);
+
+alter table public.fuel_cfg enable row level security;
+alter table public.fuel_people enable row level security;
+alter table public.fuel_boss enable row level security;
+alter table public.fuel_rec enable row level security;
+alter table public.fuel_log enable row level security;
+revoke insert, update, delete, truncate on public.fuel_cfg, public.fuel_people, public.fuel_boss, public.fuel_rec, public.fuel_log
+  from anon, authenticated;
+revoke all on public.fuel_cfg, public.fuel_people, public.fuel_boss, public.fuel_rec, public.fuel_log from anon;
+revoke all on sequence public.fuel_log_id_seq from anon, authenticated;
+grant select on public.fuel_cfg, public.fuel_people, public.fuel_boss, public.fuel_rec, public.fuel_log to authenticated;
+
+-- ── ตัวช่วย ─────────────────────────────────────────────────────────────────────
+-- เวลาไทยตอนนี้ (+7 ตลอดปี) · เทสต์แทนฟังก์ชันนี้เพื่อตั้งเวลาเอง · วางไฟล์ซ้ำ = กลับเป็นเวลาจริง
+create or replace function public.fuel_now() returns timestamp
+language sql stable set search_path = public as $$ select (now() at time zone 'UTC') + interval '7 hours' $$;
+
+-- 'H:MM' 'HH.MM' 'HHMM' → 'HH:MM' · ว่าง = null · ผิดรูป = แจ้ง (p_what = ถึงปั๊ม / กลับถึงคลัง)
+create or replace function public.fuel_hm(p text, p_what text) returns text
+language plpgsql immutable set search_path = public as $$
+declare t text := replace(replace(btrim(coalesce(p, '')), '.', ':'), ' ', ''); m text[];
+begin
+  if t = '' then return null; end if;
+  if t ~ '^\d{3,4}$' then t := lpad(t, 4, '0'); t := left(t, 2) || ':' || right(t, 2); end if;
+  m := regexp_match(t, '^(\d{1,2}):(\d{2})$');
+  if m is null or m[1]::int > 23 or m[2]::int > 59 then
+    raise exception 'เวลา%ไม่ถูกต้อง — ใส่แบบ 06:45', p_what using errcode = 'P0001';
+  end if;
+  return lpad(m[1], 2, '0') || ':' || m[2];
+end $$;
+
+create or replace function public.fuel_conf() returns public.fuel_cfg
+language sql stable security definer set search_path = public as $$ select * from public.fuel_cfg where id = 1 $$;
+
+-- ชื่อในตารางกะของคนที่ล็อกอิน (สมาชิกที่ใช้งานอยู่) · ใช้ในสิทธิ์อ่าน
+create or replace function public.fuel_my_emp() returns text
+language sql stable security definer set search_path = public as $$
+  select emp from public.team_members where user_id = auth.uid() and active
+$$;
+
+-- คนตรวจ = หัวหน้า หรือหัวหน้ากะ / คนดู ที่อยู่ในรายชื่อคนตรวจ
+create or replace function public.fuel_boss_ok() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.team_members m where m.user_id = auth.uid() and m.active
+    and (m.role = 'head' or (m.role in ('lead', 'viewer') and exists (select 1 from public.fuel_boss b where b.user_id = m.user_id))))
+$$;
+
+-- p_need: any สมาชิก · boss คนตรวจ · head หัวหน้า — เข้าคิวเขียนของเติมน้ำมัน · คืนชื่อคนบันทึก
+create or replace function public.fuel_who(p_need text) returns text
+language plpgsql security definer set search_path = public as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found then raise exception 'ไม่มีสิทธิ์บันทึก' using errcode = 'P0001'; end if;
+  if p_need = 'head' and m.role <> 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = 'P0001'; end if;
+  if p_need = 'boss' and not public.fuel_boss_ok() then raise exception 'เฉพาะหัวหน้าหรือคนตรวจเติมน้ำมัน' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(7262012);
+  return coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' when 'staff' then 'พนักงาน' else 'สมาชิก' end);
+end $$;
+
+-- ระยะห่างสองพิกัด (เมตร · Haversine)
+create or replace function public.fuel_dist(a_lat double precision, a_lng double precision, b_lat double precision, b_lng double precision)
+returns integer language sql immutable set search_path = public as $$
+  select round(2 * 6371000 * asin(sqrt(power(sin(radians(b_lat - a_lat) / 2), 2) +
+    cos(radians(a_lat)) * cos(radians(b_lat)) * power(sin(radians(b_lng - a_lng) / 2), 2))))::integer
+$$;
+
+-- พิกัดที่มือถือส่งมาใช้ได้ไหม
+create or replace function public.fuel_gps_ok(p_lat double precision, p_lng double precision) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_lat between -90 and 90 and p_lng between -180 and 180, false)
+$$;
+
+-- วันหยุดในตารางกะ
+create or replace function public.fuel_hol(d date) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from jsonb_array_elements(public.team_roster_list('holidays')) h
+    where jsonb_typeof(h) = 'object' and h ->> 'date' = to_char(d, 'YYYY-MM-DD'))
+$$;
+
+-- มีป้ายที่หัวหน้าต้องดู (ไม่ใช่ป้ายที่หัวหน้าทำเอง) = รอตรวจ
+create or replace function public.fuel_review_of(f text[]) returns text
+language sql immutable set search_path = public as $$
+  select case when exists (select 1 from unnest(f) x where x not in ('edited', 'boss')) then 'wait' else 'none' end
+$$;
+
+create or replace function public.fuel_out(r public.fuel_rec) returns jsonb
+language sql stable set search_path = public as $$ select to_jsonb(r) - 'uid' $$;
+
+-- "ไปแทน": คนสำรองต้องระบุน้องประจำ · คนประจำระบุไม่ได้
+create or replace function public.fuel_sub(p public.fuel_people, p_sub text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v text := nullif(public.store_str(p_sub, 80), '');
+begin
+  if v is null then
+    if p.kind = 'spare' then raise exception 'คนสำรองต้องระบุว่าไปแทนใคร' using errcode = 'P0001'; end if;
+    return null;
+  end if;
+  if p.kind <> 'spare' then raise exception 'ระบุ "ไปแทน" ได้เฉพาะคนสำรอง' using errcode = 'P0001'; end if;
+  if v = p.emp or not exists (select 1 from public.fuel_people where emp = v and kind = 'main') then
+    raise exception 'เลือกน้องประจำที่ไปแทน' using errcode = 'P0001';
+  end if;
+  return v;
+end $$;
+
+create or replace function public.fuel_note(p_day date, p_emp text, p_act text, p_field text, p_old text, p_new text, p_why text, p_by text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.fuel_log (by, uid, day, emp, act, field, old, new, why)
+  values (p_by, auth.uid(), p_day, p_emp, p_act, coalesce(p_field, ''), coalesce(p_old, ''), coalesce(p_new, ''), coalesce(p_why, ''))
+$$;
+
+-- ── น้องกด (คนในรายชื่อเติมน้ำมัน) ─────────────────────────────────────────────────
+-- ยังไม่ส่งสิ่งที่ต้องใช้ = ไม่บันทึก คืน {need: 'sub'} ให้เลือกคนที่ไปแทน หรือ {need: 'why', after} ให้ใส่เหตุผลเกินเวลา
+-- บันทึกแล้ว = {rec}
+create or replace function public.fuel_arrive(p_lat double precision, p_lng double precision, p_acc double precision, p_sub text, p_why text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me text := public.fuel_my_emp(); who text; p public.fuel_people; c public.fuel_cfg; r public.fuel_rec;
+  t timestamp; d date; hm text; fl text[] := '{}'; v_sub text; v_why text := public.store_str(p_why, 200); has boolean; dist integer;
+begin
+  select * into p from public.fuel_people where emp = me and active;
+  if me is null or not found then raise exception 'บัญชีนี้ไม่ได้อยู่ในรายชื่อคนเติมน้ำมัน — แจ้งหัวหน้า' using errcode = 'P0001'; end if;
+  who := public.fuel_who('any');
+  c := public.fuel_conf();
+  t := public.fuel_now(); d := t::date; hm := to_char(t, 'HH24:MI');
+  if hm < c.open_at then raise exception 'ยังไม่ถึงเวลา เปิดให้กดเวลา % น.', c.open_at using errcode = 'P0001'; end if;
+  select * into r from public.fuel_rec where day = d and emp = p.emp;
+  if found then raise exception 'วันนี้บันทึกถึงปั๊มไปแล้ว เวลา % น.', r.arr_at using errcode = 'P0001'; end if;
+  if p.kind = 'spare' then
+    v_sub := nullif(public.store_str(p_sub, 80), '');
+    if v_sub is null or v_sub = p.emp or not exists (select 1 from public.fuel_people where emp = v_sub and kind = 'main' and active) then
+      return jsonb_build_object('need', 'sub');
+    end if;
+  end if;
+  if hm > c.late_at then
+    if v_why = '' then return jsonb_build_object('need', 'why', 'after', c.late_at); end if;
+    fl := fl || 'late_arr'::text;
+  else
+    v_why := '';
+  end if;
+  has := public.fuel_gps_ok(p_lat, p_lng);
+  if not has then fl := fl || 'nogps_st'::text;
+  elsif c.st_lat is not null and c.st_lng is not null then
+    dist := public.fuel_dist(c.st_lat, c.st_lng, p_lat, p_lng);
+    if dist > c.radius then fl := fl || 'out_st'::text; end if;
+  end if;
+  if public.fuel_hol(d) then fl := fl || 'holiday'::text; end if;
+  insert into public.fuel_rec (day, emp, sub, arr_at, arr_lat, arr_lng, arr_acc, arr_dist, flags, arr_why, review, src, by, uid)
+  values (d, p.emp, v_sub, hm, case when has then round(p_lat::numeric, 6) end, case when has then round(p_lng::numeric, 6) end,
+    case when has and p_acc between 0 and 100000 then round(p_acc)::integer end, dist, fl, v_why, public.fuel_review_of(fl), 'app', who, auth.uid())
+  returning * into r;
+  return jsonb_build_object('rec', public.fuel_out(r));
+end $$;
+
+create or replace function public.fuel_return(p_lat double precision, p_lng double precision, p_acc double precision, p_why text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me text := public.fuel_my_emp(); p public.fuel_people; c public.fuel_cfg; r public.fuel_rec;
+  t timestamp; d date; hm text; fl text[]; v_why text := public.store_str(p_why, 200); has boolean; dist integer; fresh boolean := false;
+begin
+  select * into p from public.fuel_people where emp = me and active;
+  if me is null or not found then raise exception 'บัญชีนี้ไม่ได้อยู่ในรายชื่อคนเติมน้ำมัน — แจ้งหัวหน้า' using errcode = 'P0001'; end if;
+  perform public.fuel_who('any');
+  c := public.fuel_conf();
+  t := public.fuel_now(); d := t::date; hm := to_char(t, 'HH24:MI');
+  select * into r from public.fuel_rec where day = d and emp = p.emp;
+  if not found then raise exception 'วันนี้ยังไม่ได้กด "ถึงปั๊มแล้ว" — กดถึงปั๊มก่อน' using errcode = 'P0001'; end if;
+  if r.ret_at is not null then raise exception 'วันนี้บันทึกกลับถึงคลังไปแล้ว เวลา % น.', r.ret_at using errcode = 'P0001'; end if;
+  fl := r.flags;
+  if hm > c.back_at then
+    if v_why = '' then return jsonb_build_object('need', 'why', 'after', c.back_at); end if;
+    fl := fl || 'late_ret'::text; fresh := true;
+  else
+    v_why := '';
+  end if;
+  has := public.fuel_gps_ok(p_lat, p_lng);
+  if not has then fl := fl || 'nogps_wh'::text; fresh := true;
+  elsif c.wh_lat is not null and c.wh_lng is not null then
+    dist := public.fuel_dist(c.wh_lat, c.wh_lng, p_lat, p_lng);
+    if dist > c.radius then fl := fl || 'out_wh'::text; fresh := true; end if;
+  end if;
+  update public.fuel_rec set ret_at = greatest(hm, r.arr_at),
+    ret_lat = case when has then round(p_lat::numeric, 6) end, ret_lng = case when has then round(p_lng::numeric, 6) end,
+    ret_acc = case when has and p_acc between 0 and 100000 then round(p_acc)::integer end, ret_dist = dist,
+    flags = fl, ret_why = v_why, review = case when r.review = 'done' and not fresh then 'done' else public.fuel_review_of(fl) end
+  where day = d and emp = p.emp returning * into r;
+  return jsonb_build_object('rec', public.fuel_out(r));
+end $$;
+
+-- ── คนตรวจ: แก้ / เพิ่มแทน / นับวัน / ตรวจแล้ว (ต้องมีเหตุผล ลงประวัติ) ────────────────────
+-- p = {day, emp, arr, ret, sub, add} · add = เพิ่มแทน (น้องลืมกด / มือถือเสีย) · ไม่ add = แก้รายการเดิม
+-- แก้ได้แค่เวลาและคนที่ไปแทน — คนหรือวันผิด ให้ตั้ง "ไม่นับ" แล้วเพิ่มใหม่
+create or replace function public.fuel_save(p jsonb, p_why text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.fuel_who('boss'); v_why text := public.store_str(p_why, 200);
+  d date; v_emp text; pp public.fuel_people; r public.fuel_rec; a text; b text; s text; fl text[]; n integer := 0; ex boolean;
+begin
+  if v_why = '' then raise exception 'ต้องใส่เหตุผล' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  d := public.store_date(public.store_txt(p -> 'day', 10));
+  if d is null then raise exception 'เลือกวันที่' using errcode = 'P0001'; end if;
+  v_emp := public.store_txt(p -> 'emp', 80);
+  select * into pp from public.fuel_people where emp = v_emp;
+  if not found then raise exception 'เลือกคนที่ไปเติมน้ำมัน' using errcode = 'P0001'; end if;
+  a := public.fuel_hm(public.store_txt(p -> 'arr', 10), 'ถึงปั๊ม');
+  b := public.fuel_hm(public.store_txt(p -> 'ret', 10), 'กลับถึงคลัง');
+  if a is null then raise exception 'ต้องใส่เวลาถึงปั๊ม' using errcode = 'P0001'; end if;
+  if b is not null and b <= a then raise exception 'เวลากลับถึงคลังต้องหลังเวลาถึงปั๊ม' using errcode = 'P0001'; end if;
+  s := public.fuel_sub(pp, public.store_txt(p -> 'sub', 80));
+  select * into r from public.fuel_rec where day = d and emp = v_emp;
+  ex := found;
+  if public.team_truthy(p -> 'add') then
+    if ex then raise exception 'วันนั้นคนนี้มีรายการอยู่แล้ว ให้กดแก้ไขรายการเดิมแทน' using errcode = 'P0001'; end if;
+    if d > public.fuel_now()::date then raise exception 'บันทึกล่วงหน้าไม่ได้' using errcode = 'P0001'; end if;
+    fl := array['boss']::text[] || case when public.fuel_hol(d) then array['holiday']::text[] else '{}'::text[] end;
+    insert into public.fuel_rec (day, emp, sub, arr_at, ret_at, flags, review, src, by, uid, ed_by, ed_at)
+    values (d, v_emp, s, a, b, fl, 'done', 'boss', who, auth.uid(), who, now()) returning * into r;
+    perform public.fuel_note(d, v_emp, 'add', '', '', a || coalesce('–' || b, ''), v_why, who);
+  else
+    if not ex then raise exception 'ไม่พบรายการนี้ ให้กดโหลดใหม่' using errcode = 'P0001'; end if;
+    if a is distinct from r.arr_at then perform public.fuel_note(d, v_emp, 'edit', 'arr', r.arr_at, a, v_why, who); n := n + 1; end if;
+    if b is distinct from r.ret_at then perform public.fuel_note(d, v_emp, 'edit', 'ret', r.ret_at, b, v_why, who); n := n + 1; end if;
+    if s is distinct from r.sub then perform public.fuel_note(d, v_emp, 'edit', 'sub', r.sub, s, v_why, who); n := n + 1; end if;
+    if n = 0 then raise exception 'ไม่มีอะไรเปลี่ยน' using errcode = 'P0001'; end if;
+    fl := r.flags;
+    if not ('edited' = any (fl) or 'boss' = any (fl)) then fl := fl || 'edited'::text; end if;
+    update public.fuel_rec set arr_at = a, ret_at = b, sub = s, flags = fl, review = 'done', ed_by = who, ed_at = now()
+    where day = d and emp = v_emp returning * into r;
+  end if;
+  return jsonb_build_object('rec', public.fuel_out(r));
+end $$;
+
+-- นับ / ไม่นับวัน (เหตุผลทั้งสองทาง)
+create or replace function public.fuel_count(p_day text, p_emp text, p_counted boolean, p_why text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.fuel_who('boss'); v_why text := public.store_str(p_why, 200); d date; r public.fuel_rec; v boolean := coalesce(p_counted, true);
+begin
+  if v_why = '' then raise exception 'ต้องใส่เหตุผล' using errcode = 'P0001'; end if;
+  d := public.store_date(p_day);
+  select * into r from public.fuel_rec where day = d and emp = public.store_str(p_emp, 80);
+  if not found then raise exception 'ไม่พบรายการนี้ ให้กดโหลดใหม่' using errcode = 'P0001'; end if;
+  if r.counted = v then raise exception '%', case when v then 'รายการนี้นับวันอยู่แล้ว' else 'รายการนี้ไม่นับอยู่แล้ว' end using errcode = 'P0001'; end if;
+  update public.fuel_rec set counted = v, nc_why = case when v then '' else v_why end, review = 'done', ed_by = who, ed_at = now()
+  where day = r.day and emp = r.emp returning * into r;
+  perform public.fuel_note(r.day, r.emp, case when v then 'count' else 'nocount' end, 'counted',
+    case when v then 'ไม่นับ' else 'นับ' end, case when v then 'นับ' else 'ไม่นับ' end, v_why, who);
+  return jsonb_build_object('rec', public.fuel_out(r));
+end $$;
+
+-- ตรวจแล้ว: p_keys = [{day, emp}] เฉพาะรายการที่รอตรวจ · คืน {n}
+create or replace function public.fuel_review(p_keys jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.fuel_who('boss'); k jsonb; r public.fuel_rec; n integer := 0;
+begin
+  if jsonb_typeof(p_keys) is distinct from 'array' or jsonb_array_length(p_keys) = 0 then raise exception 'ไม่ได้เลือกรายการ' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_keys) > 500 then raise exception 'เลือกทีละไม่เกิน 500 รายการ' using errcode = 'P0001'; end if;
+  for k in select x from jsonb_array_elements(p_keys) x loop
+    if jsonb_typeof(k) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    update public.fuel_rec set review = 'done'
+    where day = public.store_date(public.store_txt(k -> 'day', 10)) and emp = public.store_txt(k -> 'emp', 80) and review = 'wait'
+    returning * into r;
+    if found then
+      n := n + 1;
+      perform public.fuel_note(r.day, r.emp, 'review', 'review', 'รอตรวจ', 'ตรวจแล้ว', '', who);
+    end if;
+  end loop;
+  return jsonb_build_object('n', n);
+end $$;
+
+-- สุ่มเทียบสลิป: คนตรวจติ๊กผลเทียบกับสลิปเติมน้ำมัน (ok ตรง · diff ไม่ตรง · ว่าง = ล้าง) · วันที่จะสุ่มหน้าเว็บเลือกเอง
+-- เวลาไม่ตรง = ติ๊ก diff แล้วแก้เวลาด้วย fuel_save (ต้องมีเหตุผลตามปกติ)
+create or replace function public.fuel_spot(p_day text, p_emp text, p_res text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.fuel_who('boss'); r public.fuel_rec; v text := nullif(public.store_str(p_res, 10), ''); o text;
+begin
+  if v is not null and v not in ('ok', 'diff') then raise exception 'ผลเทียบสลิปไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select * into r from public.fuel_rec where day = public.store_date(p_day) and emp = public.store_str(p_emp, 80);
+  if not found then raise exception 'ไม่พบรายการนี้ ให้กดโหลดใหม่' using errcode = 'P0001'; end if;
+  if r.spot is not distinct from v then return jsonb_build_object('rec', public.fuel_out(r)); end if;
+  o := r.spot;
+  update public.fuel_rec set spot = v where day = r.day and emp = r.emp returning * into r;
+  perform public.fuel_note(r.day, r.emp, 'spot', 'spot',
+    case o when 'ok' then 'ตรงสลิป' when 'diff' then 'ไม่ตรงสลิป' else '' end,
+    case v when 'ok' then 'ตรงสลิป' when 'diff' then 'ไม่ตรงสลิป' else '' end, '', who);
+  return jsonb_build_object('rec', public.fuel_out(r));
+end $$;
+
+-- ── หัวหน้า: ตั้งค่า / รายชื่อคนเติม / คนตรวจ / ยกข้อมูลเดิม ──────────────────────────────
+-- p = เฉพาะช่องที่จะเปลี่ยน (ชื่อช่องเดียวกับตาราง fuel_cfg) · ลงประวัติทีละช่อง
+create or replace function public.fuel_cfg_save(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.fuel_who('head'); c public.fuel_cfg := public.fuel_conf(); o jsonb; n jsonb; x public.fuel_cfg; k text;
+  keys text[] := array['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at',
+    'end_day', 'due_day', 'due_at', 'due_shift', 'rate', 'company', 'head_ob', 'head_tp'];
+begin
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  o := to_jsonb(c);
+  n := o || coalesce((select jsonb_object_agg(e.key,
+      case when jsonb_typeof(e.value) = 'string' and e.key not in ('st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'end_day', 'due_day', 'rate')
+           then to_jsonb(btrim(e.value #>> '{}')) else e.value end)
+    from jsonb_each(p) e where e.key = any (keys)), '{}'::jsonb);
+  for k in select unnest(array['open_at', 'late_at', 'back_at', 'due_at']) loop
+    if coalesce(n ->> k, '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'เวลาต้องเป็นแบบ 06:00' using errcode = 'P0001'; end if;
+  end loop;
+  if (n -> 'st_lat' = 'null'::jsonb) <> (n -> 'st_lng' = 'null'::jsonb) or (n -> 'wh_lat' = 'null'::jsonb) <> (n -> 'wh_lng' = 'null'::jsonb) then
+    raise exception 'พิกัดต้องมีทั้งละติจูดและลองจิจูด' using errcode = 'P0001';
+  end if;
+  begin
+    x := jsonb_populate_record(null::public.fuel_cfg, n);
+    update public.fuel_cfg set station = x.station, st_lat = x.st_lat, st_lng = x.st_lng, wh_lat = x.wh_lat, wh_lng = x.wh_lng,
+      radius = x.radius, open_at = x.open_at, late_at = x.late_at, back_at = x.back_at, end_day = x.end_day, due_day = x.due_day,
+      due_at = x.due_at, due_shift = x.due_shift, rate = x.rate, company = x.company, head_ob = x.head_ob, head_tp = x.head_tp,
+      at = now(), by = who
+    where id = 1 returning * into x;
+  exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range or datatype_mismatch then
+    raise exception 'ค่าตั้งค่าไม่ถูกต้อง — ดูช่วงที่ใส่ได้ใต้แต่ละช่อง' using errcode = 'P0001';
+  end;
+  if x.late_at < x.open_at then raise exception 'เวลาเกินกำหนดต้องไม่ก่อนเวลาเริ่มกด' using errcode = 'P0001'; end if;
+  n := to_jsonb(x);
+  foreach k in array keys loop
+    if (o -> k) is distinct from (n -> k) then
+      perform public.fuel_note(null, null, 'cfg', k, coalesce(o ->> k, ''), coalesce(n ->> k, ''), '', who);
+    end if;
+  end loop;
+  return n - 'id';
+end $$;
+
+-- p_list = [{emp, kind, fname, code, pos, active}] ทั้งรายชื่อ (เรียงตามที่ส่ง) · ชื่อต้องอยู่ในตารางกะ
+-- คนที่มีรายการแล้วลบไม่ได้ — ปิดใช้งานแทน (เอกสารรอบเก่ายังต้องใช้ชื่อเต็ม / รหัส)
+create or replace function public.fuel_people_save(p_list jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.fuel_who('head'); x jsonb; e text; k text; seen text[] := '{}'; i integer := 0; gone text; nm int := 0; ns int := 0;
+begin
+  if jsonb_typeof(p_list) is distinct from 'array' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_list) > 40 then raise exception 'รายชื่อไม่เกิน 40 คน' using errcode = 'P0001'; end if;
+  for x in select v from jsonb_array_elements(p_list) v loop
+    if jsonb_typeof(x) <> 'object' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    e := public.store_txt(x -> 'emp', 80);
+    if e = '' then raise exception 'เลือกชื่อจากตารางกะ' using errcode = 'P0001'; end if;
+    if public.team_emp_label(e) is null then raise exception 'ไม่พบชื่อ % ในตารางกะ', e using errcode = 'P0001'; end if;
+    if e = any (seen) then raise exception '% ซ้ำในรายชื่อ', e using errcode = 'P0001'; end if;
+    seen := seen || e;
+    k := public.store_txt(x -> 'kind', 10);
+    if k not in ('main', 'spare') then raise exception 'เลือกว่า % เป็นคนประจำหรือคนสำรอง', e using errcode = 'P0001'; end if;
+  end loop;
+  select f.emp into gone from public.fuel_people f
+  where not (f.emp = any (seen)) and exists (select 1 from public.fuel_rec r where r.emp = f.emp or r.sub = f.emp) limit 1;
+  if gone is not null then raise exception 'มีรายการเติมน้ำมันของ % แล้ว — ปิดใช้งานแทนการลบ', gone using errcode = 'P0001'; end if;
+  delete from public.fuel_people where not (emp = any (seen));
+  for x in select v from jsonb_array_elements(p_list) v loop
+    i := i + 1;
+    e := public.store_txt(x -> 'emp', 80); k := public.store_txt(x -> 'kind', 10);
+    insert into public.fuel_people (emp, kind, fname, code, pos, active, sort, at, by)
+    values (e, k, public.store_txt(x -> 'fname', 80), public.store_txt(x -> 'code', 20), public.store_txt(x -> 'pos', 60),
+      case when x ? 'active' then public.team_truthy(x -> 'active') else true end, i, now(), who)
+    on conflict (emp) do update set kind = excluded.kind, fname = excluded.fname, code = excluded.code, pos = excluded.pos,
+      active = excluded.active, sort = excluded.sort, at = now(), by = who;
+  end loop;
+  select count(*) filter (where kind = 'main' and active), count(*) filter (where kind = 'spare' and active) into nm, ns from public.fuel_people;
+  perform public.fuel_note(null, null, 'people', '', '', 'ประจำ ' || nm || ' · สำรอง ' || ns, '', who);
+  return coalesce((select jsonb_agg(to_jsonb(f) order by f.sort) from public.fuel_people f), '[]'::jsonb);
+end $$;
+
+-- p_users = [user_id] คนตรวจเพิ่ม (หัวหน้ากะ / คนดู ที่ใช้งานอยู่) ทั้งรายชื่อ
+create or replace function public.fuel_boss_save(p_users jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.fuel_who('head'); ids uuid[] := '{}'; x jsonb; m public.team_members; names text := '';
+begin
+  if jsonb_typeof(p_users) is distinct from 'array' then raise exception 'ข้อมูลไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_users) > 10 then raise exception 'คนตรวจไม่เกิน 10 คน' using errcode = 'P0001'; end if;
+  for x in select v from jsonb_array_elements(p_users) v loop
+    select * into m from public.team_members where user_id::text = (x #>> '{}') and active;
+    if not found then raise exception 'ไม่พบสมาชิกคนนี้' using errcode = 'P0001'; end if;
+    if m.role not in ('lead', 'viewer') then
+      raise exception '%', case when m.role = 'head' then m.name || ' เป็นหัวหน้า ตรวจได้อยู่แล้ว' else 'พนักงานเป็นคนตรวจไม่ได้' end using errcode = 'P0001';
+    end if;
+    if not (m.user_id = any (ids)) then ids := ids || m.user_id; names := names || case when names = '' then '' else ', ' end || m.name; end if;
+  end loop;
+  delete from public.fuel_boss where not (user_id = any (ids));
+  insert into public.fuel_boss (user_id, by) select u, who from unnest(ids) u on conflict (user_id) do nothing;
+  perform public.fuel_note(null, null, 'boss', '', '', names, '', who);
+  return to_jsonb(ids);
+end $$;
+
+-- ยกข้อมูลจากชีตเดิม (แอปเติมน้ำมัน Apps Script) · p_rows = [{day, emp, sub, arr, ret, flags, arr_why, ret_why, review, counted, nc_why}]
+-- ตรวจครบทุกแถวก่อน ผิดแถวเดียวไม่ยกสักแถว · วันที่มีรายการอยู่แล้วข้าม · คืน {added, skipped}
+create or replace function public.fuel_import(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.fuel_who('head'); x jsonb; d date; e text; pp public.fuel_people; a text; b text; s text; i integer := 0;
+  added integer := 0; skipped integer := 0; fl text[]; rv text;
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) = 0 then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_rows) > 3000 then raise exception 'ยกทีละไม่เกิน 3000 แถว' using errcode = 'P0001'; end if;
+  for x in select v from jsonb_array_elements(p_rows) v loop
+    i := i + 1;
+    if jsonb_typeof(x) <> 'object' then raise exception 'แถว % ข้อมูลไม่ถูกต้อง', i using errcode = 'P0001'; end if;
+    d := public.store_date(public.store_txt(x -> 'day', 10));
+    if d is null or d > public.fuel_now()::date then raise exception 'แถว % วันที่ไม่ถูกต้อง', i using errcode = 'P0001'; end if;
+    e := public.store_txt(x -> 'emp', 80);
+    select * into pp from public.fuel_people where emp = e;
+    if not found then raise exception 'แถว % ไม่พบ % ในรายชื่อคนเติมน้ำมัน', i, e using errcode = 'P0001'; end if;
+    a := public.fuel_hm(public.store_txt(x -> 'arr', 10), 'ถึงปั๊มในแถว ' || i || ' ');
+    b := public.fuel_hm(public.store_txt(x -> 'ret', 10), 'กลับถึงคลังในแถว ' || i || ' ');
+    if a is null then raise exception 'แถว % ไม่มีเวลาถึงปั๊ม', i using errcode = 'P0001'; end if;
+    if b is not null and b < a then raise exception 'แถว % เวลากลับคลังก่อนเวลาถึงปั๊ม', i using errcode = 'P0001'; end if;
+    perform public.fuel_sub(pp, public.store_txt(x -> 'sub', 80));
+  end loop;
+  for x in select v from jsonb_array_elements(p_rows) v loop
+    d := public.store_date(public.store_txt(x -> 'day', 10)); e := public.store_txt(x -> 'emp', 80);
+    if exists (select 1 from public.fuel_rec where day = d and emp = e) then skipped := skipped + 1; continue; end if;
+    select * into pp from public.fuel_people where emp = e;
+    -- ป้ายที่รู้จัก ไม่ซ้ำ เรียงตามที่ส่งมา
+    select coalesce(array_agg(z.f order by z.o), '{}') into fl from (
+      select y.f, min(y.o) o from jsonb_array_elements_text(case when jsonb_typeof(x -> 'flags') = 'array' then x -> 'flags' else '[]'::jsonb end)
+        with ordinality y(f, o)
+      where y.f in ('late_arr', 'late_ret', 'out_st', 'out_wh', 'nogps_st', 'nogps_wh', 'holiday', 'edited', 'boss') group by y.f) z;
+    rv := public.store_txt(x -> 'review', 10);
+    insert into public.fuel_rec (day, emp, sub, arr_at, ret_at, flags, arr_why, ret_why, review, counted, nc_why, src, by, uid)
+    values (d, e, public.fuel_sub(pp, public.store_txt(x -> 'sub', 80)),
+      public.fuel_hm(public.store_txt(x -> 'arr', 10), 'ถึงปั๊ม'), public.fuel_hm(public.store_txt(x -> 'ret', 10), 'กลับถึงคลัง'), fl,
+      public.store_txt(x -> 'arr_why', 200), public.store_txt(x -> 'ret_why', 200),
+      case when rv in ('wait', 'done', 'none') then rv else 'done' end,
+      case when x ? 'counted' then public.team_truthy(x -> 'counted') else true end, public.store_txt(x -> 'nc_why', 200),
+      'import', who, auth.uid());
+    added := added + 1;
+  end loop;
+  perform public.fuel_note(null, null, 'import', '', '', 'ยก ' || added || ' · ข้าม ' || skipped, '', who);
+  return jsonb_build_object('added', added, 'skipped', skipped);
+end $$;
+
+-- ── อ่าน ───────────────────────────────────────────────────────────────────────────
+-- ทุกอย่างที่หน้าเติมน้ำมันใช้ในรอบเดียว · p_from / p_to = 'YYYY-MM-DD' (ไม่เกิน 400 วัน)
+-- พนักงาน (staff): รายชื่อแค่ชื่อ / ประจำ-สำรอง · รายการแค่ของตัวเองกับวันที่มีคนไปแทนตัวเอง
+create or replace function public.fuel_load(p_from text, p_to text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  m public.team_members; f date := public.store_date(p_from); t date := public.store_date(p_to); staff boolean; boss boolean;
+  mine public.fuel_people;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found then raise exception 'ไม่มีสิทธิ์ดูข้อมูล' using errcode = 'P0001'; end if;
+  if f is null or t is null or t < f then raise exception 'ช่วงวันที่ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if t - f > 400 then raise exception 'เลือกช่วงไม่เกิน 400 วัน' using errcode = 'P0001'; end if;
+  staff := m.role = 'staff'; boss := public.fuel_boss_ok();
+  select * into mine from public.fuel_people where emp = m.emp;
+  return jsonb_build_object(
+    'now', to_char(public.fuel_now(), 'YYYY-MM-DD HH24:MI:SS'),
+    'me', jsonb_build_object('role', m.role, 'name', m.name, 'emp', m.emp, 'boss', boss,
+      'fuel', case when mine.emp is null then null else to_jsonb(mine) end),
+    'cfg', to_jsonb(public.fuel_conf()) - 'id',
+    'people', coalesce((select jsonb_agg(case when staff then jsonb_build_object('emp', p.emp, 'kind', p.kind, 'active', p.active, 'sort', p.sort)
+        else to_jsonb(p) end order by p.sort, p.emp collate "C") from public.fuel_people p), '[]'::jsonb),
+    'boss', case when staff then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('user_id', b.user_id, 'name', tm.name, 'role', tm.role) order by tm.name collate "C", b.user_id)
+        from public.fuel_boss b join public.team_members tm on tm.user_id = b.user_id where tm.active), '[]'::jsonb) end,
+    'holidays', public.team_pick(public.team_roster_list('holidays'), array['date', 'name']),
+    'recs', coalesce((select jsonb_agg(public.fuel_out(r) order by r.day, r.emp collate "C") from public.fuel_rec r
+        where r.day between f and t and (not staff or r.emp = m.emp or r.sub = m.emp)), '[]'::jsonb));
+end $$;
+
+-- ประวัติการแก้ (คนตรวจ) · ช่วงตามวันที่ทำ (เวลาไทย) · ล่าสุดก่อน ไม่เกิน 1000 แถว
+create or replace function public.fuel_log_list(p_from text, p_to text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare f date := public.store_date(p_from); t date := public.store_date(p_to);
+begin
+  if not public.fuel_boss_ok() then raise exception 'เฉพาะหัวหน้าหรือคนตรวจเติมน้ำมัน' using errcode = 'P0001'; end if;
+  if f is null or t is null or t < f then raise exception 'ช่วงวันที่ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(l) - 'uid' order by l.id desc) from (
+    select g.* from public.fuel_log g where ((g.at at time zone 'UTC') + interval '7 hours')::date between f and t
+    order by g.id desc limit 1000) l), '[]'::jsonb);
+end $$;
+
+-- HR เปิดลิงก์ (ไม่ได้ล็อกอิน) ด้วยรหัส HR เดียวกับหน้าตารางกะ · ได้เฉพาะวันที่นับ ไม่มีพิกัด / ระยะ / ป้ายตำแหน่ง
+create or replace function public.fuel_share_hr(p_token text, p_from text, p_to text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare h text; f date := public.store_date(p_from); t date := public.store_date(p_to); c public.fuel_cfg := public.fuel_conf();
+begin
+  select hash into h from public.team_share where kind = 'hr';
+  if h is null then raise exception 'ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม' using errcode = 'P0001'; end if;
+  if public.team_hash(trim(coalesce(p_token, ''))) <> h then raise exception 'รหัส HR ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if f is null or t is null or t < f or t - f > 400 then raise exception 'ช่วงวันที่ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  perform public.team_share_used('hr');
+  return jsonb_build_object(
+    'now', to_char(public.fuel_now(), 'YYYY-MM-DD HH24:MI:SS'),
+    'cfg', jsonb_build_object('station', c.station, 'company', c.company, 'head_ob', c.head_ob, 'head_tp', c.head_tp, 'rate', c.rate,
+      'end_day', c.end_day, 'due_day', c.due_day, 'due_at', c.due_at, 'due_shift', c.due_shift, 'late_at', c.late_at, 'back_at', c.back_at),
+    'people', coalesce((select jsonb_agg(jsonb_build_object('emp', p.emp, 'kind', p.kind, 'fname', p.fname, 'code', p.code, 'pos', p.pos,
+        'active', p.active) order by p.sort, p.emp collate "C") from public.fuel_people p), '[]'::jsonb),
+    'holidays', public.team_pick(public.team_roster_list('holidays'), array['date', 'name']),
+    'recs', coalesce((select jsonb_agg(jsonb_build_object('day', r.day, 'emp', r.emp, 'sub', r.sub, 'arr_at', r.arr_at, 'ret_at', r.ret_at,
+        'flags', (select coalesce(array_agg(x), '{}') from unnest(r.flags) x where x in ('late_arr', 'late_ret', 'holiday', 'edited', 'boss')),
+        'arr_why', r.arr_why, 'ret_why', r.ret_why) order by r.day, r.emp collate "C")
+      from public.fuel_rec r where r.day between f and t and r.counted), '[]'::jsonb));
+end $$;
+
+-- ── สำรอง / กู้ ─────────────────────────────────────────────────────────────────────
+-- ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): fuel/cfg · fuel/people · fuel/rec/ปปปป-ดด · fuel/log/ปปปป-ดด
+-- ไม่มีรายชื่อคนตรวจ (เป็นบัญชีสมาชิก) · ใช้ภายใน (team_backup ของสคริปต์ Drive · fuel_export ของปุ่ม ⬇)
+create or replace function public.fuel_rows() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(r order by r ->> 'k' collate "C"), '[]'::jsonb) from (
+    select jsonb_build_object('k', 'fuel/cfg', 'v', to_jsonb(c) - 'id', 'rev', 0, 'at', c.at, 'by', c.by) r
+      from public.fuel_cfg c where c.id = 1 and c.at is not null and exists (select 1 from public.fuel_people)
+    union all
+    select jsonb_build_object('k', 'fuel/people', 'v', jsonb_agg(to_jsonb(p) order by p.sort, p.emp collate "C"), 'rev', 0, 'at', max(p.at), 'by', '')
+      from public.fuel_people p having count(*) > 0
+    union all
+    select jsonb_build_object('k', 'fuel/rec/' || to_char(x.day, 'YYYY-MM'), 'v', jsonb_agg(to_jsonb(x) - 'uid' order by x.day, x.emp collate "C"),
+      'rev', 0, 'at', max(x.at), 'by', '')
+      from public.fuel_rec x group by to_char(x.day, 'YYYY-MM')
+    union all
+    select jsonb_build_object('k', 'fuel/log/' || to_char((l.at at time zone 'UTC') + interval '7 hours', 'YYYY-MM'),
+      'v', jsonb_agg(to_jsonb(l) - 'uid' order by l.id), 'rev', 0, 'at', max(l.at), 'by', '')
+      from public.fuel_log l group by to_char((l.at at time zone 'UTC') + interval '7 hours', 'YYYY-MM')
+  ) z
+$$;
+
+create or replace function public.fuel_export() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.fuel_who('head');
+  return public.fuel_rows();
+end $$;
+
+-- หัวหน้ากู้ข้อมูลเติมน้ำมันจากไฟล์สำรอง — แทนที่ตั้งค่า / รายชื่อ / รายการ / ประวัติทั้งหมดด้วยของในไฟล์
+create or replace function public.fuel_restore(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.fuel_who('head'); r jsonb; v_cfg jsonb; v_pp jsonb := '[]'; v_rec jsonb := '[]'; v_log jsonb := '[]'; x public.fuel_cfg;
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'ไฟล์นี้ไม่มีข้อมูลเติมน้ำมัน' using errcode = 'P0001'; end if;
+  for r in select z from jsonb_array_elements(p_rows) z where jsonb_typeof(z) = 'object' loop
+    if r ->> 'k' = 'fuel/cfg' and jsonb_typeof(r -> 'v') = 'object' then v_cfg := r -> 'v';
+    elsif r ->> 'k' = 'fuel/people' and jsonb_typeof(r -> 'v') = 'array' then v_pp := r -> 'v';
+    elsif r ->> 'k' ~ '^fuel/rec/\d{4}-\d\d$' and jsonb_typeof(r -> 'v') = 'array' then v_rec := v_rec || (r -> 'v');
+    elsif r ->> 'k' ~ '^fuel/log/\d{4}-\d\d$' and jsonb_typeof(r -> 'v') = 'array' then v_log := v_log || (r -> 'v');
+    end if;
+  end loop;
+  if jsonb_array_length(v_pp) = 0 then raise exception 'ไฟล์นี้ไม่มีข้อมูลเติมน้ำมัน' using errcode = 'P0001'; end if;
+  begin
+    delete from public.fuel_log where true;
+    delete from public.fuel_rec where true;
+    delete from public.fuel_people where true;
+    if v_cfg is not null then
+      x := jsonb_populate_record(null::public.fuel_cfg, v_cfg || '{"id": 1}'::jsonb);
+      delete from public.fuel_cfg where true;
+      insert into public.fuel_cfg values (x.*);
+    end if;
+    insert into public.fuel_people select * from jsonb_populate_recordset(null::public.fuel_people, v_pp);
+    insert into public.fuel_rec select * from jsonb_populate_recordset(null::public.fuel_rec, v_rec);
+    insert into public.fuel_log select * from jsonb_populate_recordset(null::public.fuel_log, v_log);
+    perform setval('public.fuel_log_id_seq', greatest(coalesce((select max(id) from public.fuel_log), 0), 1),
+      exists (select 1 from public.fuel_log));
+  exception when others then
+    raise exception 'ไฟล์เติมน้ำมันเสีย กู้ไม่ได้ (%)', sqlerrm using errcode = 'P0001';
+  end;
+  perform public.fuel_note(null, null, 'restore', '', '', jsonb_array_length(v_rec) || ' รายการ', '', who);
+  return jsonb_build_object('people', jsonb_array_length(v_pp), 'recs', jsonb_array_length(v_rec), 'log', jsonb_array_length(v_log));
+end $$;
+
+-- ── ใครอ่านอะไรได้ (ตาราง) ─────────────────────────────────────────────────────────
+drop policy if exists fuel_cfg_read on public.fuel_cfg;
+create policy fuel_cfg_read on public.fuel_cfg for select to authenticated using ((select public.team_role()) is not null);
+drop policy if exists fuel_people_read on public.fuel_people;
+create policy fuel_people_read on public.fuel_people for select to authenticated using ((select public.team_role()) is not null);
+drop policy if exists fuel_boss_read on public.fuel_boss;
+create policy fuel_boss_read on public.fuel_boss for select to authenticated using ((select public.team_role()) in ('head', 'lead', 'viewer'));
+drop policy if exists fuel_rec_read on public.fuel_rec;
+create policy fuel_rec_read on public.fuel_rec for select to authenticated
+  using ((select public.team_role()) in ('head', 'lead', 'viewer')
+    or ((select public.team_role()) = 'staff' and (emp = (select public.fuel_my_emp()) or sub = (select public.fuel_my_emp()))));
+drop policy if exists fuel_log_read on public.fuel_log;
+create policy fuel_log_read on public.fuel_log for select to authenticated using ((select public.fuel_boss_ok()));
+
+-- ── ใครเรียกฟังก์ชันไหนได้ (ตัวช่วยไม่มีใครเรียกตรงได้ · คนนอกเรียกได้แค่หน้า HR ที่ต้องมีรหัส) ──
+revoke execute on function public.fuel_now(), public.fuel_hm(text, text), public.fuel_conf(), public.fuel_my_emp(), public.fuel_boss_ok(),
+  public.fuel_who(text), public.fuel_dist(double precision, double precision, double precision, double precision),
+  public.fuel_gps_ok(double precision, double precision), public.fuel_hol(date), public.fuel_review_of(text[]), public.fuel_out(public.fuel_rec),
+  public.fuel_sub(public.fuel_people, text), public.fuel_note(date, text, text, text, text, text, text, text),
+  public.fuel_arrive(double precision, double precision, double precision, text, text),
+  public.fuel_return(double precision, double precision, double precision, text),
+  public.fuel_save(jsonb, text), public.fuel_count(text, text, boolean, text), public.fuel_review(jsonb), public.fuel_spot(text, text, text),
+  public.fuel_cfg_save(jsonb), public.fuel_people_save(jsonb), public.fuel_boss_save(jsonb), public.fuel_import(jsonb),
+  public.fuel_load(text, text), public.fuel_log_list(text, text), public.fuel_share_hr(text, text, text),
+  public.fuel_rows(), public.fuel_export(), public.fuel_restore(jsonb)
+  from public, anon, authenticated;
+grant execute on function public.fuel_my_emp(), public.fuel_boss_ok(),
+  public.fuel_arrive(double precision, double precision, double precision, text, text),
+  public.fuel_return(double precision, double precision, double precision, text),
+  public.fuel_save(jsonb, text), public.fuel_count(text, text, boolean, text), public.fuel_review(jsonb), public.fuel_spot(text, text, text),
+  public.fuel_cfg_save(jsonb), public.fuel_people_save(jsonb), public.fuel_boss_save(jsonb), public.fuel_import(jsonb),
+  public.fuel_load(text, text), public.fuel_log_list(text, text), public.fuel_export(), public.fuel_restore(jsonb)
+  to authenticated;
+grant execute on function public.fuel_share_hr(text, text, text) to anon, authenticated;
+
+-- เครื่องอื่นเห็นทันทีที่มีคนกด (หน้าวันนี้ / หัวหน้า) — Realtime ตามสิทธิ์อ่านด้านบน
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and
+     not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'fuel_rec') then
+    alter publication supabase_realtime add table public.fuel_rec;
+  end if;
+end $$;
 
 select 'Outbound Team พร้อมใช้ ✓' as result;

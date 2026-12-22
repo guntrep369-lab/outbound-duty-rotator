@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>เติมน้ำมัน — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<!-- เติมน้ำมันเช้า — น้องกดถึงปั๊ม / กลับคลัง · คนตรวจตรวจ แก้ เทียบสลิป · เอกสารส่ง HR รอบ 21–20
+     ข้อมูลอยู่ในตาราง fuel_* บน Supabase ของทีม (supabase/team.sql) · ใครต้องไปวันไหนอ่านจากตารางกะ -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="fuel"></script>
+<script src="../../wms-settings.js"></script>
+<script src="../../wms-gas.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<script src="fuel.js"></script>
+<script src="fuel-db.js"></script>
+<script src="fuel-press.js"></script>
+<script src="fuel-doc.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{
+  --ok:#047857; --ok-bg:#ECFDF5; --warn:#B45309; --warn-bg:#FFFBEB; --bad:#BE123C; --bad-bg:#FFF1F2;
+  --info:#1D4ED8; --info-bg:#EFF6FF; --mute:#64748B; --mute-bg:#F1F5F9; --head-bg:#F8FAFC;
+  --fld-bg:#FFFFFF; --fld-bd:#BFC9D9; --fld-bd-h:#94A3B8; --fld-ring:rgba(79,70,229,.18);
+  --c-go:#4F46E5; --c-late:#E11D48; --c-wait-bg:#FEF3C7; --c-wait-bd:#FCD34D; --c-wait:#92400E; --c-boss-bg:#E0E7FF; --c-boss-bd:#A5B4FC; --c-boss:#3730A3;
+  --c-cell:#F8FAFC; --c-cell-bd:#EEF2F6; --c-hol1:#F1F5F9; --c-hol2:#E2E8F0;
+}
+html.tm-dark{
+  --ok:#34D399; --ok-bg:#12302B; --warn:#FBBF24; --warn-bg:#332E29; --bad:#FB7185; --bad-bg:#3B2332;
+  --info:#93C5FD; --info-bg:#192A4A; --mute:#94A3B8; --mute-bg:#1A2438; --head-bg:#1A2438;
+  --fld-bg:#182235; --fld-bd:#3B4B69; --fld-bd-h:#56688F; --fld-ring:rgba(129,140,248,.30);
+  --c-go:#6366F1; --c-late:#F43F5E; --c-wait-bg:#3A3220; --c-wait-bd:#B45309; --c-wait:#FCD34D; --c-boss-bg:#272B5A; --c-boss-bd:#4F46E5; --c-boss:#C7D2FE;
+  --c-cell:#182235; --c-cell-bd:#243049; --c-hol1:#1A2438; --c-hol2:#243049;
+}
+body{font-family:var(--wms-font);color:var(--wms-text)}
+.st-headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.st-headrow .mod-title{flex:1;min-width:220px}
+.st-state{font-size:12px;color:var(--wms-muted)}
+.st-state.err{color:var(--wms-danger);font-weight:600}
+.st-main{padding:14px 20px 40px;max-width:1280px}
+.page{display:none}
+.page.on{display:block}
+.sp{flex:1}
+.muted{color:var(--wms-muted)} .faint{color:var(--wms-faint)}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font:inherit;border:1px solid var(--wms-border2);background:var(--wms-surface);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--wms-text);white-space:nowrap}
+.chip b{font-weight:700;margin-left:3px}
+.chip.on{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
+.btn{font:inherit;font-size:13px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:34px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff;font-weight:600}
+.btn.pri:hover{background:var(--wms-primary-dark);border-color:var(--wms-primary-dark);color:#fff}
+.btn.danger{color:var(--bad)}
+.btn.sm{min-height:28px;padding:3px 9px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--wms-border2);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:12.5px;border:0;background:var(--wms-surface);color:var(--wms-text);padding:5px 11px;cursor:pointer;min-height:30px}
+.seg button+button{border-left:1px solid var(--wms-border2)}
+.seg button.ok{background:var(--ok);color:#fff;font-weight:600} .seg button.bad{background:var(--bad);color:#fff;font-weight:600}
+.inp{font:inherit;font-weight:400;font-size:14px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);color:var(--wms-text);border-radius:8px;padding:7px 10px;min-height:38px;width:100%}
+.inp:focus{outline:0;border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--fld-ring)}
+html.tm-dark .inp{color-scheme:dark}
+select.inp{cursor:pointer}
+.lbl{font-size:12.5px;font-weight:600;color:var(--wms-muted);display:flex;flex-direction:column;gap:5px}
+.lbl small{font-weight:400;color:var(--wms-faint);font-size:11.5px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.form .full{grid-column:1/-1}
+.tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.warn{background:var(--warn-bg);color:var(--warn)}
+.tag.bad{background:var(--bad-bg);color:var(--bad)} .tag.info{background:var(--info-bg);color:var(--info)}
+.tag.mute{background:var(--mute-bg);color:var(--mute)}
+.note{font-size:12.5px;color:var(--wms-muted);margin:6px 0 10px;line-height:1.6}
+.box{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.box.warn{border-color:var(--warn);background:var(--warn-bg)}
+.box.bad{border-color:var(--bad);background:var(--bad-bg)}
+.h3{font-size:14px;font-weight:700;margin:16px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.empty{text-align:center;padding:26px 10px;color:var(--wms-muted);font-size:13px}
+.empty img{width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 6px}
+.x{font:inherit;border:0;background:none;color:var(--wms-faint);cursor:pointer;font-size:15px;padding:2px 6px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bad-bg)}
+.wrap{overflow:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:10px}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.t th{position:sticky;top:0;z-index:1;background:var(--head-bg);color:var(--wms-muted);font-weight:600;font-size:12px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--wms-border);white-space:nowrap}
+.t td{padding:6px 8px;border-bottom:1px solid var(--wms-border);background:var(--wms-surface);vertical-align:middle;white-space:nowrap}
+.t tr:last-child td{border-bottom:0}
+.t .num{text-align:right;font-variant-numeric:tabular-nums}
+.t .wrapc{white-space:normal;min-width:160px}
+.t tr.off td{color:var(--wms-faint)}
+.t tfoot td{font-weight:700;background:var(--head-bg)}
+.t .nm{font-weight:600} .t .sub{display:block;font-size:11.5px;color:var(--wms-faint);font-weight:400}
+.t input.cell,.t select.cell{width:100%;min-width:70px;border:1px solid var(--fld-bd);background-color:var(--fld-bg);font:inherit;font-size:13.5px;padding:5px 7px;border-radius:7px;color:inherit;min-height:32px}
+html.tm-dark .t .cell{color-scheme:dark}
+
+/* แถบรอบ */
+.cy{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.cy b{font-size:15px}
+.cy .ib{font:inherit;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:15px}
+.cy .ib:disabled{opacity:.35;cursor:default}
+
+/* ช่องสรุป */
+.tiles{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;gap:10px;margin-bottom:12px}
+.tile{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:11px 13px;min-width:0}
+.tile small{display:block;font-size:12px;color:var(--wms-muted);font-weight:600}
+.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.3}
+.tile .s{font-size:12px;color:var(--wms-muted);line-height:1.5}
+.tile.warn{border-color:var(--warn);background:var(--warn-bg)} .tile.warn b{color:var(--warn)}
+.tile.bad{border-color:var(--bad);background:var(--bad-bg)} .tile.bad b{color:var(--bad)}
+.tile.due b{color:var(--warn)}
+@media(max-width:900px){.tiles{grid-template-columns:1fr 1fr}}
+
+/* ตารางทีม */
+.tgw{overflow-x:auto;padding:2px 0 4px}
+table.tg{border-collapse:separate;border-spacing:3px;min-width:100%;table-layout:fixed}
+.tg th{font:600 10.5px var(--wms-font);color:var(--wms-muted);padding:0 0 2px;text-align:center;width:30px}
+.tg th.we{color:var(--bad)}
+.tg th.nmh{width:96px;text-align:left}
+.tg th.sumh{width:38px}
+.tg tr.per th{color:var(--c-boss);background:var(--c-boss-bg);border-radius:6px;padding:3px 0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg tr.per th.blank{background:transparent}
+.tg td.nm{font-weight:600;font-size:12.5px;white-space:nowrap;padding-right:4px;overflow:hidden;text-overflow:ellipsis}
+.tg td.nm small{display:block;font-size:10.5px;color:var(--wms-muted);font-weight:500}
+.tg td.c{height:30px;border-radius:7px;background:var(--c-cell);border:1px solid var(--c-cell-bd);font:600 10px var(--wms-font);letter-spacing:-.3px;text-align:center;color:var(--wms-faint);padding:0}
+.tg td.c.go{background:var(--c-go);border-color:var(--c-go);color:#fff}
+.tg td.c.late{background:var(--c-late);border-color:var(--c-late);color:#fff}
+.tg td.c.wait{background:var(--c-wait-bg);border-color:var(--c-wait-bd);color:var(--c-wait)}
+.tg td.c.boss{background:var(--c-boss-bg);border-color:var(--c-boss-bd);color:var(--c-boss)}
+.tg td.c.nc{background:transparent;border:1.5px dashed var(--wms-border2);color:var(--wms-faint);text-decoration:line-through}
+.tg td.c.hol{background:repeating-linear-gradient(45deg,var(--c-hol1) 0 4px,var(--c-hol2) 4px 8px)}
+.tg td.c.eve{background:transparent;border-color:transparent}
+.tg td.c.lv{color:var(--wms-muted);font-weight:600}
+.tg td.c.fut{background:transparent;border-style:dashed}
+.tg td.c.today{box-shadow:0 0 0 2px var(--wms-primary)}
+.tg td.c.can{cursor:pointer}
+.tg td.c.can:hover{outline:2px solid var(--wms-primary);outline-offset:1px}
+.tg td.sum{text-align:right;font:700 15px var(--wms-font);color:var(--wms-primary)}
+.lg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:11.5px;color:var(--wms-muted);margin:6px 0 2px}
+.lg i{display:inline-block;width:14px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:4px;border:1px solid transparent}
+.lg .go{background:var(--c-go)} .lg .late{background:var(--c-late)} .lg .wait{background:var(--c-wait-bg);border-color:var(--c-wait-bd)}
+.lg .boss{background:var(--c-boss-bg);border-color:var(--c-boss-bd)} .lg .nc{border:1.5px dashed var(--wms-border2)}
+.lg .hol{background:repeating-linear-gradient(45deg,var(--c-hol1) 0 3px,var(--c-hol2) 3px 6px)} .lg .eve{border:1px solid var(--wms-border)}
+
+/* รอตรวจ / เทียบสลิป */
+.rv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--wms-border);font-size:13px}
+.rv:first-child{border-top:0}
+.rv .w{flex:1;min-width:220px;line-height:1.5}
+.rv .w small{display:block;color:var(--wms-muted);font-size:12px}
+.rv .fl{color:var(--warn);font-weight:600}
+.list{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+
+/* หน้าน้อง */
+.me-cy .big{font-size:13px;color:var(--wms-muted);margin:6px 0 2px}
+.me-cy .big b{font-size:30px;color:var(--wms-primary);font-variant-numeric:tabular-nums;margin-right:6px}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:4px;margin:8px 0 6px}
+.dot{height:26px;border-radius:7px;background:var(--c-cell);font:600 10.5px var(--wms-font);color:var(--wms-faint);display:grid;place-items:center;border:1px solid var(--c-cell-bd)}
+.dot.go{background:var(--c-go);border-color:var(--c-go);color:#fff}
+.dot.late{background:var(--c-late);border-color:var(--c-late);color:#fff}
+.dot.wait{background:var(--c-wait-bg);border-color:var(--c-wait-bd);color:var(--c-wait)}
+.dot.nc{background:transparent;border:1.5px dashed var(--wms-border2);text-decoration:line-through}
+.dot.other{background:var(--c-boss-bg);border-color:var(--c-boss-bd);color:var(--c-boss)}
+.dot.hol{background:repeating-linear-gradient(45deg,var(--c-hol1) 0 4px,var(--c-hol2) 4px 8px)}
+.dot.eve{background:transparent;border-color:transparent;color:var(--wms-border2)}
+.dot.fut{background:transparent;border-style:dashed}
+.dot.today{outline:2px solid var(--wms-primary);outline-offset:1px}
+.days{list-style:none;margin:6px 0 0;padding:0}
+.days li{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px dashed var(--wms-border);font-size:13.5px}
+.days li .d{min-width:96px;font-weight:600}
+.days li .tm{flex:1;font-variant-numeric:tabular-nums}
+
+/* หน้าต่าง */
+dialog.dlg{border:0;border-radius:14px;padding:0;width:min(560px,96vw);max-height:92vh;background:var(--wms-surface);color:var(--wms-text);box-shadow:0 20px 50px rgba(15,23,42,.35)}
+dialog.dlg.wide{width:min(900px,96vw)}
+dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--wms-border)}
+.dlg-h h3{margin:0;font-size:16px;flex:1}
+.dlg-b{padding:12px 16px;overflow:auto;max-height:calc(92vh - 130px)}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px 14px;border-top:1px solid var(--wms-border);flex-wrap:wrap}
+.err{color:var(--wms-danger);font-size:13px;font-weight:600;min-height:18px}
+.was{display:block;font-size:11.5px;color:var(--wms-faint);text-decoration:line-through;font-weight:400}
+.fx{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.fx button{font:inherit;font-size:12.5px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:inherit;border-radius:999px;padding:4px 11px;cursor:pointer}
+.fx button:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;display:none}
+.toast.on{display:block}
+.toast.bad{background:#9F1239}
+@media(max-width:1023px){
+  .inp,.t input.cell,.t select.cell{font-size:16px}
+  html.tsh-on .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media(max-width:640px){
+  .st-main{padding:10px 10px 30px}
+  .hide-sm{display:none}
+  .form{grid-template-columns:1fr 1fr;gap:8px}
+}
+
+</style>
+<link rel="stylesheet" href="../team-dark.css">
+</head>
+<body data-wms-module="fuel">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+
+  <div class="mod-head">
+    <div class="st-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ic-fuel.webp" alt="" width="38" height="38" onerror="this.onerror=null;this.src='../../icons/truck.png'"></div>
+        <div>
+          <h2>เติมน้ำมัน</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>น้องที่ไปเติมน้ำมันรถตอนเช้ากด "ถึงปั๊มแล้ว" กับ "กลับถึงคลังแล้ว" (เวลาเซิร์ฟเวอร์ + ตำแหน่งตอนกด) · ใครต้องไปวันไหนอ่านจากตารางกะ ·
+            หัวหน้า / คนตรวจตรวจรายการที่ติดป้าย แก้ได้พร้อมเหตุผล สุ่มเทียบสลิป แล้วพิมพ์ใบส่ง HR รอบ 21–20 · ทุกการแก้มีประวัติ</p>
+        </div>
+      </div>
+      <span id="st-state" class="st-state"></span>
+    </div>
+    <nav class="mod-subnav" id="tabs" hidden>
+      <button type="button" class="mod-tab active" data-page="over">📅 ภาพรวม</button>
+      <button type="button" class="mod-tab" data-page="list">📋 รายการ</button>
+      <button type="button" class="mod-tab" data-page="doc" data-boss>🖨 เอกสารส่ง HR</button>
+      <button type="button" class="mod-tab" data-page="set" data-head>⚙ ตั้งค่า</button>
+      <button type="button" class="mod-tab" data-page="log" data-boss>🕘 ประวัติแก้ไข</button>
+    </nav>
+  </div>
+
+  <div class="st-main" role="main" data-main>
+    <div id="press"></div>
+    <div class="cy" id="cy"></div>
+
+<!-- ═══ หน้าน้อง ═══ -->
+<section id="p-me" class="page"><div id="me-body"></div></section>
+
+<!-- ═══ ภาพรวม ═══ -->
+<section id="p-over" class="page">
+  <div id="o-tiles" class="tiles"></div>
+  <div class="box">
+    <div class="bar" style="margin-bottom:4px"><b style="font-size:14px">ตารางทีม</b><span class="muted" id="o-hint" style="font-size:12px"></span><span class="sp"></span><div id="o-chips" class="chips"></div></div>
+    <div class="tgw" id="o-grid"></div>
+    <div class="lg"><span><i class="go"></i>ไป (เวลาถึงปั๊ม)</span><span><i class="late"></i>เกินเวลา</span><span><i class="wait"></i>รอตรวจ</span><span><i class="boss"></i>หัวหน้าแก้ / เพิ่มแทน</span>
+      <span><i class="nc"></i>ไม่นับวัน</span><span><i class="hol"></i>วันหยุด</span><span><i class="eve"></i>อยู่อีกกะ (ไม่ใช่เวรเติม)</span></div>
+  </div>
+  <div class="two">
+    <div><div class="h3" id="o-wait-h"></div><div id="o-wait"></div></div>
+    <div><div class="h3">🎲 สุ่มเทียบสลิปเติมน้ำมัน <span class="muted" style="font-weight:400;font-size:12px">ก่อนเซ็น</span></div><div id="o-spot"></div></div>
+  </div>
+</section>
+
+<!-- ═══ รายการ ═══ -->
+<section id="p-list" class="page">
+  <div class="bar"><div id="l-chips" class="chips"></div><span class="sp"></span><span id="l-btns" class="chips"></span></div>
+  <div id="l-body"></div>
+</section>
+
+<!-- ═══ เอกสารส่ง HR ═══ -->
+<section id="p-doc" class="page"><div id="d-body"></div></section>
+
+<!-- ═══ ตั้งค่า ═══ -->
+<section id="p-set" class="page"><div id="s-body"></div></section>
+
+<!-- ═══ ประวัติแก้ไข ═══ -->
+<section id="p-log" class="page">
+  <div class="bar">
+    <label class="lbl" style="flex-direction:row;align-items:center;gap:6px">ทำเมื่อ <input id="g-from" class="inp" type="date" style="width:auto"> ถึง <input id="g-to" class="inp" type="date" style="width:auto"></label>
+    <div id="g-chips" class="chips"></div>
+  </div>
+  <div id="g-body"></div>
+</section>
+
+  </div>
+</div>
+</div>
+
+<dialog id="dlg" class="dlg" aria-labelledby="dlg-t">
+  <div class="dlg-h"><h3 id="dlg-t"></h3><button type="button" class="x" data-close aria-label="ปิด">✕</button></div>
+  <div class="dlg-b" id="dlg-b"></div>
+  <div class="dlg-f" id="dlg-f"></div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="print-area"></div>
+<input type="file" id="f-import" accept=".csv,text/csv" hidden>
+<input type="file" id="f-restore" accept=".json,application/json" hidden>
+
+<script>
+(function () {
+  'use strict';
+  var F = window.TeamFuel, FD = window.FuelDB, FP = window.FuelPress, G = window.TeamGate;
+  var ROSTER_KEY = 'wms:team:roster', SYNC_KEY = 'wms:team:sync', ME_KEY = 'wms:team:fuel:me';
+  var SRC = { app: 'กดเองจากแอป', boss: 'หัวหน้าบันทึกแทน', import: 'ยกจากชีตเดิม' };
+  var ACT = { add: 'เพิ่มแทน', edit: 'แก้', count: 'นับวันคืน', nocount: 'ไม่นับวัน', review: 'ตรวจแล้ว', spot: 'เทียบสลิป', cfg: 'ตั้งค่า', people: 'รายชื่อ', boss: 'คนตรวจ', import: 'ยกข้อมูลเดิม', restore: 'กู้จากไฟล์' };
+  var FIELD = { arr: 'ถึงปั๊ม', ret: 'กลับถึงคลัง', sub: 'ไปแทน', counted: 'นับวัน', review: 'ตรวจ', spot: 'สลิป' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function errText(e) { return e && e.team ? e.message : (window.TeamDB ? TeamDB.thai(e) : String(e && e.message || e)); }
+  function tag(cls, t) { return '<span class="tag ' + cls + '">' + esc(t) + '</span>'; }
+  function mText(m) { return m == null ? '' : m >= 1000 ? (m / 1000).toFixed(1) + ' กม.' : m + ' ม.'; }
+
+  var team = null, api = null, role = '', L = null, R = null, cyc = null, loading = null, reloadT = 0, sync = null;
+  var UI = { tab: 'over', kind: 'all', lchip: 'all', gchip: 'all', log: null, logKey: '', dlog: null, dlogKey: '' };
+
+  /* ── ข้อมูลรอบ ── */
+  function today() { return L && L.now ? L.now.slice(0, 10) : F.today(); }
+  function readRoster() { try { var d = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+  function nick(emp) { return emp ? F.nick(R || {}, emp) : ''; }
+  function isBoss() { return !!(L && L.me.boss); }
+  function isHead() { return role === 'head'; }
+  function isStaffView() { return role === 'staff' || (L && !L.me.boss && role !== 'lead' && role !== 'viewer'); }
+  function duty(day) { try { return R ? F.duty(R, L.people, day || today()) : null; } catch (e) { return null; } }
+  function where(emp, day) { try { return R ? F.where(R, emp, day) : null; } catch (e) { return null; } }
+  function recOf(day, emp) { return L.recs.filter(function (r) { return r.day === day && r.emp === emp; })[0] || null; }
+  function cycRecs() { return L.recs.filter(function (r) { return F.inCycle(r.day, cyc); }); }
+  function person(emp) { return L.people.filter(function (p) { return p.emp === emp; })[0] || null; }
+  function holMap() { return F.holSet(L.holidays); }
+
+  /* ── แจ้งผล / หน้าต่าง ── */
+  var toastT = 0;
+  function toast(msg, bad) {
+    var t = $('toast'); t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3200);
+  }
+  async function busy(btn, fn) {
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    try { return await fn(); } catch (e) { var m = errText(e); if (dlg.open && $('dlg-b').querySelector('.err')) $('dlg-b').querySelector('.err').textContent = '⚠ ' + m; else toast('⚠ ' + m, true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  var dlg = $('dlg');
+  function openDlg(title, body, foot, wide) {
+    $('dlg-t').textContent = title; $('dlg-b').innerHTML = body; $('dlg-f').innerHTML = foot || '';
+    dlg.classList.toggle('wide', !!wide);
+    if (!dlg.open) dlg.showModal();
+    var fi = $('dlg-b').querySelector('[autofocus]'); if (fi) fi.focus();
+  }
+  function closeDlg() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) closeDlg(); });
+  dlg.addEventListener('close', function () { if (pendingReload) { pendingReload = false; reload(); } });
+  var pendingReload = false;
+  function download(name, text, type) {
+    var url = URL.createObjectURL(new Blob([text], { type: type || 'text/csv;charset=utf-8' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n'); }
+
+  /* ── โหลด ── */
+  async function load() {
+    if (loading) return loading;
+    var t = F.today(), from = cyc ? (cyc.start < t ? cyc.start : t) : F.cycleOf(t, L && L.cfg).start, to = cyc ? (cyc.end > t ? cyc.end : t) : t;
+    loading = (async function () {
+      $('st-state').textContent = 'กำลังโหลด…'; $('st-state').className = 'st-state';
+      try {
+        L = await api.load(from, to);
+        R = readRoster();
+        if (!cyc) cyc = F.cycleOf(today(), L.cfg);
+        // ขยายช่วงถ้ารอบที่ตั้งตามค่าตั้งค่าจริงไม่อยู่ในที่โหลด (ปิดรอบไม่ใช่วันที่ 20)
+        if (cyc.start < from || cyc.end > to) { cyc = F.cycleOf(today(), L.cfg); L = await api.load(cyc.start < t ? cyc.start : t, cyc.end > t ? cyc.end : t); }
+        remember();
+        $('st-state').textContent = 'อัปเดต ' + L.now.slice(11, 16);
+        render();
+      } catch (e) {
+        $('st-state').textContent = '⚠ ' + errText(e); $('st-state').className = 'st-state err';
+        if (!L) $('me-body').innerHTML = '<div class="box bad">' + esc(errText(e)) + '</div>';
+      } finally { loading = null; }
+    })();
+    return loading;
+  }
+  function reload() { if (dlg.open) { pendingReload = true; return; } return load(); }
+  /** จำในเครื่องว่าคนนี้อยู่ในรายชื่อไหม — เมนู "เติมน้ำมัน" ในแอปทีมขึ้นตามนี้ */
+  function remember() {
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ listed: !!L.me.fuel, boss: !!L.me.boss, wait: L.me.boss ? L.recs.filter(function (r) { return r.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
+    if (window.TeamShell && TeamShell.refresh) TeamShell.refresh();
+  }
+
+  /* ── แท็บ ── */
+  function tabs() {
+    var nav = $('tabs'), staff = isStaffView();
+    nav.hidden = staff;
+    [].forEach.call(nav.querySelectorAll('[data-boss]'), function (b) { b.hidden = !isBoss(); });
+    [].forEach.call(nav.querySelectorAll('[data-head]'), function (b) { b.hidden = !isHead(); });
+  }
+  function allowed(t) {
+    if (isStaffView()) return t === 'me';
+    if (t === 'doc' || t === 'log') return isBoss();
+    if (t === 'set') return isHead();
+    return t === 'over' || t === 'list';
+  }
+  function route() {
+    var h = decodeURIComponent(location.hash.replace(/^#/, ''));
+    var t = isStaffView() ? 'me' : allowed(h) ? h : 'over';
+    UI.tab = t;
+    [].forEach.call(document.querySelectorAll('.page'), function (p) { p.classList.toggle('on', p.id === 'p-' + t); });
+    [].forEach.call(document.querySelectorAll('#tabs .mod-tab'), function (b) { b.classList.toggle('active', b.getAttribute('data-page') === t); });
+    render();
+  }
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-page]'); if (!b) return;
+    var t = b.getAttribute('data-page');
+    if (location.hash !== '#' + t) location.hash = t; else route();
+  });
+  window.addEventListener('hashchange', route);
+
+  function render() {
+    if (!L) return;
+    tabs();
+    renderPress(); renderCy();
+    var t = UI.tab;
+    if (t === 'me') renderMe(); else if (t === 'over') renderOver(); else if (t === 'list') renderList();
+    else if (t === 'doc') renderDoc(); else if (t === 'set') renderSet(); else if (t === 'log') renderLog();
+  }
+
+  /* ── การ์ดกด (คนในรายชื่อ) ── */
+  function renderPress() {
+    var box = $('press'), me = L.me, p = me.fuel;
+    if (!p || (UI.tab !== 'me' && UI.tab !== 'over')) { box.innerHTML = ''; return; }
+    var d = today(), D = duty(d), c = D ? F.cardFor(D, me.emp) : { card: 'none', me: null, sub: null }, rec = recOf(d, me.emp);
+    var who = c.me || { kind: p.kind, nick: nick(me.emp) };
+    // หน้านี้เปิดเองแล้ว = การ์ดใหญ่เสมอ (การ์ดเล็กของคนสำรองอยู่ในหน้าวันนี้)
+    box.innerHTML = FP.cardHtml({ kind: c.card === 'none' || c.card === 'out' ? 'menu' : 'big', rec: rec, cfg: L.cfg, duty: D, me: who, base: '../' });
+    if (!p.active) { box.innerHTML = '<div class="box warn">ชื่อของคุณถูกปิดใช้งานในรายชื่อคนเติมน้ำมัน — กดไม่ได้ บอกหัวหน้าถ้าต้องไป</div>'; return; }
+    FP.wire(box, {
+      api: api, cfg: L.cfg, base: '../', kind: p.kind, sub: c.sub ? c.sub.emp : '',
+      subs: D ? F.subChoices(D, L.people) : L.people.filter(function (x) { return x.kind === 'main' && x.active; }).map(function (x) { return { emp: x.emp, nick: nick(x.emp), label: '' }; }),
+      count: function (r) {
+        var list = L.recs.filter(function (x) { return !(x.day === r.day && x.emp === r.emp); }).concat([r]);
+        return F.countedIn(list, F.cycleOf(r.day, L.cfg)).filter(function (x) { return x.emp === me.emp; }).length;
+      },
+      onSaved: function () { reload(); }, toast: toast,
+    });
+  }
+
+  /* ── แถบรอบ ── */
+  function renderCy() {
+    var cur = F.cycleOf(today(), L.cfg), due = F.dueOf(cyc, L.cfg, L.holidays), lf = F.left(due.ms);
+    var first = F.cycleStep(cur, -12, L.cfg);
+    $('cy').innerHTML = '<button type="button" class="ib" data-cy="-1" aria-label="รอบก่อน"' + (cyc.start <= first.start ? ' disabled' : '') + '>‹</button>' +
+      '<b>รอบ ' + esc(cyc.label) + '</b>' +
+      '<button type="button" class="ib" data-cy="1" aria-label="รอบถัดไป"' + (cyc.id === cur.id ? ' disabled' : '') + '>›</button>' +
+      (cyc.id !== cur.id ? '<button type="button" class="btn sm" data-cy="0">รอบนี้</button>' : '') +
+      ' <span class="tag ' + (lf.late ? 'mute' : 'warn') + '">ส่ง HR ' + esc(F.dayText(due.day)) + ' ก่อน ' + esc(due.time) + ' น.</span>';
+  }
+  $('cy').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cy]'); if (!b || b.disabled) return;
+    var n = +b.getAttribute('data-cy');
+    cyc = n === 0 ? F.cycleOf(today(), L.cfg) : F.cycleStep(cyc, n, L.cfg);
+    UI.log = null; UI.dlog = null;
+    load();
+  });
+
+  /* ════════ หน้าน้อง ════════ */
+  function renderMe() {
+    var me = L.me, p = me.fuel, out = '';
+    if (!me.emp) out = '<div class="box warn">บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ — บอกหัวหน้าให้ผูกในหน้าสมาชิกทีม</div>';
+    else if (!p) out = '<div class="empty"><img src="../art/mascot-empty.webp" alt="" onerror="this.remove()">คุณยังไม่อยู่ในรายชื่อคนเติมน้ำมัน<br>ถ้าต้องไปเติม บอกหัวหน้าเพิ่มชื่อ (หน้าเติมน้ำมัน › ⚙ ตั้งค่า)</div>';
+    if (out) { $('me-body').innerHTML = out; return; }
+    var emp = me.emp, d0 = today(), hs = holMap(), mine = L.recs.filter(function (r) { return r.emp === emp && F.inCycle(r.day, cyc); });
+    var forMe = L.recs.filter(function (r) { return r.sub === emp && F.inCycle(r.day, cyc); });
+    var n = F.countedIn(mine, cyc).length, due = F.dueOf(cyc, L.cfg, L.holidays);
+    var dots = F.cycleDays(cyc).map(function (d) {
+      var r = mine.filter(function (x) { return x.day === d; })[0], o = forMe.filter(function (x) { return x.day === d; })[0], cls = 'dot', tip = F.dayText(d);
+      if (r) { var t = F.tone(r); cls += t === 'nc' ? ' nc' : t === 'wait' ? ' wait' : F.isLate(r) ? ' late' : ' go'; tip += ' · ' + r.arr_at + ' ' + F.toneText(r); }
+      else if (o) { cls += ' other'; tip += ' · ' + nick(o.emp) + 'ไปแทน'; }
+      else if (hs[d]) { cls += ' hol'; tip += ' · ' + hs[d]; }
+      else { var w = where(emp, d); if (w && w.state === 'other') { cls += ' eve'; tip += ' · ' + w.label; } else if (d > d0) cls += ' fut'; }
+      if (d === d0) cls += ' today';
+      return '<div class="' + cls + '" title="' + esc(tip) + '">' + (+d.slice(8)) + '</div>';
+    }).join('');
+    var rows = mine.concat(forMe).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; }).map(function (r) {
+      if (r.emp !== emp) return '<li><span class="d">' + esc(F.dayText(r.day)) + '</span><span class="tm muted">' + esc(nick(r.emp)) + 'ไปแทนคุณ</span>' + tag('mute', 'ไม่นับให้คุณ') + '</li>';
+      var t = F.tone(r), cls = t === 'nc' ? 'mute' : t === 'wait' ? 'warn' : t === 'late' ? 'bad' : t === 'boss' ? 'info' : 'ok';
+      return '<li><span class="d">' + esc(F.dayText(r.day)) + '</span><span class="tm">' + esc(r.arr_at) + ' – ' + esc(r.ret_at || (r.day === d0 ? 'ยังไม่กลับ' : '—')) +
+        (r.sub ? ' <span class="muted">· แทน' + esc(nick(r.sub)) + '</span>' : '') + '</span>' + tag(cls, r.day === d0 && !r.ret_at && t === 'go' ? 'วันนี้' : F.toneText(r)) + '</li>';
+    }).join('');
+    $('me-body').innerHTML = '<div class="box me-cy">' +
+      '<div class="muted" style="font-size:12.5px">รอบนี้ ' + esc(F.dm(cyc.start)) + ' – ' + esc(F.dm(cyc.end)) + ' ส่ง HR ' + esc(F.dm(due.day)) + '</div>' +
+      '<div class="big"><b>' + n + '</b>วันที่ไป (นับค่าเดินทาง)</div>' +
+      '<div class="dots">' + dots + '</div>' +
+      '<div class="lg"><span><i class="go"></i>ไป</span><span><i class="late"></i>เกินเวลา</span><span><i class="wait"></i>รอหัวหน้าตรวจ</span><span><i class="boss"></i>มีคนไปแทน</span><span><i class="hol"></i>วันหยุด</span></div>' +
+      (rows ? '<ul class="days">' + rows + '</ul>' : '<div class="empty" style="padding:14px">รอบนี้ยังไม่มีวันที่ไป</div>') + '</div>' +
+      '<p class="note">วันที่หัวหน้าแก้ / ไม่นับ จะขึ้นในรายการนี้ · สงสัยตรงไหนถามหัวหน้าได้เลย</p>';
+  }
+
+  /* ════════ ภาพรวม (หัวหน้า / คนตรวจ / หัวหน้ากะ) ════════ */
+  function flagText(r) {
+    return F.flagList(r).filter(function (f) { return f.code !== 'edited' && f.code !== 'boss' && f.code !== 'holiday'; }).map(function (f) {
+      return f.t + (f.code === 'out_st' && r.arr_dist != null ? ' ' + mText(r.arr_dist) : f.code === 'out_wh' && r.ret_dist != null ? ' ' + mText(r.ret_dist) : '');
+    }).join(' · ');
+  }
+  function renderOver() {
+    var d0 = today(), D = duty(d0), T = F.tally(L.recs, L.people, cyc), recs = cycRecs();
+    // วันนี้
+    var tr = L.recs.filter(function (r) { return r.day === d0; }), t1;
+    var plan = D && D.goes.length ? 'ตามตารางกะ: ' + D.shift.name + (D.goes[0].group ? ' กลุ่ม ' + D.goes[0].group : '') + ' · ' + D.goes.map(function (x) { return x.nick; }).join(' · ') : D ? 'ตามตารางกะ: ' + D.shift.name : 'ยังไม่มีตารางกะในเครื่องนี้';
+    if (tr.length) {
+      t1 = '<div class="tile"><small>☀ วันนี้ใครไป</small><b style="font-size:17px">' + tr.map(function (r) { return esc(nick(r.emp)) + ' · ถึงปั๊ม ' + esc(r.arr_at); }).join('<br>') + '</b>' +
+        '<div class="s">' + esc(plan) + ' · ' + (tr.every(function (r) { return r.ret_at; }) ? 'กลับคลังแล้ว ' + tr.map(function (r) { return r.ret_at; }).join(', ') : 'ยังไม่กลับคลัง') + '</div></div>';
+    } else if (D && D.nobody && D.list.length) {
+      t1 = '<div class="tile bad"><small>☀ วันนี้ใครไป</small><b style="font-size:16px">วันนี้ยังไม่มีคนไปเติม — จัดคน</b><div class="s">ประจำและสำรองใน' + esc(D.shift.name) + 'ลา / หยุดทั้งหมด' +
+        (D.absent.length ? ' (' + D.absent.map(function (x) { return esc(x.nick) + ' ' + esc(x.label); }).join(' · ') + ')' : '') + '</div></div>';
+    } else {
+      var late = L.cfg.late_at && F.hmNow() > L.cfg.late_at;
+      t1 = '<div class="tile' + (late ? ' warn' : '') + '"><small>☀ วันนี้ใครไป</small><b style="font-size:17px">' + (late ? 'เลย ' + esc(L.cfg.late_at) + ' ยังไม่มีใครกด' : 'ยังไม่มีใครกด') + '</b><div class="s">' + esc(plan) + '</div></div>';
+    }
+    var by = T.list.filter(function (x) { return x.n; }).map(function (x) { return esc(nick(x.emp)) + ' ' + x.n; });
+    var t2 = '<div class="tile"><small>วันที่ไปรอบนี้</small><b>' + T.total + ' วัน</b><div class="s">' + (by.length ? by.join(' · ') : 'ยังไม่มี') + (T.nc ? ' · ไม่นับ ' + T.nc : '') + '</div></div>';
+    var wf = {};
+    recs.forEach(function (r) { if (r.review === 'wait') F.flagList(r).forEach(function (f) { if (f.code !== 'edited' && f.code !== 'boss') wf[f.short] = (wf[f.short] || 0) + 1; }); });
+    var t3 = '<div class="tile' + (T.wait ? ' warn' : '') + '"><small>รอตรวจ</small><b>' + T.wait + '</b><div class="s">' + (T.wait ? Object.keys(wf).map(function (k) { return esc(k) + ' ' + wf[k]; }).join(' · ') : 'ตรวจครบแล้ว') + '</div></div>';
+    var due = F.dueOf(cyc, L.cfg, L.holidays), lf = F.left(due.ms);
+    var t4 = '<div class="tile due' + (lf.late ? '' : '') + '"><small>ส่ง HR</small><b>' + esc(lf.text) + '</b><div class="s">' + esc(F.dayText(due.day)) + ' ก่อน ' + esc(due.time) + ' น.' +
+      (due.shifted ? ' (เลื่อนจาก ' + esc(F.dm(due.nominal)) + ' วันหยุด)' : '') + '</div></div>';
+    $('o-tiles').innerHTML = t1 + t2 + t3 + t4;
+    $('o-hint').textContent = isBoss() ? 'กดช่องเพื่อแก้ / เพิ่มแทน' : '';
+    var n = { all: T.list.length, main: 0, spare: 0 };
+    T.list.forEach(function (x) { if (x.kind) n[x.kind]++; });
+    $('o-chips').innerHTML = [['all', 'ทุกคน'], ['main', 'ประจำ'], ['spare', 'สำรอง']].map(function (c) {
+      return '<button type="button" class="chip' + (UI.kind === c[0] ? ' on' : '') + '" data-kind="' + c[0] + '">' + c[1] + '<b>' + n[c[0]] + '</b></button>';
+    }).join('');
+    $('o-grid').innerHTML = gridHtml(T);
+    renderWait(recs); renderSpot();
+  }
+  function gridHtml(T) {
+    var days = F.cycleDays(cyc), d0 = today(), hs = holMap(), boss = isBoss();
+    var rows = T.list.filter(function (x) { return UI.kind === 'all' || x.kind === UI.kind; });
+    if (!rows.length) return '<div class="empty">' + (L.people.length ? 'ไม่มีคนในกลุ่มนี้' : 'ยังไม่มีรายชื่อคนเติมน้ำมัน' + (isHead() ? ' — เพิ่มใน ⚙ ตั้งค่า' : '')) + '</div>';
+    var h = '<table class="tg"><thead>';
+    if (R) {
+      try {
+        h += '<tr class="per"><th class="blank"></th>' + F.bands(R, days).map(function (b) {
+          return '<th colspan="' + b.n + '" title="' + esc(F.dm(b.start) + ' – ' + F.dm(b.end)) + '">' + (b.group ? esc(b.shift) + ' = กลุ่ม ' + esc(b.group) : '') + '</th>';
+        }).join('') + '<th class="blank"></th></tr>';
+      } catch (e) { /* ตารางกะยังไม่ครบ — ไม่มีแถบคาบ */ }
+    }
+    h += '<tr><th class="nmh"></th>' + days.map(function (d) {
+      var w = F.dow(d); return '<th class="' + (w === 0 || w === 6 ? 'we' : '') + '">' + (+d.slice(8)) + '<br>' + F.TD[w].replace('.', '') + '</th>';
+    }).join('') + '<th class="sumh">วัน</th></tr></thead><tbody>';
+    var ref = F.inCycle(d0, cyc) ? d0 : cyc.end;
+    rows.forEach(function (x) {
+      var w0 = where(x.emp, ref);
+      h += '<tr><td class="nm" title="' + esc(x.emp) + '">' + esc(nick(x.emp)) + '<small>' + esc(F.KIND[x.kind] || 'ไม่อยู่ในรายชื่อแล้ว') + (w0 && w0.group ? ' · ' + esc(w0.group) : '') + '</small></td>';
+      days.forEach(function (d) {
+        var r = recOf(d, x.emp), cls = 'c', txt = '', tip = F.dayText(d);
+        if (r) { cls += ' ' + F.tone(r); txt = F.hmShort(r.arr_at); tip += ' · ' + r.arr_at + (r.ret_at ? '–' + r.ret_at : '') + ' · ' + F.toneText(r) + (r.sub ? ' · แทน' + nick(r.sub) : ''); }
+        else if (hs[d]) { cls += ' hol'; tip += ' · ' + hs[d]; }
+        else { var w = where(x.emp, d); if (w && w.state === 'other') { cls += ' eve'; tip += ' · ' + w.label; } else if (w && (w.state === 'leave' || w.state === 'off')) { tip += ' · ' + w.label; if (w.state === 'leave') { cls += ' lv'; txt = 'ลา'; } } if (d > d0 && !(w && w.state === 'other')) cls += ' fut'; }
+        if (d === d0) cls += ' today';
+        var can = boss && (r || (d <= d0 && x.kind));
+        h += '<td class="' + cls + (can ? ' can' : '') + '" title="' + esc(tip) + '"' + (can ? ' data-d="' + d + '" data-e="' + esc(x.emp) + '"' : '') + '>' + esc(txt) + '</td>';
+      });
+      h += '<td class="sum">' + x.n + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+  $('o-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-kind]'); if (b) { UI.kind = b.getAttribute('data-kind'); renderOver(); } });
+  $('o-grid').addEventListener('click', function (e) {
+    var c = e.target.closest('td[data-d]'); if (!c) return;
+    var d = c.getAttribute('data-d'), emp = c.getAttribute('data-e'), r = recOf(d, emp);
+    if (r) openEdit(r); else openAdd(d, emp);
+  });
+  function recLine(r) {
+    return esc(F.dayText(r.day)) + (r.sub ? ' · ไปแทน' + esc(nick(r.sub)) : '') + ' · ' + esc(r.arr_at) + ' – ' + esc(r.ret_at || '—');
+  }
+  function renderWait(recs) {
+    var w = recs.filter(function (r) { return r.review === 'wait'; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; });
+    $('o-wait-h').innerHTML = 'รอตรวจ ' + tag(w.length ? 'warn' : 'ok', w.length) + '<span class="sp"></span>' +
+      (isBoss() && w.length > 1 ? '<button type="button" class="btn sm" data-rv="all">✓ ตรวจแล้วทั้งหมด</button>' : '');
+    if (!w.length) { $('o-wait').innerHTML = '<div class="list"><div class="empty" style="padding:16px">ไม่มีรายการรอตรวจ 👍</div></div>'; return; }
+    $('o-wait').innerHTML = '<div class="list">' + w.map(function (r) {
+      return '<div class="rv"><div class="w"><b>' + esc(nick(r.emp)) + '</b> ' + recLine(r) + '<small><span class="fl">' + esc(flagText(r)) + '</span>' +
+        (r.arr_why ? ' · ถึงปั๊ม: ' + esc(r.arr_why) : '') + (r.ret_why ? ' · กลับคลัง: ' + esc(r.ret_why) : '') + '</small></div>' +
+        (isBoss() ? '<button type="button" class="btn sm" data-ed="' + r.day + '|' + esc(r.emp) + '">แก้</button><button type="button" class="btn sm pri" data-rv="' + r.day + '|' + esc(r.emp) + '">✓ ตรวจแล้ว</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function keyRec(k) { var i = k.indexOf('|'); return recOf(k.slice(0, i), k.slice(i + 1)); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rv]');
+    if (b) {
+      var k = b.getAttribute('data-rv'), keys = k === 'all'
+        ? cycRecs().filter(function (r) { return r.review === 'wait'; }).map(function (r) { return { day: r.day, emp: r.emp }; })
+        : [(function () { var r = keyRec(k); return { day: r.day, emp: r.emp }; })()];
+      busy(b, async function () { var x = await api.review(keys); toast('✓ ตรวจแล้ว ' + x.n + ' รายการ'); await load(); });
+      return;
+    }
+    var ed = e.target.closest('[data-ed]');
+    if (ed) { var r = keyRec(ed.getAttribute('data-ed')); if (r) openEdit(r); }
+  });
+  function renderSpot() {
+    var pick = F.spotPick(L.recs, cyc, 3), d0 = today();
+    if (!pick.length) { $('o-spot').innerHTML = '<div class="list"><div class="empty" style="padding:16px">รอบนี้ยังไม่มีรายการให้สุ่ม</div></div>'; return; }
+    var done = pick.filter(function (r) { return r.spot; }).length;
+    $('o-spot').innerHTML = '<div class="list">' + pick.map(function (r) {
+      return '<div class="rv"><div class="w">' + esc(F.dayText(r.day)) + ' · <b>' + esc(nick(r.emp)) + '</b> ถึงปั๊ม ' + esc(r.arr_at) +
+        (r.spot === 'diff' ? '<small class="fl" style="color:var(--bad)">ไม่ตรงสลิป — กด "แก้" ใส่เวลาตามสลิป</small>' : '') + '</div>' +
+        (isBoss() ? '<span class="seg"><button type="button" class="' + (r.spot === 'ok' ? 'ok' : '') + '" data-sp="ok" data-k="' + r.day + '|' + esc(r.emp) + '">ตรงสลิป</button>' +
+          '<button type="button" class="' + (r.spot === 'diff' ? 'bad' : '') + '" data-sp="diff" data-k="' + r.day + '|' + esc(r.emp) + '">ไม่ตรง</button></span>' +
+          (r.spot === 'diff' ? '<button type="button" class="btn sm" data-ed="' + r.day + '|' + esc(r.emp) + '">แก้</button>' : '')
+          : r.spot ? tag(r.spot === 'ok' ? 'ok' : 'bad', r.spot === 'ok' ? 'ตรงสลิป' : 'ไม่ตรงสลิป') : tag('mute', 'ยังไม่เทียบ')) + '</div>';
+    }).join('') + '</div><p class="note">สุ่ม 3 วันต่อรอบ (เปิดเครื่องไหนก็ได้วันเดิม) · เอาสลิปจากปั๊มของวันนั้นมาเทียบเวลาถึงปั๊ม · ' +
+      (done >= pick.length ? '✓ เทียบครบแล้ว' : 'เทียบแล้ว ' + done + '/' + pick.length) + (cyc.end >= d0 ? ' · รอบยังไม่ปิด วันที่สุ่มอาจเปลี่ยนจนถึง ' + esc(F.dm(cyc.end)) : '') + '</p>';
+  }
+  $('o-spot').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sp]'); if (!b) return;
+    var r = keyRec(b.getAttribute('data-k')), v = b.getAttribute('data-sp');
+    if (r.spot === v) v = '';
+    busy(b, async function () { await api.spot(r.day, r.emp, v); await load(); });
+  });
+
+  /* ── แก้ / เพิ่มแทน ── */
+  function subSel(emp, cur) {
+    var p = person(emp);
+    if (!p || p.kind !== 'spare') return '<input class="inp" disabled value="— ' + esc(nick(emp)) + 'เป็นคนประจำ —">';
+    return '<select class="inp" name="sub"><option value="">เลือกคนประจำ</option>' + L.people.filter(function (x) { return x.kind === 'main'; }).map(function (x) {
+      return '<option value="' + esc(x.emp) + '"' + (x.emp === cur ? ' selected' : '') + '>' + esc(nick(x.emp)) + (x.active ? '' : ' (ปิดใช้งาน)') + '</option>';
+    }).join('') + '</select>';
+  }
+  function fixChips() { return '<div class="fx">' + F.FIX.map(function (c) { return '<button type="button" data-fx="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>'; }
+  $('dlg-b').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-fx]'); if (!b) return;
+    var inp = $('dlg-b').querySelector('[name="why"]'), v = b.getAttribute('data-fx');
+    inp.value = inp.value ? (inp.value.indexOf(v) === 0 ? inp.value : v + ' ' + inp.value) : v; inp.focus();
+  });
+  function openEdit(r) {
+    if (!isBoss()) return;
+    var src = (SRC[r.src] || '') + (r.src === 'app' ? ' ' + r.arr_at : '') + (r.arr_dist != null ? ' · ห่างปั๊ม ' + mText(r.arr_dist) : r.src === 'app' ? ' · ไม่มีตำแหน่ง' : '');
+    var fl = F.flagList(r).map(function (f) { return tag(f.tone === 'bad' ? 'bad' : f.tone === 'warn' ? 'warn' : 'info', f.t + (f.code === 'out_st' ? ' ' + mText(r.arr_dist) : f.code === 'out_wh' ? ' ' + mText(r.ret_dist) : '')); }).join(' ');
+    openDlg('✏️ แก้รายการ · ' + nick(r.emp),
+      '<p class="note" style="margin-top:0">' + esc(F.dayText(r.day, true)) + ' · ' + esc(src) + (r.ed_by ? ' · แก้ล่าสุดโดย ' + esc(r.ed_by) : '') + '</p>' +
+      (fl ? '<div style="margin-bottom:10px">' + fl + '</div>' : '') +
+      (r.arr_why || r.ret_why ? '<p class="note">' + (r.arr_why ? 'เหตุผลถึงปั๊มเกินเวลา: ' + esc(r.arr_why) : '') + (r.ret_why ? (r.arr_why ? ' · ' : '') + 'กลับคลัง: ' + esc(r.ret_why) : '') + '</p>' : '') +
+      (r.counted === false ? '<div class="box warn" style="padding:8px 12px">ไม่นับวันนี้: ' + esc(r.nc_why) + '</div>' : '') +
+      '<div class="form">' +
+        '<label class="lbl">ถึงปั๊ม<input class="inp" type="time" name="arr" value="' + esc(r.arr_at) + '" data-was="' + esc(r.arr_at) + '"><span class="was" hidden>' + esc(r.arr_at) + '</span></label>' +
+        '<label class="lbl">กลับถึงคลัง<input class="inp" type="time" name="ret" value="' + esc(r.ret_at || '') + '" data-was="' + esc(r.ret_at || '') + '"><span class="was" hidden>' + esc(r.ret_at || '—') + '</span></label>' +
+        '<label class="lbl full">ไปแทน (เฉพาะคนสำรอง)' + subSel(r.emp, r.sub) + '</label>' +
+        '<label class="lbl full">เหตุผล *' + fixChips() + '<input class="inp" name="why" maxlength="200" autocomplete="off" placeholder="เช่น เทียบสลิปแล้ว เวลาสลิป 06:41"></label>' +
+      '</div><p class="note">บันทึกแล้วติดป้าย "หัวหน้าแก้" · ป้ายเดิมยังอยู่ · รายการนี้นับว่าตรวจแล้ว</p><div class="err"></div>',
+      '<button type="button" class="btn ' + (r.counted === false ? '' : 'danger') + '" data-cnt="' + (r.counted === false ? '1' : '0') + '" style="margin-right:auto">' + (r.counted === false ? 'นับวันนี้คืน' : 'ไม่นับวันนี้…') + '</button>' +
+      '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-save>บันทึก</button>');
+    $('dlg-b').oninput = function (e) { var i = e.target; if (i.hasAttribute('data-was')) i.nextElementSibling.hidden = i.value === i.getAttribute('data-was'); };
+    $('dlg-f').onclick = function (e) {
+      var s = e.target.closest('[data-save]'), c = e.target.closest('[data-cnt]'), B = $('dlg-b');
+      var why = B.querySelector('[name="why"]').value.trim();
+      if (s) busy(s, async function () {
+        var subEl = B.querySelector('[name="sub"]');
+        await api.save({ day: r.day, emp: r.emp, arr: B.querySelector('[name="arr"]').value, ret: B.querySelector('[name="ret"]').value, sub: subEl ? subEl.value : '' }, why);
+        closeDlg(); toast('✓ แก้แล้ว'); await load();
+      });
+      if (c) busy(c, async function () {
+        await api.count(r.day, r.emp, c.getAttribute('data-cnt') === '1', why);
+        closeDlg(); toast(c.getAttribute('data-cnt') === '1' ? '✓ นับวันนี้คืนแล้ว' : '✓ ไม่นับวันนี้แล้ว'); await load();
+      });
+    };
+  }
+  function openAdd(day, emp) {
+    if (!isBoss()) return;
+    var d0 = today(), ppl = L.people.filter(function (p) { return p.active || p.emp === emp; });
+    openDlg('＋ เพิ่มแทน' + (emp ? ' · ' + nick(emp) : ''),
+      '<p class="note" style="margin-top:0">น้องไปจริงแต่ไม่ได้กด (ลืม / มือถือเสีย) — ใส่เวลาตามสลิป · รายการติดป้าย "หัวหน้าบันทึกแทน" (ไม่ต้องตรวจซ้ำ)</p>' +
+      '<div class="form">' +
+        '<label class="lbl">วันที่<input class="inp" type="date" name="day" max="' + d0 + '" value="' + esc(day || d0) + '"></label>' +
+        '<label class="lbl">ใคร<select class="inp" name="emp">' + ppl.map(function (p) { return '<option value="' + esc(p.emp) + '"' + (p.emp === emp ? ' selected' : '') + '>' + esc(nick(p.emp)) + ' · ' + F.KIND[p.kind] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="lbl">ถึงปั๊ม<input class="inp" type="time" name="arr" autofocus></label>' +
+        '<label class="lbl">กลับถึงคลัง<input class="inp" type="time" name="ret"></label>' +
+        '<label class="lbl full" data-subw>ไปแทน (เฉพาะคนสำรอง)<span data-sub></span></label>' +
+        '<label class="lbl full">เหตุผล *' + fixChips() + '<input class="inp" name="why" maxlength="200" autocomplete="off" placeholder="เช่น น้องลืมกด เวลาตามสลิป"></label>' +
+      '</div><div class="err"></div>',
+      '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-add>บันทึก</button>');
+    var B = $('dlg-b');
+    function subUp() { var e = B.querySelector('[name="emp"]').value, D = duty(B.querySelector('[name="day"]').value), a = D && D.absent[0]; B.querySelector('[data-sub]').innerHTML = subSel(e, a ? a.emp : ''); }
+    subUp();
+    B.oninput = function (e) { if (e.target.name === 'emp' || e.target.name === 'day') subUp(); };
+    $('dlg-f').onclick = function (e) {
+      var s = e.target.closest('[data-add]'); if (!s) return;
+      busy(s, async function () {
+        var subEl = B.querySelector('[name="sub"]');
+        await api.save({ day: B.querySelector('[name="day"]').value, emp: B.querySelector('[name="emp"]').value, arr: B.querySelector('[name="arr"]').value,
+          ret: B.querySelector('[name="ret"]').value, sub: subEl ? subEl.value : '', add: true }, B.querySelector('[name="why"]').value.trim());
+        closeDlg(); toast('✓ เพิ่มแทนแล้ว'); await load();
+      });
+    };
+  }
+
+  /* ════════ รายการ ════════ */
+  var LCH = [['all', 'ทั้งหมด', function () { return true; }], ['wait', 'รอตรวจ', function (r) { return r.review === 'wait'; }],
+    ['late', 'เกินเวลา', function (r) { return F.isLate(r); }], ['boss', 'หัวหน้าแก้ / แทน', function (r) { return F.has(r, 'edited') || F.has(r, 'boss'); }],
+    ['nc', 'ไม่นับ', function (r) { return r.counted === false; }], ['sub', 'ไปแทน', function (r) { return !!r.sub; }]];
+  function renderList() {
+    var recs = cycRecs().sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : a.emp < b.emp ? -1 : 1; });
+    var fn = LCH.filter(function (c) { return c[0] === UI.lchip; })[0][2];
+    $('l-chips').innerHTML = LCH.map(function (c) {
+      return '<button type="button" class="chip' + (UI.lchip === c[0] ? ' on' : '') + '" data-lc="' + c[0] + '">' + c[1] + '<b>' + recs.filter(c[2]).length + '</b></button>';
+    }).join('');
+    $('l-btns').innerHTML = (isBoss() ? '<button type="button" class="btn" data-l="add">＋ เพิ่มแทน</button>' : '') + '<button type="button" class="btn" data-l="csv">⬇ Excel</button>';
+    var rows = recs.filter(fn);
+    if (!rows.length) { $('l-body').innerHTML = '<div class="empty"><img src="../art/empty-log.webp" alt="" onerror="this.remove()">ไม่มีรายการ</div>'; return; }
+    $('l-body').innerHTML = '<div class="wrap"><table class="t"><thead><tr><th>วันที่</th><th>ใคร</th><th>ถึงปั๊ม</th><th>กลับคลัง</th><th>ป้าย / เหตุผล</th><th>สถานะ</th><th class="hide-sm">ที่มา</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var t = F.tone(r), cls = t === 'nc' ? 'mute' : t === 'wait' ? 'warn' : t === 'late' ? 'bad' : t === 'boss' ? 'info' : 'ok';
+        var why = [flagText(r), r.arr_why ? 'ถึงปั๊ม: ' + r.arr_why : '', r.ret_why ? 'กลับคลัง: ' + r.ret_why : '', r.counted === false ? 'ไม่นับ: ' + r.nc_why : ''].filter(Boolean).join(' · ');
+        return '<tr' + (r.counted === false ? ' class="off"' : '') + '><td>' + esc(F.dayText(r.day)) + '</td><td class="nm">' + esc(nick(r.emp)) + (r.sub ? '<span class="sub">แทน' + esc(nick(r.sub)) + '</span>' : '') + '</td>' +
+          '<td class="num">' + esc(r.arr_at) + '</td><td class="num">' + esc(r.ret_at || '—') + '</td><td class="wrapc">' + esc(why) + '</td><td>' + tag(cls, F.toneText(r)) +
+          (r.spot ? ' ' + tag(r.spot === 'ok' ? 'ok' : 'bad', r.spot === 'ok' ? 'ตรงสลิป' : 'ไม่ตรงสลิป') : '') + '</td><td class="hide-sm muted">' + esc(SRC[r.src] || '') + (r.ed_by ? '<span class="sub">แก้โดย ' + esc(r.ed_by) + '</span>' : '') + '</td>' +
+          '<td>' + (isBoss() ? '<button type="button" class="btn sm" data-ed="' + r.day + '|' + esc(r.emp) + '">แก้</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  $('l-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-lc]'); if (b) { UI.lchip = b.getAttribute('data-lc'); renderList(); } });
+  $('l-btns').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-l]'); if (!b) return;
+    if (b.getAttribute('data-l') === 'add') return openAdd('', '');
+    var out = [['วันที่', 'ชื่อ (ตารางกะ)', 'ประเภท', 'ไปแทน', 'ถึงปั๊ม', 'กลับคลัง', 'ป้าย', 'เหตุผลถึงปั๊ม', 'เหตุผลกลับคลัง', 'สถานะตรวจ', 'นับวัน', 'เหตุผลไม่นับ', 'เทียบสลิป', 'ห่างปั๊ม (ม.)', 'ห่างคลัง (ม.)', 'ที่มา', 'แก้โดย']];
+    cycRecs().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.emp < b.emp ? -1 : 1; }).forEach(function (r) {
+      var p = person(r.emp);
+      out.push([r.day, r.emp, p ? F.KIND[p.kind] : '', r.sub || '', r.arr_at, r.ret_at || '', F.flagList(r).map(function (f) { return f.t; }).join(', '), r.arr_why, r.ret_why,
+        r.review === 'wait' ? 'รอตรวจ' : r.review === 'done' ? 'ตรวจแล้ว' : '', r.counted === false ? 'ไม่' : 'ใช่', r.nc_why, r.spot === 'ok' ? 'ตรง' : r.spot === 'diff' ? 'ไม่ตรง' : '',
+        r.arr_dist == null ? '' : r.arr_dist, r.ret_dist == null ? '' : r.ret_dist, SRC[r.src] || '', r.ed_by]);
+    });
+    download('เติมน้ำมัน-รอบ-' + cyc.id + '.csv', csv(out));
+  });
+
+  /* ════════ เอกสารส่ง HR ════════ */
+  async function docLog() {
+    var k = cyc.id;
+    if (UI.dlogKey === k && UI.dlog) return UI.dlog;
+    var to = F.addDays(cyc.end, 45), t = today();
+    try { UI.dlog = await api.logList(cyc.start, to < t ? to : t); } catch (e) { UI.dlog = []; }
+    UI.dlogKey = k;
+    return UI.dlog;
+  }
+  function docHtml(emp, recs, log, when) {
+    return FuelDoc.html({ emp: emp, person: person(emp), recs: recs, cyc: cyc, cfg: L.cfg, holidays: L.holidays, log: log, nick: nick, when: when, logo: '../../wms-logo.png' });
+  }
+  function whenText() { var n = L.now; return FuelDoc.full(n.slice(0, 10)) + ' ' + n.slice(11, 16); }
+  async function renderDoc() {
+    var T = F.tally(L.recs, L.people, cyc), d0 = today(), rate = L.cfg.rate, pick = F.spotPick(L.recs, cyc, 3);
+    var warn = [];
+    if (cyc.end >= d0) warn.push(tag('warn', 'รอบยังไม่ปิด') + ' ปิดรอบ ' + esc(F.dm(cyc.end)) + ' · พิมพ์ตัวจริงตั้งแต่ ' + esc(F.dm(F.addDays(cyc.end, 1))));
+    if (T.wait) warn.push(tag('warn', 'รอตรวจ ' + T.wait) + ' ตรวจในแท็บภาพรวมก่อนพิมพ์');
+    var sd = pick.filter(function (r) { return r.spot; }).length;
+    if (pick.length && sd < pick.length) warn.push(tag('warn', 'เทียบสลิป ' + sd + '/' + pick.length) + ' สุ่มเทียบสลิปในแท็บภาพรวมก่อนเซ็น');
+    if (pick.some(function (r) { return r.spot === 'diff'; })) warn.push(tag('bad', 'มีวันไม่ตรงสลิป') + ' แก้เวลาตามสลิปก่อนพิมพ์');
+    if (!L.cfg.head_ob || !L.cfg.head_tp || !L.cfg.station) warn.push(tag('mute', 'ยังไม่ครบ') + ' ชื่อปั๊ม / ชื่อหัวหน้าสองฝ่ายบนเอกสาร — ตั้งใน ⚙ ตั้งค่า');
+    var list = T.list.filter(function (x) { return x.n || x.active; });
+    var rows = list.map(function (x) {
+      var p = person(x.emp) || {}, m = F.money(x.n, rate);
+      return '<tr' + (x.n ? '' : ' class="off"') + '><td class="nm">' + esc(p.fname || x.emp) + '<span class="sub">' + esc(nick(x.emp)) + (p.fname ? '' : ' · ยังไม่ใส่ชื่อเต็ม') + '</span></td><td>' + esc(p.code || '—') + '</td><td>' + esc(F.KIND[x.kind] || '—') + '</td>' +
+        '<td class="num"><b>' + x.n + '</b></td>' + (rate != null ? '<td class="num">' + esc(F.baht(m)) + '</td>' : '') +
+        '<td><button type="button" class="btn sm" data-dv="' + esc(x.emp) + '">👁 ดู</button> <button type="button" class="btn sm" data-dp="' + esc(x.emp) + '">🖨</button></td></tr>';
+    }).join('');
+    var tot = list.reduce(function (s, x) { return s + x.n; }, 0);
+    var hr = new URL('hr.html', location.href).href.replace(/[?#].*$/, '') + (G.demo() ? '?team=demo' : '');   // โหมดซ้อมเปิดหน้า HR ซ้อม
+    $('d-body').innerHTML = (warn.length ? '<div class="box warn" style="line-height:2">' + warn.join('<br>') + '</div>' : '<div class="box" style="border-color:var(--ok)">' + tag('ok', 'พร้อมพิมพ์') + ' ตรวจครบ · เทียบสลิปครบ</div>') +
+      '<div class="wrap"><table class="t"><thead><tr><th>ชื่อ-สกุล</th><th>รหัส</th><th>ประเภท</th><th class="num">วันที่ไป</th>' + (rate != null ? '<th class="num">ค่าเดินทาง (฿)</th>' : '') + '<th></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" class="muted">ยังไม่มีรายชื่อ</td></tr>') + '</tbody><tfoot><tr><td>รวม ' + list.filter(function (x) { return x.n; }).length + ' คน</td><td></td><td></td><td class="num">' + tot + '</td>' +
+      (rate != null ? '<td class="num">' + esc(F.baht(F.money(tot, rate))) + '</td>' : '') + '<td><button type="button" class="btn sm pri" data-dp="*">🖨 ทุกคน</button></td></tr></tfoot></table></div>' +
+      '<p class="note">1 คน 1 หน้า A4 · ' + (rate != null ? 'ค่าเดินทางวันละ ' + esc(F.baht(Number(rate))) + ' บาท' : 'ยังไม่ได้ใส่ค่าเดินทางต่อวัน — เอกสารแสดงแค่จำนวนวัน') + ' · วันที่ไม่นับไม่ขึ้นในเอกสาร · คนที่ไม่มีวันที่ไปไม่พิมพ์ตอนกด "ทุกคน"</p>' +
+      '<div class="h3">🔗 หน้า HR</div><div class="box" style="font-size:13px;line-height:1.7">HR เปิดดูยอดของรอบได้เอง (ไม่ต้องล็อกอิน ใช้รหัส HR ชุดเดียวกับหน้าตารางกะ · เครื่องที่เคยเปิดหน้า HR ตารางกะแล้วเข้าได้เลย)<br>' +
+      '<code style="font-size:12px;word-break:break-all">' + esc(hr) + '</code> <button type="button" class="btn sm" data-copy="' + esc(hr) + '">คัดลอกลิงก์</button></div>';
+  }
+  $('d-body').addEventListener('click', async function (e) {
+    var c = e.target.closest('[data-copy]');
+    if (c) { try { await navigator.clipboard.writeText(c.getAttribute('data-copy')); toast('✓ คัดลอกลิงก์แล้ว'); } catch (x) { toast('คัดลอกไม่ได้ — กดค้างที่ลิงก์แล้วคัดลอกเอง', true); } return; }
+    var v = e.target.closest('[data-dv]'), p = e.target.closest('[data-dp]');
+    if (!v && !p) return;
+    var log = await docLog(), recs = cycRecs(), when = whenText();
+    if (v) {
+      var emp = v.getAttribute('data-dv');
+      openDlg('🖨 ใบลงเวลา · ' + nick(emp), '<div class="fd-prev">' + docHtml(emp, recs, log, when) + '</div>',
+        '<button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn pri" data-dp="' + esc(emp) + '">🖨 พิมพ์</button>', true);
+      $('dlg-f').onclick = function (ev) { var b = ev.target.closest('[data-dp]'); if (b) { closeDlg(); printDocs([emp], recs, log, when); } };
+      return;
+    }
+    var who = p.getAttribute('data-dp');
+    var emps = who === '*' ? F.tally(L.recs, L.people, cyc).list.filter(function (x) { return x.n; }).map(function (x) { return x.emp; }) : [who];
+    if (!emps.length) return toast('รอบนี้ยังไม่มีใครมีวันที่ไป', true);
+    printDocs(emps, recs, log, when);
+  });
+  function printDocs(emps, recs, log, when) { FuelDoc.print(emps.map(function (e) { return docHtml(e, recs, log, when); })); }
+
+  /* ════════ ตั้งค่า (หัวหน้า) ════════ */
+  var SET_F = [
+    ['ปั๊ม / คลัง', [['station', 'ชื่อปั๊ม (บนเอกสาร)', 'text', 'ไม่เกิน 80 ตัว'], ['st', 'พิกัดปั๊ม', 'gps', 'ยืนที่ปั๊มแล้วกด 📍 · ว่าง = ไม่เช็คระยะ'],
+      ['wh', 'พิกัดคลัง', 'gps', 'ยืนที่คลังแล้วกด 📍'], ['radius', 'ห่างเกินนี้ = นอกพื้นที่ (เมตร)', 'number', '10–5000 · ปกติ 300']]],
+    ['เวลา', [['open_at', 'เปิดให้กดถึงปั๊ม', 'time', 'ก่อนนี้กดไม่ได้'], ['late_at', 'ถึงปั๊มหลังนี้ = เกินเวลา', 'time', 'น้องต้องบอกเหตุผล'], ['back_at', 'กลับคลังหลังนี้ = เกินเวลา', 'time', 'น้องต้องบอกเหตุผล']]],
+    ['รอบ / ส่ง HR', [['end_day', 'วันปิดรอบ', 'number', '1–28 · ปกติ 20 (รอบ 21–20)'], ['due_day', 'วันส่ง HR', 'number', '1–28 · ปกติ 22'], ['due_at', 'ส่งก่อนเวลา', 'time', 'ปกติ 12:00'],
+      ['due_shift', 'วันส่งตรงวันหยุด', 'shift', 'ส. อา. / วันหยุดในตารางกะ']]],
+    ['เอกสาร', [['company', 'ชื่อบริษัท', 'text', 'ไม่เกิน 120 ตัว'], ['head_ob', 'หัวหน้า Outbound (เซ็น)', 'text', ''], ['head_tp', 'หัวหน้า Transport (เซ็น)', 'text', ''],
+      ['rate', 'ค่าเดินทางต่อวัน (บาท)', 'number', 'ว่าง = เอกสารแสดงแค่จำนวนวัน']]],
+  ];
+  var PEOPLE_EDIT = null;
+  function renderSet() {
+    var c = L.cfg, h = '<div class="box"><div class="h3" style="margin-top:0">⚙ ค่าตั้งค่า <span class="sp"></span>' + (c.by ? '<span class="muted" style="font-weight:400;font-size:12px">แก้ล่าสุด ' + esc(c.by) + '</span>' : '') + '</div>';
+    SET_F.forEach(function (g) {
+      h += '<div style="font-weight:700;font-size:13px;margin:12px 0 6px">' + g[0] + '</div><div class="form">';
+      g[1].forEach(function (f) {
+        var k = f[0], v = c[k];
+        if (f[2] === 'gps') {
+          h += '<label class="lbl">' + f[1] + '<span style="display:flex;gap:6px"><input class="inp" name="' + k + '_lat" inputmode="decimal" placeholder="ละติจูด" value="' + esc(c[k + '_lat'] == null ? '' : c[k + '_lat']) + '">' +
+            '<input class="inp" name="' + k + '_lng" inputmode="decimal" placeholder="ลองจิจูด" value="' + esc(c[k + '_lng'] == null ? '' : c[k + '_lng']) + '">' +
+            '<button type="button" class="btn" data-here="' + k + '" title="ใช้ตำแหน่งตอนนี้">📍</button></span><small>' + f[3] + '</small></label>';
+        } else if (f[2] === 'shift') {
+          h += '<label class="lbl">' + f[1] + '<select class="inp" name="' + k + '"><option value="next"' + (v === 'next' ? ' selected' : '') + '>เลื่อนไปวันทำการถัดไป</option><option value="prev"' + (v === 'prev' ? ' selected' : '') + '>ส่งวันทำการก่อนหน้า</option></select><small>' + f[3] + '</small></label>';
+        } else {
+          h += '<label class="lbl">' + f[1] + '<input class="inp" name="' + k + '" type="' + (f[2] === 'number' ? 'text' : f[2]) + '"' + (f[2] === 'number' ? ' inputmode="decimal"' : '') + ' value="' + esc(v == null ? '' : v) + '"><small>' + f[3] + '</small></label>';
+        }
+      });
+      h += '</div>';
+    });
+    h += '<div class="err" id="s-err"></div><div class="bar" style="margin:6px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="cfg">บันทึกค่าตั้งค่า</button></div></div>';
+    h += peopleHtml() + bossHtml() +
+      '<div class="box"><div class="h3" style="margin-top:0">📥 ยกข้อมูลจากชีตเดิม</div><p class="note" style="margin-top:0">ชีต Google เดิม (แอปเติมน้ำมันรุ่นแรก) → แท็บ CheckIns → ไฟล์ › ดาวน์โหลด › CSV แล้วเลือกไฟล์ที่นี่ · ' +
+      'จับคู่คนด้วยรหัสพนักงาน / ชื่อ-สกุลในรายชื่อข้างบน (ใส่ให้ครบก่อน) · วันที่มีรายการอยู่แล้วข้าม ไม่ทับ · ยกซ้ำได้</p>' +
+      '<button type="button" class="btn" data-s="import">📥 เลือกไฟล์ CSV</button></div>' +
+      '<div class="box"><div class="h3" style="margin-top:0">☁ สำรอง</div><p class="note" style="margin-top:0">ข้อมูลเติมน้ำมันรวมอยู่ในปุ่มสำรองของแอปทีม (หน้าตั้งค่า) แล้ว · ปุ่มนี้ดาวน์โหลดเฉพาะเติมน้ำมัน</p>' +
+      '<button type="button" class="btn" data-s="export">⬇ ไฟล์สำรองเติมน้ำมัน</button> <button type="button" class="btn danger" data-s="restore">♻ กู้จากไฟล์…</button></div>';
+    $('s-body').innerHTML = h;
+  }
+  function peopleHtml() {
+    var P = PEOPLE_EDIT || L.people.map(function (p) { return { emp: p.emp, kind: p.kind, fname: p.fname || '', code: p.code || '', pos: p.pos || '', active: p.active !== false }; });
+    PEOPLE_EDIT = P;
+    var emps = ((R && R.employees) || []).concat((R && R.outsource) || []).filter(function (e) { return e && e.name && !e.left && !P.some(function (p) { return p.emp === e.name; }); });
+    // จัดกลุ่มตามกลุ่มในตารางกะวันนี้ — บอกว่าคาบนี้กลุ่มไหนอยู่กะที่ไปเติม
+    var d0 = today(), D = duty(d0), groups = {}, order = [];
+    P.forEach(function (p, i) {
+      var w = where(p.emp, d0), g = w && w.group ? w.group : '';
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push({ p: p, i: i, w: w });
+    });
+    order.sort();
+    var h = '<div class="box"><div class="h3" style="margin-top:0">👥 รายชื่อคนเติมน้ำมัน <span class="muted" style="font-weight:400;font-size:12px">หัวหน้าตั้งแค่ "ใคร" กับ "ประจำ / สำรอง" · กลุ่ม กะ วันหยุด วันลา อ่านจากตารางกะ</span></div>';
+    if (!P.length) h += '<div class="empty sm" style="padding:12px">ยังไม่มีรายชื่อ — เพิ่มคนจากตารางกะด้านล่าง</div>';
+    else h += '<div class="wrap"><table class="t"><thead><tr><th>ชื่อ (ตารางกะ)</th><th>หน้าที่</th><th>ชื่อ-สกุล (บนเอกสาร)</th><th>รหัส</th><th>ตำแหน่ง</th><th>ใช้งาน</th><th></th></tr></thead><tbody>' +
+      order.map(function (g) {
+        var on = D && D.shift && groups[g][0].w && groups[g][0].w.state !== 'other';
+        return '<tr><td colspan="7" style="background:var(--head-bg);font-size:12px;font-weight:600;color:var(--wms-muted)">' + (g ? 'กลุ่ม ' + esc(g) + (D ? ' · คาบนี้' + (on ? 'อยู่' + esc(D.shift.name) + ' → ไปเติมน้ำมัน' : esc(groups[g][0].w.label) + ' → พักหน้าที่') : '') : 'ไม่รู้กลุ่ม (ไม่มีในตารางกะ / ยังไม่ตั้งคาบ)') + '</td></tr>' +
+          groups[g].map(function (x) {
+            var p = x.p, i = x.i;
+            return '<tr' + (p.active ? '' : ' class="off"') + '><td class="nm">' + esc(nick(p.emp)) + '<span class="sub">' + esc(p.emp) + (x.w && x.w.state === 'gone' ? ' · ⚠ ไม่พบในตารางกะ' : '') + '</span></td>' +
+              '<td><select class="cell" data-pi="' + i + '" data-pk="kind"><option value="main"' + (p.kind === 'main' ? ' selected' : '') + '>ประจำ</option><option value="spare"' + (p.kind === 'spare' ? ' selected' : '') + '>สำรอง</option></select></td>' +
+              '<td><input class="cell" data-pi="' + i + '" data-pk="fname" maxlength="80" value="' + esc(p.fname) + '" placeholder="นาย… "></td>' +
+              '<td><input class="cell" data-pi="' + i + '" data-pk="code" maxlength="20" value="' + esc(p.code) + '" style="min-width:70px"></td>' +
+              '<td><input class="cell" data-pi="' + i + '" data-pk="pos" maxlength="60" value="' + esc(p.pos) + '"></td>' +
+              '<td style="text-align:center"><input type="checkbox" data-pi="' + i + '" data-pk="active"' + (p.active ? ' checked' : '') + '></td>' +
+              '<td><button type="button" class="x" data-pdel="' + i + '" aria-label="เอาออก">✕</button></td></tr>';
+          }).join('');
+      }).join('') + '</tbody></table></div>';
+    h += '<div class="bar" style="margin:10px 0 0"><select class="inp" id="s-padd" style="width:auto;max-width:100%"><option value="">＋ เพิ่มคนจากตารางกะ…</option>' +
+      emps.map(function (e) { return '<option value="' + esc(e.name) + '">' + esc(e.nick ? e.nick + ' · ' + e.name : e.name) + '</option>'; }).join('') + '</select>' +
+      '<span class="sp"></span><button type="button" class="btn" data-s="preset">ยกเลิกที่แก้</button><button type="button" class="btn pri" data-s="people">บันทึกรายชื่อ</button></div>' +
+      '<p class="note">การ์ดในหน้าวันนี้: คนประจำเห็นวันที่ตัวเองเข้ากะที่ไปเติม (กะแรกของวัน) และไม่ลา / ไม่หยุด · คนสำรองเห็นการ์ดเล็กเฉพาะวันที่คนประจำในกะนั้นไม่มาสักคน · ' +
+      'ไม่ล็อก — คนในรายชื่อกดจากหน้านี้ได้ทุกวัน · คนที่มีรายการแล้วเอาออกไม่ได้ ให้ปิดใช้งานแทน</p></div>';
+    return h;
+  }
+  function bossHtml() {
+    var ids = (L.boss || []).map(function (b) { return b.user_id; });
+    var ms = (UI.members || []).filter(function (m) { return m.active && (m.role === 'lead' || m.role === 'viewer'); });
+    return '<div class="box"><div class="h3" style="margin-top:0">🔍 คนตรวจเติมน้ำมัน <span class="muted" style="font-weight:400;font-size:12px">หัวหน้าตรวจได้อยู่แล้ว · เพิ่มหัวหน้ากะ / ผู้ดู (เช่น หัวหน้า Transport) ให้ตรวจ แก้ เทียบสลิป พิมพ์เอกสารได้</span></div>' +
+      (ms.length ? '<div class="chips" id="s-boss">' + ms.map(function (m) {
+        return '<label class="chip' + (ids.indexOf(m.user_id) >= 0 ? ' on' : '') + '" style="cursor:pointer"><input type="checkbox" value="' + esc(m.user_id) + '"' + (ids.indexOf(m.user_id) >= 0 ? ' checked' : '') + ' style="display:none">' +
+          esc(m.name) + ' <small style="opacity:.75">' + esc(m.role === 'lead' ? 'หัวหน้ากะ' : 'ผู้ดู') + '</small></label>';
+      }).join('') + '</div><div class="bar" style="margin:10px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="boss">บันทึกคนตรวจ</button></div>'
+        : '<p class="note">ยังไม่มีหัวหน้ากะ / ผู้ดูในทีม — ให้หัวหน้า Transport สมัครแอปทีม แล้วอนุมัติเป็น "ผู้ดู" ในหน้าสมาชิกทีม</p>') + '</div>';
+  }
+  $('s-body').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 's-padd' && t.value) { PEOPLE_EDIT.push({ emp: t.value, kind: 'main', fname: '', code: '', pos: '', active: true }); renderSet(); return; }
+    if (t.hasAttribute('data-pi')) { var p = PEOPLE_EDIT[+t.getAttribute('data-pi')], k = t.getAttribute('data-pk'); p[k] = k === 'active' ? t.checked : t.value; if (k === 'active') t.closest('tr').classList.toggle('off', !t.checked); }
+    if (t.closest('#s-boss') && t.type === 'checkbox') t.closest('label').classList.toggle('on', t.checked);
+  });
+  $('s-body').addEventListener('input', function (e) { var t = e.target; if (t.hasAttribute('data-pi') && t.type !== 'checkbox') PEOPLE_EDIT[+t.getAttribute('data-pi')][t.getAttribute('data-pk')] = t.value; });
+  $('s-body').addEventListener('click', function (e) {
+    var d = e.target.closest('[data-pdel]');
+    if (d) { PEOPLE_EDIT.splice(+d.getAttribute('data-pdel'), 1); renderSet(); return; }
+    var hb = e.target.closest('[data-here]');
+    if (hb) {
+      var k = hb.getAttribute('data-here');
+      if (!navigator.geolocation) return toast('เครื่องนี้หาตำแหน่งไม่ได้', true);
+      hb.disabled = true; hb.textContent = '…';
+      navigator.geolocation.getCurrentPosition(function (p) {
+        $('s-body').querySelector('[name="' + k + '_lat"]').value = p.coords.latitude.toFixed(6);
+        $('s-body').querySelector('[name="' + k + '_lng"]').value = p.coords.longitude.toFixed(6);
+        hb.disabled = false; hb.textContent = '📍'; toast('ได้ตำแหน่งแล้ว ±' + Math.round(p.coords.accuracy) + ' ม. — กดบันทึกค่าตั้งค่า');
+      }, function () { hb.disabled = false; hb.textContent = '📍'; toast('หาตำแหน่งไม่ได้ — อนุญาตตำแหน่งให้เบราว์เซอร์ก่อน', true); }, { enableHighAccuracy: true, timeout: 15000 });
+      return;
+    }
+    var b = e.target.closest('[data-s]'); if (!b) return;
+    var a = b.getAttribute('data-s');
+    if (a === 'cfg') return busy(b, async function () {
+      var o = {}, B = $('s-body');
+      ['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at', 'end_day', 'due_day', 'due_at', 'due_shift', 'company', 'head_ob', 'head_tp', 'rate'].forEach(function (k) {
+        var v = B.querySelector('[name="' + k + '"]').value.trim();
+        o[k] = /_lat$|_lng$|^rate$/.test(k) ? (v === '' ? null : v.replace(/,/g, '')) : v;
+      });
+      try { await api.cfgSave(o); } catch (x) { $('s-err').textContent = '⚠ ' + errText(x); throw x; }
+      $('s-err').textContent = ''; toast('✓ บันทึกค่าตั้งค่าแล้ว'); cyc = null; await load();
+    });
+    if (a === 'people') return busy(b, async function () { await api.peopleSave(PEOPLE_EDIT); PEOPLE_EDIT = null; toast('✓ บันทึกรายชื่อแล้ว'); await load(); });
+    if (a === 'preset') { PEOPLE_EDIT = null; renderSet(); return; }
+    if (a === 'boss') return busy(b, async function () {
+      var ids = [].map.call($('s-boss').querySelectorAll('input:checked'), function (i) { return i.value; });
+      await api.bossSave(ids); toast('✓ บันทึกคนตรวจแล้ว'); await load();
+    });
+    if (a === 'import') return $('f-import').click();
+    if (a === 'restore') return $('f-restore').click();
+    if (a === 'export') return busy(b, async function () {
+      var rows = await api.exportRows();
+      if (!rows.length) return toast('ยังไม่มีข้อมูลเติมน้ำมัน', true);
+      download('outbound-team-เติมน้ำมัน-' + today() + '.json', JSON.stringify({ kind: 'outbound-team-backup', v: 1, made: new Date().toISOString(), from: 'fuel', rows: rows }), 'application/json');
+      toast('✓ ดาวน์โหลดแล้ว (' + rows.length + ' ก้อน)');
+    });
+  });
+  async function members() { try { UI.members = await team.members(); } catch (e) { UI.members = []; } if (UI.tab === 'set') renderSet(); }
+
+  /* ── ยกข้อมูลจากชีตเดิม (CSV ของแท็บ CheckIns) ── */
+  var OLD_FLAG = { 'เกินเวลาถึงปั๊ม': 'late_arr', 'เกินเวลากลับคลัง': 'late_ret', 'นอกพื้นที่ปั๊ม': 'out_st', 'นอกพื้นที่คลัง': 'out_wh', 'ไม่มีตำแหน่งที่ปั๊ม': 'nogps_st',
+    'ไม่มีตำแหน่งที่คลัง': 'nogps_wh', 'วันหยุด': 'holiday', 'หัวหน้าแก้': 'edited', 'หัวหน้าบันทึกแทน': 'boss' };
+  function parseCsv(text) {
+    var rows = [], row = [], v = '', q = false;
+    text = String(text).replace(/^\ufeff/, '');
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(v); v = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(v); rows.push(row); row = []; v = ''; }
+      else v += c;
+    }
+    if (v !== '' || row.length) { row.push(v); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
+  }
+  function oldDay(s) {
+    s = String(s || '').trim();
+    var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) { var y = +m[3]; if (y > 2400) y -= 543; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+    m = s.match(/^(\d{4})-(\d\d)-(\d\d)/);
+    return m ? (+m[1] > 2400 ? (+m[1] - 543) : m[1]) + '-' + m[2] + '-' + m[3] : s;
+  }
+  function oldHm(s) { var m = String(s || '').match(/(\d{1,2}):(\d\d)/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+  $('f-import').addEventListener('change', function () {
+    var inp = this, file = inp.files && inp.files[0]; inp.value = '';
+    if (!file) return;
+    var rd = new FileReader();
+    rd.onload = async function () {
+      var t = parseCsv(rd.result), h = t.shift() || [], col = function (n) { return h.indexOf(n); };
+      var need = ['วันที่', 'เวลาถึงปั๊ม'];
+      if (need.some(function (n) { return col(n) < 0; })) return toast('⚠ ไฟล์นี้ไม่ใช่แท็บ CheckIns ของชีตเดิม (ไม่มีหัว "วันที่" / "เวลาถึงปั๊ม")', true);
+      function by(v, keys) { v = String(v || '').trim(); if (!v) return null; return L.people.filter(function (p) { return keys.some(function (k) { return String(p[k] || '').trim() === v; }); })[0] || null; }
+      var rows = [], miss = {};
+      t.forEach(function (r) {
+        var g = function (n) { var i = col(n); return i < 0 ? '' : String(r[i] || '').trim(); };
+        var p = by(g('รหัสพนักงาน'), ['code']) || by(g('ชื่อ-สกุล'), ['fname', 'emp']);
+        if (!p) { miss[g('ชื่อ-สกุล') || g('รหัสพนักงาน') || '?'] = 1; return; }
+        var s = g('ไปแทน'), sp = s ? (by(s, ['code']) || by(s, ['fname', 'emp'])) : null;
+        var why = g('เหตุผลเกินเวลา').split(' / '), aw = '', rw = '';
+        why.forEach(function (w) { if (/^ถึงปั๊ม:\s*/.test(w)) aw = w.replace(/^ถึงปั๊ม:\s*/, ''); else if (/^กลับคลัง:\s*/.test(w)) rw = w.replace(/^กลับคลัง:\s*/, ''); else if (w) aw = aw || w; });
+        rows.push({ day: oldDay(g('วันที่')), emp: p.emp, sub: sp ? sp.emp : '', arr: oldHm(g('เวลาถึงปั๊ม')), ret: oldHm(g('เวลากลับคลัง')),
+          flags: g('ป้าย').split(/\s*,\s*/).map(function (x) { return OLD_FLAG[x]; }).filter(Boolean), arr_why: aw, ret_why: rw,
+          review: g('สถานะตรวจ') === 'รอตรวจ' ? 'wait' : g('สถานะตรวจ') === 'ไม่ต้องตรวจ' ? 'none' : 'done',
+          counted: g('นับวัน') !== 'ไม่', nc_why: g('เหตุผลไม่นับ') });
+      });
+      var mk = Object.keys(miss);
+      if (!rows.length) return toast('⚠ จับคู่คนไม่ได้เลย — ใส่รหัส / ชื่อ-สกุลในรายชื่อให้ตรงชีตเดิมก่อน (' + mk.slice(0, 3).join(', ') + ')', true);
+      if (!confirm('ยกจากไฟล์ ' + file.name + '?\n\n' + rows.length + ' รายการ' + (mk.length ? '\n⚠ จับคู่ไม่ได้ ' + mk.length + ' คน (ข้าม): ' + mk.slice(0, 5).join(', ') : '') + '\n\nวันที่มีรายการอยู่แล้วจะข้าม ไม่ทับ')) return;
+      try {
+        var x = { added: 0, skipped: 0 };
+        for (var i = 0; i < rows.length; i += 500) { var y = await api.importRows(rows.slice(i, i + 500)); x.added += y.added; x.skipped += y.skipped; }
+        toast('✓ ยกแล้ว ' + x.added + ' รายการ · ข้าม ' + x.skipped); await load();
+      } catch (e) { toast('⚠ ' + errText(e), true); }
+    };
+    rd.readAsText(file);
+  });
+
+  /* ── กู้จากไฟล์สำรอง (ไฟล์ของปุ่มนี้ / ปุ่มสำรองของแอปทีม / Drive) — ทับข้อมูลเติมน้ำมันทั้งหมด ── */
+  $('f-restore').addEventListener('change', function () {
+    var inp = this, file = inp.files && inp.files[0]; inp.value = '';
+    if (!file) return;
+    var rd = new FileReader();
+    rd.onload = async function () {
+      var j = null;
+      try { j = JSON.parse(String(rd.result || '').replace(/^\ufeff/, '')); } catch (e) { return toast('⚠ ไฟล์นี้ไม่ใช่ไฟล์สำรอง', true); }
+      var rows = j && Array.isArray(j.rows) ? j.rows.filter(function (r) { return r && /^fuel\//.test(r.k); }) : [];
+      if (!rows.length) return toast('⚠ ไฟล์นี้ไม่มีข้อมูลเติมน้ำมัน', true);
+      var n = 0; rows.forEach(function (r) { if (/^fuel\/rec\//.test(r.k) && Array.isArray(r.v)) n += r.v.length; });
+      if (!confirm('กู้เติมน้ำมันจากไฟล์ ' + file.name + '?\n\nรายการ ' + n + ' วัน · ไฟล์ทำเมื่อ ' + (j.made ? new Date(j.made).toLocaleString('th-TH') : '?') +
+        '\n\n⚠ ข้อมูลเติมน้ำมันตอนนี้ทั้งหมด (ค่าตั้งค่า รายชื่อ รายการ ประวัติ) จะถูกแทนด้วยของในไฟล์ · คนตรวจไม่เปลี่ยน')) return;
+      try { var r = await api.restore(rows); toast('✓ กู้แล้ว · รายชื่อ ' + r.people + ' · รายการ ' + r.recs + ' · ประวัติ ' + r.log); PEOPLE_EDIT = null; cyc = null; await load(); }
+      catch (e) { toast('⚠ ' + errText(e), true); }
+    };
+    rd.readAsText(file);
+  });
+
+  /* ════════ ประวัติแก้ไข ════════ */
+  async function renderLog() {
+    var f = $('g-from'), t = $('g-to');
+    if (!f.value) { f.value = cyc.start; t.value = today() < F.addDays(cyc.end, 45) ? today() : F.addDays(cyc.end, 45); }
+    var k = f.value + '|' + t.value;
+    if (UI.logKey !== k || !UI.log) {
+      $('g-body').innerHTML = '<div class="empty">กำลังโหลด…</div>';
+      try { UI.log = await api.logList(f.value, t.value); UI.logKey = k; } catch (e) { $('g-body').innerHTML = '<div class="box bad">' + esc(errText(e)) + '</div>'; return; }
+    }
+    var acts = {}; UI.log.forEach(function (l) { acts[l.act] = (acts[l.act] || 0) + 1; });
+    $('g-chips').innerHTML = ['all'].concat(Object.keys(acts)).map(function (a) {
+      return '<button type="button" class="chip' + (UI.gchip === a ? ' on' : '') + '" data-gc="' + a + '">' + (a === 'all' ? 'ทั้งหมด' : esc(ACT[a] || a)) + '<b>' + (a === 'all' ? UI.log.length : acts[a]) + '</b></button>';
+    }).join('');
+    var rows = UI.log.filter(function (l) { return UI.gchip === 'all' || l.act === UI.gchip; });
+    if (!rows.length) { $('g-body').innerHTML = '<div class="empty"><img src="../art/empty-log.webp" alt="" onerror="this.remove()">ไม่มีประวัติในช่วงนี้</div>'; return; }
+    $('g-body').innerHTML = '<div class="wrap"><table class="t"><thead><tr><th>เมื่อ</th><th>ใคร</th><th>ทำอะไร</th><th>รายการ</th><th>จาก → เป็น</th><th>เหตุผล</th></tr></thead><tbody>' + rows.map(function (l) {
+      var d = new Date(l.at), w = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      return '<tr><td class="muted">' + esc(w) + '</td><td>' + esc(l.by) + '</td><td>' + esc(ACT[l.act] || l.act) + (l.field && FIELD[l.field] ? ' · ' + esc(FIELD[l.field]) : l.act === 'cfg' ? ' · ' + esc(l.field) : '') + '</td>' +
+        '<td>' + (l.day ? esc(F.dayText(l.day)) + ' · ' + esc(nick(l.emp)) : '') + '</td><td class="wrapc">' + (l.old ? '<s class="muted">' + esc(l.old) + '</s> → ' : '') + esc(l.new) + '</td><td class="wrapc">' + esc(l.why) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (UI.log.length >= 1000 ? '<p class="note">แสดง 1,000 รายการล่าสุด — เลือกช่วงให้แคบลงเพื่อดูเก่ากว่านี้</p>' : '');
+  }
+  $('g-from').addEventListener('change', function () { renderLog(); });
+  $('g-to').addEventListener('change', function () { renderLog(); });
+  $('g-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-gc]'); if (b) { UI.gchip = b.getAttribute('data-gc'); renderLog(); } });
+
+  /* ── เริ่ม ── */
+  G.ready.then(async function (x) {
+    team = x.db; role = x.role; api = FD.open(team); FuelDoc.css();
+    if (window.TeamSync) {
+      sync = TeamSync.create({
+        ready: G.ready,
+        project: function () { return G.demo() ? 'demo' : ((window.TEAM_CONFIG && TEAM_CONFIG.url) || ''); },
+        key: SYNC_KEY,
+        store: { getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, setItem: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } },
+        me: function () { return G.name(); },
+        get: function () { return readRoster() || {}; },
+        put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(o)); } catch (e) {} R = o; if (!dlg.open) render(); return {}; },
+        ask: function (m) { return confirm(m); },
+        canApply: function () { return true; },
+        status: function () {},
+      });
+      sync.poll();
+    }
+    await load();
+    route();
+    if (role === 'head') members();
+    if (api.onChange) api.onChange(function () { clearTimeout(reloadT); reloadT = setTimeout(reload, 700); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && L) { reload(); if (sync) sync.poll(); } });
+    window.addEventListener('storage', function (e) { if (e.key === ROSTER_KEY) { R = readRoster(); if (!dlg.open) render(); } });
+    setInterval(function () { if (!document.hidden && L && !dlg.open && (UI.tab === 'over' || UI.tab === 'me')) render(); }, 60000);
+  });
+})();
+</script>
+</body>
+</html>
