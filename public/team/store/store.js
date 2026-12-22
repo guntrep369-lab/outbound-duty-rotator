@@ -113,6 +113,12 @@
     });
     return out.sort(function (a, b) { return a.po.day < b.po.day ? -1 : a.po.day > b.po.day ? 1 : a.po.id - b.po.id; });
   }
+  /** 🔗 ใบสั่งที่ผูกแถวรับเข้านี้ได้ (= store_po_link): แถวรับเข้าที่ยังไม่ผูก · ใบเปิดอยู่ มีของนี้ ค้าง ≥ จำนวน · สั่งไม่หลังวันรับ — เก่าสุดก่อน
+   *  (ยังไม่กลับรายการ หน้าเว็บเช็คเอง) */
+  function linkFor(m, po) {
+    if (!m || m.kind !== 'in' || m.po != null) return [];
+    return poOpenFor(po, m.item).filter(function (x) { return x.left >= m.qty && x.po.day <= m.day; });
+  }
   /** รับเข้าที่ไม่ผูกใบสั่ง (ยังไม่กลับรายการ) ของที่อยู่ในใบนี้ ตั้งแต่วันสั่ง — อาจเป็นของใบนี้ที่รับผ่านหน้าเบิก/รับไปแล้ว (กดรับตามใบอีก = เบิ้ล) */
   function looseIn(p, moves) {
     var ids = {};
@@ -790,7 +796,7 @@
 
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
-    r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
+    r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, linkFor: linkFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
     parseTSV: parseTSV, parseNum: parseNum, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,

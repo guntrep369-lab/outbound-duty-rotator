@@ -303,6 +303,33 @@ async function story({ api, login }) {
   await login('c');
   await step('C คนดูเบิก', () => api.post('out', TODAY, [{ item: 'S0002', qty: 1 }], 'ซี', '', ''));
   await step('C คนดูรับตามใบ', () => api.receivePO(sPO, TODAY, [{ item: 'S0002', qty: 1 }], '', ''));
+  // 🔗 ผูกรับเข้าเดิม (ไม่ได้ผูกใบ) กับใบสั่ง: หัวหน้าเท่านั้น · สต๊อกไม่เปลี่ยน · ตัดค้างรับ · ร้าน / เลขใบ / ราคา ตามใบ
+  const todayMv = async () => (await api.load(TODAY, TODAY)).moves;
+  const loose = (await todayMv()).find((m) => m.kind === 'in' && m.po == null && m.by === 'เอส').id;   // พนักงานรับ S0002 +2 ไม่ผูกใบ
+  const lk = (r) => [r.moves.map((m) => [m.item, m.kind, m.qty, m.who, m.doc === r.po.no, m.note, m.po === r.po.id, m.by]), r.items, r.po.status, r.po.lines.map((l) => [l.item, l.got])];
+  await login('s');
+  await step('S พนักงานผูกใบ', () => api.linkPO(loose, sPO));
+  await login('b');
+  await step('B หัวหน้ากะผูกใบ', () => api.linkPO(loose, sPO));
+  await login('a');
+  await step('A ผูกใบไม่มีจริง', () => api.linkPO(loose, 99999));
+  await step('A ผูกแถวไม่มีจริง', () => api.linkPO(99999, sPO));
+  await step('A ผูกแถวเบิก', async () => api.linkPO((await todayMv()).find((m) => m.kind === 'out').id, sPO));
+  await step('A ผูกใบ', async () => lk(await api.linkPO(loose, sPO)));
+  await step('A ผูกซ้ำ', () => api.linkPO(loose, sPO));
+  const big = (await api.post('in', TODAY, [{ item: 'S0002', qty: 5 }], 'ร้านสมมติ', '', 'ล็อตใหญ่')).moves[0].id;
+  await step('A ผูกเกินค้าง', () => api.linkPO(big, sPO));
+  const other = (await api.post('in', TODAY, [{ item: 'S0004', qty: 1 }], '', '', '')).moves[0].id;
+  await step('A ผูกของที่ไม่อยู่ในใบ', () => api.linkPO(other, sPO));
+  const early = (await api.post('in', D(-1), [{ item: 'S0002', qty: 1 }], '', 'DOC-1', 'มีหมายเหตุ')).moves[0].id;
+  await step('A ผูกรับก่อนวันสั่ง', () => api.linkPO(early, sPO));
+  const late = (await api.savePO({ sup: 'ร้านสอง', day: D(-1), lines: [{ item: 'S0002', qty: 3, price: 12.5 }] })).id;
+  await step('A ผูกเก็บเลขเอกสารเดิม ต่อหมายเหตุ', async () => lk(await api.linkPO(early, late)));
+  await step('A กลับแถวที่ผูกแล้ว คืนค้างรับ', async () => { await api.undo(loose, 'ลองกลับ'); const p = (await api.load(TODAY, TODAY)).po.find((x) => x.id === sPO); return [p.status, p.lines[0].got]; });
+  await api.undo(big, 'ลองกลับ');
+  await step('A ผูกแถวที่กลับแล้ว', () => api.linkPO(big, sPO));
+  await api.cancelPO(late, 'ลอง');
+  await step('A ผูกใบยกเลิก', () => api.linkPO(other, late));
   return out;
 }
 
@@ -465,6 +492,19 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(at('S พนักงานคืน')).toEqual([['S0002', 'ret', 1, 'เอส', 'เอส', null]]);
     expect(at('S พนักงานรับเข้า')).toEqual([['S0002', 'in', 2, 'ร้านสมมติ', 'เอส', null]]);
     expect(at('S พนักงานรับตามใบ')).toEqual([[['S0002', 'in', 2, 'ร้านสมมติ', 'เอส', 'PO']], 'part', 2]);
+    // 🔗 ผูกใบ: สต๊อกไม่เปลี่ยน (S0002 คงเดิม) · ค้างรับในใบลด · ร้านตามใบ · หมายเหตุบอกใครผูก
+    const linked = at('A ผูกใบ');
+    expect(linked[0]).toEqual([['S0002', 'in', 2, 'ร้านสมมติ', true, 'ผูกใบ ' + linked[0][0][5].split(' ')[1] + ' โดย หัวหน้า ก', true, 'เอส']]);
+    expect(linked[2]).toBe('part');
+    expect(linked[3]).toEqual([['S0002', 4]]);
+    expect(at('A ผูกเก็บเลขเอกสารเดิม ต่อหมายเหตุ')[0][0].slice(0, 6)).toEqual(['S0002', 'in', 1, 'ร้านสอง', false, expect.stringMatching(/^ผูกใบ .+ โดย หัวหน้า ก · มีหมายเหตุ$/)]);
+    expect(at('A กลับแถวที่ผูกแล้ว คืนค้างรับ')).toEqual(['part', 2]);
+    for (const [k, re] of [['S พนักงานผูกใบ', /^ERR ไม่มีสิทธิ์บันทึก/], ['B หัวหน้ากะผูกใบ', /^ERR เฉพาะหัวหน้า/], ['A ผูกใบไม่มีจริง', /^ERR ไม่พบใบสั่งซื้อนี้/],
+      ['A ผูกแถวไม่มีจริง', /^ERR ไม่พบรายการนี้/], ['A ผูกแถวเบิก', /^ERR ผูกใบสั่งได้เฉพาะรายการรับเข้า/], ['A ผูกซ้ำ', /^ERR รายการนี้ผูกใบสั่งอยู่แล้ว/],
+      ['A ผูกเกินค้าง', /^ERR รับเกินใบสั่ง: .+ ค้างรับ 1 /], ['A ผูกของที่ไม่อยู่ในใบ', /^ERR .+ ไม่อยู่ในใบสั่งนี้/], ['A ผูกรับก่อนวันสั่ง', /^ERR รับเข้าก่อนวันสั่งของใบนี้/],
+      ['A ผูกแถวที่กลับแล้ว', /^ERR รายการนี้กลับรายการไปแล้ว/], ['A ผูกใบยกเลิก', /^ERR ใบนี้ยกเลิกแล้ว/]]) {
+      expect([k, at(k)]).toEqual([k, expect.stringMatching(re)]);
+    }
     for (const k of ['S พนักงานนับ', 'S พนักงานนับตัดเบิก', 'S พนักงานกลับรายการ', 'S พนักงานแก้ของ', 'S พนักงานสร้างใบสั่ง', 'S พนักงานยกเลิกใบ', 'C คนดูเบิก', 'C คนดูรับตามใบ']) {
       expect([k, at(k)]).toEqual([k, expect.stringMatching(/^ERR (ไม่มีสิทธิ์บันทึก|เฉพาะหัวหน้า)/)]);
     }

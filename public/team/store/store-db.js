@@ -15,7 +15,8 @@
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
  *   savePO({id?, no?, sup, day, due, note, lines:[{item, qty, price?, plan?:[{due, qty}]}]}) → po                หัวหน้า · plan = แบ่งส่งเป็นงวด
  *                                     short?:[{due, qty}] = ที่ขาดย้ายไปงวดหน้า (ไม่ส่งมาตอนแก้ = เก็บของเดิม)
- *   receivePO(id, day, [{item, qty, note?}], doc, note) → {batch, moves, items, po}
+ *   receivePO(id, day, [{item, qty, note?}], doc, note) → {batch, moves, items, po}       พนักงานรับได้ด้วย
+ *   linkPO(moveId, poId) → {moves, items, po}   🔗 ผูกรับเข้าเดิม (ไม่ได้ผูกใบ) กับใบสั่ง · สต๊อกไม่เปลี่ยน ตัดค้างรับ  หัวหน้า
  *   cancelPO(id, note) → po                                                                                      หัวหน้า
  *   saveEquip([{id?, type, name, model, serial, place, price, bought, note}]) → {equip}                          หัวหน้า
  *   eqAct(id, kind 'borrow'|'return'|'repair'|'fix'|'check'|'status', p) → equip   (status = หัวหน้า)
@@ -467,6 +468,29 @@
         commit(D);
         return { batch: bat, moves: outM, items: outI, po: clone(p) };
       },
+      linkPO: async function (mid, pid) {
+        var by = await who(true), D = clone(S);
+        var m = byId(D.moves, Number(mid));
+        if (!m) throw fail('ไม่พบรายการนี้');
+        if (m.kind !== 'in') throw fail('ผูกใบสั่งได้เฉพาะรายการรับเข้า');
+        if (m.po != null) throw fail('รายการนี้ผูกใบสั่งอยู่แล้ว');
+        if (D.moves.some(function (x) { return x.undo === m.id; })) throw fail('รายการนี้กลับรายการไปแล้ว');
+        var p = byId(D.po, Number(pid));
+        if (!p) throw fail('ไม่พบใบสั่งซื้อนี้');
+        if (p.status === 'done') throw fail('ใบนี้รับครบแล้ว');
+        if (p.status === 'cancel') throw fail('ใบนี้ยกเลิกแล้ว');
+        if (m.day < p.day) throw fail('รับเข้าก่อนวันสั่งของใบนี้ — ผูกไม่ได้');
+        var i = byId(D.items, m.item), pl = p.lines.filter(function (x) { return x.item === m.item; })[0];
+        if (!pl) throw fail(i.name + ' ไม่อยู่ในใบสั่งนี้');
+        if (m.qty > r2(pl.qty - pl.got)) throw fail('รับเกินใบสั่ง: ' + i.name + ' ค้างรับ ' + fmt(pl.qty - pl.got) + ' ' + i.unit);
+        m.po = p.id; m.who = p.sup; if (m.doc === '') m.doc = p.no;
+        m.note = str('ผูกใบ ' + p.no + ' โดย ' + by + (m.note === '' ? '' : ' · ' + m.note), 120);
+        if (pl.price > 0) i.price = pl.price;
+        pl.got = r2(pl.got + m.qty);
+        po2(p);
+        commit(D);
+        return { moves: [moveOut(m)], items: [{ id: i.id, qty: i.qty }], po: clone(p) };
+      },
       cancelPO: async function (id, note) {
         var by = await who(true), D = clone(S), vn = str(note, 120);
         var p = byId(D.po, Number(id));
@@ -609,6 +633,7 @@
       receivePO: function (id, d, ls, doc, note) {
         return rpc('store_po_receive', { p_id: Number(id), p_day: s(d), p_lines: ls, p_doc: s(doc), p_note: s(note) });
       },
+      linkPO: function (mid, pid) { return rpc('store_po_link', { p_move: Number(mid), p_po: Number(pid) }); },
       cancelPO: function (id, note) { return rpc('store_po_cancel', { p_id: Number(id), p_note: s(note) }); },
       saveEquip: function (rows) { return rpc('store_eq_save', { p_rows: rows }); },
       eqAct: function (id, kind, p) { return rpc('store_eq_act', { p_id: s(id), p_kind: s(kind), p: p || {} }); },

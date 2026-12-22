@@ -418,6 +418,17 @@ describe('store.js — รับเข้าจากหน้าเบิก/�
     expect(TS.looseIn(P[1], moves).map((m) => [m.day, m.item, m.qty])).toEqual([['2026-12-12', 'S0002', 30]]);
     expect(TS.looseIn(P[0], moves)).toEqual([]);
   });
+
+  it('linkFor (🔗 ผูกใบ): แถวรับเข้าที่ยังไม่ผูก · ใบเปิด ค้าง ≥ จำนวน · สั่งไม่หลังวันรับ · เก่าสุดก่อน', () => {
+    const m = (day, item, kind, qty, x) => ({ id: 1, day, item, kind, qty, po: null, ...x });
+    expect(TS.linkFor(m('2026-12-16', 'S0001', 'in', 6), P).map((x) => x.po.no)).toEqual(['PO-2', 'PO-3']);
+    expect(TS.linkFor(m('2026-12-16', 'S0001', 'in', 7), P).map((x) => x.po.no)).toEqual(['PO-3']);       // PO-2 ค้างแค่ 6
+    expect(TS.linkFor(m('2026-12-12', 'S0001', 'in', 6), P).map((x) => x.po.no)).toEqual(['PO-2']);       // PO-3 สั่งหลังวันรับ
+    expect(TS.linkFor(m('2026-12-16', 'S0001', 'in', 41), P)).toEqual([]);
+    expect(TS.linkFor(m('2026-12-16', 'S0001', 'in', 6, { po: 2 }), P)).toEqual([]);                     // ผูกแล้ว
+    expect(TS.linkFor(m('2026-12-16', 'S0001', 'out', -6), P)).toEqual([]);
+    expect(TS.linkFor(null, P)).toEqual([]);
+  });
 });
 
 describe('store.js — 🛡 จุดสั่งแนะนำ (ของกันขาด)', () => {
@@ -607,6 +618,15 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("if (!v && !row.classList.contains('off')) mvSet(id, 1);");
     expect(html).toContain('drawMob();\n    var n = MV.lines.filter');
     expect(html).toContain("#m-form:not(.more) .m-opt{display:none}");
+  });
+
+  it('🔗 ผูกใบ: ปุ่มในประวัติข้างกลับรายการ (หัวหน้า) · ป้ายยังไม่ผูกใบ · ปุ่มในกล่องอาจรับซ้ำ · ผูกเสร็จเปิดหน้ารับของกลับ', () => {
+    expect(html).toContain("lnk = !gone && TS.linkFor(m, D.po).length > 0;");
+    expect(html).toContain("(can && lnk ? '<button type=\"button\" class=\"btn sm\" data-link=\"' + m.id + '\"");
+    expect(html).toContain("if ((b = e.target.closest('[data-link]'))) return linkForm(+b.getAttribute('data-link'));");
+    expect(html).toContain("(isHead() ? looseLinks(p, t) :");
+    expect(html).toContain("var r = await api.linkPO(id, pid);");
+    expect(html).toContain("if (np && (np.status === 'open' || np.status === 'part')) recvForm(np);");
   });
 
   it('🛡 จุดสั่ง: มุมมองที่ 4 ในสั่งซื้อ (#order/safe) · หัวหน้าติ๊กแล้วบันทึกแค่ min_qty · ใช้ปกติมีปุ่มเตือนจุดสั่งไม่พอ', () => {

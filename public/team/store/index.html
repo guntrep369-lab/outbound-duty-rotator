@@ -79,6 +79,10 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .sf-why b{color:var(--wms-text)}
 .sf-t td.sfv{width:120px}
 #m-grid td.po-pick{min-width:235px}
+.l-acts{white-space:nowrap}
+.l-acts .btn+.btn{margin-left:4px}
+.l-nolink{display:inline-block;margin-left:4px;font-size:11.5px;font-weight:600;color:var(--warn);white-space:nowrap}
+.po-lnk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 /* เบิก / รับ บนมือถือ (หน้างานน้องใช้): รายการของแตะ ＋ / − แทนตารางพิมพ์ · วันที่ / เลขเอกสาร / หมายเหตุ พับไว้ */
 .m-mob,.mm-more{display:none}
 .mm-find{display:flex;gap:8px;margin-bottom:8px}
@@ -2866,7 +2870,16 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!ks.length) return '';
     return '<div class="po-warn"><b>⚠ อาจรับซ้ำ</b> — ของในใบนี้ถูกรับเข้าผ่านหน้าเบิก/รับ (ไม่ได้ผูกใบ) หลังวันสั่งแล้ว: ' +
       ks.map(function (k) { var i = item(k); return '<b>' + esc(i ? i.name : k) + ' +' + f(g[k].qty) + '</b> (' + g[k].days.map(function (d) { return TS.thDay(d, t); }).join(', ') + ')'; }).join(' · ') +
-      '<br>ถ้าเป็นของล็อตเดียวกัน: รับตามใบนี้ แล้วให้หัวหน้า <b>กลับรายการ</b> แถวรับเข้านั้นในแท็บประวัติ — ทำตามลำดับนี้ ยอดคงเหลือไม่เบิ้ล</div>';
+      (isHead() ? looseLinks(p, t) : '<br>ถ้าเป็นของล็อตเดียวกัน: ไม่ต้องรับซ้ำ — ให้หัวหน้ากด <b>🔗 ผูกใบ</b> ที่แถวรับเข้านั้นในแท็บประวัติ') + '</div>';
+  }
+  /** ปุ่มผูกแถวรับเข้าเดิมกับใบนี้ (หัวหน้า) — ทีละแถว เฉพาะแถวที่ผูกกับใบนี้ได้ */
+  function looseLinks(p, t) {
+    var rows = TS.looseIn(p, D.moves).filter(function (m) { return TS.linkFor(m, [p]).length; });
+    if (!rows.length) return '<br>ถ้าเป็นของล็อตเดียวกัน แต่จำนวนเกินค้างในใบ: รับตามใบเท่าที่ค้าง แล้ว <b>กลับรายการ</b> แถวรับเข้านั้นในแท็บประวัติ';
+    return '<br>ถ้าเป็นของล็อตเดียวกัน <b>ไม่ต้องรับซ้ำ</b> — ผูกแถวเดิมกับใบนี้:<div class="po-lnk">' + rows.map(function (m) {
+      var i = item(m.item);
+      return '<button type="button" class="btn sm" data-lnk="' + m.id + '" data-lpo="' + p.id + '">🔗 ' + esc(i ? i.name : m.item) + ' +' + f(m.qty) + ' · ' + TS.thDay(m.day, t) + '</button>';
+    }).join('') + '</div>';
   }
   function recvForm(p) {
     var t = today(), rq = {}, plan = TS.poRounds(p).length > 0;
@@ -3063,10 +3076,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('l-body').innerHTML = '<div class="wrap"><table class="t"><thead><tr>' + (isHead() ? '<th></th>' : '') + '<th>วันที่</th><th class="hide-sm">เวลา</th><th>รายการ</th><th>ของ</th><th class="num">จำนวน</th><th class="num hide-sm">คงเหลือ</th><th>คน / ร้าน</th><th class="hide-sm">เอกสาร</th><th class="hide-sm wrapc">หมายเหตุ</th><th class="hide-sm">บันทึกโดย</th></tr></thead><tbody>' + ms.map(function (m) {
       var i = item(m.item), gone = !!undone[m.id];
       var kc = m.kind === 'out' ? 'warn' : m.kind === 'undo' ? 'mute' : m.kind === 'adj' ? 'info' : 'ok';
-      var can = isHead() && !gone && m.kind !== 'undo';
-      return '<tr class="' + (gone ? 'gone' : '') + '">' + (isHead() ? '<td>' + (can ? '<button type="button" class="btn sm" data-undo="' + m.id + '" title="กลับรายการที่ลงผิด (แถวใหม่หักล้าง ลงวันเดียวกัน)" aria-label="กลับรายการ">↶</button>' : '') + '</td>' : '') +
+      var can = isHead() && !gone && m.kind !== 'undo', lnk = !gone && TS.linkFor(m, D.po).length > 0;
+      return '<tr class="' + (gone ? 'gone' : '') + '">' + (isHead() ? '<td class="l-acts">' + (can ? '<button type="button" class="btn sm" data-undo="' + m.id + '" title="กลับรายการที่ลงผิด (แถวใหม่หักล้าง ลงวันเดียวกัน)" aria-label="กลับรายการ">↶</button>' : '') +
+          (can && lnk ? '<button type="button" class="btn sm" data-link="' + m.id + '" title="ผูกกับใบสั่ง — ตัดค้างรับในใบ สต๊อกไม่เปลี่ยน" aria-label="ผูกกับใบสั่ง">🔗</button>' : '') + '</td>' : '') +
         '<td>' + TS.thDay(m.day, t) + '</td><td class="hide-sm faint">' + hhmm(m.at) + '</td>' +
-        '<td>' + tag(kc, TS.kindOf(m)) + (gone ? ' <span class="sub" style="display:inline">กลับแล้ว</span>' : '') + '</td>' +
+        '<td>' + tag(kc, TS.kindOf(m)) + (gone ? ' <span class="sub" style="display:inline">กลับแล้ว</span>' : '') + (lnk ? ' <span class="l-nolink" title="ของนี้มีใบสั่งค้างรับ แต่แถวนี้ไม่ได้ผูกใบ — อาจรับซ้ำ">ยังไม่ผูกใบ</span>' : '') + '</td>' +
         '<td>' + esc(i ? i.name : m.item) + '</td><td class="num ' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</td>' +
         '<td class="num hide-sm">' + f(run[m.id]) + '</td><td>' + esc(m.who) + '</td><td class="hide-sm">' + esc(m.doc) + '</td><td class="hide-sm wrapc">' + esc(m.note) + '</td>' +
         '<td class="hide-sm faint">' + esc(m.by) + '</td></tr>';
@@ -3079,6 +3093,35 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (why === null) return;
     await busy(btn, async function () { await api.undo(id, why); toast('✓ กลับรายการแล้ว'); await reload(); });
   }
+  /** 🔗 ผูกรับเข้าเดิมกับใบสั่ง (หัวหน้า) — แทนการรับตามใบซ้ำแล้วกลับรายการ · back = id ใบที่เปิดหน้ารับของค้างไว้ (ผูกเสร็จเปิดกลับ) */
+  function linkForm(id, poId, back) {
+    var m = D.moves.filter(function (x) { return x.id === id; })[0], i = m && item(m.item), ops = m ? TS.linkFor(m, D.po) : [], t = today();
+    if (!ops.length) return toast('ไม่มีใบสั่งที่ผูกแถวนี้ได้ (ใบต้องเปิดอยู่ มีของนี้ ค้างพอ และสั่งก่อนวันรับ)', true);
+    var cur = ops.filter(function (x) { return x.po.id === poId; })[0] || ops[0];
+    openDlg('🔗 ผูกกับใบสั่ง',
+      '<p><b>รับเข้า ' + esc(i ? i.name : m.item) + ' <span class="pos">+' + f(m.qty) + '</span></b> · ' + TS.thDay(m.day, t) + ' ' + hhmm(m.at) +
+        (m.who ? ' · ' + esc(m.who) : '') + ' · บันทึกโดย ' + esc(m.by) + '</p>' +
+      '<label class="lbl full">ใบสั่ง<select class="inp" name="lpo" autofocus>' + ops.map(function (x) {
+        return '<option value="' + x.po.id + '"' + (x === cur ? ' selected' : '') + '>' + esc(x.po.no) + ' · ' + esc(x.po.sup) + ' · ค้าง ' + f(x.left) + ' → ' + f(TS.r2(x.left - m.qty)) + '</option>';
+      }).join('') + '</select></label>' +
+      '<ul class="note" style="margin:10px 0 0;padding-left:18px"><li>สต๊อกไม่เปลี่ยน (ของเข้ามาแล้วตามแถวนี้)</li><li>ตัดค้างรับในใบตามจำนวนแถวนี้ · ร้าน = ร้านในใบ · ราคาของใช้ตามใบ</li>' +
+        '<li>หมายเหตุขึ้นต้นว่า "ผูกใบ … โดย ' + esc(G.name()) + '" · ผูกผิดใบ = กลับรายการแถวนี้ (คืนค้างรับในใบ) แล้วลงใหม่</li></ul><p class="err"></p>',
+      '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-dolink="' + id + '"' + (back ? ' data-back="' + back + '"' : '') + '>🔗 ผูกกับใบสั่ง</button>');
+  }
+  dlg.addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-lnk]');
+    if (b) return linkForm(+b.getAttribute('data-lnk'), +b.getAttribute('data-lpo'), +b.getAttribute('data-lpo'));
+    if (!(b = e.target.closest('[data-dolink]'))) return;
+    var id = +b.getAttribute('data-dolink'), back = +b.getAttribute('data-back') || 0, pid = +$('dlg-b').querySelector('[name="lpo"]').value;
+    b.disabled = true;
+    try {
+      var r = await api.linkPO(id, pid);
+      closeDlg(); toast('✓ ผูกกับใบ ' + r.po.no + ' แล้ว · ตัดค้างรับ ' + f(r.moves[0].qty) + (r.po.status === 'done' ? ' · ครบทั้งใบ' : ''));
+      await reload();
+      var np = back && D.po.filter(function (x) { return x.id === back; })[0];
+      if (np && (np.status === 'open' || np.status === 'part')) recvForm(np);
+    } catch (err) { dlgErr(errText(err)); } finally { b.disabled = false; }
+  });
   function logCsv() {
     var t = today();
     if (UI.l.side === 'eq') {
@@ -3098,6 +3141,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if ((b = e.target.closest('[data-lk]'))) { UI.l.kind = b.getAttribute('data-lk'); return renderLog(); }
     if ((b = e.target.closest('#l-side [data-s]'))) { UI.l.side = b.getAttribute('data-s'); UI.l.kind = 'all'; return renderLog(); }
     if ((b = e.target.closest('[data-undo]'))) return undo(b, +b.getAttribute('data-undo'));
+    if ((b = e.target.closest('[data-link]'))) return linkForm(+b.getAttribute('data-link'));
   });
   $('p-log').addEventListener('change', function (e) {
     var t = e.target; if (t.id !== 'l-from' && t.id !== 'l-to') return;

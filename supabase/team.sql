@@ -1181,6 +1181,44 @@ begin
   return jsonb_build_object('batch', bat, 'moves', out_moves, 'items', out_items, 'po', to_jsonb(po));
 end $$;
 
+-- 🔗 ผูกรับเข้าเดิมกับใบสั่ง (หัวหน้า): รับผ่านหน้าเบิก/รับไปแล้วแต่ไม่ได้ผูกใบ → ผูกแถวเดิมแทนการรับซ้ำแล้วกลับรายการ
+--   สต๊อกไม่เปลี่ยน · ตัดค้างรับในใบ · ร้าน = ร้านในใบ · เลขเอกสารว่าง = เลขใบ · ราคาของ = ราคาในใบ · หมายเหตุขึ้นต้นว่าใครผูก
+--   ผูกได้เมื่อ: แถวรับเข้าที่ยังไม่ผูก ยังไม่กลับรายการ · ใบยังเปิด มีของนี้ ค้างพอ · วันรับไม่ก่อนวันสั่ง
+--   กลับรายการแถวที่ผูกแล้ว = คืนค้างรับในใบ (store_undo เดิม)
+create or replace function public.store_po_link(p_move bigint, p_po bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_by text := public.store_who(true); m public.store_moves; r public.store_po; pl jsonb; i public.store_items; pr numeric;
+begin
+  select * into m from public.store_moves where id = p_move;
+  if not found then raise exception 'ไม่พบรายการนี้' using errcode = 'P0001'; end if;
+  if m.kind <> 'in' then raise exception 'ผูกใบสั่งได้เฉพาะรายการรับเข้า' using errcode = 'P0001'; end if;
+  if m.po is not null then raise exception 'รายการนี้ผูกใบสั่งอยู่แล้ว' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.store_moves where undo = m.id) then raise exception 'รายการนี้กลับรายการไปแล้ว' using errcode = 'P0001'; end if;
+  select * into r from public.store_po where id = p_po;
+  if not found then raise exception 'ไม่พบใบสั่งซื้อนี้' using errcode = 'P0001'; end if;
+  if r.status = 'done' then raise exception 'ใบนี้รับครบแล้ว' using errcode = 'P0001'; end if;
+  if r.status = 'cancel' then raise exception 'ใบนี้ยกเลิกแล้ว' using errcode = 'P0001'; end if;
+  if m.day < r.day then raise exception 'รับเข้าก่อนวันสั่งของใบนี้ — ผูกไม่ได้' using errcode = 'P0001'; end if;
+  select * into i from public.store_items where id = m.item;
+  select x into pl from jsonb_array_elements(r.lines) x where x ->> 'item' = m.item limit 1;
+  if pl is null then raise exception '% ไม่อยู่ในใบสั่งนี้', i.name using errcode = 'P0001'; end if;
+  if m.qty > (pl ->> 'qty')::numeric - (pl ->> 'got')::numeric then
+    raise exception 'รับเกินใบสั่ง: % ค้างรับ % %', i.name, trim_scale((pl ->> 'qty')::numeric - (pl ->> 'got')::numeric), i.unit using errcode = 'P0001';
+  end if;
+  update public.store_moves set po = r.id, who = r.sup, doc = case when doc = '' then r.no else doc end,
+    note = public.store_str('ผูกใบ ' || r.no || ' โดย ' || v_by || case when note = '' then '' else ' · ' || note end, 120)
+  where id = m.id returning * into m;
+  pr := (pl ->> 'price')::numeric;
+  update public.store_items set price = case when pr > 0 then pr else price end where id = m.item returning * into i;
+  update public.store_po set lines = (
+    select jsonb_agg(case when x ->> 'item' = m.item then jsonb_set(x, '{got}', to_jsonb(round((x ->> 'got')::numeric + m.qty, 2))) else x end order by o)
+    from jsonb_array_elements(lines) with ordinality t(x, o))
+  where id = r.id;
+  r := public.store_po_fix(r.id);
+  return jsonb_build_object('moves', jsonb_build_array(to_jsonb(m) - 'uid'),
+    'items', jsonb_build_array(jsonb_build_object('id', i.id, 'qty', i.qty)), 'po', to_jsonb(r));
+end $$;
+
 -- หัวหน้ายกเลิกใบ (ที่รับแล้วยังอยู่ในสต๊อก ส่วนที่ค้างไม่รอแล้ว)
 create or replace function public.store_po_cancel(p_id bigint, p_note text) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -1478,13 +1516,13 @@ end $$;
 revoke execute on function public.store_today(), public.store_txt(jsonb, integer), public.store_str(text, integer), public.store_num(jsonb),
   public.store_date(text), public.store_day(text), public.store_who(boolean), public.store_who_mv(), public.store_st(text), public.store_po_fix(bigint),
   public.store_po_late(public.store_po, date), public.store_items_save(jsonb), public.store_post(text, text, jsonb, text, text, text), public.store_undo(bigint, text),
-  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_cancel(bigint, text),
+  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_link(bigint, bigint), public.store_po_cancel(bigint, text),
   public.store_eq_save(jsonb), public.store_eq_do(text, text, text, jsonb, date), public.store_eq_act(text, text, jsonb),
   public.store_eq_check(text, jsonb), public.store_load(text, text), public.store_summary(), public.store_rows(),
   public.store_export(), public.store_restore(jsonb)
   from public, anon, authenticated;
 grant execute on function public.store_items_save(jsonb), public.store_post(text, text, jsonb, text, text, text), public.store_undo(bigint, text),
-  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_cancel(bigint, text),
+  public.store_po_save(jsonb), public.store_po_receive(bigint, text, jsonb, text, text), public.store_po_link(bigint, bigint), public.store_po_cancel(bigint, text),
   public.store_eq_save(jsonb), public.store_eq_act(text, text, jsonb), public.store_eq_check(text, jsonb),
   public.store_load(text, text), public.store_summary(), public.store_export(), public.store_restore(jsonb)
   to authenticated;
