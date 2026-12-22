@@ -162,6 +162,7 @@ html.tsh-on .gobar{bottom:calc(76px + env(safe-area-inset-bottom))}
 /* ── เซ็น ── */
 .stmt{font-size:17px;line-height:1.6;font-weight:600;border-left:5px solid var(--wms-primary)}
 .stmt .bd{color:var(--bad)}
+.stmt .rcv{display:block;margin-top:6px;font-size:14px;font-weight:500;color:var(--wms-muted)}
 .padbox{position:relative;background:#fff;border:2px solid var(--wms-border2);border-radius:14px;overflow:hidden}
 .pad{display:block;width:100%;height:240px;touch-action:none;cursor:crosshair}
 .padline{position:absolute;left:18px;right:18px;bottom:46px;border-bottom:2px dashed #CBD5E1;pointer-events:none}
@@ -291,12 +292,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   </div>
 
   <div class="card">
-    <div class="lab">รถ <small>ไม่ใส่ก็ได้</small></div>
+    <div class="lab">รถ / ผู้รับ <small>ไม่ใส่ก็ได้</small></div>
     <div class="flds">
       <label class="fld">ทะเบียน<input id="f-plate" class="inp" maxlength="20" placeholder="เช่น 1กข 1234" autocomplete="off"></label>
-      <label class="fld">ลิงก์ติดตามจากแอป<input id="f-link" class="inp" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+      <label class="fld">ชื่อผู้รับ<input id="f-rcv" class="inp" maxlength="60" placeholder="ไม่รู้ชื่อ เว้นไว้ได้" autocomplete="off"></label>
     </div>
-    <label class="chk" id="f-plateok-row" hidden><input type="checkbox" id="f-plateok"> ทะเบียนตรงกับลิงก์แล้ว</label>
   </div>
 
   <div class="card">
@@ -317,10 +317,6 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 <section id="v-sign" class="view" aria-label="ให้ผู้รับเซ็น">
   <div class="f-head"><a class="btn sm" href="#new" id="s-back">← แก้ไข</a><b>ให้ผู้รับเซ็น</b></div>
   <div class="card stmt" id="s-stmt"></div>
-  <div class="card">
-    <label class="fld" for="s-name">ชื่อผู้รับ</label>
-    <input id="s-name" class="inp" maxlength="60" autocomplete="off" placeholder="ชื่อไรเดอร์ / ลูกค้า">
-  </div>
   <div class="card">
     <div class="lab">เซ็นชื่อในกรอบ<span class="sp"></span><button type="button" class="btn sm" id="s-clear">ล้าง</button></div>
     <div class="padbox"><canvas id="s-pad" class="pad" aria-label="ช่องเซ็นชื่อ ใช้นิ้วเขียน"></canvas><span class="padline"></span><span class="padx" aria-hidden="true">✕</span></div>
@@ -396,8 +392,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function state(msg, bad) { var s = $('pk-state'); s.textContent = msg || ''; s.className = 'pk-state' + (bad ? ' err' : ''); }
 
   /* ════════ ร่าง (ฟอร์มที่กรอกค้าง) — เก็บในเครื่องทุกครั้งที่แก้ มือถือปิดแท็บตอนเปิดกล้องก็กลับมาทำต่อได้ ════════ */
-  function blank() { return { id: uuid(), kind: '', app: '', appOther: '', orders: [], boxes: '', plate: '', link: '', plateOk: false, bad: false, badNote: '', shots: {}, extra: [], receiver: '', at: Date.now() }; }
-  function hasContent(d) { return !!(d && (d.kind || (d.orders || []).length || Object.keys(d.shots || {}).length || (d.extra || []).length || d.plate || d.link)); }
+  function blank() { return { id: uuid(), kind: '', app: '', appOther: '', orders: [], boxes: '', plate: '', bad: false, badNote: '', shots: {}, extra: [], receiver: '', at: Date.now() }; }
+  function hasContent(d) { return !!(d && (d.kind || (d.orders || []).length || Object.keys(d.shots || {}).length || (d.extra || []).length || d.plate || d.receiver)); }
   function keepDraft() {
     clearTimeout(draftT);
     draftT = setTimeout(function () { if (box && D) box.draftPut(dkey(), D).catch(function () {}); }, 250);
@@ -560,8 +556,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('f-app-other').hidden = D.app !== 'อื่นๆ'; $('f-app-other').value = D.appOther || '';
     renderOrders();
     $('f-boxes').value = D.boxes === '' || D.boxes == null ? '' : D.boxes;
-    $('f-plate').value = D.plate || ''; $('f-link').value = D.link || '';
-    $('f-plateok-row').hidden = !String(D.link || '').trim(); $('f-plateok').checked = !!D.plateOk;
+    $('f-plate').value = D.plate || ''; $('f-rcv').value = D.receiver || '';
     $('f-bad').checked = !!D.bad; $('f-badnote').hidden = !D.bad; $('f-badnote').value = D.badNote || '';
     renderShots(); renderMiss();
   }
@@ -647,8 +642,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('f-plus').addEventListener('click', function () { var n = parseInt(D.boxes, 10) || 0; setBoxes(n + 1); });
   $('f-boxes').addEventListener('input', function () { var n = parseInt(this.value, 10); D.boxes = isFinite(n) ? n : ''; changed(); });
   $('f-plate').addEventListener('input', function () { D.plate = this.value; keepDraft(); });
-  $('f-link').addEventListener('input', function () { D.link = this.value; $('f-plateok-row').hidden = !this.value.trim(); changed(); });
-  $('f-plateok').addEventListener('change', function () { D.plateOk = this.checked; keepDraft(); });
+  $('f-rcv').addEventListener('input', function () { D.receiver = this.value; keepDraft(); });
   $('f-bad').addEventListener('change', function () { D.bad = this.checked; $('f-badnote').hidden = !D.bad; if (D.bad) $('f-badnote').focus(); keepDraft(); });
   $('f-badnote').addEventListener('input', function () { D.badNote = this.value; keepDraft(); });
 
@@ -679,7 +673,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('f-go').addEventListener('click', function () {
     var c = T.check(D);
     if (c.ok) { location.hash = '#sign'; return; }
-    var first = c.miss[0], sel = MISS_AT[first] || (/^ลิงก์/.test(first) ? '#f-link' : '#f-shots');
+    var first = c.miss[0], sel = MISS_AT[first] || '#f-shots';
     var el = document.querySelector(sel);
     if (el) el.scrollIntoView({ block: 'center' });
     setTimeout(function () { fieldErr(sel, 'ยังขาด: ' + c.miss.join(' · ')); }, 250);
@@ -748,8 +742,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ════════ ให้ผู้รับเซ็น ════════ */
   function renderSign() {
     var st = T.statement(D);
-    $('s-stmt').innerHTML = esc(st).replace('รับทราบว่ากล่องมีปัญหา', '<span class="bd">รับทราบว่ากล่องมีปัญหา</span>');
-    $('s-name').value = D.receiver || '';
+    $('s-stmt').innerHTML = esc(st).replace('รับทราบว่ากล่องมีปัญหา', '<span class="bd">รับทราบว่ากล่องมีปัญหา</span>') +
+      '<span class="rcv">ผู้รับ: ' + esc(T.receiverOf(D)) + '</span>';
     if (!pad) pad = PD.pad($('s-pad'), signMiss);
     pad.size(); pad.clear();
     signMiss();
@@ -757,20 +751,17 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function signMiss() {
     var miss = [];
     if (!D) return;
-    if (!String($('s-name').value || '').trim()) miss.push('ชื่อผู้รับ');
     if (!pad || pad.empty()) miss.push('ลายเซ็น');
     var m = $('s-miss'); m.className = 'miss' + (miss.length ? '' : ' ok');
     m.textContent = miss.length ? 'ยังขาด: ' + miss.join(' · ') : '✓ พร้อมบันทึก';
     $('s-save').setAttribute('aria-disabled', String(!!miss.length));
   }
-  $('s-name').addEventListener('input', function () { if (D) { D.receiver = this.value; keepDraft(); } signMiss(); });
   $('s-clear').addEventListener('click', function () { if (pad) pad.clear(); });
   $('s-save').addEventListener('click', function () { save(this); });
 
   async function save(btn) {
     if (btn.disabled) return;
-    var name = String($('s-name').value || '').trim();
-    if (!name) return fieldErr('#s-name', 'ใส่ชื่อผู้รับ');
+    var name = T.receiverOf(D);   // ไม่ได้ใส่ชื่อ = ไรเดอร์ <แอป> / ลูกค้ารับเอง
     if (!pad || pad.empty()) return fieldErr('.padbox', 'ให้ผู้รับเซ็นในกรอบก่อน');
     btn.disabled = true; var old = btn.textContent; btn.textContent = 'กำลังบันทึก…';
     try {

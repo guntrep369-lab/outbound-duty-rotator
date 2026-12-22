@@ -106,6 +106,7 @@ async function pgSide() {
     api: PDB.open(team),
     login: async (who) => { cur = PEOPLE[who][0]; },
     age: async (id, days) => { await as(null); await db.query(`update public.pickup_rec set at = now() - interval '${days} days' where id = $1`, [id]); },
+    sqlRows: async () => { await as(null); return (await db.query('select public.pickup_rows() r')).rows[0].r; },   // ที่สคริปต์ Drive ได้
   };
 }
 
@@ -240,6 +241,9 @@ async function story(side) {
   await login('s2');
   await step('S2 ลบอัตโนมัติ (TeamPickup.purge)', () => P.purge(api));
   await step('S2 อ่านหลังลบ', async () => (await api.list()).map((r) => [r.id, !!r.gone_at, r.up_ok]));
+  await step('S2 ไฟล์สำรอง (ปุ่ม ⬇)', () => api.exportRows());
+  await login('x');
+  await step('X นอกทีม ไฟล์สำรอง', () => api.exportRows());
   return out;
 }
 
@@ -287,5 +291,25 @@ describe('ส่งมอบด่วน — โหมดซ้อมกับ S
     expect(get('C โหลดรูปหลังลบ')).toBe('ERR ไม่พบรูปนี้ (อาจลบแล้วเมื่อครบ 1 ปี)');
     expect(get('S2 ลบอัตโนมัติ (TeamPickup.purge)')).toBe(1);
     expect(get('S2 อ่านหลังลบ')).toEqual([[ID1, true, true], [ID2, true, false]]);
+    const bk = get('S2 ไฟล์สำรอง (ปุ่ม ⬇)');
+    expect(bk.flatMap((c) => c.v.map((r) => r.id)).sort()).toEqual([ID1, ID2]);
+    expect(bk.every((c) => /^pickup\/rec\/\d{4}-\d\d$/.test(c.k) && c.rev === 0 && c.by === '')).toBe(true);
+    expect(JSON.stringify(bk)).not.toContain('"uid"');
+    expect(get('X นอกทีม ไฟล์สำรอง')).toEqual([]);
+  }, 60000);
+
+  it('ปุ่ม ⬇ ในแอปทีมได้ก้อนตรงกับที่สคริปต์ Drive ได้ (pickup_rows) ทุกตัวอักษร · คนละเดือนไทย = คนละก้อน', async () => {
+    const { api, login, age, sqlRows } = await pgSide();
+    await login('s1');
+    expect(await api.exportRows()).toEqual([]);
+    expect(await sqlRows()).toEqual([]);
+    await api.save(good());
+    await api.save(good({ id: ID2, orders: ['wb-55501'] }));
+    await api.save(good({ id: ID3, kind: 'self', orders: ['wb-55502'], receiver: 'ลูกค้ารับเอง' }));
+    await age(ID1, 40); await age(ID3, 40);
+    const mine = await api.exportRows(), sql = await sqlRows();
+    expect(mine).toEqual(sql);
+    expect(mine.length).toBe(2);
+    expect(mine[0].v.map((r) => r.id)).toEqual([ID1, ID3]);   // ในก้อนเรียงตามเวลา
   }, 60000);
 });

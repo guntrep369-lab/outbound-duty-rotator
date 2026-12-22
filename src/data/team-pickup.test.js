@@ -74,10 +74,10 @@ describe('ฟอร์ม — ขาดอะไร · ข้อมูลที�
     expect(P.check(full({ shots: { car: shot('c') } })).miss).toEqual(['รูปกล่องทั้งหมด', 'รูปกล่องบนรถ']);
     expect(P.check(full({ boxes: '' })).miss).toEqual(['จำนวนกล่อง']);
     expect(P.check(full({ boxes: 1000 })).miss).toEqual(['จำนวนกล่อง']);
-    expect(P.check(full({ link: 'track.test/a' })).miss).toEqual(['ลิงก์ (ต้องขึ้นต้น https://)']);
+    expect(P.check(full({ link: 'track.test/a' })).ok).toBe(true);   // ไม่มีช่องลิงก์แล้ว — ร่างเก่าที่ค้างลิงก์ไว้ไม่ติด
     expect(P.check(full())).toEqual({ ok: true, miss: [] });
   });
-  it('ข้อมูลที่ส่ง: รูปเพิ่มเป็น x1… · ไม่มีลิงก์ = ไม่ถามทะเบียนตรง · ไม่ติ๊กกล่องมีปัญหา = ไม่เก็บหมายเหตุ · ผ่านกฎชุดเดียวกับฐาน', () => {
+  it('ข้อมูลที่ส่ง: รูปเพิ่มเป็น x1… · ไม่ส่งลิงก์ (ร่างเก่ามีก็ไม่ส่ง) · ไม่ติ๊กกล่องมีปัญหา = ไม่เก็บหมายเหตุ · ผ่านกฎชุดเดียวกับฐาน', () => {
     const d = full({ app: 'อื่นๆ', appOther: '  รถรับจ้าง  ', extra: [shot('1'), shot('2')], badNote: 'ค้าง', plateOk: true });
     const p = P.payload(d, '  ไรเดอร์   สมมติ ', Date.UTC(2026, 11, 22, 7, 0));
     expect(p).toEqual({ id: ID, kind: 'app', app: 'รถรับจ้าง', orders: ['CR-90001'], boxes: 2, plate: '1กก 1234', link: '', plate_ok: null, bad: false,
@@ -85,8 +85,18 @@ describe('ฟอร์ม — ขาดอะไร · ข้อมูลที�
     expect(P.clean(p, new Date(Date.UTC(2026, 11, 22, 7, 1)))).toMatchObject({ app: 'รถรับจ้าง', dev_at: '2026-12-22T07:00:00.000Z' });
     expect(P.clean(p, new Date(Date.UTC(2027, 1, 1))).dev_at).toBe(null);      // เวลาเครื่องเก่าเกิน 30 วัน = ไม่เชื่อ
     const q = P.payload(full({ kind: 'self', app: 'Grab', link: ' https://track.test/a ', plateOk: true, bad: true, badNote: ' บุบ ' }), 'ลูกค้า');
-    expect(q).toMatchObject({ app: '', link: 'https://track.test/a', plate_ok: true, bad: true, bad_note: 'บุบ' });
+    expect(q).toMatchObject({ app: '', link: '', plate_ok: null, bad: true, bad_note: 'บุบ', receiver: 'ลูกค้า' });
     expect(() => P.clean({ ...q, receiver: ' ' })).toThrow('ใส่ชื่อผู้รับ');
+  });
+  it('ชื่อผู้รับไม่บังคับ: ไม่ใส่ = ไรเดอร์ <แอป> / ลูกค้ารับเอง · ใส่ = ตามนั้น (เว้นวรรคเดียว ไม่เกิน 60 ตัว)', () => {
+    expect(P.receiverOf(full({ receiver: '' }))).toBe('ไรเดอร์ Grab');
+    expect(P.receiverOf(full({ app: 'อื่นๆ', appOther: ' รถรับจ้าง ', receiver: '  ' }))).toBe('ไรเดอร์ รถรับจ้าง');
+    expect(P.receiverOf(full({ kind: 'self', app: '', receiver: '' }))).toBe('ลูกค้ารับเอง');
+    expect(P.receiverOf(full({ receiver: '  สมมติ   ใจดี ' }))).toBe('สมมติ ใจดี');
+    expect(P.receiverOf(full({ receiver: 'ก'.repeat(70) }))).toHaveLength(60);
+    const p = P.payload(full({ receiver: '' }), undefined, Date.UTC(2026, 11, 22, 7, 0));
+    expect(p.receiver).toBe('ไรเดอร์ Grab');
+    expect(() => P.clean(p, new Date(Date.UTC(2026, 11, 22, 7, 1)))).not.toThrow();
   });
   it('ข้อความที่ผู้รับเซ็น', () => {
     expect(P.statement(full({ orders: ['CR-90001', 'CR-90002'], boxes: 3 }))).toBe('รับสินค้า 3 กล่อง ออเดอร์ CR-90001, CR-90002 สภาพเรียบร้อย ครบตามจำนวน');
@@ -212,9 +222,12 @@ describe('หน้าส่งมอบด่วน (team/pickup/index.html)', 
   });
   it('ปุ่มหลัก · ขั้นตอน · ข้อความที่คนเห็น', () => {
     for (const t of ['＋ ส่งมอบใหม่', 'ค้นเลขออเดอร์ ทะเบียน หรือชื่อ', '🛵', 'แอปขนส่ง', '🚶', 'ลูกค้ารับเอง', 'ให้ผู้รับเซ็น →', '✓ บันทึกส่งมอบ',
-      '>ล้าง<', '📤 แชร์เข้า LINE', '📋 คัดลอกรูป', '⬇ โหลดรูป', 'ส่ง LINE หรือไม่ส่งก็ได้', '⚠ กล่องมีปัญหา', 'ทะเบียนตรงกับลิงก์แล้ว',
+      '>ล้าง<', '📤 แชร์เข้า LINE', '📋 คัดลอกรูป', '⬇ โหลดรูป', 'ส่ง LINE หรือไม่ส่งก็ได้', '⚠ กล่องมีปัญหา', 'รถ / ผู้รับ', 'ไม่รู้ชื่อ เว้นไว้ได้',
       '📷 สแกน', '⏳ ยังไม่ส่งขึ้น', 'ลบรูปแล้ว (ครบ 1 ปี)', 'กล่องบุบ', 'ยังขาด: ']) expect(html, t).toContain(t);
     expect(html).toContain("var SCAN_LIB = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.3/dist/es/ponyfill.js';");
+    // ไม่มีช่องลิงก์ติดตาม (คนกดเรียกรถไม่ใช่ Outbound) · หน้าเซ็นไม่ให้ผู้รับพิมพ์ชื่อ — เซ็นอย่างเดียว
+    for (const t of ['id="f-link"', 'id="s-name"', 'ทะเบียนตรงกับลิงก์แล้ว', "fieldErr('#s-name'"]) expect(html, t).not.toContain(t);
+    expect(html).toContain('T.receiverOf(D)');
   });
   it('ไม่มีกุญแจลับ · คนดูอย่างเดียวสร้างรายการไม่ได้ · เก็บในเครื่องก่อนส่ง', () => {
     expect(html).not.toMatch(/service_role|sb_secret|eyJhbGci/);

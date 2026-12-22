@@ -98,7 +98,8 @@
   }
 
   /* ── ฟอร์ม ── */
-  /** draft = {kind, app, appOther, orders[], boxes, plate, link, plateOk, bad, badNote, shots:{car, boxes, load}, extra:[…]} */
+  /** draft = {kind, app, appOther, orders[], boxes, plate, receiver, bad, badNote, shots:{car, boxes, load}, extra:[…]}
+   *  ไม่มีช่องลิงก์ติดตามแล้ว — คนกดเรียกรถไม่ใช่ Outbound จึงไม่มีลิงก์ (ร่างเก่าที่มี link = ไม่ส่ง) */
   function linkOk(s) { s = str(s).trim(); return !s || (/^https?:\/\/\S+$/i.test(s) && s.length <= 500); }
   function appName(d) { return d.app === 'อื่นๆ' ? (squash(d.appOther) || 'อื่นๆ') : str(d.app); }
   function check(d) {
@@ -109,7 +110,6 @@
     var b = Number(d.boxes);
     if (!(Number.isInteger(b) && b >= 1 && b <= 999)) miss.push('จำนวนกล่อง');
     SLOTS.forEach(function (s) { if (!sh[s.k]) miss.push(s.short); });
-    if (!linkOk(d.link)) miss.push('ลิงก์ (ต้องขึ้นต้น https://)');
     return { ok: !miss.length, miss: miss };
   }
   function files(d) {
@@ -118,12 +118,18 @@
     f.push('sign.png');
     return f;
   }
+  /** ชื่อผู้รับ: ใส่ไว้ = ตามนั้น · ไม่ใส่ = ไรเดอร์ <แอป> / ลูกค้ารับเอง — ไม่ต้องให้ไรเดอร์หรือลูกค้าพิมพ์ชื่อ เซ็นอย่างเดียว */
+  function receiverOf(d, name) {
+    d = d || {};
+    var n = squash(name == null ? d.receiver : name);
+    if (n) return n.slice(0, 60);
+    return d.kind === 'self' ? 'ลูกค้ารับเอง' : ('ไรเดอร์ ' + appName(d)).trim();
+  }
   function payload(d, receiver, devAt) {
-    var link = str(d.link).trim();
     return {
       id: d.id, kind: d.kind, app: d.kind === 'app' ? appName(d) : '', orders: (d.orders || []).slice(), boxes: Number(d.boxes),
-      plate: squash(d.plate), link: link, plate_ok: link ? !!d.plateOk : null, bad: !!d.bad, bad_note: d.bad ? str(d.badNote).trim() : '',
-      receiver: squash(receiver), files: files(d), dev_at: devAt ? new Date(devAt).toISOString() : new Date().toISOString(),
+      plate: squash(d.plate), link: '', plate_ok: null, bad: !!d.bad, bad_note: d.bad ? str(d.badNote).trim() : '',
+      receiver: receiverOf(d, receiver), files: files(d), dev_at: devAt ? new Date(devAt).toISOString() : new Date().toISOString(),
     };
   }
   /** ข้อความที่ผู้รับเซ็นรับรอง */
@@ -248,7 +254,7 @@
     APPS: APPS, SLOTS: SLOTS, EXTRA_MAX: EXTRA_MAX, ORDER_MAX: ORDER_MAX, FILES_REQ: FILES_REQ, KEEP_MS: KEEP_MS, Q_STEPS: Q_STEPS, Q_MAX_BYTES: Q_MAX_BYTES,
     orderIds: orderIds, addOrders: addOrders, normOrder: normOrder, validOrder: validOrder,
     fitSize: fitSize, nextQuality: nextQuality, stampLines: stampLines, whenText: whenText, dayKey: dayKey,
-    linkOk: linkOk, appName: appName, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
+    linkOk: linkOk, appName: appName, receiverOf: receiverOf, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
     match: match, chipOf: chipOf, expired: expired, syncOne: syncOne, syncAll: syncAll, purge: purge, fail: fail,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,10 +13,12 @@
  *   upDone(id) → {ok, missing}                     รูปขึ้นครบไหม
  *   url(id, ไฟล์) → ลิงก์ดูรูป (ของจริง = signed URL 1 ชม.) · blob(id, ไฟล์) → Blob
  *   due() → [{id, files}] · remove([path]) → n · gone(id) → rec      ลบรูปอายุครบ 1 ปี
+ *   exportRows() → [ก้อน]                       ตัวหนังสือทุกรายการสำหรับไฟล์สำรอง (ปุ่ม ⬇ ในแอปทีม) — รูปเดียวกับ pickup_rows ที่สคริปต์ Drive ได้
  *   onChange(fn) → หยุดฟัง
  * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at}
  *
  * โหลดเป็น classic script ต่อจาก pickup.js เปิดเป็น window.PickupDB
+ * (หน้าแอปทีมโหลดไฟล์นี้ไฟล์เดียวพอสำหรับ exportRows — list ไม่ใช้ pickup.js)
  */
 (function (G) {
   'use strict';
@@ -48,6 +50,41 @@
     return c === '409' || /already exists|duplicate/i.test(m);
   }
 
+  /* ══ ไฟล์สำรอง ══
+   * ก้อน pickup/rec/ปปปป-ดด ตามเดือนไทยของเวลาบันทึก · ในก้อนเรียงเวลาแล้ว id · ไม่มี uid ไม่มีรูป
+   * = pickup_rows() ใน supabase/team.sql (เทสต์เทียบสองทางใน team-pickup-db.test.js) */
+  function monthOf(at) { var t = Date.parse(at); return isFinite(t) ? new Date(t + 7 * 3600000).toISOString().slice(0, 7) : '0000-00'; }
+  function byAt(a, b) {
+    var x = Date.parse(a.at) - Date.parse(b.at);
+    if (x) return x;
+    var s = String(a.at), t = String(b.at);
+    return s < t ? -1 : s > t ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+  function chunks(recs) {
+    var g = {};
+    (recs || []).forEach(function (r) {
+      if (!r || !r.id) return;
+      var o = clone(r); delete o.uid;
+      (g[monthOf(r.at)] = g[monthOf(r.at)] || []).push(o);
+    });
+    return Object.keys(g).sort().map(function (m) {
+      var v = g[m].sort(byAt);
+      return { k: 'pickup/rec/' + m, v: v, rev: 0, at: v[v.length - 1].at, by: '' };
+    });
+  }
+  /** อ่านทุกรายการทีละ 500 (ใหม่ก่อน) แล้วจัดเป็นก้อน · คนนอกทีม = ว่าง */
+  async function exportAll(api) {
+    var all = [], seen = {}, before = null;
+    for (var i = 0; i < 400; i++) {
+      var page = await api.list(before, 500) || [];
+      page.forEach(function (r) { if (r && r.id && !seen[r.id]) { seen[r.id] = 1; all.push(r); } });
+      if (page.length < 500) break;
+      before = page[page.length - 1].at;
+    }
+    return chunks(all);
+  }
+  function withExport(api) { api.exportRows = function () { return exportAll(api); }; return api; }
+
   /* ══ ของจริง — Supabase ══ */
   function supa(team) {
     function rpc(n, a) { return team.rpc(n, a || {}); }
@@ -55,7 +92,7 @@
       if (!team.storage) throw fail('ตัวเชื่อมแอปทีมรุ่นเก่า — รีเฟรชหน้านี้');
       return team.storage.from(BUCKET);
     }
-    return {
+    return withExport({
       mode: 'live',
       list: function (before, limit) { return rpc('pickup_list', { p_before: before || null, p_limit: limit || 300 }); },
       save: function (p) { return rpc('pickup_save', { p: p || {} }); },
@@ -84,7 +121,7 @@
       },
       gone: function (id) { return rpc('pickup_gone', { p_id: id }); },
       onChange: function (fn) { return team.onTables ? team.onTables(['pickup_rec'], fn) : function () {}; },
-    };
+    });
   }
 
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ pickup_* ใน supabase/team.sql ══
@@ -119,7 +156,7 @@
     }
     async function canDelete(path) { var m = PATH_RE.exec(path), r = m && find(m[1]); return !!(r && await member() && older(r, P().KEEP_MS)); }
 
-    return {
+    return withExport({
       mode: 'demo',
       list: async function (before, limit) {
         if (!await member()) return [];
@@ -199,7 +236,7 @@
       /** เทสต์: เลื่อนเวลารายการ (แทน update at ของ SQL) */
       _age: function (id, days) { var r = find(id); if (r) { r.at = new Date(now() - days * 86400000).toISOString(); keep(); } },
       _uid: uidNow,
-    };
+    });
   }
 
   /** เปิดคู่กับ TeamDB: โหมดซ้อม = เก็บในเครื่องนี้ · ของจริง = Supabase */
@@ -208,5 +245,5 @@
     return supa(team);
   }
 
-  G.PickupDB = { open: open, mem: mem, supa: supa, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
+  G.PickupDB = { open: open, mem: mem, supa: supa, chunks: chunks, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
 })(typeof window !== 'undefined' ? window : globalThis);
