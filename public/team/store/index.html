@@ -78,6 +78,11 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .sf-why{font-size:12.5px;line-height:1.75;color:var(--wms-muted);padding:2px 0}
 .sf-why b{color:var(--wms-text)}
 .sf-t td.sfv{width:120px}
+#m-grid td.po-pick{min-width:235px}
+#m-grid .po-sm{display:none;margin-top:4px}
+@media (max-width:600px){ #m-grid .po-sm{display:block} }   /* มือถือ: ใบสั่งอยู่ใต้ชื่อของ ไม่ต้องเลื่อนขวา */
+.po-warn{border:1px solid var(--warn);background:var(--warn-bg);color:var(--wms-text);border-radius:9px;padding:9px 12px;margin-bottom:10px;font-size:13px;line-height:1.6}
+.po-warn b{color:var(--warn)}
 @media (max-width:600px){   /* มือถือ: ชื่อของหักบรรทัดได้ ป้ายลงบรรทัดใหม่ · ช่องแนะนำแคบลง ให้ตารางพอดีจอ */
   .sf-t td.sf-nm{white-space:normal;min-width:96px}
   .sf-t td.sf-nm .tag{display:table;margin-top:3px}
@@ -390,6 +395,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       <label class="lbl">หมายเหตุ<input id="m-note" class="inp" maxlength="120" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
     </div>
     <div class="wrap free"><table class="t" id="m-grid"></table></div>
+    <div id="m-ponote" class="note" hidden>📦 ของที่มีใบสั่งค้างรับ ระบบผูกใบเก่าสุดให้ — บันทึกแล้วตัดค้างรับในใบนั้นด้วย · ของซื้อเอง / ของแถม เลือก "ไม่ใช่ของใบสั่ง" · ราคาใช้ตามใบสั่ง</div>
     <div class="note">พิมพ์ชื่อ / บาร์โค้ด หรือกด 📷 สแกน · Enter = ช่องถัดไป · วางจาก Excel ได้ (ชื่อของ ⇥ จำนวน)</div>
     <div class="foot sticky-foot">
       <span id="m-sum" class="muted"></span><span class="sp"></span>
@@ -1190,7 +1196,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
 
   /* ════════ เบิก / รับ / คืน ════════ */
-  function blankLine() { return { q: '', item: '', qty: '', price: '', note: '' }; }
+  function blankLine() { return { q: '', item: '', qty: '', price: '', note: '', po: '' }; }
   function ensureBlank() { if (!MV.lines.length || MV.lines[MV.lines.length - 1].q.trim()) MV.lines.push(blankLine()); }
   function goMove(kind, id) {
     MV.kind = kind; MV.lines = MV.lines.filter(function (l) { return l.q.trim(); });
@@ -1215,23 +1221,44 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     renderToday();
   }
+  /** รับเข้า: ใบสั่งที่แถวนี้ผูก — ที่เลือกไว้ หรือใบเก่าสุดที่ยังค้างรับของนี้ · l.po 'none' = ไม่ใช่ของใบสั่ง */
+  function linePO(l) {
+    if (MV.kind !== 'in' || !l || !l.item || l.po === 'none') return null;
+    var ops = TS.poOpenFor(D.po, l.item);
+    return ops.filter(function (x) { return String(x.po.id) === String(l.po); })[0] || ops[0] || null;
+  }
+  function poSel(l, k) {
+    var ops = l.item ? TS.poOpenFor(D.po, l.item) : [];
+    if (!ops.length) return '';
+    var cur = linePO(l), v = cur ? String(cur.po.id) : 'none';
+    return '<select class="cell" data-l="' + k + '" data-f="po" aria-label="ใบสั่ง แถว ' + (k + 1) + '">' +
+      ops.map(function (x) { return '<option value="' + x.po.id + '"' + (v === String(x.po.id) ? ' selected' : '') + '>' + esc(x.po.no) + ' · ค้าง ' + f(x.left) + '</option>'; }).join('') +
+      '<option value="none"' + (v === 'none' ? ' selected' : '') + '>ไม่ใช่ของใบสั่ง</option></select>';
+  }
+  function poCell(l, k) {
+    var sl = poSel(l, k);
+    return sl ? '<td class="po-pick hide-sm">' + sl + '</td>' : '<td class="faint hide-sm">' + (l.item ? '—' : '') + '</td>';
+  }
   function drawLines() {
-    var inK = MV.kind === 'in';
+    var inK = MV.kind === 'in', anyPO = false;
     var h = '<thead><tr><th style="width:34px">#</th><th>ของ</th><th class="num hide-sm">คงเหลือ</th><th class="num" style="width:110px">จำนวน</th><th class="hide-sm">หน่วย</th>' +
-      (inK ? '<th class="num hide-sm" style="width:110px">ราคา/หน่วย</th>' : '') + '<th class="hide-sm">หมายเหตุ</th><th></th></tr></thead><tbody>';
+      (inK ? '<th class="hide-sm">ใบสั่ง</th><th class="num hide-sm" style="width:110px">ราคา/หน่วย</th>' : '') + '<th class="hide-sm">หมายเหตุ</th><th></th></tr></thead><tbody>';
     MV.lines.forEach(function (l, k) {
       var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i;
-      var over = i && MV.kind === 'out' && TS.parseNum(l.qty) > i.qty;
+      var lp = inK ? linePO(l) : null, over = i && MV.kind === 'out' && TS.parseNum(l.qty) > i.qty, pover = !!lp && TS.parseNum(l.qty) > lp.left;
+      if (lp) anyPO = true;
       h += '<tr><td class="faint">' + (k + 1) + '</td>' +
-        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + '</td>' +
+        '<td style="min-width:200px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-l="' + k + '" data-f="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อ / บาร์โค้ด" autocomplete="off" aria-label="ของ แถว ' + (k + 1) + '">' + (miss ? '<span class="sub" style="color:var(--bad)">ไม่พบของนี้</span>' : '') + (inK && l.item && poSel(l, k) ? '<div class="po-sm">' + poSel(l, k) + '</div>' : '') + '</td>' +
         '<td class="num hide-sm">' + (i ? f(i.qty) : '') + '</td>' +
-        '<td><input class="cell num' + (over ? ' bad' : '') + '" inputmode="decimal" data-l="' + k + '" data-f="qty" value="' + esc(l.qty) + '" aria-label="จำนวน แถว ' + (k + 1) + '">' + (over ? '<span class="sub" style="color:var(--bad)">เกินที่เหลือ</span>' : '') + '</td>' +
+        '<td><input class="cell num' + (over || pover ? ' bad' : '') + '" inputmode="decimal" data-l="' + k + '" data-f="qty" value="' + esc(l.qty) + '" aria-label="จำนวน แถว ' + (k + 1) + '">' + (over ? '<span class="sub" style="color:var(--bad)">เกินที่เหลือ</span>' : pover ? '<span class="sub" style="color:var(--bad)">เกินค้าง ' + f(lp.left) + '</span>' : '') + '</td>' +
         '<td class="hide-sm">' + (i ? esc(i.unit) : '') + '</td>' +
-        (inK ? '<td class="hide-sm"><input class="cell num" inputmode="decimal" data-l="' + k + '" data-f="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' : '') +
+        (inK ? poCell(l, k) + (lp ? '<td class="num hide-sm faint">ตามใบ' + (lp.line.price > 0 ? ' ' + f(lp.line.price) : '') + '</td>'
+          : '<td class="hide-sm"><input class="cell num" inputmode="decimal" data-l="' + k + '" data-f="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>') : '') +
         '<td class="hide-sm"><input class="cell" data-l="' + k + '" data-f="note" value="' + esc(l.note) + '" maxlength="120" aria-label="หมายเหตุแถว"></td>' +
         '<td>' + (l.q.trim() ? '<button type="button" class="x" data-del="' + k + '" aria-label="ลบแถว">✕</button>' : '') + '</td></tr>';
     });
     $('m-grid').innerHTML = h + '</tbody>';
+    $('m-ponote').hidden = !anyPO;
     var n = MV.lines.filter(function (l) { return l.item && TS.parseNum(l.qty) > 0; }).length;
     $('m-sum').textContent = n ? n + ' รายการ' : '';
   }
@@ -1257,7 +1284,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }).join('') + '</tbody></table></div>';
   }
   async function saveMove(btn) {
-    var lines = [], bad = [];
+    var lines = [], src = [], bad = [];
     MV.lines.forEach(function (l, k) {
       if (!l.q.trim() && String(l.qty).trim() === '') return;
       if (!l.item) { bad.push('แถว ' + (k + 1) + ' ไม่พบของ'); return; }
@@ -1265,16 +1292,44 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (!(q > 0)) { bad.push(item(l.item).name + ' ใส่จำนวน'); return; }
       var o = { item: l.item, qty: q };
       if (l.note.trim()) o.note = l.note.trim();
-      if (MV.kind === 'in' && String(l.price).trim() !== '') { var p = TS.parseNum(l.price); if (p == null || p < 0) { bad.push(item(l.item).name + ' ราคาไม่ถูก'); return; } o.price = p; }
-      lines.push(o);
+      if (MV.kind === 'in' && !linePO(l) && String(l.price).trim() !== '') { var p = TS.parseNum(l.price); if (p == null || p < 0) { bad.push(item(l.item).name + ' ราคาไม่ถูก'); return; } o.price = p; }
+      lines.push(o); src.push(l);
     });
     if (bad.length) return toast('⚠ ' + bad.join(' · '), true);
     if (!lines.length) return toast('ยังไม่มีรายการ', true);
     var who = $('m-who').value.trim();
     if (MV.kind !== 'in' && !who) { $('m-who').focus(); return toast('⚠ ใส่ชื่อ' + (MV.kind === 'out' ? 'คนเบิก' : 'คนคืน'), true); }
+    // รับเข้า: แถวที่ผูกใบสั่ง → รับตามใบ (ตัดค้างรับในใบนั้นด้วย ไม่เบิ้ลตอนรับตามใบอีก) · ที่เหลือ → รับเข้าธรรมดา
+    var parts = [];
+    if (MV.kind === 'in') {
+      var byPO = {}, plain = { lines: [], src: [] };
+      lines.forEach(function (o, j) {
+        var lp = linePO(src[j]), nm = item(o.item).name;
+        if (!lp) { plain.lines.push(o); plain.src.push(src[j]); return; }
+        var g = byPO[lp.po.id] || (byPO[lp.po.id] = { po: lp.po, lines: [], src: [] });
+        if (g.lines.some(function (x) { return x.item === o.item; })) { bad.push(nm + ' ซ้ำในใบ ' + lp.po.no + ' — รวมเป็นแถวเดียว'); return; }
+        if (o.qty > lp.left) { bad.push(nm + ' เกินค้างรับในใบ ' + lp.po.no + ' (ค้าง ' + f(lp.left) + ') — แก้จำนวน หรือเลือก "ไม่ใช่ของใบสั่ง"'); return; }
+        var x = { item: o.item, qty: o.qty }; if (o.note) x.note = o.note;
+        g.lines.push(x); g.src.push(src[j]);
+      });
+      if (bad.length) return toast('⚠ ' + bad.join(' · '), true);
+      Object.keys(byPO).forEach(function (id) { parts.push(byPO[id]); });
+      if (plain.lines.length) parts.push(plain);
+    } else parts.push({ lines: lines, src: src });
     await busy(btn, async function () {
-      var r = await api.post(MV.kind, $('m-day').value, lines, who, $('m-doc').value, $('m-note').value);
-      toast('✓ ' + ({ out: 'เบิก', in: 'รับเข้า', ret: 'คืน' })[MV.kind] + 'แล้ว ' + r.moves.length + ' รายการ', false, MV.kind === 'in' ? 'st-delivery' : '');
+      var day = $('m-day').value, doc = $('m-doc').value, note = $('m-note').value, n = 0, nos = [];
+      try {
+        for (var j = 0; j < parts.length; j++) {
+          var P = parts[j], r = P.po ? await api.receivePO(P.po.id, day, P.lines, doc, note) : await api.post(MV.kind, day, P.lines, who, doc, note);
+          n += r.moves.length; if (P.po) nos.push(P.po.no);
+          MV.lines = MV.lines.filter(function (l) { return P.src.indexOf(l) < 0; });   // ส่วนที่บันทึกแล้วออกจากฟอร์ม — กดบันทึกซ้ำไม่เบิ้ล
+        }
+      } catch (e) {
+        if (!n) throw e;
+        await reload();
+        return toast('⚠ บันทึกแล้ว ' + n + ' รายการ · ที่เหลือในฟอร์มยังไม่บันทึก: ' + errText(e), true);
+      }
+      toast('✓ ' + ({ out: 'เบิก', in: 'รับเข้า', ret: 'คืน' })[MV.kind] + 'แล้ว ' + n + ' รายการ' + (nos.length ? ' · ตัดค้างรับใบ ' + nos.join(', ') : ''), false, MV.kind === 'in' ? 'st-delivery' : '');
       MV.lines = []; $('m-doc').value = ''; $('m-note').value = '';
       await reload();
       var first = $('m-grid').querySelector('[data-f="q"]'); if (first) first.focus();
@@ -1284,7 +1339,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('m-save').addEventListener('click', function () { saveMove(this); });
   $('m-clear').addEventListener('click', function () { if (MV.lines.some(function (l) { return l.q.trim(); }) && !confirm('ล้างรายการที่กรอกไว้?')) return; MV.lines = []; renderMove(); });
   $('m-grid').addEventListener('change', function (e) {
-    var t = e.target; if (!t.matches('[data-f="q"]')) return;
+    var t = e.target;
+    if (t.matches('[data-f="po"]')) { MV.lines[+t.getAttribute('data-l')].po = t.value; return drawLines(); }
+    if (!t.matches('[data-f="q"]')) return;
     var l = MV.lines[+t.getAttribute('data-l')]; setLineItem(l, t.value); ensureBlank(); drawLines();
     var q = $('m-grid').querySelector('[data-l="' + t.getAttribute('data-l') + '"][data-f="qty"]'); if (q && l.item) q.focus();
   });
@@ -1293,7 +1350,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var l = MV.lines[+t.getAttribute('data-l')], fld = t.getAttribute('data-f');
     if (fld === 'q') { l.q = t.value; var i = TS.matchItem(D.items, t.value); l.item = i && (i.barcode === t.value.trim() || i.name === t.value) ? i.id : l.item && item(l.item) && item(l.item).name === t.value ? l.item : ''; }
     else l[fld] = t.value;
-    if (fld === 'qty') { var it = l.item && item(l.item); t.classList.toggle('bad', !!it && MV.kind === 'out' && TS.parseNum(t.value) > it.qty); }
+    if (fld === 'qty') { var it = l.item && item(l.item), lp = linePO(l); t.classList.toggle('bad', !!it && (MV.kind === 'out' ? TS.parseNum(t.value) > it.qty : !!lp && TS.parseNum(t.value) > lp.left)); }
     var n = MV.lines.filter(function (x) { return x.item && TS.parseNum(x.qty) > 0; }).length;
     $('m-sum').textContent = n ? n + ' รายการ' : '';
   });
@@ -2112,7 +2169,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           : p.due ? TS.thDay(p.due, t) : '—') + (late ? ' (เลย)' : '') +
           (late && nr && isHead() ? '<button type="button" class="btn sm po-mv" data-po="move" data-id="' + p.id + '" title="ย้ายที่ร้านส่งขาดไปรวมกับงวดถัดไป">↪ ย้ายที่ขาด</button>' : '') + '</td>' +
         '<td class="num hide-sm">' + p.lines.length + '</td><td class="num">' + (q ? Math.round(g / q * 100) : 0) + '%</td><td class="num hide-sm">' + TS.money(v) + '</td>' +
-        '<td>' + tag(st[0], st[1]) + '</td><td style="white-space:nowrap">' + acts + '</td>' +
+        '<td>' + tag(st[0], st[1]) + ((p.status === 'open' || p.status === 'part') && TS.looseIn(p, D.moves).length ? ' <span title="มีรับเข้าไม่ผูกใบ หลังวันสั่ง — กดรับของดูรายละเอียด">' + tag('warn', 'อาจรับซ้ำ') + '</span>' : '') + '</td><td style="white-space:nowrap">' + acts + '</td>' +
         '<td class="ctr"><button type="button" class="ib" data-poopen="' + p.id + '" aria-expanded="' + !!open + '" aria-label="รายการในใบ">i</button></td></tr>';
       var hasPlan = !!nr || TS.poRounds(p).length > 0;
       if (open) h += '<tr class="det"><td colspan="10"><table class="t" style="background:transparent"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th><th class="num">ราคา/หน่วย</th>' + (hasPlan ? '<th>งวดส่ง (รับแล้ว / ตามแผน)</th>' : '') + '</tr></thead><tbody>' +
@@ -2607,6 +2664,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       });
       if (bad2.length) return dlgErr('จำนวนไม่ถูกต้อง: ' + bad2.join(', '));
       if (!lines2.length) return dlgErr('ใส่จำนวนที่รับครั้งนี้');
+      var lz = looseBy(p), dup = lines2.filter(function (l) { return lz[l.item]; }).map(function (l) { var i = item(l.item); return (i ? i.name : l.item) + ' (รับไปแล้ว +' + f(lz[l.item].qty) + ')'; });
+      if (dup.length && !confirm('อาจรับซ้ำ: ' + dup.join(', ') + ' ถูกรับเข้าผ่านหน้าเบิก/รับไปแล้ว\n\nOK = รับตามใบนี้ต่อ — ถ้าเป็นของล็อตเดียวกัน ต้องให้หัวหน้ากลับรายการแถวรับเข้านั้นในแท็บประวัติด้วย ไม่งั้นยอดคงเหลือเบิ้ล\nCancel = ยังไม่รับ')) return;
       b.disabled = true;
       try {
         var res = await api.receivePO(id, B.querySelector('[name="day"]').value, lines2, B.querySelector('[name="doc"]').value, B.querySelector('[name="note"]').value);
@@ -2637,6 +2696,19 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('dlg-b')._move = r;
     return true;
   }
+  /** รับเข้าที่ไม่ผูกใบ (ผ่านหน้าเบิก/รับ) ของในใบนี้ หลังวันสั่ง — รวมต่อของ */
+  function looseBy(p) {
+    var g = {};
+    TS.looseIn(p, D.moves).forEach(function (m) { var x = g[m.item] || (g[m.item] = { qty: 0, days: [] }); x.qty = TS.r2(x.qty + m.qty); if (x.days.indexOf(m.day) < 0) x.days.push(m.day); });
+    return g;
+  }
+  function looseBox(p, t) {
+    var g = looseBy(p), ks = Object.keys(g);
+    if (!ks.length) return '';
+    return '<div class="po-warn"><b>⚠ อาจรับซ้ำ</b> — ของในใบนี้ถูกรับเข้าผ่านหน้าเบิก/รับ (ไม่ได้ผูกใบ) หลังวันสั่งแล้ว: ' +
+      ks.map(function (k) { var i = item(k); return '<b>' + esc(i ? i.name : k) + ' +' + f(g[k].qty) + '</b> (' + g[k].days.map(function (d) { return TS.thDay(d, t); }).join(', ') + ')'; }).join(' · ') +
+      '<br>ถ้าเป็นของล็อตเดียวกัน: รับตามใบนี้ แล้วให้หัวหน้า <b>กลับรายการ</b> แถวรับเข้านั้นในแท็บประวัติ — ทำตามลำดับนี้ ยอดคงเหลือไม่เบิ้ล</div>';
+  }
   function recvForm(p) {
     var t = today(), rq = {}, plan = TS.poRounds(p).length > 0;
     var rows = p.lines.map(function (l) {
@@ -2646,7 +2718,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(left) + '</td>' + rd +
         '<td style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + (q || '') + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
     }).join('');
-    var body = '<div class="form"><label class="lbl">วันที่รับ<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
+    var body = looseBox(p, t) + '<div class="form"><label class="lbl">วันที่รับ<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
       '<label class="lbl">เลขใบส่งของ<input class="inp" name="doc" maxlength="40" placeholder="ว่าง = ใช้เลขใบสั่ง"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120"></label></div>' +
       '<div class="wrap free" style="margin-top:10px"><table class="t"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th>' + (plan ? '<th>ตามงวด</th>' : '') + '<th class="num">รับครั้งนี้</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +

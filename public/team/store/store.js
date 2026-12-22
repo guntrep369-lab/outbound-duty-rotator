@@ -5,6 +5,8 @@
  *   kindOf(m)                         ชื่อรายการของแถว (แถวนับตัดเบิก = นับตัดเบิก / นับเกิน / นับตรง)
  *   live(moves)                       แถวที่ยังนับ — ตัดคู่ "กลับรายการ" ออก (แถวเดิม + แถวกลับ ลงวันเดียวกันจึงหักล้างกันพอดี)
  *   onOrder(po)                       {id: ค้างรับ} จากใบสั่งที่ยังเปิด
+ *   poOpenFor(po, id)                 [{po, line, left}] ใบที่ยังค้างรับของนี้ เก่าสุดก่อน
+ *   looseIn(p, moves)                 รับเข้าไม่ผูกใบ ของในใบนี้ ตั้งแต่วันสั่ง (อาจรับซ้ำ)
  *   plan(items, moves, po, o)         ควรสั่งอะไร เท่าไร ภายในวันไหน · o = {today, from, days, cover}
  *                                     ของที่นับตัดเบิก: ใช้ต่อวันคิดตามรอบนับ (หลังวันนับก่อน .. วันนับล่าสุด) · qty = คงเหลือคาดวันนี้ (book = ในระบบ · last = วันนับล่าสุด)
  *
@@ -100,6 +102,22 @@
       (p.lines || []).forEach(function (l) { var left = r2(l.qty - l.got); if (left > 0) o[l.item] = r2((o[l.item] || 0) + left); });
     });
     return o;
+  }
+
+  /** ใบสั่งที่ยังค้างรับของนี้ เก่าสุดก่อน (วันสั่ง แล้วเลขใบ) — [{ po, line, left }] · หน้าเบิก/รับ ผูกรับเข้ากับใบแรกให้เอง */
+  function poOpenFor(po, id) {
+    var out = [];
+    (po || []).forEach(function (p) {
+      if (p.status !== 'open' && p.status !== 'part') return;
+      (p.lines || []).forEach(function (l) { var left = r2(l.qty - l.got); if (l.item === id && left > 0) out.push({ po: p, line: l, left: left }); });
+    });
+    return out.sort(function (a, b) { return a.po.day < b.po.day ? -1 : a.po.day > b.po.day ? 1 : a.po.id - b.po.id; });
+  }
+  /** รับเข้าที่ไม่ผูกใบสั่ง (ยังไม่กลับรายการ) ของที่อยู่ในใบนี้ ตั้งแต่วันสั่ง — อาจเป็นของใบนี้ที่รับผ่านหน้าเบิก/รับไปแล้ว (กดรับตามใบอีก = เบิ้ล) */
+  function looseIn(p, moves) {
+    var ids = {};
+    (p && p.lines || []).forEach(function (l) { ids[l.item] = 1; });
+    return live(moves).list.filter(function (m) { return m.kind === 'in' && !m.po && ids[m.item] && m.day >= p.day; });
   }
 
   /** ใช้ไปเท่าไรต่อของในช่วงวัน (เบิก − คืน) */
@@ -772,7 +790,7 @@
 
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
-    r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
+    r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
     parseTSV: parseTSV, parseNum: parseNum, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,

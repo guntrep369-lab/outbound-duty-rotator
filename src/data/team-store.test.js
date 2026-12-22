@@ -387,6 +387,39 @@ describe('store.js — ใบสั่งทั้งเดือน แบ่�
   });
 });
 
+describe('store.js — รับเข้าจากหน้าเบิก/รับ ผูกใบสั่ง (กันค้างรับเก่า / รับเบิ้ล)', () => {
+  const po = (id, no, day, status, lines) => ({ id, no, sup: 'ร้านสมมติ', day, status, lines });
+  const P = [
+    po(3, 'PO-3', '2026-12-15', 'open', [{ item: 'S0001', qty: 40, got: 0 }]),
+    po(1, 'PO-1', '2026-12-10', 'part', [{ item: 'S0001', qty: 20, got: 20 }, { item: 'S0002', qty: 30, got: 5 }]),
+    po(2, 'PO-2', '2026-12-10', 'open', [{ item: 'S0001', qty: 10, got: 4 }]),
+    po(4, 'PO-4', '2026-12-01', 'done', [{ item: 'S0001', qty: 9, got: 9 }]),
+    po(5, 'PO-5', '2026-12-01', 'cancel', [{ item: 'S0001', qty: 9, got: 0 }]),
+  ];
+
+  it('poOpenFor: เฉพาะใบเปิด / รับบางส่วนที่ยังค้างของนี้ · เก่าสุดก่อน (วันสั่ง แล้วเลขใบ) · ใบรับครบ / ยกเลิก / บรรทัดรับครบ ไม่เอา', () => {
+    expect(TS.poOpenFor(P, 'S0001').map((x) => [x.po.no, x.left])).toEqual([['PO-2', 6], ['PO-3', 40]]);
+    expect(TS.poOpenFor(P, 'S0002').map((x) => [x.po.no, x.left, x.line.qty])).toEqual([['PO-1', 25, 30]]);
+    expect(TS.poOpenFor(P, 'S0009')).toEqual([]);
+    expect(TS.poOpenFor(null, 'S0001')).toEqual([]);
+  });
+
+  it('looseIn: รับเข้าไม่ผูกใบ ของในใบ ตั้งแต่วันสั่ง · ที่กลับรายการแล้ว / ผูกใบ / ก่อนวันสั่ง / ของอื่น ไม่นับ', () => {
+    seq = 0;
+    const moves = [
+      mv('2026-12-09', 'S0002', 'in', 10),                 // ก่อนวันสั่ง
+      mv('2026-12-12', 'S0002', 'in', 30),                 // ← อาจรับซ้ำ
+      mv('2026-12-12', 'S0002', 'in', 5, { po: 1 }),       // รับตามใบ
+      mv('2026-12-13', 'S0007', 'in', 8),                  // ของไม่อยู่ในใบ
+      mv('2026-12-14', 'S0002', 'out', -3, { who: 'สมมติ' }),
+      mv('2026-12-15', 'S0002', 'in', 7),                  // กลับรายการแล้ว
+    ];
+    moves.push(mv('2026-12-15', 'S0002', 'undo', -7, { undo: moves[5].id }));
+    expect(TS.looseIn(P[1], moves).map((m) => [m.day, m.item, m.qty])).toEqual([['2026-12-12', 'S0002', 30]]);
+    expect(TS.looseIn(P[0], moves)).toEqual([]);
+  });
+});
+
 describe('store.js — 🛡 จุดสั่งแนะนำ (ของกันขาด)', () => {
   const D = (n) => TS.addDays(T, n);   // T = ศ. 11 ธ.ค.
   // กล่อง: นับตัดทุกศุกร์ · เทป: เบิกทุกอังคาร + ใบสั่งแบ่ง 4 งวด ร้านช้า 2 งวด (2 + 4 วัน) · ถุงมือ: ข้อมูลไม่ถึง 4 สัปดาห์ · S0004 ไม่มียอดใช้
@@ -550,6 +583,18 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("spBusy = false; spTried[X.need] = true;");
     expect(html).toContain("S: TS.supScore(D.po, D.moves, from, t)");
     expect(html).toMatch(/download\('คลังของใช้-คะแนนร้าน-'/);
+  });
+
+  it('รับเข้า (เบิก/รับ): ของที่มีใบสั่งค้างรับผูกใบเก่าสุดให้ → รับตามใบ (ตัดค้างรับ) · เลือกไม่ใช่ของใบสั่งได้ · เกินค้างไม่บันทึก · รับตามใบเตือนอาจรับซ้ำ', () => {
+    expect(html).toContain("return ops.filter(function (x) { return String(x.po.id) === String(l.po); })[0] || ops[0] || null;");
+    expect(html).toContain('ไม่ใช่ของใบสั่ง</option>');
+    expect(html).toContain("P.po ? await api.receivePO(P.po.id, day, P.lines, doc, note) : await api.post(MV.kind, day, P.lines, who, doc, note)");
+    expect(html).toContain("MV.lines = MV.lines.filter(function (l) { return P.src.indexOf(l) < 0; });");
+    expect(html).toContain("if (o.qty > lp.left) { bad.push(");
+    expect(html).toContain("var body = looseBox(p, t) + ");
+    expect(html).toContain("if (dup.length && !confirm('อาจรับซ้ำ: '");
+    expect(html).toContain("tag('warn', 'อาจรับซ้ำ')");
+    expect(html).toContain('<div class="po-sm">');
   });
 
   it('🛡 จุดสั่ง: มุมมองที่ 4 ในสั่งซื้อ (#order/safe) · หัวหน้าติ๊กแล้วบันทึกแค่ min_qty · ใช้ปกติมีปุ่มเตือนจุดสั่งไม่พอ', () => {
