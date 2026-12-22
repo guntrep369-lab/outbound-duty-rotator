@@ -20,7 +20,7 @@
   var PREFIX = 'roster/';
   var META = PREFIX + 'meta';
   // headTasks / headDone = งานหัวหน้า (team-tasks.js): รายการงาน · ติ๊กแล้วของแต่ละรอบ ("2026-12|ship" → ก้อนเดือน 2026-12)
-  var LISTS = ['employees', 'outsource', 'periods', 'holidays', 'extraPro', 'events', 'shiftDefs', 'headTasks'];
+  var LISTS = ['employees', 'outsource', 'periods', 'holidays', 'extraPro', 'events', 'hrWhy', 'shiftDefs', 'headTasks'];
   var MAPS = ['overrides', 'kpiData', 'minStaff', 'osExtra', 'shiftLog', 'late', 'ot', 'headDone'];
   var MONTH = /^(\d{4}-\d\d)(?:-\d\d)?(?:\||$)/;
   var CHUNK = 50;            // kv_save รับทีละไม่เกิน 50 ก้อน

@@ -225,6 +225,16 @@ html.tm-dark .oxn.ok{color:#86EFAC}
 .hrs-tbl td.hrs-g{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--surface2) 5px 7px)}
 .hrs-tbl td.miss{background:#fff7ed;color:#c2410c;font-weight:700}
 .hrs-tbl tr.na td{color:var(--txt3)}
+.hrs-tbl td.hrs-w{padding:2px 3px;text-align:left}
+.hrs-tbl td.hrs-w select,.hrs-tbl td.hrs-w input{font-size:11.5px;padding:3px 4px;width:100%;min-width:150px;max-width:240px}
+.hrs-tbl td.hrs-w select.auto{color:var(--txt2);font-style:italic}
+.hrs-tbl td.hrs-w button{border:0;background:none;color:#c2410c;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.hrs-bar .hrs-gear{margin-left:auto;font-size:12px;padding:5px 10px}
+.hrs-set{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;background:var(--surface2);font-size:12.5px;color:var(--txt2)}
+.hrs-set textarea{display:block;width:100%;font-size:12.5px;margin:6px 0 8px;resize:vertical}
+.hrs-set-r{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.hrs-set-r select{max-width:260px;font-size:12.5px;padding:4px 6px}
+.hrs-set-r .btn-ok{margin-left:auto}
 .hrs-tbl tbody tr.d0:not(:first-child) td{border-top:2px solid var(--border2)}
 .hrs-warn{font-size:12px;color:#b45309;margin-top:8px;display:flex;flex-direction:column;gap:3px}
 .hrs-warn textarea{width:100%;height:70px;font:12px monospace;margin-top:4px}
@@ -956,10 +966,20 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <label>ตั้งแต่ <input type="date" id="hrs-from" onchange="hrsRender()"></label>
       <label>ถึง <input type="date" id="hrs-to" onchange="hrsRender()"></label>
       <span class="rchips" id="hrs-chips" role="group" aria-label="เลือกวันเร็ว"></span>
+      <button type="button" class="btn-sec hrs-gear" id="hrs-gear" aria-expanded="false" aria-controls="hrs-set" onclick="hrsSet()">⚙ ตัวเลือกช่อง G</button>
+    </div>
+    <div class="hrs-set" id="hrs-set" hidden>
+      <label for="hrs-opts">ตัวเลือกช่อง G (เหตุผลเรียก OS เสริม) — วางจาก dropdown ในชีต HR บรรทัดละตัวเลือก ให้ตรงทุกตัวอักษร ไม่งั้นชีตไม่รับ</label>
+      <textarea id="hrs-opts" rows="5" placeholder="เช่น&#10;จัดสินค้าส่งออกประจำวัน /Pay day&#10;อื่นๆ" oninput="hrsOptSel()"></textarea>
+      <div class="hrs-set-r">
+        <label>วันปกติใช้ <select id="hrs-dn"></select></label>
+        <label>วันโปร / โปรบริษัทใช้ <select id="hrs-dp"></select></label>
+        <button type="button" class="btn-ok" onclick="hrsSaveOpts()">บันทึกตัวเลือก</button>
+      </div>
     </div>
     <div class="tbl-x"><table class="hrs-tbl" id="hrs-tbl"></table></div>
     <div class="hrs-warn" id="hrs-warn" role="status"></div>
-    <div class="ox-hint">ในชีต HR คลิกช่อง A ของแถวว่างแถวแรก แล้วกด Ctrl+V — ลงครบ 12 ช่อง (A–L) วันละ 2 แถว (Outbound เช้า / บ่าย) · ช่องเหตุผล (G–H) เว้นว่าง เลือกในชีตเหมือนเดิม</div>
+    <div class="ox-hint">ในชีต HR คลิกช่อง A ของแถวว่างแถวแรก แล้วกด Ctrl+V — ลงครบ 12 ช่อง (A–L) วันละ 2 แถว (Outbound เช้า / บ่าย) · G เหตุผล เลือกให้ตามวัน (ปกติ / วันโปร) เปลี่ยนได้ในตาราง · H ใส่เมื่อเลือก อื่นๆ · กะที่ไม่มี OS เสริม G ว่าง</div>
     <div class="modal-btns">
       <button type="button" class="btn-cancel" onclick="closeModal('hr-modal')">ปิด</button>
       <button type="button" class="btn-ok" id="hrs-copy" onclick="hrsCopy()">📋 คัดลอก</button>
@@ -1067,7 +1087,7 @@ var DEF_HOL=[
 var STORE_KEY='wms:team:roster';window.WMS_ROSTER_KEY=STORE_KEY;
 if(window.TeamSync)TeamSync.adopt(localStorage);   // เครื่องที่ใช้แอปทีมก่อนแยกคีย์: ย้ายของมา / ไม่มีก็ดึงใหม่ทั้งชุด
 var D={};try{D=JSON.parse(localStorage.getItem(STORE_KEY)||'null')||{};}catch(e){}
-var employees,outsource,periods,holidays,extraPro,events,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs,headTasks,headDone;
+var employees,outsource,periods,holidays,extraPro,events,hrWhy,overrides,kpiData,minStaff,osExtra,shiftLog,late,ot,shiftDefs,headTasks,headDone;
 // ชื่อกับเวลาของกะ และใช้ตั้งแต่คาบไหน — ดู wms-shifts.js · แก้ได้ในแท็บ "กะ"
 var SH=window.WmsShifts;
 // กฎของช่อง (วันโปรฯ วันหยุด จบคาบ เวลาวันสุดท้าย) อยู่ใน roster-calc.js — หน้า HR ใช้ไฟล์เดียวกัน
@@ -1088,6 +1108,8 @@ function useData(d){
   periods=arr(d.periods,DEF_PER);holidays=arr(d.holidays,DEF_HOL);extraPro=arr(d.extraPro,[]);
   // โปร / กิจกรรมบริษัทที่หัวหน้าเพิ่ม [{id, from, to, name, kind: promo|event}] — ขึ้นใต้ตารางกะ (ช่วงนี้มีอะไร)
   events=arr(d.events,[]);
+  // ตัวเลือกช่อง G ของชีต HR [{t, n: ใช้วันปกติ, p: ใช้วันโปร}] — หัวหน้าวางจาก dropdown ในชีต HR (หน้าต่าง 📋 ชีต HR)
+  hrWhy=arr(d.hrWhy,[]);
   overrides=obj(d.overrides);kpiData=obj(d.kpiData);minStaff=obj(d.minStaff);osExtra=obj(d.osExtra);
   // มาสายกี่นาที / OT กี่ชั่วโมง ของวัน|ชื่อ — ดู roster-people.js
   late=obj(d.late);ot=obj(d.ot);
@@ -1139,7 +1161,7 @@ function oxOtTip(d,sh,oo){var e=osExtra[oxK(d,sh)]||{};
   return RC.osOtText(oo)+(oo.hours?' ชม.':'')+(e.otNote?' · '+e.otNote:'')+(e.otBy?' · กรอกในสมุดกะ โดย '+e.otBy+(e.otAt?' '+stamp(e.otAt):''):'');}
 var _osMigrated=useData(D);
 
-function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,events:events,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}
+function _data(){return {employees:employees,outsource:outsource,periods:periods,holidays:holidays,extraPro:extraPro,events:events,hrWhy:hrWhy,overrides:overrides,kpiData:kpiData,minStaff:minStaff,osExtra:osExtra,shiftLog:shiftLog,late:late,ot:ot,shiftDefs:shiftDefs,headTasks:headTasks,headDone:headDone,savedAt:Date.now()};}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 // done = เพิ่งบันทึกสำเร็จ เครื่องหมายถูกวาดตัวเอง · ผิดสั่นครั้งเดียวตอนเพิ่งพัง ลองใหม่แล้วพังซ้ำไม่สั่นอีก
 function setSaveState(cls,txt,done){var el=document.getElementById('save-state');var was=el.classList.contains('err');el.className='rs-saved'+(cls?' '+cls:'');el.textContent=txt;
@@ -1180,7 +1202,8 @@ function hrLink(){
 }
 // ── 📋 คัดลอกลงชีต HR ──
 /* ชีตที่ HR ให้หัวหน้ากรอกทุกวัน (วันที่ · แผนก · คนมา · OS เสริม · OT) — คิดจากตารางกะ (RosterCalc.hrDay)
-   คัดลอกเป็นข้อความคั่นแท็บ แถวละกะ (แผนก Outbound เช้า / บ่าย) ไปวางที่ช่อง A ในชีต ลงครบ 12 ช่อง · เหตุผล G–H เว้นว่างให้เลือกในชีต
+   คัดลอกเป็นข้อความคั่นแท็บ แถวละกะ (แผนก Outbound เช้า / บ่าย) ไปวางที่ช่อง A ในชีต ลงครบ 12 ช่อง
+   G เหตุผล: ตัวเลือกจาก hrWhy (หัวหน้าวางจากชีต) เลือกให้ตามวันปกติ / วันโปร · เปลี่ยนรายแถวได้ (osExtra.why) · H เมื่อเลือก อื่นๆ (osExtra.whyNote)
    OS เสริมที่ขอไว้แต่ยังไม่ใส่มาจริง ช่อง F ว่าง + เตือน — ไม่เดาตัวเลขให้ HR
    เปิดจากปุ่มบนสุด: ก่อนเที่ยงเป็นเมื่อวาน (กะบ่ายจบเที่ยงคืน) หลังเที่ยงเป็นวันนี้ · เปิดจากบอร์ดรายวัน = วันที่ดูอยู่ */
 var _hrsRows=[];
@@ -1189,7 +1212,7 @@ var HRS_COLS=[['A','วันที่'],['B','แผนก'],['C','พนัก
 function openHrs(d){
   if(!d){var t=today();d=new Date().getHours()<12?addD(t,-1):t;}
   document.getElementById('hrs-from').value=d;document.getElementById('hrs-to').value=d;
-  closeInline();closeCell();hrsRender();
+  closeInline();closeCell();hrsSet(!whyOpts().length);hrsRender();
   document.getElementById('hr-modal').classList.add('open');
 }
 function hrsPick(a,b){var t=today();document.getElementById('hrs-from').value=addD(t,a);document.getElementById('hrs-to').value=addD(t,b);hrsRender();}
@@ -1200,7 +1223,7 @@ function hrsRender(){
   document.getElementById('hrs-chips').innerHTML=[['เมื่อวาน',-1,-1],['วันนี้',0,0],['7 วันก่อน',-7,-1]].map(function(c){
     return '<button type="button" class="rchip" aria-pressed="'+(f===addD(td,c[1])&&t===addD(td,c[2]))+'" onclick="hrsPick('+c[1]+','+c[2]+')">'+c[0]+'</button>';}).join('');
   var h='<thead><tr class="hrs-col">'+HRS_COLS.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+'</tr><tr>'+
-    HRS_COLS.map(function(c){return '<th>'+c[1]+'</th>';}).join('')+'</tr></thead><tbody>',warn=[];
+    HRS_COLS.map(function(c){return '<th>'+c[1]+'</th>';}).join('')+'</tr></thead><tbody>',warn=[],noWhy=0;
   _hrsRows=[];
   days.forEach(function(d){
     var rs=RC.hrDay(data,d);
@@ -1212,15 +1235,65 @@ function hrsRender(){
       _hrsRows.push(r);
       h+='<tr'+(k?'':' class="d0"')+'>'+RC.hrCells(r).map(function(v,i){
         if(i===5&&r.miss)return '<td class="miss" title="ยังไม่ใส่ OS เสริมมาจริง — ช่องนี้จะว่าง">?</td>';
-        if(i===6||i===7)return '<td class="hrs-g" title="เว้นว่าง — เลือกในชีต HR"></td>';
+        if(i===6)return hrsWhyCell(r,data);
+        if(i===7)return hrsNoteCell(r);
         return '<td>'+esc(String(v))+'</td>';}).join('')+'</tr>';
+      if(r.req>0||r.got>0){if(!r.why&&(osExtra[r.date+'|'+r.shift]||{}).why!=='-')noWhy++;}
     });
   });
   if(!days.length)h+='<tr class="na"><td colspan="12">เลือกวันก่อน</td></tr>';
+  if(noWhy)warn.unshift('ช่อง G ยังว่าง '+noWhy+' แถว — กด ⚙ ตัวเลือกช่อง G วางรายการจากชีต HR แล้วเลือกตัวที่ใช้วันปกติ (หรือเลือกในตารางทีละแถว)');
   document.getElementById('hrs-tbl').innerHTML=h+'</tbody>';
   document.getElementById('hrs-warn').innerHTML=warn.map(function(w){return '<div>⚠ '+esc(w)+'</div>';}).join('');
   var b=document.getElementById('hrs-copy');b.disabled=!_hrsRows.length;
   b.textContent='📋 คัดลอก'+(_hrsRows.length>1?' '+_hrsRows.length+' แถว':'');
+}
+/* ช่อง G — เลือกเหตุผลรายแถว: ค่าแรก = อัตโนมัติ (ตามวันปกติ / วันโปร) · เลือกเอง = osExtra.why · (ไม่ใส่) = '-'
+   เหตุผลที่เลือกไว้แต่ไม่อยู่ในตัวเลือกแล้ว (HR เปลี่ยนรายการ) ขึ้น ⚠ ให้เห็น */
+function whyOpts(){return hrWhy.filter(function(x){return x&&typeof x.t==='string'&&x.t;}).map(function(x){return x.t;});}
+function hrsWhyCell(r,data){
+  var k=r.date+'|'+r.shift,e=osExtra[k]||{},ex=typeof e.why==='string'?e.why:'',has=r.req>0||r.got>0,L=whyOpts();
+  if(!has&&!ex)return '<td class="hrs-g" title="กะนี้ไม่มี OS เสริม — เว้นว่าง"></td>';
+  if(!L.length&&!ex)return '<td class="miss hrs-w"><button type="button" onclick="hrsSet(true)">ตั้งตัวเลือก</button></td>';
+  var e2=Object.assign({},e);delete e2.why;var au=RC.hrWhy(data,r.date,e2,has).t;
+  var o='<option value="">'+esc(au?'อัตโนมัติ: '+au:'อัตโนมัติ (ว่าง)')+'</option>'+
+    L.map(function(t){return '<option value="'+esc(t)+'"'+(t===ex?' selected':'')+'>'+esc(t)+'</option>';}).join('');
+  if(ex&&ex!=='-'&&L.indexOf(ex)<0)o+='<option value="'+esc(ex)+'" selected>⚠ '+esc(ex)+' (ไม่อยู่ในตัวเลือกแล้ว)</option>';
+  o+='<option value="-"'+(ex==='-'?' selected':'')+'>(ไม่ใส่)</option>';
+  return '<td class="hrs-w"><select class="'+(ex?'':'auto')+'" aria-label="เหตุผล '+esc(r.dept+' '+r.date)+'" onchange="hrsWhy('+jsAttr(k)+',this.value)">'+o+'</select></td>';
+}
+function hrsNoteCell(r){
+  if(r.why.indexOf('อื่น')<0)return '<td class="hrs-g" title="ใส่เมื่อเลือก อื่นๆ"></td>';
+  var k=r.date+'|'+r.shift,v=(osExtra[k]||{}).whyNote||'';
+  return '<td class="hrs-w"><input type="text" maxlength="80" value="'+esc(v)+'" placeholder="รายละเอียด" aria-label="รายละเอียด '+esc(r.dept+' '+r.date)+'" onchange="hrsNote('+jsAttr(k)+',this.value)"></td>';
+}
+function hrsPut(k,f,v){var e=osExtra[k]||{};if(v)e[f]=v;else delete e[f];if(RC.oxEmpty(e))delete osExtra[k];else osExtra[k]=e;changed();hrsRender();}
+function hrsWhy(k,v){hrsPut(k,'why',v);}
+function hrsNote(k,v){hrsPut(k,'whyNote',String(v||'').trim());}
+/* ⚙ ตัวเลือกช่อง G — วางรายการจาก dropdown ในชีต HR · เลือกตัวที่ใช้วันปกติ / วันโปร */
+function hrsSet(open){
+  var p=document.getElementById('hrs-set');if(open===undefined)open=p.hidden;
+  p.hidden=!open;document.getElementById('hrs-gear').setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  document.getElementById('hrs-opts').value=whyOpts().join('\n');
+  var n=hrWhy.filter(function(x){return x&&x.n;})[0],q=hrWhy.filter(function(x){return x&&x.p;})[0];
+  hrsOptSel(n?n.t:'',q?q.t:'');
+}
+function hrsLines(){
+  var seen={};return document.getElementById('hrs-opts').value.split(/\r?\n/).map(function(t){return t.replace(/\t/g,' ').trim();})
+    .filter(function(t){if(!t||seen[t])return false;seen[t]=1;return true;});
+}
+function hrsOptSel(dn,dp){
+  var L=hrsLines(),a=document.getElementById('hrs-dn'),b=document.getElementById('hrs-dp');
+  if(dn===undefined)dn=a.value;if(dp===undefined)dp=b.value;
+  var opt=function(cur,none){return '<option value="">'+none+'</option>'+L.map(function(t){return '<option value="'+esc(t)+'"'+(t===cur?' selected':'')+'>'+esc(t)+'</option>';}).join('');};
+  a.innerHTML=opt(dn,'— ไม่เลือก —');b.innerHTML=opt(dp,'— ใช้ตัววันปกติ —');
+}
+function hrsSaveOpts(){
+  var L=hrsLines(),dn=document.getElementById('hrs-dn').value,dp=document.getElementById('hrs-dp').value;
+  hrWhy=L.map(function(t){var x={t:t};if(t===dn)x.n=true;if(t===dp)x.p=true;return x;});
+  changed();hrsSet(false);hrsRender();
+  setSaveState('ok','⚙ บันทึกตัวเลือกช่อง G '+L.length+' ตัวเลือกแล้ว',true);
 }
 /* คัดลอกลงคลิปบอร์ด — เบราว์เซอร์ไม่ยอมก็เปิดกล่องข้อความให้กด Ctrl+C เอง */
 function copyText(t){

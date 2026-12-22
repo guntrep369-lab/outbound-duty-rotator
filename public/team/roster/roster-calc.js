@@ -216,12 +216,32 @@
    * แถวชีต HR ของวัน d — แยกกะ แถวละกะ ตามลำดับกะ (เช้า บ่าย) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
    * แผนก (B) = dept + ชื่อกะสั้น เช่น "Outbound เช้า" / "Outbound บ่าย" — ตรงกับตัวเลือกในชีต HR
    * ลำดับคอลัมน์ตามชีต (hrCells): A วันที่ · B แผนก · C พนักงานประจำที่มา · D OS ประจำที่มา · E OS เสริมขอ ·
-   * F OS เสริมมาจริง · G เหตุผลเรียก OS เสริม · H รายละเอียด (G–H ว่างไว้ หัวหน้าเลือกในชีต) ·
+   * F OS เสริมมาจริง · G เหตุผลเรียก OS เสริม · H รายละเอียด (ถ้าเลือก อื่นๆ) ·
    * I OT พนักงานประจำ (ชม.) · J คนทำ OT พนักงาน · K OT Outsource (ชม. — OS ประจำ + OS เสริม) · L คนทำ OT Outsource
    * คนมานับแบบเดียวกับแถว "มาทำงาน" (headcount) · OT แบ่งกะแบบเดียวกับสมุดกะ (otOf — ตามกลุ่มวันนั้น
    * เว้นแต่หัวหน้ากะอื่นกรอกให้) · miss = ขอ OS เสริมไว้แต่ยังไม่ใส่มาจริง → got เป็น null (ช่อง F ว่าง ไม่เดาตัวเลขให้ HR)
+   * G เหตุผล (hrWhy) · H รายละเอียดเมื่อเลือกตัวเลือกที่มีคำว่า "อื่น" (osExtra.whyNote)
    */
   var HR_SH = { morning: 'เช้า', evening: 'บ่าย' };
+  /** วันนี้นับเป็นวันโปรไหม (เลือกเหตุผล G) — วันโปรฯ ตามกติกา / ที่เพิ่มเอง / โปรบริษัท (events kind promo) */
+  function proDay(data, d) {
+    return isPro(d) || isXP(data.extraPro, d) || (data.events || []).some(function (e) {
+      return e && e.kind !== 'event' && typeof e.from === 'string' && e.from <= d && (typeof e.to === 'string' && e.to >= e.from ? e.to : e.from) >= d;
+    });
+  }
+  /**
+   * เหตุผลช่อง G ของกะ — ตัวเลือกมาจาก data.hrWhy = [{t: ข้อความตรงกับ dropdown ในชีต HR, n: ใช้วันปกติ, p: ใช้วันโปร}]
+   * กะนี้ไม่มี OS เสริม (ไม่ได้ขอ ไม่มีมา) = ว่าง · หัวหน้าเลือกเองไว้ (osExtra.why) ใช้ค่านั้น ('-' = ไม่ใส่)
+   * ไม่งั้นเลือกให้: วันโปร → ตัวที่ติ๊กวันโปร (ไม่มีใช้ตัววันปกติ) · วันอื่น → ตัวที่ติ๊กวันปกติ · คืน {t, auto}
+   */
+  function hrWhy(data, d, e, has) {
+    if (typeof e.why === 'string' && e.why) return { t: e.why === '-' ? '' : e.why, auto: false };
+    if (!has) return { t: '', auto: false };
+    var L = (Array.isArray(data.hrWhy) ? data.hrWhy : []).filter(function (x) { return x && typeof x.t === 'string' && x.t; });
+    var n = L.filter(function (x) { return x.n; })[0], p = L.filter(function (x) { return x.p; })[0];
+    var x = proDay(data, d) ? p || n : n;
+    return { t: x ? x.t : '', auto: true };
+  }
   function hrDay(data, d, dept) {
     if (!perAt(data, d)) return null;
     var X = data.osExtra || {}, num = function (v) { return typeof v === 'number' ? v : null; };
@@ -229,14 +249,16 @@
     return G.WmsShifts.IDS.map(function (id) {
       var hc = headcount(data, d, id), e = X[d + '|' + id] || {}, q = num(e.req), g = num(e.got), o = otOf(data, d, id);
       var st = o.people.filter(function (x) { return !x.os; }), os = o.people.filter(function (x) { return x.os; });
+      var w = hrWhy(data, d, e, !!q || !!g), note = typeof e.whyNote === 'string' ? e.whyNote.trim() : '';
       return { date: d, shift: id, dept: (dept || 'Outbound') + ' ' + (HR_SH[id] || id), staff: hc.staff, osr: hc.os,
         req: q || 0, got: g !== null ? g : q ? null : 0, miss: g === null && !!q,
+        why: w.t, whyAuto: w.auto, whyNote: w.t.indexOf('อื่น') >= 0 ? note : '',
         otStaffH: sum(st), otStaffN: st.length, otOsH: r2(sum(os) + o.os.hours), otOsN: os.length + o.os.people };
     });
   }
-  /** ช่อง A–L ของแถวชีต HR ตามลำดับในชีต — G เหตุผล / H รายละเอียด ว่าง */
+  /** ช่อง A–L ของแถวชีต HR ตามลำดับในชีต */
   function hrCells(r) {
-    return [r.date, r.dept, r.staff, r.osr, r.req, r.got === null ? '' : r.got, '', '', r.otStaffH, r.otStaffN, r.otOsH, r.otOsN];
+    return [r.date, r.dept, r.staff, r.osr, r.req, r.got === null ? '' : r.got, r.why || '', r.whyNote || '', r.otStaffH, r.otStaffN, r.otOsH, r.otOsN];
   }
   /** หลายแถว (แถวละกะ) เป็นข้อความคั่นแท็บ — วางในชีตแล้วลงช่อง A–L ของแต่ละแถวเอง (ไม่มีหัวตาราง) */
   function hrTsv(rows) {
@@ -290,17 +312,17 @@
     return { people: out, staffH: staffH, os: os, total: r2(staffH + os.hours),
       note: typeof e.otNote === 'string' ? e.otNote : '', by: e.otBy || '', at: e.otAt || 0 };
   }
-  /** ช่อง osExtra ที่ไม่เหลืออะไร — ลบ key ทิ้งได้ (ขอ / มาจริง / OT OS เสริม / หมายเหตุ / คนกรอก OT) */
+  /** ช่อง osExtra ที่ไม่เหลืออะไร — ลบ key ทิ้งได้ (ขอ / มาจริง / OT OS เสริม / หมายเหตุ / คนกรอก OT / เหตุผล HR) */
   function oxEmpty(e) {
     if (!e || typeof e !== 'object') return true;
     var w = e.otWho && typeof e.otWho === 'object' ? Object.keys(e.otWho).length : 0;
-    return e.req === undefined && e.got === undefined && !(Array.isArray(e.ot) && e.ot.length) && !e.otNote && !w;
+    return e.req === undefined && e.got === undefined && !(Array.isArray(e.ot) && e.ot.length) && !e.otNote && !w && !e.why && !e.whyNote;
   }
 
   G.RosterCalc = {
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, periodNotes: periodNotes, oxNeed: oxNeed, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, periodNotes: periodNotes, oxNeed: oxNeed, proDay: proDay, hrWhy: hrWhy, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

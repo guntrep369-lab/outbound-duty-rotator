@@ -146,6 +146,46 @@ describe('แถวชีต HR (hrDay / hrTsv) — แยกกะ แถวล
   });
 });
 
+describe('เหตุผลช่อง G ของชีต HR (hrWhy) — เลือกให้ตามวันปกติ / วันโปร · หัวหน้าเลือกเองชนะ', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const base = {
+    employees: [{ name: 'ก', group: 'A', dayOff: 0 }], outsource: [],
+    periods: [{ id: 'p1', start: '2026-12-01', groupA: 'morning' }], holidays: [], overrides: {}, ot: {}, shiftDefs: [],
+    hrWhy: [{ t: 'งานประจำวัน (สมมติ)', n: true }, { t: 'วันโปร (สมมติ)', p: true }, { t: 'อื่นๆ' }],
+    extraPro: [{ date: '2026-12-17' }],
+    events: [{ id: 'e1', from: '2026-12-21', to: '2026-12-23', name: 'โปรสมมติ', kind: 'promo' }, { id: 'e2', from: '2026-12-09', name: 'นับสต๊อก', kind: 'event' }],
+  };
+  const row = (osExtra, d, i = 0) => B.hrDay({ ...base, osExtra }, d)[i];
+  it('วันปกติ / วันโปรตามกติกา / วันโปรที่เพิ่มเอง / โปรบริษัท — กิจกรรมไม่นับเป็นวันโปร', () => {
+    expect(row({ '2026-12-08|morning': { req: 2 } }, '2026-12-08')).toMatchObject({ why: 'งานประจำวัน (สมมติ)', whyAuto: true });
+    expect(row({ '2026-12-12|morning': { req: 2 } }, '2026-12-12').why).toBe('วันโปร (สมมติ)');   // 12.12
+    expect(row({ '2026-12-17|morning': { got: 1 } }, '2026-12-17').why).toBe('วันโปร (สมมติ)');   // เพิ่มเอง · มาโดยไม่ได้ขอก็ต้องมีเหตุผล
+    expect(row({ '2026-12-22|morning': { req: 1 } }, '2026-12-22').why).toBe('วันโปร (สมมติ)');   // โปรบริษัท 21–23
+    expect(row({ '2026-12-09|morning': { req: 1 } }, '2026-12-09').why).toBe('งานประจำวัน (สมมติ)');
+  });
+  it('ไม่มี OS เสริม = ว่าง · ไม่ได้ติ๊กวันโปรใช้ตัววันปกติ · ยังไม่ตั้งตัวเลือก = ว่าง', () => {
+    expect(row({}, '2026-12-08')).toMatchObject({ why: '', whyAuto: false });
+    expect(row({ '2026-12-08|morning': { req: 0, got: 0 } }, '2026-12-08').why).toBe('');
+    const noPro = { ...base, hrWhy: [{ t: 'งานประจำวัน (สมมติ)', n: true }], osExtra: { '2026-12-12|morning': { req: 1 } } };
+    expect(B.hrDay(noPro, '2026-12-12')[0].why).toBe('งานประจำวัน (สมมติ)');
+    expect(B.hrDay({ ...base, hrWhy: undefined, osExtra: { '2026-12-08|morning': { req: 1 } } }, '2026-12-08')[0].why).toBe('');
+  });
+  it('หัวหน้าเลือกเอง: ใช้ค่านั้น · "-" = ไม่ใส่ · รายละเอียด H เฉพาะตัวเลือก อื่นๆ · ลงช่อง G H ของแถว', () => {
+    const r = row({ '2026-12-08|morning': { req: 2, got: 2, why: 'อื่นๆ', whyNote: ' ลูกค้าใหญ่เข้า ' } }, '2026-12-08');
+    expect([r.why, r.whyAuto, r.whyNote]).toEqual(['อื่นๆ', false, 'ลูกค้าใหญ่เข้า']);
+    expect(B.hrCells(r).slice(4, 8)).toEqual([2, 2, 'อื่นๆ', 'ลูกค้าใหญ่เข้า']);
+    expect(row({ '2026-12-08|morning': { req: 2, why: 'วันโปร (สมมติ)', whyNote: 'ไม่ใช้' } }, '2026-12-08').whyNote).toBe('');
+    expect(row({ '2026-12-08|morning': { req: 2, why: '-' } }, '2026-12-08')).toMatchObject({ why: '', whyAuto: false });
+  });
+  it('เหตุผลอย่างเดียวก็ยังเป็นช่องที่มีค่า (oxEmpty)', () => {
+    expect(B.oxEmpty({ why: 'อื่นๆ' })).toBe(false);
+    expect(B.oxEmpty({ whyNote: 'x' })).toBe(false);
+    expect(B.oxEmpty({})).toBe(true);
+  });
+});
+
 describe('OS เสริมที่ควรขอ (oxNeed) — ขั้นต่ำ − คนตามตาราง', () => {
   const w = {};
   for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
