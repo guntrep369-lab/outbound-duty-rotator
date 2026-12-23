@@ -354,7 +354,8 @@
   function supa(c) {
     async function rpc(name, args) {
       var r = await c.rpc(name, args || {});
-      if (r.error) throw fail(thai(r.error));
+      // code = รหัสที่ฐานข้อมูลตอบ (P0001 …) · ว่าง = เน็ตหลุด ไม่รู้ว่าลงแล้วหรือยัง — คลังของใช้ใช้กันเบิกซ้ำ
+      if (r.error) { var e = fail(thai(r.error)); e.code = String(r.error.code || ''); throw e; }
       return r.data;
     }
     async function rows(q) { var r = await q; if (r.error) throw fail(thai(r.error)); return r.data || []; }

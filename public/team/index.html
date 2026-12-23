@@ -1173,9 +1173,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   /** ลิงก์ในแอป — ใส่ ?team=demo ก่อน # */
   function hmHref(h) { var i = h.indexOf('#'); return i < 0 ? h + Q : h.slice(0, i) + Q + h.slice(i); }
-  /** ทางลัดคลังของใช้ — เบิก / คืน / รับเข้า · สแกนป้าย QR ที่ชั้น · ส่งมอบด่วน (เดิมต้องเข้า ฉัน ก่อน) */
+  /** ทางลัดคลังของใช้ — เบิกของ (มือถือ = ส่องป้าย QR ที่ชั้น เบิกเร็ว) · รับเข้า / คืน · ส่งมอบด่วน (เดิมต้องเข้า ฉัน ก่อน) */
   function hmStore() {
-    return '<div class="hm-st"><a class="btn" href="store/' + Q + '#move">📦 เบิก / รับของใช้</a><a class="btn" href="store/' + Q + '#move/scan">📷 สแกนป้าย</a>' +
+    return '<div class="hm-st"><a class="btn pri" href="store/' + Q + '#move/scan">📷 เบิกของ</a><a class="btn" href="store/' + Q + '#move/in">📦 รับเข้า / คืน</a>' +
       '<a class="btn" href="pickup/' + Q + '">🛵 ส่งมอบด่วน</a></div>';
   }
   function staffHome(t, d, now) {

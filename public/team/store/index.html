@@ -285,6 +285,39 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .scan .sbar{display:flex;gap:8px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0F172A;color:#fff;font-size:14px}
 .scan .sbar .btn{background:#1E293B;color:#fff;border-color:#334155}
 
+/* เบิกเร็ว (มือถือ): กล้องบน · ของที่หยิบกลาง · ปุ่มเบิกปุ่มเดียวล่าง — ทับเมนูล่างของแอป (901) อยู่ใต้ป้ายแจ้งผล (1000) */
+.qk{position:fixed;inset:0;z-index:950;background:var(--wms-bg);color:var(--wms-text);display:flex;flex-direction:column}
+.qk[hidden],.qk [hidden]{display:none!important}
+html.qk-on{overflow:hidden}
+.qk-h{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--wms-border)}
+.qk-h b{font-size:18px;white-space:nowrap} .qk-h label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--wms-muted)}
+.qk-h label .inp{flex:1;min-width:0;height:38px} .qk-h .x{width:44px;height:44px;font-size:18px;flex:none}
+.qk-h .inp[readonly]{border:0;background:none;padding:0;font-weight:600;color:var(--wms-text);pointer-events:none}
+.qk-cam{position:relative;height:34vh;min-height:190px;background:#000;overflow:hidden;flex:none}
+.qk-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.qk-cam .frame{position:absolute;left:50%;top:50%;width:min(56vw,26vh);height:min(56vw,26vh);transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.85);border-radius:16px;pointer-events:none}
+.qk-cam.hit .frame{border-color:#34D399}
+.qk-msg{padding:9px 14px;font-size:14px;min-height:20px;color:var(--wms-muted);flex:none} .qk-msg:empty{display:none}
+.qk-msg.ok{color:var(--ok);font-weight:600} .qk-msg.bad{color:var(--bad);font-weight:600}
+.qk-b{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px}
+.qk-f{display:grid;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--wms-border);flex:none}
+.qk-f .btn{min-height:48px;font-size:16px;justify-content:center;border-radius:12px} .qk-f .btn.go{min-height:58px;font-size:20px;font-weight:700}
+.qk-one{text-align:center;padding:6px 0 14px} .qk-one img{width:84px;height:84px;object-fit:contain}
+.qk-one .nm{font-size:22px;font-weight:700;line-height:1.3;margin-top:4px;overflow-wrap:anywhere} .qk-one .lf{font-size:15px;color:var(--wms-muted);margin-top:2px}
+.lf.bad,.qk .mm-nm small.bad{color:var(--bad);font-weight:600}
+.qk-one .mm-step{justify-content:center;gap:12px;margin-top:14px} .qk-one .mm-step button{width:60px;height:60px;font-size:28px;border-radius:16px}
+.qk-one .mm-step input{width:120px;height:60px;font-size:30px;border-radius:14px}
+.qk-st{font-size:13px;color:var(--wms-muted);margin-top:8px}
+.qk-t{font-size:13px;color:var(--wms-muted);margin:14px 0 8px}
+.qk-tl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qk-tl button{font:inherit;display:flex;align-items:center;gap:8px;text-align:left;min-height:56px;padding:8px 10px;border:1px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:var(--wms-text);cursor:pointer;touch-action:manipulation;min-width:0}
+.qk-tl img{width:32px;height:32px;object-fit:contain;flex:none} .qk-tl span{min-width:0;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere} .qk-tl small{display:block;font-weight:400;font-size:12px;color:var(--wms-muted)}
+.qk-ok{text-align:center;padding:18px 0} .qk-ok>img{width:120px;height:120px;object-fit:contain} .qk-ok h2{font-size:24px;margin:6px 0 14px}
+.qk-ok div{display:flex;justify-content:space-between;gap:12px;padding:11px 4px;border-top:1px solid var(--wms-border);font-size:16px;text-align:left} .qk-ok div small{color:var(--wms-muted);white-space:nowrap}
+@media (max-width:360px){ .qk .mm-it{gap:8px;padding:10px 8px} .qk .mm-it>img{width:32px;height:32px} .qk .mm-it .mm-step{gap:4px} .qk .mm-it .mm-step button{width:40px} .qk .mm-it .mm-step input{width:52px} }
+#qk-open{display:none}
+@media (max-width:600px){ #m-form.out #qk-open{display:flex;width:100%;min-height:54px;font-size:17px;font-weight:700;justify-content:center;border-radius:12px;margin-bottom:10px} #m-form.out #mm-scan{display:none} }
+
 /* ฟอร์มใบสั่ง: ส่งครั้งเดียว / แบ่งส่งรายสัปดาห์ (ใบสั่งทั้งเดือน) */
 .po-mode{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 6px}
 .po-in{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--wms-muted)}
@@ -458,6 +491,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       <label class="lbl m-opt">หมายเหตุ<input id="m-note" class="inp" maxlength="120" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
       <button type="button" class="mm-more" id="m-more" aria-expanded="false"></button>
     </div>
+    <button type="button" class="btn pri" id="qk-open">📷 ส่องป้าย เบิกเร็ว</button>
     <div class="m-mob" id="m-mob">
       <div class="mm-find">
         <input id="mm-q" class="inp" type="search" placeholder="🔍 ค้นหาของ / บาร์โค้ด" autocomplete="off" enterkeyhint="search" aria-label="ค้นหาของ">
@@ -599,6 +633,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <video id="scan-v" playsinline muted></video>
   <div class="frame"></div>
   <div class="sbar"><span id="scan-msg" style="flex:1">กำลังเปิดกล้อง…</span><span id="scan-n"></span><button type="button" class="btn" id="scan-done">เสร็จ</button></div>
+</div>
+
+<!-- เบิกเร็ว (มือถือ) -->
+<div id="qk" class="qk" role="dialog" aria-modal="true" aria-label="เบิกของ" hidden>
+  <div class="qk-h"><b>เบิกของ</b><label><span id="qk-who-l">ในชื่อ</span><input id="qk-who" class="inp" data-ac="people" maxlength="60" autocomplete="off"></label><button type="button" class="x" id="qk-x" aria-label="ปิด">✕</button></div>
+  <div class="qk-cam" id="qk-cam" hidden><video id="qk-v" playsinline muted></video><div class="frame"></div></div>
+  <div class="qk-msg" id="qk-msg" role="status" aria-live="polite"></div>
+  <div class="qk-b" id="qk-b"></div>
+  <div class="qk-f" id="qk-f"></div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -901,16 +944,19 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (tab === 'eq' && sub) setTimeout(function () { card(sub); }, 0);
   }
   function route() {
+    qkHide();
     var h = decodeURIComponent(location.hash.replace(/^#/, '')), p = h.split('/');
     var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : isStaff() ? 'move' : 'stock';
     if (isStaff() && STAFF_TABS.indexOf(tab) < 0) tab = 'move';
     if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
-    // #move/out/รหัส(/จำนวน) = ป้าย QR ที่ชั้น · #move/scan = ปุ่มสแกนในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
+    // #move/out/รหัส(/จำนวน) = ป้าย QR ที่ชั้น · #move/scan = ปุ่มเบิกของในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
     if (tab === 'move' && p[1]) {
       history.replaceState(null, '', location.pathname + location.search + '#move');
       if (!canMove()) return;
-      if (p[1] === 'scan') $('m-scan').click(); else if (p[2]) pickLabel(p[1] === 'in' || p[1] === 'ret' ? p[1] : 'out', p[2].toUpperCase(), TS.labelQty(p[3]));
+      if (p[1] === 'scan') { if (isMob()) qkOpen(true); else goMove('out'); }   // คอม: พิมพ์ในตาราง ไม่เปิดกล้องเว็บแคม
+      else if (!p[2] && (p[1] === 'in' || p[1] === 'ret')) goMove(p[1]);
+      else if (p[2]) pickLabel(p[1] === 'in' || p[1] === 'ret' ? p[1] : 'out', p[2].toUpperCase(), TS.labelQty(p[3]));
     }
   }
   $('tabs').addEventListener('click', function (e) {
@@ -1456,6 +1502,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       MV.kind = kind; MM.chip = 'all'; MM.q = $('mm-q').value = i.name; renderMove();
       return toast('⚠ ' + i.name + ' ในระบบเหลือ 0 — ถ้ามีของจริง บอกหัวหน้านับสต๊อก', true);
     }
+    if (kind === 'out' && isMob()) {   // มือถือ: เห็นแค่ของ จำนวน และปุ่มเบิก
+      MV.kind = 'out';
+      if (n) { mvAdd(i, n); mvLine(id).step = n; } else if (!mvLine(id)) mvBlank(i);
+      return qkOpen(false);
+    }
     goMove(kind, id, n);
     if (!n) return;
     var sum = TS.parseNum(mvLine(id).qty), over = kind === 'out' && sum > i.qty;
@@ -1473,6 +1524,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (me) $('m-who-l').textContent = (MV.kind === 'out' ? 'คนเบิก' : 'คนคืน') + ' (คุณ)';
       var d = $('m-day'); d.max = today(); d.min = TS.addDays(today(), -62); if (!d.value) d.value = today();
       moreLabel();
+      $('m-form').classList.toggle('out', MV.kind === 'out');
       $('m-save').textContent = MV.kind === 'out' ? 'บันทึกเบิก' : MV.kind === 'ret' ? 'บันทึกคืน' : 'บันทึกรับเข้า';
       ensureBlank(); drawLines();
     }
@@ -1512,6 +1564,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ── มือถือ: รายการของแตะ ＋ / − (ตะกร้าเดียวกับตาราง = MV.lines) ── */
   var MM = { q: '', chip: 'all' };
   function mvLine(id) { return MV.lines.filter(function (l) { return l.item === id; })[0]; }
+  function isMob() { return matchMedia('(max-width:600px)').matches; }   // เท่ากับจุดตัดของ .m-mob
+  function mvBlank(i) { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '', price: '', note: '' }); }
   /** บวกจำนวนให้ของชิ้นนี้ในตะกร้า (ยังไม่มีก็เพิ่มแถว) → จำนวนรวม */
   function mvAdd(i, n) {
     var l = mvLine(i.id);
@@ -1649,6 +1703,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }).join('') + '</tbody></table></div>';
   }
   async function saveMove(btn) {
+    if (MV.kind === 'out' && QK.unsure) { qkOpen(false); $('qk-msg').className = 'qk-msg bad'; $('qk-msg').textContent = QK_OFF; return; }   // เบิกเร็วค้างตอนเน็ตหลุด — ให้หน้านั้นเช็คก่อน
     var lines = [], src = [], bad = [];
     MV.lines.forEach(function (l, k) {
       if (!l.q.trim() && String(l.qty).trim() === '') return;
@@ -1764,7 +1819,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
 
   /* สแกนบาร์โค้ด (เบิก / รับ) — เครื่องที่มีตัวอ่านในตัวใช้ของเครื่อง ไม่มีโหลดตัวอ่านตอนกดครั้งแรก */
-  var SCAN = { on: false, stream: null, det: null, timer: 0, last: '', lastAt: 0, n: 0, onHit: null };
+  var SCAN = { on: false, stream: null, det: null, timer: 0, last: '', lastAt: 0, n: 0, onHit: null, seq: 0, ui: null };
+  /** จอที่ใช้กล้อง: เต็มจอ (#scan) หรือในหน้าเบิกเร็ว (#qk) */
+  var SCAN_UI = { box: 'scan', v: 'scan-v', msg: 'scan-msg' }, QK_UI = { box: 'qk-cam', v: 'qk-v', msg: 'qk-msg' };
+  function scanSay(t) { var el = $(SCAN.ui.msg); el.textContent = t; if (SCAN.ui === QK_UI) el.className = 'qk-msg' + (/^✓/.test(t) && t.indexOf('⚠') < 0 ? ' ok' : /^✗|⚠/.test(t) ? ' bad' : ''); }
   async function detector() {
     if (SCAN.det) return SCAN.det;
     if ('BarcodeDetector' in window) {
@@ -1773,32 +1831,34 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var m = await import(SCAN_LIB);
     return (SCAN.det = new m.BarcodeDetector({ formats: SCAN_FMT }));
   }
-  async function scanOpen(onHit) {
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return toast('เครื่องนี้เปิดกล้องไม่ได้ — พิมพ์ชื่อ / บาร์โค้ดแทน', true);
-    SCAN.on = true; SCAN.n = 0; SCAN.onHit = onHit; $('scan').hidden = false; $('scan-n').textContent = ''; $('scan-msg').textContent = 'กำลังเปิดกล้อง…';
+  async function scanOpen(onHit, ui) {
+    SCAN.ui = ui || SCAN_UI;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return ui ? scanSay('⚠ เครื่องนี้เปิดกล้องไม่ได้ — แตะเลือกของแทน') : toast('เครื่องนี้เปิดกล้องไม่ได้ — พิมพ์ชื่อ / บาร์โค้ดแทน', true);
+    var my = ++SCAN.seq, box = $(SCAN.ui.box);   // my = รอบที่เปิด: ปิดแล้วเปิดใหม่เร็ว ๆ กล้องรอบเก่าต้องดับ ไม่ค้าง
+    SCAN.on = true; SCAN.n = 0; SCAN.onHit = onHit; box.hidden = false; $('scan-n').textContent = ''; scanSay('กำลังเปิดกล้อง…');
     var detP = detector(); detP.catch(function () {});
     try {
       var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-      if (!SCAN.on) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-      SCAN.stream = stream; var v = $('scan-v'); v.srcObject = stream; await v.play().catch(function () {});
-      $('scan-msg').textContent = 'กำลังเตรียมตัวอ่าน…';
-      var det = await detP; if (!SCAN.on) return;
-      $('scan-msg').textContent = 'เล็งบาร์โค้ดให้อยู่ในกรอบ';
+      if (!SCAN.on || SCAN.seq !== my) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      SCAN.stream = stream; var v = $(SCAN.ui.v); v.srcObject = stream; await v.play().catch(function () {});
+      scanSay('กำลังเตรียมตัวอ่าน…');
+      var det = await detP; if (!SCAN.on || SCAN.seq !== my) return;
+      scanSay(ui ? 'เล็งป้าย QR ให้อยู่ในกรอบ' : 'เล็งบาร์โค้ดให้อยู่ในกรอบ');
       var tick = async function () {
-        if (!SCAN.on) return;
+        if (!SCAN.on || SCAN.seq !== my) return;
         try {
           if (v.readyState >= 2) {
             var found = (await det.detect(v)).filter(function (x) { return x && x.rawValue; })[0];
-            if (found) {
+            if (found && SCAN.on && SCAN.seq === my) {
               var raw = String(found.rawValue).trim(), now = Date.now();
               // ป้าย QR ของแอปค้างอยู่ในกล้อง = นับครั้งเดียว — ยกออกแล้วส่องใหม่ถึงบวกอีก (บาร์โค้ดบนชิ้นของยังนับทุก 1.5 วิ)
               if (raw === SCAN.last && now - SCAN.lastAt <= 1500) { if (TS.readLabel(raw)) SCAN.lastAt = now; }
               else {
                 SCAN.last = raw; SCAN.lastAt = now;
                 var msg = SCAN.onHit(raw);
-                $('scan').classList.add('hit'); setTimeout(function () { $('scan').classList.remove('hit'); }, 300);
+                box.classList.add('hit'); setTimeout(function () { box.classList.remove('hit'); }, 300);
                 if (navigator.vibrate) navigator.vibrate(60);
-                $('scan-msg').textContent = msg;
+                scanSay(msg);
               }
             }
           }
@@ -1807,15 +1867,20 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       };
       tick();
     } catch (e) {
-      var n = e && e.name;
-      $('scan-msg').textContent = n === 'NotAllowedError' || n === 'SecurityError' ? 'ไม่ได้อนุญาตให้ใช้กล้อง — เปิดสิทธิ์กล้องให้เว็บนี้ แล้วกดสแกนใหม่'
-        : n === 'NotFoundError' ? 'ไม่พบกล้องในเครื่องนี้' : 'เปิดตัวอ่านบาร์โค้ดไม่ได้ (เน็ตหลุด?) — พิมพ์แทนได้';
+      if (SCAN.seq !== my) return;
+      var n = e && e.name, alt = ui ? 'แตะเลือกของแทน' : 'พิมพ์แทนได้';
+      scanSay((ui ? '⚠ ' : '') + (n === 'NotAllowedError' || n === 'SecurityError' ? 'ไม่ได้อนุญาตให้ใช้กล้อง — เปิดสิทธิ์กล้องให้เว็บนี้ แล้วกดใหม่' + (ui ? ' หรือแตะเลือกของแทน' : '')
+        : n === 'NotFoundError' ? 'ไม่พบกล้องในเครื่องนี้' : 'เปิดตัวอ่านบาร์โค้ดไม่ได้ (เน็ตหลุด?) — ' + alt));
     }
   }
-  function scanClose() {
-    SCAN.on = false; clearTimeout(SCAN.timer);
+  function scanStop() {
+    SCAN.on = false; SCAN.seq++; clearTimeout(SCAN.timer);
     if (SCAN.stream) SCAN.stream.getTracks().forEach(function (t) { t.stop(); });
-    SCAN.stream = null; $('scan-v').srcObject = null; $('scan').hidden = true;
+    SCAN.stream = null;
+    if (SCAN.ui) { $(SCAN.ui.v).srcObject = null; $(SCAN.ui.box).hidden = true; }
+  }
+  function scanClose() {
+    scanStop();
     if (UI.tab === 'move' && SCAN.n) { MM.chip = 'cart'; MM.q = $('mm-q').value = ''; }   // มือถือ: เห็นเฉพาะที่สแกนมา
     render();
     var e = MV.lines.filter(function (l) { return l.item && String(l.qty).trim() === ''; })[0];
@@ -1823,29 +1888,176 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     SCAN.pick = '';
   }
   $('scan-done').addEventListener('click', scanClose);
+  /** ของที่สแกนได้ → ใส่ตะกร้า · คืน {err} หรือ {i, add: จำนวนที่บวก (null = ป้ายไม่มีจำนวน), sum}
+   *  ป้ายที่ชั้น: มีจำนวนบนป้าย = บวกตามป้าย ไม่มี = เลือกของไว้ ใส่จำนวนเอง (ส่องค้างไม่บวกซ้ำ) · บาร์โค้ดบนชิ้นของ = นับทีละ 1 */
+  function scanHit(raw) {
+    var i = TS.matchItem(D.items, raw), lb = TS.readLabel(raw);
+    if (lb && lb.eq) return { err: '✗ นี่คือบัตรอุปกรณ์ ' + lb.eq + ' — ยืม / คืนที่แท็บอุปกรณ์' };
+    if (!i) return { err: '✗ ไม่พบ ' + (lb ? 'ของรหัส ' + lb.item : raw) };
+    if (lb && MV.kind === 'out' && !(i.qty > 0)) return { err: '✗ ' + i.name + ' ในระบบเหลือ 0' };
+    if (lb && !lb.qty) { var had = !!mvLine(i.id); if (!had) mvBlank(i); return { i: i, add: null, had: had }; }
+    var n = lb ? lb.qty : 1, sum = mvAdd(i, n);
+    if (lb) mvLine(i.id).step = n;
+    return { i: i, add: n, sum: sum, lb: !!lb, over: MV.kind === 'out' && sum > i.qty };
+  }
   $('m-scan').addEventListener('click', function () {
     scanOpen(function (raw) {
-      var i = TS.matchItem(D.items, raw), lb = TS.readLabel(raw);
-      if (lb && lb.eq) return '✗ นี่คือบัตรอุปกรณ์ ' + lb.eq + ' — ยืม / คืนที่แท็บอุปกรณ์';
-      if (!i) return '✗ ไม่พบ ' + (lb ? 'ของรหัส ' + lb.item : raw);
-      if (lb) {   // ป้ายที่ชั้น = เลือกของ (ส่องค้างไม่บวกซ้ำ) · มีจำนวนบนป้าย = บวกตามป้าย ไม่มี = ใส่จำนวนเอง · บาร์โค้ดบนชิ้นของ = นับทีละ 1
-        if (MV.kind === 'out' && !(i.qty > 0)) return '✗ ' + i.name + ' ในระบบเหลือ 0';
-        if (lb.qty) {
-          var sum = mvAdd(i, lb.qty);
-          SCAN.n++; $('scan-n').textContent = SCAN.n + ' ครั้ง';
-          return '✓ ' + i.name + ' +' + f(lb.qty) + ' รวม ' + f(sum) + ' ' + i.unit + (MV.kind === 'out' && sum > i.qty ? ' ⚠ เกินที่เหลือ ' + f(i.qty) : ' · จะบวกอีก ยกกล้องออกแล้วส่องใหม่');
-        }
-        if (!mvLine(i.id)) { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '', price: '', note: '' }); SCAN.n++; }
-        SCAN.pick = i.id; $('scan-n').textContent = SCAN.n + ' รายการ';
-        return '✓ ' + i.name + ' — ส่องชิ้นต่อไป หรือกดเสร็จแล้วใส่จำนวน';
+      var h = scanHit(raw); if (h.err) return h.err;
+      if (h.add == null) {
+        if (!h.had) SCAN.n++;
+        SCAN.pick = h.i.id; $('scan-n').textContent = SCAN.n + ' รายการ';
+        return '✓ ' + h.i.name + ' — ส่องชิ้นต่อไป หรือกดเสร็จแล้วใส่จำนวน';
       }
-      var l = MV.lines.filter(function (x) { return x.item === i.id; })[0];
-      if (l) l.qty = String((TS.parseNum(l.qty) || 0) + 1);
-      else { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '1', price: '', note: '' }); }
       SCAN.n++; $('scan-n').textContent = SCAN.n + ' ครั้ง';
-      return '✓ ' + i.name + ' (' + (l ? l.qty : 1) + ')';
+      return '✓ ' + h.i.name + (h.lb ? ' +' + f(h.add) + ' รวม ' + f(h.sum) + ' ' + h.i.unit : ' (' + f(h.sum) + ')') +
+        (h.over ? ' ⚠ เกินที่เหลือ ' + f(h.i.qty) : h.lb ? ' · จะบวกอีก ยกกล้องออกแล้วส่องใหม่' : '');
     });
   });
+
+  /* ════════ เบิกเร็ว (มือถือ) ════════
+     ส่องป้าย → เห็นแค่ของ จำนวน และปุ่มเบิกปุ่มเดียว · ใช้ตะกร้าเดียวกับแท็บเบิก / รับ (MV.lines) ปิดแล้วของไม่หาย
+     ลงวันนี้เสมอ · พนักงานเบิกในชื่อบัญชีตัวเอง · ย้อนหลัง / รับเข้า / คืน ใช้ฟอร์มเดิม */
+  var QK = { on: false, done: null, last: '', unsure: null }, QK_OFF = '⚠ เน็ตหลุด — ต่อเน็ตแล้วกดเบิกอีกครั้ง ระบบเช็คให้ก่อน ไม่เบิกซ้ำ';
+  function qkLines() { return MV.lines.filter(function (l) { return l.item && item(l.item); }); }
+  function qkStep(l) { return l.step > 0 ? l.step : 1; }
+  function qkOpen(cam) {
+    if (!canMove() || !D) return;
+    MV.kind = 'out'; QK.on = true; QK.done = null; QK.last = '';
+    $('qk').hidden = false; document.documentElement.classList.add('qk-on'); $('qk-msg').textContent = ''; $('qk-msg').className = 'qk-msg';
+    var w = $('qk-who'); w.readOnly = isStaff(); w.value = isStaff() ? G.name() : $('m-who').value.trim() || G.name();
+    qkDraw();
+    if (cam) qkCam(); else $('qk-x').focus();
+  }
+  function qkHide() {
+    if (!QK.on) return;
+    if (SCAN.ui === QK_UI) scanStop();
+    QK.on = false; QK.done = null; $('qk').hidden = true; document.documentElement.classList.remove('qk-on'); acClose();
+    if (UI.tab === 'move') { MM.chip = qkLines().length ? 'cart' : 'all'; MM.q = $('mm-q').value = ''; renderMove(); }
+  }
+  function qkCam() {
+    QK.done = null;
+    scanOpen(function (raw) {
+      var h = scanHit(raw); if (h.err) return h.err;
+      QK.last = h.i.id; qkDraw();
+      return h.add == null ? '✓ ' + h.i.name + ' — ใส่จำนวนด้านล่าง' : '✓ ' + h.i.name + ' +' + f(h.add) + (h.over ? ' ⚠ เกินที่เหลือ' : h.sum > h.add ? ' รวม ' + f(h.sum) : '');
+    }, QK_UI);
+    qkDraw();
+  }
+  function qkCamOff() { if (SCAN.ui === QK_UI) scanStop(); }
+  /** ของที่เบิกบ่อยใน 30 วัน (ลำดับเดียวกับรายการเดิม) ที่ยังมีของและยังไม่ได้หยิบ — ไว้แตะตอนป้ายหาย / ส่องไม่ติด */
+  function qkOften() { return mmOrder().filter(function (i) { return i.qty > 0 && !mvLine(i.id); }).slice(0, 6); }
+  function qkOver(l) { return (TS.parseNum(l.qty) || 0) > item(l.item).qty; }
+  function qkRow(l, one) {
+    var i = item(l.item), st = qkStep(l), over = qkOver(l);
+    var left = '<span data-qkl="' + esc(i.id) + '">' + (over ? 'เกินที่เหลือ ' : 'เหลือ ') + f(i.qty) + ' ' + esc(i.unit) + '</span>';
+    var step = '<div class="mm-step"><button type="button" data-qk="-" aria-label="ลด ' + esc(i.name) + '">−</button><input inputmode="decimal" data-qkq="' + esc(i.id) + '" value="' + esc(l.qty) + '" placeholder="?"' + (over ? ' class="bad"' : '') + ' aria-label="จำนวน ' + esc(i.name) + '"><button type="button" data-qk="+" aria-label="เพิ่ม ' + esc(i.name) + '">+</button></div>';
+    if (one) return '<div class="qk-one" data-qki="' + esc(i.id) + '">' + pic(i.name, i.cat, 'lg') + '<div class="nm">' + esc(i.name) + '</div><div class="lf' + (over ? ' bad' : '') + '">' + left + '</div>' + step +
+      (st > 1 ? '<div class="qk-st">กด + / − ทีละ ' + f(st) + ' ' + esc(i.unit) + '</div>' : '') + '</div>';
+    return '<div class="mm-it' + (QK.last === i.id ? ' on' : '') + '" data-qki="' + esc(i.id) + '">' + pic(i.name, i.cat, 'lg') + '<div class="mm-nm"><b>' + esc(i.name) + '</b><small' + (over ? ' class="bad"' : '') + '>' + left + '</small></div>' + step + '</div>';
+  }
+  function qkDraw() {
+    if (!QK.on) return;
+    var B = $('qk-b'), L = qkLines(), h = '';
+    if (QK.done) {
+      B.innerHTML = '<div class="qk-ok"><img src="../art/mascot-ok.webp" alt="" onerror="this.remove()"><h2>เบิกแล้ว</h2>' + QK.done.map(function (x) {
+        return '<div><span>' + esc(x.name) + ' <b>' + f(x.qty) + ' ' + esc(x.unit) + '</b></span><small>เหลือ ' + f(x.left) + '</small></div>';
+      }).join('') + '</div>';
+    } else {
+      if (L.length) h += L.length === 1 ? qkRow(L[0], true) : '<div class="mm-list">' + L.map(function (l) { return qkRow(l); }).join('') + '</div>';
+      var T = qkOften();
+      if (T.length) h += '<div class="qk-t">' + (L.length ? 'หยิบอย่างอื่นด้วย' : 'ป้ายหาย หรือส่องไม่ติด แตะเลือกได้เลย') + '</div><div class="qk-tl">' + T.map(function (i) {
+        return '<button type="button" data-qkt="' + esc(i.id) + '">' + pic(i.name, i.cat, 'lg') + '<span>' + esc(i.name) + '<small>เหลือ ' + f(i.qty) + ' ' + esc(i.unit) + '</small></span></button>';
+      }).join('') + '</div>';
+      h += '<div class="qk-t"><button type="button" class="btn" data-qkall>ค้นหาของอื่น · รับเข้า · คืน</button></div>';
+      B.innerHTML = h;
+      var on = B.querySelector('.mm-it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    }
+    qkFoot();
+  }
+  /** ปุ่มล่าง + สีแดงของช่องที่เกิน — เรียกตอนพิมพ์ด้วย (ไม่วาดรายการใหม่ แป้นพิมพ์ไม่หุบ) */
+  function qkFoot() {
+    var L = qkLines(), cam = SCAN.on && SCAN.ui === QK_UI, F = '';
+    if (QK.done) F = '<button type="button" class="btn pri go" data-qkf="cam">📷 เบิกอีก</button><button type="button" class="btn" data-qkf="x">เสร็จ</button>';
+    else {
+      var none = L.filter(function (l) { return !(TS.parseNum(l.qty) > 0); }), over = L.filter(qkOver);
+      if (L.length) F += '<button type="button" class="btn pri go" data-qkf="go"' + (none.length || over.length ? ' disabled' : '') + '>' +
+        (none.length ? 'ใส่จำนวน' + (L.length > 1 ? ' ' + esc(item(none[0].item).name) : '') : over.length ? 'เกินที่เหลือ — ลดจำนวน'
+          : L.length === 1 ? 'เบิก ' + f(TS.parseNum(L[0].qty)) + ' ' + esc(item(L[0].item).unit) : 'เบิก ' + L.length + ' รายการ') + '</button>';
+      F += '<button type="button" class="btn' + (L.length || cam ? '' : ' pri go') + '" data-qkf="' + (cam ? 'off' : 'cam') + '">' + (cam ? 'ปิดกล้อง' : L.length ? '📷 ส่องอีกอย่าง' : '📷 ส่องป้าย') + '</button>';
+    }
+    if ($('qk-f')._h !== F) { $('qk-f').innerHTML = F; $('qk-f')._h = F; }
+  }
+  function qkSet(id, q) {
+    var l = mvLine(id);
+    if (q > 0) { if (l) l.qty = String(TS.r2(q)); else { mvBlank(item(id)); mvLine(id).qty = String(TS.r2(q)); } }
+    else if (l) MV.lines.splice(MV.lines.indexOf(l), 1);
+    QK.last = id; qkDraw();
+  }
+  $('qk-b').addEventListener('click', function (e) {
+    var t = e.target, b, id, l;
+    if ((b = t.closest('[data-qk]'))) {
+      id = t.closest('[data-qki]').getAttribute('data-qki'); l = mvLine(id); if (!l) return;
+      return qkSet(id, (TS.parseNum(l.qty) || 0) + (b.getAttribute('data-qk') === '+' ? 1 : -1) * qkStep(l));
+    }
+    if ((b = t.closest('[data-qkt]'))) return qkSet(b.getAttribute('data-qkt'), 1);
+    if (t.closest('[data-qkall]')) { qkHide(); MM.chip = 'all'; drawMob(); }
+  });
+  $('qk-b').addEventListener('input', function (e) {
+    var id = e.target.getAttribute('data-qkq'), l = id && mvLine(id); if (!l) return;
+    l.qty = e.target.value;
+    var over = qkOver(l), i = item(id), s = $('qk-b').querySelector('[data-qkl="' + id + '"]');
+    e.target.classList.toggle('bad', over); s.parentNode.classList.toggle('bad', over);
+    s.textContent = (over ? 'เกินที่เหลือ ' : 'เหลือ ') + f(i.qty) + ' ' + i.unit;
+    qkFoot();
+  });
+  $('qk-f').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-qkf]'); if (!b) return;
+    var a = b.getAttribute('data-qkf');
+    if (a === 'cam') return qkCam();
+    if (a === 'off') { qkCamOff(); $('qk-msg').textContent = ''; return qkFoot(); }
+    if (a === 'x') return qkHide();
+    if (a === 'go') qkSave(b);
+  });
+  $('qk-x').addEventListener('click', qkHide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && QK.on && !AC.inp) qkHide(); });
+  /** ฐานข้อมูลตอบกลับว่าไม่รับ (เช่น ของไม่พอ) = ยังไม่ได้ลงแน่นอน · เน็ตหลุด = ไม่รู้ว่าลงแล้วหรือยัง */
+  function qkRefused(e) { return !!e && (typeof e.code === 'string' ? /^([0-9A-Z]{5}|PGRST\d+)$/.test(e.code) : !!e.team); }
+  /** รายการที่ส่งไปลงแล้วหรือยัง: true / false · null = เช็คไม่ได้ (เน็ตยังหลุด) — ดูรายการใหม่หลังเลขล่าสุดก่อนส่ง */
+  async function qkLanded(U) {
+    var d0 = D; try { await reload(); } catch (e) {}
+    if (D === d0) return null;
+    return U.send.every(function (x) { return D.moves.some(function (m) { return m.id > U.last && m.kind === 'out' && m.item === x.item && m.qty === -x.qty && m.who === U.who; }); });
+  }
+  /** บันทึก · เน็ตหลุดกลางทาง → เช็คก่อนว่าครั้งก่อนลงแล้วหรือยัง แล้วค่อยส่ง (กันเบิกซ้ำ แม้แก้จำนวนแล้วกดใหม่) */
+  async function qkSave(btn) {
+    if (btn.disabled) return;
+    var who = $('qk-who').value.trim(), say = function (t) { $('qk-msg').textContent = t; $('qk-msg').className = 'qk-msg' + (t ? ' bad' : ''); };
+    if (!who) { $('qk-who').focus(); return say('⚠ ใส่ชื่อคนเบิก'); }
+    qkCamOff(); say('');
+    btn.disabled = true; btn.textContent = 'กำลังบันทึก…'; $('qk-f')._h = '';
+    var U = QK.unsure, old = !!U, ok = false, err = null, OFF = QK_OFF;
+    if (U) {
+      ok = await qkLanded(U);
+      if (ok === null) { say(OFF); return qkDraw(); }
+    }
+    if (!ok) {
+      U = { who: who, send: qkLines().map(function (l) { return { item: l.item, qty: TS.parseNum(l.qty) }; }), last: D.moves.reduce(function (m, x) { return Math.max(m, x.id); }, 0) };
+      old = false;
+      try { await api.post('out', today(), U.send, who, '', ''); ok = true; } catch (e) { err = e; }
+      if (err && !qkRefused(err)) ok = await qkLanded(U);
+      if (ok === null) { QK.unsure = U; say(OFF); return qkDraw(); }
+      if (!ok) { QK.unsure = null; if (qkRefused(err)) { try { await reload(); } catch (x) {} } say('⚠ ยังไม่ได้เบิก — ' + errText(err)); return qkDraw(); }
+    }
+    QK.unsure = null;
+    var d0 = D; if (!err && !old) { try { await reload(); } catch (e) {} }
+    var fresh = err || old || D !== d0;   // โหลดใหม่ไม่ได้ = คิดยอดเหลือจากของเดิม
+    QK.done = U.send.map(function (x) { var i = item(x.item); return { name: i.name, unit: i.unit, qty: x.qty, left: fresh ? i.qty : TS.r2(i.qty - x.qty) }; });
+    MV.lines = MV.lines.filter(function (l) { return !U.send.some(function (x) { return x.item === l.item; }); });
+    if (old) { $('qk-msg').className = 'qk-msg'; $('qk-msg').textContent = 'ครั้งก่อนบันทึกไปแล้วตามนี้ — ถ้ายังไม่ครบ กดเบิกอีก'; }
+    qkDraw();
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+  }
+  $('qk-open').addEventListener('click', function () { qkOpen(true); });
 
   /* ════════ อุปกรณ์ ════════ */
   function eqFilter() {

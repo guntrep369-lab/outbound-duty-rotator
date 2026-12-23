@@ -833,10 +833,72 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     const route = html.slice(html.indexOf('  function route() {'), html.indexOf("$('tabs').addEventListener"));
     expect(route).toContain("history.replaceState(null, '', location.pathname + location.search + '#move');");
     expect(route).toContain('if (!canMove()) return;');
-    expect(html).toContain("if (!mvLine(i.id)) { MV.lines =");
+    expect(html).toContain('if (lb && !lb.qty) { var had = !!mvLine(i.id); if (!had) mvBlank(i);');
     const home = read('team/index.html');
-    expect(home).toContain("' + Q + '#move/scan\">📷 สแกนป้าย</a>");
+    expect(home).toContain("' + Q + '#move/scan\">📷 เบิกของ</a>");
+    expect(home).toContain("' + Q + '#move/in\">📦 รับเข้า / คืน</a>");
+    expect(route).toContain("if (!p[2] && (p[1] === 'in' || p[1] === 'ret')) goMove(p[1]);");
     expect(home).toContain("location.replace(nx[1] + '/' + Q + at);");
+  });
+
+  it('เบิกเร็ว (มือถือ): ส่องป้าย / กดเบิกของ = หน้าเบิกปุ่มเดียว · คอมยังเป็นตาราง · ปิดหน้า = ดับกล้อง', () => {
+    expect(html).toContain("if (p[1] === 'scan') { if (isMob()) qkOpen(true); else goMove('out'); }");
+    expect(html).toContain("if (kind === 'out' && isMob()) {");
+    expect(html).toContain("function isMob() { return matchMedia('(max-width:600px)').matches; }");
+    const hide = html.slice(html.indexOf('  function qkHide() {'), html.indexOf('  function qkCam() {'));
+    expect(hide).toContain('if (SCAN.ui === QK_UI) scanStop();');
+    expect(html).toContain('if (!SCAN.on || SCAN.seq !== my) { stream.getTracks()');       // ปิดก่อนกล้องเปิดเสร็จ = ดับ ไม่ค้าง
+    expect(html).toContain("w.readOnly = isStaff(); w.value = isStaff() ? G.name()");        // พนักงานเบิกในชื่อตัวเอง
+    expect(html).toContain("if (MV.kind === 'out' && QK.unsure) { qkOpen(false);");          // ค้างตอนเน็ตหลุด ฟอร์มเดิมไม่ส่งซ้ำ
+  });
+
+  /** รันปุ่มเบิกจริงจากหน้าเว็บกับฐานข้อมูลปลอม · net: 'ok' | 'lost' = ลงแล้วแต่คำตอบหาย | 'fail' = ไปไม่ถึง */
+  const quick = (qty, stock = 100) => {
+    const src = html.slice(html.indexOf('  function qkRefused(e) {'), html.indexOf("  $('qk-open').addEventListener"));
+    const db = { net: 'ok', online: true, posts: 0, stock, moves: [{ id: 5, kind: 'out', item: 'S0001', qty: -qty, who: 'เอ' }] };   // เคยเบิกเท่ากันมาก่อน — ห้ามเข้าใจว่าเป็นครั้งนี้
+    const snap = () => ({ items: [{ id: 'S0001', name: 'กล่อง สมมติ', unit: 'กล่อง', qty: db.stock }], moves: db.moves.slice() });
+    const els = {}, $ = (k) => (els[k] = els[k] || { value: 'เอ', textContent: '', className: '' });
+    const lost = () => Object.assign(new Error('ต่อเน็ตไม่ได้'), { team: true, code: '' });
+    const api = { post: async (kind, day, lines) => {
+      db.posts++;
+      if (db.net === 'fail') throw lost();
+      if (lines[0].qty > db.stock) throw Object.assign(new Error('ของไม่พอ'), { team: true, code: 'P0001' });
+      db.stock -= lines[0].qty; db.moves.push({ id: 5 + db.posts, kind: 'out', item: 'S0001', qty: -lines[0].qty, who: 'เอ' });
+      if (db.net === 'lost') throw lost();
+    } };
+    const QK = { unsure: null, done: null }, MV = { lines: [{ item: 'S0001', qty: String(qty) }] };
+    const run = new Function('$', 'api', 'QK', 'MV', 'TS', 'f', 'snap', 'db', `var D = snap(), QK_OFF = 'OFF', navigator = {};
+      function item(id) { return D.items.filter(function (i) { return i.id === id; })[0]; }
+      function qkLines() { return MV.lines; } function qkCamOff() {} function qkDraw() {} function today() { return '2026-12-23'; } function errText(e) { return e.message; }
+      async function reload() { if (db.online) D = snap(); else throw new Error('offline'); }
+      ${src}; return qkSave;`)($, api, QK, MV, TS, String, snap, db);
+    return { db, QK, MV, msg: () => els['qk-msg'].textContent, go: () => run({}) };
+  };
+  it('เบิกเร็ว: เน็ตหลุดตอนกดเบิก ไม่เบิกซ้ำ แม้แก้จำนวนแล้วกดใหม่', async () => {
+    const a = quick(20); await a.go();                                   // ปกติ
+    expect([a.db.posts, a.db.stock, a.QK.done[0].left, a.MV.lines.length]).toEqual([1, 80, 80, 0]);
+
+    const b = quick(20); b.db.net = 'lost'; await b.go();                // ลงแล้วแต่คำตอบหาย โหลดใหม่ได้
+    expect([b.db.posts, b.db.stock, b.QK.done[0].qty, b.QK.unsure]).toEqual([1, 80, 20, null]);
+
+    const c = quick(20); c.db.net = 'lost'; c.db.online = false; await c.go();   // ลงแล้ว แต่เน็ตหลุดสนิท
+    expect([c.msg(), c.QK.done, c.MV.lines.length]).toEqual(['OFF', null, 1]);
+    c.MV.lines[0].qty = '40'; await c.go();                              // ยังหลุดอยู่ แก้จำนวนแล้วกดอีก = ไม่ส่ง
+    expect(c.db.posts).toBe(1);
+    c.db.net = 'ok'; c.db.online = true; await c.go();                   // เน็ตกลับมา = บอกว่าครั้งก่อนลงแล้ว 20
+    expect([c.db.posts, c.db.stock, c.QK.done[0].qty, c.QK.unsure]).toEqual([1, 80, 20, null]);
+    expect(c.msg()).toContain('ครั้งก่อนบันทึกไปแล้ว');
+
+    const d = quick(20); d.db.net = 'fail'; await d.go();                // ไปไม่ถึง (ก่อนหน้านี้เคยเบิก 20 เท่ากัน)
+    expect([d.db.stock, d.QK.done, d.QK.unsure]).toEqual([100, null, null]);
+    expect(d.msg()).toContain('ยังไม่ได้เบิก');
+    d.db.net = 'ok'; await d.go();
+    expect([d.db.posts, d.db.stock, d.QK.done[0].left]).toEqual([2, 80, 80]);
+
+    const e = quick(20, 10); await e.go();                               // ฐานข้อมูลไม่รับ
+    expect([e.db.stock, e.QK.done, e.QK.unsure]).toEqual([10, null, null]);
+    expect(e.msg()).toContain('ของไม่พอ');
+    expect(read('team/team-db.js')).toContain("e.code = String(r.error.code || ''); throw e;");   // แยก "ไม่รับ" ออกจาก "เน็ตหลุด"
   });
 
   it('ช่องเลือกใช้รายการของแอปเอง (data-ac) ไม่ใช้ datalist ของเบราว์เซอร์ · ทุกชนิดมีที่มา · มือถือตัวอักษร 16px (iPhone ไม่ซูม)', () => {
