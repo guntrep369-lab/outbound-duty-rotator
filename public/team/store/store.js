@@ -19,6 +19,7 @@
  *   month(items, open, moves, o)      สรุปเดือน: ยกมา รับ เบิก คืน ปรับ คงเหลือ มูลค่า รายวัน ใครเบิก · o = {from (วันแรกที่โหลด), start, end}
  *   running(open, moves)              {moveId: คงเหลือหลังแถวนั้น} เรียงตามวันแล้วตามเลข
  *   parseTSV(text) · parseNum(s) · matchItem(items, q) · csv(rows) · fmt(n) · thDay(s)
+ *   labelUrl(page, id, demo) · readLabel(text)   ป้าย QR ติดชั้น: ลิงก์หน้าเบิกที่เลือกของชิ้นนั้นไว้ / อ่านกลับ {item} | {eq} | null
  *   eqLate(e, today) · eqCheckDue(e, today, days)
  *
  * เตรียมของก่อนวันโปร (แท็บสั่งซื้อ › 🎉 วันโปร)
@@ -286,9 +287,22 @@
     return Number(t);
   }
 
-  /** หาของจากคำที่พิมพ์ / สแกน: บาร์โค้ด → รหัส → ชื่อตรง → ชื่อมีคำนี้ (ต้องเจออันเดียว) · เลิกใช้แล้วไม่นับ */
+  /** ลิงก์บนป้าย QR ติดชั้น — ส่องด้วยกล้องมือถือแล้วเปิดหน้าเบิกที่เลือกของไว้ให้
+   *  openExternalBrowser=1: ส่องด้วย LINE ก็เปิดใน Chrome / Safari (ที่ล็อกอินไว้แล้ว) ไม่ใช่เบราว์เซอร์ใน LINE */
+  function labelUrl(page, id, demo) {
+    return String(page).replace(/[?#].*$/, '') + '?' + (demo ? 'team=demo&' : '') + 'openExternalBrowser=1#move/out/' + encodeURIComponent(id);
+  }
+  /** อ่านป้าย QR ของแอปเรา: ป้ายของใช้ {item: รหัส} · บัตรอุปกรณ์ {eq: รหัส} · อย่างอื่น null */
+  function readLabel(text) {
+    var m = /^https?:\/\/[^#]*#(move\/(?:out|in|ret)|eq)\/([^\/?#]+)$/.exec(String(text == null ? '' : text).trim()), id;
+    if (!m) return null;
+    try { id = decodeURIComponent(m[2]).toUpperCase(); } catch (e) { return null; }
+    return m[1] === 'eq' ? { eq: id } : { item: id };
+  }
+
+  /** หาของจากคำที่พิมพ์ / สแกน: ป้าย QR ของแอป → บาร์โค้ด → รหัส → ชื่อตรง → ชื่อมีคำนี้ (ต้องเจออันเดียว) · เลิกใช้แล้วไม่นับ */
   function matchItem(items, q) {
-    var t = String(q == null ? '' : q).trim(), lt = t.toLowerCase();
+    var lb = readLabel(q), t = String(lb ? lb.item || '' : q == null ? '' : q).trim(), lt = t.toLowerCase();
     if (!t) return null;
     var a = (items || []).filter(function (i) { return i.active; });
     return a.filter(function (i) { return i.barcode && i.barcode === t; })[0] ||
@@ -797,7 +811,7 @@
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, linkFor: linkFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
-    parseTSV: parseTSV, parseNum: parseNum, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
+    parseTSV: parseTSV, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,

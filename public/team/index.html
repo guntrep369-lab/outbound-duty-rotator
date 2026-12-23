@@ -461,6 +461,8 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .hm-pt{flex-shrink:0;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--wms-primary-light);color:var(--wms-primary)}
 .hm-go{flex-shrink:0;color:var(--wms-faint);font-size:18px;line-height:1}
 .hm-card>.hm-row:first-child{border-top:0}
+.hm-st{display:flex;gap:8px}
+.hm-st .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;font-size:14.5px;border-radius:12px;white-space:nowrap}
 .hm-row.due{background:#FFFBEB}
 .hm-row.due small{color:#B45309;font-weight:600}
 .hm-row.done{opacity:.55}
@@ -897,8 +899,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel)(?:&|$)/.exec(location.search);
-      if (nx) { location.replace(nx[1] + '/' + Q); return; }
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      if (nx) {
+        try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
+        location.replace(nx[1] + '/' + Q + at); return;
+      }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); intro(myMember()); return openTab(tabFromHash());
     }
@@ -1126,11 +1131,15 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   /** ลิงก์ในแอป — ใส่ ?team=demo ก่อน # */
   function hmHref(h) { var i = h.indexOf('#'); return i < 0 ? h + Q : h.slice(0, i) + Q + h.slice(i); }
+  /** ทางลัดคลังของใช้ — เบิก / คืน / รับเข้า · สแกนป้าย QR ที่ชั้น */
+  function hmStore() {
+    return '<div class="hm-st"><a class="btn" href="store/' + Q + '#move">📦 เบิก / รับของใช้</a><a class="btn" href="store/' + Q + '#move/scan">📷 สแกนป้าย</a></div>';
+  }
   function staffHome(t, d, now) {
     var H = window.TeamHome, m = myMember(), emp = m.emp || '';
     function n(v) { return Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }); }
     if (!emp) return '<div class="hm"><div class="hm-card"><div class="hm-h"><b>บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ</b></div>' +
-      '<div class="hm-me"><div class="hm-sub">บอกหัวหน้าให้ผูกชื่อ — แล้วหน้านี้จะขึ้นกะและงานของคุณ</div></div></div></div>';
+      '<div class="hm-me"><div class="hm-sub">บอกหัวหน้าให้ผูกชื่อ — แล้วหน้านี้จะขึ้นกะและงานของคุณ</div></div></div>' + hmStore() + '</div>';
     var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null;
     if (ptsOn()) {
       try {
@@ -1210,7 +1219,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       (ppl.length ? '<div class="hm-card">' + ppl.map(function (s) {
         return '<div class="hm-ppl"><b>' + esc(s.name) + '</b> · ' + s.people.map(function (p) { return esc(TD.short(p)); }).join(' · ') + '</div>';
       }).join('') + '</div>' : '') + '</div>';
-    return '<div class="hm">' + good + todo + day + wk + ft + fold + '</div>';
+    return '<div class="hm">' + good + todo + hmStore() + day + wk + ft + fold + '</div>';
   }
   function hmWire() {
     var b = $('hm-more-b');

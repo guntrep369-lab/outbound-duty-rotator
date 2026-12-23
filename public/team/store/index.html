@@ -357,6 +357,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   .lbl-c .q img,.lbl-c .q canvas{width:100%!important;height:100%!important}
   .lbl-c b{font-size:13pt;display:block}
   .lbl-c span{font-size:9pt}
+  /* ป้ายติดชั้นของของใช้: 2 ช่อง × 5 แถวต่อแผ่น */
+  .slbs{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+  .slb{border:1px dashed #94A3B8;border-radius:3mm;padding:4mm;height:50mm;box-sizing:border-box;display:flex;gap:4mm;align-items:center;break-inside:avoid;color:#000;overflow:hidden}
+  .slb .q{width:38mm;height:38mm;flex:none}
+  .slb .q img,.slb .q canvas{width:100%!important;height:100%!important}
+  .slb .tx{min-width:0;flex:1}
+  .slb b{font-size:15pt;line-height:1.25;display:block;overflow-wrap:anywhere}
+  .slb span{font-size:9pt;display:block;margin-top:1mm;color:#333}
+  .slb em{font-size:8.5pt;font-style:normal;display:block;margin-top:2mm;color:#555}
   .prn h2{font-size:14pt;margin:0 0 4mm;color:#000} .prn table{border-collapse:collapse;width:100%;font-size:9pt;color:#000}
   .prn th,.prn td{border:1px solid #999;padding:1.5mm 2mm;text-align:left} .prn .num{text-align:right}
 }
@@ -387,7 +396,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         <div>
           <h2>คลังของใช้</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>วัสดุสิ้นเปลือง (กล่อง เทป ถุงมือ…) กับอุปกรณ์ของทีม (เครื่องสแกน เครื่องพิมพ์…) · หัวหน้ากะเบิก / รับ / ยืม / คืน ได้ทันที ไม่ต้องรออนุมัติ · หัวหน้าแก้รายการ สั่งซื้อ และกลับรายการที่ลงผิด · ทุกการขยับมีประวัติ ลบไม่ได้</p>
+          <p>วัสดุสิ้นเปลือง (กล่อง เทป ถุงมือ…) กับอุปกรณ์ของทีม (เครื่องสแกน เครื่องพิมพ์…) · ทุกคนในทีมเบิก / คืน / รับเข้าได้ทันที ไม่ต้องรออนุมัติ · 🏷 ป้าย QR (แท็บสต๊อก) พิมพ์ติดชั้น ส่องด้วยกล้องมือถือแล้วเข้าหน้าเบิกของชิ้นนั้นเลย · หัวหน้าแก้รายการ สั่งซื้อ และกลับรายการที่ลงผิด · ทุกการขยับมีประวัติ ลบไม่ได้</p>
         </div>
       </div>
       <span id="st-state" class="st-state"></span>
@@ -883,6 +892,12 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (isStaff() && STAFF_TABS.indexOf(tab) < 0) tab = 'move';
     if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
+    // #move/out/รหัส = ป้าย QR ที่ชั้น · #move/scan = ปุ่มสแกนในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
+    if (tab === 'move' && p[1]) {
+      history.replaceState(null, '', location.pathname + location.search + '#move');
+      if (!canMove()) return;
+      if (p[1] === 'scan') $('m-scan').click(); else if (p[2]) pickLabel(p[1] === 'in' || p[1] === 'ret' ? p[1] : 'out', p[2].toUpperCase());
+    }
   }
   $('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-page]'); if (!b) return;
@@ -943,6 +958,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!UI.sMode) {
       if (canEdit() && rows.length) b += '<button type="button" class="btn" data-s="count">🔢 นับสต๊อก</button>';
       if (isHead()) b += '<button type="button" class="btn" data-s="edit">✏ แก้รายการ</button>';
+      if (canEdit() && rows.length) b += '<button type="button" class="btn" data-s="qr">🏷 ป้าย QR</button>';
       b += '<button type="button" class="btn" data-s="csv">⬇ Excel</button>';
     }
     $('s-btns').innerHTML = b;
@@ -998,6 +1014,24 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var out = [['รหัส', 'ของ', 'หมวด', 'ขนาด', 'ที่เก็บ', 'บาร์โค้ด', 'คงเหลือ', 'หน่วย', 'จุดสั่ง', 'ราคา/หน่วย', 'มูลค่า', 'ใช้/วัน', 'พอใช้ (วัน)', 'ค้างรับ', 'สถานะ']];
     rows.forEach(function (r) { var i = r.item; out.push([i.id, i.name, i.cat, i.size, i.place, i.barcode, i.qty, i.unit, i.min_qty, i.price, TS.r2(i.qty * i.price), r.per, r.left == null ? '' : r.left, r.onOrder, ST_TAG[r.status][1]]); });
     download('คลังของใช้-สต๊อก-' + today() + '.csv', TS.csv(out));
+  }
+
+  /** 🏷 ป้าย QR ติดชั้น (A4) — ตามรายการที่เห็นอยู่ (หมวด / ค้นหา) · ส่องแล้วเปิดหน้าเบิกที่เลือกของไว้ */
+  async function shelfQr() {
+    var list = stockFilter(planRows()).map(function (r) { return r.item; });
+    if (!list.length) return toast('ไม่มีของให้พิมพ์', true);
+    toast('กำลังทำป้าย ' + list.length + ' ดวง…');
+    try { await loadScript(QR_LIB); } catch (e) { return toast('⚠ โหลดตัวทำ QR ไม่ได้ — เช็คเน็ต', true); }
+    $('print-area').innerHTML = '<div class="slbs">' + list.map(function (i, k) {
+      return '<div class="slb"><div class="q" id="sq-' + k + '"></div><div class="tx"><b>' + esc(i.name) + '</b>' +
+        (i.size || i.cat ? '<span>' + esc([i.size, i.cat].filter(Boolean).join(' · ')) + '</span>' : '') +
+        '<span>' + esc(i.id) + ' · นับเป็น' + esc(i.unit) + (i.place ? ' · ' + esc(i.place) : '') + '</span>' +
+        '<em>' + (G.demo() ? 'ป้ายซ้อม — ห้ามติดจริง' : 'ส่องด้วยกล้องมือถือ = เบิกของนี้') + '</em></div></div>';
+    }).join('') + '</div>';
+    list.forEach(function (i, k) {
+      new window.QRCode($('sq-' + k), { text: TS.labelUrl(location.origin + location.pathname, i.id, G.demo()), width: 320, height: 320, correctLevel: window.QRCode.CorrectLevel.M });
+    });
+    setTimeout(function () { window.print(); }, 400);
   }
 
   /* นับสต๊อก — 🔢 นับตัดเบิก (ปกติ: ส่วนที่ขาด = ใช้ไป ลงเป็นเบิก · นับตรงก็จดเป็นรอบนับ) · ✏ ปรับยอด (แก้ยอดที่ลงผิด ไม่นับเป็นใช้ไป) */
@@ -1192,6 +1226,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (a === 'count') { UI.sMode = 'count'; UI.count = {}; UI.cday = today(); UI.cmode = 'cut'; return renderStock(); }
     if (a === 'edit') { startEdit(); return renderStock(); }
     if (a === 'csv') return stockCsv();
+    if (a === 'qr') return shelfQr();
     if (a === 'cancel') {
       if ((UI.sMode === 'edit' && UI.edit.some(editChanged)) || (UI.sMode === 'count' && Object.keys(UI.count).some(function (k) { return String(UI.count[k]).trim(); }))) {
         if (!confirm('ทิ้งที่แก้ไว้?')) return;
@@ -1258,11 +1293,26 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     MV.kind = kind; MV.lines = MV.lines.filter(function (l) { return l.q.trim(); });
     var i = item(id);
     if (i && !MV.lines.some(function (l) { return l.item === id; })) MV.lines.push({ q: i.name, item: id, qty: '', price: '', note: '' });
+    MM.q = ''; $('mm-q').value = ''; MM.chip = i ? 'cart' : 'all';   // มือถือ: เห็นของที่เลือกมาเลย ไม่ต้องไล่หา
     if (location.hash !== '#move') location.hash = 'move'; else renderMove();
-    setTimeout(function () {
-      var k = MV.lines.findIndex(function (l) { return l.item === id; });
-      var el = $('m-grid').querySelector('[data-l="' + k + '"][data-f="qty"]'); if (el) el.focus();
-    }, 60);
+    setTimeout(function () { focusQty(id); }, 60);
+  }
+  /** ช่องจำนวนของชิ้นนี้ — ตารางในคอม หรือรายการในมือถือ (อันที่เห็นอยู่) */
+  function focusQty(id) {
+    var k = MV.lines.findIndex(function (l) { return l.item === id; });
+    [$('m-grid').querySelector('[data-l="' + k + '"][data-f="qty"]'), $('mm-list').querySelector('[data-mmq="' + id + '"]')].forEach(function (el) {
+      if (el && el.offsetParent) { el.focus(); el.select(); }
+    });
+  }
+  /** ส่องป้าย QR ที่ชั้น (กล้องมือถือ) → เลือกของไว้ให้ เหลือใส่จำนวน */
+  function pickLabel(kind, id) {
+    var i = item(id);
+    if (!i || !i.active) return toast('⚠ ไม่พบของรหัส ' + id + ' — อาจเลิกใช้แล้ว', true);
+    if (kind === 'out' && !(i.qty > 0)) {
+      MV.kind = kind; MM.chip = 'all'; MM.q = $('mm-q').value = i.name; renderMove();
+      return toast('⚠ ' + i.name + ' ในระบบเหลือ 0 — ถ้ามีของจริง บอกหัวหน้านับสต๊อก', true);
+    }
+    goMove(kind, id);
   }
   function renderMove() {
     var ro = !canMove();
@@ -1338,14 +1388,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (!D || !$('mm-list')) return;
     var all = mmOrder(), q = MM.q.trim().toLowerCase(), inK = MV.kind === 'in', outK = MV.kind === 'out';
     var cats = {}, nCart = 0;
-    all.forEach(function (i) { if (i.cat) cats[i.cat] = 1; if (mvLine(i.id) && TS.parseNum(mvLine(i.id).qty) > 0) nCart++; });
+    all.forEach(function (i) { if (i.cat) cats[i.cat] = 1; if (mvLine(i.id)) nCart++; });
     if (MM.chip !== 'all' && MM.chip !== 'cart' && !cats[MM.chip]) MM.chip = 'all';
     $('mm-chips').innerHTML = [['all', 'ทั้งหมด'], ['cart', '🧺 เลือกแล้ว', nCart]].concat(Object.keys(cats).sort().map(function (c) { return [c, c]; })).map(function (c) {
       return '<button type="button" class="chip' + (MM.chip === c[0] ? ' on' : '') + '" data-mmchip="' + esc(c[0]) + '">' + esc(c[1]) + (c[2] != null ? '<b>' + c[2] + '</b>' : '') + '</button>';
     }).join('');
     var list = all.filter(function (i) {
       var l = mvLine(i.id);
-      if (MM.chip === 'cart') return !!l && TS.parseNum(l.qty) > 0;
+      if (MM.chip === 'cart') return !!l;
       if (MM.chip !== 'all' && i.cat !== MM.chip) return false;
       return mmMatch(i, q);
     });
@@ -1354,13 +1404,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return;
     }
     $('mm-list').innerHTML = list.map(function (i) {
-      var l = mvLine(i.id), v = l ? TS.parseNum(l.qty) : 0, on = v > 0, k = l ? MV.lines.indexOf(l) : -1;
+      var l = mvLine(i.id), v = l ? TS.parseNum(l.qty) || 0 : 0, on = !!l, k = l ? MV.lines.indexOf(l) : -1;
       var lp = on && inK ? linePO(l) : null, over = on && (outK ? v > i.qty : !!lp && v > lp.left), none = outK && !(i.qty > 0) && !on;
       var sub = over ? (outK ? 'เกินที่เหลือ ' + f(i.qty) + ' ' + esc(i.unit) : 'เกินค้างในใบ ' + f(lp.left) + ' ' + esc(i.unit)) : 'เหลือ ' + f(i.qty) + ' ' + esc(i.unit) + (inK && TS.poOpenFor(D.po, i.id).length ? ' · มีใบสั่งค้างรับ' : '');
       return '<div class="mm-it' + (on ? ' on' : '') + (none ? ' off' : '') + '" data-mi="' + esc(i.id) + '">' +
         pic(i.name, i.cat, 'lg') + '<div class="mm-nm"><b>' + esc(i.name) + '</b><small' + (over ? ' class="bad"' : '') + '>' + (none ? 'หมด' : sub) + '</small></div>' +
         '<div class="mm-step">' + (on
-          ? '<button type="button" data-mm="-" aria-label="ลด ' + esc(i.name) + '">−</button><input inputmode="decimal" data-mmq="' + esc(i.id) + '" value="' + esc(l.qty) + '"' + (over ? ' class="bad"' : '') + ' aria-label="จำนวน ' + esc(i.name) + '"><button type="button" data-mm="+" aria-label="เพิ่ม ' + esc(i.name) + '">+</button>'
+          ? '<button type="button" data-mm="-" aria-label="ลด ' + esc(i.name) + '">−</button><input inputmode="decimal" data-mmq="' + esc(i.id) + '" value="' + esc(l.qty) + '" placeholder="จำนวน"' + (over ? ' class="bad"' : '') + ' aria-label="จำนวน ' + esc(i.name) + '"><button type="button" data-mm="+" aria-label="เพิ่ม ' + esc(i.name) + '">+</button>'
           : '<button type="button" class="add" data-mm="+"' + (none ? ' disabled' : '') + ' aria-label="เลือก ' + esc(i.name) + '">＋</button>') + '</div>' +
         (on && inK && poSel(l, k) ? '<div class="mm-po">' + poSel(l, k) + '</div>' : '') + '</div>';
     }).join('');
@@ -1597,13 +1647,24 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     SCAN.on = false; clearTimeout(SCAN.timer);
     if (SCAN.stream) SCAN.stream.getTracks().forEach(function (t) { t.stop(); });
     SCAN.stream = null; $('scan-v').srcObject = null; $('scan').hidden = true;
+    if (UI.tab === 'move' && SCAN.n) { MM.chip = 'cart'; MM.q = $('mm-q').value = ''; }   // มือถือ: เห็นเฉพาะที่สแกนมา
     render();
+    var e = MV.lines.filter(function (l) { return l.item && String(l.qty).trim() === ''; })[0];
+    if (UI.tab === 'move' && SCAN.pick && e) focusQty(e.item);
+    SCAN.pick = '';
   }
   $('scan-done').addEventListener('click', scanClose);
   $('m-scan').addEventListener('click', function () {
     scanOpen(function (raw) {
-      var i = TS.matchItem(D.items, raw);
-      if (!i) return '✗ ไม่พบ ' + raw;
+      var i = TS.matchItem(D.items, raw), lb = TS.readLabel(raw);
+      if (lb && lb.eq) return '✗ นี่คือบัตรอุปกรณ์ ' + lb.eq + ' — ยืม / คืนที่แท็บอุปกรณ์';
+      if (!i) return '✗ ไม่พบ ' + (lb ? 'ของรหัส ' + lb.item : raw);
+      if (lb) {   // ป้ายที่ชั้น = เลือกของ (ส่องค้างไม่บวกซ้ำ) แล้วใส่จำนวนเอง · บาร์โค้ดบนชิ้นของ = นับทีละ 1
+        if (MV.kind === 'out' && !(i.qty > 0)) return '✗ ' + i.name + ' ในระบบเหลือ 0';
+        if (!mvLine(i.id)) { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '', price: '', note: '' }); SCAN.n++; }
+        SCAN.pick = i.id; $('scan-n').textContent = SCAN.n + ' รายการ';
+        return '✓ ' + i.name + ' — ส่องชิ้นต่อไป หรือกดเสร็จแล้วใส่จำนวน';
+      }
       var l = MV.lines.filter(function (x) { return x.item === i.id; })[0];
       if (l) l.qty = String((TS.parseNum(l.qty) || 0) + 1);
       else { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '1', price: '', note: '' }); }

@@ -59,7 +59,9 @@
 
   /** ไปหน้าแอปทีม — ล็อกอิน / ขอเข้าทีม / รออนุมัติอยู่ที่นั่น แล้วพากลับมาหน้านี้ */
   function toTeam() {
-    G.location.replace(TEAM + (Q ? Q + '&' : '?') + 'next=' + encodeURIComponent(page));
+    // at = ส่วนหลัง # ของหน้าที่มา (เช่นป้าย QR ของใช้ #move/out/…) — ล็อกอินแล้วกลับไปตรงที่ส่อง
+    var at = String(G.location.hash || '').slice(1);
+    G.location.replace(TEAM + (Q ? Q + '&' : '?') + 'next=' + encodeURIComponent(page) + (at && at.length <= 200 ? '&at=' + encodeURIComponent(at) : ''));
   }
 
   function cover(msg, again) {

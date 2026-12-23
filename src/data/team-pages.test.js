@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -99,7 +99,7 @@ describe('หน้าในแอปทีม', () => {
     // ตารางกะ / สมุดกะ / HR / Logis อยู่ในโฟลเดอร์ของแอปนี้ ไม่ออกไปหน้าเดิมของ WMS
     expect(html).toContain('data-go="roster" href="roster/"');
     expect(html).toContain('data-go="shiftlog" href="shiftlog/"');
-    expect(html).toContain("location.replace(nx[1] + '/' + Q)");
+    expect(html).toContain("location.replace(nx[1] + '/' + Q + at)");
     expect(html).toContain("page: 'roster/hr.html'");
     expect(html).toContain("page: 'shiftlog/logis.html'");
     expect(html).not.toMatch(/['"]\.\.\/(roster|shiftlog)\//);
@@ -221,6 +221,11 @@ describe('ตารางกะ / สมุดกะ แยกเป็นแอ
     new Function('window', src)(win);
     await new Promise((r) => setTimeout(r, 0));
     expect(replaced).toEqual(['https://x.github.io/app/team/?team=demo&next=shiftlog']);
+    // มาจากลิงก์ที่มี # (ป้าย QR ของใช้) — พกไปด้วย ล็อกอินแล้วกลับไปตรงเดิม
+    win.location.hash = '#move/out/S0001';
+    new Function('window', src)(win);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(replaced[1]).toBe('https://x.github.io/app/team/?team=demo&next=shiftlog&at=move%2Fout%2FS0001');
     // เมนูข้างขึ้นก่อนเช็คบัญชีเสร็จ — ยังไม่รู้ว่าใคร ไม่มีชื่อ ไม่มีปุ่มออก
     expect(mounts[0]).toMatchObject({ base: 'https://x.github.io/app/team/', q: '?team=demo', active: 'shiftlog', name: '', head: false, demo: true, onSignOut: null });
   });

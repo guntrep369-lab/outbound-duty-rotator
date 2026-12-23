@@ -90,6 +90,19 @@ describe('store.js — ตัวคิดคลังของใช้', () => 
     expect(TS.matchItem(items, 'เทปใส')).toBe(null);             // เลิกใช้แล้ว
   });
 
+  it('ป้าย QR ติดชั้น: ลิงก์หน้าเบิก (labelUrl) ↔ อ่านกลับ (readLabel) · matchItem รับลิงก์บนป้ายได้เลย', () => {
+    const page = 'https://x.github.io/app/team/store/', items = [item('S0001', { name: 'กล่อง สมมติ' }), item('S0003', { name: 'เทปใส สมมติ', active: false })];
+    const u = TS.labelUrl(page, 'S0001');
+    expect(u).toBe('https://x.github.io/app/team/store/?openExternalBrowser=1#move/out/S0001');
+    expect(TS.labelUrl(page + '?team=demo#stock', 'S0001', true)).toBe('https://x.github.io/app/team/store/?team=demo&openExternalBrowser=1#move/out/S0001');
+    expect(TS.readLabel(u)).toEqual({ item: 'S0001' });
+    expect(TS.readLabel(page + '#eq/%E0%B8%81-001')).toEqual({ eq: 'ก-001' });   // บัตรอุปกรณ์
+    for (const x of ['', null, 'S0001', 'AAA001', 'https://x.github.io/app/', page + '#stock', page + '#move/scan', page + '#move/out/%']) expect(TS.readLabel(x), x).toBe(null);
+    expect(TS.matchItem(items, u).id).toBe('S0001');
+    expect(TS.matchItem(items, TS.labelUrl(page, 'S0003'))).toBe(null);          // เลิกใช้แล้ว
+    expect(TS.matchItem(items, page + '#eq/S0001')).toBe(null);                  // บัตรอุปกรณ์ไม่ใช่ของใช้
+  });
+
   it('csv มี BOM ให้ Excel อ่านไทยได้ · ช่องที่มีจุลภาค / คำพูด / ขึ้นบรรทัด ใส่เครื่องหมายคำพูด', () => {
     expect(TS.csv([['ก', 'a,b'], ['"x"', 'บรรทัด\nสอง', null]])).toBe('﻿ก,"a,b"\r\n"""x""","บรรทัด\nสอง",');
   });
@@ -701,6 +714,19 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(home).toContain("TS.backupFile(rows.concat(st || [], fu || [], pk || []), 'browser')");
     expect(html).toContain("j.rows.filter(function (r) { return r && /^store\\//.test(r.k); })");
     expect(html).toContain("kind: 'outbound-team-backup', v: 1");
+  });
+
+  it('ป้าย QR ที่ชั้น: พิมพ์จากแท็บสต๊อก · ลิงก์ทำครั้งเดียวแล้วเหลือ #move · ส่องค้างไม่บวกซ้ำ · ล็อกอินแล้วกลับมาตรงของชิ้นเดิม', () => {
+    expect(html).toContain('data-s="qr">🏷 ป้าย QR</button>');
+    expect(html).toContain('TS.labelUrl(location.origin + location.pathname, i.id, G.demo())');
+    expect(html).toContain("(G.demo() ? 'ป้ายซ้อม — ห้ามติดจริง'");
+    const route = html.slice(html.indexOf('  function route() {'), html.indexOf("$('tabs').addEventListener"));
+    expect(route).toContain("history.replaceState(null, '', location.pathname + location.search + '#move');");
+    expect(route).toContain('if (!canMove()) return;');
+    expect(html).toContain("if (!mvLine(i.id)) { MV.lines =");
+    const home = read('team/index.html');
+    expect(home).toContain("' + Q + '#move/scan\">📷 สแกนป้าย</a>");
+    expect(home).toContain("location.replace(nx[1] + '/' + Q + at);");
   });
 
   it('ช่องเลือกใช้รายการของแอปเอง (data-ac) ไม่ใช้ datalist ของเบราว์เซอร์ · ทุกชนิดมีที่มา · มือถือตัวอักษร 16px (iPhone ไม่ซูม)', () => {
