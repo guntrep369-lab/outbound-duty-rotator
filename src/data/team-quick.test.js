@@ -182,6 +182,10 @@ describe('หน้าวันนี้ (index.html) — ต่อฟอร์�
     expect(html).toContain('return !!(QK && isStaff() && m && m.emp);');
     expect(html).toContain("$('td-acts').hidden = !!(t && staff && qkOn());");
   });
+  it('ป้าย "ตอนนี้" อ่านออกทั้งสว่างและมืด — สีเทาของ .hm-me-t span ไม่ทับสีของป้าย', () => {
+    expect(html).toMatch(/\n\.hm-me-t \.hm-now\{[^}]*background:var\(--wms-primary\);color:#fff\}/);
+    expect(html).toContain('html.tm-dark .hm-now{color:#0B1220}');
+  });
   it('พิมพ์อยู่ไม่วาดทับ · อ่านข้อมูลใหม่ก่อนเขียน · บันทึกแล้วส่งขึ้นทันที', () => {
     expect(html).toContain('if (t && staff && qkTyping()) {');
     const sv = html.slice(html.indexOf('function qkSave('), html.indexOf("$('td-body').addEventListener('click'"));
