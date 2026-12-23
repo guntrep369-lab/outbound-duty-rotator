@@ -553,6 +553,66 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   .bd-sec{padding:9px 10px}
   .bd-card>header,.bd-ox{padding-left:10px;padding-right:10px}
 }
+.mod-tab[hidden]{display:none}
+/* มือถือ — ตารางพนักงาน / กะ / การลา / KPI เป็นการ์ด แถวละคน (ฐาน .pcard อยู่ใน team-ui.js) · จอใหญ่ + พิมพ์ = ตารางเดิม */
+@media screen and (max-width:640px){
+  .rs-main .card{padding:14px 12px}
+  .mtbl.pcard tr:hover td{background:none}
+  .mtbl.pcard .grp-hdr{padding:0;border-bottom:0}
+  .mtbl.pcard .grp-hdr td{padding:7px 8px;border-radius:6px}
+  .pcard .btn-edit,.pcard .btn-del{min-height:40px;padding:6px 12px}
+
+  .emp-t.pcard tr:not(.grp-hdr){grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"nk gp of ac" "nm nm nm ac"}
+  .emp-t.pcard .num{display:none}
+  .emp-t .e-nm{grid-area:nm;font-size:13.5px;color:var(--txt2)}
+  .emp-t .e-nk{grid-area:nk;font-size:16px;font-weight:700}
+  .emp-t .e-of{grid-area:of;font-size:13px;color:var(--txt2)}
+  .emp-t .e-of::before{content:"หยุด "}
+  .emp-t .e-gp{grid-area:gp}
+  .emp-t .acts{grid-area:ac}
+  .emp-t .chg-note{font-size:12px}
+
+  .sh-tbl.pcard tr{grid-template-columns:14px minmax(0,1fr) 70px 70px 58px;gap:4px 8px;padding:6px;border-bottom:0}
+  .sh-tbl.pcard tr.sh-first{border-top:2px solid var(--border);padding-top:10px}
+  .sh-tbl.pcard tr.sh-first td{border-top:0}
+  .sh-tbl.pcard tr.sh-lock{background:var(--wms-surface2)}
+  .sh-tbl.pcard tr.sh-lock td{background:none}
+  .sh-tbl.pcard tr:not(.sh-first){padding-bottom:12px}
+  .sh-tbl.pcard tr:not(.sh-first) td[data-l]::before{display:none}
+  .sh-tbl.pcard .sh-from{grid-column:1/5}
+  .sh-tbl.pcard .sh-from:has(+ .num){order:-2}
+  .sh-tbl.pcard .acts{grid-column:5;order:-1;text-align:right}
+  .sh-tbl.pcard .sh-first .num{align-self:end;padding-bottom:9px}
+  .rs-main .sh-tbl input.sh-in{min-height:40px}
+  .rs-main .sh-tbl input.sh-name{min-width:0}
+  .rs-main .sh-tbl input.sh-time{width:100%}
+  .sh-tbl.pcard .sh-ack input{width:22px;height:22px;margin:9px 0}
+  .sh-tbl .sh-lk,.sh-tbl .sh-sel{min-height:36px}
+  .sh-tbl .chg-note{font-size:12px}
+
+  /* ตัวเลขสรุปเรียงเล็กลง ไม่กินทั้งจอแรก */
+  #lv-stat-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  #kpi-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  .rs-main .kpi-stat-tile{min-width:0;padding:8px 8px 7px;gap:1px}
+  .rs-main .kpi-stat-val{font-size:20px}
+  /* การลา — ชื่อ + เฉพาะช่องที่มีตัวเลข · รวมทั้งทีมอยู่บนกล่องตัวเลขแล้ว */
+  .lv-tbl.pcard tr:not(.grp-hdr){display:flex;flex-wrap:wrap;gap:6px;padding:9px 2px}
+  .lv-tbl.pcard tr:not(.grp-hdr)::after{content:"";order:-1;flex-basis:100%;margin-top:-6px}
+  .lv-tbl.pcard tr.lv-sum,.lv-tbl.pcard .num,.lv-tbl.pcard td.lv-0,.lv-tbl.pcard .lv-days:empty{display:none}
+  .lv-tbl.pcard .l-nk{order:-2;font-size:15px;font-weight:700}
+  .lv-tbl.pcard .l-nm{order:-1;flex:1 1 60%;font-size:13px;color:var(--txt2);align-self:center}
+  .lv-tbl.pcard td.lv-n{text-align:left;background:var(--wms-surface2);border-radius:8px;padding:4px 10px;font-size:15px}
+  .lv-tbl.pcard td.lv-n small{font-size:12px}
+  .lv-tbl.pcard .lv-days{flex-basis:100%}
+  .lv-tbl.pcard .lv-day{font-size:12.5px;min-width:28px;padding:3px 6px}
+  /* KPI — การ์ดรายคน 8 ช่อง เรียงสองคอลัมน์ ป้ายบน ค่าล่าง */
+  .kpi-tbl.pcard tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+  .kpi-tbl.pcard tr:hover td{background:none}
+  .kpi-tbl.pcard td.kpi-name{position:static;grid-column:1/-1;min-width:0;padding:0;text-align:left;background:none;font-size:14px}
+  .kpi-tbl.pcard td.kpi-name .nick{display:inline;margin:0 0 0 6px;font-size:13px}
+  .kpi-tbl.pcard td[onclick]{text-align:left}
+  .kpi-tbl.pcard .kpi-cell{display:flex;min-width:0;min-height:30px;padding:4px 6px;margin-top:2px}
+}
 
 /* ═══ PRINT ═══ */
 @media print{
@@ -684,7 +744,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <div class="fg"><button type="button" class="btn-add" onclick="addEmp()">+ เพิ่ม</button></div>
     </div>
     <div class="tbl-x">
-      <table class="mtbl">
+      <table class="mtbl emp-t pcard">
         <thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>ชื่อเล่น</th><th>วันหยุด</th><th>กลุ่ม</th><th class="no-print"></th></tr></thead>
         <tbody id="emp-body"></tbody>
       </table>
@@ -711,7 +771,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <div class="fg"><button type="button" class="btn-add" onclick="addOS()">+ เพิ่ม</button></div>
     </div>
     <div class="tbl-x">
-      <table class="mtbl">
+      <table class="mtbl emp-t pcard">
         <thead><tr><th>#</th><th>ชื่อ/รหัส</th><th>ชื่อเล่น</th><th>กลุ่ม</th><th>วันหยุด</th><th class="no-print"></th></tr></thead>
         <tbody id="os-body"></tbody>
       </table>
@@ -735,7 +795,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <div role="heading" aria-level="3" class="card-title" id="lv-title">การลา</div>
     <div class="info-box no-print">บันทึกที่แท็บตารางกะ — คลิกช่องของคนนั้นในวันนั้น แล้วเลือกประเภทการลา / ขาดงาน หรือใส่นาทีที่มาสาย / ชั่วโมง OT · ปุ่ม "ล้างแก้ไข" ไม่ลบสิ่งเหล่านี้</div>
     <div class="tbl-x">
-      <table class="mtbl lv-tbl">
+      <table class="mtbl lv-tbl pcard">
         <thead id="lv-thead"></thead>
         <tbody id="lv-body"></tbody>
       </table>
@@ -786,7 +846,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       สมุดกะลงรายการใหม่ให้กะที่เข้างานล่าสุด · 🔒 = ใช้ไปแล้ว คลิกเพื่อปลดล็อกแก้ · ทุกเครื่องที่ใช้ชีตตารางกะเดียวกันเห็นค่าเดียวกัน
     </div>
     <div class="tbl-x">
-      <table class="mtbl sh-tbl">
+      <table class="mtbl sh-tbl pcard">
         <thead><tr><th>มีผลตั้งแต่</th><th>กะ</th><th>ชื่อ</th><th>เข้า</th><th>ออก</th><th title="กะนี้ต้องกดรับทราบงานต่อในสมุดกะ">รับงานต่อ</th><th class="no-print"></th></tr></thead>
         <tbody id="sh-body"></tbody>
       </table>
@@ -828,7 +888,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <div role="heading" aria-level="3" class="card-title">KPI พนักงาน — คลิกช่องเพื่อกรอกข้อมูล</div>
     <div class="info-box no-print">Attendance กับ OT Rate คิดเองจาก ขาด / มาสาย / OT ที่บันทึกในตารางกะ (นับถึงวันนี้ · ชั่วโมงปกติวันละ 8 ชม.) · กรอกเองทับได้ ล้างช่องแล้วกลับไปใช้ค่าที่คิด</div>
     <div class="kpi-wrap">
-      <table class="kpi-tbl">
+      <table class="kpi-tbl pcard">
         <thead id="kpi-thead"></thead>
         <tbody id="kpi-tbody"></tbody>
       </table>
@@ -1467,7 +1527,11 @@ function rename(from,to){
 /* รูปหน้าว่าง (team-art.js) — ไม่มีไฟล์รูปก็เหลือแค่ข้อความ */
 function artEmpty(n,h,c){return window.TeamArt?TeamArt.empty(n,h,c):'<p class="empty">'+h+'</p>';}
 // ── Navigation ──
+/* พนักงานไม่เห็น KPI (คะแนนรายคน) — แท็บซ่อน และเปิดด้วยลิงก์ #kpi ไม่ได้
+   ค่าที่คนกรอก ฐานข้อมูลไม่ส่งให้พนักงานอยู่แล้ว แต่ค่าที่คิดจากตารางกะ (Attendance / OT) เคยยังขึ้น */
+function kpiOff(){return !!(window.TeamGate&&TeamGate.role()==='staff');}
 function showPage(id,btn){
+  if(id==='kpi'&&kpiOff()){id='schedule';btn=null;}
   curPage=id;
   // จำแท็บไว้ในที่อยู่เว็บ — รีเฟรชหรือส่งลิงก์ต่อแล้วเปิดแท็บเดิม (ตารางกะ = ไม่มี #)
   try{var _h=id==='schedule'?'':'#'+id;if(location.hash!==_h)history.replaceState(null,'',location.pathname+location.search+_h);}catch(e){}
@@ -2241,7 +2305,7 @@ function renderEmps(){
     var list=employees.filter(function(e){return RP.at(e,t).group===g;}),badge=g==='A'?'ga':'gb';
     h+='<tr class="grp-hdr"><td colspan="6"><span class="'+badge+'">กลุ่ม '+g+'</span> — '+list.length+' คน</td></tr>';
     list.forEach(function(emp){var j=employees.indexOf(emp);
-      h+='<tr><td class="num">'+(++n)+'</td><td>'+esc(emp.name)+chgNotes(emp)+'</td><td>'+esc(emp.nick)+'</td><td>'+DOW_FULL[RP.at(emp,t).dayOff]+'</td><td><span class="'+badge+'">'+g+'</span></td>';
+      h+='<tr><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(emp.name)+chgNotes(emp)+'</td><td class="e-nk">'+esc(emp.nick)+'</td><td class="e-of">'+DOW_FULL[RP.at(emp,t).dayOff]+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td>';
       h+='<td class="no-print acts"><button type="button" class="btn-edit" onclick="editEmp('+j+')">แก้ไข</button> <button type="button" class="btn-del" onclick="delEmp('+j+')">ลบ</button></td></tr>';});
   });
   if(!employees.length)h='<tr><td colspan="6">'+artEmpty('empty-people','<b>ยังไม่มีพนักงาน</b>เพิ่มชื่อด้านบน หรือ ⬆ นำเข้าไฟล์จากโปรแกรมเดิม')+'</td></tr>';
@@ -2272,7 +2336,7 @@ function renderOS(){
     var list=outsource.filter(function(o){return RP.at(o,t).group===g;}),badge=g==='A'?'ga':'gb';
     h+='<tr class="grp-hdr"><td colspan="6"><span class="bo">OS ประจำ</span> <span class="'+badge+'">กลุ่ม '+g+'</span> — '+list.length+' คน</td></tr>';
     list.forEach(function(os){var j=outsource.indexOf(os),off=RP.at(os,t).dayOff;
-      h+='<tr><td class="num">'+(++n)+'</td><td>'+esc(os.name)+chgNotes(os)+'</td><td>'+esc(os.nick)+'</td><td><span class="'+badge+'">'+g+'</span></td><td>'+(off>=0?DOW_FULL[off]:'—')+'</td>';
+      h+='<tr><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(os.name)+chgNotes(os)+'</td><td class="e-nk">'+esc(os.nick)+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td><td class="e-of">'+(off>=0?DOW_FULL[off]:'—')+'</td>';
       h+='<td class="no-print acts"><button type="button" class="btn-edit" onclick="editOS('+j+')">แก้ไข</button> <button type="button" class="btn-del" onclick="delOS('+j+')">ลบ</button></td></tr>';});
   });
   document.getElementById('os-body').innerHTML=h;
@@ -2424,10 +2488,10 @@ function renderShifts(){
       h+='<tr class="'+(k?'':'sh-first')+(lock?' sh-lock':'')+'">';
       if(!k)h+='<td rowspan="2" class="sh-from">'+shFromCell(def,base,used,lock,sp)+'</td>';
       h+='<td class="num">'+n+'</td>';
-      h+='<td>'+inp('name','sh-name',s.name,'ชื่อ','maxlength="20"')+(s.last?'<div class="chg-note">วันสุดท้ายคาบ '+SH.timeText(s.last)+'</div>':'')+'</td>';
-      h+='<td>'+inp('start','sh-time',s.start,'เวลาเข้า','inputmode="decimal" maxlength="8"')+'</td>';
-      h+='<td>'+inp('end','sh-time',s.end,'เวลาออก','inputmode="decimal" maxlength="8"')+'</td>';
-      h+='<td class="sh-ack"><input type="checkbox"'+(s.ack?' checked':'')+at+' onchange="shAck(this)" aria-label="กะที่ '+n+' ต้องรับทราบงานต่อ"></td>';
+      h+='<td data-l="ชื่อ">'+inp('name','sh-name',s.name,'ชื่อ','maxlength="20"')+(s.last?'<div class="chg-note">วันสุดท้ายคาบ '+SH.timeText(s.last)+'</div>':'')+'</td>';
+      h+='<td data-l="เข้า">'+inp('start','sh-time',s.start,'เวลาเข้า','inputmode="decimal" maxlength="8"')+'</td>';
+      h+='<td data-l="ออก">'+inp('end','sh-time',s.end,'เวลาออก','inputmode="decimal" maxlength="8"')+'</td>';
+      h+='<td class="sh-ack" data-l="รับงานต่อ"><input type="checkbox"'+(s.ack?' checked':'')+at+' onchange="shAck(this)" aria-label="กะที่ '+n+' ต้องรับทราบงานต่อ"></td>';
       if(!k)h+='<td rowspan="2" class="no-print acts">'+(lock?'':'<button type="button" class="btn-del" onclick="shDel('+jsAttr(def.from)+')">ลบ</button>')+'</td>';
       h+='</tr>';
     });
@@ -2502,7 +2566,7 @@ function delHol(idx){if(!confirm('ลบ "'+holidays[idx].name+'"?'))return;holi
 // ── การลา · ขาด · สาย · OT ──
 // นับจากช่องที่เลือกไว้ในตารางกะ รายเดือน และรวมทั้งปีของเดือนนั้น
 function monthNow(){var n=new Date();return n.getFullYear()+'-'+(n.getMonth()<9?'0':'')+(n.getMonth()+1);}
-function lvNum(v,sub){return '<td class="lv-n'+(v?'':' lv-0')+'">'+(v||'·')+(v&&sub?'<small>'+sub+'</small>':'')+'</td>';}
+function lvNum(v,sub,label){return '<td class="lv-n'+(v?'':' lv-0')+'"'+(label?' data-l="'+label+'"':'')+'>'+(v||'·')+(v&&sub?'<small>'+sub+'</small>':'')+'</td>';}
 function hrs(v){return Math.round(v*100)/100;}
 function renderLeave(){
   var el=document.getElementById('lv-month'),mon=el.value||monthNow();el.value=mon;
@@ -2523,14 +2587,14 @@ function renderLeave(){
       var r=t[p.name]||none,yr=ty[p.name]||none,tot=r.SL+r.PL+r.VL,yt=yr.SL+yr.PL+yr.VL;
       var pl=lt[p.name]||zero,po=o[p.name]||zero;
       if(tot)who++;
-      h+='<tr><td class="num">'+(++n)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.nick)+'</td>';
-      K.forEach(function(k){sum[k]+=r[k];if(r[k])ppl[k]++;h+=lvNum(r[k]);});
-      h+=lvNum(tot);
-      h+='<td class="lv-n lv-yr'+(yt?'':' lv-0')+'">'+(yt||'·')+(yt?'<small>'+K.filter(function(k){return yr[k];}).map(function(k){return RP.LEAVE[k].short+' '+yr[k];}).join(' · ')+'</small>':'')+'</td>';
+      h+='<tr><td class="num">'+(++n)+'</td><td class="l-nm">'+esc(p.name)+'</td><td class="l-nk">'+esc(p.nick)+'</td>';
+      K.forEach(function(k){sum[k]+=r[k];if(r[k])ppl[k]++;h+=lvNum(r[k],'',RP.LEAVE[k].label);});
+      h+=lvNum(tot,'','รวมลา');
+      h+='<td class="lv-n lv-yr'+(yt?'':' lv-0')+'" data-l="ลาทั้งปี">'+(yt||'·')+(yt?'<small>'+K.filter(function(k){return yr[k];}).map(function(k){return RP.LEAVE[k].short+' '+yr[k];}).join(' · ')+'</small>':'')+'</td>';
       sum.AB+=r.AB;if(r.AB)ppl.AB++;
       sum.late+=pl.days;sum.lateMin+=pl.total;if(pl.days)ppl.late++;
       sum.ot+=po.total;if(po.days)ppl.ot++;
-      h+=lvNum(r.AB,yr.AB>r.AB?'ทั้งปี '+yr.AB:'')+lvNum(pl.days,pl.total+' นาที')+lvNum(hrs(po.total),'ชม. · '+po.days+' วัน');
+      h+=lvNum(r.AB,yr.AB>r.AB?'ทั้งปี '+yr.AB:'','ขาดงาน')+lvNum(pl.days,pl.total+' นาที','มาสาย')+lvNum(hrs(po.total),'ชม. · '+po.days+' วัน','OT');
       h+='<td class="lv-days">'+r.days.map(function(x){var dd=pd(x[0]);
         return '<span class="lv-day c'+x[1]+'" title="'+RP.LEAVE[x[1]].label+' '+DOW_FULL[dd.getDay()]+' '+dd.getDate()+' '+MON[dd.getMonth()]+'">'+dd.getDate()+'</span>';}).join('')+'</td></tr>';
     });
@@ -2670,7 +2734,7 @@ function renderKPI(){
       var cls=(pass===null?'kpi-na':pass?'kpi-pass':'kpi-fail')+(r.auto?' kpi-auto':'');
       var icon=pass===null?'':pass?'<span class="kpi-icon">✓</span>':'<span class="kpi-icon">✗</span>';
       var lbl=pass===null?'—':kpiFmt(k,val);
-      h+='<td onclick="openKPIInp('+jsAttr(nm)+','+jsAttr(k.key)+')"'+(r.auto?' title="คิดจากตารางกะ: '+esc(r.auto)+'"':'')+'><span class="kpi-cell '+cls+'">'+icon+lbl+'</span></td>';
+      h+='<td data-l="'+k.label+'" onclick="openKPIInp('+jsAttr(nm)+','+jsAttr(k.key)+')"'+(r.auto?' title="คิดจากตารางกะ: '+esc(r.auto)+'"':'')+'><span class="kpi-cell '+cls+'">'+icon+lbl+'</span></td>';
     }
     h+='</tr>';
   }
@@ -2851,6 +2915,12 @@ if(_osMigrated)changed();
 renderSchedule();
 // ลิงก์ตรงไปแท็บคาบเปลี่ยนกะ (roster/#periods — งานหัวหน้า "ตั้งคาบตารางกะถัดไป") แล้วล้าง # ออก
 if(/^#(employees|leave|periods|shifts|holidays|kpi)$/.test(location.hash))showPage(location.hash.slice(1));
+// สิทธิ์รู้หลังเช็คบัญชีเสร็จ (หน้ายังถูกบังอยู่) — ซ่อนก่อนเปิดม่าน
+if(window.TeamGate)TeamGate.ready.then(function(){
+  if(!kpiOff())return;
+  var t=document.querySelector('.mod-tab[data-page=kpi]');if(t)t.hidden=true;
+  if(curPage==='kpi')showPage('schedule');
+});
 if(sync)sync.start();
 </script>
 </body>

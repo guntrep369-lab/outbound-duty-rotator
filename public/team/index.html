@@ -425,6 +425,26 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .tm-t td.wrap{white-space:normal;min-width:220px;color:var(--wms-muted);font-size:12px}
 .tm-t td.end{text-align:right}
 .tm-t input.code{width:170px;font-family:ui-monospace,Consolas,monospace}
+/* มือถือ — สมาชิก / คำขอเข้าทีม เป็นการ์ดรายคน (ฐาน .pcard อยู่ใน team-ui.js) · จอใหญ่เป็นตารางเดิม */
+@media screen and (max-width:640px){
+  .mem-t.pcard>tbody>tr{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px 10px;padding:12px}
+  .mem-t.pcard td{font-size:13px}
+  .mem-t.pcard .m-nm{font-size:16px}
+  .mem-t.pcard .m-act{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .mem-t .m-act input{width:22px;height:22px;padding:0}
+  .mem-t .m-em{grid-column:1/-1;order:-1;color:var(--wms-muted)}
+  .mem-t .m-nm,.mem-t .m-act{order:-2}
+  .mem-t.pcard :is(select,input[type=text]){width:100%;min-height:42px}
+  .mem-t.pcard .btn{min-height:42px}
+  .mem-t.pcard .m-cc{display:flex;align-items:center;gap:6px;text-align:left}
+  .mem-t.pcard .m-by{grid-column:1/-1;order:1;font-size:12px}
+  .mem-t.pcard .m-by::before{display:inline;margin-right:5px}
+  .mem-t.pcard .m-pw{text-align:right}
+  .mem-t.pcard .m-ok{grid-column:1/-1}
+  .mem-t.pcard .m-cc:empty,.mem-t.pcard .m-pw:empty{display:none}
+  .mem-t.pcard .m-ok{display:flex;gap:8px}
+  .mem-t.pcard .m-ok .btn{flex:1}
+}
 .tm-faint{color:var(--wms-faint);font-size:12px}
 .tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7;margin-bottom:14px}
 .tm-data{font-size:13px;margin:0 0 12px;padding:7px 10px;border-radius:8px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
@@ -461,7 +481,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .hm-pt{flex-shrink:0;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--wms-primary-light);color:var(--wms-primary)}
 .hm-go{flex-shrink:0;color:var(--wms-faint);font-size:18px;line-height:1}
 .hm-card>.hm-row:first-child{border-top:0}
-.hm-st{display:flex;gap:8px}
+.hm-st{display:flex;flex-wrap:wrap;gap:8px}
 .hm-st .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;font-size:14.5px;border-radius:12px;white-space:nowrap}
 .hm-row.due{background:#FFFBEB}
 .hm-row.due small{color:#B45309;font-weight:600}
@@ -691,7 +711,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     <div id="t-team" hidden>
       <div id="req-box" hidden>
         <div class="tm-bar"><h3>คำขอเข้าทีม <span class="tm-faint" id="req-count"></span></h3></div>
-        <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
+        <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
       </div>
       <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3></div>
       <p class="tm-data warn" id="emp-miss" hidden></p>
@@ -700,7 +720,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <div class="pw-code" id="pw-code" aria-live="polite"></div>
         <button type="button" class="btn pri" id="pw-copy">คัดลอก</button> <button type="button" class="btn" id="pw-hide">ปิด</button>
       </div>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ชื่อ</th><th>เป็นใครในตารางกะ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th title="กด 🏁 ปิดกะในสมุดกะเดือนนี้">ปิดกะเดือนนี้</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="mem-tb"></tbody></table></div>
+      <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อ</th><th>เป็นใครในตารางกะ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th title="กด 🏁 ปิดกะในสมุดกะเดือนนี้">ปิดกะเดือนนี้</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="mem-tb"></tbody></table></div>
       <p class="tm-msg" id="team-msg" role="status"></p>
       <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · พนักงาน = ลงสมุดกะ ปิดกะ OT ได้ ชื่อติดไปเอง แก้ตารางกะไม่ได้ ไม่เห็น KPI · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>พนักงานต้องเลือกว่าเป็นใครในตารางกะ ชื่อในทีมเป็นชื่อเล่นของคนนั้นเอง · ลืมรหัส = กด 🔑 รีเซ็ตรหัส ได้รหัสชั่วคราวบอกน้อง<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
     </div>
@@ -1131,9 +1151,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   /** ลิงก์ในแอป — ใส่ ?team=demo ก่อน # */
   function hmHref(h) { var i = h.indexOf('#'); return i < 0 ? h + Q : h.slice(0, i) + Q + h.slice(i); }
-  /** ทางลัดคลังของใช้ — เบิก / คืน / รับเข้า · สแกนป้าย QR ที่ชั้น */
+  /** ทางลัดคลังของใช้ — เบิก / คืน / รับเข้า · สแกนป้าย QR ที่ชั้น · ส่งมอบด่วน (เดิมต้องเข้า ฉัน ก่อน) */
   function hmStore() {
-    return '<div class="hm-st"><a class="btn" href="store/' + Q + '#move">📦 เบิก / รับของใช้</a><a class="btn" href="store/' + Q + '#move/scan">📷 สแกนป้าย</a></div>';
+    return '<div class="hm-st"><a class="btn" href="store/' + Q + '#move">📦 เบิก / รับของใช้</a><a class="btn" href="store/' + Q + '#move/scan">📷 สแกนป้าย</a>' +
+      '<a class="btn" href="pickup/' + Q + '">🛵 ส่งมอบด่วน</a></div>';
   }
   function staffHome(t, d, now) {
     var H = window.TeamHome, m = myMember(), emp = m.emp || '';
@@ -2079,10 +2100,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('req-box').hidden = !head || !lists.requests.length;
     $('req-count').textContent = lists.requests.length + ' คน';
     $('req-tb').innerHTML = lists.requests.map(function (q) {
-      return '<tr data-u="' + esc(q.user_id) + '"><td>' + esc(q.name) + '</td><td>' + esc(q.email) + '</td><td class="tm-faint">' + when(q.at) + '</td>' +
-        '<td>' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + '</td>' +
-        '<td>' + roleSelect('staff', 'data-f="role"') + '</td>' +
-        '<td><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
+      return '<tr data-u="' + esc(q.user_id) + '"><td class="m-nm">' + esc(q.name) + '</td><td class="m-em">' + esc(q.email) + '</td><td class="tm-faint m-act">' + when(q.at) + '</td>' +
+        '<td data-l="เป็นใครในตารางกะ">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + '</td>' +
+        '<td data-l="ให้สิทธิ์">' + roleSelect('staff', 'data-f="role"') + '</td>' +
+        '<td class="m-ok"><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
     }).join('');
     var ms = lists.members.slice().sort(function (a, b) { return (b.active - a.active) || T.ROLES.indexOf(a.role) - T.ROLES.indexOf(b.role) || String(a.name).localeCompare(String(b.name), 'th'); });
     $('mem-n').textContent = ms.length + ' คน';
@@ -2094,17 +2115,17 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('emp-miss').textContent = 'ยังไม่มีบัญชี ' + miss.length + ' คน: ' + miss.map(function (p) { return p.nick || p.name; }).join(' · ') + ' — ส่งลิงก์แอปทีมให้สมัคร แล้วอนุมัติเป็นพนักงาน';
     $('mem-tb').innerHTML = ms.map(function (m) {
       var cls = (m.active ? '' : 'off') + (m.user_id === mine ? ' me' : '');
-      var by = '<td class="tm-faint">' + when(m.at) + (m.by ? ' · ' + esc(m.by) : '') + '</td>';
+      var by = '<td class="tm-faint m-by" data-l="แก้ล่าสุด">' + when(m.at) + (m.by ? ' · ' + esc(m.by) : '') + '</td>';
       var pend = m.pw_temp ? '<span class="tm-pill">รอตั้งรหัสใหม่</span>' : '';
-      var cc = '<td class="end">' + (m.role === 'head' || m.role === 'viewer' ? '' : closeCount(m.name)) + '</td>';
+      var cc = '<td class="end m-cc" data-l="ปิดกะเดือนนี้">' + (m.role === 'head' || m.role === 'viewer' ? '' : closeCount(m.name)) + '</td>';
       if (!head) {
-        return '<tr class="' + cls + '"><td>' + esc(m.name) + '</td><td>' + esc(m.emp || '') + '</td><td>' + esc(m.email) + '</td><td>' + T.ROLE_LABEL[m.role] + '</td><td>' + (m.active ? '✓' : 'ปิด') + '</td>' + cc + by + '<td></td></tr>';
+        return '<tr class="' + cls + '"><td class="m-nm">' + esc(m.name) + '</td><td data-l="เป็นใครในตารางกะ">' + esc(m.emp || '') + '</td><td class="m-em">' + esc(m.email) + '</td><td data-l="สิทธิ์">' + T.ROLE_LABEL[m.role] + '</td><td class="m-act" data-l="ใช้งาน">' + (m.active ? '✓' : 'ปิด') + '</td>' + cc + by + '<td class="m-pw"></td></tr>';
       }
-      var nm = m.emp ? '<td><b>' + esc(m.name) + '</b>' + pend + '</td>'
-        : '<td><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '" aria-label="ชื่อ">' + pend + '</td>';
+      var nm = m.emp ? '<td class="m-nm"><b>' + esc(m.name) + '</b>' + pend + '</td>'
+        : '<td class="m-nm"><input type="text" data-f="name" maxlength="60" value="' + esc(m.name) + '" aria-label="ชื่อ">' + pend + '</td>';
       var pw = m.user_id !== mine && m.role !== 'head' ? '<button type="button" class="btn" data-act="pw" title="ได้รหัสชั่วคราว 6 ตัวให้บอกน้อง">🔑 รีเซ็ตรหัส</button>' : '';
-      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">' + nm + '<td>' + empSelect(m.emp || '', m.user_id, 'data-f="emp"') + '</td><td>' + esc(m.email) + '</td>' +
-        '<td>' + roleSelect(m.role, 'data-f="role"') + '</td><td><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + cc + by + '<td>' + pw + '</td></tr>';
+      return '<tr class="' + cls + '" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">' + nm + '<td data-l="เป็นใครในตารางกะ">' + empSelect(m.emp || '', m.user_id, 'data-f="emp"') + '</td><td class="m-em">' + esc(m.email) + '</td>' +
+        '<td data-l="สิทธิ์">' + roleSelect(m.role, 'data-f="role"') + '</td><td class="m-act" data-l="ใช้งาน"><input type="checkbox" data-f="active"' + (m.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td>' + cc + by + '<td class="m-pw">' + pw + '</td></tr>';
     }).join('');
   }
 

@@ -8,6 +8,10 @@
  *   fieldErrOff()     เอาข้อความแดงออก (เรียกตอนปิดฟอร์ม)
  *
  *   + กดปุ่มรัวๆ บนมือถือไม่ซูม (touch-action:manipulation เฉพาะปุ่ม / ช่องกรอก — สองนิ้วซูมหน้าได้เหมือนเดิม)
+ *   + ช่องกรอกบนมือถือตัวหนังสือ 16px ทุกหน้า — เล็กกว่านี้ iPhone ซูมหน้าทั้งหน้าตอนแตะช่อง
+ *     (ช่องที่ตั้งใจให้ใหญ่กว่า 16px ยกเว้นไว้ใน :not)
+ *   + <table class="pcard"> = บนมือถือแถวละการ์ด ไม่ต้องเลื่อนซ้ายขวา · <td data-l="ป้าย"> = ป้ายเล็กเหนือค่า
+ *     หน้านั้นจัดช่องในการ์ดเอง · จอกว้างกว่า 640px และตอนพิมพ์เป็นตารางเดิมทุกอย่าง
  */
 (function (G) {
   var doc = G.document;
@@ -15,7 +19,19 @@
   css.textContent =
     'button,a,label,input,select,textarea,summary,[role=button],[onclick]{touch-action:manipulation}' +
     '.fld-err{position:fixed;z-index:3000;max-width:min(300px,calc(100vw - 16px));background:#dc2626;color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;padding:6px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}' +
-    '.is-err{outline:2px solid #dc2626!important;outline-offset:1px;border-color:#dc2626!important}';
+    '.is-err{outline:2px solid #dc2626!important;outline-offset:1px;border-color:#dc2626!important}' +
+    '@media screen and (max-width:1023px){' +
+      'input:not([type=checkbox],[type=radio],[type=range],.stepper .inp,.mm-step input,.kpi-inp-box input),select,textarea{font-size:16px!important}' +
+    '}' +
+    '@media screen and (max-width:640px){' +
+      'table.pcard,table.pcard>tbody{display:block;width:100%;min-width:0}' +
+      'table.pcard>thead{display:none}' +
+      'table.pcard>tbody>tr{display:grid;gap:4px 10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--wms-border)}' +
+      'table.pcard>tbody>tr:last-child{border-bottom:0}' +
+      'table.pcard>tbody>tr>td{display:block;width:auto;height:auto;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}' +
+      'table.pcard>tbody>tr>td[colspan]{grid-column:1/-1}' +
+      'table.pcard>tbody>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;line-height:1.35;color:var(--wms-muted)}' +
+    '}';
   (doc.head || doc.documentElement).appendChild(css);
 
   var fe = null;

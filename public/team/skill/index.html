@@ -221,6 +221,19 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   .t td,.t th{padding:5px 6px}
   .hide-sm{display:none}
 }
+/* มือถือ — ตารางในแท็บตั้งค่าเป็นการ์ด ช่องชื่อกว้างเต็ม (ฐาน .pcard อยู่ใน team-ui.js) */
+@media screen and (max-width:640px){
+  .set-t.pcard>tbody>tr{padding:10px;gap:8px}
+  .set-t.pcard .inp,.set-t.pcard .inp.n{width:100%;min-height:42px}
+  .set-t.pcard td{text-align:left}
+  .set-t.pcard input[type=checkbox]{width:22px;height:22px;margin:10px 0}
+  .set-t.sk>tbody>tr{grid-template-columns:minmax(0,1fr) 48px}
+  .set-t.sk>tbody>tr>td:nth-child(2){grid-column:1/-1;order:1}
+  .set-t.rw>tbody>tr{grid-template-columns:repeat(3,minmax(0,1fr)) 48px}
+  .set-t.rw>tbody>tr>td:first-child{grid-column:1/-1}
+  .set-t.bn>tbody>tr{grid-template-columns:minmax(0,1fr) 84px 44px}
+  .set-t.bn .x{min-height:42px;width:100%}
+}
 </style>
 <link rel="stylesheet" href="../team-dark.css">
 </head>
@@ -303,21 +316,21 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
 <!-- ═══ ตั้งค่า (หัวหน้า) ═══ -->
 <section id="p-setup" class="page">
   <div class="h3">ทักษะ + เช็กลิสต์ทดสอบ <span class="muted" style="font-weight:400;font-size:12.5px">เช็กลิสต์ใส่บรรทัดละข้อ · ไม่ใช้แล้วเอาติ๊กออก (ประวัติยังอยู่)</span></div>
-  <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>ทักษะ</th><th>เช็กลิสต์ (บรรทัดละข้อ)</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-skills"></tbody></table></div>
+  <div class="wrap" style="max-height:none"><table class="t set-t sk pcard"><thead><tr><th>ทักษะ</th><th>เช็กลิสต์ (บรรทัดละข้อ)</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-skills"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-skill">＋ เพิ่มทักษะ</button></div>
 
   <div class="h3">แต้ม</div>
   <div class="form box" id="s-pts"></div>
 
   <div class="h3">ของรางวัล</div>
-  <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="num" title="ราคาจริง — นับงบเดือน">บาท</th><th class="num" title="แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด">จำกัด/เดือน</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
+  <div class="wrap" style="max-height:none"><table class="t set-t rw pcard"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="num" title="ราคาจริง — นับงบเดือน">บาท</th><th class="num" title="แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด">จำกัด/เดือน</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-reward">＋ เพิ่มของรางวัล</button></div>
 
   <div class="h3">แต้มลงข้อมูล + ร้านแลกแต้ม <span class="muted" style="font-weight:400;font-size:12.5px">แต้มคิดจากสมุดกะ — ได้เฉพาะที่กดจากบัญชีของตัวเอง · ลงช้าได้ 0 · น้องขอแลกของเองในแอป หัวหน้ากดให้ของ</span></div>
   <div class="form box" id="s-auto"></div>
 
   <div class="h3">แต้มพิเศษที่ใช้บ่อย <span class="muted" style="font-weight:400;font-size:12.5px">กดเลือกได้ตอนให้แต้มพิเศษ</span></div>
-  <div class="wrap" style="max-height:none"><table class="t"><thead><tr><th>เพราะอะไร</th><th class="num">แต้ม</th><th></th></tr></thead><tbody id="s-bonus"></tbody></table></div>
+  <div class="wrap" style="max-height:none"><table class="t set-t bn pcard"><thead><tr><th>เพราะอะไร</th><th class="num">แต้ม</th><th></th></tr></thead><tbody id="s-bonus"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-bonus">＋ เพิ่ม</button></div>
 
   <div class="h3">เป้าทีมต่อเดือน</div>
@@ -965,19 +978,19 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!isHead()) return;
     var c = editCfg(), act = document.activeElement, keep = act && act.id;
     $('s-skills').innerHTML = c.skills.map(function (s, i) {
-      return '<tr><td style="min-width:150px"><input class="inp" data-f="sk-name" data-i="' + i + '" maxlength="30" value="' + esc(s.name) + '" aria-label="ชื่อทักษะ"></td>' +
-        '<td style="width:100%"><textarea class="inp" data-f="sk-checks" data-i="' + i + '" rows="3" aria-label="เช็กลิสต์ ' + esc(s.name) + '">' + esc(s.checks.join('\n')) + '</textarea></td>' +
-        '<td class="ctr"><input type="checkbox" data-f="sk-on" data-i="' + i + '"' + (s.on ? ' checked' : '') + ' aria-label="ใช้ ' + esc(s.name) + '"></td></tr>';
+      return '<tr><td style="min-width:150px" data-l="ทักษะ"><input class="inp" data-f="sk-name" data-i="' + i + '" maxlength="30" value="' + esc(s.name) + '" aria-label="ชื่อทักษะ"></td>' +
+        '<td style="width:100%" data-l="เช็กลิสต์ (บรรทัดละข้อ)"><textarea class="inp" data-f="sk-checks" data-i="' + i + '" rows="3" aria-label="เช็กลิสต์ ' + esc(s.name) + '">' + esc(s.checks.join('\n')) + '</textarea></td>' +
+        '<td class="ctr" data-l="ใช้อยู่"><input type="checkbox" data-f="sk-on" data-i="' + i + '"' + (s.on ? ' checked' : '') + ' aria-label="ใช้ ' + esc(s.name) + '"></td></tr>';
     }).join('');
     $('s-pts').innerHTML = [1, 2, 3, 4].map(function (v) {
       return '<label class="lbl">ผ่านระดับ ' + v + ' <span class="faint" style="font-weight:400">' + esc(K.LEVELS[v]) + '</span><input class="inp" type="number" min="0" max="500" step="1" inputmode="numeric" data-f="pt" data-i="' + v + '" value="' + c.pts.lv[v] + '"></label>';
     }).join('') + '<label class="lbl">พี่เลี้ยงสอนจนผ่าน<input class="inp" type="number" min="0" max="500" step="1" inputmode="numeric" data-f="pt-teach" value="' + c.pts.teach + '"></label>';
     $('s-rewards').innerHTML = c.rewards.map(function (r, i) {
       return '<tr><td style="width:100%"><input class="inp" data-f="rw-name" data-i="' + i + '" maxlength="40" value="' + esc(r.name) + '" aria-label="ชื่อของรางวัล"></td>' +
-        '<td class="num"><input class="inp n" type="number" min="1" max="9999" step="1" inputmode="numeric" data-f="rw-cost" data-i="' + i + '" value="' + r.cost + '" aria-label="แต้มที่ใช้แลก ' + esc(r.name) + '"></td>' +
-        '<td class="num"><input class="inp n" type="number" min="0" max="99999" step="1" inputmode="numeric" data-f="rw-baht" data-i="' + i + '" value="' + (r.baht || 0) + '" aria-label="ราคาบาท ' + esc(r.name) + '"></td>' +
-        '<td class="num"><input class="inp n" type="number" min="0" max="99" step="1" inputmode="numeric" data-f="rw-lim" data-i="' + i + '" value="' + (r.lim || 0) + '" aria-label="จำกัดต่อเดือน ' + esc(r.name) + ' (0 = ไม่จำกัด)"></td>' +
-        '<td class="ctr"><input type="checkbox" data-f="rw-on" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="ใช้ ' + esc(r.name) + '"></td></tr>';
+        '<td class="num" data-l="ใช้แต้ม"><input class="inp n" type="number" min="1" max="9999" step="1" inputmode="numeric" data-f="rw-cost" data-i="' + i + '" value="' + r.cost + '" aria-label="แต้มที่ใช้แลก ' + esc(r.name) + '"></td>' +
+        '<td class="num" data-l="บาท"><input class="inp n" type="number" min="0" max="99999" step="1" inputmode="numeric" data-f="rw-baht" data-i="' + i + '" value="' + (r.baht || 0) + '" aria-label="ราคาบาท ' + esc(r.name) + '"></td>' +
+        '<td class="num" data-l="ครั้ง / เดือน"><input class="inp n" type="number" min="0" max="99" step="1" inputmode="numeric" data-f="rw-lim" data-i="' + i + '" value="' + (r.lim || 0) + '" aria-label="จำกัดต่อเดือน ' + esc(r.name) + ' (0 = ไม่จำกัด)"></td>' +
+        '<td class="ctr" data-l="ใช้อยู่"><input type="checkbox" data-f="rw-on" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="ใช้ ' + esc(r.name) + '"></td></tr>';
     }).join('');
     var A = c.auto, num = function (f, lab, v, lo, hi, tip) {
       return '<label class="lbl">' + lab + (tip ? ' <span class="faint" style="font-weight:400">' + tip + '</span>' : '') + '<input class="inp" type="number" min="' + lo + '" max="' + hi + '" step="1" inputmode="numeric" data-f="' + f + '" value="' + v + '"></label>';

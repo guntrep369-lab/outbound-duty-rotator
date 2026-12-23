@@ -599,6 +599,58 @@ button.rc{font-family:inherit;cursor:pointer}
 .rq-empty{padding:16px}
 @media(max-width:900px){.rq-opts{grid-template-columns:minmax(0,1fr)}.rq-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.rq-t td .hint{display:none}.rq-t td,.rq-t th{padding:5px 6px}.rq-in{width:76px}}
+/* มือถือ — สองตารางของใบขอคนพอดีจอ (หัวตารางตัดบรรทัด ช่องแคบลง) */
+@media screen and (max-width:620px){
+  .rq-t td,.rq-t th{padding:6px 3px}
+  .rq-t th{white-space:normal;font-size:11.5px;line-height:1.3;vertical-align:bottom;text-align:center}
+  .rq-t th:first-child{text-align:left}
+  .rq-t th .hint{display:block;font-size:11.5px}
+  .rq-t td{font-size:12.5px;white-space:normal}
+  .rq-t td.nw{white-space:nowrap}
+  .rq-t td small{display:block;font-size:11.5px;white-space:nowrap}
+  .rq-t .rq-in{width:62px;min-height:40px;padding:4px 5px;-moz-appearance:textfield;appearance:textfield}
+  .rq-t .rq-in::-webkit-inner-spin-button{display:none}
+  .rq-rate input{min-height:40px}
+}
+/* มือถือ — สรุปเดือน: ตารางรายวันกับรายการออเดอร์เป็นการ์ด พับไว้ก่อน กดปุ่มแล้วกาง (ฐาน .pcard อยู่ใน team-ui.js) */
+.m-more,.m-more[hidden]{display:none}
+@media screen and (max-width:640px){
+  .m-more:not([hidden]){display:block;width:100%;min-height:42px;margin:6px 0;font-size:13.5px}
+  .tbl-x.m-fold{display:none}
+  .mtbl.pcard>tbody>tr{padding:8px 2px}
+  .mtbl.pcard td.n{text-align:left}
+  .dn-t.pcard>tbody>tr{display:flex;flex-wrap:wrap;gap:3px 9px}
+  .dn-t.pcard td{font-size:12.5px}
+  .dn-t.pcard td:is(.c-end,.c-ppl,.c-ot,.c-ord,.c-pcs,.c-ph,.c-hr,.c-by)::before{display:inline;margin-right:4px}
+  .dn-t.pcard td:empty{display:none}
+  .dn-t.pcard tr.dn-day td{border-top:0}
+  .dn-t.pcard tr:not(.dn-day){padding:0 2px 8px 8px}
+  .dn-t.pcard tr:has(+ tr:not(.dn-day)){border-bottom:0}
+  /* วันละบรรทัดบน: วันที่ + ออเดอร์ของวัน แล้วขึ้นบรรทัดใหม่เป็นของกะ */
+  .dn-t.pcard .c-day{order:-3;font-weight:700;font-size:14px}
+  .dn-t.pcard :is(.c-ord,.c-pcs,.c-ph,.c-hr){order:-2}
+  .dn-t.pcard tr.dn-day::before{content:"";order:-1;flex-basis:100%}
+  .dn-t.pcard tr.dn-day .c-sh{padding-left:6px}
+  .dn-t.pcard .c-sh{font-weight:700}
+  .dn-t.pcard td:is(.dn-over,.dn-miss){border-radius:6px;padding:0 6px}
+  .mtbl.dn-plan-t{min-width:0;width:100%}
+  .mtbl.dn-plan-t th{white-space:normal}
+  .mtbl.dn-plan-t:not(.pcard) :is(th,td){padding:7px 6px}
+  .ot-t.pcard>tbody>tr{display:flex;flex-wrap:wrap;gap:2px 12px}
+  .ot-t.pcard td:empty{display:none}
+  .ot-t.pcard .c-no{order:-4;min-width:18px}
+  .ot-t.pcard .c-nm{order:-3;flex:1 1 60%;font-weight:600}
+  .ot-t.pcard .c-h{order:-2;font-size:15px}
+  .ot-t.pcard>tbody>tr::before{content:"";order:-1;flex-basis:100%}
+  .ot-t.pcard td[data-l]::before{display:inline;margin-right:4px}
+  .ml-t.pcard>tbody>tr{display:flex;flex-wrap:wrap;gap:3px 10px}
+  .ml-t.pcard .c-ord{order:-3;flex:1 1 55%;font-size:15px;font-weight:700}
+  .ml-t.pcard .c-res{order:-2}
+  .ml-t.pcard .c-pro{order:-1}
+  .ml-t.pcard :is(.c-pro,.c-txt){flex-basis:100%}
+  .ml-t.pcard :is(.c-day,.c-sh,.c-sup,.c-txt){color:var(--txt2)}
+  .ml-t.pcard td:empty{display:none}
+}
 #page-req{page:req}
 @page req{size:A4;margin:10mm}
 @page rep{size:A4;margin:10mm}
@@ -858,7 +910,8 @@ button.rc{font-family:inherit;cursor:pointer}
     </div>
     <div class="dn-chips no-print" id="dn-chips" role="group" aria-label="เลือกกะ"></div>
     <div class="dn-sum" id="dn-sum"></div>
-    <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>OT (ชม.)</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
+    <button type="button" class="btn-s m-more no-print" id="dn-more" aria-expanded="false" aria-controls="dn-x" onclick="mFold(this)"></button>
+    <div class="tbl-x m-fold" id="dn-x"><table class="mtbl dn-t pcard"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>OT (ชม.)</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
     <div class="dn-two" id="dn-two" hidden>
     <div class="dn-cmp" id="dn-cmp">
       <div class="dn-plan-h">📊 เทียบเดือนก่อน <span class="hint" id="dn-cmp-h"></span></div>
@@ -881,7 +934,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <div class="dn-ot" id="dn-ot">
       <div class="dn-plan-h">⏱ OT รายคน <span class="hint" id="dn-ot-h">มากสุดก่อน</span></div>
       <div class="dn-plan-r" id="dn-ot-r"></div>
-      <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-ot-t"></table></div>
+      <div class="tbl-x"><table class="mtbl dn-plan-t ot-t pcard" id="dn-ot-t"></table></div>
     </div>
     </div>
   </div>
@@ -904,7 +957,8 @@ button.rc{font-family:inherit;cursor:pointer}
   </div>
   <div class="card">
     <div role="heading" aria-level="3" class="card-title">ออเดอร์ติดปัญหาทั้งเดือน</div>
-    <div class="tbl-x"><table class="mtbl"><thead><tr><th>วันที่</th><th>กะ</th><th>Sup</th><th>Order ID</th><th>สินค้า</th><th>ติดเพราะ</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody id="m-list"></tbody></table></div>
+    <button type="button" class="btn-s m-more no-print" id="m-more" aria-expanded="false" aria-controls="m-x" onclick="mFold(this)"></button>
+    <div class="tbl-x m-fold" id="m-x"><table class="mtbl ml-t pcard"><thead><tr><th>วันที่</th><th>กะ</th><th>Sup</th><th>Order ID</th><th>สินค้า</th><th>ติดเพราะ</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody id="m-list"></tbody></table></div>
   </div>
 </div>
 
@@ -1923,17 +1977,18 @@ function renderDoneMonth(ym){
   el('dn-rows').innerHTML=dm.rows.length?dm.rows.map(function(r){
     var miss=!r.rec,sp=r.span>1?' rowspan="'+r.span+'"':'';
     var day=function(h){return r.first?h.replace('<td','<td'+sp):'';};
-    return '<tr'+(r.first?' class="dn-day"':'')+'>'+day('<td class="nw">'+L.dayText(r.date)+'</td>')+'<td class="nw">'+esc(r.name)+'</td><td class="n">'+esc(r.end)+'</td>'+
-      '<td class="n'+(miss?' dn-miss':'')+'">'+(miss?'ไม่ได้กด':esc(r.time))+'</td>'+
-      '<td class="n'+(r.over>0?' dn-over':'')+'">'+overText(r)+'</td>'+
-      '<td class="n" title="'+esc(headTip(r.head))+'">'+(r.people===null?'—':r.people)+'</td>'+
-      '<td class="n" title="'+esc(otCellTip(r))+'">'+(r.ot?r.ot:'')+'</td>'+
-      day('<td class="n"'+(r.ordersBy?' title="กะเช้ากรอก โดย '+esc(r.ordersBy)+'"':'')+'>'+(r.orders===null?'':r.orders)+'</td>')+
-      day('<td class="n">'+(r.pieces===null?'':r.pieces)+'</td>')+
-      day('<td class="n"'+(r.perHead!==null?' title="ออเดอร์ ÷ คนทำงานทุกกะ '+r.dayPeople+' คน"':'')+'>'+(r.perHead===null?'':r.perHead)+'</td>')+
-      day('<td class="n"'+(r.perHour!==null?' title="ออเดอร์ ÷ '+r.manHours+' ชั่วโมงคน (คน × ชั่วโมงกะ + OT)"':'')+'>'+(r.perHour===null?'':r.perHour)+'</td>')+
-      '<td class="nw">'+esc(r.reason)+'</td><td class="nw">'+esc(r.by)+'</td></tr>';
+    return '<tr'+(r.first?' class="dn-day"':'')+'>'+day('<td class="nw c-day">'+L.dayText(r.date)+'</td>')+'<td class="nw c-sh">'+esc(r.name)+'</td><td class="n c-end" data-l="เลิก">'+esc(r.end)+'</td>'+
+      '<td class="n c-done'+(miss?' dn-miss':'')+'">'+(miss?'ไม่ได้กด':esc(r.time))+'</td>'+
+      '<td class="n c-over'+(r.over>0?' dn-over':'')+'">'+overText(r)+'</td>'+
+      '<td class="n c-ppl" data-l="คน" title="'+esc(headTip(r.head))+'">'+(r.people===null?'—':r.people)+'</td>'+
+      '<td class="n c-ot" data-l="OT" title="'+esc(otCellTip(r))+'">'+(r.ot?r.ot:'')+'</td>'+
+      day('<td class="n c-ord" data-l="ออเดอร์"'+(r.ordersBy?' title="กะเช้ากรอก โดย '+esc(r.ordersBy)+'"':'')+'>'+(r.orders===null?'':r.orders)+'</td>')+
+      day('<td class="n c-pcs" data-l="ชิ้น">'+(r.pieces===null?'':r.pieces)+'</td>')+
+      day('<td class="n c-ph" data-l="ต่อคน"'+(r.perHead!==null?' title="ออเดอร์ ÷ คนทำงานทุกกะ '+r.dayPeople+' คน"':'')+'>'+(r.perHead===null?'':r.perHead)+'</td>')+
+      day('<td class="n c-hr" data-l="ต่อคน/ชม."'+(r.perHour!==null?' title="ออเดอร์ ÷ '+r.manHours+' ชั่วโมงคน (คน × ชั่วโมงกะ + OT)"':'')+'>'+(r.perHour===null?'':r.perHour)+'</td>')+
+      '<td class="nw c-why">'+esc(r.reason)+'</td><td class="nw c-by" data-l="กดโดย">'+esc(r.by)+'</td></tr>';
   }).join(''):'<tr><td colspan="13" class="empty">'+artEmpty('empty-month','<b>เดือนนี้ยังไม่มีข้อมูล</b>หัวหน้ากะกด 🏁 งานเสร็จ ในแท็บต่องาน')+'</td></tr>';
+  mMore('dn-more','งานเสร็จรายวัน '+s.days+' วัน',dm.rows.length);
   el('dn-two').hidden=!dm.all.rows.length;
   renderCmp(ym,dm);
   renderPlan(dm);
@@ -1961,11 +2016,11 @@ function renderOtMonth(dm){
   el('dn-ot-r').innerHTML=esc(otSumText(o))+(o.over.length?'<br><b class="dn-bad-t">⚠ OT เกิน '+L.OT_WEEK_MAX+' ชม./สัปดาห์: '+esc(o.over.join(', '))+'</b>':'');
   el('dn-ot-t').innerHTML='<thead><tr>'+OT_HEAD.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
     o.people.map(function(p,i){
-      return '<tr><td class="n">'+(i+1)+'</td><td class="dn-l">'+esc(p.name)+(p.nick?' <span class="hint">'+esc(p.nick)+'</span>':'')+(p.os?'<span class="dn-ot-os">OS</span>':'')+'</td>'+
-        '<td class="dn-l">'+esc(p.shifts.join(' / '))+'</td><td class="n">'+p.hours+'</td><td class="n">'+p.days+'</td><td class="n">'+p.streak+'</td>'+
-        '<td class="n'+(p.week>L.OT_WEEK_MAX?' dn-bad':'')+'" title="'+esc(otWeekTip(p))+'">'+p.week+'</td><td class="n">'+p.share+'%</td></tr>';}).join('')+
-    (o.os.hours?'<tr class="dn-ot-x"><td></td><td class="dn-l">OS เสริม รวม</td><td></td><td class="n">'+o.os.hours+'</td><td class="n">'+o.os.days+'</td><td></td><td></td><td class="n">'+o.os.people+' คน-ครั้ง</td></tr>':'')+
-    o.os.names.map(function(x){return '<tr class="dn-ot-x"><td></td><td class="dn-l">· '+esc(x.name)+'<span class="dn-ot-os">OS เสริม</span></td><td></td><td class="n">'+x.hours+'</td><td class="n">'+x.days+'</td><td></td><td></td><td></td></tr>';}).join('')+'</tbody>';
+      return '<tr><td class="n c-no">'+(i+1)+'</td><td class="dn-l c-nm">'+esc(p.name)+(p.nick?' <span class="hint">'+esc(p.nick)+'</span>':'')+(p.os?'<span class="dn-ot-os">OS</span>':'')+'</td>'+
+        '<td class="dn-l">'+esc(p.shifts.join(' / '))+'</td><td class="n c-h" data-l="ชม.">'+p.hours+'</td><td class="n" data-l="วัน">'+p.days+'</td><td class="n" data-l="ติดกัน">'+p.streak+'</td>'+
+        '<td class="n'+(p.week>L.OT_WEEK_MAX?' dn-bad':'')+'" data-l="สัปดาห์หนักสุด" title="'+esc(otWeekTip(p))+'">'+p.week+'</td><td class="n">'+p.share+'%</td></tr>';}).join('')+
+    (o.os.hours?'<tr class="dn-ot-x"><td></td><td class="dn-l c-nm">OS เสริม รวม</td><td></td><td class="n c-h" data-l="ชม.">'+o.os.hours+'</td><td class="n" data-l="วัน">'+o.os.days+'</td><td></td><td></td><td class="n">'+o.os.people+' คน-ครั้ง</td></tr>':'')+
+    o.os.names.map(function(x){return '<tr class="dn-ot-x"><td></td><td class="dn-l c-nm">· '+esc(x.name)+'<span class="dn-ot-os">OS เสริม</span></td><td></td><td class="n c-h" data-l="ชม.">'+x.hours+'</td><td class="n" data-l="วัน">'+x.days+'</td><td></td><td></td><td></td></tr>';}).join('')+'</tbody>';
 }
 /* เทียบเดือนก่อน — ตามปุ่มเลือกกะ (เลือกกะไว้ = เทียบเฉพาะกะนั้น) · ต่อวันเทียบได้แม้เดือนนี้ยังไม่จบ */
 var MON_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -2572,6 +2627,19 @@ function delEntry(id){
 }
 
 // ── สรุปเดือน ──
+/* มือถือ: ตารางยาวในสรุปเดือนพับไว้ — ปุ่มบอกจำนวน กดแล้วกาง (จอใหญ่ / พิมพ์ ไม่มีปุ่ม เห็นตารางตลอด) */
+function mFold(b){
+  var x=el(b.getAttribute('aria-controls')),off=x.classList.toggle('m-fold');
+  b.setAttribute('aria-expanded',String(!off));mMore(b.id);
+}
+function mMore(id,what,n){
+  var b=el(id);
+  if(what!==undefined){   // ไม่มีแถว = ไม่ต้องมีปุ่ม กางไว้ให้เห็นข้อความว่าง
+    b.setAttribute('data-t',what);b.hidden=!n;
+    el(b.getAttribute('aria-controls')).classList.toggle('m-fold',!!n&&b.getAttribute('aria-expanded')!=='true');
+  }
+  b.textContent=(b.getAttribute('aria-expanded')==='true'?'▴ ซ่อน ':'▾ ดู ')+(b.getAttribute('data-t')||'');
+}
 function renderMonth(){
   var inp=el('m-month');
   if(!inp.value)inp.value=nowShift().date.slice(0,7);
@@ -2597,10 +2665,11 @@ function renderMonth(){
     '<tr><td colspan="2" class="empty">—</td></tr>';
   el('m-list').innerHTML=s.list.length?s.list.map(function(e){
     var res=e.open?'<span class="st st-open">ค้าง</span>':resChip(e);
-    return '<tr><td class="nw">'+L.dayText(e.date)+'</td><td class="nw">'+shName(e)+'</td><td class="nw">'+esc(e.sup||'')+'</td>'+
-      '<td class="nw">'+esc(e.order||'')+'</td><td>'+L.itemsOf(e).map(function(i){return esc(i.product||i.sku);}).join('<br>')+'</td><td class="nw">'+esc(L.reasonLabel(e.reason))+'</td>'+
-      '<td class="nw">'+res+'</td><td class="txt">'+esc(e.text||'')+'</td></tr>';}).join(''):
+    return '<tr><td class="nw c-day">'+L.dayText(e.date)+'</td><td class="nw c-sh">'+shName(e)+'</td><td class="nw c-sup">'+esc(e.sup||'')+'</td>'+
+      '<td class="nw c-ord">'+esc(e.order||'')+'</td><td class="c-pro">'+L.itemsOf(e).map(function(i){return esc(i.product||i.sku);}).join('<br>')+'</td><td class="nw c-why">'+esc(L.reasonLabel(e.reason))+'</td>'+
+      '<td class="nw c-res">'+res+'</td><td class="txt c-txt">'+esc(e.text||'')+'</td></tr>';}).join(''):
     '<tr><td colspan="8" class="empty">—</td></tr>';
+  mMore('m-more','ออเดอร์ติดปัญหา '+s.list.length+' รายการ',s.list.length);
   renderDoneMonth(ym);
 }
 
