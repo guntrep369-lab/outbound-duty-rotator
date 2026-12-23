@@ -189,6 +189,12 @@ a.tm-tile:hover{border-color:var(--wms-primary)}
 .td-nt.k-hol{background:#FEF2F2;color:#DC2626}
 .td-nt.tmr{font-weight:500}
 .td-sync{font-size:12px;color:var(--wms-faint);white-space:nowrap}
+/* พนักงาน: แต้มสะสมขวาบน (กดไปร้านแลกแต้ม / พาสปอร์ต) · "ข้อมูลล่าสุด" อยู่ใต้ */
+.td-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.td-star{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:4px 12px;border:1px solid #FCD34D;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:14px;text-decoration:none;white-space:nowrap}
+.td-star b{font-size:17px}
+.td-star:hover{border-color:#F59E0B}
+html.tm-dark .td-star{background:#332E29;border-color:#7C5A1C;color:#FBBF24}
 .td-sync.bad{color:#B45309;font-weight:600}
 .td-shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px}
 .td-shift{display:block;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;overflow:hidden;color:var(--wms-text);text-decoration:none}
@@ -664,7 +670,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <div class="td-hello">
         <img class="td-mascot" src="art/mascot-hello.webp" alt="" onerror="this.classList.add('img-gone')">
         <div class="td-hi"><b id="td-greet">สวัสดี</b><span id="td-date"></span></div>
-        <span class="td-sync" id="td-sync"></span>
+        <div class="td-r"><a class="td-star" id="td-star" hidden></a><span class="td-sync" id="td-sync"></span></div>
       </div>
       <p class="tm-data" id="home-data" hidden></p>
       <div class="tk-home" id="td-tasks" hidden></div>
@@ -1108,11 +1114,19 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('td-greet').textContent = staff ? 'สวัสดี ' + (myNick(d) || (m && m.name) || '') : (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
     [].forEach.call(document.querySelectorAll('.td-acts [data-lead]'), function (a) { a.hidden = staff; });
+    hmStar = null;
     $('td-body').innerHTML = t && staff ? staffHome(t, d, now)
       : t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
         (storeTile() ? '<div class="td-tiles">' + storeTile() + '</div>' : '');
+    var sb = $('td-star');
+    sb.hidden = !hmStar;
+    if (hmStar) {
+      sb.href = hmStar.h + Q;
+      sb.innerHTML = '<span aria-hidden="true">⭐</span> <b>' + Number(hmStar.n).toLocaleString('th-TH') + '</b> แต้ม';
+      sb.setAttribute('aria-label', 'แต้มสะสม ' + hmStar.n + ' แต้ม' + (hmStar.h.indexOf('shop') >= 0 ? ' — ไปร้านแลกแต้ม' : ''));
+    }
     fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
     storeSum(); loadPts(); rmLoad(); fuelLoad();
@@ -1146,7 +1160,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
      เห็นแค่ที่ต้องทำ (ต้องทำวันนี้ + แต้มถ้าเปิดร้าน) กับที่เปลี่ยนวันของตัวเอง (กะของฉัน → พรุ่งนี้ · สัปดาห์ของฉัน)
      ที่เหลือพับไว้ใน ดูเพิ่ม (เปิด / ปิด จำในเครื่อง wms:team:homeMore) · ไม่มีใครลา ใครสาย ไม่มีชื่อทั้งกะ 10 คน
      หัวหน้า / หัวหน้ากะ ยังเห็นหน้าเดิมทั้งหมด */
-  var HM_MORE = 'wms:team:homeMore';
+  var HM_MORE = 'wms:team:homeMore', hmStar = null;
   /** ชื่อเล่นของฉันในตารางกะ */
   function myNick(d) {
     var m = myMember(), e = m && m.emp && d && Array.isArray(d.employees) ? d.employees.filter(function (x) { return x && x.name === m.emp; })[0] : null;
@@ -1234,12 +1248,12 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     // ข่าวดี — เฉพาะวันที่ครบหลัก (7 / 14 / 30 / 60 …)
     var sk = H.streak(d.shiftLog, my.day), good = H.milestone(sk) ? '<div class="hm-good">' + (window.TeamArt ? TeamArt.img('ach-acc' + (sk >= 100 ? 100 : sk >= 30 ? 30 : 7), '') : '') + '<span>ทีมส่งถูกติดกัน ' + sk + ' วัน</span></div>' : '';
 
-    // ท้ายการ์ด: แต้ม (ไปร้าน / พาสปอร์ต) · OT เดือนนี้ · ดูเพิ่ม
+    // ท้ายการ์ด: OT เดือนนี้ · ดูเพิ่ม
     var ym = my.day.slice(0, 7), more = false;
     try { more = localStorage.getItem(HM_MORE) === '1'; } catch (e) {}
-    var star = bal !== null ? '<a href="skill/shop.html' + Q + '">⭐ <b>' + n(bal) + '</b> แต้ม</a>'
-      : myPts !== null ? '<a href="skill/view.html' + Q + '">⭐ <b>' + n(myPts) + '</b> แต้ม</a>' : '';
-    var ft = '<div class="hm-ft">' + star + '<span>OT ' + MON[+ym.slice(5) - 1] + ' ' + n(H.otMonth(d, emp, ym)) + ' ชม.</span>' +
+    // แต้มสะสม ⭐ ขึ้นขวาบนข้างคำทัก (renderHome) — ร้านเปิด = แต้มใช้ได้ไปร้าน · ปิด = แต้มพาสปอร์ต
+    hmStar = bal !== null ? { h: 'skill/shop.html', n: bal } : myPts !== null ? { h: 'skill/view.html', n: myPts } : null;
+    var ft = '<div class="hm-ft"><span>OT ' + MON[+ym.slice(5) - 1] + ' ' + n(H.otMonth(d, emp, ym)) + ' ชม.</span>' +
       '<button type="button" id="hm-more-b" aria-expanded="' + more + '" aria-controls="hm-more">' + (more ? 'ซ่อน ⌃' : 'ดูเพิ่ม ⌄') + '</button></div>';
 
     // ดูเพิ่ม: ส่งถูกเดือนนี้ · งานค้าง · ออเดอร์วันนี้ · ชื่อคนแต่ละกะ

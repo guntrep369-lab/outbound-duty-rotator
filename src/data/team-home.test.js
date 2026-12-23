@@ -177,4 +177,12 @@ describe('หน้าวันนี้ (index.html) — พนักงาน�
     expect(html).toContain("var HM_MORE = 'wms:team:homeMore'");
     expect(html).toContain('if (ptsOn()) {');
   });
+  it('แต้มสะสม ⭐ อยู่ขวาบนข้างคำทัก ไม่อยู่ท้ายการ์ดแล้ว', () => {
+    const hello = html.slice(html.indexOf('<div class="td-hello">'), html.indexOf('id="home-data"'));
+    expect(hello).toContain('<a class="td-star" id="td-star" hidden></a>');
+    expect(hello).toContain('id="td-sync"');
+    expect(html).toContain("hmStar = bal !== null ? { h: 'skill/shop.html', n: bal }");
+    const ft = html.slice(html.indexOf("var ft = '<div class=\"hm-ft\">"));
+    expect(ft.slice(0, ft.indexOf('</div>'))).not.toContain('⭐');
+  });
 });
