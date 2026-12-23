@@ -495,6 +495,11 @@ describe('store.js — 🛡 จุดสั่งแนะนำ (ของก�
     expect(run(items, moves, po)[0].flag).toBe('low');
     items[2].cat = ''; items[2].name = 'กล่องพัสดุ สมมติ';
     expect(run(items, moves, po)[2]).toMatchObject({ how: 'rule', rule: 7, ss: 2 });
+    // ชื่อเป็นแค่ขนาด อยู่หมวด "บรรจุภัณฑ์" (กล่องของจริง) ก็ 7 วัน · ของอื่นยัง 3 วัน
+    items[2].cat = 'บรรจุภัณฑ์'; items[2].name = 'สมมติ XL-9';
+    expect(run(items, moves, po)[2]).toMatchObject({ how: 'rule', rule: 7, ss: 2 });
+    items[2].cat = 'อุปกรณ์'; items[2].name = 'AIR BUBBLE สมมติ';
+    expect(run(items, moves, po)[2]).toMatchObject({ how: 'rule', rule: 3, ss: 1 });
     // ร้านช้า 1 ใน 12 งวด → ไม่เผื่อ · ยอดใช้นิ่ง → ขั้นต่ำ 2 วัน
     const po12 = [{ ...po[0], lines: [{ item: 'S0002', qty: 120, got: 120, plan: Array.from({ length: 12 }, (_, k) => ({ due: TS.addDays('2026-09-17', 7 * k), qty: 10 })) }] }];
     const mv12 = moves.filter((m) => m.po !== 1);
