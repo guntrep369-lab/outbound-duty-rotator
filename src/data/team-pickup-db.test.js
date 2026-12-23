@@ -196,6 +196,7 @@ async function story(side) {
   await step('S1 ส่งรูปใหญ่เกิน', () => api.upload(ID1, 'car.jpg', img(new Uint8Array(1048577))));
   await step('S1 ส่งรูป 2 ใบ', () => ups(ID1, ['car.jpg', 'sign.png'], 's1'));
   await step('S1 ถามรูปครบ (ขาด 2)', () => api.upDone(ID1));
+  await step('S1 คันที่ได้แต้ม (รูปยังไม่ครบ)', () => api.ptsRows());
   await step('S1 ส่งรูปเดิมซ้ำ = ผ่าน ไม่ทับ', () => api.upload(ID1, 'car.jpg', img('ใหม่')));
   await step('S1 ส่งรูปที่เหลือ', () => ups(ID1, ['boxes.jpg', 'load.jpg'], 's1'));
   await step('S1 ถามรูปครบ', () => api.upDone(ID1));
@@ -205,15 +206,17 @@ async function story(side) {
   await step('C อ่าน', () => api.list());
   await step('C โหลดรูปรถ', async () => (await api.blob(ID1, 'car.jpg')).text());
   await step('C ลิงก์รูป', async () => typeof (await api.url(ID1, 'sign.png')) === 'string');
+  await step('C คันที่ได้แต้ม (รูปครบ)', () => api.ptsRows());
   await step('C โหลดรูปที่ไม่มี', () => api.blob(ID1, 'x1.jpg'));
 
   await login('a');
   await step('A ลูกค้ารับเอง มีลิงก์ กล่องบุบ', () => api.save(good({ id: ID2, kind: 'self', app: 'Grab', orders: ['wb-55501'], boxes: 1, plate: '',
-    link: ' https://track.test/a1 ', plate_ok: 'yes', bad: true, bad_note: '  มุมบุบ 1 กล่อง ', receiver: 'ลูกค้า สมมติ',
+    link: ' https://track.test/a1 ', plate_ok: 'yes', bad: true, bad_note: '  มุมบุบ 1 กล่อง ', receiver: 'ลูกค้า สมมติ', acc: EB,
     files: [...FILES, 'x1.jpg'], dev_at: '2020-01-01T00:00:00Z' })));
   await step('A อ่าน (ใหม่ก่อน)', async () => (await api.list()).map((r) => r.id));
   await step('A อ่านทีละ 1', async () => (await api.list(null, 1)).map((r) => r.id));
   await step('A ถามรูปครบ ของคนอื่น', () => api.upDone(ID1));
+  await step('A คันที่ได้แต้ม (หัวหน้าไม่ผูกชื่อ)', () => api.ptsRows());
 
   await step('A ครบปีหรือยัง (ยัง)', () => api.due());
   await step('A ลบรูปก่อนครบปี', () => api.remove([ID1 + '/car.jpg']));
@@ -244,6 +247,7 @@ async function story(side) {
   await step('S2 ไฟล์สำรอง (ปุ่ม ⬇)', () => api.exportRows());
   await login('x');
   await step('X นอกทีม ไฟล์สำรอง', () => api.exportRows());
+  await step('X นอกทีม คันที่ได้แต้ม', () => api.ptsRows());
   return out;
 }
 
@@ -265,7 +269,7 @@ describe('ส่งมอบด่วน — โหมดซ้อมกับ S
     expect(get('S1 ลิงก์มีเว้นวรรค')).toBe('ERR ลิงก์ติดตามต้องขึ้นต้นด้วย https://');
     expect(get('S1 ไฟล์แปลก')).toBe('ERR รูปไม่ครบ — ต้องมีรูปรถ กล่องทั้งหมด กล่องบนรถ และลายเซ็นผู้รับ');
     expect(get('S1 บันทึก')).toMatchObject({ id: ID1, kind: 'app', app: 'Lalamove', orders: ['CR-90001', 'CR-90002'], boxes: 3, plate: '1กก 1234',
-      link: '', plate_ok: null, bad: false, bad_note: '', receiver: 'สมมติ ใจดี', files: FILES, up_ok: false, by: 'เอ', at: 'T', dev_at: 'T', gone_at: null });
+      link: '', plate_ok: null, bad: false, bad_note: '', receiver: 'สมมติ ใจดี', files: FILES, up_ok: false, by: 'เอ', at: 'T', dev_at: 'T', gone_at: null, acc: EA });
     expect(get('S1 บันทึก')).not.toHaveProperty('uid');
     expect(get('S1 ส่งซ้ำ (เน็ตหลุดตอนรอคำตอบ) ได้ของเดิม')).toMatchObject({ boxes: 3 });
     expect(get('S2 ใช้ id ซ้ำของคนอื่น')).toBe('ERR รหัสรายการซ้ำกับของคนอื่น');
@@ -277,7 +281,12 @@ describe('ส่งมอบด่วน — โหมดซ้อมกับ S
     expect(get('C โหลดรูปรถ')).toBe('s1:car.jpg');      // ส่งซ้ำไม่ทับของเดิม
     expect(get('C อ่าน')[0]).toMatchObject({ id: ID1, up_ok: true });
     expect(get('A ลูกค้ารับเอง มีลิงก์ กล่องบุบ')).toMatchObject({ kind: 'self', app: '', link: 'https://track.test/a1', plate_ok: false,
-      bad: true, bad_note: 'มุมบุบ 1 กล่อง', dev_at: null, by: 'หัวหน้า ก' });
+      bad: true, bad_note: 'มุมบุบ 1 กล่อง', dev_at: null, by: 'หัวหน้า ก', acc: null });   // acc ส่งมาเองไม่ได้ · หัวหน้าไม่ผูกชื่อ = ไม่มี
+    // แต้มลงข้อมูล: เฉพาะคันที่รูป + ลายเซ็นขึ้นครบ และรู้ชื่อในตารางกะของคนบันทึก
+    expect(get('S1 คันที่ได้แต้ม (รูปยังไม่ครบ)')).toEqual([]);
+    expect(get('C คันที่ได้แต้ม (รูปครบ)')).toEqual([{ id: ID1, at: 'T', acc: EA, ord: 'CR-90001' }]);
+    expect(get('A คันที่ได้แต้ม (หัวหน้าไม่ผูกชื่อ)')).toEqual([{ id: ID1, at: 'T', acc: EA, ord: 'CR-90001' }]);
+    expect(get('X นอกทีม คันที่ได้แต้ม')).toEqual([]);
     expect(get('A อ่าน (ใหม่ก่อน)')).toEqual([ID2, ID1]);
     expect(get('A อ่านทีละ 1')).toEqual([ID2]);
     expect(get('A ครบปีหรือยัง (ยัง)')).toEqual([]);

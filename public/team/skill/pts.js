@@ -6,6 +6,8 @@
  *   📦 ลงออเดอร์  orders-<วัน>     {kind:'orders'}  วันละ 1 ช่อง · ตรงเวลา = วันเดียวกัน                    +orders
  *   ⏱ ตอบ OT     otans-<วัน>-<ชื่อ> {kind:'otans'}  คนละ 1 ช่องต่อวัน · ตอบ "ไม่มี" ก็ได้ (ให้แต้มที่ตอบ ไม่ใช่ที่มี OT)  +ot
  *   "วันเดียวกัน" = ถึงเที่ยงคืน หรือถึงเลิกกะสุดท้ายของวันนั้น + closeH ชม. (กะดึก) แล้วแต่อันไหนช้ากว่า
+ *   🚚 ส่งมอบด่วน pick|<id รายการ>  (ตาราง pickup_rec — PickupDB.ptsRows)  คันละ 1 ช่อง · รูป + ลายเซ็นขึ้นครบ · ไม่มีลงช้า  +pick (0 = ไม่นับ)
+ *     acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ตอนบันทึก) · วัน = วันที่บันทึก (เวลาเครื่องนี้)
  * ได้แต้มเฉพาะรายการที่มี acc = ชื่อในตารางกะของบัญชีที่กด (ฐานข้อมูลใส่ให้เอง — team_private.kv_stamp ใน supabase/team.sql)
  *   เครื่องกลางที่เลือกชื่อเล่น / บัญชีที่ไม่ผูกชื่อ = ไม่มี acc = ไม่ได้แต้ม · เวลาใช้ sat (เวลาเซิร์ฟเวอร์) ไม่มีใช้ at
  * ลงช้า = บันทึกไว้ได้ แต่ 0 แต้ม (ประวัติขึ้น "ลงช้า 0") · เพดาน cap แต้มต่อคนต่อเดือน (เกินแล้ว 0 "เต็มเดือน")
@@ -20,7 +22,7 @@
 (function (G) {
   'use strict';
 
-  var KINDS = { close: '🏁 ปิดกะ', orders: '📦 ลงออเดอร์', ot: '⏱ ตอบ OT', team: '🤝 โบนัสทีม' };
+  var KINDS = { close: '🏁 ปิดกะ', orders: '📦 ลงออเดอร์', ot: '⏱ ตอบ OT', pick: '🚚 ส่งมอบด่วน', team: '🤝 โบนัสทีม' };
   var ST_TEXT = { wait: 'รอหัวหน้า', given: 'ได้ของแล้ว', no: 'ไม่อนุมัติ', cancel: 'ยกเลิกแล้ว' };
   var H = 3600000, DAY = 86400000;
 
@@ -68,6 +70,13 @@
       return { id: 'ot|' + e.date + '|' + acc, k: 'ot', d: e.date, p: acc, at: at, due: dayDue(A, defs, e.date) };
     return null;
   }
+  /** คันส่งมอบด่วน {id, at, acc, ord} (PickupDB.ptsRows) → ช่องแต้ม หรือ null · ไม่มีเวลาส่ง = ไม่มีลงช้า */
+  function pickSlot(r) {
+    if (!isObj(r) || typeof r.id !== 'string' || !r.id || typeof r.acc !== 'string' || !r.acc) return null;
+    var at = Date.parse(r.at);
+    if (!isFinite(at)) return null;
+    return { id: 'pick|' + r.id, k: 'pick', d: ymd(new Date(at)), p: r.acc, at: at, due: Infinity, ord: typeof r.ord === 'string' ? r.ord : '' };
+  }
   /** ช่องที่หัวหน้ายกเลิก (nopt ที่ยังไม่ถูกยกเลิก) จากรายการสมุดแต้ม */
   function voidsOf(list) {
     var v = {};
@@ -79,8 +88,8 @@
    * แต้มลงข้อมูลทั้งหมด (ทุกคน ทุกเดือนตั้งแต่ start)
    * @param log    shiftLog ทั้งชุด {id: รายการ}
    * @param cfg    TeamSkill.cfgOf(…) (ใช้ cfg.auto · cfg.hide)
-   * @param o      {defs, list (สมุดแต้มทุกรายการ), people? [ชื่อที่เข้าร่วม], now?, worked?(วัน, กะ) — โบนัสทีม}
-   * @returns [{id, k, d, sh?, p, at, due, base, pts, why:''|'late'|'cap'|'void', nopt?}] เรียงตามเวลา
+   * @param o      {defs, list (สมุดแต้มทุกรายการ), people? [ชื่อที่เข้าร่วม], now?, worked?(วัน, กะ) — โบนัสทีม, picks? [คันส่งมอบด่วน]}
+   * @returns [{id, k, d, sh?, ord?, p, at, due, base, pts, why:''|'late'|'cap'|'void', nopt?}] เรียงตามเวลา
    */
   function events(log, cfg, o) {
     o = o || {};
@@ -94,6 +103,11 @@
       var s = slotOf(A, o.defs, log[id]);
       if (!s || s.d < A.start || hide[s.p] || (ok && !ok[s.p])) return;
       s.base = base[s.k]; out.push(s);
+    });
+    if (A.pick > 0) (Array.isArray(o.picks) ? o.picks : []).forEach(function (r) {
+      var s = pickSlot(r);
+      if (!s || s.d < A.start || hide[s.p] || (ok && !ok[s.p])) return;
+      s.base = A.pick; out.push(s);
     });
     if (A.team.on && A.team.pts > 0) teamBonus(A, log, o, out).forEach(function (s) { if (!hide[s.p] && (!ok || ok[s.p])) out.push(s); });
     out.sort(function (a, b) { return a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
@@ -203,7 +217,7 @@
     });
     (evs || []).forEach(function (s) {
       if (s.p !== p) return;
-      var text = KINDS[s.k] + (s.sh ? ' ' + (nm[s.d + '|' + s.sh] || '') : '');
+      var text = KINDS[s.k] + (s.sh ? ' ' + (nm[s.d + '|' + s.sh] || '') : '') + (s.ord ? ' ' + s.ord : '');
       out.push({ at: s.at, d: s.d, kind: 'auto', text: text.trim(), pts: s.pts,
         note: s.why === 'late' ? 'ลงช้า' : s.why === 'cap' ? (s.pts ? 'ชนเพดานเดือน' : 'เต็มเดือน') : s.why === 'void' ? 'หัวหน้ายกเลิก' : '',
         cls: s.pts > 0 ? 'pos' : 'zero' });
@@ -254,12 +268,12 @@
     (reqs || []).forEach(function (q) { if (q && q.st === 'wait') out.wait += +q.baht || 0; });
     return out;
   }
-  /** สรุปเดือนรายคน (หัวหน้า) — เรียงตามชื่อ ไม่จัดอันดับ · {p: {close, orders, ot, late, pts}} */
+  /** สรุปเดือนรายคน (หัวหน้า) — เรียงตามชื่อ ไม่จัดอันดับ · {p: {close, orders, ot, pick, team, late, pts}} */
   function monthBy(evs, ym) {
     var m = {};
     (evs || []).forEach(function (s) {
       if (s.d.slice(0, 7) !== ym) return;
-      var x = m[s.p] = m[s.p] || { close: 0, orders: 0, ot: 0, team: 0, late: 0, pts: 0 };
+      var x = m[s.p] = m[s.p] || { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 };
       if (s.why === 'late') x.late++; else if (s.why !== 'void') x[s.k]++;
       x.pts += s.pts;
     });
@@ -293,13 +307,14 @@
   }
   /**
    * กระเป๋าทั้งทีม — d = TeamSkill.store().load() · R = ตารางกะในเครื่อง (wms:team:roster) · reqs = คำขอ (shop-db.js)
+   * picks = คันส่งมอบด่วน (PickupDB.ptsRows · ไม่ส่ง = ไม่นับส่งมอบ)
    * → {ev, st, names{'วัน|กะ': ชื่อกะ}, defs, worked} · st = TeamSkill.build(…) ที่รวมแต้มลงข้อมูล + จองแล้ว
    */
-  function wallet(d, R, reqs, now, people) {
+  function wallet(d, R, reqs, now, people, picks) {
     R = rosterOf(R); now = now || new Date();
     var defs = R.shiftDefs, worked = workedOf(R);
     var ppl = people || (Array.isArray(R.employees) ? R.employees.filter(function (x) { return x && typeof x.name === 'string' && x.name; }) : []);
-    var ev = events(R.shiftLog, d.cfg, { defs: defs, list: d.list, now: now, worked: worked });
+    var ev = events(R.shiftLog, d.cfg, { defs: defs, list: d.list, now: now, worked: worked, picks: picks });
     var st = G.TeamSkill.build(d.cfg, d.list, ppl, ymd(now), { auto: autoSum(ev), hold: holdSum(reqs) });
     var names = {};
     ev.forEach(function (s) { if (s.sh && !names[s.d + '|' + s.sh]) { try { names[s.d + '|' + s.sh] = WS().name(defs, s.d, s.sh); } catch (e) {} } });
@@ -308,7 +323,7 @@
 
   G.TeamPts = {
     KINDS: KINDS, ST_TEXT: ST_TEXT, wallet: wallet, mine: mine, workedOf: workedOf,
-    endAt: endAt, closeDue: closeDue, dayDue: dayDue, workDay: workDay, slotOf: slotOf, voidsOf: voidsOf,
+    endAt: endAt, closeDue: closeDue, dayDue: dayDue, workDay: workDay, slotOf: slotOf, pickSlot: pickSlot, voidsOf: voidsOf,
     events: events, rate: rate, trial: trial, autoSum: autoSum, holdSum: holdSum, monthUsed: monthUsed,
     shop: shop, history: history, today: today, budget: budget, monthBy: monthBy, addDays: addDays, ymd: ymd,
   };

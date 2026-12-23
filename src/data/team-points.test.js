@@ -24,13 +24,15 @@ const orders = (d, by, hm, acc = by) => ({ ['orders-' + d]: { kind: 'orders', da
 const otans = (d, name, h, hm, acc = name) => ({ ['otans-' + d + '-' + name]: { kind: 'otans', date: d, name, h, by: name, at: ms(...hm), ...(acc ? { acc, sat: ms(...hm) } : {}) } });
 
 describe('ตั้งค่าแต้มลงข้อมูล (autoOf)', () => {
-  it('ยังไม่ตั้ง = ปิดอยู่ · ค่าที่ตกลง: ปิดกะ 2 ออเดอร์ 1 OT 1 เพดาน 30 · ภายใน 2 ชม. · งบ 1,000 · โบนัสทีมปิด', () => {
-    expect(K.cfgOf(null).auto).toEqual({ on: false, start: '', close: 2, orders: 1, ot: 1, cap: 30, closeH: 2, budget: 1000, team: { on: false, pts: 5, pct: 100 } });
+  it('ยังไม่ตั้ง = ปิดอยู่ · ค่าที่ตกลง: ปิดกะ 2 ออเดอร์ 1 OT 1 ส่งมอบด่วน 5 เพดาน 30 · ภายใน 2 ชม. · งบ 1,000 · โบนัสทีมปิด', () => {
+    expect(K.cfgOf(null).auto).toEqual({ on: false, start: '', close: 2, orders: 1, ot: 1, pick: 5, cap: 30, closeH: 2, budget: 1000, team: { on: false, pts: 5, pct: 100 } });
     expect(K.cfgOf(null).rewards.map((r) => [r.id, r.cost, r.baht, r.lim])).toEqual([['water', 10, 10, 0], ['snack', 15, 20, 0], ['meal', 60, 60, 1]]);
   });
   it('ค่าเพี้ยนใช้ค่าเริ่มต้นของช่องนั้น', () => {
-    const a = K.autoOf({ on: 'yes', start: '1/12/2026', close: -1, orders: 3, ot: 'x', cap: 1000, closeH: 2.5, budget: 500, team: { on: true, pts: 99, pct: 40 } });
-    expect(a).toEqual({ on: false, start: '', close: 2, orders: 3, ot: 1, cap: 30, closeH: 2, budget: 500, team: { on: true, pts: 5, pct: 100 } });
+    const a = K.autoOf({ on: 'yes', start: '1/12/2026', close: -1, orders: 3, ot: 'x', pick: 51, cap: 1000, closeH: 2.5, budget: 500, team: { on: true, pts: 99, pct: 40 } });
+    expect(a).toEqual({ on: false, start: '', close: 2, orders: 3, ot: 1, pick: 5, cap: 30, closeH: 2, budget: 500, team: { on: true, pts: 5, pct: 100 } });
+    expect(K.autoOf({ pick: 0 }).pick).toBe(0);
+    expect(K.autoOf({ pick: 12 }).pick).toBe(12);
   });
 });
 
@@ -106,6 +108,69 @@ describe('ช่องแต้ม · ตรงเวลา · เพดาน (
     expect(P.events(log, on, { now }).filter((s) => s.k === 'team').map((s) => [s.p, s.d, s.pts])).toEqual([[B, '2026-12-13', 5], [A, '2026-12-13', 5]]);
     delete log['orders-2026-12-09'];
     expect(P.events(log, on, { now }).filter((s) => s.k === 'team')).toEqual([]);
+  });
+});
+
+describe('🚚 ส่งมอบด่วน คันละ 5 แต้ม (picks จาก PickupDB.ptsRows)', () => {
+  const cfg = cfgOn();
+  const iso = (d, hm) => new Date(ms(d, hm)).toISOString();
+  const pk = (id, acc, d, hm, ord = 'CR-9000' + id.slice(-1)) => ({ id: '00000000-0000-4000-8000-00000000000' + id.slice(-1), at: iso(d, hm), acc, ord });
+  it('คันละ +5 เข้าชื่อคนบันทึก · ไม่มีลงช้า · วัน = วันที่บันทึก · ก่อนวันเริ่ม / ไม่มีชื่อ / ข้อมูลเสีย ไม่นับ', () => {
+    const picks = [pk('p1', A, '2026-12-10', '23:50'), pk('p2', B, '2026-12-11', '08:00'), pk('p3', A, '2026-11-30', '10:00'),
+      { id: 'x', at: iso('2026-12-10', '10:00'), acc: '' }, { id: 'y', at: 'เมื่อวาน', acc: A }, null];
+    const ev = P.events({}, cfg, { picks });
+    expect(ev.map((s) => [s.k, s.p, s.d, s.pts, s.why, s.ord])).toEqual([['pick', A, '2026-12-10', 5, '', 'CR-90001'], ['pick', B, '2026-12-11', 5, '', 'CR-90002']]);
+    expect(ev[0].id).toBe('pick|00000000-0000-4000-8000-000000000001');
+    expect(P.events({}, cfg, {})).toEqual([]);
+  });
+  it('หัวหน้าตั้ง 0 = ไม่นับ · ตั้งค่าอื่นได้ · คนที่ซ่อน / ไม่อยู่ในรายชื่อไม่ได้', () => {
+    const picks = [pk('p1', A, '2026-12-10', '10:00'), pk('p2', C, '2026-12-10', '11:00')];
+    expect(P.events({}, cfgOn({ pick: 0 }), { picks })).toEqual([]);
+    expect(P.events({}, cfgOn({ pick: 8 }), { picks }).map((s) => s.pts)).toEqual([8, 8]);
+    expect(P.events({}, cfgOn({}, { hide: [C] }), { picks }).map((s) => s.p)).toEqual([A]);
+    expect(P.events({}, cfg, { picks, people: [A] }).map((s) => s.p)).toEqual([A]);
+  });
+  it('นับรวมเพดานเดือนกับปิดกะ / ออเดอร์ / OT ตามลำดับเวลา · หัวหน้ายกเลิกรายคันได้', () => {
+    const log = {};
+    for (let i = 1; i <= 13; i++) { const d = '2026-12-' + String(i).padStart(2, '0'); Object.assign(log, done(d, 'morning', A, [d, '16:30'])); }   // 26 แต้ม
+    const picks = [pk('p1', A, '2026-12-14', '10:00'), pk('p2', A, '2026-12-15', '10:00')];
+    const ev = P.events(log, cfg, { picks });
+    expect(ev.filter((s) => s.k === 'pick').map((s) => [s.pts, s.why])).toEqual([[4, 'cap'], [0, 'cap']]);
+    expect(P.monthUsed(ev, A, '2026-12')).toBe(30);
+    const st = K.build(cfg, [], PEOPLE, '2026-12-16', { auto: P.autoSum(ev) });
+    const rows = K.checkNopt(cfg, st, ev.find((s) => s.k === 'pick' && s.pts), 'บันทึกซ้ำคันเดิม');
+    expect(rows).toEqual([{ t: 'nopt', p: A, ref: 'pick|00000000-0000-4000-8000-000000000001', why: 'บันทึกซ้ำคันเดิม', pts: 0 }]);
+    const ev2 = P.events(log, cfg, { picks, list: [{ id: 'n1', d: '2026-12-16', at: 1, ...rows[0] }] });
+    expect(ev2.filter((s) => s.k === 'pick').map((s) => [s.pts, s.why])).toEqual([[0, 'void'], [4, 'cap']]);
+  });
+  it('กระเป๋า / ประวัติ / วันนี้ / สรุปเดือน เห็นส่งมอบด่วนพร้อมเลขออเดอร์', () => {
+    const picks = [pk('p1', A, '2026-12-10', '10:00')];
+    const w = P.wallet({ cfg, list: [] }, { employees: PEOPLE, shiftLog: {} }, [], new Date(2026, 11, 10, 12, 0), PEOPLE, picks);
+    expect(w.st.people.find((p) => p.name === A)).toMatchObject({ auto: 5, use: 5 });
+    expect(P.wallet({ cfg, list: [] }, { employees: PEOPLE, shiftLog: {} }, [], new Date(2026, 11, 10, 12, 0), PEOPLE).st.people.find((p) => p.name === A).auto).toBe(0);
+    expect(P.history(cfg, w.st, w.ev, [], A).map((x) => [x.kind, x.text, x.pts])).toEqual([['auto', '🚚 ส่งมอบด่วน CR-90001', 5]]);
+    expect(P.today(cfg, w.ev, {}, A, ['morning'], null, new Date(2026, 11, 10, 12, 0)).got.map((s) => [s.k, s.pts])).toEqual([['pick', 5]]);
+    expect(P.monthBy(w.ev, '2026-12')[A]).toEqual({ close: 0, orders: 0, ot: 0, pick: 1, team: 0, late: 0, pts: 5 });
+    expect(P.KINDS.pick).toBe('🚚 ส่งมอบด่วน');
+  });
+});
+
+describe('🚚 ส่งมอบด่วน — หน้าเว็บส่งคันที่ได้แต้มเข้ากระเป๋า', () => {
+  it('หน้าพาสปอร์ต / ร้าน / วันนี้ โหลด pickup-db.js แล้วส่ง ptsRows เข้า wallet · หัวหน้าตั้งแต้มต่อคันได้ · สรุปเดือนมีคอลัมน์ส่งมอบ', () => {
+    const sk = pub('team/skill/index.html'), sh = pub('team/skill/shop.html'), hm = pub('team/index.html');
+    for (const [f, h] of [['skill', sk], ['shop', sh]]) expect(h, f).toContain('<script src="../pickup/pickup-db.js"></script>');
+    expect(hm).toContain('<script src="pickup/pickup-db.js"></script>');
+    expect(sk).toContain('W = P.wallet(D, R, REQS, new Date(), people(), PICKS);');
+    expect(sk).toContain("PICK ? PICK.ptsRows().catch(function () { return PICKS; }) : []]);");
+    expect(sh).toContain('W = P.wallet(D, R, REQS, new Date(), null, PICKS);');
+    expect(sh).toContain("pick ? pick.ptsRows().catch(function () { return PICKS; }) : []]);");
+    expect(hm.match(/TeamPts\.wallet\(PTS\.d, d, PTS\.reqs, now, null, PTS\.picks\)/g)).toHaveLength(2);
+    expect(hm).toContain('picks = await PickupDB.open(db).ptsRows();');
+    expect(sk).toContain("num('au-pick', '🚚 ส่งมอบด่วน คันละ +', A.pick, 0, 50, 'รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ')");
+    expect(sk).toContain("['pick', 0, 50]");
+    expect(sk).toContain('/^au-(close|closeH|orders|ot|pick|cap|budget)$/');
+    expect(sk).toContain('<th class="num">🚚 ส่งมอบ</th>');
+    expect(sh).toContain("' · 🚚 บันทึกส่งมอบด่วน (รูป + ลายเซ็นขึ้นครบ) คันละ +' + A.pick");
   });
 });
 
@@ -192,7 +257,7 @@ describe('กระเป๋า ร้าน ประวัติ วันน�
     expect(b.items.snack).toEqual({ name: 'ขนม 1 ห่อ', n: 1, baht: 20 });
   });
   it('สรุปเดือนรายคน (หัวหน้า): นับช่อง / ลงช้า / แต้ม — เรียงตามชื่อ ไม่จัดอันดับ', () => {
-    expect(P.monthBy(ev, '2026-12')).toEqual({ [A]: { close: 1, orders: 1, ot: 0, team: 0, late: 1, pts: 3 } });
+    expect(P.monthBy(ev, '2026-12')).toEqual({ [A]: { close: 1, orders: 1, ot: 0, pick: 0, team: 0, late: 1, pts: 3 } });
   });
   it('ยกเลิกในสมุด: ของที่แลกจากร้านยกเลิกไม่ได้ (คืนของในร้านไม่ได้เหมือนกัน)', () => {
     expect(() => K.checkVoid(cfg, st, 'q1')).toThrow('ร้านแลกแต้ม');

@@ -31,6 +31,7 @@
 <script src="skill.js"></script>
 <script src="pts.js"></script>
 <script src="shop-db.js"></script>
+<script src="../pickup/pickup-db.js"></script>
 <script src="pts-ui.js"></script>
 <!--
   ร้านแลกแต้ม — หน้าของน้องในทีม (บัญชีตัวเอง) · แต้ม = พาสปอร์ตทักษะ + แต้มลงข้อมูล (คิดจากสมุดกะ pts.js) − ที่แลกแล้ว
@@ -188,6 +189,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
   function readRoster() { try { var d = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
 
   var db = null, role = null, shop = null, store = null, emp = '', D = null, REQS = [], W = null, R = null, VIEW = 'shop', MORE = 40, loading = null, sync = null;
+  var pick = null, PICKS = [];     // 🚚 ส่งมอบด่วนคันที่ได้แต้ม (pickup-db.js ptsRows)
 
   var toastT = 0;
   function toast(m, bad) { var t = $('toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3200); }
@@ -209,8 +211,8 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
     if (!quiet) state('⏳ กำลังโหลด…');
     loading = (async function () {
       try {
-        var r = await Promise.all([store.load(new Date()), shop.list('')]);
-        D = r[0]; REQS = r[1] || [];
+        var r = await Promise.all([store.load(new Date()), shop.list(''), pick ? pick.ptsRows().catch(function () { return PICKS; }) : []]);
+        D = r[0]; REQS = r[1] || []; PICKS = r[2] || [];
         state('☁ ล่าสุด ' + hhmm(Date.now()));
         render();
       } catch (e) { state('⚠ ' + errText(e) + ' · กด ↻ ลองใหม่', true); }
@@ -227,7 +229,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
     if (!A.on) return msg('mascot-empty', 'ร้านแลกแต้มยังไม่เปิด', 'รอหัวหน้าเปิดในพาสปอร์ตทักษะ → ⚙ ตั้งค่า', role === 'head' ? '<p><a class="btn pri" href="index.html' + G.q() + '#setup">⚙ ไปเปิด</a></p>' : '');
     if (!emp) return msg('mascot-empty', 'บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ', 'บอกหัวหน้าให้ผูกชื่อที่ สมาชิกทีม' + (role === 'head' ? ' · หัวหน้าดูคำขอของทุกคนที่ 👑 คำขอทั้งหมด' : ''));
     if (cfg.hide.indexOf(emp) >= 0) return msg('mascot-empty', 'คุณไม่ได้อยู่ในพาสปอร์ตทักษะ', 'บอกหัวหน้าถ้าอยากเข้าร่วม');
-    W = P.wallet(D, R, REQS, new Date());
+    W = P.wallet(D, R, REQS, new Date(), null, PICKS);
     var row = W.st.people.filter(function (x) { return x.name === emp; })[0];
     if (!row) return msg('mascot-empty', 'ยังไม่เห็นชื่อของคุณในตารางกะในเครื่องนี้', 'กด ↻ โหลดใหม่ · ยังไม่ขึ้นบอกหัวหน้า');
     $('msg').innerHTML = ''; $('body').hidden = false;
@@ -248,6 +250,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
   function renderRules(cfg) {
     var A = cfg.auto;
     var t = 'ได้แต้มเมื่อ: 🏁 ปิดกะภายใน ' + A.closeH + ' ชม. หลังเลิกกะ +' + A.close + ' · 📦 ลงยอดออเดอร์ของวันในวันนั้น +' + A.orders + ' · ⏱ ตอบ OT ของตัวเอง (มี / ไม่มี) +' + A.ot +
+      (A.pick ? ' · 🚚 บันทึกส่งมอบด่วน (รูป + ลายเซ็นขึ้นครบ) คันละ +' + A.pick : '') +
       ' · ต้องกดจากบัญชีของตัวเอง · ลงช้าบันทึกได้แต่ 0 แต้ม' + (A.cap ? ' · แต้มลงข้อมูลเดือนละไม่เกิน ' + A.cap : '') + ' · แต้มจากพาสปอร์ต (แสตมป์ / สอนน้อง / แต้มพิเศษ) ใช้รวมกัน · ทำผิดไม่หักแต้ม';
     $('rules').textContent = t; document.querySelector('.mod-title p').textContent = t;
   }
@@ -323,6 +326,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
     db = r.db; role = r.role; emp = G.emp();
     store = K.store(db, function () { return G.name(); });
     shop = S.open(db);
+    pick = window.PickupDB ? PickupDB.open(db) : null;
     $('b-head').href = 'index.html' + G.q() + '#reward';
     if (window.TeamSync) {
       sync = TeamSync.create({

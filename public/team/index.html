@@ -1143,7 +1143,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null;
     if (ptsOn()) {
       try {
-        var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now), row = w.st.people.filter(function (r) { return r.name === emp; })[0];
+        var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now, null, PTS.picks), row = w.st.people.filter(function (r) { return r.name === emp; })[0];
         A = PTS.d.cfg.auto; evs = w.ev.filter(function (s) { return s.p === emp; });
         full = A.cap > 0 && TeamPts.monthUsed(w.ev, emp, my.day.slice(0, 7)) >= A.cap;
         bal = row ? row.use : null;
@@ -1255,9 +1255,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     try {
       var r = await TeamSkill.store(db, '').load(new Date()), reqs = [];
       if (r.cfg.auto.on && window.TeamShop) { try { reqs = await TeamShop.open(db).list(''); } catch (e) { /* ร้านยังไม่พร้อม — ไม่จอง */ } }
+      var picks = PTS ? PTS.picks : [];     // 🚚 ส่งมอบด่วนคันที่ได้แต้ม — อ่านไม่ได้ ใช้ของเดิม
+      if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) { try { picks = await PickupDB.open(db).ptsRows(); } catch (e) { /* เก็บของเดิม */ } }
       var v = TeamSkill.build(r.cfg, r.list, []).pts(m.emp);
-      var sig = JSON.stringify([v, r.cfgRev, r.list.length, reqs.map(function (q) { return q.id + q.st; })]);
-      PTS = { d: r, reqs: reqs }; myPts = v;
+      var sig = JSON.stringify([v, r.cfgRev, r.list.length, reqs.map(function (q) { return q.id + q.st; }), picks.map(function (x) { return x.id; })]);
+      PTS = { d: r, reqs: reqs, picks: picks }; myPts = v;
       if (sig !== ptsSig) { ptsSig = sig; if (tab === 'home') renderHome(); }
     } catch (e) { /* อ่านไม่ได้ — โชว์ – ไว้ */ }
   }
@@ -1267,7 +1269,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function ptsCard(d, now) {
     if (!ptsOn() || !window.TeamPtsUI || !d) return '';
     try {
-      var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now);
+      var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now, null, PTS.picks);
       return TeamPtsUI.card({ w: w, cfg: PTS.d.cfg, emp: myMember().emp, R: d, now: now, base: '', q: Q, shop: true });
     } catch (e) { return ''; }
   }

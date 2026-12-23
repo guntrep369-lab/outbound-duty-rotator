@@ -2941,6 +2941,8 @@ end $$;
 --     (ห้ามลบแถวใน storage.objects ด้วย SQL) · ตัวหนังสือของรายการเก็บต่อ
 --   • คนในทีมทุกสิทธิ์อ่านได้ · บันทึกได้: หัวหน้า หัวหน้ากะ พนักงาน (คนดูอย่างเดียวบันทึกไม่ได้)
 --   • สำรองไป Drive ทุกคืน (team_backup) ได้ตัวหนังสือทุกรายการ — รูป / ลายเซ็นไม่อยู่ในไฟล์ (เพิ่มทีหลังใน team_v15_pickup_backup)
+--   • แต้มลงข้อมูล (team_v18_pickup_pts): acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้เอง ตอนบันทึก · ไม่ผูกชื่อ = ว่าง)
+--     แอปให้แต้มคันละ auto.pick (ค่าเริ่ม 5) เมื่อ up_ok = รูป + ลายเซ็นขึ้นครบ · นับรวมเพดานเดือน · หัวหน้ายกเลิกรายคันได้ (skill/pts.js)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.pickup_rec (
   id       uuid primary key,                                            -- มือถือสร้างเอง ส่งซ้ำได้ไม่เบิ้ล
@@ -2962,6 +2964,8 @@ create table if not exists public.pickup_rec (
   uid      uuid,
   gone_at  timestamptz                                                  -- ลบรูปแล้ว (อายุครบ 1 ปี)
 );
+-- ชื่อในตารางกะของคนบันทึก (team_members.emp ตอนบันทึก) — ใช้ให้แต้มลงข้อมูล · ไม่เปลี่ยนตามทีหลัง (team_v18_pickup_pts)
+alter table public.pickup_rec add column if not exists acc text check (length(acc) <= 80);
 create index if not exists pickup_rec_at on public.pickup_rec (at desc);
 create index if not exists pickup_rec_keep on public.pickup_rec (at) where gone_at is null;   -- pickup_due
 
@@ -3011,6 +3015,7 @@ declare
   v_by text := public.pickup_who(); v_id uuid; r public.pickup_rec;
   v_kind text; v_app text; v_ord text[] := '{}'; v_o text; v_box integer; v_plate text; v_link text;
   v_bad boolean; v_note text; v_rcv text; v_files text[]; v_dev timestamptz;
+  v_acc text := (select nullif(m.emp, '') from public.team_members m where m.user_id = auth.uid() and m.active);   -- แต้มเข้าชื่อนี้
 begin
   if p is null or jsonb_typeof(p) <> 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
   if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
@@ -3069,10 +3074,10 @@ begin
   begin v_dev := (p ->> 'dev_at')::timestamptz; exception when others then v_dev := null; end;
   if v_dev > now() + interval '10 minutes' or v_dev < now() - interval '30 days' then v_dev := null; end if;
 
-  insert into public.pickup_rec (id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, dev_at, by, uid)
+  insert into public.pickup_rec (id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, dev_at, by, uid, acc)
     values (v_id, v_kind, v_app, v_ord, v_box, v_plate, v_link,
       case when v_link = '' then null else coalesce(p -> 'plate_ok' = 'true'::jsonb, false) end,
-      v_bad, v_note, v_rcv, v_files, v_dev, v_by, auth.uid())
+      v_bad, v_note, v_rcv, v_files, v_dev, v_by, auth.uid(), v_acc)
     on conflict (id) do nothing
     returning * into r;
   if not found then                                   -- สองคำขอเข้ามาพร้อมกัน — เอาของที่บันทึกไปก่อน

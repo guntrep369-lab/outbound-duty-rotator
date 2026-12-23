@@ -32,6 +32,7 @@
 <script src="skill.js"></script>
 <script src="pts.js"></script><!-- แต้มลงข้อมูล (คิดจากสมุดกะ) -->
 <script src="shop-db.js"></script><!-- คำขอแลกของจากร้านแลกแต้ม -->
+<script src="../pickup/pickup-db.js"></script><!-- 🚚 ส่งมอบด่วนคันที่ได้แต้ม (ptsRows) -->
 <!-- พาสปอร์ตทักษะ — น้องเรียนงาน หัวหน้าทดสอบผ่านให้แสตมป์ + แต้ม แลกน้ำ / ขนม / ข้าว · ข้อมูลอยู่ในก้อน skill/ ของ team_kv (skill.js) -->
 <style>
 *{box-sizing:border-box}
@@ -234,7 +235,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         <div>
           <h2>พาสปอร์ตทักษะ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>น้องเรียนงานใหม่ → หัวหน้าให้ทำให้ดูจริงตามเช็กลิสต์ → ผ่านได้แสตมป์ + แต้ม · พี่เลี้ยงที่สอนจนผ่านได้แต้มด้วย · แต้มแลกน้ำ / ขนม / ข้าวได้ · เปิดร้านแลกแต้มแล้ว: ปิดกะ / ลงออเดอร์ / ตอบ OT ตรงเวลาจากบัญชีตัวเองได้แต้มด้วย น้องขอแลกเองในแอป หัวหน้ากดให้ของที่ 🎁 แลกของ · ทำผิดไม่หักแต้ม · ระดับ 1 ดูงาน · 2 ทำได้มีคนดู · 3 ทำเองได้ถูก · 4 สอนคนอื่นได้ · ให้แสตมป์ / แต้มได้เฉพาะหัวหน้า</p>
+          <p>น้องเรียนงานใหม่ → หัวหน้าให้ทำให้ดูจริงตามเช็กลิสต์ → ผ่านได้แสตมป์ + แต้ม · พี่เลี้ยงที่สอนจนผ่านได้แต้มด้วย · แต้มแลกน้ำ / ขนม / ข้าวได้ · เปิดร้านแลกแต้มแล้ว: ปิดกะ / ลงออเดอร์ / ตอบ OT ตรงเวลา / บันทึกส่งมอบด่วนครบรูป จากบัญชีตัวเองได้แต้มด้วย น้องขอแลกเองในแอป หัวหน้ากดให้ของที่ 🎁 แลกของ · ทำผิดไม่หักแต้ม · ระดับ 1 ดูงาน · 2 ทำได้มีคนดู · 3 ทำเองได้ถูก · 4 สอนคนอื่นได้ · ให้แสตมป์ / แต้มได้เฉพาะหัวหน้า</p>
         </div>
       </div>
       <span id="sk-state" class="sk-state" role="status"></span>
@@ -374,6 +375,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
 
   var db = null, role = null, api = null, D = null, ST = null, R = null, DAYS = [], COV = [], loading = null, sync = null;
   var P = window.TeamPts, SHOP = null, REQS = [], W = null;     // ร้านแลกแต้ม: คำขอ · กระเป๋า (pts.js wallet)
+  var PICK = null, PICKS = [];                                    // 🚚 ส่งมอบด่วนคันที่ได้แต้ม (pickup-db.js ptsRows)
   var UI = { tab: 'grid', mode: 'stamp', shift: 'all', month: '', person: '', type: 'all', rmonth: '' };
   var EDIT = null;     // ตั้งค่าที่กำลังแก้ (ยังไม่บันทึก)
   function isHead() { return role === 'head'; }
@@ -430,7 +432,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   }
   function compute() {
     R = readRoster();
-    W = P.wallet(D, R, REQS, new Date(), people());     // แต้มพาสปอร์ต + แต้มลงข้อมูล − แลกแล้ว · จองรอหัวหน้า
+    W = P.wallet(D, R, REQS, new Date(), people(), PICKS);     // แต้มพาสปอร์ต + แต้มลงข้อมูล (+ ส่งมอบด่วน) − แลกแล้ว · จองรอหัวหน้า
     ST = W.st;
     DAYS = days();
     COV = K.coverage(D.cfg, ST, DAYS);
@@ -441,8 +443,9 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!quiet) state('⏳ กำลังโหลด…');
     loading = (async function () {
       try {
-        var got = await Promise.all([api.load(), SHOP ? SHOP.list('').catch(function () { return REQS; }) : []]);
-        D = got[0]; REQS = got[1] || [];
+        var got = await Promise.all([api.load(), SHOP ? SHOP.list('').catch(function () { return REQS; }) : [],
+          PICK ? PICK.ptsRows().catch(function () { return PICKS; }) : []]);
+        D = got[0]; REQS = got[1] || []; PICKS = got[2] || [];
         compute();
         if (!EDIT || !EDIT.dirty) EDIT = null;
         state('☁ ล่าสุด ' + hhmm(Date.now()));
@@ -618,8 +621,12 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   }
   /** ช่องแต้มลงข้อมูล 'close|วัน|กะ' / 'orders|วัน' / 'ot|วัน|ชื่อ' → ข้อความ */
   function autoText(ref) {
-    var x = String(ref || '').split('|'), k = { close: 'close', orders: 'orders', ot: 'ot', team: 'team' }[x[0]];
+    var x = String(ref || '').split('|'), k = { close: 'close', orders: 'orders', ot: 'ot', pick: 'pick', team: 'team' }[x[0]];
     if (!k) return ref || '';
+    if (k === 'pick') {
+      var pe = W ? W.ev.filter(function (s) { return s.id === ref; })[0] : null;
+      return P.KINDS.pick + (pe ? (pe.ord ? ' ' + pe.ord : '') + ' ' + dshort(pe.d) : '');
+    }
     var sh = x[0] === 'close' && W ? (W.names[x[1] + '|' + x[2]] || '') : '';
     return P.KINDS[k] + (sh ? ' ' + sh : '') + ' ' + dshort(x[1]);
   }
@@ -874,19 +881,20 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!UI.rmonth || ms.indexOf(UI.rmonth) < 0) UI.rmonth = ms[0];
     var m = P.monthBy(W.ev, UI.rmonth), team = A.team.on;
     var ppl = ST.people.slice().sort(function (a, b) { return a.short.localeCompare(b.short, 'th'); });
-    var tot = { close: 0, orders: 0, ot: 0, team: 0, late: 0, pts: 0 };
+    var tot = { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 }, pk = A.pick > 0;
     var body = ppl.map(function (r) {
-      var x = m[r.name] || { close: 0, orders: 0, ot: 0, team: 0, late: 0, pts: 0 };
+      var x = m[r.name] || { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 };
       Object.keys(tot).forEach(function (k) { tot[k] += x[k]; });
       return '<tr><td class="stk nm">' + esc(r.short) + '</td><td class="num">' + (x.close || '') + '</td><td class="num">' + (x.orders || '') + '</td><td class="num">' + (x.ot || '') + '</td>' +
+        (pk ? '<td class="num">' + (x.pick || '') + '</td>' : '') +
         (team ? '<td class="num">' + (x.team || '') + '</td>' : '') + '<td class="num muted">' + (x.late || '') + '</td><td class="num"><b>' + x.pts + '</b>' + (A.cap && x.pts >= A.cap ? ' <span class="faint">เต็ม</span>' : '') + '</td></tr>';
     }).join('');
     return '<div class="h3">📋 แต้มลงข้อมูลรายคน <select class="inp" id="r-mon" aria-label="เดือน" style="min-height:30px;padding:2px 8px;font-size:13px">' +
       ms.map(function (x) { return '<option value="' + x + '"' + (x === UI.rmonth ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select>' +
       '<span class="muted" style="font-weight:400;font-size:12.5px">นับครั้งที่ได้แต้ม · เรียงตามชื่อ</span></div>' +
       '<div class="wrap" style="max-height:none"><table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">🏁 ปิดกะ</th><th class="num">📦 ออเดอร์</th><th class="num">⏱ ตอบ OT</th>' +
-      (team ? '<th class="num">🤝 ทีม</th>' : '') + '<th class="num">ลงช้า</th><th class="num">แต้ม' + (A.cap ? ' / ' + A.cap : '') + '</th></tr></thead><tbody>' + body + '</tbody>' +
-      '<tfoot><tr><td class="stk">รวม</td><td class="num">' + tot.close + '</td><td class="num">' + tot.orders + '</td><td class="num">' + tot.ot + '</td>' + (team ? '<td class="num">' + tot.team + '</td>' : '') +
+      (pk ? '<th class="num">🚚 ส่งมอบ</th>' : '') + (team ? '<th class="num">🤝 ทีม</th>' : '') + '<th class="num">ลงช้า</th><th class="num">แต้ม' + (A.cap ? ' / ' + A.cap : '') + '</th></tr></thead><tbody>' + body + '</tbody>' +
+      '<tfoot><tr><td class="stk">รวม</td><td class="num">' + tot.close + '</td><td class="num">' + tot.orders + '</td><td class="num">' + tot.ot + '</td>' + (pk ? '<td class="num">' + tot.pick + '</td>' : '') + (team ? '<td class="num">' + tot.team + '</td>' : '') +
       '<td class="num">' + tot.late + '</td><td class="num">' + tot.pts + '</td></tr></tfoot></table></div>';
   }
   $('r-month').addEventListener('change', function (e) { if (e.target.id === 'r-mon') { UI.rmonth = e.target.value; $('r-month').innerHTML = monthHtml(); } });
@@ -979,6 +987,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       '<label class="lbl">เริ่มนับตั้งแต่วันที่<input class="inp" type="date" data-f="au-start" value="' + esc(A.start) + '"></label>' +
       num('au-close', '🏁 ปิดกะตรงเวลา +', A.close, 0, 20) + num('au-closeH', 'ปิดกะภายใน (ชม. หลังเลิกกะ)', A.closeH, 0, 12) +
       num('au-orders', '📦 ลงออเดอร์วันเดียวกัน +', A.orders, 0, 20) + num('au-ot', '⏱ ตอบ OT ของตัวเอง +', A.ot, 0, 20, 'มี / ไม่มี ได้เท่ากัน') +
+      num('au-pick', '🚚 ส่งมอบด่วน คันละ +', A.pick, 0, 50, 'รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ') +
       num('au-cap', 'เพดานต่อคนต่อเดือน', A.cap, 0, 999, '0 = ไม่จำกัด') + num('au-budget', '💰 งบของรางวัลต่อเดือน (บาท)', A.budget, 0, 999999) +
       '<label class="ck full" style="border:0"><input type="checkbox" data-f="au-team"' + (A.team.on ? ' checked' : '') + '> 🤝 โบนัสทีมรายสัปดาห์ <span class="muted" style="font-size:12.5px">ทั้งทีมปิดกะ + ลงออเดอร์ตรงเวลาครบตามเกณฑ์ → ทุกคนที่มีส่วนได้เพิ่ม</span></label>' +
       (A.team.on ? num('au-tpts', 'โบนัสทีม +', A.team.pts, 0, 50) + num('au-tpct', 'เกณฑ์ตรงเวลา (%)', A.team.pct, 50, 100) : '');
@@ -1009,7 +1018,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     else if (f === 'rw-cost') c.rewards[i].cost = Number(v);
     else if (f === 'rw-baht') c.rewards[i].baht = v === '' ? 0 : Number(v);
     else if (f === 'rw-lim') c.rewards[i].lim = v === '' ? 0 : Number(v);
-    else if (/^au-(close|closeH|orders|ot|cap|budget)$/.test(f)) c.auto[f.slice(3)] = v === '' ? 0 : Number(v);
+    else if (/^au-(close|closeH|orders|ot|pick|cap|budget)$/.test(f)) c.auto[f.slice(3)] = v === '' ? 0 : Number(v);
     else if (f === 'au-tpts') c.auto.team.pts = v === '' ? 0 : Number(v);
     else if (f === 'au-tpct') c.auto.team.pct = v === '' ? 0 : Number(v);
     else if (f === 'bn-name') c.bonus[i].name = v;
@@ -1053,7 +1062,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     }
     var A = c.auto;
     if (A.on && !/^\d{4}-\d\d-\d\d$/.test(A.start || '')) return bad('[data-f=au-start]', 'ใส่วันที่เริ่มนับ');
-    var lims = [['close', 0, 20], ['closeH', 0, 12], ['orders', 0, 20], ['ot', 0, 20], ['cap', 0, 999], ['budget', 0, 999999]];
+    var lims = [['close', 0, 20], ['closeH', 0, 12], ['orders', 0, 20], ['ot', 0, 20], ['pick', 0, 50], ['cap', 0, 999], ['budget', 0, 999999]];
     for (var a = 0; a < lims.length; a++) if (!intIn(A[lims[a][0]], lims[a][1], lims[a][2])) return bad('[data-f=au-' + lims[a][0] + ']', 'ต้องเป็นเลขเต็ม ' + lims[a][1] + '–' + lims[a][2]);
     if (A.team.on && !intIn(A.team.pts, 0, 50)) return bad('[data-f=au-tpts]', 'โบนัสทีมต้องเป็น 0–50');
     if (A.team.on && !intIn(A.team.pct, 50, 100)) return bad('[data-f=au-tpct]', 'เกณฑ์ต้องเป็น 50–100%');
@@ -1124,6 +1133,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     db = r.db; role = r.role;
     api = K.store(db, function () { return G.name(); });
     SHOP = window.TeamShop ? TeamShop.open(db) : null;
+    PICK = window.PickupDB ? PickupDB.open(db) : null;
     $('tab-setup').hidden = !isHead();
     $('b-link').hidden = !isHead();
     showTab(UI.tab);

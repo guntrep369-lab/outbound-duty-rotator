@@ -14,8 +14,10 @@
  *   url(id, ไฟล์) → ลิงก์ดูรูป (ของจริง = signed URL 1 ชม.) · blob(id, ไฟล์) → Blob
  *   due() → [{id, files}] · remove([path]) → n · gone(id) → rec      ลบรูปอายุครบ 1 ปี
  *   exportRows() → [ก้อน]                       ตัวหนังสือทุกรายการสำหรับไฟล์สำรอง (ปุ่ม ⬇ ในแอปทีม) — รูปเดียวกับ pickup_rows ที่สคริปต์ Drive ได้
+ *   ptsRows() → [{id, at, acc, ord}]           คันที่ได้แต้มลงข้อมูลได้ (รูปขึ้นครบ + มีชื่อในตารางกะ) 500 คันล่าสุด — skill/pts.js
  *   onChange(fn) → หยุดฟัง
- * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at}
+ * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc}
+ *   acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้ตอนบันทึก · บัญชีไม่ผูกชื่อ = null)
  *
  * โหลดเป็น classic script ต่อจาก pickup.js เปิดเป็น window.PickupDB
  * (หน้าแอปทีมโหลดไฟล์นี้ไฟล์เดียวพอสำหรับ exportRows — list ไม่ใช้ pickup.js)
@@ -83,7 +85,16 @@
     }
     return chunks(all);
   }
-  function withExport(api) { api.exportRows = function () { return exportAll(api); }; return api; }
+  /** คันที่ให้แต้มได้ — รูป + ลายเซ็นขึ้นครบ (up_ok) และรู้ชื่อในตารางกะของคนบันทึก (acc) */
+  async function ptsAll(api) {
+    return (await api.list(null, 500) || []).filter(function (r) { return r && r.id && r.up_ok && typeof r.acc === 'string' && r.acc; })
+      .map(function (r) { return { id: r.id, at: r.at, acc: r.acc, ord: (r.orders || [])[0] || '' }; });
+  }
+  function withExport(api) {
+    api.exportRows = function () { return exportAll(api); };
+    api.ptsRows = function () { return ptsAll(api); };
+    return api;
+  }
 
   /* ══ ของจริง — Supabase ══ */
   function supa(team) {
@@ -172,7 +183,7 @@
         if (had) { if (had.uid !== m.user_id) throw fail('รหัสรายการซ้ำกับของคนอื่น'); return out(had); }
         var c = P().clean(p, new Date(now()));
         var r = Object.assign(c, { up_ok: false, at: new Date(now()).toISOString(), by: m.name || ({ head: 'หัวหน้า', lead: 'หัวหน้ากะ' }[m.role] || 'พนักงาน'),
-          uid: m.user_id, gone_at: null });
+          uid: m.user_id, gone_at: null, acc: m.emp || null });
         S.rec.push(r); keep(); fire();
         return out(r);
       },

@@ -67,9 +67,10 @@
      * แต้มลงข้อมูล + ร้านแลกแต้ม (หัวหน้าตกลง 22 ธ.ค. 2569) — ปิดไว้จนหัวหน้ากดเปิด · start = วันแรกที่นับ (ตั้งตอนเปิด)
      * close ปิดกะตรงเวลา · orders ลงออเดอร์ของวัน · ot ตอบ OT ของตัวเอง (ไม่มีก็ได้แต้ม) · cap เพดานต่อคนต่อเดือน
      * closeH = ปิดกะได้ถึงกี่ชั่วโมงหลังเลิกกะ (ออเดอร์ / OT = วันเดียวกัน) · budget บาทต่อเดือน
+     * pick = 🚚 ส่งมอบด่วนคันละกี่แต้ม (รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ · หัวหน้าตกลง 23 ธ.ค. 2569 = 5)
      * team = โบนัสทีมรายสัปดาห์ (ยังไม่ใช้ — ปิดไว้): สัปดาห์ที่ปิดกะตรงเวลา + ลงออเดอร์ครบ ≥ pct% ทุกคนที่ได้แต้มลงข้อมูลสัปดาห์นั้นได้ +pts
      */
-    auto: { on: false, start: '', close: 2, orders: 1, ot: 1, cap: 30, closeH: 2, budget: 1000, team: { on: false, pts: 5, pct: 100 } },
+    auto: { on: false, start: '', close: 2, orders: 1, ot: 1, pick: 5, cap: 30, closeH: 2, budget: 1000, team: { on: false, pts: 5, pct: 100 } },
   };
 
   function fail(m) { var e = new Error(m); e.team = true; return e; }
@@ -97,7 +98,7 @@
     var r = isObj(raw) ? raw : {}, d = DEFAULTS.auto, t = isObj(r.team) ? r.team : {};
     return {
       on: bool(r.on, d.on), start: typeof r.start === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.start) ? r.start : '',
-      close: int(r.close, 0, 20, d.close), orders: int(r.orders, 0, 20, d.orders), ot: int(r.ot, 0, 20, d.ot),
+      close: int(r.close, 0, 20, d.close), orders: int(r.orders, 0, 20, d.orders), ot: int(r.ot, 0, 20, d.ot), pick: int(r.pick, 0, 50, d.pick),
       cap: int(r.cap, 0, 999, d.cap), closeH: int(r.closeH, 0, 12, d.closeH), budget: int(r.budget, 0, 999999, d.budget),
       team: { on: bool(t.on, d.team.on), pts: int(t.pts, 0, 50, d.team.pts), pct: int(t.pct, 50, 100, d.team.pct) },
     };
