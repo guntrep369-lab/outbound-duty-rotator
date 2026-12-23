@@ -411,6 +411,57 @@ button.rc{font-family:inherit;cursor:pointer}
   .otbl .c-acts .acts{display:flex;flex-wrap:wrap;padding-top:4px}
   .otbl .c-acts .acts .res{flex:1 1 100%}
 }
+/* จอแคบ: การ์ดสั้น 3 บรรทัด — เลข+ค้างกี่วัน / สินค้า / เหตุผล+อัปเดตล่าสุด · ปุ่มส่งแล้วกดได้เลย แตะการ์ดแล้วกางที่เหลือ
+   เฉพาะบนจอ — พิมพ์ออกกระดาษยังได้การ์ดเต็ม (กฎข้างบน) */
+.c-sum,.oc-e > .c-sum,.oc-d{display:none}
+@media screen{@container (max-width:860px){
+  .otbl,.oc-g{border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+  .otbl tr,.otbl tr.old{border:0;border-radius:0;margin:0;padding:0}
+  .otbl tr + tr,.oc-e + .oc-e{border-top:1px solid var(--border2)}
+  .otbl td.c-sum,.oc-e > .c-sum{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 0}
+  .otbl td.c-sum::before{content:none}
+  .oc-hit{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;gap:2px;border:0;background:none;padding:4px 0 4px 12px;text-align:left;font:inherit;font-size:13px;line-height:1.5;color:var(--txt2);cursor:pointer}
+  .oc-1,.oc-2,.oc-3{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+  .oc-1{flex-wrap:wrap;row-gap:0}   /* เลขออเดอร์ยาว — ขึ้นบรรทัดใหม่ ไม่ตัดเลข */
+  .oc-1 .oid{font-size:15px}
+  .oc-1 .sup{margin-left:0}
+  .oc-age{flex:none;font-size:12px;font-weight:600}
+  .oc-age.d1{color:var(--open)}
+  .oc-age.d2{color:var(--wms-danger)}
+  .oc-1::after{content:"▾";flex:none;font-size:12px;color:var(--txt3)}
+  .on > .c-sum .oc-1::after{transform:rotate(180deg)}
+  .oc-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .oc-n{flex:none;color:var(--txt3)}
+  .oc-3 .rchip{padding:0 8px}
+  .oc-3 .lchip{margin-left:0}
+  .oc-w{font-size:14.5px;font-weight:600;color:var(--txt);word-break:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .on > .c-sum .oc-w{display:block;white-space:pre-wrap}
+  .btn-s.oc-go{flex:none;min-height:44px;padding:0 12px;font-size:13.5px}
+  /* กางแล้ว — สินค้าครบทุกตัว หมายเหตุ/อัปเดตครบ ใครบันทึก แล้วปุ่มที่เหลือ */
+  .otbl tr:not(.on) > td:not(.c-sum),.oc-e:not(.on) > .ent{display:none}
+  .otbl tr.on > td:is(.c-when,.c-why,.c-ord:not(:has(.mono)),.c-it.none){display:none}
+  .otbl tr.on > td:not(.c-sum){padding:2px 12px}
+  .otbl tr.on > td:not(.c-sum)::before{content:none}
+  .otbl tr.on .c-ord :is(.oid,.sup){display:none}
+  .otbl tr.on .c-ord .mono::before{content:"consign "}
+  .on > .c-sum :is(.oc-2,.oc-3 .oc-t){display:none}
+  .oc-d{display:inline}
+  .oc-e.on > .ent{border:0;padding:0 12px 12px;margin:0}
+  .oc-e.on :is(.ent-head,.ent-text){display:none}
+  .otbl tr.on > td.c-acts{padding:8px 12px 12px;white-space:normal}
+  .otbl tr.on .c-acts .acts,.oc-e.on .ent-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0}
+  .otbl tr.on .c-acts .acts .res{display:contents}
+  .on :is(.acts,.ent-acts) .btn-s{width:100%;min-height:44px;padding:4px;font-size:12.5px;white-space:normal}
+  .otbl tr.on .acts .btn-s.done,.oc-e.on .ent-acts .btn-s.done{display:none}
+  .on .acts .b-upd{order:-1}
+  .on .acts .b-err{grid-column:span 2}
+}}
+/* ปิดงานแล้วเลิกทำได้ — ลอยเหนือแถบปิดกะและเมนูล่าง */
+.undo{position:fixed;left:50%;bottom:92px;z-index:60;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:12px;background:#065F46;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.25)}
+.undo:not(:has(button)){display:none}
+.undo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo button{flex:none;min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.55);border-radius:8px;background:none;color:#fff;font:inherit;cursor:pointer}
+@media(max-width:1023px){html.tsh-on .undo{bottom:calc(156px + env(safe-area-inset-bottom))}}
 
 /* ═══ รายการ (เรื่องอื่น · รายวัน) ═══ */
 .ent{border:1px solid var(--border);border-left:4px solid var(--border2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;background:var(--surface)}
@@ -1014,6 +1065,8 @@ button.rc{font-family:inherit;cursor:pointer}
     </div>
   </div>
 </div>
+<!-- เลิกทำ หลังกดส่งแล้ว / เสร็จแล้ว -->
+<div class="undo no-print" id="undo" role="status"></div>
 <!-- ═══ ปิดแบบไม่ได้ส่ง — เลื่อนส่ง / ยกเลิกออเดอร์ ═══ -->
 <div class="sheet-bg no-print" id="cl-sheet" hidden>
   <div class="sheet cl-sheet" role="dialog" aria-modal="true" aria-labelledby="cl-title">
@@ -1270,8 +1323,8 @@ function updatesHtml(e){
   var u=Array.isArray(e.updates)?e.updates:[];
   return u.map(function(x){return '<div class="upd"><b>'+esc(x.by||'—')+'</b> '+(x.at?stamp(x.at):'')+' · '+esc(x.text)+'</div>';}).join('');
 }
-function byHtml(e){
-  return '<div class="by">บันทึก'+(e.by?'โดย '+esc(e.by):'')+(e.at?' '+stamp(e.at):'')+
+function byHtml(e,pre){
+  return '<div class="by">'+(pre||'')+'บันทึก'+(e.by?'โดย '+esc(e.by):'')+(e.at?' '+stamp(e.at):'')+
     (e.editedAt?' · แก้ไข'+(e.editedBy?'โดย '+esc(e.editedBy):'')+' '+stamp(e.editedAt):'')+'</div>';
 }
 function reasonHtml(e){
@@ -1285,13 +1338,13 @@ function actsHtml(e){
       '<button type="button" class="btn-s post" onclick="closeOther('+id+',\'postponed\')" title="ลูกค้า / Logis เลื่อนวันส่ง — ปิดงานนี้ ไม่ต้องตามต่อ">📅 เลื่อน</button>'+
       '<button type="button" class="btn-s void" onclick="closeOther('+id+',\'cancelled\')" title="ออเดอร์ถูกยกเลิก ไม่ต้องส่ง">✕ ยกเลิก</button></div>';
     else h+='<button type="button" class="btn-s done" onclick="closeEntry('+id+')">✓ เสร็จแล้ว</button>';
-    h+='<button type="button" class="btn-s" onclick="addUpdate('+id+')">📝 อัปเดต</button>';
+    h+='<button type="button" class="btn-s b-upd" onclick="addUpdate('+id+')">📝 อัปเดต</button>';
   }else h+='<button type="button" class="btn-s" onclick="reopenEntry('+id+')">↺ ยังไม่เสร็จ</button>';
   h+='<button type="button" class="btn-s" onclick="editEntry('+id+')">✎ แก้ไข</button>';
   if(e.kind==='order'){
     var ln=errLinkOf(e.id);
-    h+=ln?'<button type="button" class="btn-s er-on" onclick="errEdit('+jsAttr(ln)+')" title="นับในแท็บ 🎯 ส่งผิดแล้ว — กดดู / แก้">🎯 ส่งผิด</button>':
-      '<button type="button" class="btn-s" onclick="errFromOrder('+id+')" title="ออเดอร์นี้ติดเพราะหยิบผิด / แพ็คผิด — นับในแท็บ 🎯 ส่งผิด">🎯 นับเป็นส่งผิด</button>';
+    h+=ln?'<button type="button" class="btn-s b-err er-on" onclick="errEdit('+jsAttr(ln)+')" title="นับในแท็บ 🎯 ส่งผิดแล้ว — กดดู / แก้">🎯 ส่งผิด</button>':
+      '<button type="button" class="btn-s b-err" onclick="errFromOrder('+id+')" title="ออเดอร์นี้ติดเพราะหยิบผิด / แพ็คผิด — นับในแท็บ 🎯 ส่งผิด">🎯 นับเป็นส่งผิด</button>';
   }
   return h;
 }
@@ -1307,15 +1360,39 @@ function itemsHtml(e){
   }).join('');
 }
 function itemText(i){return flat(i.product||i.sku)+(i.qty>1?' ×'+i.qty:'');}
+/* ═══ การ์ดสั้นบนจอแคบ — กางทีละใบ จำไว้ว่าใบไหน (ของใหม่เข้ามาวาดใหม่แล้วยังกางอยู่) ═══ */
+var _ocOpen='';
+function ocTog(id){
+  _ocOpen=_ocOpen===id?'':id;
+  document.querySelectorAll('#open-list [data-oc]').forEach(function(x){
+    var on=x.dataset.oc===_ocOpen;
+    x.classList.toggle('on',on);x.querySelector('.oc-hit').setAttribute('aria-expanded',String(on));
+  });
+}
+function ocAge(a){return '<span class="oc-age'+(a>=2?' d2':a?' d1':'')+'">'+(a?'ค้าง '+a+' วัน':'วันนี้')+'</span>';}
+/* ข่าวล่าสุดของงานนี้ — อัปเดตอันท้าย ไม่มีก็หมายเหตุตอนจด */
+function ocNote(e){var u=Array.isArray(e.updates)&&e.updates.length?e.updates[e.updates.length-1].text:'';return flat(u||(e.kind==='order'?e.text:''));}
+function ocSum(e,today){
+  var id=jsAttr(e.id),isO=e.kind==='order',age=ocAge(L.age(e,today)),it=isO?L.itemsOf(e):[],nt=ocNote(e),t=function(s){return s?'<span class="oc-t">'+esc(s)+'</span>':'';};
+  return '<button type="button" class="oc-hit" aria-expanded="'+(e.id===_ocOpen)+'" onclick="ocTog('+id+')">'+(isO?
+      '<span class="oc-1"><span class="oid">'+esc(e.order)+'</span>'+(e.sup?'<span class="sup">'+esc(e.sup)+'</span>':'')+age+'</span>'+
+      (it.length?'<span class="oc-2">'+t([flat(it[0].product||it[0].sku),it[0].size,it[0].qty?'×'+it[0].qty:''].filter(Boolean).join(' '))+
+        (it.length>1?'<span class="oc-n">+'+(it.length-1)+' รายการ</span>':'')+'</span>':'')+
+      '<span class="oc-3">'+reasonHtml(e)+t(nt)+'</span>':
+      '<span class="oc-w">'+esc(e.text||'เรื่องอื่น')+'</span><span class="oc-1">'+age+t(nt)+'</span>')+
+    '</button><button type="button" class="btn-s done oc-go no-print" onclick="closeEntry('+id+')">✓ '+(isO?'ส่งแล้ว':'เสร็จแล้ว')+'</button>';
+}
+function ocDay(e){return '<span class="oc-d">'+shName(e)+' '+shortDay(e.date)+' · </span>';}
 function orderRow(e,today){
   var a=L.age(e,today);
-  return '<tr'+(a>=2?' class="old"':'')+'>'+
+  return '<tr data-oc="'+esc(e.id)+'" class="'+(a>=2?'old':'')+(e.id===_ocOpen?' on':'')+'">'+
+    '<td class="c-sum">'+ocSum(e,today)+'</td>'+
     '<td data-l="ค้าง" class="c-when"><div><b>'+(a?'ค้าง '+a+' วัน':'วันนี้')+'</b>'+shortDay(e.date)+'<span class="sub">'+shName(e)+'</span></div></td>'+
-    '<td data-l="ออเดอร์"><div><span class="oid">'+esc(e.order)+'</span>'+(e.sup?'<span class="sup">'+esc(e.sup)+'</span>':'')+
+    '<td data-l="ออเดอร์" class="c-ord"><div><span class="oid">'+esc(e.order)+'</span>'+(e.sup?'<span class="sup">'+esc(e.sup)+'</span>':'')+
       (e.consign?'<span class="sub mono">'+esc(e.consign)+'</span>':'')+'</div></td>'+
-    '<td data-l="สินค้า"><div>'+itemsHtml(e)+'</div></td>'+
-    '<td data-l="ติดเพราะ"><div>'+reasonHtml(e)+'</div></td>'+
-    '<td data-l="หมายเหตุ"><div>'+(e.text?'<div class="note">'+esc(e.text)+'</div>':'')+updatesHtml(e)+byHtml(e)+'</div></td>'+
+    '<td data-l="สินค้า" class="c-it'+(L.itemsOf(e).length?'':' none')+'"><div>'+itemsHtml(e)+'</div></td>'+
+    '<td data-l="ติดเพราะ" class="c-why"><div>'+reasonHtml(e)+'</div></td>'+
+    '<td data-l="หมายเหตุ"><div>'+(e.text?'<div class="note">'+esc(e.text)+'</div>':'')+updatesHtml(e)+byHtml(e,ocDay(e))+'</div></td>'+
     '<td class="c-acts no-print"><div class="acts">'+actsHtml(e)+'</div></td></tr>';
 }
 function orderTable(list,today){
@@ -1334,7 +1411,7 @@ function entHtml(e,today,when){
     if(meta.length)h+='<div class="ent-meta">'+meta.map(esc).join(' · ')+'</div>';
   }
   if(e.text)h+='<div class="ent-text">'+esc(e.text)+'</div>';
-  return h+updatesHtml(e)+byHtml(e)+'<div class="ent-acts no-print">'+actsHtml(e)+'</div></div>';
+  return h+updatesHtml(e)+byHtml(e,when?ocDay(e):'')+'<div class="ent-acts no-print">'+actsHtml(e)+'</div></div>';
 }
 
 /* งานค้างแบ่งเป็นสามกอง ตามว่าใครต้องขยับ — รอ Logis แก้บิล / รอของหรือกำลังตาม / เรื่องอื่น
@@ -1355,7 +1432,8 @@ function renderOpen(){
   var head=function(t,n){return '<div class="grp-h">'+t+' <span class="n">'+n+'</span></div>';};
   if(g.logis.length)h+=head('รอ Logis ดำเนินการ',g.logis.length)+orderTable(g.logis,today);
   if(g.wait.length)h+=head('รอของ / กำลังตาม',g.wait.length)+orderTable(g.wait,today);
-  if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+g.hand.map(function(e){return entHtml(e,today,true);}).join('');
+  if(g.hand.length)h+=head('เรื่องอื่น',g.hand.length)+'<div class="oc-g">'+g.hand.map(function(e){
+    return '<div class="oc-e'+(e.id===_ocOpen?' on':'')+'" data-oc="'+esc(e.id)+'"><div class="c-sum">'+ocSum(e,today)+'</div>'+entHtml(e,today,true)+'</div>';}).join('')+'</div>';
   el('open-list').innerHTML=h||'<div class="empty"><img class="empty-art" src="../art/mascot-ok.webp" alt="" onerror="this.remove()">ไม่มีงานค้าง 👍</div>';
   renderWho();renderAck();renderOx();renderOrd();renderOt();renderDone();renderClose();
 }
@@ -2621,10 +2699,24 @@ function editEntry(id){
   showSheet(e.kind==='order'?'':'f-text');
 }
 function closeEntry(id){
-  var e=log()[id];if(!e)return;
+  var e=log()[id];if(!e||!e.open||Date.now()-_undoAt<500)return;   // กดรัว — ใบถัดไปเลื่อนขึ้นมาแทนที่ อย่าปิดไปด้วย
   L.closeAs(e,'shipped',{by:author()});
   if(_editId===id)closeForm(true);
-  changed();
+  changed();undoShow(id,e);
+}
+/* ── เลิกทำ ── กด ส่งแล้ว / เสร็จแล้ว พลาด เอากลับมาค้างได้ทันที (เกินเวลาแล้วใช้ ↺ ยังไม่เสร็จ ในย้อนดูรายวัน) */
+var _undoAt=0,_undoTimer=0;
+function undoHide(){clearTimeout(_undoTimer);el('undo').innerHTML='';}
+function undoShow(id,e){
+  _undoAt=Date.now();clearTimeout(_undoTimer);
+  el('undo').innerHTML='<span>✓ '+esc(e.kind==='order'?e.order+' ส่งแล้ว':'เสร็จแล้ว · '+flat(e.text))+'</span><button type="button" onclick="undoClose('+jsAttr(id)+','+e.closedAt+')">เลิกทำ</button>';
+  _undoTimer=setTimeout(undoHide,8000);
+}
+/* เครื่องอื่นเปิด / ปิดใหม่ไปแล้วระหว่างนั้น — ไม่ไปทับ */
+function undoClose(id,at){
+  var e=log()[id];undoHide();
+  if(!e||e.open||e.closedAt!==at)return;
+  L.reopen(e);_undoAt=0;changed();
 }
 /* ปุ่มในฟอร์มแก้ไข — ปิดฟอร์มก่อน (ถามถ้ากรอกค้างไว้) แล้วเปิดป๊อปอัปเลื่อน / ยกเลิก */
 function voidOrder(id){
