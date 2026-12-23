@@ -103,6 +103,21 @@ describe('store.js — ตัวคิดคลังของใช้', () => 
     expect(TS.matchItem(items, page + '#eq/S0001')).toBe(null);                  // บัตรอุปกรณ์ไม่ใช่ของใช้
   });
 
+  it('ป้าย QR มีจำนวน: ยิงแล้วได้ทั้งของและจำนวน · ป้ายเดิมที่ไม่มีจำนวนยังใช้ได้ · จำนวนผิดรูป = ไม่ใช่ป้ายของเรา', () => {
+    const page = 'https://x.github.io/app/team/store/', items = [item('S0001', { name: 'กล่อง สมมติ' })];
+    const u = TS.labelUrl(page, 'S0001', false, '25');
+    expect(u).toBe('https://x.github.io/app/team/store/?openExternalBrowser=1#move/out/S0001/25');
+    expect(TS.readLabel(u)).toEqual({ item: 'S0001', qty: 25 });
+    expect(TS.matchItem(items, u).id).toBe('S0001');
+    expect(TS.readLabel(TS.labelUrl(page, 'S0001', true, '1,250.5'))).toEqual({ item: 'S0001', qty: 1250.5 });
+    for (const q of [undefined, null, '', ' ', 0, '0', '-5', 'abc', '1.234', '99999999']) {   // ไม่มีจำนวน / ใช้ไม่ได้ = ป้ายแบบเลือกของอย่างเดียว
+      expect(TS.labelQty(q), String(q)).toBe(null);
+      expect(TS.labelUrl(page, 'S0001', false, q)).toBe(TS.labelUrl(page, 'S0001'));
+    }
+    expect([TS.labelQty('0.5'), TS.labelQty(1e6), TS.labelQty('1000001')]).toEqual([0.5, 1e6, null]);
+    for (const x of ['#move/out/S0001/0', '#move/out/S0001/x', '#move/out/S0001/20/5', '#eq/A-001/20']) expect(TS.readLabel(page + x), x).toBe(null);
+  });
+
   it('csv มี BOM ให้ Excel อ่านไทยได้ · ช่องที่มีจุลภาค / คำพูด / ขึ้นบรรทัด ใส่เครื่องหมายคำพูด', () => {
     expect(TS.csv([['ก', 'a,b'], ['"x"', 'บรรทัด\nสอง', null]])).toBe('﻿ก,"a,b"\r\n"""x""","บรรทัด\nสอง",');
   });
@@ -798,10 +813,23 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain("kind: 'outbound-team-backup', v: 1");
   });
 
+  it('ป้าย QR: ติ๊กเลือกเอง + จำนวนต่อการยิง · A4 / สติกเกอร์ 100×150 · 1 รายการ = 1 แผ่น ไม่มีแผ่นเปล่า · ค้างในกล้องไม่บวกซ้ำ', () => {
+    expect(html).toContain("var LB_PAGE = { st: '100mm 150mm', a4: 'A4 portrait' };");
+    expect(html).toContain('data-lbp="st">สติกเกอร์ 100×150 มม.</button><button type="button" data-lbp="a4">A4</button>');
+    expect(html).toContain("'@page{size:' + page + ';margin:0}'");
+    expect(html).toContain('html.lb-print body>*:not(#print-area){display:none!important}');   // ไม่ซ่อนแบบนี้ = แผ่นเปล่าตามความยาวหน้าเว็บ
+    expect(html).toMatch(/\.slb\{[^}]*height:149mm[^}]*break-after:page/);
+    expect(html).toContain('.slb.a4{--u:1.9mm;width:210mm;height:296mm;');
+    expect(html.match(/window\.print\(\)/g)).toHaveLength(1);                                 // ทุกปุ่มพิมพ์ผ่าน doPrint — ขนาดป้ายไม่ค้างไปใบสั่ง A4
+    expect(html).toContain("P.some(lbBad)");
+    expect(html).toContain('if (raw === SCAN.last && now - SCAN.lastAt <= 1500) { if (TS.readLabel(raw)) SCAN.lastAt = now; }');
+    expect(html).toContain("p[2].toUpperCase(), TS.labelQty(p[3]));");
+  });
+
   it('ป้าย QR ที่ชั้น: พิมพ์จากแท็บสต๊อก · ลิงก์ทำครั้งเดียวแล้วเหลือ #move · ส่องค้างไม่บวกซ้ำ · ล็อกอินแล้วกลับมาตรงของชิ้นเดิม', () => {
     expect(html).toContain('data-s="qr">🏷 ป้าย QR</button>');
-    expect(html).toContain('TS.labelUrl(location.origin + location.pathname, i.id, G.demo())');
-    expect(html).toContain("(G.demo() ? 'ป้ายซ้อม — ห้ามติดจริง'");
+    expect(html).toContain('TS.labelUrl(location.origin + location.pathname, i.id, G.demo(), lbRaw(i))');
+    expect(html).toContain("(G.demo() ? ' · ป้ายซ้อม — ห้ามติดจริง'");
     const route = html.slice(html.indexOf('  function route() {'), html.indexOf("$('tabs').addEventListener"));
     expect(route).toContain("history.replaceState(null, '', location.pathname + location.search + '#move');");
     expect(route).toContain('if (!canMove()) return;');

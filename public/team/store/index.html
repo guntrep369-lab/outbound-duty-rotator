@@ -249,6 +249,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 .form .full{grid-column:1/-1}
 .err{color:var(--wms-danger);font-size:13px;font-weight:600;min-height:18px}
+.lb-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px} .lb-top+.chips{margin-bottom:8px}
+.t.lb-t{table-layout:fixed;min-width:0;width:100%} .lb-t td{vertical-align:middle} .t.lb-t td[data-lbrow]{cursor:pointer;white-space:normal;overflow-wrap:anywhere} .t.lb-t input.cell{width:84px;min-width:0;display:inline-block;text-align:right}
+.lb-t td.num{white-space:nowrap} .lb-t td.num .muted{display:inline-block;min-width:36px;text-align:left}
 .qr{width:132px;height:132px;background:#fff;padding:6px;border-radius:8px;border:1px solid var(--wms-border)}
 .qr img,.qr canvas{width:100%!important;height:100%!important}
 .card-top{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -358,15 +361,23 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   .lbl-c .q img,.lbl-c .q canvas{width:100%!important;height:100%!important}
   .lbl-c b{font-size:13pt;display:block}
   .lbl-c span{font-size:9pt}
-  /* ป้ายติดชั้นของของใช้: 2 ช่อง × 5 แถวต่อแผ่น */
-  .slbs{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
-  .slb{border:1px dashed #94A3B8;border-radius:3mm;padding:4mm;height:50mm;box-sizing:border-box;display:flex;gap:4mm;align-items:center;break-inside:avoid;color:#000;overflow:hidden}
-  .slb .q{width:38mm;height:38mm;flex:none}
+  /* ป้าย QR ของใช้: 1 รายการ = 1 แผ่น · --u = 1 มม. บนสติกเกอร์ 100×150 · A4 ขยายทั้งใบ 1.9 เท่า (ขนาดกระดาษตั้งตอนสั่งพิมพ์ — LB_PAGE)
+     ซ่อนทั้งหน้า (display:none) ไม่ใช่แค่มองไม่เห็น ไม่งั้นเครื่องพิมพ์สติกเกอร์ออกแผ่นเปล่าตามความยาวหน้าเว็บ */
+  html.lb-print,html.lb-print body{margin:0!important;padding:0!important;min-height:0!important;height:auto!important;display:block!important;background:#fff!important;overflow:visible!important}
+  html.lb-print body>*:not(#print-area){display:none!important}
+  html.lb-print #print-area{position:static;width:auto}
+  .slb{--u:1mm;width:100mm;height:149mm;box-sizing:border-box;overflow:hidden;break-after:page;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;color:#000;
+    padding:calc(var(--u)*5) calc(var(--u)*5) calc(var(--u)*4)}
+  .slb:last-child{break-after:auto}
+  .slb.a4{--u:1.9mm;width:210mm;height:296mm;padding:8mm 10mm}
+  .slb b{font-size:calc(var(--u)*13);line-height:1.15;overflow-wrap:anywhere;max-height:calc(var(--u)*31);overflow:hidden}
+  .slb b.m{font-size:calc(var(--u)*9.5)} .slb b.s{font-size:calc(var(--u)*6.4)}
+  .slb .q{width:calc(var(--u)*76);height:calc(var(--u)*76);flex:none}
   .slb .q img,.slb .q canvas{width:100%!important;height:100%!important}
-  .slb .tx{min-width:0;flex:1}
-  .slb b{font-size:15pt;line-height:1.25;display:block;overflow-wrap:anywhere}
-  .slb span{font-size:9pt;display:block;margin-top:1mm;color:#333}
-  .slb em{font-size:8.5pt;font-style:normal;display:block;margin-top:2mm;color:#555}
+  .slb .n{font-size:calc(var(--u)*17);font-weight:700;line-height:1.1;white-space:nowrap}
+  .slb .n small{font-size:.5em;font-weight:600}
+  .slb .n.no{font-size:calc(var(--u)*6);font-weight:600}
+  .slb span{font-size:calc(var(--u)*4.2);line-height:1.35;display:block;overflow-wrap:anywhere}
   .prn h2{font-size:14pt;margin:0 0 4mm;color:#000} .prn table{border-collapse:collapse;width:100%;font-size:9pt;color:#000}
   .prn th,.prn td{border:1px solid #999;padding:1.5mm 2mm;text-align:left} .prn .num{text-align:right}
 }
@@ -623,6 +634,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     p: { day: '', chip: 'need', pick: {}, sug: {} },
     sp: { per: 90, open: {} },
     sf: { chip: 'fix', pick: {}, val: {}, open: {} },   // 🛡 จุดสั่งแนะนำ
+    lb: { cat: '', pick: {}, q: null, paper: 'st' },    // 🏷 ป้าย QR
     l: { side: 'items', kind: 'all', q: '', from: '', to: '' }, month: '',
   };
   var MV = { kind: 'out', lines: [] };
@@ -894,11 +906,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (isStaff() && STAFF_TABS.indexOf(tab) < 0) tab = 'move';
     if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
-    // #move/out/รหัส = ป้าย QR ที่ชั้น · #move/scan = ปุ่มสแกนในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
+    // #move/out/รหัส(/จำนวน) = ป้าย QR ที่ชั้น · #move/scan = ปุ่มสแกนในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
     if (tab === 'move' && p[1]) {
       history.replaceState(null, '', location.pathname + location.search + '#move');
       if (!canMove()) return;
-      if (p[1] === 'scan') $('m-scan').click(); else if (p[2]) pickLabel(p[1] === 'in' || p[1] === 'ret' ? p[1] : 'out', p[2].toUpperCase());
+      if (p[1] === 'scan') $('m-scan').click(); else if (p[2]) pickLabel(p[1] === 'in' || p[1] === 'ret' ? p[1] : 'out', p[2].toUpperCase(), TS.labelQty(p[3]));
     }
   }
   $('tabs').addEventListener('click', function (e) {
@@ -1030,23 +1042,101 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     download('คลังของใช้-สต๊อก-' + today() + '.csv', TS.csv(out));
   }
 
-  /** 🏷 ป้าย QR ติดชั้น (A4) — ตามรายการที่เห็นอยู่ (หมวด / ค้นหา) · ส่องแล้วเปิดหน้าเบิกที่เลือกของไว้ */
-  async function shelfQr() {
-    var list = stockFilter(planRows()).map(function (r) { return r.item; });
-    if (!list.length) return toast('ไม่มีของให้พิมพ์', true);
-    toast('กำลังทำป้าย ' + list.length + ' ดวง…');
-    try { await loadScript(QR_LIB); } catch (e) { return toast('⚠ โหลดตัวทำ QR ไม่ได้ — เช็คเน็ต', true); }
-    $('print-area').innerHTML = '<div class="slbs">' + list.map(function (i, k) {
-      return '<div class="slb"><div class="q" id="sq-' + k + '"></div><div class="tx"><b>' + esc(i.name) + '</b>' +
-        (i.size || i.cat ? '<span>' + esc([i.size, i.cat].filter(Boolean).join(' · ')) + '</span>' : '') +
-        '<span>' + esc(i.id) + ' · นับเป็น' + esc(i.unit) + (i.place ? ' · ' + esc(i.place) : '') + '</span>' +
-        '<em>' + (G.demo() ? 'ป้ายซ้อม — ห้ามติดจริง' : 'ส่องด้วยกล้องมือถือ = เบิกของนี้') + '</em></div></div>';
-    }).join('') + '</div>';
-    list.forEach(function (i, k) {
-      new window.QRCode($('sq-' + k), { text: TS.labelUrl(location.origin + location.pathname, i.id, G.demo()), width: 320, height: 320, correctLevel: window.QRCode.CorrectLevel.M });
-    });
-    setTimeout(function () { window.print(); }, 400);
+  /* 🏷 ป้าย QR — ติ๊กเลือกของเอง · ใส่จำนวนต่อการยิง 1 ครั้งได้ (เช่น มัดละ 20) · 1 รายการ = 1 แผ่น บน A4 หรือสติกเกอร์ 100×150 มม.
+     กระดาษกับจำนวนที่ใส่ จำไว้ในเครื่องนี้ (จำนวนอยู่ใน QR เลย เปลี่ยนทีหลังต้องพิมพ์ใหม่) */
+  var LB_PAGE = { st: '100mm 150mm', a4: 'A4 portrait' };
+  function lbKey() { return 'wms:team:' + (G.demo() ? 'demo:' : '') + 'store:lb'; }
+  function lbLoad() {
+    var o = null; try { o = JSON.parse(localStorage.getItem(lbKey()) || 'null'); } catch (e) {}
+    UI.lb.q = o && o.q && typeof o.q === 'object' ? o.q : {}; UI.lb.paper = o && LB_PAGE[o.paper] ? o.paper : 'st';
   }
+  function lbSave() { try { localStorage.setItem(lbKey(), JSON.stringify({ paper: UI.lb.paper, q: UI.lb.q })); } catch (e) {} }
+  function lbItems() { return D.items.filter(function (i) { return i.active; }); }
+  function lbShown() { return lbItems().filter(function (i) { return !UI.lb.cat || i.cat === UI.lb.cat; }); }
+  function lbPicked() { return lbItems().filter(function (i) { return UI.lb.pick[i.id]; }); }
+  function lbRaw(i) { return String(UI.lb.q[i.id] == null ? '' : UI.lb.q[i.id]).trim(); }
+  function lbBad(i) { return lbRaw(i) !== '' && !TS.labelQty(lbRaw(i)); }
+  function lbDlg() {
+    if (!UI.lb.q) lbLoad();
+    UI.lb.cat = UI.s.cat;
+    openDlg('พิมพ์ป้าย QR',
+      '<div class="lb-top"><div class="seg" role="group" aria-label="กระดาษ"><button type="button" data-lbp="st">สติกเกอร์ 100×150 มม.</button><button type="button" data-lbp="a4">A4</button></div>' +
+      '<span class="muted">1 รายการ = 1 แผ่น</span></div><div class="chips" id="lb-cats"></div><div class="wrap"><table class="t lb-t" id="lb-t"></table></div>' +
+      '<div class="note">ใส่จำนวน เช่น มัดละ 20 = ยิง 1 ครั้งได้ 20 เลย · เว้นว่าง = ยิงแล้วพิมพ์จำนวนเอง</div>',
+      '<span class="muted" id="lb-sum" style="flex:1;align-self:center"></span><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn pri" id="lb-go"></button>');
+    lbDraw();
+  }
+  function lbDraw() {
+    var all = lbItems(), cats = {}, list;
+    all.forEach(function (i) { if (i.cat) cats[i.cat] = (cats[i.cat] || 0) + 1; });
+    if (UI.lb.cat && !cats[UI.lb.cat]) UI.lb.cat = '';
+    var ck = Object.keys(cats).sort(function (a, b) { return a.localeCompare(b, 'th'); });
+    $('lb-cats').innerHTML = ck.length > 1 ? [''].concat(ck).map(function (c) {
+      return '<button type="button" class="chip' + (UI.lb.cat === c ? ' on' : '') + '" data-lbcat="' + esc(c) + '">' + (c ? esc(c) : 'ทั้งหมด') + '<b>' + (c ? cats[c] : all.length) + '</b></button>';
+    }).join('') : '';
+    list = lbShown();
+    $('lb-t').innerHTML = '<thead><tr><th class="ctr" style="width:44px"><input type="checkbox" data-lball aria-label="เลือกทุกรายการที่เห็น"></th><th>ของ</th><th class="num" style="width:150px">จำนวนต่อ 1 ยิง</th></tr></thead><tbody>' + list.map(function (i) {
+      return '<tr><td class="ctr"><input type="checkbox" data-lbpick="' + esc(i.id) + '" aria-label="เลือก ' + esc(i.name) + '"></td>' +
+        '<td data-lbrow="' + esc(i.id) + '">' + esc(i.name) + '<span class="sub">' + esc([i.id, i.size, i.place].filter(Boolean).join(' · ')) + '</span></td>' +
+        '<td class="num"><input class="cell num" inputmode="decimal" data-lbq="' + esc(i.id) + '" value="' + esc(lbRaw(i)) + '" placeholder="—" maxlength="10" autocomplete="off" aria-label="จำนวนต่อ 1 ยิง ' + esc(i.name) + '"> <span class="muted">' + esc(i.unit) + '</span></td></tr>';
+    }).join('') + '</tbody>';
+    lbSum();
+  }
+  /** ติ๊ก / ยอดรวม / ปุ่ม — ไม่วาดตารางใหม่ ช่องที่กำลังพิมพ์ไม่หลุด */
+  function lbSum() {
+    var B = $('dlg-b'), P = lbPicked(), sh = lbShown(), no = P.filter(function (i) { return !lbRaw(i); }).length, bad = P.filter(lbBad);
+    [].forEach.call(B.querySelectorAll('[data-lbpick]'), function (c) { c.checked = !!UI.lb.pick[c.getAttribute('data-lbpick')]; });
+    [].forEach.call(B.querySelectorAll('[data-lbq]'), function (c) { c.classList.toggle('bad', lbBad(item(c.getAttribute('data-lbq')))); });
+    [].forEach.call(B.querySelectorAll('[data-lbp]'), function (c) { var on = c.getAttribute('data-lbp') === UI.lb.paper; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    B.querySelector('[data-lball]').checked = sh.length > 0 && sh.every(function (i) { return UI.lb.pick[i.id]; });
+    $('lb-sum').textContent = bad.length ? '⚠ จำนวนไม่ถูกต้อง: ' + bad.map(function (i) { return i.name; }).join(', ') : no ? no + ' แผ่นยังไม่ใส่จำนวน' : '';
+    $('lb-go').textContent = P.length ? '🖨 พิมพ์ ' + P.length + ' แผ่น' : '🖨 พิมพ์'; $('lb-go').disabled = !P.length || bad.length > 0;
+  }
+  function lbHtml(i, k, a4) {
+    // ความยาวชื่อไม่นับสระ / วรรณยุกต์ที่ลอยอยู่บนล่าง (ไม่กินความกว้าง)
+    var n = TS.labelQty(lbRaw(i)), w = i.name.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length;
+    return '<div class="slb' + (a4 ? ' a4' : '') + '"><b class="' + (w > 40 ? 's' : w > 22 ? 'm' : '') + '">' + esc(i.name) + '</b><div class="q" id="sq-' + k + '"></div>' +
+      (n ? '<div class="n">' + f(n) + ' <small>' + esc(i.unit) + '</small></div>' : '<div class="n no">ยิงแล้วใส่จำนวน (' + esc(i.unit) + ')</div>') +
+      '<span>' + esc([i.id, i.size, i.place].filter(Boolean).join(' · ')) + (G.demo() ? ' · ป้ายซ้อม — ห้ามติดจริง' : '') + '</span></div>';
+  }
+  async function lbPrint() {
+    var P = lbPicked(), a4 = UI.lb.paper === 'a4';
+    if (!P.length || P.some(lbBad)) return;
+    toast('กำลังทำป้าย ' + P.length + ' แผ่น…');
+    try { await loadScript(QR_LIB); } catch (e) { return toast('⚠ โหลดตัวทำ QR ไม่ได้ — เช็คเน็ต', true); }
+    $('print-area').innerHTML = P.map(function (i, k) { return lbHtml(i, k, a4); }).join('');
+    P.forEach(function (i, k) {
+      new window.QRCode($('sq-' + k), { text: TS.labelUrl(location.origin + location.pathname, i.id, G.demo(), lbRaw(i)), width: 800, height: 800, correctLevel: window.QRCode.CorrectLevel.M });
+    });
+    await new Promise(function (r) { setTimeout(r, 300); });
+    await Promise.all([].map.call($('print-area').querySelectorAll('img'), function (m) { return m.decode ? m.decode().catch(function () {}) : null; }));
+    doPrint(LB_PAGE[UI.lb.paper]);
+  }
+  /** สั่งพิมพ์ · page = ขนาดกระดาษของป้าย (ขอบ 0 ซ่อนทั้งหน้าเหลือแต่ป้าย) · ไม่ใส่ = A4 ขอบ 12 มม. ตามปกติ */
+  function doPrint(page) {
+    var st = $('pg-css') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg-css' }));
+    st.textContent = page ? '@page{size:' + page + ';margin:0}' : '';
+    document.documentElement.classList.toggle('lb-print', !!page);
+    window.print();
+  }
+  window.addEventListener('afterprint', function () { if ($('pg-css')) $('pg-css').textContent = ''; document.documentElement.classList.remove('lb-print'); });
+  $('dlg').addEventListener('click', function (e) {
+    var t = e.target, b;
+    if ((b = t.closest('[data-lbp]'))) { UI.lb.paper = b.getAttribute('data-lbp'); lbSave(); return lbSum(); }
+    if ((b = t.closest('[data-lbcat]'))) { UI.lb.cat = b.getAttribute('data-lbcat'); return lbDraw(); }
+    if ((b = t.closest('[data-lbrow]'))) { b = b.getAttribute('data-lbrow'); UI.lb.pick[b] = !UI.lb.pick[b]; return lbSum(); }
+    if (t.closest('#lb-go')) busy($('lb-go'), lbPrint);
+  });
+  $('dlg').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches('[data-lbpick]')) { UI.lb.pick[t.getAttribute('data-lbpick')] = t.checked; lbSum(); }
+    if (t.matches('[data-lball]')) { lbShown().forEach(function (i) { UI.lb.pick[i.id] = t.checked; }); lbSum(); }
+  });
+  $('dlg').addEventListener('input', function (e) {
+    var t = e.target, id = t.getAttribute('data-lbq'); if (!id) return;
+    if (t.value.trim()) { UI.lb.q[id] = t.value.trim(); UI.lb.pick[id] = true; } else delete UI.lb.q[id];   // ใส่จำนวน = ติ๊กให้เลย
+    lbSave(); lbSum();
+  });
 
   /* นับสต๊อก — 🔢 นับตัดเบิก (ปกติ: ส่วนที่ขาด = ใช้ไป ลงเป็นเบิก · นับตรงก็จดเป็นรอบนับ) · ✏ ปรับยอด (แก้ยอดที่ลงผิด ไม่นับเป็นใช้ไป) */
   function renderCount(rows) {
@@ -1278,7 +1368,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (a === 'count') { UI.sMode = 'count'; UI.count = {}; UI.cday = today(); UI.cmode = 'cut'; return renderStock(); }
     if (a === 'edit') { startEdit(); return renderStock(); }
     if (a === 'csv') return stockCsv();
-    if (a === 'qr') return shelfQr();
+    if (a === 'qr') return lbDlg();
     if (a === 'cancel') {
       if ((UI.sMode === 'edit' && UI.edit.some(editChanged)) || (UI.sMode === 'count' && Object.keys(UI.count).some(function (k) { return String(UI.count[k]).trim(); }))) {
         if (!confirm('ทิ้งที่แก้ไว้?')) return;
@@ -1342,10 +1432,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ════════ เบิก / รับ / คืน ════════ */
   function blankLine() { return { q: '', item: '', qty: '', price: '', note: '', po: '' }; }
   function ensureBlank() { if (!MV.lines.length || MV.lines[MV.lines.length - 1].q.trim()) MV.lines.push(blankLine()); }
-  function goMove(kind, id) {
+  function goMove(kind, id, n) {
     MV.kind = kind; MV.lines = MV.lines.filter(function (l) { return l.q.trim(); });
     var i = item(id);
     if (i && !MV.lines.some(function (l) { return l.item === id; })) MV.lines.push({ q: i.name, item: id, qty: '', price: '', note: '' });
+    if (i && n) mvAdd(i, n);
     MM.q = ''; $('mm-q').value = ''; MM.chip = i ? 'cart' : 'all';   // มือถือ: เห็นของที่เลือกมาเลย ไม่ต้องไล่หา
     if (location.hash !== '#move') location.hash = 'move'; else renderMove();
     setTimeout(function () { focusQty(id); }, 60);
@@ -1357,15 +1448,18 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (el && el.offsetParent) { el.focus(); el.select(); }
     });
   }
-  /** ส่องป้าย QR ที่ชั้น (กล้องมือถือ) → เลือกของไว้ให้ เหลือใส่จำนวน */
-  function pickLabel(kind, id) {
+  /** ส่องป้าย QR ที่ชั้น (กล้องมือถือ) → เลือกของไว้ให้ · ป้ายมีจำนวน = ใส่จำนวนให้ด้วย เหลือตรวจแล้วกดบันทึก */
+  function pickLabel(kind, id, n) {
     var i = item(id);
     if (!i || !i.active) return toast('⚠ ไม่พบของรหัส ' + id + ' — อาจเลิกใช้แล้ว', true);
     if (kind === 'out' && !(i.qty > 0)) {
       MV.kind = kind; MM.chip = 'all'; MM.q = $('mm-q').value = i.name; renderMove();
       return toast('⚠ ' + i.name + ' ในระบบเหลือ 0 — ถ้ามีของจริง บอกหัวหน้านับสต๊อก', true);
     }
-    goMove(kind, id);
+    goMove(kind, id, n);
+    if (!n) return;
+    var sum = TS.parseNum(mvLine(id).qty), over = kind === 'out' && sum > i.qty;
+    toast(over ? '⚠ ' + i.name + ' ' + f(sum) + ' ' + i.unit + ' เกินที่เหลือ ' + f(i.qty) + ' — แก้จำนวนก่อนบันทึก' : '✓ ' + i.name + ' ' + f(sum) + ' ' + i.unit + ' — ตรวจแล้วกดบันทึก', over);
   }
   function renderMove() {
     var ro = !canMove();
@@ -1418,6 +1512,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ── มือถือ: รายการของแตะ ＋ / − (ตะกร้าเดียวกับตาราง = MV.lines) ── */
   var MM = { q: '', chip: 'all' };
   function mvLine(id) { return MV.lines.filter(function (l) { return l.item === id; })[0]; }
+  /** บวกจำนวนให้ของชิ้นนี้ในตะกร้า (ยังไม่มีก็เพิ่มแถว) → จำนวนรวม */
+  function mvAdd(i, n) {
+    var l = mvLine(i.id);
+    if (!l) { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push(l = { q: i.name, item: i.id, qty: '', price: '', note: '' }); }
+    l.qty = String(TS.r2((TS.parseNum(l.qty) || 0) + n));
+    return TS.parseNum(l.qty);
+  }
   function mvSet(id, q) {
     var l = mvLine(id), i = item(id);
     if (q > 0) {
@@ -1490,13 +1591,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   });
   $('mm-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-mmchip]'); if (!b) return; MM.chip = b.getAttribute('data-mmchip'); drawMob(); });
   $('mm-q').addEventListener('input', function () { MM.q = this.value; if (MM.chip === 'cart') MM.chip = 'all'; drawMob(); });
-  $('mm-q').addEventListener('keydown', function (e) {   // เครื่องยิงบาร์โค้ด / Enter: ตรงชิ้นเดียว = เพิ่ม 1
+  $('mm-q').addEventListener('keydown', function (e) {   // เครื่องยิงบาร์โค้ด / Enter: ตรงชิ้นเดียว = เพิ่ม 1 · ป้าย QR ที่มีจำนวน = เพิ่มตามป้าย
     if (e.key !== 'Enter') return;
     e.preventDefault();
     var q = this.value.trim(), i = q ? TS.matchItem(D.items, q) : null;
     if (!i) { var hit = mmOrder().filter(function (x) { return mmMatch(x, q.toLowerCase()); }); i = hit.length === 1 ? hit[0] : null; }
     if (!i) return toast(q ? 'ไม่พบของที่ตรงกับ "' + q + '" ชิ้นเดียว — แตะ ＋ ที่ของ' : 'พิมพ์ชื่อหรือบาร์โค้ด', true);
-    var l = mvLine(i.id); mvSet(i.id, TS.r2((l ? TS.parseNum(l.qty) || 0 : 0) + 1));
+    mvAdd(i, (TS.readLabel(q) || {}).qty || 1); ensureBlank(); drawLines();
     this.value = ''; MM.q = ''; drawMob();
     toast('＋ ' + i.name + ' (' + mvLine(i.id).qty + ')');
   });
@@ -1602,10 +1703,22 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   $('m-kind').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; MV.kind = b.getAttribute('data-k'); $('m-who').value = ''; MM.chip = MM.chip === 'cart' ? 'cart' : 'all'; renderMove(); });
   $('m-save').addEventListener('click', function () { saveMove(this); });
   $('m-clear').addEventListener('click', function () { if (MV.lines.some(function (l) { return l.q.trim(); }) && !confirm('ล้างรายการที่กรอกไว้?')) return; MV.lines = []; renderMove(); });
+  /** เครื่องยิงลงช่องของในตาราง: ป้าย QR ที่มีจำนวน → ใส่จำนวนให้ (มีของนี้อยู่แล้ว = บวกแถวเดิม) แล้วไปช่องว่างถัดไป ยิงต่อได้เลย */
+  function gunLine(t) {
+    var lb = TS.readLabel(t.value), i = lb && lb.qty ? TS.matchItem(D.items, t.value) : null;
+    if (!i) return false;
+    t._done = true;
+    var l = MV.lines[+t.getAttribute('data-l')]; l.q = l.item = '';
+    mvAdd(i, lb.qty); ensureBlank(); drawLines();
+    var q = $('m-grid').querySelector('[data-l="' + (MV.lines.length - 1) + '"][data-f="q"]'); if (q) q.focus();
+    toast('＋ ' + i.name + ' ' + f(lb.qty) + ' → รวม ' + f(TS.parseNum(mvLine(i.id).qty)) + ' ' + i.unit);
+    return true;
+  }
   $('m-grid').addEventListener('change', function (e) {
     var t = e.target;
     if (t.matches('[data-f="po"]')) { MV.lines[+t.getAttribute('data-l')].po = t.value; return drawLines(); }
-    if (!t.matches('[data-f="q"]')) return;
+    if (!t.matches('[data-f="q"]') || t._done) return;   // _done = กด Enter จัดการไปแล้ว — ช่องเดิมถูกวาดใหม่ อย่าบวกซ้ำ
+    if (gunLine(t)) return;
     var l = MV.lines[+t.getAttribute('data-l')]; setLineItem(l, t.value); ensureBlank(); drawLines();
     var q = $('m-grid').querySelector('[data-l="' + t.getAttribute('data-l') + '"][data-f="qty"]'); if (q && l.item) q.focus();
   });
@@ -1622,7 +1735,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     var t = e.target; if (e.key !== 'Enter' || !t.matches('[data-f]')) return;
     e.preventDefault();
     var k = +t.getAttribute('data-l'), fld = t.getAttribute('data-f');
-    if (fld === 'q') { setLineItem(MV.lines[k], t.value); ensureBlank(); drawLines(); var q = $('m-grid').querySelector('[data-l="' + k + '"][data-f="qty"]'); if (q) q.focus(); }
+    if (fld === 'q' && gunLine(t)) return;
+    if (fld === 'q') { t._done = true; setLineItem(MV.lines[k], t.value); ensureBlank(); drawLines(); var q = $('m-grid').querySelector('[data-l="' + k + '"][data-f="qty"]'); if (q) q.focus(); }
     else { ensureBlank(); drawLines(); var nx = $('m-grid').querySelector('[data-l="' + (k + 1) + '"][data-f="q"]'); if (nx) nx.focus(); }
   });
   $('m-grid').addEventListener('click', function (e) { var b = e.target.closest('[data-del]'); if (!b) return; MV.lines.splice(+b.getAttribute('data-del'), 1); ensureBlank(); drawLines(); });
@@ -1677,7 +1791,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
             var found = (await det.detect(v)).filter(function (x) { return x && x.rawValue; })[0];
             if (found) {
               var raw = String(found.rawValue).trim(), now = Date.now();
-              if (raw !== SCAN.last || now - SCAN.lastAt > 1500) {
+              // ป้าย QR ของแอปค้างอยู่ในกล้อง = นับครั้งเดียว — ยกออกแล้วส่องใหม่ถึงบวกอีก (บาร์โค้ดบนชิ้นของยังนับทุก 1.5 วิ)
+              if (raw === SCAN.last && now - SCAN.lastAt <= 1500) { if (TS.readLabel(raw)) SCAN.lastAt = now; }
+              else {
                 SCAN.last = raw; SCAN.lastAt = now;
                 var msg = SCAN.onHit(raw);
                 $('scan').classList.add('hit'); setTimeout(function () { $('scan').classList.remove('hit'); }, 300);
@@ -1712,8 +1828,13 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       var i = TS.matchItem(D.items, raw), lb = TS.readLabel(raw);
       if (lb && lb.eq) return '✗ นี่คือบัตรอุปกรณ์ ' + lb.eq + ' — ยืม / คืนที่แท็บอุปกรณ์';
       if (!i) return '✗ ไม่พบ ' + (lb ? 'ของรหัส ' + lb.item : raw);
-      if (lb) {   // ป้ายที่ชั้น = เลือกของ (ส่องค้างไม่บวกซ้ำ) แล้วใส่จำนวนเอง · บาร์โค้ดบนชิ้นของ = นับทีละ 1
+      if (lb) {   // ป้ายที่ชั้น = เลือกของ (ส่องค้างไม่บวกซ้ำ) · มีจำนวนบนป้าย = บวกตามป้าย ไม่มี = ใส่จำนวนเอง · บาร์โค้ดบนชิ้นของ = นับทีละ 1
         if (MV.kind === 'out' && !(i.qty > 0)) return '✗ ' + i.name + ' ในระบบเหลือ 0';
+        if (lb.qty) {
+          var sum = mvAdd(i, lb.qty);
+          SCAN.n++; $('scan-n').textContent = SCAN.n + ' ครั้ง';
+          return '✓ ' + i.name + ' +' + f(lb.qty) + ' รวม ' + f(sum) + ' ' + i.unit + (MV.kind === 'out' && sum > i.qty ? ' ⚠ เกินที่เหลือ ' + f(i.qty) : ' · จะบวกอีก ยกกล้องออกแล้วส่องใหม่');
+        }
         if (!mvLine(i.id)) { MV.lines = MV.lines.filter(function (x) { return x.q.trim(); }); MV.lines.push({ q: i.name, item: i.id, qty: '', price: '', note: '' }); SCAN.n++; }
         SCAN.pick = i.id; $('scan-n').textContent = SCAN.n + ' รายการ';
         return '✓ ' + i.name + ' — ส่องชิ้นต่อไป หรือกดเสร็จแล้วใส่จำนวน';
@@ -1967,7 +2088,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     toast('กำลังทำ QR ' + list.length + ' ป้าย…');
     try { await loadScript(QR_LIB); } catch (e) { return toast('⚠ โหลดตัวทำ QR ไม่ได้ — เช็คเน็ต', true); }
     list.forEach(function (e, k) { new window.QRCode($('pq-' + k), { text: qrUrl(e.id), width: 160, height: 160, correctLevel: window.QRCode.CorrectLevel.M }); });
-    setTimeout(function () { window.print(); }, 400);
+    setTimeout(doPrint, 400);
   }
   function eqCsv() {
     var out = [['รหัส', 'ประเภท', 'ชื่อ', 'รุ่น', 'S/N', 'ที่เก็บ', 'สถานะ', 'คนยืม', 'กำหนดคืน', 'ตรวจล่าสุด', 'ผลตรวจ', 'ราคา', 'วันซื้อ', 'หมายเหตุ']];
@@ -2634,7 +2755,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         return '<div><div class="ln"></div>(' + (g[1] ? esc(g[1]) : '........................................') + ')<small>' + g[0] + '</small><small>วันที่ ......../......../........</small></div>';
       }).join('') + '</div>' +
       '<div class="pod-foot"><span>ราคาประมาณจากราคาล่าสุดในคลังของใช้ · ยืนยันราคากับร้านอีกครั้ง</span><span>พิมพ์เมื่อ ' + esc(new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + '</span></div></div>';
-    setTimeout(function () { window.print(); }, 100);
+    setTimeout(doPrint, 100);
   }
   /** A4: ตารางแผนส่ง — ของ × วันส่งแต่ละงวด (ร้านส่งตามนี้) */
   function podSched(d) {
@@ -3387,7 +3508,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       '<table><thead><tr><th>ของ</th><th class="num">ยกมา</th><th class="num">รับ</th><th class="num">เบิก</th><th class="num">คืน</th><th class="num">ปรับ</th><th class="num">คงเหลือ</th><th class="num">มูลค่าเบิก</th></tr></thead><tbody>' +
       m.M.rows.map(function (r) { return '<tr><td>' + esc(r.item.name) + '</td><td class="num">' + f(r.open) + '</td><td class="num">' + f(r.in) + '</td><td class="num">' + f(r.out) + '</td><td class="num">' + f(r.ret) + '</td><td class="num">' + f(r.adj) + '</td><td class="num">' + f(r.close) + '</td><td class="num">' + TS.money(r.outValue) + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
-    setTimeout(function () { window.print(); }, 100);
+    setTimeout(doPrint, 100);
   }
   $('mo-prev').addEventListener('click', function () { var s = monthStart(UI.month + '-01', 1); UI.month = s.slice(0, 7); renderMonth(); });
   $('mo-next').addEventListener('click', function () { var y = +UI.month.slice(0, 4), m = +UI.month.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } UI.month = y + '-' + String(m).padStart(2, '0'); renderMonth(); });

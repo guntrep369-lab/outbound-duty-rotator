@@ -25,7 +25,7 @@
  *   month(items, open, moves, o)      สรุปเดือน: ยกมา รับ เบิก คืน ปรับ คงเหลือ มูลค่า รายวัน ใครเบิก · o = {from (วันแรกที่โหลด), start, end}
  *   running(open, moves)              {moveId: คงเหลือหลังแถวนั้น} เรียงตามวันแล้วตามเลข
  *   parseTSV(text) · parseNum(s) · matchItem(items, q) · csv(rows) · fmt(n) · thDay(s)
- *   labelUrl(page, id, demo) · readLabel(text)   ป้าย QR ติดชั้น: ลิงก์หน้าเบิกที่เลือกของชิ้นนั้นไว้ / อ่านกลับ {item} | {eq} | null
+ *   labelUrl(page, id, demo, qty) · readLabel(text) · labelQty(v)   ป้าย QR ติดชั้น: ลิงก์หน้าเบิกที่เลือกของชิ้นนั้นไว้ / อ่านกลับ {item} | {eq} | null
  *   eqLate(e, today) · eqCheckDue(e, today, days)
  *
  * เตรียมของก่อนวันโปร (แท็บสั่งซื้อ › 🎉 วันโปร)
@@ -342,17 +342,25 @@
     return out;
   }
 
-  /** ลิงก์บนป้าย QR ติดชั้น — ส่องด้วยกล้องมือถือแล้วเปิดหน้าเบิกที่เลือกของไว้ให้
-   *  openExternalBrowser=1: ส่องด้วย LINE ก็เปิดใน Chrome / Safari (ที่ล็อกอินไว้แล้ว) ไม่ใช่เบราว์เซอร์ใน LINE */
-  function labelUrl(page, id, demo) {
-    return String(page).replace(/[?#].*$/, '') + '?' + (demo ? 'team=demo&' : '') + 'openExternalBrowser=1#move/out/' + encodeURIComponent(id);
+  /** จำนวนบนป้าย QR: มากกว่า 0 ไม่เกิน 1,000,000 ทศนิยมไม่เกิน 2 ตำแหน่ง · ว่าง / ผิดรูป = null */
+  function labelQty(v) {
+    var s = String(v == null ? '' : v).replace(/,/g, '').trim();
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(s)) return null;
+    var n = Number(s);
+    return n > 0 && n <= 1e6 ? n : null;
   }
-  /** อ่านป้าย QR ของแอปเรา: ป้ายของใช้ {item: รหัส} · บัตรอุปกรณ์ {eq: รหัส} · อย่างอื่น null */
+  /** ลิงก์บนป้าย QR ติดชั้น — ส่องด้วยกล้องมือถือแล้วเปิดหน้าเบิกที่เลือกของไว้ให้ · qty = จำนวนต่อการยิง 1 ครั้ง (ไม่ใส่ = พิมพ์จำนวนเอง)
+   *  openExternalBrowser=1: ส่องด้วย LINE ก็เปิดใน Chrome / Safari (ที่ล็อกอินไว้แล้ว) ไม่ใช่เบราว์เซอร์ใน LINE */
+  function labelUrl(page, id, demo, qty) {
+    return String(page).replace(/[?#].*$/, '') + '?' + (demo ? 'team=demo&' : '') + 'openExternalBrowser=1#move/out/' + encodeURIComponent(id) + (labelQty(qty) ? '/' + labelQty(qty) : '');
+  }
+  /** อ่านป้าย QR ของแอปเรา: ป้ายของใช้ {item: รหัส, qty: จำนวน (ถ้ามี)} · บัตรอุปกรณ์ {eq: รหัส} · อย่างอื่น null */
   function readLabel(text) {
-    var m = /^https?:\/\/[^#]*#(move\/(?:out|in|ret)|eq)\/([^\/?#]+)$/.exec(String(text == null ? '' : text).trim()), id;
+    var m = /^https?:\/\/[^#]*#(move\/(?:out|in|ret)|eq)\/([^\/?#]+)(?:\/([^\/?#]+))?$/.exec(String(text == null ? '' : text).trim()), id, n;
     if (!m) return null;
+    if (m[3] != null && (m[1] === 'eq' || !(n = labelQty(m[3])))) return null;
     try { id = decodeURIComponent(m[2]).toUpperCase(); } catch (e) { return null; }
-    return m[1] === 'eq' ? { eq: id } : { item: id };
+    return m[1] === 'eq' ? { eq: id } : n ? { item: id, qty: n } : { item: id };
   }
 
   /** หาของจากคำที่พิมพ์ / สแกน: ป้าย QR ของแอป → บาร์โค้ด → รหัส → ชื่อตรง → ชื่อมีคำนี้ (ต้องเจออันเดียว) · เลิกใช้แล้วไม่นับ */
@@ -882,7 +890,7 @@
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, linkFor: linkFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
-    parseTSV: parseTSV, readRates: readRates, startOf: startOf, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
+    parseTSV: parseTSV, readRates: readRates, startOf: startOf, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, labelQty: labelQty, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,
