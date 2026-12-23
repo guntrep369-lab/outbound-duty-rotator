@@ -11,6 +11,8 @@
  *   planSet([{day, shift, name, start_at, end_at, emps}]) → จำนวนแถว   หัวหน้า / หัวหน้ากะ (แอปส่งให้เอง — syncPlan)
  *   pushKey() pushSave({endpoint, p256dh, auth, label}) pushDelete(endpoint) pushStatus() → {ready, devices}
  *   pushTest() → true = เข้าคิวแล้ว · pushWho() → {user_id: จำนวนเครื่อง} (หัวหน้า)
+ *   งานหัวหน้า (หัวหน้าเท่านั้น · team_task_* — แท็บงานหัวหน้าในหน้าวันนี้):
+ *   taskGet() → {rm_at: 'HH:MM' | '' = ไม่เตือน, plan_at, at, by} · taskSet({rm_at}) · taskPlanSet([{key, due, title}]) → จำนวนรอบ (แอปส่งให้เอง — syncTasks)
  *
  * ตัวคิด (ไม่แตะฐานข้อมูล) — ใช้ข้อมูลตารางกะชุดเดียวกับหน้าตารางกะ (wms:team:roster) + roster-calc.js
  *   people(data, day, shift) → [{name, nick}] พนักงานที่มาทำงาน (ไม่นับ OS · คนลา / หยุดไม่อยู่)
@@ -23,7 +25,7 @@
 (function (G) {
   'use strict';
 
-  var KEY = 'wms:team:demo:remind', PLAN_KEY = 'wms:team:planSent';
+  var KEY = 'wms:team:demo:remind', PLAN_KEY = 'wms:team:planSent', TASK_KEY = 'wms:team:taskSent';
   var SHIFTS = ['morning', 'evening'];
   var DEF = { before_end: 15, lead_after: 15 };
 
@@ -94,11 +96,19 @@
   /** หัวหน้า / หัวหน้ากะ: ส่งแผนกะ (เมื่อวาน..อีก 14 วัน) ขึ้นฐานเมื่อตารางกะเปลี่ยน หรือส่งครั้งล่าสุดนานเกิน 6 ชม. */
   async function syncPlan(api, data, role, store) {
     if (role !== 'head' && role !== 'lead') return false;
-    var rows = plan(data, addDays(today(), -1), 16), h = (api.mode || '') + JSON.stringify(rows), prev = null;   // โหมดซ้อม / ของจริงไม่ปนกัน
-    try { prev = JSON.parse(store.getItem(PLAN_KEY) || 'null'); } catch (e) {}
+    return sendNew(api, plan(data, addDays(today(), -1), 16), store, PLAN_KEY, api.planSet);
+  }
+  /** หัวหน้า: ส่งกำหนดงานหัวหน้าที่ยังไม่ติ๊ก (TeamTasks.plan) ขึ้นฐานเมื่อรายการ / ติ๊ก / วันเปลี่ยน หรือส่งครั้งล่าสุดนานเกิน 6 ชม. */
+  async function syncTasks(api, data, role, store) {
+    if (role !== 'head' || !G.TeamTasks) return false;
+    return sendNew(api, G.TeamTasks.plan(data, new Date()), store, TASK_KEY, api.taskPlanSet);
+  }
+  async function sendNew(api, rows, store, key, send) {
+    var h = (api.mode || '') + JSON.stringify(rows), prev = null;   // โหมดซ้อม / ของจริงไม่ปนกัน
+    try { prev = JSON.parse(store.getItem(key) || 'null'); } catch (e) {}
     if (prev && prev.h === h && Date.now() - prev.at < 6 * 3600e3) return false;
-    await api.planSet(rows);
-    try { store.setItem(PLAN_KEY, JSON.stringify({ h: h, at: Date.now() })); } catch (e) {}
+    await send(rows);
+    try { store.setItem(key, JSON.stringify({ h: h, at: Date.now() })); } catch (e) {}
     return true;
   }
 
@@ -109,6 +119,7 @@
       try { var s = JSON.parse((store && store.getItem(KEY)) || 'null'); if (s && Array.isArray(s.plan)) return s; } catch (e) {}
       return { cfg: null, plan: [], subs: {}, tests: [] };
     }
+    function taskCfg() { return isObj(S.task) ? S.task : { id: 1, rm_at: '09:00', plan_at: null, at: new Date().toISOString(), by: '' }; }
     function keep() { try { if (store) store.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
     async function member() {
       var r = null;
@@ -176,6 +187,30 @@
         return true;
       },
       pushWho: async function () { await head(); return clone(S.subs || {}); },
+      taskGet: async function () { await head(); return clone(taskCfg()); },
+      taskSet: async function (p) {
+        var who = await head();
+        if (!isObj(p) || typeof p.rm_at !== 'string' || !/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(p.rm_at)) throw fail('เวลาเตือนต้องเป็นแบบ 09:00 หรือเว้นว่าง (ไม่เตือน)');
+        var c = clone(taskCfg());
+        c.rm_at = p.rm_at; c.at = new Date().toISOString(); c.by = who;
+        S.task = c; keep();
+        return clone(c);
+      },
+      taskPlanSet: async function (rows) {
+        await head();
+        var t = today(), bad = function () { return fail('กำหนดงานไม่ถูกต้อง'); };
+        if (!Array.isArray(rows) || rows.length > 500) throw bad();
+        var seen = {}, out = [];
+        rows.forEach(function (e) {
+          if (!isObj(e) || !/^\d{4}-\d{2}(-\d{2})?\|./.test(String(e.key)) || Array.from(String(e.key)).length > 80 ||
+            !okDay(e.due) || e.due < addDays(t, -100) || e.due > addDays(t, 200) || !String(e.title == null ? '' : e.title).trim()) throw bad();
+          if (seen[e.key]) return;
+          seen[e.key] = 1;
+          out.push({ key: e.key, due: e.due, title: Array.from(String(e.title).trim()).slice(0, 120).join('') });
+        });
+        S.due = out; var c = clone(taskCfg()); c.plan_at = new Date().toISOString(); S.task = c; keep();
+        return out.length;
+      },
       /** เทสต์ / ล้างข้อมูลซ้อม */
       reset: function () { S = { cfg: null, plan: [], subs: {}, tests: [] }; keep(); },
       _plan: function () { return clone(S.plan); },
@@ -197,6 +232,9 @@
       pushStatus: function () { return rpc('team_push_status'); },
       pushTest: function () { return rpc('team_push_test'); },
       pushWho: function () { return rpc('team_push_who'); },
+      taskGet: function () { return rpc('team_task_get'); },
+      taskSet: function (p) { return rpc('team_task_set', { p: p }); },
+      taskPlanSet: function (rows) { return rpc('team_task_plan_set', { p_rows: rows }); },
     };
   }
 
@@ -228,7 +266,7 @@
 
   G.TeamRemind = {
     open: open, mem: mem, supa: supa, today: today, addDays: addDays, iso: iso, hm: hm,
-    people: people, span: span, plan: plan, when: when, syncPlan: syncPlan,
-    support: support, device: device, DEF: DEF, KEY: KEY, PLAN_KEY: PLAN_KEY, DEMO_PUSH: DEMO_PUSH,
+    people: people, span: span, plan: plan, when: when, syncPlan: syncPlan, syncTasks: syncTasks,
+    support: support, device: device, DEF: DEF, KEY: KEY, PLAN_KEY: PLAN_KEY, TASK_KEY: TASK_KEY, DEMO_PUSH: DEMO_PUSH,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

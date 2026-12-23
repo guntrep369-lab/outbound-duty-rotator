@@ -647,8 +647,8 @@ who ticked each job and when.
   "คืนค่าเริ่มต้น" brings back the 8 jobs.
 - **Data:** the list is `headTasks` (a whole-list bucket `roster/headTasks`; missing = the defaults) and
   the ticks are `headDone` (monthly buckets `roster/headDone/<YYYY-MM>`). A tick's key is
-  `<YYYY-MM>|<id>` for monthly jobs and `<due date>|<id>` for the other rules, with `{by, at, skip?}`. No
-  SQL change was needed.
+  `<YYYY-MM>|<id>` for monthly jobs and `<promo day / period start / round date>|<id>` for the other rules,
+  with `{by, at, skip?}`.
 - **Elsewhere in the app:** the วันนี้ page shows a "งานหัวหน้า" box (up to 6 jobs that are late, due or
   near, each with its own ✓). The sidebar item and the "ฉัน" button show how many are late or due today
   (red when any is late). Leads and read-only members never see the page or the count.
@@ -656,9 +656,20 @@ who ticked each job and when.
   for `month` / `days` jobs and single events for the next year of promo and period jobs, each at 09:00
   (Bangkok) with reminders the day before and at the time. Fixed event IDs mean importing again updates
   the same events instead of making copies.
+- **🔔 เตือนเข้ามือถือ** (migration `team_v17_task_remind`): one push a day to every head whose device takes
+  reminders, at the time picked under the month bar (default 09:00, "ไม่เตือน" = off). It lists jobs due
+  today, due tomorrow and late (first 3 names + how many more); nothing due = nothing sent; a late job
+  comes back every day until it is ticked or skipped. `team_private.task_tick` runs inside the 5-minute
+  `team_private.tick` with the same queue and sender as the shift-end reminders (kind `task`) and does not
+  need the shift-end settings to be saved. The due-date rules stay in `team-tasks.js` only: a head's device
+  uploads the unticked rounds (92 days back to 150 days ahead, `TeamTasks.plan` → `team_task_plan_set` →
+  table `team_task_due`) after each pull or save when something changed. Ticks are read live from
+  `roster/headDone/…` when the reminder is due, so a tick on any device stops it. Head-only functions:
+  `team_task_get`, `team_task_set`, `team_task_plan_set`.
 - The links open the right tab: `shiftlog/#month`, `#rep`, `#req` and `roster/#periods`.
 
-Tests: [`src/data/team-tasks.test.js`](src/data/team-tasks.test.js).
+Tests: [`src/data/team-tasks.test.js`](src/data/team-tasks.test.js),
+[`src/data/team-tasks-remind.test.js`](src/data/team-tasks-remind.test.js).
 
 **🧰 คลังของใช้ (team store, `team/store/`):** the team's own store of consumables (boxes, tape, gloves, …)
 and equipment (PDA, printers, pallet jacks, …), one store with a ที่เก็บ (place) field. The functions come

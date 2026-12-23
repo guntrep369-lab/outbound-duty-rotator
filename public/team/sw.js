@@ -1,7 +1,7 @@
 /* sw.js — รับเตือนบนมือถือของแอป Outbound Team (scope = team/)
  * ไม่เก็บไฟล์แอปไว้ในเครื่อง (ไม่มี fetch — เปิดแอปได้เมื่อมีเน็ตเหมือนเดิม) มีไว้รับเตือนอย่างเดียว
  * ข้อความเข้ารหัสมาจากตัวส่ง (supabase/functions/team-notify) · มีแค่หัวข้อสั้น ๆ ไม่มีชื่อคน (คนอื่นเห็นจอล็อกได้)
- *   ใกล้เลิกกะ / เลยเวลาเลิกแล้วยังไม่ปิดกะ → แตะแล้วไปสมุดกะ
+ *   ใกล้เลิกกะ / เลยเวลาเลิกแล้วยังไม่ปิดกะ → แตะแล้วไปสมุดกะ · งานหัวหน้าใกล้ถึง / เลยกำหนด → แตะแล้วไปแท็บงานหัวหน้า
  */
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
@@ -12,7 +12,8 @@ self.addEventListener('push', function (e) {
   var url = new URL(d.url || './', self.registration.scope).href;
   e.waitUntil(self.registration.showNotification(d.title || 'Outbound', {
     body: d.body || 'มีเรื่องใหม่ในทีม',
-    tag: d.tag || undefined,
+    // งานหัวหน้าเตือนได้ทุกวัน — ของวันใหม่แทนของเมื่อวาน ไม่ซ้อนกันบนจอ
+    tag: d.kind === 'task' ? 'task' : d.tag || undefined,
     renotify: !!d.tag,
     icon: 'app-icon-192.png',
     badge: 'app-icon-192.png',

@@ -1563,6 +1563,7 @@ end $$;
 --     → ตัวส่ง supabase/functions/team-notify ส่งถึงมือถือ · หัวหน้ายังไม่บันทึกตั้งค่า (team_remind_cfg) = ไม่เตือนเลย
 --   • กุญแจส่ง (VAPID) ตัวส่งสร้างเองครั้งแรก เก็บใน team_private ซึ่งไม่มีใครอ่านผ่านเว็บได้
 --   • เติมน้ำมัน (team_v13_fuel_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ตั้งเวลาในหน้าเติมน้ำมัน (fuel_cfg.rm_*) ดู team_private.fuel_tick
+--   • งานหัวหน้า (team_v17_task_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ดู team_private.task_tick ท้ายไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 create schema if not exists team_private;
 revoke all on schema team_private from public;
@@ -1616,7 +1617,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop')),
+  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1629,9 +1630,9 @@ create index if not exists team_push_outbox_unsent on public.team_push_outbox (i
 create index if not exists team_push_outbox_user on public.team_push_outbox (user_id, at);
 -- เรื่องเดียวกันเตือนคนเดียวกันครั้งเดียว (tag มีวัน + กะอยู่แล้ว)
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
--- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
+-- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop' / 'task') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
 
 alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
@@ -1755,6 +1756,12 @@ begin
     n := n + team_private.fuel_tick(v_now);
   exception when others then
     raise warning 'fuel_tick: %', sqlerrm;
+  end;
+  -- งานหัวหน้า (team_v17 · ตั้งเวลาในแท็บงานหัวหน้า) — แยกกันพังเหมือนกัน
+  begin
+    n := n + team_private.task_tick(v_now);
+  exception when others then
+    raise warning 'task_tick: %', sqlerrm;
   end;
   if exists (select 1 from public.team_push_outbox where sent_at is null and tries < 3 and at > v_now - interval '1 day') then
     perform team_private.push_kick();
@@ -1961,7 +1968,7 @@ create policy team_redeem_read on public.team_redeem for select to authenticated
 
 -- คิวเตือนมือถือรับเรื่อง 'shop' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
 
 create or replace function public.team_redeem_out(q public.team_redeem) returns jsonb
 language sql stable set search_path = public as $$
@@ -3189,5 +3196,117 @@ begin
     alter publication supabase_realtime add table public.pickup_rec;
   end if;
 end $$;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  เตือนงานหัวหน้าเข้ามือถือ (team_v17_task_remind) — หน้า public/team/ แท็บงานหัวหน้า (#tasks)
+--   • ทุกวันตามเวลาที่ตั้ง (ค่าเริ่ม 09:00 · ว่าง = ปิด) รวมเป็นข้อความเดียว: เลยกำหนดที่ยังไม่ติ๊ก · กำหนดวันนี้ · กำหนดพรุ่งนี้
+--     ไม่มีงานแบบนั้น = ไม่เตือน · เลยกำหนดเตือนซ้ำทุกวันจนกว่าจะติ๊ก / ข้าม
+--   • ถึงหัวหน้า (head) ที่เปิดรับเตือนในเครื่องแล้วเท่านั้น · ใช้คิว / ตัวส่งเดียวกับเตือนปิดกะ (kind 'task') ไม่ขึ้นกับตั้งค่าเตือนปิดกะ
+--   • กำหนดของแต่ละรอบคิดที่เครื่องหัวหน้าที่เดียว (team-tasks.js plan) แล้วส่งขึ้นมา (team_task_due) เมื่อรายการ / ติ๊ก / ตารางกะเปลี่ยน
+--     ติ๊กแล้วหรือยัง ดูสดจาก roster/headDone ตอนจะเตือน — ติ๊กจากเครื่องไหนก็หยุดเตือน
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.team_task_cfg (
+  id      smallint primary key default 1 check (id = 1),
+  rm_at   text not null default '09:00' check (rm_at ~ '^(([01]\d|2[0-3]):[0-5]\d)?$'),   -- เวลาไทย · '' = ไม่เตือน
+  plan_at timestamptz,                                                                    -- เครื่องหัวหน้าส่งกำหนดขึ้นมาล่าสุด
+  at      timestamptz not null default now(),
+  by      text not null default ''
+);
+insert into public.team_task_cfg (id) values (1) on conflict (id) do nothing;
+
+-- กำหนดของแต่ละรอบที่ยังไม่ติ๊ก (key เดียวกับ headDone เช่น "2026-12|ship") — เครื่องหัวหน้าส่งมาแทนทั้งชุด
+create table if not exists public.team_task_due (
+  key   text primary key check (key ~ '^\d{4}-\d{2}(-\d{2})?\|.' and length(key) <= 80),
+  due   date not null,
+  title text not null check (length(title) between 1 and 120),
+  sort  integer not null default 0
+);
+alter table public.team_task_cfg enable row level security;
+alter table public.team_task_due enable row level security;
+-- อ่าน / เขียนผ่านฟังก์ชันด้านล่างเท่านั้น
+revoke all on public.team_task_cfg, public.team_task_due from anon, authenticated;
+
+-- คิวเตือนมือถือรับเรื่อง 'task' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
+alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
+
+/** เข้าคิวเตือนงานหัวหน้าของวันนี้ (คนละครั้งต่อวัน — tag มีวันที่) · team_private.tick เรียกทุก 5 นาที · คืนจำนวนข้อความ */
+create or replace function team_private.task_tick(p_now timestamptz) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare t date := team_private.bkk(p_now); hm text; total integer; late integer; txt text; u record; n integer := 0;
+begin
+  select c.rm_at into hm from public.team_task_cfg c where c.id = 1;
+  if not found or not team_private.fuel_win(p_now, t, hm, 180) then return 0; end if;
+  select count(*), count(*) filter (where p.due < t),
+      string_agg(case when p.due < t then 'เลย ' || (t - p.due) || ' วัน: ' when p.due = t then 'วันนี้: ' else 'พรุ่งนี้: ' end ||
+        case when length(p.title) > 28 then left(p.title, 27) || '…' else p.title end, ' · ' order by p.i) filter (where p.i <= 3)
+    into total, late, txt
+    -- บอกชื่อ 3 งาน: วันนี้ → พรุ่งนี้ → ที่เลยกำหนด (จำนวนที่เลยอยู่ในหัวข้อแล้ว)
+    from (select d.due, d.title, row_number() over (order by d.due < t, d.due, d.sort, d.key) i
+            from public.team_task_due d
+           where d.due between t - 92 and t + 1
+             and not exists (select 1 from public.team_kv k
+                   where k.k = 'roster/headDone/' || left(d.key, 7) and jsonb_typeof(k.v) = 'object' and jsonb_typeof(k.v -> d.key) = 'object')) p;
+  if total = 0 then return 0; end if;
+  for u in select m.user_id from public.team_members m where m.active and m.role = 'head' loop
+    if team_private.notify(u.user_id, 'task', '📌 งานหัวหน้า' || case when late > 0 then ' · เลยกำหนด ' || late else '' end,
+      txt || case when total > 3 then ' · +' || (total - 3) || ' งาน' else '' end, './#tasks', 'task|' || t) then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- ── ที่หน้าเว็บเรียก (หัวหน้าเท่านั้น) ─────────────────────────────────────────────
+create or replace function public.team_task_get() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.team_need_head();
+  return (select to_jsonb(c) from public.team_task_cfg c where c.id = 1);
+end $$;
+
+-- ตั้งเวลาเตือน p = {rm_at: 'HH:MM' | ''}
+create or replace function public.team_task_set(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who text := public.team_need_head(); c public.team_task_cfg;
+begin
+  if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p -> 'rm_at') is distinct from 'string'
+     or (p ->> 'rm_at') !~ '^(([01]\d|2[0-3]):[0-5]\d)?$' then
+    raise exception 'เวลาเตือนต้องเป็นแบบ 09:00 หรือเว้นว่าง (ไม่เตือน)' using errcode = 'P0001';
+  end if;
+  insert into public.team_task_cfg as x (id, rm_at, at, by) values (1, p ->> 'rm_at', now(), who)
+  on conflict (id) do update set rm_at = excluded.rm_at, at = excluded.at, by = excluded.by
+  returning x.* into c;
+  return to_jsonb(c);
+end $$;
+
+-- กำหนดจากเครื่องหัวหน้า p_rows = [{key, due, title}] (วันเดียวกันบอกตามลำดับที่ส่ง) — แทนของเดิมทั้งชุด · คืนจำนวนรอบ
+create or replace function public.team_task_plan_set(p_rows jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare t date := team_private.bkk(now()); n integer;
+begin
+  perform public.team_need_head();
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'กำหนดงานไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_rows) > 500 or exists (select 1 from jsonb_array_elements(p_rows) e
+      where jsonb_typeof(e) <> 'object' or coalesce(e ->> 'key', '') !~ '^\d{4}-\d{2}(-\d{2})?\|.' or length(e ->> 'key') > 80
+         or coalesce(e ->> 'due', '') !~ '^\d{4}-\d{2}-\d{2}$' or trim(coalesce(e ->> 'title', '')) = '') then
+    raise exception 'กำหนดงานไม่ถูกต้อง' using errcode = 'P0001';
+  end if;
+  -- หัวหน้าหลายเครื่องส่งพร้อมกัน — เข้าทีละเครื่อง
+  update public.team_task_cfg set plan_at = now() where id = 1;
+  begin
+    if exists (select 1 from jsonb_array_elements(p_rows) e where (e ->> 'due')::date not between t - 100 and t + 200) then raise exception 'range'; end if;
+    delete from public.team_task_due where true;
+    insert into public.team_task_due (key, due, title, sort)
+    select distinct on (e ->> 'key') e ->> 'key', (e ->> 'due')::date, left(trim(e ->> 'title'), 120), i
+    from jsonb_array_elements(p_rows) with ordinality x(e, i) order by e ->> 'key', i;
+    get diagnostics n = row_count;
+  exception when others then
+    raise exception 'กำหนดงานไม่ถูกต้อง' using errcode = 'P0001';
+  end;
+  return n;
+end $$;
+
+revoke all on all functions in schema team_private from public;
+revoke execute on function public.team_task_get(), public.team_task_set(jsonb), public.team_task_plan_set(jsonb) from public, anon;
+grant execute on function public.team_task_get(), public.team_task_set(jsonb), public.team_task_plan_set(jsonb) to authenticated;
 
 select 'Outbound Team พร้อมใช้ ✓' as result;

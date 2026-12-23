@@ -33,6 +33,7 @@
   var SINCE = '2026-12-01';   // เดือนที่เริ่มใช้หน้านี้ — งานค่าเริ่มต้นนับตั้งแต่เดือนนี้
   var WARN = 3;
   var LOOKBACK = 92;          // งานเลยกำหนดที่ยังไม่ติ๊ก ย้อนตามได้ไม่เกินนี้ (วัน)
+  var PLAN_AHEAD = 150, PLAN_MAX = 400;   // กำหนดที่ส่งให้ตัวเตือนล่วงหน้า (วัน / รอบ) — ไม่ได้เปิดแอปนาน ๆ ก็ยังเตือน
   var PER_DAYS = 28;
 
   /** หน้าในแอปทีมที่ผูกกับงานได้ — ลิงก์อื่นต้องเป็น http(s) เท่านั้น */
@@ -283,6 +284,16 @@
     return scan(data, today, addD(today, 1), addD(today, 400)).filter(function (o) { return o.state === 'later'; })[0] || null;
   }
 
+  /**
+   * กำหนดที่ยังไม่ติ๊ก ส่งให้ตัวเตือนบนมือถือ (ตาราง team_task_due — TeamRemind.syncTasks): ที่เลยกำหนด ถึงอีก PLAN_AHEAD วัน
+   * → [{key, due, title}] เรียงตามกำหนดแล้วตามลำดับในรายการ · ฐานเตือนรวมวันละครั้ง (เลยกำหนด / วันนี้ / พรุ่งนี้)
+   */
+  function plan(data, now) {
+    var today = ymd(now);
+    return scan(data, today, addD(today, -LOOKBACK), addD(today, PLAN_AHEAD)).filter(function (o) { return !o.rec; }).slice(0, PLAN_MAX)
+      .map(function (o) { return { key: o.key, due: o.due, title: o.task.name + (o.label ? ' (' + o.label + ')' : '') }; });
+  }
+
   /* ── ติ๊ก (แก้ data ตรง ๆ แล้วหน้าเก็บลงเครื่อง + ส่งขึ้นแอปทีม) ── */
   function mark(data, key, by, at, skip) {
     if (!key) return data;
@@ -363,7 +374,7 @@
   G.TeamTasks = {
     DEFAULTS: DEFAULTS, LINKS: LINKS, RULES: RULES, EVERY_M: EVERY_M, SINCE: SINCE, WARN: WARN, LOOKBACK: LOOKBACK,
     norm: norm, list: list, custom: custom, ruleText: ruleText, okLink: okLink, occ: occ, scan: scan,
-    build: build, pending: pending, next: next, mark: mark, unmark: unmark, blank: blank, ics: ics,
+    build: build, pending: pending, next: next, plan: plan, mark: mark, unmark: unmark, blank: blank, ics: ics,
     proLabel: proLabel, periodStarts: periodStarts, dText: dText, monthText: monthText, ymAdd: ymAdd, addD: addD, diff: diff,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

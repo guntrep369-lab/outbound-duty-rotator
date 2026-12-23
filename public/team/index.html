@@ -341,6 +341,11 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .tk-alldone img{width:64px;height:64px;object-fit:contain;flex-shrink:0}
 .tk-alldone b{display:block;font-size:15px;color:#047857}
 .tk-alldone span{font-size:12.5px;color:var(--wms-muted)}
+/* เตือนเข้ามือถือ: เวลา + เครื่องที่เปิดรับ */
+.tk-rm{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:-2px 0 12px;font-size:13px;color:var(--wms-muted)}
+.tk-rm select{border:1px solid var(--wms-border2);border-radius:8px;padding:4px 8px;font:inherit;font-weight:600;background:var(--wms-surface);color:var(--wms-text)}
+.tk-rm label{display:flex;gap:6px;align-items:center}
+.tk-rm a{font-weight:600}
 .tk-help{margin-top:12px;font-size:12px;color:var(--wms-muted);line-height:1.7}
 .tk-help summary{cursor:pointer;width:max-content;font-weight:600;color:var(--wms-muted)}
 .tk-help summary:hover{color:var(--wms-text)}
@@ -362,6 +367,7 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 @media (max-width:640px){
   .tk-nav b{min-width:120px;font-size:17px}
   .tk-acts{margin-left:0}
+  .tk-rm select{font-size:16px;min-height:36px}
   .tk-row{grid-template-columns:30px 42px minmax(0,1fr) auto;gap:0 10px;padding:8px 10px;align-items:start}
   .tk-row > .tk-ck{margin-top:6px}
   .tk-date{width:42px}
@@ -662,6 +668,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
           <button type="button" class="btn" id="tk-ics" title="ไฟล์ปฏิทิน (.ics) — นำเข้า Google Calendar แล้วมือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง">📅 ลงปฏิทิน</button>
         </div>
       </div>
+      <div class="tk-rm" id="tk-rm" hidden><label for="tk-rm-at">🔔 เตือนเข้ามือถือ</label><select id="tk-rm-at"></select><span id="tk-rm-dev"></span></div>
       <div id="tk-view">
         <div class="tk-rail-w" id="tk-rail-w"><div class="tk-rail" id="tk-rail" role="group" aria-label="งานของเดือน ปักไว้วันครบกำหนด"></div></div>
         <div class="tk-list" id="tk-tb"></div>
@@ -672,8 +679,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <datalist id="tk-links"></datalist>
       </div>
       <p class="tm-msg" id="tk-msg" role="status"></p>
-      <details class="tk-help" id="tk-help"><summary>วิธีใช้ · ลงปฏิทิน</summary>
+      <details class="tk-help" id="tk-help"><summary>วิธีใช้ · เตือน · ลงปฏิทิน</summary>
         <p>ทำเสร็จแล้วกดวงกลมหน้างาน — จำชื่อคนติ๊ก + เวลา · กดวงกลมเขียวอีกที = ยกเลิก · ข้าม = รอบนี้ไม่ต้องทำ<br>แดง = เลยกำหนด (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · อำพัน = วันนี้ / ใกล้ถึง · แถบบนสุดคือวันที่ 1–สิ้นเดือน กดไอคอนงานเพื่อไปที่แถวนั้น · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง</p>
+        <p>🔔 เตือนเข้ามือถือ: เด้งวันละครั้งตามเวลาที่ตั้ง เฉพาะวันที่มีงานถึงกำหนดพรุ่งนี้ / วันนี้ / เลยกำหนด · เลยกำหนดเตือนทุกวันจนกว่าจะติ๊กหรือข้าม · ได้เฉพาะหัวหน้า ในเครื่องที่เปิดรับเตือนไว้</p>
         <p>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
       </details>
     </div>
@@ -1032,7 +1040,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     document.title = h[1] + ' — Outbound Team';
     shell();
     if (t === 'home') renderHome();
-    if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); }
+    if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); tkRemind(); }
     await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' || t === 'tasks' || t === 'team' ? homeSync() : null]);
   }
   async function loadLists() {
@@ -1415,7 +1423,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   var pulledAt = 0;
   function syncStatus(state, info) {
     var el = $('td-sync'), bad = false, txt = '';
-    if (state === 'pulled' || state === 'synced' || state === 'saved' || state === 'readonly') { pulledAt = Date.now(); }
+    if (state === 'pulled' || state === 'synced' || state === 'saved' || state === 'readonly') { pulledAt = Date.now(); taskUp(); }
     if (state === 'offline') { txt = '⚠ ต่อเน็ตไม่ได้ — ใช้ข้อมูลในเครื่อง'; bad = true; }
     else if (state === 'error' || state === 'login') { txt = '⚠ ' + String((info && info.error) || 'ดึงข้อมูลไม่ได้').slice(0, 80); bad = true; }
     else if (state === 'saving' || state === 'pending') txt = 'กำลังส่งของเครื่องนี้…';
@@ -1680,6 +1688,38 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var d = localAll();
     d.headTasks = TK.DEFAULTS.map(TK.norm);
     if (saveAll(d)) renderTasks();
+  });
+
+  /* เตือนเข้ามือถือ (team_v17_task_remind): กำหนดคิดในเครื่องหัวหน้าแล้วส่งขึ้นฐาน — ส่งหลังดึง / บันทึกเสร็จเท่านั้น (ข้อมูลเก่าในเครื่องจะได้ไม่ทับ) */
+  var tkUpT = 0;
+  function taskUp() {
+    if (!window.TeamRemind || !isHead()) return;
+    clearTimeout(tkUpT);
+    tkUpT = setTimeout(function () {
+      var d = readKey(STORE_KEY);
+      if (d && db && isHead()) TeamRemind.syncTasks(TeamRemind.open(db), d, 'head', localStorage).catch(function () {});
+    }, 800);
+  }
+  /** แถวใต้หัวแท็บ: เวลาเตือน + ฉันเปิดรับไว้กี่เครื่อง · อ่านไม่ได้ = ซ่อน */
+  async function tkRemind() {
+    if (!window.TeamRemind || !db || !isHead()) return;
+    var api = TeamRemind.open(db), r;
+    try { r = await Promise.all([api.taskGet(), api.pushStatus()]); } catch (e) { $('tk-rm').hidden = true; return; }
+    var at = (r[0] && r[0].rm_at) || '', n = (r[1] && r[1].devices) || 0, L = [];
+    for (var h = 6; h <= 20; h++) L.push((h < 10 ? '0' : '') + h + ':00', (h < 10 ? '0' : '') + h + ':30');
+    if (at && L.indexOf(at) < 0) L.push(at);
+    $('tk-rm-at').innerHTML = L.sort().map(function (x) { return opt(x, x, at); }).join('') + opt('', 'ไม่เตือน', at);
+    $('tk-rm-dev').innerHTML = !at ? '' : n ? '✓ เปิดรับไว้ ' + n + ' เครื่อง · <a href="remind/' + Q + '">ลองส่ง / เพิ่มเครื่อง</a>'
+      : '<span class="tm-warn">ยังไม่มีเครื่องที่เปิดรับ</span> · <a href="remind/' + Q + '">เปิดในมือถือ →</a>';
+    $('tk-rm').hidden = false;
+  }
+  $('tk-rm-at').addEventListener('change', function () {
+    var el = this, v = el.value;
+    busy(el, async function () {
+      try { await TeamRemind.open(db).taskSet({ rm_at: v }); say('tk-msg', v ? '✓ เตือนเวลา ' + v : '✓ ปิดเตือนงานหัวหน้าแล้ว', true); }
+      catch (e) { say('tk-msg', errText(e)); }
+      await tkRemind();
+    });
   });
 
   /** หน้าวันนี้ (หัวหน้า): กล่องงานที่เลยกำหนด / ถึงวันนี้ / ใกล้ถึง — ✓ ติ๊กได้เลย · ไม่มีก็ซ่อน */
