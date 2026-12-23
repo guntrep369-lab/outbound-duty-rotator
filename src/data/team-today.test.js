@@ -86,6 +86,16 @@ describe('หน้าวันนี้ — สมุดกะ / ออเด�
     expect(TD.build(d2, at(8, 17)).shifts[0].done).toEqual({ time: '16:20', by: 'ชาย' });
   });
 
+  it('กะทับเวลากัน (07–16 กับ 10–19): กะเช้าไม่ขึ้นว่าเลยเวลาตั้งแต่กะสายเข้า — เลิก 16:00 ถึงเตือน', () => {
+    const d = { ...DATA, shiftDefs: [{ from: '2026-12-01', shifts: { morning: { name: 'กะเช้า', start: '07:00', end: '16:00' }, evening: { name: 'กะสาย', start: '10:00', end: '19:00' } } }] };
+    const st = (h, m) => TD.build(d, at(8, h, m)).shifts.map((s) => [s.now, s.ended]);
+    expect(st(9)).toEqual([[true, false], [false, false]]);
+    expect(st(10)).toEqual([[true, false], [true, false]]);
+    expect(st(15, 59)).toEqual([[true, false], [true, false]]);
+    expect(st(16)).toEqual([[false, true], [true, false]]);
+    expect(st(19).map((x) => x[1])).toEqual([true, true]);
+  });
+
   it('ตี 6 ก่อนกะแรกเข้า — ยังไม่มีกะไหนของวันนี้เริ่ม', () => {
     expect(TD.build(DATA, at(9, 6)).shifts.map((s) => [s.now, s.ended])).toEqual([[false, false], [false, false]]);
   });

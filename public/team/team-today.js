@@ -91,9 +91,12 @@
       var s = def.shifts[id];
       var row = { id: id, name: s.name, time: SH.timeText(s), now: i === curIdx, ended: false, art: art(s.start),
         staff: 0, os: 0, extra: 0, extraReq: false, total: 0, people: [], done: doneOf(log, today, id) };
-      // กะเลยเวลาออกแล้ว (กะถัดไปเข้าแล้ว หรือเลยเวลาออกของวันนี้) — ไว้เตือนว่ายังไม่ได้กด 🏁 งานเสร็จ
-      var endM = mins(s.end), nowM = now.getHours() * 60 + now.getMinutes();
-      if (cur && cur.date === today && (curIdx > i || (curIdx === i && endM > mins(s.start) && nowM >= endM))) row.ended = true;
+      // กะเลยเวลาออกของตัวเองแล้ว — ไว้เตือนว่ายังไม่ได้กด 🏁 งานเสร็จ · ดูเวลาของกะนั้น ไม่ดูว่ากะถัดไปเข้าหรือยัง (กะทับเวลากันได้ เช่น 07–16 กับ 10–19)
+      var startM = mins(s.start), endM = mins(s.end), nowM = now.getHours() * 60 + now.getMinutes();
+      if (curIdx >= i) {
+        row.ended = endM > startM && nowM >= endM;
+        if (!row.ended) row.now = true;   // กะก่อนยังไม่เลิก กะถัดไปเข้าแล้ว = กำลังทำงานทั้งคู่
+      }
       if (!pa) return row;
       var g = RC.groupOf(pa.p, id);
       [[data.employees, false], [data.outsource, true]].forEach(function (L) {
