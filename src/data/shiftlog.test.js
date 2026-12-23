@@ -1140,7 +1140,7 @@ describe('สมุดกะ — มือถือใช้ง่าย: ปุ
       .forEach((x) => expect(save).toContain(x));
     // หยิบผิดต้องกดตอบ ไม่เลือกไว้ให้ก่อน · มี → เปิดฟอร์มส่งผิด · มี OT → เปิดช่อง OT รายคน
     expect(save).toContain("if(csHas('cs-err')&&!er){fieldErr('#cs-err-g','กด ไม่มี หรือ มี');return;}");
-    expect(save).toContain("if(er==='yes')errNew(d,s,{found:'before'});");
+    expect(save).toContain("if(er==='yes'){errNew(d,s,{found:'before'});");
     expect(save).toContain("else if(ot==='yes')otOpen(d,s);");
     expect(html).toContain('<div class="sheet-bg no-print" id="cs-sheet" hidden>');
   });
@@ -1162,5 +1162,58 @@ describe('สมุดกะ — มือถือใช้ง่าย: ปุ
     const dark = read('team/team-dark.css');
     expect(dark).toContain('.rc.on[data-g=no]{background:#143A2E');
     expect(dark).toContain(':is(.close-bar.late,.ss-miss)');
+  });
+});
+
+describe('สมุดกะ — บันทึกไม่พลาด: กะของคนบันทึก · มีทั้งหยิบผิดและ OT · OT ที่ยังไม่ตอบ', () => {
+  const html = read('team/shiftlog/index.html').replace(/\r\n/g, '\n');
+  const fn = (name) => { const at = html.indexOf('function ' + name + '('); return html.slice(at, html.indexOf('\n}\n', at) + 2); };
+  const line = (name) => { const at = html.indexOf('function ' + name + '('); return html.slice(at, html.indexOf('\n', at)); };
+  const who = (mine, d, h, m = 0, defs = LATE) => { const x = L.entryShift(new Date(2026, 11, d, h, m), defs, mine); return x.date + ' ' + x.shift; };
+
+  it('กะสายทับกะเช้า — คนกะเช้าบันทึกตอนบ่ายได้กะเช้า · คนกะสายได้กะสาย · ไม่รู้ว่าใครใช้กะตอนนี้', () => {
+    expect(who('morning', 23, 12, 50)).toBe('2026-12-23 morning');
+    expect(who('evening', 23, 12, 50)).toBe('2026-12-23 evening');
+    expect(who('', 23, 12, 50)).toBe('2026-12-23 evening');
+    expect(who('อะไรไม่รู้', 23, 12, 50)).toBe('2026-12-23 evening');
+    expect(who('morning', 23, 17, 30)).toBe('2026-12-23 morning');   // อยู่ต่อหลังเลิกกะ
+  });
+  it('คนกะสายมาก่อนเวลาเข้า / ก่อนกะเช้าเข้า — ใช้กะตอนนี้เหมือนเดิม', () => {
+    expect(who('evening', 23, 9)).toBe('2026-12-23 morning');
+    expect(who('morning', 23, 6, 50)).toBe('2026-12-22 evening');
+    expect(who('morning', 5, 0, 30, [])).toBe('2026-12-04 evening');   // กะบ่ายเลิกเที่ยงคืน
+  });
+  it('หน้า: ฟอร์มออเดอร์ / เรื่องอื่น / หยิบผิด ตั้งกะจากกลุ่มของคนบันทึกในตารางกะ', () => {
+    const w = {};
+    for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+    const data = { shiftDefs: LATE, periods: [{ id: 'p', start: '2026-12-13', groupA: 'morning' }],
+      employees: [{ name: 'ก', group: 'A', dayOff: 0 }, { name: 'ข', group: 'B', dayOff: 0 }], outsource: [{ name: 'โอ', group: 'B', dayOff: 0 }] };
+    const g = new Function('window', 'RosterCalc', 'RosterPeople', 'data', line('otPeople') + '\n' + html.split(line('otPeople') + '\n')[1].split('\n')[0] + '\n' +
+      fn('groupShift') + 'return groupShift;')(w, w.RosterCalc, w.RosterPeople, data);
+    expect(['ก', 'ข', 'โอ', 'ไม่มีชื่อนี้'].map((n) => g('2026-12-23', n))).toEqual(['morning', 'evening', 'evening', '']);
+    expect(g('2026-12-01', 'ก')).toBe('');                           // ไม่อยู่ในคาบไหน
+    expect(fn('resetForm')).toContain('var now=entryShift();');
+    expect(fn('errNew')).toContain('var cur=entryShift();');
+    expect(line('entryShift')).toContain("me?groupShift(n.date,me.name):''");
+  });
+  it('ปิดกะตอบ มี ทั้งหยิบผิดและ OT — ปิดฟอร์มหยิบผิดแล้วเปิดแผ่น OT ครั้งเดียว · เปิดฟอร์มเองไม่เด้ง', () => {
+    expect(fn('csSave')).toContain("if(ot==='yes')_errThen=function(){otOpen(d,s);};}");
+    const box = { hidden: false }, calls = [];
+    const run = new Function('el', 'document', 'fieldErrOff', 'confirm', 'calls',
+      "var _errEdit=null,_errSrc='',_errDirty=false,_errThen=function(){calls.push('ot');};" + fn('errClose') +
+      "return {close:errClose,dirty:function(v){_errDirty=v;}};");
+    let ok = false;
+    const f = run(() => box, { body: { classList: { remove() {} } } }, () => {}, () => ok, calls);
+    f.dirty(true); f.close(); expect([calls.length, box.hidden]).toEqual([0, false]);   // กด ยกเลิก — ยังอยู่ในฟอร์ม
+    ok = true; f.close(); expect([calls.length, box.hidden]).toEqual([1, true]);
+    f.close(true); expect(calls.length).toBe(1);
+    expect(fn('errNew')).toContain('_errThen=null;');
+    expect(fn('errEdit')).toContain('_errThen=null;');
+  });
+  it('OT ของฉัน — ยังไม่ตอบไม่ไฮไลต์ "ไม่มี" · ตอบแล้ว (otans) ถึงเป็นสีเขียว', () => {
+    const fill = fn('otFill');
+    expect(fill).toContain("oa=log()['otans-'+d+'-'+me.name],ans=!!oa&&oa.kind==='otans'");
+    expect(fill).toContain('var on=v?mine&&mh===v:!mh&&ans;');
+    expect(fill).toContain("!mh&&!ans?'<span class=\"hint\">ยังไม่ได้ตอบ");
   });
 });

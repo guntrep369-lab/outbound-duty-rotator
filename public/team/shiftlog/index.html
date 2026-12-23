@@ -1213,6 +1213,8 @@ function addD(s,n){var d=pd(s);d.setDate(d.getDate()+n);return fd(d);}
    ไปกับชีตส่วนกลาง เครื่องนี้จึงได้ค่าใหม่พร้อมสมุดกะ */
 function defs(){return Array.isArray(data.shiftDefs)?data.shiftDefs:[];}
 function nowShift(){return L.shiftAt(new Date(),defs());}
+/* กะที่ลงให้รายการใหม่ — กะของคนที่บันทึกตามตารางกะ (ช่วงสองกะทับกัน กะเช้าบันทึกต้องได้กะเช้า) · ไม่รู้ว่าใคร = กะตอนนี้ */
+function entryShift(){var n=nowShift(),me=otMe();return L.entryShift(new Date(),defs(),me?groupShift(n.date,me.name):'');}
 // ชื่อกะของรายการ ณ วันของรายการนั้น — รายการก่อนเปลี่ยนกะยังเป็นชื่อเดิม
 function shName(e){return esc(L.shiftName(e,defs()));}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1489,6 +1491,11 @@ function otHOf(d,name){var v=Number((data.ot||{})[d+'|'+name]);return v>0?v:0;}
 function otShiftOf(d,name){
   var X=oxMap(),ids=WmsShifts.IDS;
   for(var i=0;i<ids.length;i++){var w=(X[otKey(d,ids[i])]||{}).otWho;if(w&&w[name])return ids[i];}
+  return groupShift(d,name);
+}
+/* กะของคนนี้วัน d ตามกลุ่มในตารางกะ · ไม่อยู่ในคาบ / ไม่มีตารางกะ = '' */
+function groupShift(d,name){
+  if(!window.RosterCalc)return '';
   var pa=RosterCalc.perAt(data,d),p=otPeople().find(function(x){return x.name===name;}),src=p&&(p.os?data.outsource:data.employees).find(function(x){return x&&x.name===name;});
   return pa&&src?RosterCalc.shiftOf(pa.p,RosterPeople.at(src,d).group)||'':'';
 }
@@ -1539,11 +1546,11 @@ function otFill(){
   var h='';
   // 1) ของฉัน — กดตัวเลขเดียวจบ
   if(me){
-    var mh=otHOf(d,me.name),mine=o.people.some(function(p){return p.name===me.name;}),at=mh&&!mine?otShiftOf(d,me.name):'';
+    var mh=otHOf(d,me.name),oa=log()['otans-'+d+'-'+me.name],ans=!!oa&&oa.kind==='otans',mine=o.people.some(function(p){return p.name===me.name;}),at=mh&&!mine?otShiftOf(d,me.name):'';
     h+='<div class="ot-sec"><div class="ot-st">OT ของฉัน · '+esc(me.nick||me.name)+
-      (at?'<span class="hint">ตอนนี้นับอยู่'+shName({date:d,shift:at})+' '+mh+' ชม. — กดใหม่ = ย้ายมากะนี้</span>':'')+'</div>'+
+      (at?'<span class="hint">ตอนนี้นับอยู่'+shName({date:d,shift:at})+' '+mh+' ชม. — กดใหม่ = ย้ายมากะนี้</span>':!mh&&!ans?'<span class="hint">ยังไม่ได้ตอบ — ไม่มีก็กด ไม่มี</span>':'')+'</div>'+
       '<div class="ot-qk" role="group" aria-label="OT ของฉัน (ชั่วโมง)">'+
-      [0].concat(OT_QUICK).map(function(v){var on=v?mine&&mh===v:!mh;
+      [0].concat(OT_QUICK).map(function(v){var on=v?mine&&mh===v:!mh&&ans;   // ยังไม่ตอบ = ไม่ไฮไลต์อะไร ไม่งั้นดูเหมือนตอบ "ไม่มี" ไปแล้ว
         return '<button type="button" class="rc'+(on?' on':'')+'" data-g="'+(v?'ot':'no')+'" data-me="'+v+'" aria-pressed="'+on+'">'+(v?v+' ชม.':'ไม่มี')+'</button>';}).join('')+
       '<label class="ot-o">อื่น <input type="number" class="ot-in" inputmode="decimal" min="0" max="24" step="0.5" data-p="'+esc(me.name)+'" value="'+(mine&&OT_QUICK.indexOf(mh)<0?mh:'')+'" aria-label="OT ของฉัน ชั่วโมงอื่น"> ชม.</label></div></div>';
   }
@@ -1945,7 +1952,8 @@ function csSave(){
   var hand=el('cs-hand').value.trim();
   if(hand)log()[L.newId(new Date())]={kind:'handover',date:d,shift:s,text:hand,open:true,by:who,at:at};
   csClose(true);changed();
-  if(er==='yes')errNew(d,s,{found:'before'});
+  // มีทั้งสองอย่าง — ฟอร์มหยิบผิดก่อน ปิดแล้วเปิดแผ่น OT ต่อ
+  if(er==='yes'){errNew(d,s,{found:'before'});if(ot==='yes')_errThen=function(){otOpen(d,s);};}
   else if(ot==='yes')otOpen(d,s);
 }
 el('cs-sheet').addEventListener('change',function(ev){
@@ -2505,7 +2513,7 @@ function showStock(){
 }
 
 function resetForm(){
-  var now=nowShift();
+  var now=entryShift();
   _editId=null;_lines=[];_linesFor='';_looked='';
   el('f-date').value=now.date;fillShiftSel();el('f-shift').value=now.shift;
   ['f-order','f-text'].concat(ORDER_FIELDS.concat(ITEM_FIELDS).map(function(k){return 'f-'+k;})).forEach(function(id){el(id).value='';});
@@ -2708,7 +2716,7 @@ function errNone(d,sh){
 function errLinkOf(id){var lg=log();for(var k in lg){var x=lg[k];if(x&&x.kind==='err'&&x.src===id)return k;}return '';}
 
 /* ฟอร์ม — ปุ่มกดเลือก ไม่เลือกไว้ให้ก่อน สิ้นเดือนจะนับตามที่คนเลือกจริง */
-var _errEdit=null,_errSrc='',_errDirty=false;
+var _errEdit=null,_errSrc='',_errDirty=false,_errThen=null;   // _errThen = ปิดฟอร์มแล้วทำอะไรต่อ (ปิดกะที่มี OT ด้วย)
 function errChips(box,list,g){
   el(box).innerHTML=list.map(function(x){return '<label class="rc" data-g="'+(g||x.id)+'"><input type="radio" name="'+box+'" value="'+x.id+'">'+esc(x.label)+'</label>';}).join('');
 }
@@ -2734,16 +2742,16 @@ function errShow(){
   el('err-sheet').hidden=false;document.body.classList.add('sheet-open');_errDirty=false;
   setTimeout(function(){var f=document.querySelector('#err-sheet input[name="er-found"]:checked')||document.querySelector('#err-sheet input[name="er-found"]');if(f)f.focus();},30);
 }
-/* d, sh = กะของรายการ (ไม่ส่ง = กะตอนนี้) · pre = ค่าที่รู้แล้ว {src, order, sku, found, noShift} */
+/* d, sh = กะของรายการ (ไม่ส่ง = กะของคนบันทึก) · pre = ค่าที่รู้แล้ว {src, order, sku, found, noShift} */
 function errNew(d,sh,pre){
-  var cur=nowShift();pre=pre||{};_errEdit=null;_errSrc=pre.src||'';
+  var cur=entryShift();pre=pre||{};_errEdit=null;_errThen=null;_errSrc=pre.src||'';
   errFill({date:d||cur.date,shift:pre.noShift?'':sh||cur.shift,found:pre.found||'',order:pre.order||'',sku:pre.sku||''});
   el('er-title').textContent=pre.found==='after'?'🎯 ลูกค้าได้ของผิด (Logis แจ้ง)':pre.found==='before'?'🎯 จับได้ว่าหยิบผิด / แพ็คผิด':'🎯 บันทึกส่งผิด / หยิบผิด';
   el('er-del').hidden=true;errShow();
 }
 function errEdit(id){
   var e=log()[id];if(!e||e.kind!=='err')return;
-  _errEdit=id;_errSrc=e.src||'';errFill(e);
+  _errEdit=id;_errThen=null;_errSrc=e.src||'';errFill(e);
   el('er-title').textContent='🎯 แก้รายการส่งผิด';el('er-del').hidden=false;errShow();
 }
 /* ออเดอร์ติดปัญหาที่ติดเพราะหยิบผิด / แพ็คผิด — ยังไม่ได้ส่ง จึงเป็นจับได้ก่อนส่ง (เปลี่ยนได้) */
@@ -2755,6 +2763,7 @@ function errFromOrder(id){
 function errClose(saved){
   if(!saved&&_errDirty&&!confirm('ปิดโดยไม่บันทึก?'))return;
   el('err-sheet').hidden=true;document.body.classList.remove('sheet-open');fieldErrOff();_errEdit=null;_errSrc='';
+  var next=_errThen;_errThen=null;if(next)next();
 }
 function errSave(){
   var found=errVal('er-found'),type=errVal('er-type'),d=el('er-date').value,n=parseInt(el('er-n').value,10);

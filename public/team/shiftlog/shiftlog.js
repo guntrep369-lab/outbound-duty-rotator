@@ -119,6 +119,17 @@
    * ก่อนกะแรกเข้ายังเป็นคนกะสุดท้ายของเมื่อวานที่กำลังปิดงาน จึงนับเป็นของเมื่อวาน
    */
   function shiftAt(now, defs) { return W().now(use(defs), now); }
+  /**
+   * กะที่ลงให้รายการใหม่ — กะของคนบันทึก (mine = กะของเขาวันนี้จากตารางกะ · '' = ไม่รู้ว่าใคร ใช้กะตอนนี้)
+   * กะสายทับกะเช้า 10:00–16:00: "กะตอนนี้" คือกะสาย แต่คนกะเช้ายังทำงานอยู่ ของที่เขาบันทึกต้องเป็นของกะเช้า
+   * คนกะเช้าอยู่ต่อหลังเลิกกะก็ยังเป็นกะเช้า · กะของเขายังไม่เข้า (มาก่อนเวลา) หรือหลังเที่ยงคืน = กะตอนนี้
+   */
+  function entryShift(now, defs, mine) {
+    var D = use(defs), cur = W().now(D, now);
+    if (!mine || W().IDS.indexOf(mine) < 0 || mine === cur.shift || cur.date !== ymd(now)) return cur;
+    var own = { date: cur.date, shift: mine };
+    return W().before(D, own, cur) ? own : cur;
+  }
 
   /** ชื่อกะของรายการ — ชื่อที่ใช้ ณ วันของรายการนั้น รายการเก่าจึงยังเป็นชื่อเดิมหลังเปลี่ยนกะ */
   function shiftName(e, defs) { return W().name(use(defs), e.date, e.shift); }
@@ -898,7 +909,7 @@
   window.ShiftLog = {
     GROUPS: GROUPS, REASONS: REASONS, RESULTS: RESULTS, CLOSE_WHY: CLOSE_WHY, closeAs: closeAs, reopen: reopen, resultOf: resultOf,
     reasonOf: reasonOf, reasonLabel: reasonLabel,
-    shiftAt: shiftAt, shiftName: shiftName, shiftsOn: shiftsOn, byWhen: byWhen,
+    shiftAt: shiftAt, entryShift: entryShift, shiftName: shiftName, shiftsOn: shiftsOn, byWhen: byWhen,
     age: age, dayText: dayText, newId: newId,
     ITEM_FIELDS: ITEM_FIELDS, itemsOf: itemsOf,
     openItems: openItems, day: day, month: month, orderLines: orderLines,
