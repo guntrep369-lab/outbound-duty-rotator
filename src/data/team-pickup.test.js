@@ -230,6 +230,16 @@ describe('หน้าส่งมอบด่วน (team/pickup/index.html)', 
     expect(html).toContain('T.receiverOf(D)');
     expect(html).toContain("show('new'); renderForm(); ordMsg('');");   // ข้อความ ✓ เพิ่ม … ของรายการก่อนไม่ค้างในฟอร์มใหม่
   });
+  it('รูปตัวอย่างของแต่ละช่องถ่าย มีไฟล์จริงและอยู่ใน NAMES · โหลดไม่ได้ = emoji เดิม · รูปที่ถ่ายจริงเต็มช่องเท่านั้น', () => {
+    const names = read('team/team-art.js');
+    for (const n of [...P.SLOTS.map((s) => 'pk-' + s.k), 'pk-rider', 'pk-self', 'pk-sign', 'ic-pickup']) {
+      expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', n + '.webp')), n).toBe(true);
+      expect(names, n).toContain("'" + n + "'");
+    }
+    expect(html).toContain("pic('pk-' + s.k, '', 'em') + pic('btn-camera', '📷', 'cam')");
+    expect(html).toContain('data-e="🛵" onerror="this.replaceWith(this.dataset.e)"');
+    expect(html).toContain('.shot>img{position:absolute;');   // รูปตัวอย่างข้างใน .em ต้องไม่ถูกยืดเต็มช่อง
+  });
   it('ไม่มีกุญแจลับ · คนดูอย่างเดียวสร้างรายการไม่ได้ · เก็บในเครื่องก่อนส่ง', () => {
     expect(html).not.toMatch(/service_role|sb_secret|eyJhbGci/);
     expect(html).toContain("function canWrite() { return role === 'head' || role === 'lead' || role === 'staff'; }");

@@ -36,7 +36,7 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(135);
+    expect(A.NAMES).toHaveLength(145);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 

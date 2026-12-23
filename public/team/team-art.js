@@ -43,6 +43,8 @@
     'rw-water', 'rw-snack', 'rw-meal',
     // แสตมป์ความสำเร็จของทีม (แท็บรายงาน · หน้าวันนี้ของพนักงาน · พาสปอร์ตทักษะ)
     'ach-acc7', 'ach-acc30', 'ach-acc100', 'ach-closeall', 'ach-record', 'ach-ontime', 'ach-clear', 'ach-skill',
+    // ส่งมอบด่วน (pickup/): ตัวอย่างรูปที่ต้องถ่าย pk-<ช่องรูป> · แอปขนส่ง / ลูกค้ารับเอง · เซ็นบนจอ — เติมน้ำมัน (fuel/): ถึงปั๊ม · กลับถึงคลัง
+    'ic-pickup', 'pk-car', 'pk-boxes', 'pk-load', 'pk-rider', 'pk-self', 'pk-sign', 'ic-fuel', 'fuel-at', 'fuel-back',
     // น้องกล่องบอกสถานะ
     'mood-offline', 'mood-error', 'mood-notfound', 'mood-party', 'mood-sleep', 'mood-search',
   ];
@@ -121,7 +123,7 @@
     '🖨': 'tab-print', '🔄': 'tab-cycle', '🛒': 'tab-cart', '🎯': 'tab-target', '📊': 'tab-chart', '📄': 'tab-report',
     '🏅': 'tab-medal', '🎖': 'tab-medal', '⚙': 'ic-setup', '🕘': 'tab-history', '♻': 'tab-history', '📥': 'tab-move',
     '📅': 'ic-roster', '👥': 'tab-people', '🎁': 'tab-gift', '⏰': 'tab-clock', '🏖': 'tab-holiday', '📓': 'ic-shiftlog',
-    '📣': 'tab-megaphone', '📒': 'tab-points', '🔧': 'tab-tools',
+    '📣': 'tab-megaphone', '📒': 'tab-points', '🔧': 'tab-tools', '🛵': 'pk-rider',
   };
 
   /* ไอคอนแท็บ — แทน emoji หน้าชื่อแท็บ (.mod-tab[data-page]) ทุกหน้าของแอปทีม

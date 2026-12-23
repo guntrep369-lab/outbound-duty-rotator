@@ -88,6 +88,7 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .rowb .ord{font-size:16px;font-weight:700;letter-spacing:.2px}
 .rowb .r2{font-size:13px;color:var(--wms-muted);margin-top:4px;display:flex;gap:4px 10px;flex-wrap:wrap}
 .tag{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;border:1px solid transparent}
+.tag .ti img{display:block;width:18px;height:18px;object-fit:contain}
 .tag.app{background:var(--app-bg);color:var(--app-c)}
 .tag.self{background:var(--self-bg);color:var(--self)}
 .tag.bad{background:var(--bad-bg);color:var(--bad)}
@@ -115,7 +116,7 @@ table.t td.nw{white-space:nowrap}
 .lab small{font-weight:400;color:var(--wms-muted);font-size:12.5px}
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{font:inherit;color:var(--wms-text);background:var(--wms-surface);border:2px solid var(--wms-border2);border-radius:14px;padding:12px 8px;min-height:96px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
-.tile .em{font-size:30px;line-height:1}
+.tile .em{font-size:30px;line-height:1}.tile .em img{display:block;width:56px;height:56px;object-fit:contain}
 .tile b{font-size:16px}
 .tile small{font-size:11.5px;color:var(--wms-muted)}
 .tile[aria-pressed=true]{border-color:var(--wms-primary);background:var(--wms-primary-light);box-shadow:0 0 0 2px var(--fld-ring)}
@@ -137,11 +138,13 @@ table.t td.nw{white-space:nowrap}
 .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .shot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;aspect-ratio:3/4;border:2px dashed var(--wms-border2);border-radius:14px;background:var(--head-bg);cursor:pointer;overflow:hidden;text-align:center;padding:6px;color:var(--wms-text)}
 .shot .em{font-size:28px;line-height:1}
+.shot .em img{display:block;margin-top:12px;width:clamp(44px,16vw,76px);height:auto;aspect-ratio:1;object-fit:contain}   /* ตัวอย่างว่าต้องถ่ายให้เห็นอะไร */
+.shot .cam{position:absolute;top:5px;right:5px;width:22px;height:22px;font-size:15px;line-height:22px}.shot .cam img{display:block;width:22px;height:22px;object-fit:contain}
 .shot b{font-size:13.5px}
 .shot small{font-size:11px;color:var(--wms-muted)}
 .shot.need{border-color:var(--warn)}
 .shot.has{border-style:solid;border-color:var(--ok);padding:0}
-.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .shot .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.68);color:#fff;font-size:11.5px;font-weight:600;padding:4px 6px;text-align:left;line-height:1.35}
 .shot .redo{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(15,23,42,.68);color:#fff;display:grid;place-items:center;font-size:16px}
 .shot .busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,23,42,.55);color:#fff;font-size:13px;font-weight:600}
@@ -213,6 +216,11 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   .gobar .btn.big{padding:10px 14px;font-size:16px}
   .kv{grid-template-columns:92px 1fr}
 }
+@media(max-width:374px){   /* จอเล็ก ช่องกว้าง ~80–100px: รูปเล็กลง · จอแคบสุดตัดคำใบ้ออก รูปบอกแทนแล้ว */
+  .shot{padding:4px}.shot b{font-size:12.5px;line-height:1.3}.shot small{line-height:1.3}
+  .shot .em img{width:46px;margin-top:10px}
+}
+@media(max-width:345px){.shot small{display:none}}
 @media(prefers-reduced-motion:no-preference){
   .btn,.chip,.tile,.rowb{transition:border-color .12s,background-color .12s,color .12s}
 }
@@ -228,7 +236,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div class="mod-head">
     <div class="pk-headrow">
       <div class="mod-title">
-        <div class="ic"><img src="../../icons/truck.png" alt="" width="38" height="38"></div>
+        <div class="ic"><img src="../art/ic-pickup.webp" alt="" width="38" height="38" onerror="this.onerror=null;this.src='../../icons/truck.png'"></div>
         <div>
           <h2>ส่งมอบด่วน</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
@@ -262,8 +270,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div class="card">
     <div class="lab">ใครมารับ</div>
     <div class="tiles2">
-      <button type="button" class="tile" data-kind="app" aria-pressed="false"><span class="em" aria-hidden="true">🛵</span><b>แอปขนส่ง</b><small>Lalamove · Grab · LINE MAN</small></button>
-      <button type="button" class="tile" data-kind="self" aria-pressed="false"><span class="em" aria-hidden="true">🚶</span><b>ลูกค้ารับเอง</b><small>ลูกค้ามาที่คลัง</small></button>
+      <button type="button" class="tile" data-kind="app" aria-pressed="false"><span class="em" aria-hidden="true"><img src="../art/pk-rider.webp" alt="" width="56" height="56" data-e="🛵" onerror="this.replaceWith(this.dataset.e)"></span><b>แอปขนส่ง</b><small>Lalamove · Grab · LINE MAN</small></button>
+      <button type="button" class="tile" data-kind="self" aria-pressed="false"><span class="em" aria-hidden="true"><img src="../art/pk-self.webp" alt="" width="56" height="56" data-e="🚶" onerror="this.replaceWith(this.dataset.e)"></span><b>ลูกค้ารับเอง</b><small>ลูกค้ามาที่คลัง</small></button>
     </div>
     <div id="f-apps" hidden>
       <div class="chips big" id="f-app-chips" role="group" aria-label="แอปขนส่ง" style="margin-top:10px"></div>
@@ -315,7 +323,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
 <!-- ═══ ให้ผู้รับเซ็น ═══ -->
 <section id="v-sign" class="view" aria-label="ให้ผู้รับเซ็น">
-  <div class="f-head"><a class="btn sm" href="#new" id="s-back">← แก้ไข</a><b>ให้ผู้รับเซ็น</b></div>
+  <div class="f-head"><a class="btn sm" href="#new" id="s-back">← แก้ไข</a><b>ให้ผู้รับเซ็น</b><span class="sp"></span><img src="../art/pk-sign.webp" alt="" width="44" height="44" onerror="this.remove()"></div>
   <div class="card stmt" id="s-stmt"></div>
   <div class="card">
     <div class="lab">เซ็นชื่อในกรอบ<span class="sp"></span><button type="button" class="btn sm" id="s-clear">ล้าง</button></div>
@@ -434,7 +442,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     return loc.concat(L.recs.filter(function (r) { return !ids[r.id]; }));
   }
   function when(r) { return T.whenText(r.at || r.dev_at); }
-  function typeTag(r) { return '<span class="tag ' + (r.kind === 'self' ? 'self' : 'app') + '">' + (r.kind === 'self' ? '🚶 ' : '🛵 ') + esc(T.typeText(r)) + '</span>'; }
+  function typeTag(r) { return '<span class="tag ' + (r.kind === 'self' ? 'self' : 'app') + '">' + (r.kind === 'self' ? pic('pk-self', '🚶', 'ti') : pic('pk-rider', '🛵', 'ti')) + esc(T.typeText(r)) + '</span>'; }
   function stTags(r) {
     return (r.bad ? '<span class="tag bad">⚠ กล่องบุบ</span>' : '') +
       (r.local ? '<span class="tag wait">⏳ ยังไม่ส่งขึ้น</span>' : !r.up_ok && !r.gone_at ? '<span class="tag wait">รูปยังไม่ครบ</span>' : '') +
@@ -565,12 +573,14 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return '<span class="och">' + esc(o) + '<button type="button" data-ord-x="' + i + '" aria-label="ลบ ' + esc(o) + '">✕</button></span>';
     }).join('');
   }
+  /** รูปประกอบ (art/) ในกรอบ cls · โหลดไม่ได้ = ใช้ e แทน (ว่าง = เอารูปออก) */
+  function pic(name, e, cls) { return '<span class="' + cls + '" aria-hidden="true"><img src="../art/' + name + '.webp" alt="" data-e="' + e + '" onerror="this.replaceWith(this.dataset.e)"></span>'; }
   function shotHtml(s) {
     var x = D.shots[s.k];
     return '<label class="shot' + (x ? ' has' : ' need') + '" data-slot="' + s.k + '">' +
       '<input type="file" accept="image/*" capture="environment" data-slot="' + s.k + '" aria-label="ถ่ายรูป' + esc(s.label) + '">' +
       (x ? '<img src="' + urlOf(x.blob) + '" alt="รูป' + esc(s.label) + ' แตะเพื่อถ่ายใหม่"><span class="cap">✓ ' + esc(s.label) + '</span><span class="redo" aria-hidden="true">↻</span>'
-        : '<span class="em" aria-hidden="true">📷</span><b>' + esc(s.label) + '</b><small>' + esc(s.hint) + '</small>') +
+        : pic('pk-' + s.k, '', 'em') + pic('btn-camera', '📷', 'cam') + '<b>' + esc(s.label) + '</b><small>' + esc(s.hint) + '</small>') +
       (s.busy ? '<span class="busy">กำลังย่อรูป…</span>' : '') + '</label>';
   }
   var BUSY = {};

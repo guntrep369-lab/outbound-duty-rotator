@@ -37,6 +37,7 @@
     '.fp-card a{color:#fff}' +
     '.fp-card .fp-link{display:inline-block;margin-top:8px;font-size:12.5px;opacity:.95}' +
     '.fp-small{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px dashed #A5B4FC;background:#EEF2FF;color:#3730A3;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13.5px}' +
+    '.fp-small .fp-ic{width:40px;height:40px;object-fit:contain;flex:none}' +
     '.fp-small b{flex:1;min-width:200px;font-weight:600}' +
     '.fp-small button{font:inherit;border:0;border-radius:10px;background:#4F46E5;color:#fff;font-weight:700;padding:9px 14px;cursor:pointer;white-space:nowrap}' +
     'html.tm-dark .fp-small{background:#1E1B4B;border-color:#4338CA;color:#C7D2FE}' +
@@ -128,7 +129,7 @@
     var sh = D && D.shift ? D.shift.name : '';
     if (o.kind === 'small' && !r) {
       var a = o.sub;
-      return '<div class="fp-small" data-fp-card>⛽<b>' + (a ? 'วันนี้' + esc(a.nick) + esc(a.label) + ' ไม่มีคนประจำใน' + esc(sh) + ' — ไปเติมแทนได้ไหม?' : 'วันนี้ไม่มีคนประจำใน' + esc(sh) + ' — ไปเติมแทนได้ไหม?') + '</b>' +
+      return '<div class="fp-small" data-fp-card><img class="fp-ic" src="' + base + 'art/ic-fuel.webp" alt="" width="40" height="40" onerror="this.replaceWith(\'⛽\')"><b>' + (a ? 'วันนี้' + esc(a.nick) + esc(a.label) + ' ไม่มีคนประจำใน' + esc(sh) + ' — ไปเติมแทนได้ไหม?' : 'วันนี้ไม่มีคนประจำใน' + esc(sh) + ' — ไปเติมแทนได้ไหม?') + '</b>' +
         '<button type="button" data-fp="arrive">' + (a ? 'ฉันไปแทน' + esc(a.nick) : 'ฉันไปเติมแทน') + '</button></div>';
     }
     var done = r && r.ret_at, chip = me.kind ? F.KIND[me.kind] + (sh && o.kind !== 'menu' ? ' · ' + sh : '') : '';
@@ -204,7 +205,7 @@
     css();
     var el = doc.createElement('div'), t = 0;
     el.className = 'fp-done';
-    el.innerHTML = '<div class="fp-dcard">' + img(o.base, 'mascot-ok') + '<div class="fp-dt">' + esc(o.title) + '</div><div class="fp-big">' + esc(o.time) + '</div>' +
+    el.innerHTML = '<div class="fp-dcard">' + img(o.base, o.art || 'mascot-ok') + '<div class="fp-dt">' + esc(o.title) + '</div><div class="fp-big">' + esc(o.time) + '</div>' +
       (o.line ? '<p>' + esc(o.line) + '</p>' : '') + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') +
       '<button type="button">ปิด <span data-n>(ปิดเองใน 4 วินาที)</span></button><small>✓ บันทึกแล้ว · เวลาเซิร์ฟเวอร์</small></div>';
     doc.body.appendChild(el);
@@ -265,7 +266,7 @@
         if (r && r.rec) {
           stop();
           var rec = r.rec, n = ctx.count ? ctx.count(rec) : null;
-          doneScreen({ base: base, title: kind === 'arrive' ? 'ถึงปั๊มแล้ว' : 'กลับถึงคลังแล้ว', time: kind === 'arrive' ? rec.arr_at : rec.ret_at,
+          doneScreen({ base: base, art: kind === 'arrive' ? 'fuel-at' : 'fuel-back', title: kind === 'arrive' ? 'ถึงปั๊มแล้ว' : 'กลับถึงคลังแล้ว', time: kind === 'arrive' ? rec.arr_at : rec.ret_at,
             line: kind === 'arrive' ? 'เติมเสร็จกลับถึงคลังแล้วกดอีกครั้งนะ' : 'วันนี้ครบแล้ว ขอบคุณครับ 🙏',
             sub: 'ถึงปั๊ม ' + rec.arr_at + (rec.ret_at ? ' · กลับคลัง ' + rec.ret_at : '') + (n !== null ? ' · รอบนี้ไปแล้ว ' + n + ' วัน' : '') });
           if (ctx.onSaved) ctx.onSaved(rec);
