@@ -91,6 +91,7 @@
 .cb-t{flex:1;min-width:0;line-height:1.4}
 .cb-go{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;min-height:48px;white-space:nowrap}
 .cb-go:hover{background:var(--primary-h)}
+a.cb-go{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 @media(max-width:1023px){html.tsh-on .close-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
 
 /* แผ่นปิดกะ — แถวละเรื่อง ป้ายซ้าย ช่องขวา แบบตาราง */
@@ -745,10 +746,11 @@ button.rc{font-family:inherit;cursor:pointer}
       <div id="done-bar" class="ox-bar no-print"></div>
     </div>
   </details>
-  <section class="card">
+  <section class="card" id="open-card">
     <div role="heading" aria-level="3" class="card-title">
       ค้างอยู่ <span class="cnt" id="open-count">0</span>
       <span class="sp"></span>
+      <button type="button" class="btn-s no-print" id="go-add" onclick="goAdd()" hidden>＋ จดใหม่</button>
       <button type="button" class="btn-s no-print" onclick="copyOpen()">📋 คัดลอกส่ง LINE</button>
       <button type="button" class="btn-s no-print" onclick="logisLink()">🔗 หน้าสำหรับ Logis</button>
     </div>
@@ -1145,7 +1147,8 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
-<script src="../team-home.js"></script><!-- ส่งถูกติดกันกี่วัน (แสตมป์ในแท็บรายงาน) -->
+<script src="../team-today.js"></script>
+<script src="../team-home.js"></script><!-- กะของฉันวันนี้ (หน้าของพนักงาน) · ส่งถูกติดกันกี่วัน (แสตมป์ในแท็บรายงาน) -->
 <script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
 <script src="../team-chart.js"></script>
@@ -1184,6 +1187,25 @@ function mayDelete(e){
   alert('ลบได้เฉพาะรายการที่คุณบันทึกเอง\n\nถ้าผิด ให้หัวหน้าลบ — หรือกดปิดงานแทน');
   return false;
 }
+
+/* ═══ พนักงานที่ผูกชื่อแล้ว — ปิดกะ / OT / ยอดออเดอร์ของตัวเองลงในหน้าวันนี้ (team-quick.js) ที่เดียว
+   หน้านี้เหลือ: งานค้าง (ขึ้นก่อน) · ปุ่มจด · กรอกย้อนหลัง · OT ของ OS · แถบล่างเป็นทางลัดไปปิดกะที่หน้าวันนี้
+   หัวหน้า / หัวหน้ากะ / บัญชีที่ยังไม่ผูกชื่อ = หน้าแบบเดิมทั้งหมด */
+function solo(){return isStaff()&&TeamGate.emp?TeamGate.emp():'';}
+/* วันของฉัน (ตัวเดียวกับหน้าวันนี้) · วันนี้ไม่มีกะ / ลา / ยังไม่มีตารางกะ = null — หน้าวันนี้ไม่มีฟอร์มให้ลง ใช้ปุ่ม OT / ปิดกะ / แถบรายกะแบบเดิม */
+function soloDay(){
+  var e=solo();if(!e||!otReady()||!window.TeamHome||!window.TeamToday)return null;
+  var my=TeamHome.myDay(data,e,new Date());
+  return my.shifts.length?my:null;
+}
+function homeUrl(h){return '../'+TeamGate.q()+h;}
+/* งานค้างขึ้นก่อนปุ่มจด — ย้ายของจริงในหน้า ลำดับที่เห็น = ลำดับที่กด Tab */
+function soloLay(){
+  var on=!!solo(),pg=el('page-log'),card=el('open-card'),act=pg.querySelector('.act-bar'),box=el('ss-box');
+  if((pg.dataset.solo==='1')!==on){pg.dataset.solo=on?'1':'';if(on)card.after(act,box);else card.before(act,box);}
+  el('go-add').hidden=!on||L.openItems(log(),defs()).length<3;   // รายการยาว ปุ่มจดอยู่ไกล — กดแล้วเลื่อนไปหา
+}
+function goAdd(){var a=document.querySelector('#page-log .act-bar');a.scrollIntoView({block:'center'});a.querySelector('button').focus({preventScroll:true});}
 
 function el(id){return document.getElementById(id);}
 function stamp(ts){return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
@@ -1327,6 +1349,7 @@ function openGroups(){
   };
 }
 function renderOpen(){
+  soloLay();
   var g=openGroups(),today=nowShift().date,h='';
   el('open-count').textContent=g.all.length;
   var head=function(t,n){return '<div class="grp-h">'+t+' <span class="n">'+n+'</span></div>';};
@@ -1343,7 +1366,7 @@ function renderOpen(){
 /* ช่องที่ไม่เหลืออะไร (ขอ / มาจริง / OT OS เสริม) ลบทิ้ง — ไม่มี roster-calc.js ดูแค่ขอกับมาจริง */
 function oxEmpty(e){return window.RosterCalc?RosterCalc.oxEmpty(e):e.req===undefined&&e.got===undefined;}
 /* แยกฝั่งกะ — ลำดับคอลัมน์ตามกะของวันนี้ (กะแรกซ้าย) · แต่ละแถบวางของแต่ละกะในคอลัมน์ของกะนั้น */
-var _ssShow=null;   // จอแคบ: ฝั่งที่เปิดดู (ครั้งแรก = กะตอนนี้)
+var _ssShow=null;   // จอแคบ: ฝั่งที่เปิดดู (ครั้งแรก = กะตอนนี้ · พนักงาน = กะของตัวเอง)
 function ssIds(){
   var ids=L.shiftsOn(nowShift().date,defs()).map(function(x){return x.id;});
   WmsShifts.IDS.forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});
@@ -1356,15 +1379,17 @@ function ssSplit(slots,fn){
   return ssCells(function(id){return by[id]||'';});
 }
 function ssShow(i){_ssShow=i;ssMark();}
+/* พนักงานที่มีกะวันนี้ — ของวันนี้ลงในหน้าวันนี้ กล่องนี้เหลือที่ลืมกรอกของวันก่อน */
+function ssBack(slots){var d=nowShift().date;return soloDay()?slots.filter(function(s){return s.missing&&s.date<d;}):slots;}
 /* หัวคอลัมน์ + ซ่อนทั้งก้อนเมื่อไม่มีอะไรให้กรอก + จุดส้มบนแท็บ (จอแคบ) */
 function ssMark(){
   var w=el('ssplit'),any=['ox-bar','ord-bar','ot-bar','done-bar'].some(function(id){return el(id).innerHTML!=='';});
   w.hidden=!any;el('ss-box').hidden=!any;if(!any)return;
   // บรรทัดที่พับไว้ — ลืมกรอกย้อนหลังกี่อย่าง (แถว .miss ของ OS เสริม / ออเดอร์ / งานเสร็จ)
   var miss=w.querySelectorAll('.oxr.miss').length;
-  el('ss-sum').innerHTML='<span>📋 รายกะ · OS เสริม · ออเดอร์ · OT · งานเสร็จ</span>'+(miss?'<span class="ss-miss">ค้างย้อนหลัง '+miss+'</span>':'');
+  el('ss-sum').innerHTML='<span>📋 '+(soloDay()?'กรอกย้อนหลัง · OT ของ OS':'รายกะ · OS เสริม · ออเดอร์ · OT · งานเสร็จ')+'</span>'+(miss?'<span class="ss-miss">'+(soloDay()?'ลืมกรอก ':'ค้างย้อนหลัง ')+miss+'</span>':'');
   var n=nowShift(),ids=ssIds();
-  if(_ssShow===null||_ssShow>=ids.length)_ssShow=Math.max(0,ids.indexOf(n.shift));
+  if(_ssShow===null||_ssShow>=ids.length){var my=soloDay();_ssShow=Math.max(0,ids.indexOf(my?my.shifts[0].id:n.shift));}
   w.dataset.show=_ssShow;
   el('ss-h').innerHTML=ids.map(function(id,i){
     var sh=WmsShifts.shift(defs(),n.date,id),need=!!w.querySelector('.shc[data-col="'+i+'"] .oxr.need');
@@ -1379,7 +1404,7 @@ function renderOx(){
   var a=document.activeElement;
   if(a&&a.tagName==='INPUT'&&bar.contains(a))return;   // กำลังพิมพ์ตัวเลขอยู่ — ไม่วาดทับ
   if(!Array.isArray(data.employees)){bar.innerHTML='';ssMark();return;}
-  bar.innerHTML=ssSplit(L.oxSlots(data.osExtra,new Date(),defs()),function(s){
+  bar.innerHTML=ssSplit(ssBack(L.oxSlots(data.osExtra,new Date(),defs())),function(s){
     var k=jsAttr(s.date)+','+jsAttr(s.shift);
     var t=s.today?'👥 <b>OS เสริม</b> วันนี้':'⚠ ลืมกรอก OS เสริม · '+shortDay(s.date);
     var h='<div class="oxr '+(s.missing?'need miss':s.got!==null?'ok':'')+'">'+
@@ -1417,7 +1442,7 @@ function renderOrd(){
   if(a&&a.tagName==='INPUT'&&bar.contains(a))return;   // กำลังพิมพ์อยู่ — ไม่วาดทับ
   if(!Array.isArray(data.employees)){bar.innerHTML='';ssMark();return;}
   var worked=function(d){var h=headOf(d,WmsShifts.order(defs(),d)[0]);return !h||h.total>0;};
-  bar.innerHTML=ssSplit(L.ordersSlots(log(),new Date(),defs(),2,worked),function(s){
+  bar.innerHTML=ssSplit(ssBack(L.ordersSlots(log(),new Date(),defs(),2,worked)),function(s){
     var r=s.rec,at=dnAttr(s),num=function(f,v){return '<input type="number" inputmode="numeric" min="0" data-f="'+f+'"'+at+
       ' value="'+(typeof v==='number'?v:'')+'" aria-label="'+(f==='orders'?'ออเดอร์':'ชิ้น')+' '+esc(s.date)+'">';};
     var ins='<label class="oxr-in">ออเดอร์ '+num('orders',r&&r.orders)+'</label><label class="oxr-in">ชิ้น '+num('pieces',r&&r.pieces)+'</label>';
@@ -1476,6 +1501,8 @@ function otPeople(){return (data.employees||[]).map(function(p){return {name:p.n
 function otTip(o){
   return o.people.map(function(p){return (p.nick||p.name)+' '+p.h;}).concat(o.os.hours?['OS เสริม '+RosterCalc.osOtText(o.os)]:[]).join(' · ');
 }
+/* ชั่วโมง OT เฉพาะ OS (ประจำ + เสริม) */
+function otOsSum(o){return Math.round((o.people.reduce(function(n,p){return n+(p.os?p.h:0);},0)+(o.os.hours||0))*100)/100;}
 function otKey(d,sh){return d+'|'+sh;}
 function otEntry(k,make){var m=oxMap();if(!m[k]&&make)m[k]={};return m[k]||null;}
 function otReady(){return Array.isArray(data.employees)&&!!window.RosterCalc;}
@@ -1545,7 +1572,9 @@ function otFill(){
     return '<button type="button" class="rc'+(on?' on':'')+'" data-g="other" aria-pressed="'+on+'" onclick="otGo('+jsAttr(x.date)+','+jsAttr(x.shift)+')">'+x.lbl+' '+shName(x)+'</button>';}).join('');
   var h='';
   // 1) ของฉัน — กดตัวเลขเดียวจบ
-  if(me){
+  var my=soloDay();
+  if(me&&my&&my.day===d)h+='<div class="ot-sec"><div class="ot-st">OT ของฉัน<span class="hint">ลงในหน้าวันนี้ที่เดียว</span></div><a class="btn-s" href="'+esc(homeUrl('#ot'))+'">⏱ ไปลง OT ของฉัน ›</a></div>';
+  else if(me){
     var mh=otHOf(d,me.name),oa=log()['otans-'+d+'-'+me.name],ans=!!oa&&oa.kind==='otans',mine=o.people.some(function(p){return p.name===me.name;}),at=mh&&!mine?otShiftOf(d,me.name):'';
     h+='<div class="ot-sec"><div class="ot-st">OT ของฉัน · '+esc(me.nick||me.name)+
       (at?'<span class="hint">ตอนนี้นับอยู่'+shName({date:d,shift:at})+' '+mh+' ชม. — กดใหม่ = ย้ายมากะนี้</span>':!mh&&!ans?'<span class="hint">ยังไม่ได้ตอบ — ไม่มีก็กด ไม่มี</span>':'')+'</div>'+
@@ -1682,12 +1711,13 @@ function renderOt(){
   var days=L.otDays(new Date(),defs()),dy=_otDay==='yday'?days.yday:days.today;
   var lbl=_otDay==='yday'?'เมื่อวาน '+shortDay(dy.date):'วันนี้',
     swap='<button type="button" class="btn-s" onclick="otSwap()">'+(_otDay==='yday'?'วันนี้ ▶':'◀ เมื่อวาน')+'</button>';
+  var osOnly=_otDay!=='yday'&&!!soloDay();   // OT ของฉันวันนี้ลงในหน้าวันนี้ — แถบนี้นับแค่ของ OS
   bar.innerHTML=dy.shifts.length?ssCells(function(id){
     if(dy.shifts.indexOf(id)<0)return '';
-    var o=RosterCalc.otOf(data,dy.date,id);
-    return '<div class="oxr"><span class="oxr-t">⏱ <b>OT</b> · '+lbl+'</span>'+
-      '<button type="button" class="ot-chip'+(o.total?' has':'')+'" onclick="otOpen('+jsAttr(dy.date)+','+jsAttr(id)+')" title="'+esc(o.total?otTip(o):'ยังไม่มี OT — กดเพื่อกรอก')+'">'+
-        (o.total?'รวม <b>'+o.total+'</b> ชม.':'ยังไม่มี')+' ✎</button>'+swap+'</div>';
+    var o=RosterCalc.otOf(data,dy.date,id),tot=osOnly?otOsSum(o):o.total;
+    return '<div class="oxr"><span class="oxr-t">⏱ <b>OT'+(osOnly?' ของ OS':'')+'</b> · '+lbl+'</span>'+
+      '<button type="button" class="ot-chip'+(tot?' has':'')+'" onclick="otOpen('+jsAttr(dy.date)+','+jsAttr(id)+')" title="'+esc(o.total?otTip(o):'ยังไม่มี OT — กดเพื่อกรอก')+'">'+
+        (tot?'รวม <b>'+tot+'</b> ชม.':'ยังไม่มี')+' ✎</button>'+swap+'</div>';
   }):'';
   ssMark();
   if(_ot&&!el('ot-sheet').contains(document.activeElement))otFill();   // ข้อมูลจากเครื่องอื่นเข้ามา — วาดแผ่นใหม่ถ้าไม่ได้พิมพ์อยู่
@@ -1718,7 +1748,7 @@ function renderDone(){
   if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')&&bar.contains(a))return;   // กำลังกรอกอยู่ — ไม่วาดทับ
   if(!Array.isArray(data.employees)){bar.innerHTML='';ssMark();return;}
   var now=new Date(),worked=function(d,sh){var h=headOf(d,sh);return !h||h.total>0;};
-  bar.innerHTML=ssSplit(L.doneSlots(log(),now,defs(),2,worked),function(s){
+  bar.innerHTML=ssSplit(ssBack(L.doneSlots(log(),now,defs(),2,worked)),function(s){
     var sh=WmsShifts.shift(defs(),s.date,s.shift),k=jsAttr(s.date)+','+jsAttr(s.shift),r=s.rec,at=dnAttr(s);
     if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกด งานเสร็จ · '+shortDay(s.date)+' · เลิกตามกะ '+esc(sh.end)+'</span>'+
       '<label class="oxr-in">เสร็จกี่โมง <input type="time" data-f="time"'+at+'></label>'+
@@ -1798,7 +1828,10 @@ function renderWho(){
   if(bar.contains(document.activeElement))return;   // กำลังเลือกอยู่ — ไม่วาดทับ
   var n=nowShift(),o=whoOpts(n.date,n.shift,devWho(),false),now='<span class="who-now">'+(window.WmsShifts&&ssIds().indexOf(n.shift)?'🌙':'☀️')+' '+shName(n)+' · ตอนนี้</span>';
   // ⏱ OT ของฉัน — กดแล้วเปิดแผ่น OT (ไม่รู้ว่าเป็นใคร = ปุ่ม OT ของกะ)
-  if(otReady()){var me=otMe(),mh=me?otHOf(L.otDays(new Date(),defs()).today.date,me.name):0;
+  var my=soloDay();
+  if(my){var s=my.shifts.filter(function(x){return !x.ended;})[0]||my.shifts[my.shifts.length-1];
+    now='<span class="who-now">'+(ssIds().indexOf(s.id)?'🌙':'☀️')+' '+esc(s.name)+' · '+esc(s.time)+'</span>';}
+  else if(otReady()){var me=otMe(),mh=me?otHOf(L.otDays(new Date(),defs()).today.date,me.name):0;
     now+='<button type="button" class="who-ot'+(mh?' has':'')+'" onclick="otOpen()">⏱ OT'+(me?' ของฉัน'+(mh?' <b>'+mh+'</b> ชม.':''):'')+'</button>';}
   if(o)bar.innerHTML=now+'<label class="who-sel" title="บันทึกในชื่อ — เลือกครั้งเดียว เครื่องนี้จำไว้"><span aria-hidden="true">✍️</span><select id="who-sel" aria-label="บันทึกในชื่อ" onchange="setWho(this.value)">'+o+'</select></label>';
   else bar.innerHTML=author()?now+'<span class="who-sel"'+(isStaff()?' title="บัญชีของคุณ — บันทึกในชื่อนี้เสมอ"':'')+'>✍️ <b>'+esc(author())+'</b>'+(isStaff()?' <span aria-hidden="true">🔒</span>':'')+'</span>':'';
@@ -1823,8 +1856,14 @@ function csTarget(now){
   var open=pend.filter(function(s){return s.over<0;}).sort(function(a,b){return b.over-a.over;})[0];
   return open||pend[pend.length-1]||ss[ss.length-1];
 }
+/* พนักงาน: กะของฉันวันนี้ที่ยังไม่ปิด · ปิดครบแล้ว = กะล่าสุดของฉัน */
+function soloTarget(my){
+  var ss=my.shifts.map(function(x){var sh=WmsShifts.shift(defs(),my.day,x.id);
+    return {date:my.day,shift:x.id,rec:L.doneOf(log(),my.day,x.id),sh:sh,over:Date.now()>=x.endMs?1:-1};});
+  return ss.filter(function(x){return !x.rec;})[0]||ss[ss.length-1];
+}
 function renderClose(){
-  var bar=el('close-bar'),t=csTarget(new Date());
+  var bar=el('close-bar'),my=soloDay(),t=my?soloTarget(my):csTarget(new Date());
   if(!t){bar.className='close-bar no-print';bar.innerHTML='';return;}
   var nm=esc(L.shiftName(t,defs())),k=jsAttr(t.date)+','+jsAttr(t.shift);
   if(t.rec){
@@ -1835,7 +1874,7 @@ function renderClose(){
   }
   bar.className='close-bar'+(t.over>0?' late':'')+' no-print';
   bar.innerHTML='<span class="cb-t"><b>'+nm+'</b> · เลิก '+esc(t.sh.end)+(t.over>0?' · <b>เลยเวลาแล้ว</b>':'')+'</span>'+
-    '<button type="button" class="cb-go" onclick="csOpen('+k+')">🏁 ปิดกะ</button>';
+    (my?'<a class="cb-go" href="'+esc(homeUrl('#close'))+'">🏁 ไปปิดกะ ›</a>':'<button type="button" class="cb-go" onclick="csOpen('+k+')">🏁 ปิดกะ</button>');
 }
 function csOpen(d,sh){
   _cs={date:d,shift:sh};csFill();
@@ -1871,7 +1910,8 @@ function csFill(){
   rows.push(csRow('<label for="cs-time">เสร็จกี่โมง</label>','<input type="time" id="cs-time" value="'+esc(rec?rec.time:hhmm(now))+'"><span class="hint">เลิกตามกะ '+esc(sh.end)+'</span>'));
   rows.push('<div class="cs-r" id="cs-why-r" hidden><div class="cs-l"><label for="cs-why">เลิกช้าเพราะ</label></div><div class="cs-c"><select id="cs-why">'+reasonOpts(rec&&rec.reason||'')+'</select></div></div>');
   // ออเดอร์ของวัน — กะแรกของวันกรอก (จัดงานรอบ cutoff สุดท้าย) · ยังไม่มีใช้ยอดที่เครื่องนี้ดึงไว้วันนี้
-  if(WmsShifts.order(defs(),d)[0]===s){
+  // พนักงานลงยอดแยกในหน้าวันนี้ (หลัง cutoff) — ยังไม่มียอดไม่ถามตรงนี้ จะได้แก้เวลาได้โดยไม่ติดช่องออเดอร์
+  if(WmsShifts.order(defs(),d)[0]===s&&(!soloDay()||L.ordersOf(log(),d))){
     var o=L.ordersOf(log(),d),pre=o||dayOrders(d),nv=function(v){return typeof v==='number'?v:'';};
     rows.push(csRow('<label for="cs-ord">ออเดอร์วันนี้</label>',
       '<input type="number" id="cs-ord" inputmode="numeric" min="0" placeholder="ออเดอร์" value="'+(pre?nv(pre.orders):'')+'">'+
@@ -1887,8 +1927,8 @@ function csFill(){
     var x=oxMap()[d+'|'+s]||{},req=typeof x.req==='number'?x.req:0,got=typeof x.got==='number'?x.got:null,ov=got!==null?(got>0?'yes':'no'):(req>0?'':'no');
     rows.push(csRow('OS เสริมมา'+(req>0?'<span class="hint">ขอไว้ '+req+' คน</span>':''),csSeg('cs-ox',ov,'OS เสริมมาไหม')+
       '<label class="cs-n" id="cs-ox-n"'+(ov==='yes'?'':' hidden')+'><input type="number" id="cs-oxn" inputmode="numeric" min="0" max="99" aria-label="OS เสริมมากี่คน" value="'+(got?got:req||'')+'"> คน</label>'));
-    // OT — กด มี แล้วบันทึก จะเปิดแผ่น ⏱ OT ให้ใส่รายคน / ชื่อ OS เสริม
-    if(window.RosterCalc){
+    // OT — กด มี แล้วบันทึก จะเปิดแผ่น ⏱ OT ให้ใส่รายคน / ชื่อ OS เสริม (พนักงานลงของตัวเองในหน้าวันนี้)
+    if(window.RosterCalc&&!soloDay()){
       var ot=RosterCalc.otOf(data,d,s);
       rows.push(ot.total?csRow('OT','<span>มี รวม <b>'+ot.total+'</b> ชม. ✓</span><span class="hint">แก้ที่ปุ่ม ⏱ OT ด้านบน</span>'):csRow('OT',csSeg('cs-ot','no','มี OT ไหม')));
     }
@@ -3457,8 +3497,10 @@ function showPage(id,btn){
   if(id==='month')renderMonth();else render();
 }
 
-// รู้แล้วว่าเป็นบัญชีอะไร (เปิดครั้งแรกในเครื่องนี้ยังไม่รู้) — วาดแถบชื่อ / ปุ่มปิดกะใหม่ พนักงานจะได้ไม่เห็นช่องเลือกชื่อ
-if(window.TeamGate&&TeamGate.ready)TeamGate.ready.then(function(){renderWho();renderClose();});
+// รู้แล้วว่าเป็นบัญชีอะไร (เปิดครั้งแรกในเครื่องนี้ยังไม่รู้) — วาดใหม่ทั้งหน้า พนักงานได้หน้าของตัวเอง ไม่เห็นช่องเลือกชื่อ
+if(window.TeamGate&&TeamGate.ready)TeamGate.ready.then(function(){_ssShow=null;render();});
+// ไปปิดกะที่หน้าวันนี้แล้วกดย้อนกลับ — เบราว์เซอร์คืนหน้านี้แบบเก่าที่จำไว้ ต้องโหลดใหม่ ไม่งั้นยังขึ้นว่ายังไม่ปิด
+window.addEventListener('pageshow',function(e){if(e.persisted)location.reload();});
 // ── เก็บบนแอปทีม (Supabase ของทีม) ชุดเดียวกับตารางกะ — ทุกกะทุกเครื่องเห็นสมุดเดียวกัน ──
 // แก้แล้วเก็บในเครื่องก่อนเสมอ ส่งขึ้นเฉพาะก้อนเดือนที่แก้ (team-sync.js) · เน็ตหลุดก็ใช้ต่อได้ ส่งทีหลัง
 var sync=window.TeamSync&&window.TeamGate?TeamSync.create({

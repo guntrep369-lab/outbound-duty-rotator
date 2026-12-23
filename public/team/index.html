@@ -1097,7 +1097,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   });
 
   /* ── ในแอป ── */
-  window.addEventListener('hashchange', function () { if (!$('v-app').hidden) openTab(tabFromHash()); });
+  window.addEventListener('hashchange', function () { qkHash(); if (!$('v-app').hidden) openTab(tabFromHash()); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && tab === 'home' && !$('v-app').hidden) renderHome(); });   // กดย้อนกลับมาจากสมุดกะ — ข้อมูลในเครื่องอาจใหม่กว่า
   async function openTab(t) {
     tab = t;
     if (((t === 'setup' || t === 'tasks') && !isHead()) || (t === 'team' && isStaff())) t = tab = 'home';
@@ -1165,6 +1166,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
     storeSum(); loadPts(); rmLoad(); fuelLoad();
+    if (qkWant && t && staff && qkOn()) qkGo();
   }
   /** พนักงาน: กะของฉันวันนี้ · ปิดกะหรือยัง · OT / ปิดกะ / แต้มพาสปอร์ต เดือนนี้ — เหตุผลให้เปิดแอปทุกวัน */
   var myPts = null, ptsAt = 0;
@@ -1315,7 +1317,19 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /* ── บันทึกในหน้านี้ (team-quick.js): แตะแถว = กางฟอร์มใต้แถว บันทึกแล้วหุบ ──
      qk = ฟอร์มที่กางอยู่ {key: 'close|<กะ>' | 'ot' | 'orders' | 'prob', k, c: {day, shift}, f: ค่าในช่อง, e: ที่ผิด} · null = ไม่ได้กาง
      ค่าในช่องอยู่ใน qk.f วาดหน้าใหม่ก็ไม่หาย · บันทึก = อ่านข้อมูลในเครื่องใหม่ก่อนเขียน แล้วส่งขึ้นแอปทีมทันที */
-  var QK = window.TeamQuick, qk = null, qkDay = '', qkMy = null, qkShow = false, qkTimer = 0;
+  var QK = window.TeamQuick, qk = null, qkDay = '', qkMy = null, qkShow = false, qkTimer = 0, qkRows = [], qkWant = '';
+  /** ลิงก์จากสมุดกะ (#close = ปิดกะ · #ot = OT ของฉัน) — จำไว้ก่อน รู้ว่าใครล็อกอินแล้วค่อยกาง แล้วล้าง # (รีเฟรชไม่กางซ้ำ) */
+  function qkHash() {
+    var h = /^#(close|ot)$/.exec(location.hash);
+    if (h) { qkWant = h[1]; history.replaceState(null, '', location.pathname + location.search); }
+  }
+  qkHash();
+  function qkGo() {
+    var w = qkWant, rs = qkRows.filter(function (r) { return r.k === w; }), r = rs.filter(function (y) { return !y.done; })[0] || (w === 'ot' ? rs[0] : null);
+    qkWant = '';
+    if (r) { if (r.done) qkShow = true; qkOpen(w === 'close' ? 'close|' + r.sh : w); }
+    else qkSay(rs[0] ? rs[0].label + ' — ' + rs[0].hint : 'วันนี้ไม่มีกะของคุณในตารางกะ');
+  }
   function qkOn() { var m = myMember(); return !!(QK && isStaff() && m && m.emp); }
   function qkTyping() { var a = document.activeElement, b = $('qk-box'); return !!(qk && b && a && b.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
   /** ขึ้นวันใหม่ / กะนั้นไม่ใช่ของฉันแล้ว — ฟอร์มที่กางค้างไว้เป็นของวันเก่า ปิดทิ้ง */
@@ -1326,6 +1340,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   /** กางฟอร์มค้างไว้ แล้วเพื่อนกดปิดกะ / ลงยอดจากเครื่องอื่นไปก่อน — หุบแล้วบอกว่าใครทำ */
   function qkGone(rows) {
+    qkRows = rows;
     var r = qk && (qk.k === 'close' || (qk.k === 'orders' && !qk.f.edit)) && rows.filter(function (y) { return y.done && qk.key === (y.k === 'close' ? 'close|' + y.sh : y.k); })[0];
     if (r) { qk = null; qkSay(r.label + ' — ' + r.hint); }
   }

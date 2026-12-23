@@ -1028,14 +1028,14 @@ describe('สมุดกะ — กรอกแยกฝั่ง กะเช�
   it('คอลัมน์เรียงตามกะของวันนี้ แต่ละรายการลงคอลัมน์ของกะตัวเอง', () => {
     expect(html).toContain('var ids=L.shiftsOn(nowShift().date,defs()).map(function(x){return x.id;});');
     expect(html).toContain("var by={};slots.forEach(function(s){by[s.shift]=(by[s.shift]||'')+fn(s);});");
-    ['L.oxSlots(', 'L.ordersSlots(', 'L.doneSlots('].forEach(f => expect(html).toContain('bar.innerHTML=ssSplit(' + f));
+    ['L.oxSlots(', 'L.ordersSlots(', 'L.doneSlots('].forEach(f => expect(html).toContain('bar.innerHTML=ssSplit(ssBack(' + f));
     // OT กางช่องกรอกในฝั่งของกะนั้น
     expect(html).toContain("onclick=\"otOpen('+jsAttr(dy.date)+','+jsAttr(id)+')\"");
   });
   it('จอแคบเหลือฝั่งเดียว เปิดที่กะตอนนี้ กดหัวกะสลับ · จุดส้มบอกว่าอีกฝั่งยังมีช่องค้าง', () => {
     expect(html).toContain('@container (max-width:620px)');
     expect(html).toContain('.ssplit[data-show="0"] .shc[data-col="1"],.ssplit[data-show="1"] .shc[data-col="0"]{display:none}');
-    expect(html).toContain('_ssShow=Math.max(0,ids.indexOf(n.shift));');
+    expect(html).toContain('_ssShow=Math.max(0,ids.indexOf(my?my.shifts[0].id:n.shift));');   // พนักงานเปิดที่กะของตัวเอง
     expect(html).toContain('.ss-tab.need:not(.on) .ss-dot{display:inline-block}');
   });
   it('ไม่มีอะไรให้กรอก ซ่อนทั้งก้อน · ทุกแถบเรียก ssMark หลังวาด', () => {
@@ -1155,7 +1155,7 @@ describe('สมุดกะ — มือถือใช้ง่าย: ปุ
     expect(fn('mayDelete')).toContain("if(!isStaff()||String((e&&e.by)||'')===acctName())return true;");
     expect(fn('delEntry')).toContain('if(!e||!mayDelete(e))return;');
     expect(fn('errDel')).toContain('!mayDelete(log()[_errEdit])');
-    expect(html).toContain('TeamGate.ready.then(function(){renderWho();renderClose();});');
+    expect(html).toContain('TeamGate.ready.then(function(){_ssShow=null;render();});');
     expect(html).toContain("txt=info.staff?'พนักงานแก้ได้แค่สมุดกะ");
   });
   it('สีโหมดมืดของปุ่มปิดกะ / ไม่มี-มี', () => {
