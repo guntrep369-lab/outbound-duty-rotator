@@ -53,6 +53,11 @@
   }
   function nameOf(k) { return k.slice(PREFIX.length).split('/')[0]; }
 
+  /** ก้อนเดือนที่ไม่เหลือช่องเลย ({}) = ไม่มีก้อน — พนักงานส่ง null ไม่ได้ (ฐานรับแต่ก้อนที่เป็นช่อง) จึงส่ง {} แทน */
+  function noEmpty(r) {
+    return kind(r.k) === 'map' && r.v && typeof r.v === 'object' && !Array.isArray(r.v) && !Object.keys(r.v).length ? Object.assign({}, r, { v: null }) : r;
+  }
+
   /** ข้อมูลทั้งชุด → ก้อน {k: ค่า} · ส่วนที่เป็นช่องไม่มีช่องเลยในเดือนนั้น = ไม่มีก้อน */
   function split(d) {
     d = asObj(d);
@@ -281,7 +286,7 @@
 
     /** @returns {Promise<'wait'|'empty'|boolean>} true = ได้ของใหม่มา */
     async function pull() {
-      var rows = (await db.kvSince(st.rev)).filter(function (r) { return kind(r.k); });
+      var rows = (await db.kvSince(st.rev)).filter(function (r) { return kind(r.k); }).map(noEmpty);
       if (!st.synced && !rows.some(function (r) { return kind(r.k) !== 'meta' && r.v !== null; })) return 'empty';
       var top = st.rev;
       rows.forEach(function (r) { if (r.rev > top) top = r.rev; });
@@ -318,12 +323,12 @@
       say('saving');
       for (var i = 0; i < items.length; i += CHUNK) {
         var part = items.slice(i, i + CHUNK);
-        var r = await db.kvSave(part, o.me());
+        var r = await db.kvSave(role !== 'staff' ? part : part.map(function (it) { return it.v === null ? { k: it.k, v: {}, base: it.base } : it; }), o.me());
         if (r && r.conflict) {
           if (!o.canApply()) return 'wait';
           // rev 0 = ที่เก็บไม่มีก้อนนี้ (ฉบับที่เครื่องนี้จำไว้ไม่มีแล้ว) — ลืมฉบับเก่า รอบหน้าส่งเป็นก้อนใหม่
           r.conflict.forEach(function (x) { if (!(x.rev > 0)) delete st.base[x.k]; });
-          mergeRows(r.conflict.filter(function (x) { return x.rev > 0; }));
+          mergeRows(r.conflict.filter(function (x) { return x.rev > 0; }).map(noEmpty));
           return 'again';
         }
         part.forEach(function (it) { st.base[it.k] = { rev: r.revs[it.k], v: it.v }; });

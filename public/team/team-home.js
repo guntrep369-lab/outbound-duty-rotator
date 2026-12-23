@@ -114,7 +114,7 @@
       var hint = done ? (mine ? 'ปิดแล้ว ' + (e.time || '') : (e.by || 'มีคน') + ' ปิดแล้ว ' + (e.time || ''))
         : ms >= s.endMs ? 'เลยเวลาเลิกแล้ว' + (pt.can ? ' · ได้แต้มถึง ' + hhmm(due) : '')
         : 'หลัง ' + s.end + ' · อีก ' + leftText(s.endMs - ms);
-      rows.push({ k: 'close', ic: '🏁', label: 'ปิด' + s.name, hint: hint.trim(), pts: done ? 0 : pt.can, got: pt.got, late: pt.late,
+      rows.push({ k: 'close', sh: s.id, ic: '🏁', label: 'ปิด' + s.name, hint: hint.trim(), pts: done ? 0 : pt.can, got: pt.got, late: pt.late,
         done: done, due: !done && ms >= s.endMs - NEAR, href: 'shiftlog/' });
     });
     if (my.shifts.length) {

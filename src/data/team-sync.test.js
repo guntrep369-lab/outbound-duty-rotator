@@ -326,6 +326,27 @@ describe('สิทธิ์และเน็ต', () => {
     expect(db.saves).toEqual([]);
   });
 
+  it('พนักงานลบช่องสุดท้ายของเดือน (OT 2 ชม. → ไม่มี) — ฐานรับ · ไม่ค้างส่งซ้ำ · เครื่องอื่นเห็นว่าว่าง', async () => {
+    const db = await backend();
+    const a = device(db, { data: DATA });
+    await a.sync.importData(DATA, { from: 'sheet' });
+    const s = device(db, { role: 'staff', me: 'ต้น' });
+    await s.sync.sync();
+    await s.edit((d) => { d.ot['2026-12-18|สมชาย'] = 2; });
+    await s.sync.sync(); await a.sync.sync();
+    expect(a.data.ot['2026-12-18|สมชาย']).toBe(2);
+    await s.edit((d) => { delete d.ot['2026-12-18|สมชาย']; });
+    await s.sync.sync();
+    expect(s.last()).toBe('saved');
+    db.saves.length = 0;
+    await s.sync.sync(); await a.sync.sync(); await a.sync.sync();
+    expect(db.saves).toEqual([]);
+    expect(a.data.ot).toEqual(DATA.ot);
+    await a.edit((d) => { d.ot['2026-12-19|สมชาย'] = 1; });
+    await a.sync.sync(); await s.sync.sync();
+    expect(s.data.ot['2026-12-19|สมชาย']).toBe(1);
+  });
+
   it('พนักงาน (staff) — ส่งแค่ก้อนสมุดกะ / OT · แก้ตารางกะในเครื่องถูกคืนเป็นของทีม', async () => {
     const db = await backend();
     const a = device(db, { data: DATA });

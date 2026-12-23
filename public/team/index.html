@@ -494,6 +494,35 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .hm-row.done{opacity:.55}
 .hm-row.done b{text-decoration:line-through}
 .hm-row.done .hm-pt{background:none;color:var(--wms-success)}
+/* กางฟอร์มในแถว (team-quick.js) — ปิดกะ / OT / ยอดออเดอร์ / ออเดอร์ติดปัญหา บันทึกในหน้านี้เลย */
+.hm-row.open{opacity:1;background:none}
+.hm-row.open b{text-decoration:none}
+.hm-row[aria-expanded] .hm-go{transition:transform .15s;transform:rotate(90deg)}
+.hm-row[aria-expanded=true] .hm-go{transform:rotate(-90deg)}
+.hm-ed{flex-shrink:0;font-size:13px;color:var(--wms-text);text-decoration:underline}
+.hm-card,.hm-ok{scroll-margin-top:68px}
+.qk{padding:2px 14px 14px}
+.qk-q{display:block;margin:12px 0 5px;font-size:13.5px;font-weight:600;color:var(--wms-text)}
+.qk-q small{font-size:12px;font-weight:400;color:var(--wms-muted)}
+.qk-cs{display:flex;flex-wrap:wrap;gap:8px}
+.qk-c{min-height:44px;min-width:58px;padding:8px 14px;border:1px solid var(--wms-border2);border-radius:999px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:14.5px;cursor:pointer}
+.qk-c.on{border-color:var(--wms-primary);background:var(--wms-primary-light);color:var(--wms-primary);font-weight:700}
+.qk-i{display:block;width:100%;min-height:46px;box-sizing:border-box;padding:8px 12px;border:1px solid var(--wms-border2);border-radius:10px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:16px}
+.qk-i[type=time]{-webkit-appearance:none;appearance:none}
+.qk-i.bad,.qk-cs.bad{outline:2px solid #DC2626;outline-offset:2px;border-radius:10px}
+.qk-c:focus-visible,.qk-i:focus-visible,.hm-row:focus-visible,.hm-okb:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.hm-row:focus-visible{outline-offset:-2px}
+.qk-e{margin:10px 0 0;font-size:13.5px;font-weight:600;color:#B91C1C}
+.qk-e:empty{display:none}
+.btn.qk-go{display:block;width:100%;min-height:48px;margin-top:14px;border-radius:12px;font-size:16px;font-weight:700}
+.qk-lk{margin:12px 0 0;text-align:center;font-size:13px}
+.qk-lk a{display:inline-block;padding:8px;color:var(--wms-primary)}
+.btn.hm-add{width:100%;min-height:48px;border-radius:12px;font-size:15px;font-weight:600}
+.hm-okb{margin-left:auto;min-height:44px;padding:4px 12px;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.qk-toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:11px 18px;border-radius:12px;background:#065F46;color:#fff;font-size:14.5px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.25)}
+.qk-toast:empty{display:none}
+@media (max-width:1023px){.qk-toast{bottom:calc(92px + env(safe-area-inset-bottom))}}
+html.tm-dark .qk-e{color:#FCA5A5}
 .hm-ok{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #A7F3D0;border-radius:12px;background:#ECFDF5;color:#047857;font-size:15px;font-weight:600}
 .hm-ok img,.hm-good img{width:44px;height:44px;object-fit:contain;flex-shrink:0;margin:-6px 0}
 .hm-off{display:flex;align-items:center;gap:12px}
@@ -675,7 +704,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <p class="tm-data" id="home-data" hidden></p>
       <div class="tk-home" id="td-tasks" hidden></div>
       <div id="td-body"></div>
-      <div class="td-acts">
+      <div class="qk-toast" id="qk-toast" role="status"></div>
+      <div class="td-acts" id="td-acts">
         <a class="btn pri" data-go="shiftlog" data-h="#add" href="shiftlog/#add">＋ ออเดอร์ติดปัญหา</a>
         <a class="btn" data-lead data-go="shiftlog" href="shiftlog/">🏁 งานเสร็จ · 📦 ออเดอร์</a>
         <a class="btn" data-lead data-go="roster" href="roster/">📅 ตารางกะ</a>
@@ -781,6 +811,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="shiftlog/shiftlog.js"></script>
 <script src="team-today.js"></script>
 <script src="team-home.js"></script>
+<script src="team-quick.js"></script>
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
@@ -1114,6 +1145,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('td-greet').textContent = staff ? 'สวัสดี ' + (myNick(d) || (m && m.name) || '') : (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
     [].forEach.call(document.querySelectorAll('.td-acts [data-lead]'), function (a) { a.hidden = staff; });
+    // พนักงานจดออเดอร์ในหน้านี้ได้เลย (ปุ่มอยู่ใต้รายการ) — บัญชีที่ยังไม่ผูกชื่อใช้ปุ่มเดิมไปสมุดกะ
+    $('td-acts').hidden = !!(t && staff && qkOn());
+    // กำลังพิมพ์ในฟอร์มที่กางอยู่ — ของใหม่มาอย่าวาดทับ (แป้นพิมพ์ / วงล้อเวลาจะหุบ) รอบหน้าค่อยวาด
+    if (t && staff && qkTyping()) { renderData(); shell(); return; }
     hmStar = null;
     $('td-body').innerHTML = t && staff ? staffHome(t, d, now)
       : t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
@@ -1184,6 +1219,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (!emp) return '<div class="hm"><div class="hm-card"><div class="hm-h"><b>บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ</b></div>' +
       '<div class="hm-me"><div class="hm-sub">บอกหัวหน้าให้ผูกชื่อ — แล้วหน้านี้จะขึ้นกะและงานของคุณ</div></div></div>' + hmStore() + '</div>';
     var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null;
+    qkCheck(my);
     if (ptsOn()) {
       try {
         var w = TeamPts.wallet(PTS.d, d, PTS.reqs, now, null, PTS.picks), row = w.st.people.filter(function (r) { return r.name === emp; })[0];
@@ -1199,19 +1235,31 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       fuelRow = { done: !!(rec && rec.ret_at), hint: !rec ? 'เวรวันนี้ · กดในการ์ดด้านล่าง' : rec.ret_at ? 'ไป ' + rec.arr_at + ' · กลับ ' + rec.ret_at : 'ถึงปั๊ม ' + rec.arr_at + ' · ยังไม่กดกลับคลัง' };
     }
     var x = H.todo({ R: d, emp: emp, now: now, my: my, A: A, evs: evs, full: full, fuel: fuelRow, rm: rmAsk });
+    qkGone(x.rows);
     function rowHtml(r) {
       var pt = r.done ? (r.got ? '<span class="hm-pt">+' + r.got + '</span>' : '') : r.pts ? '<span class="hm-pt">+' + r.pts + '</span>' : '';
       var inner = '<span class="hm-ic" aria-hidden="true">' + r.ic + '</span><span class="hm-t"><b>' + esc(r.label) + '</b>' + (r.hint ? '<small>' + esc(r.hint) + '</small>' : '') + '</span>' +
         pt + (r.done ? '' : '<span class="hm-go" aria-hidden="true">›</span>');
       var cls = 'hm-row' + (r.done ? ' done' : '') + (r.due ? ' due' : '');
+      // ปิดกะ / OT / ยอดออเดอร์ กางฟอร์มใต้แถว · ปิดกะแล้วแก้ในสมุดกะ
+      if (qkOn() && (r.k === 'ot' || r.k === 'orders' || (r.k === 'close' && !r.done))) {
+        var key = r.k === 'close' ? 'close|' + r.sh : r.k, open = qk && qk.key === key;
+        return '<button type="button" class="' + cls + (open ? ' open' : '') + '" data-qk="' + key + '" aria-expanded="' + open + '"' + (open ? ' aria-controls="qk-box"' : '') + '>' +
+          (r.done ? inner + '<span class="hm-ed">แก้</span>' : inner) + '</button>' + (open ? qkBox(d) : '');
+      }
       if (r.k === 'fuel') return r.done ? '<a class="' + cls + '" href="fuel/' + Q + '">' + inner + '</a>' : '<button type="button" class="' + cls + '" data-scroll="td-fuel">' + inner + '</button>';
       return '<a class="' + cls + '" href="' + esc(hmHref(r.href)) + '">' + inner + '</a>';
     }
     var rm = x.rows.filter(function (r) { return r.k === 'rm'; })[0], todo = '';
-    if (x.allDone) todo = '<div class="hm-ok">' + (window.TeamArt ? TeamArt.img('mood-party', '') : '') + '<span>✓ เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</span></div>' +
+    if (x.allDone) todo = '<div class="hm-ok">' + (window.TeamArt ? TeamArt.img('mood-party', '') : '') + '<span>✓ เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</span>' +
+      (qkOn() ? '<button type="button" class="hm-okb" data-qk-show aria-expanded="' + qkShow + '">' + (qkShow ? 'ซ่อน' : 'ดู / แก้') + '</button>' : '') + '</div>' +
       (rm ? '<div class="hm-card">' + rowHtml(rm) + '</div>' : '');
-    else if (x.rows.length) todo = '<div class="hm-card"><div class="hm-h"><b>ต้องทำวันนี้' + (x.left ? ' · เหลือ ' + x.left : '') + '</b>' +
+    if (x.allDone && qkShow) todo += '<div class="hm-card">' + x.rows.filter(function (r) { return r.done; }).map(rowHtml).join('') + '</div>';
+    else if (!x.allDone && x.rows.length) todo = '<div class="hm-card"><div class="hm-h"><b>ต้องทำวันนี้' + (x.left ? ' · เหลือ ' + x.left : '') + '</b>' +
       (A && full ? '<span>แต้มเดือนนี้เต็มแล้ว 🎉</span>' : '') + '</div>' + x.rows.map(rowHtml).join('') + '</div>';
+    // ＋ ออเดอร์ติดปัญหา — จดในหน้านี้ ใส่สินค้าทีละตัวค่อยไปสมุดกะ
+    if (qkOn()) todo += qk && qk.key === 'prob' ? '<div class="hm-card"><button type="button" class="hm-row open" data-qk="prob" aria-expanded="true" aria-controls="qk-box"><span class="hm-ic" aria-hidden="true">⚠️</span><span class="hm-t"><b>ออเดอร์ติดปัญหา</b></span><span class="hm-go" aria-hidden="true">›</span></button>' + qkBox(d) + '</div>'
+      : '<button type="button" class="btn hm-add" data-qk="prob" aria-expanded="false">＋ ออเดอร์ติดปัญหา</button>';
     if (fuelRow && !fuelRow.done) todo += fc;
 
     // กะของฉัน — เลิกกะแล้วและงานเสร็จหมด = เปลี่ยนเป็นพรุ่งนี้
@@ -1264,6 +1312,93 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       }).join('') + '</div>' : '') + '</div>';
     return '<div class="hm">' + good + todo + hmStore() + day + wk + ft + fold + '</div>';
   }
+  /* ── บันทึกในหน้านี้ (team-quick.js): แตะแถว = กางฟอร์มใต้แถว บันทึกแล้วหุบ ──
+     qk = ฟอร์มที่กางอยู่ {key: 'close|<กะ>' | 'ot' | 'orders' | 'prob', k, c: {day, shift}, f: ค่าในช่อง, e: ที่ผิด} · null = ไม่ได้กาง
+     ค่าในช่องอยู่ใน qk.f วาดหน้าใหม่ก็ไม่หาย · บันทึก = อ่านข้อมูลในเครื่องใหม่ก่อนเขียน แล้วส่งขึ้นแอปทีมทันที */
+  var QK = window.TeamQuick, qk = null, qkDay = '', qkMy = null, qkShow = false, qkTimer = 0;
+  function qkOn() { var m = myMember(); return !!(QK && isStaff() && m && m.emp); }
+  function qkTyping() { var a = document.activeElement, b = $('qk-box'); return !!(qk && b && a && b.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
+  /** ขึ้นวันใหม่ / กะนั้นไม่ใช่ของฉันแล้ว — ฟอร์มที่กางค้างไว้เป็นของวันเก่า ปิดทิ้ง */
+  function qkCheck(my) {
+    qkMy = my;
+    if (qkDay && qkDay !== my.day) { qk = qk && qk.k === 'prob' ? qk : null; qkShow = false; }
+    qkDay = my.day;
+  }
+  /** กางฟอร์มค้างไว้ แล้วเพื่อนกดปิดกะ / ลงยอดจากเครื่องอื่นไปก่อน — หุบแล้วบอกว่าใครทำ */
+  function qkGone(rows) {
+    var r = qk && (qk.k === 'close' || (qk.k === 'orders' && !qk.f.edit)) && rows.filter(function (y) { return y.done && qk.key === (y.k === 'close' ? 'close|' + y.sh : y.k); })[0];
+    if (r) { qk = null; qkSay(r.label + ' — ' + r.hint); }
+  }
+  function qkCtx() { var m = myMember(); return { day: qk.day, shift: qk.shift, who: meName(), emp: m.emp, now: new Date() }; }
+  function qkBox(d) {
+    var link = qk.k === 'prob' ? ['shiftlog/#add', 'ใส่สินค้าทีละตัว ในสมุดกะ ›'] : qk.k === 'orders' ? null : ['shiftlog/#ot', 'OT ของ OS ลงในสมุดกะ ›'];
+    return '<form class="qk" id="qk-box" novalidate>' + QK.form(qk.k, d, qkCtx(), qk.f, qk.e) + (link ? '<p class="qk-lk"><a href="' + esc(hmHref(link[0])) + '">' + link[1] + '</a></p>' : '') + '</form>';
+  }
+  function qkSay(t) { var x = $('qk-toast'); clearTimeout(qkTimer); x.textContent = t; if (t) qkTimer = setTimeout(function () { x.textContent = ''; }, 4000); }
+  function qkOpen(key) {
+    var was = qk && qk.key;
+    qk = null;
+    if (was !== key && qkMy) {
+      var p = key.split('|'), s = qkMy.shifts;
+      qk = { key: key, k: p[0], day: qkMy.day, shift: p[1] || (p[0] === 'orders' ? qkMy.first : s.length ? s[s.length - 1].id : ''), e: null };
+      qk.f = QK.init(qk.k, localAll(), qkCtx());
+    }
+    qkSay(''); renderHome(); qkFocus('[data-qk="' + key + '"]');
+    // ช่องเดียว / พิมพ์ก่อนแน่ ๆ ให้พิมพ์ได้เลย · ปิดกะเวลาใส่ให้แล้ว ไม่เด้งแป้นพิมพ์
+    if (qk && (qk.k === 'orders' || qk.k === 'prob')) qkFocus('.qk-i');
+    var box = $('qk-box');
+    if (box && box.getBoundingClientRect().bottom > window.innerHeight - 90) box.parentNode.scrollIntoView({ block: qk.k === 'close' ? 'start' : 'nearest' });
+  }
+  function qkFocus(sel) { var x = $('td-body').querySelector(sel); if (x) x.focus({ preventScroll: true }); }
+  /** วาดเฉพาะในฟอร์ม (กดตัวเลือก / แจ้งที่ผิด) — ส่วนอื่นของหน้าไม่กระพริบ */
+  function qkDraw(foc) {
+    var box = $('qk-box');
+    if (!box) { renderHome(); return; }
+    var t = document.createElement('div');
+    t.innerHTML = qkBox(localAll());
+    box.innerHTML = t.firstChild.innerHTML;
+    if (qk.e) [].forEach.call(box.querySelectorAll('#qk-' + qk.e.at + ',[aria-labelledby="qk-l-' + qk.e.at + '"]'), function (x) { x.classList.add('bad'); if (x.tagName === 'INPUT') { x.setAttribute('aria-invalid', 'true'); x.setAttribute('aria-describedby', 'qk-err'); } });
+    if (foc) qkFocus(foc);
+  }
+  function qkSave() {
+    if (!qk) return;
+    var d = localAll(), r = QK.save(qk.k, d, qkCtx(), qk.f);
+    if (r.err && !r.gone) {
+      if (r.dup) qk.f.again = r.dup;
+      qk.e = r;
+      qkDraw('#qk-' + r.at + ',[aria-labelledby="qk-l-' + r.at + '"] button');
+      return;
+    }
+    if (r.ok && !saveAll(d)) { qk.e = { err: 'บันทึกไม่ได้ — พื้นที่ในเบราว์เซอร์เต็ม บอกหัวหน้า', at: '' }; qkDraw('.qk-go'); return; }
+    var key = qk.key;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    qk = null; renderHome();
+    qkSay(r.ok ? '✓ ' + r.msg : r.err);
+    qkFocus($('td-body').querySelector('[data-qk="' + key + '"],[data-qk-show]') ? '[data-qk="' + key + '"],[data-qk-show]' : '.hm-row');
+    var top = $('td-body').querySelector('.hm-card,.hm-ok');   // ฟอร์มยาวเลื่อนลงมาแล้ว — พากลับไปเห็นงานที่เหลือ
+    if (top && top.getBoundingClientRect().top < 60) top.scrollIntoView({ block: 'start' });
+    if (r.ok) teamSync().sync().then(function () { if (tab === 'home' && !$('v-app').hidden) renderHome(); }, function () {});   // ส่งเลย ไม่รอ — กดเสร็จน้องปิดแอปทันที
+  }
+  /* ฟังที่กล่องเดียว — วาดหน้าใหม่กี่รอบก็ไม่ต้องผูกปุ่มใหม่ */
+  $('td-body').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || !qkOn()) return;
+    var a = function (n) { return b.getAttribute(n); };
+    if (a('data-qk')) return qkOpen(a('data-qk'));
+    if (b.hasAttribute('data-qk-show')) { qkShow = !qkShow; qk = null; renderHome(); qkFocus('[data-qk-show]'); return; }
+    if (!qk) return;
+    if (a('data-qk-ot') !== null) { qk.f.h = +a('data-qk-ot'); return qkSave(); }
+    if (a('data-qk-more')) { qk.f[a('data-qk-more')] = !qk.f[a('data-qk-more')]; qkDraw(qk.k === 'ot' ? '#qk-h' : '[data-qk-c=reason]:nth-child(6)'); return; }
+    if (a('data-qk-c')) { qk.f[a('data-qk-c')] = a('data-v'); qk.e = null; qkDraw('[data-qk-c="' + a('data-qk-c') + '"][data-v="' + a('data-v') + '"]'); }
+  });
+  $('td-body').addEventListener('submit', function (ev) { if (ev.target.id !== 'qk-box') return; ev.preventDefault(); qkSave(); });
+  ['input', 'change'].forEach(function (n) {
+    $('td-body').addEventListener(n, function (ev) {
+      var k = ev.target.getAttribute && ev.target.getAttribute('data-qk-i'); if (!k || !qk) return;
+      qk.f[k] = ev.target.value;
+      if (qk.e) { qk.e = null; $('qk-err').textContent = ''; ev.target.classList.remove('bad'); }
+      if (k === 'time') $('qk-why-r').hidden = !QK.late(localAll(), qkCtx(), qk.f.time);   // เลิกช้ากว่ากะ ถามเหตุผล
+    });
+  });
   function hmWire() {
     var b = $('hm-more-b');
     if (b) b.onclick = function () {
@@ -1478,7 +1613,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function syncStatus(state, info) {
     var el = $('td-sync'), bad = false, txt = '';
     if (state === 'pulled' || state === 'synced' || state === 'saved' || state === 'readonly') { pulledAt = Date.now(); taskUp(); }
-    if (state === 'offline') { txt = '⚠ ต่อเน็ตไม่ได้ — ใช้ข้อมูลในเครื่อง'; bad = true; }
+    if (state === 'offline') { txt = syncer && syncer.state().dirty ? '⚠ ต่อเน็ตไม่ได้ — เก็บในเครื่องแล้ว มีเน็ตแล้วส่งเอง' : '⚠ ต่อเน็ตไม่ได้ — ใช้ข้อมูลในเครื่อง'; bad = true; }
     else if (state === 'error' || state === 'login') { txt = '⚠ ' + String((info && info.error) || 'ดึงข้อมูลไม่ได้').slice(0, 80); bad = true; }
     else if (state === 'saving' || state === 'pending') txt = 'กำลังส่งของเครื่องนี้…';
     else if (pulledAt) txt = 'ข้อมูลล่าสุด ' + when(new Date(pulledAt).toISOString()).split(' ').pop();
