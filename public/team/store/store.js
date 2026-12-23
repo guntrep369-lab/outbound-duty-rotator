@@ -10,6 +10,12 @@
  *   plan(items, moves, po, o)         ควรสั่งอะไร เท่าไร ภายในวันไหน · o = {today, from, days, cover}
  *                                     ของที่นับตัดเบิก: ใช้ต่อวันคิดตามรอบนับ (หลังวันนับก่อน .. วันนับล่าสุด) · qty = คงเหลือคาดวันนี้ (book = ในระบบ · last = วันนับล่าสุด)
  *
+ * ใช้/วัน ตั้งต้น (item.per0 + per0_day วันที่ตั้ง) — ยอดจากระบบเดิม ใช้ระหว่างที่แอปยังมีข้อมูลน้อย
+ *   startOf(item, C, U, today)        {per, day, from, n, need, on} · C = cutDays · U = useDays · on = ยังใช้ยอดตั้งต้นอยู่
+ *                                     n = วันที่มีของจริงหลังวันที่ตั้ง: นับตัดเบิก = นับครั้งแรก..ล่าสุด · ลงเบิก = เบิกครั้งแรก..วันนี้
+ *                                     ครบ 28 วัน (4 สัปดาห์) = เปลี่ยนไปใช้ยอดจริงเอง
+ *   readRates(text, items)            ตาราง Excel ที่คัดลอกมา → {hits:[{id, name, per}], miss:[ชื่อ], bad:[ชื่อ], err} จับคู่ด้วยชื่อ / รหัส
+ *
  * นับตัดเบิก (นับสต๊อกแล้วตัดส่วนที่ขาดเป็นใช้ไป — แถวที่มี cnt)
  *   cutDays(moves)                    {id: [วันนับ เรียง]} จากแถวที่ยังไม่ถูกกลับรายการ
  *   cutWin(days, end, lookback)       รอบคิดยอดใช้ {s, e}: e = วันนับล่าสุด ≤ end · s = วันนับแรกที่ไม่เก่ากว่า e − lookback (ไม่มีใช้ครั้งก่อนหน้า) · นับครั้งเดียว s = null
@@ -179,6 +185,17 @@
    * พอใช้อีกกี่วัน · สั่งภายในวันไหน (ก่อนของจะต่ำกว่าจุดสั่ง − วันรอของ) · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ
    * status: out หมด · low ต่ำกว่าจุดสั่ง · order ถึงเวลาสั่ง · ok
    */
+  var START_DAYS = 28;
+  function startOf(i, C, U, today) {
+    if (i.per0 == null || !(+i.per0 > 0)) return null;
+    var d0 = i.per0_day || '', cut = (C || {})[i.id], f = null, e = null, u = (U || {})[i.id] || {};
+    var ok = function (d) { return d >= d0 && d <= today; };
+    if (cut && cut.length) { var a = cut.filter(ok); f = a[0] || null; e = a[a.length - 1] || null; }
+    else { f = Object.keys(u).filter(function (d) { return u[d] > 0 && ok(d); }).sort()[0] || null; e = f && today; }
+    var n = f ? dayDiff(f, e) : 0;
+    return { per: +i.per0, day: i.per0_day || null, from: f, n: n, need: START_DAYS, on: n < START_DAYS };
+  }
+  function hasStart(items) { return (items || []).some(function (i) { return i.active && i.per0 > 0; }); }
   function plan(items, moves, po, o) {
     o = o || {};
     var today = o.today, days = o.days || 30, cover = o.cover == null ? 30 : o.cover;
@@ -187,18 +204,19 @@
     if (o.from && o.from > start) start = o.from;
     if (first && first > start) start = first;
     var span = Math.max(7, dayDiff(start, today) + 1);
-    var u = used(moves, start, today), oo = onOrder(po), C = cutDays(moves), U = null;
+    var u = used(moves, start, today), oo = onOrder(po), C = cutDays(moves), U = hasStart(items) ? useDays(moves) : null;
     var a0 = o.from && first && o.from > first ? o.from : (first || start);   // นับครั้งเดียว: ยอดที่ตัดครั้งแรกนับตั้งแต่มีข้อมูล
     return (items || []).filter(function (i) { return i.active; }).map(function (i) {
-      var per = r2(Math.max(0, u[i.id] || 0) / span), sp = span, q = i.qty, w = cutWin(C[i.id], today, days);
+      var per = r2(Math.max(0, u[i.id] || 0) / span), sp = span, q = i.qty, w = cutWin(C[i.id], today, days), real = per, S0 = startOf(i, C, U, today);
       if (w) {   // นับตัดเบิก — ใช้ต่อวันตามรอบนับ · คงเหลือคาด = ในระบบ − ที่คาดว่าใช้ไปหลังวันนับ (ส่วนที่ยังไม่ได้ลงเบิก)
         U = U || useDays(moves);
         var a = w.s ? addDays(w.s, 1) : a0;
         sp = w.s ? dayDiff(w.s, w.e) : Math.max(7, dayDiff(a, w.e) + 1);
-        per = r2(Math.max(0, sumUse(U[i.id], a, w.e)) / sp);
+        per = real = r2(Math.max(0, sumUse(U[i.id], a, w.e)) / sp);
+        if (S0 && S0.on) per = S0.per;
         var rec = Math.max(0, sumUse(U[i.id], addDays(w.e, 1), today));
         q = r2(Math.min(i.qty, Math.max(0, i.qty - Math.max(0, per * dayDiff(w.e, today) - rec))));
-      }
+      } else if (S0 && S0.on) per = S0.per;
       var on = oo[i.id] || 0, min = i.min_qty || 0, lead = i.lead_days || 0;
       var left = per > 0 ? q / per : null;
       var toMin = per > 0 ? (q + on - min) / per : null;
@@ -207,7 +225,8 @@
       var sug = Math.max(0, Math.ceil(r2(target - q - on)));
       var st = q <= 0 ? 'out' : min > 0 && q <= min ? 'low' : (by && by <= today && sug > 0) ? 'order' : 'ok';
       if ((st === 'low' || st === 'out') && q + on > min && on > 0) st = st === 'out' ? 'out' : 'wait';   // ของกำลังมา
-      return { id: i.id, item: i, qty: q, book: i.qty, last: w ? w.e : null, per: per, left: left == null ? null : Math.floor(left), onOrder: on, by: by, suggest: sug, status: st, span: sp };
+      return { id: i.id, item: i, qty: q, book: i.qty, last: w ? w.e : null, per: per, left: left == null ? null : Math.floor(left), onOrder: on, by: by, suggest: sug, status: st, span: sp,
+        real: real, start: S0, src: S0 && S0.on ? 'start' : per > 0 ? 'real' : null };
     });
   }
 
@@ -285,6 +304,42 @@
     var t = String(s == null ? '' : s).replace(/[,\s฿]|บาท/g, '');
     if (!t || !/^-?\d*\.?\d+$/.test(t)) return null;
     return Number(t);
+  }
+
+  /**
+   * ใช้/วัน จากตาราง Excel ที่คัดลอกมา — จับคู่ด้วยรหัสหรือชื่อ (ไม่สนตัวเล็กใหญ่ / เว้นวรรคซ้ำ) ลำดับแถวไม่ต้องตรงกับแอป
+   * ช่องตัวเลข: หัวตารางที่เขียน ใช้/วัน (ช่องแรกที่เจอ) · ไม่มีหัว = ต้องมีช่องตัวเลขช่องเดียว
+   */
+  function readRates(text, items) {
+    var rows = parseTSV(text), out = { hits: [], miss: [], bad: [], err: '' }, by = {}, seen = {}, col = -1, h = -1;
+    var key = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
+    (items || []).forEach(function (i) { if (i.active) { by[key(i.name)] = i; by[key(i.id)] = i; } });
+    if (!rows.length) { out.err = 'ยังไม่ได้วางตาราง'; return out; }
+    rows.some(function (r, k) {
+      var c = r.findIndex(function (x) { return /ใช้\s*(\/|ต่อ)\s*วัน/.test(x) && x.length <= 40; });
+      if (c < 0 || r.filter(function (x) { return x !== ''; }).length < 2) return false;
+      col = c; h = k; return true;
+    });
+    var body = rows.slice(h + 1).filter(function (r) { return r.length > 1; });
+    if (col < 0) {
+      var nums = {};
+      body.forEach(function (r) { r.forEach(function (x, c) { if (!by[key(x)] && parseNum(x) != null) nums[c] = 1; }); });
+      var ks = Object.keys(nums);
+      if (ks.length !== 1) { out.err = ks.length ? 'มีช่องตัวเลขหลายช่อง — คัดลอกหัวตารางที่เขียนว่า ใช้/วัน มาด้วย หรือวางแค่ชื่อกับใช้/วัน' : 'ไม่เจอช่องใช้/วัน — คัดลอกชื่อของกับช่องใช้/วัน มาด้วยกัน'; return out; }
+      col = +ks[0];
+    }
+    body.forEach(function (r) {
+      var it = null, nm = '';
+      r.forEach(function (x, c) { if (c === col) return; if (!it && by[key(x)]) it = by[key(x)]; if (!nm && x !== '' && parseNum(x) == null) nm = x; });
+      var raw = r[col] == null ? '' : r[col], v = parseNum(raw);
+      if (!it) { if (nm && v != null && !/^(รวม|ทั้งหมด|total)/i.test(nm)) out.miss.push(nm); return; }
+      if (raw === '' || raw === '-' || v === 0) return;   // ไม่มียอด = ไม่ตั้งต้น
+      if (v == null || v < 0 || v > 100000) { out.bad.push(it.name); return; }
+      if (seen[it.id]) { if (seen[it.id].per !== r2(v)) out.bad.push(it.name + ' (มี 2 ยอด)'); return; }
+      out.hits.push(seen[it.id] = { id: it.id, name: it.name, per: r2(v) });
+    });
+    if (!out.hits.length && !out.err) out.err = 'ไม่มีชื่อที่ตรงกับของในคลัง';
+    return out;
   }
 
   /** ลิงก์บนป้าย QR ติดชั้น — ส่องด้วยกล้องมือถือแล้วเปิดหน้าเบิกที่เลือกของไว้ให้
@@ -414,8 +469,24 @@
     }
     var med = median(rec) || 0, tot = r2(rec.reduce(function (a, v) { return a + v; }, 0) + med * miss);
     var ok = !!fm && !!fo && span >= 14 && rec.length >= 7 && tot > 0;
-    var u = ok ? used(moves, start, end) : {}, by = {}, C = ok ? cutDays(moves) : {}, U = null;
+    var S1 = hasStart(items), u = ok ? used(moves, start, end) : {}, by = {}, C = ok || S1 ? cutDays(moves) : {}, U = S1 ? useDays(moves) : null;
+    /** ออเดอร์เฉลี่ยต่อวัน (นับวันหยุดด้วย) 30 วันถึงวัน e — กรอกไม่ถึง 7 วัน = null */
+    function dayAvg(e) {
+      if (e > end) e = end;
+      var s = addDays(e, -29), a = [], ms = 0, n = 0;
+      if (!fo || fo > e) return null;
+      if (fo > s) s = fo;
+      for (var d = s; d <= e; d = addDays(d, 1)) { n++; if (orders[d] != null) a.push(orders[d]); else if (!hol[d]) ms++; }
+      var m = median(a) || 0, sum = a.reduce(function (x, v) { return x + v; }, 0) + m * ms;
+      return a.length >= 7 && sum > 0 ? sum / n : null;
+    }
     (items || []).forEach(function (i) {
+      var S0 = startOf(i, C, U, o.today);
+      if (S0 && S0.on) {   // ยังใช้ยอดตั้งต้น — เทียบกับออเดอร์เฉลี่ยต่อวันช่วงเดียวกับที่ยอดนั้นมาจาก (30 วันก่อนวันที่ตั้ง)
+        var av = dayAvg(S0.day ? addDays(S0.day, -1) : end) || dayAvg(end);
+        by[i.id] = { used: r2(Math.max(0, u[i.id] || 0)), rate: av ? r2(S0.per / av * 100) : null, start: true };
+        return;
+      }
       var x = Math.max(0, u[i.id] || 0), w = ok ? cutWin(C[i.id], end, o.days || 90) : null;
       if (!w) { by[i.id] = { used: r2(x), rate: ok ? r2(x / tot * 100) : null }; return; }
       // นับตัดเบิก — ยอดใช้กับออเดอร์ช่วงเดียวกันตามรอบนับ (ถึงวันนับล่าสุด ไม่ใช่ถึงเมื่อวาน)
@@ -445,7 +516,7 @@
     return (items || []).filter(function (i) { return i.active; }).map(function (i) {
       var set = i.per100 != null && i.per100 !== '', rate = set ? +i.per100 : (R[i.id] == null ? null : R[i.id]);
       var b = base[i.id] || { per: 0 }, per = b.per || 0, min = i.min_qty || 0;
-      var r = { id: i.id, item: i, rate: rate, src: set ? 'set' : rate == null ? null : 'auto', per: per, days: n, incoming: inc[i.id] || 0, extra: 0,
+      var r = { id: i.id, item: i, rate: rate, src: set ? 'set' : rate == null ? null : b.src === 'start' ? 'start' : 'auto', per: per, days: n, incoming: inc[i.id] || 0, extra: 0,
         before: null, need: null, after: null, short: null, by: addDays(day, -(i.lead_days || 0) - 1), late: false, status: 'norate' };
       r.late = r.by < today;
       if (rate === 0) { r.status = 'skip'; return r; }
@@ -680,8 +751,8 @@
   }
   function safety(items, moves, po, o) {
     o = o || {};
-    var t = o.today, U = useDays(moves), C = cutDays(moves), per = {}, f0 = {};
-    (o.rows || []).forEach(function (r) { per[r.id] = r.per || 0; });
+    var t = o.today, U = useDays(moves), C = cutDays(moves), per = {}, src = {}, f0 = {};
+    (o.rows || []).forEach(function (r) { per[r.id] = r.per || 0; src[r.id] = r.src || null; });
     // เริ่มนับสัปดาห์ตั้งแต่วันแรกที่มีเบิก — ก่อนหน้านั้นลงแค่รับเข้า ยังไม่ได้ลงเบิก ไม่ใช่สัปดาห์ที่ใช้ 0
     Object.keys(U).forEach(function (k) { f0[k] = Object.keys(U[k]).sort()[0]; });
     var L = supScore(po, moves, addDays(t, -182), t).items;
@@ -713,7 +784,7 @@
       if (ss != null && ss <= 0) { how = 'none'; ss = null; }
       var cur = i.min_qty || 0;
       var flag = ss == null ? 'none' : cur <= 0 ? 'zero' : cur < ss * 0.7 ? 'low' : p > 0 && cur / p >= 21 && cur > ss * 1.5 ? 'high' : 'ok';
-      return { id: i.id, item: i, per: p, lead: lead, mode: mode, exp: exp, weeks: smp, sd: sd, swing: swing, late: late, lateN: S.late, lateOf: S.n,
+      return { id: i.id, item: i, per: p, src: src[i.id] || null, lead: lead, mode: mode, exp: exp, weeks: smp, sd: sd, swing: swing, late: late, lateN: S.late, lateOf: S.n,
         rule: rule, how: how, ss: ss, ssDays: ss != null && p > 0 ? r2(ss / p) : null, cur: cur, curDays: p > 0 ? r2(cur / p) : null, flag: flag };
     });
   }
@@ -811,7 +882,7 @@
   G.TeamStore = {
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, linkFor: linkFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
-    parseTSV: parseTSV, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
+    parseTSV: parseTSV, readRates: readRates, startOf: startOf, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,
     eqLate: eqLate, eqCheckDue: eqCheckDue,
     proKind: proKind, promoDays: promoDays, ordersOf: ordersOf, orderStats: orderStats, rates: rates, promoPlan: promoPlan,
     bahtText: bahtText, thFull: thFull, poDoc: poDoc,

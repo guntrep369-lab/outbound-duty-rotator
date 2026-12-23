@@ -494,7 +494,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div id="o-supinfo" class="note" hidden>นับงวดส่งที่ถึงกำหนดในช่วงที่เลือก ถึงเมื่อวาน (วันนี้ร้านยังส่งได้ ไม่นับ) · งวด = ใบ + วันส่ง · ใบไม่แบ่งงวดนับ 1 งวดที่วันของเข้า (ไม่ใส่วัน = ไม่นับ) ·
     ตรงวันครบ = ทุกรายการในงวดได้ครบภายในวันงวด (วันที่รับตามที่กรอกตอนรับของ) · ส่งครบ = เฉลี่ยแต่ละรายการแต่ละงวด ได้ภายในวันงวดกี่ % ของที่ขอ ·
     ช้าเฉลี่ย = มาครบช้ากว่าวันงวดกี่วัน (เฉพาะที่มาช้า) · ค้างอยู่ = งวดที่เลยแล้วยังมาไม่ครบ · ย้ายที่ขาดไปงวดหน้าแล้ว งวดเดิมยังนับว่าไม่ครบ · ใบยกเลิกนับเฉพาะงวดก่อนวันยกเลิก</div>
-  <div id="o-planinfo" class="note" hidden>ใช้ต่อวัน = (เบิก − คืน) ในช่วงที่เลือก ÷ จำนวนวัน · พอใช้ = คงเหลือ ÷ ใช้ต่อวัน · สั่งภายใน = วันที่ของจะลงถึงจุดสั่ง ลบวันรอของ · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ (แก้ตัวเลขได้ก่อนสร้างใบ)</div>
+  <div id="o-planinfo" class="note" hidden>ใช้ต่อวัน = (เบิก − คืน) ในช่วงที่เลือก ÷ จำนวนวัน · พอใช้ = คงเหลือ ÷ ใช้ต่อวัน · สั่งภายใน = วันที่ของจะลงถึงจุดสั่ง ลบวันรอของ · แนะนำสั่ง = ใช้ต่อวัน × (วันรอของ + เผื่อ) + จุดสั่ง − คงเหลือ − ค้างรับ (แก้ตัวเลขได้ก่อนสร้างใบ) ·
+    ตั้งต้น = ใช้/วัน ที่หัวหน้าใส่เองใน ✏ แก้รายการ (ยอดจากระบบเดิม) — ใช้แทนจนเบิก / นับจริงครบ 4 สัปดาห์หลังวันที่ตั้ง แล้วเปลี่ยนเป็นยอดจริงเอง</div>
   <div id="o-safeinfo" class="note" hidden>จุดสั่ง = ของกันขาด — ตารางใช้ปกติเตือนให้สั่งเมื่อ คงเหลือ + ค้างรับ ≤ ใช้ต่อวัน × วันรอของ + จุดสั่ง ·
     ยอดใช้ต่อสัปดาห์: ของที่นับตัดเบิก = ช่วงระหว่างวันนับ · ของที่ลงเบิก = สัปดาห์ จ.–อา. (12 สัปดาห์ล่าสุด) ·
     มี 4 สัปดาห์ขึ้นไป: กันยอดแกว่ง = 1.65 × แกว่งต่อสัปดาห์ × √(ช่วงเสี่ยง ÷ 7) — ไม่ขาด 19 จาก 20 รอบ · ช่วงเสี่ยง = วันรอของ (+ 7 วันถ้านับตัดเบิก เพราะเห็นของจริงสัปดาห์ละครั้ง) ·
@@ -981,16 +982,26 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         '<td class="hide-sm">' + esc(i.place) + '</td>' +
         '<td class="num qty' + (r.status === 'out' ? ' neg' : '') + '">' + f(i.qty) + ' <span class="sub" style="display:inline">' + esc(i.unit) + '</span></td>' +
         '<td class="num hide-sm">' + (i.min_qty ? f(i.min_qty) : '<span class="faint">—</span>') + '</td>' +
-        '<td class="num hide-sm">' + (r.per ? f(r.per) : '<span class="faint">—</span>') + '</td>' +
+        '<td class="num hide-sm">' + perCell(r) + '</td>' +
         '<td class="num hide-sm">' + (r.left == null ? '<span class="faint">—</span>' : r.left + ' วัน') + '</td>' +
         '<td class="num hide-sm">' + (r.onOrder ? f(r.onOrder) : '') + '</td>' +
         '<td>' + tag(st[0], st[1]) + '</td>' +
         '<td class="ctr"><button type="button" class="ib" data-open="' + esc(i.id) + '" aria-expanded="' + !!open + '" aria-label="รายละเอียด ' + esc(i.name) + '">i</button></td></tr>';
       if (open) h += '<tr class="det"><td colspan="9">' + itemDetail(i, r) + '</td></tr>';
     });
-    h += '</tbody></table></div><div class="note">' + list.length + ' รายการ · ใช้/วัน คิดจาก ' + r0(rows) + ' วันล่าสุด (ตั้งที่แท็บสั่งซื้อ)</div>';
+    h += '</tbody></table></div><div class="note">' + list.length + ' รายการ · ใช้/วัน คิดจาก ' + r0(rows) + ' วันล่าสุด (ตั้งที่แท็บสั่งซื้อ)' + startN(rows) + '</div>';
     $('s-body').innerHTML = h;
   }
+  /** ใช้/วัน — ของที่ยังใช้ยอดตั้งต้นมีคำว่า ตั้งต้น ใต้ตัวเลข */
+  function perCell(r) {
+    if (!r.per) return '<span class="faint">—</span>';
+    return f(r.per) + (r.src === 'start' ? '<span class="sub"' + (r.start ? ' title="' + esc(startTxt(r)) + '"' : '') + '>ตั้งต้น</span>' : '');
+  }
+  function startTxt(r) {
+    var s = r.start;
+    return 'ยอดตั้งต้นที่หัวหน้าใส่' + (s.day ? ' เมื่อ ' + TS.thDay(s.day, today()) : '') + ' · ยอดจริงมีแล้ว ' + s.n + ' จาก ' + s.need + ' วัน ครบแล้วแอปใช้ยอดจริงเอง';
+  }
+  function startN(rows) { var n = rows.filter(function (r) { return r.src === 'start'; }).length; return n ? ' · ตั้งต้น ' + n + ' รายการ = ยอดที่หัวหน้าใส่ ใช้จนมียอดจริงครบ 4 สัปดาห์' : ''; }
   function r0(rows) { var x = rows.filter(function (r) { return !r.last; })[0]; return x ? x.span : UI.o.days; }   // ของที่นับตัดเบิกคิดตามรอบนับ (span ของตัวเอง)
   /** คงเหลือในตารางควรสั่ง — ของที่นับตัดเบิกแสดงคงเหลือคาด ≈ (ในระบบยังไม่หักที่ใช้หลังวันนับ) */
   function qtyCell(r) {
@@ -1004,6 +1015,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     return '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">' +
       '<div>' + sparkSvg(i.id) + '</div>' +
       '<dl class="kv"><dt>รหัส</dt><dd>' + esc(i.id) + '</dd><dt>บาร์โค้ด</dt><dd>' + (esc(i.barcode) || '—') + '</dd><dt>ราคา / หน่วย</dt><dd>' + f(i.price) + ' ฿</dd>' +
+      '<dt>ใช้ / วัน</dt><dd>' + (r.per ? f(r.per) + ' ' + esc(i.unit) : '—') + (r.src === 'start' ? ' · ตั้งต้น' : '') + '</dd>' +
+      (r.start ? '<dt>' + (r.start.on ? 'ยอดจริง' : 'ตั้งต้นเดิม') + '</dt><dd>' + (r.start.on ? (r.real ? f(r.real) + ' · ' : '') + 'มีแล้ว ' + r.start.n + ' จาก ' + r.start.need + ' วัน' : f(r.start.per) + ' · เลิกใช้แล้ว ยอดจริงครบ 4 สัปดาห์') + '</dd>' : '') +
       '<dt>รอของ</dt><dd>' + i.lead_days + ' วัน</dd><dt>สั่งภายใน</dt><dd>' + (r.by ? TS.thDay(r.by, today()) : '—') + '</dd>' + (i.note ? '<dt>หมายเหตุ</dt><dd>' + esc(i.note) + '</dd>' : '') + '</dl>' +
       '<div style="min-width:240px;flex:1"><b style="font-size:12px" class="muted">ล่าสุด</b><ul class="hist">' + (last.length ? last.map(function (m) {
         return '<li><span class="d">' + TS.thDay(m.day, today()) + '</span><span>' + esc(TS.kindOf(m)) + ' <b class="' + (m.qty > 0 ? 'pos' : m.qty < 0 ? 'neg' : '') + '">' + (m.qty > 0 ? '+' : '') + f(m.qty) + '</b> ' + esc(m.who) + '</span></li>';
@@ -1012,8 +1025,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   }
   function stockCsv() {
     var rows = stockFilter(planRows());
-    var out = [['รหัส', 'ของ', 'หมวด', 'ขนาด', 'ที่เก็บ', 'บาร์โค้ด', 'คงเหลือ', 'หน่วย', 'จุดสั่ง', 'ราคา/หน่วย', 'มูลค่า', 'ใช้/วัน', 'พอใช้ (วัน)', 'ค้างรับ', 'สถานะ']];
-    rows.forEach(function (r) { var i = r.item; out.push([i.id, i.name, i.cat, i.size, i.place, i.barcode, i.qty, i.unit, i.min_qty, i.price, TS.r2(i.qty * i.price), r.per, r.left == null ? '' : r.left, r.onOrder, ST_TAG[r.status][1]]); });
+    var out = [['รหัส', 'ของ', 'หมวด', 'ขนาด', 'ที่เก็บ', 'บาร์โค้ด', 'คงเหลือ', 'หน่วย', 'จุดสั่ง', 'ราคา/หน่วย', 'มูลค่า', 'ใช้/วัน', 'พอใช้ (วัน)', 'ค้างรับ', 'สถานะ', 'ที่มาใช้/วัน']];
+    rows.forEach(function (r) { var i = r.item; out.push([i.id, i.name, i.cat, i.size, i.place, i.barcode, i.qty, i.unit, i.min_qty, i.price, TS.r2(i.qty * i.price), r.per, r.left == null ? '' : r.left, r.onOrder, ST_TAG[r.status][1], r.src === 'start' ? 'ตั้งต้น' : r.src === 'real' ? 'ยอดจริง' : '']); });
     download('คลังของใช้-สต๊อก-' + today() + '.csv', TS.csv(out));
   }
 
@@ -1101,7 +1114,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* แก้รายการของ (หัวหน้า) — ตารางแก้ได้ทุกช่อง วางจาก Excel ได้ */
   var EDIT_COLS = [
     ['name', 'ชื่อของ', 200], ['unit', 'หน่วย', 96], ['cat', 'หมวด', 120], ['size', 'ขนาด', 100], ['place', 'ที่เก็บ', 116], ['barcode', 'บาร์โค้ด', 120],
-    ['min_qty', 'จุดสั่ง', 80, 1], ['price', 'ราคา/หน่วย', 90, 1], ['lead_days', 'รอของ (วัน)', 80, 1], ['per100', 'ใช้/100 ออเดอร์', 96, 1], ['note', 'หมายเหตุ', 150], ['qty', 'ยอดตั้งต้น', 90, 1],
+    ['min_qty', 'จุดสั่ง', 80, 1], ['price', 'ราคา/หน่วย', 90, 1], ['lead_days', 'รอของ (วัน)', 80, 1], ['per0', 'ใช้/วัน ตั้งต้น', 92, 1, 'ยอดใช้ต่อวันจากระบบเดิม — แอปใช้ยอดนี้จนเบิก / นับจริงครบ 4 สัปดาห์ แล้วเปลี่ยนไปใช้ยอดจริงเอง · ว่าง = ไม่มี'], ['per100', 'ใช้/100 ออเดอร์', 96, 1], ['note', 'หมายเหตุ', 150], ['qty', 'คงเหลือตั้งต้น', 96, 1],
   ];
   function startEdit() {
     var rows = D.items.slice().sort(function (a, b) { return a.sort - b.sort || (a.id < b.id ? -1 : 1); }).map(function (i) {
@@ -1124,9 +1137,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   }
   function renderEdit() {
     $('s-mode').hidden = false;
-    $('s-mode').innerHTML = '✏ <b>แก้รายการของ</b> — แก้ในช่องได้เลย · วางจาก Excel (Ctrl+V) ได้หลายแถวทีเดียว เรียงช่องตามหัวตาราง · ยอดตั้งต้นใส่ได้ตอนเพิ่มของใหม่เท่านั้น (ของเดิมให้นับสต๊อก) · ติ๊ก "ใช้อยู่" ออก = เลิกใช้ (ต้องเหลือ 0) · ใช้/100 ออเดอร์ (เตรียมวันโปร): ว่าง = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์' +
-      ' <span class="sp"></span> <button type="button" class="btn sm" data-s="export">⬇ ไฟล์สำรองคลัง</button> <button type="button" class="btn sm" data-s="restore">⬆ กู้คลังจากไฟล์</button>';
-    var h = '<div class="wrap"><table class="t" id="ed-grid"><thead><tr><th></th><th>รหัส</th>' + EDIT_COLS.map(function (c) { return '<th' + (c[3] ? ' class="num"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th>ใช้อยู่</th></tr></thead><tbody>';
+    $('s-mode').innerHTML = '✏ <b>แก้รายการของ</b> — แก้ในช่องได้เลย · วางจาก Excel (Ctrl+V) ได้หลายแถวทีเดียว เรียงช่องตามหัวตาราง · คงเหลือตั้งต้นใส่ได้ตอนเพิ่มของใหม่เท่านั้น (ของเดิมให้นับสต๊อก) · ติ๊ก "ใช้อยู่" ออก = เลิกใช้ (ต้องเหลือ 0) · ใช้/100 ออเดอร์ (เตรียมวันโปร): ว่าง = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์' +
+      ' <span class="sp"></span> <button type="button" class="btn sm" data-s="rates">📋 วางใช้/วัน ตั้งต้น</button> <button type="button" class="btn sm" data-s="export">⬇ ไฟล์สำรองคลัง</button> <button type="button" class="btn sm" data-s="restore">⬆ กู้คลังจากไฟล์</button>';
+    var h = '<div class="wrap"><table class="t" id="ed-grid"><thead><tr><th></th><th>รหัส</th>' + EDIT_COLS.map(function (c) { return '<th' + (c[3] ? ' class="num"' : '') + (c[4] ? ' title="' + esc(c[4]) + '"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th>ใช้อยู่</th></tr></thead><tbody>';
     UI.edit.forEach(function (r, ri) {
       h += '<tr class="' + (r.active ? '' : 'off') + '"><td style="white-space:nowrap"><button type="button" class="x" data-mv="-1" data-r="' + ri + '" aria-label="เลื่อนขึ้น">▲</button><button type="button" class="x" data-mv="1" data-r="' + ri + '" aria-label="เลื่อนลง">▼</button></td>' +
         '<td class="faint">' + (r.id ? esc(r.id) : 'ใหม่') + '</td>' +
@@ -1162,9 +1175,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       EDIT_COLS.forEach(function (c) {
         if (c[0] === 'qty') { if (!r.orig && String(r.qty).trim() !== '') o.qty = TS.parseNum(r.qty); return; }
         if (c[3]) {
-          var v = String(r[c[0]]).trim(); o[c[0]] = v === '' ? (c[0] === 'per100' ? null : 0) : TS.parseNum(v);
+          var v = String(r[c[0]]).trim(); o[c[0]] = v === '' ? (c[0] === 'per100' || c[0] === 'per0' ? null : 0) : TS.parseNum(v);
           if (c[0] === 'lead_days' && v === '') o[c[0]] = 7;
-          if (c[0] === 'per100' && v !== '' && (o.per100 == null || o.per100 < 0 || o.per100 > 100000)) bads.push(o.name || r.name || r.id);   // ว่าง = ให้แอปคิด
+          if ((c[0] === 'per100' || c[0] === 'per0') && v !== '' && (o[c[0]] == null || o[c[0]] < 0 || o[c[0]] > 100000)) bads.push(o.name || r.name || r.id);   // ว่าง = ให้แอปคิด
         }
         else o[c[0]] = String(r[c[0]]);
       });
@@ -1181,6 +1194,44 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       await reload();
     });
   }
+  /** 📋 ใช้/วัน ตั้งต้น จากตาราง Excel — จับคู่ด้วยชื่อ ใส่ลงตารางแก้ แล้วหัวหน้าตรวจ + กดบันทึกเอง */
+  function ratesDlg(text) {
+    openDlg('วางใช้/วัน ตั้งต้น จาก Excel',
+      '<div class="note" style="margin-top:0">คัดลอกตารางที่มีชื่อของกับช่อง <b>ใช้/วัน</b> (รวมหัวตาราง) มาวาง — จับคู่ด้วยชื่อให้ เรียงแถวไม่ต้องตรงกับแอป</div>' +
+      '<textarea class="inp" name="p0txt" rows="4" style="width:100%;box-sizing:border-box" placeholder="กด Ctrl+V ตรงนี้" aria-label="ตารางใช้ต่อวัน" autofocus>' + esc(text) + '</textarea>' +
+      '<div id="p0-prev"></div>',
+      '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-p0ok disabled>ใส่ในตาราง</button>');
+    ratesPrev();
+  }
+  function ratesRead() { return TS.readRates($('dlg-b').querySelector('[name="p0txt"]').value, D.items); }
+  function ratesPrev() {
+    var R = ratesRead(), n = R.hits.length, ok = $('dlg-f').querySelector('[data-p0ok]'), empty = !$('dlg-b').querySelector('[name="p0txt"]').value.trim();
+    ok.disabled = !n; ok.textContent = n ? 'ใส่ในตาราง ' + n + ' รายการ' : 'ใส่ในตาราง';
+    $('p0-prev').innerHTML = (R.err && !empty ? '<div class="note" style="color:var(--bad)">⚠ ' + esc(R.err) + '</div>' : '') +
+      (n ? '<div class="wrap" style="margin-top:8px"><table class="t"><thead><tr><th>ของ</th><th class="num">เดิม</th><th class="num">ใช้/วัน ตั้งต้น</th></tr></thead><tbody>' + R.hits.map(function (h) {
+        var i = item(h.id);
+        return '<tr><td>' + esc(h.name) + '</td><td class="num faint">' + (i && i.per0 ? f(i.per0) : '—') + '</td><td class="num"><b>' + f(h.per) + '</b> ' + esc(i ? i.unit : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '') +
+      (R.bad.length ? '<div class="note" style="color:var(--bad)">⚠ ตัวเลขใช้ไม่ได้ (ข้าม): ' + esc(R.bad.join(', ')) + '</div>' : '') +
+      (R.miss.length ? '<div class="note">ชื่อไม่ตรงกับของในแอป (ข้าม — พิมพ์ในตารางเองได้): ' + esc(R.miss.join(', ')) + '</div>' : '') +
+      (n ? '<div class="note">เช็คหน่วยให้ตรงกับในแอปก่อน เช่น ของที่นับเป็นม้วนต้องใส่เป็นม้วนต่อวัน</div>' : '');
+  }
+  $('dlg').addEventListener('input', function (e) { if (e.target.name === 'p0txt') ratesPrev(); });
+  $('dlg').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-p0ok]') || !UI.edit) return;
+    var R = ratesRead(), by = {}, n = 0;
+    R.hits.forEach(function (h) { by[h.id] = h.per; });
+    UI.edit.forEach(function (r) { if (r.id && by[r.id] != null) { r.per0 = String(by[r.id]); n++; } });
+    closeDlg(); renderEdit();
+    toast('ใส่ใช้/วัน ตั้งต้น ' + n + ' รายการแล้ว — ตรวจแล้วกดบันทึกรายการ');
+  });
+  // หน้าแก้รายการ: วางตารางที่มีหัว ใช้/วัน ได้เลยโดยไม่ต้องคลิกช่องก่อน
+  document.addEventListener('paste', function (e) {
+    if (UI.tab !== 'stock' || UI.sMode !== 'edit' || !e.target.closest || e.target.closest('input,textarea,select,dialog')) return;
+    var tx = (e.clipboardData || window.clipboardData).getData('text');
+    if (!TS.readRates(tx, D.items).hits.length) return;
+    e.preventDefault(); ratesDlg(tx);
+  });
   async function seedDemo(btn) {
     if (!G.demo()) return;   // ของตัวอย่างมีแต่ในโหมดซ้อม — ของจริงไม่มีปุ่มนี้
     await busy(btn, async function () {
@@ -1238,6 +1289,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     if (a === 'saveedit') return saveEdit(b);
     if (a === 'addrow') { for (var k = 0; k < 5; k++) UI.edit.push(blankItem()); return renderEdit(); }
     if (a === 'seed') return seedDemo(b);
+    if (a === 'rates') return ratesDlg('');
     if (a === 'export') return exportStore(b);
     if (a === 'restore') return $('f-restore').click();
   });
@@ -2019,7 +2071,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         if (UI.o.pick[i.id]) tot += v;
         h += '<tr>' + (isHead() ? '<td class="ctr"><input type="checkbox" data-pick="' + esc(i.id) + '"' + (UI.o.pick[i.id] ? ' checked' : '') + ' aria-label="เลือก ' + esc(i.name) + '"></td>' : '') +
           '<td><span class="nm">' + esc(i.name) + '</span> ' + tag(ST_TAG[r.status][0], ST_TAG[r.status][1]) + '</td>' +
-          '<td class="num">' + qtyCell(r) + '</td><td class="num hide-sm">' + (r.per ? f(r.per) : '—') + '</td>' +
+          '<td class="num">' + qtyCell(r) + '</td><td class="num hide-sm">' + perCell(r) + '</td>' +
           '<td class="num hide-sm">' + (r.left == null ? '—' : r.left + ' วัน') + '</td><td class="num hide-sm">' + i.lead_days + ' วัน</td>' +
           '<td class="num hide-sm">' + (r.onOrder ? f(r.onOrder) : '') + '</td>' +
           '<td class="hide-sm"' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + (r.by ? (late ? 'สั่งเลย' : TS.thDay(r.by, today())) : '—') + '</td>' +
@@ -2029,7 +2081,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       h += '</tbody></table></div>';
       var np = Object.keys(UI.o.pick).filter(function (k) { return UI.o.pick[k]; }).length;
       var nc = rows.filter(function (r) { return r.last; }).length;
-      if (isHead()) h += '<div class="note">ติ๊กแล้ว ' + np + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ใช้/วัน คิดจาก ' + r0(rows) + ' วัน' +
+      if (isHead()) h += '<div class="note">ติ๊กแล้ว ' + np + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ใช้/วัน คิดจาก ' + r0(rows) + ' วัน' + startN(rows) +
         (nc ? ' · ของที่นับตัดเบิก ' + nc + ' รายการ คิดตามรอบนับ · ≈ = คงเหลือคาดวันนี้ (ในระบบ − ที่คาดว่าใช้ไปหลังวันนับ)' : '') + '</div>';
     }
     $('o-plan').innerHTML = h;
@@ -2148,7 +2200,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     else if (r.how === 'rule') {
       L.push('ยอดใช้ยังมี ' + r.weeks.length + (r.mode === 'cut' ? ' รอบนับ' : ' สัปดาห์') + ' (ต้อง 4 ขึ้นไปถึงจะดูว่าแกว่งแค่ไหน) → ใช้กฎชั่วคราว: ' +
         (r.rule === 7 ? 'กล่อง / เทป ขาดแล้วส่งของไม่ได้ เผื่อ 7 วัน' : 'ของทั่วไป เผื่อ 3 วัน'));
-      L.push('ใช้ต่อวัน ' + f(r.per) + ' × ' + r.rule + ' วัน = <b>' + f(r.ss) + ' ' + u + '</b>');
+      L.push('ใช้ต่อวัน ' + f(r.per) + (r.src === 'start' ? ' (ยอดตั้งต้น)' : '') + ' × ' + r.rule + ' วัน = <b>' + f(r.ss) + ' ' + u + '</b>');
     } else {
       L.push('ยอดใช้ต่อ' + (r.mode === 'cut' ? 'รอบนับ (ปรับเป็นต่อ 7 วัน)' : 'สัปดาห์ จ.–อา.') + ' ' + r.weeks.length + ' ครั้งล่าสุด: ' + r.weeks.map(f).join(' · ') +
         ' → แกว่ง ± ' + f(r.sd) + ' ' + u + ' ต่อสัปดาห์');
@@ -2193,7 +2245,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       if (ok && UI.sf.pick[i.id]) np++;
       h += '<tr>' + (hd ? '<td class="ctr">' + (ok ? '<input type="checkbox" data-sfpick="' + esc(i.id) + '"' + (UI.sf.pick[i.id] ? ' checked' : '') + ' aria-label="เลือก ' + esc(i.name) + '">' : '') + '</td>' : '') +
         '<td class="sf-nm"><span class="nm">' + esc(i.name) + '</span> ' + tag(SF_TAG[r.flag][0], SF_TAG[r.flag][1]) + '</td>' +
-        '<td class="num hide-sm">' + (r.per ? f(r.per) : '—') + '</td><td class="num hide-sm">' + r.lead + ' วัน</td>' +
+        '<td class="num hide-sm">' + perCell(r) + '</td><td class="num hide-sm">' + r.lead + ' วัน</td>' +
         '<td class="num">' + f(r.cur) + ' ' + esc(i.unit) + (r.cur ? sfDays(r.curDays) : '') + '</td>' +
         '<td class="num sfv">' + (!ok ? '—' : hd ? '<input class="cell num" inputmode="decimal" data-sfv="' + esc(i.id) + '" value="' + esc(v) + '" aria-label="จุดสั่งใหม่ ' + esc(i.name) + '">' : f(r.ss) + ' ' + esc(i.unit)) +
         (ok ? sfDays(r.ssDays) : '') + '</td>' +
@@ -2258,6 +2310,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
         (R.missing ? ' · ลืมกรอก ' + R.missing + ' วัน ใช้ค่ากลางแทน' : '') + ')'
       : 'ข้อมูลยังน้อย — แอปคิด "ใช้/100 ออเดอร์" ให้เองเมื่อมีการเบิก + ออเดอร์ที่กะเช้ากรอกครบ 14 วัน (ตอนนี้ ' + R.span + ' วัน · กรอก ' + R.have + ' วัน)' +
         (isHead() ? ' · ระหว่างนี้ใส่เองในตารางได้ เช่น กล่อง 1 ใบต่อออเดอร์ = 100' : ' · ระหว่างนี้หัวหน้าใส่เองได้');
+    var nS = Object.keys(R.by).filter(function (k) { return R.by[k].start && R.by[k].rate != null; }).length;
+    if (nS) rateTxt += ' · ' + nS + ' รายการคิดจากใช้/วัน ตั้งต้นไปก่อน';
     if (C.P.src === 'local') rateTxt += ' · ใช้สำเนาสมุดกะในเครื่องนี้' + (C.P.err ? ' (ต่อแอปทีมไม่ได้: ' + esc(C.P.err) + ')' : '');
     $('pr-fc').innerHTML = '<div class="pr-fc"><span class="big">' + (x.kind === 'double' ? '🎉 ' : '') + esc(x.label) + ' · ' + inDays(d, t) + '</span>' +
       '<label class="lbl" style="flex-direction:row;align-items:center;gap:6px">ออเดอร์คาด' +
@@ -2297,8 +2351,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
           '<td><span class="nm">' + esc(i.name) + '</span> ' + tag(tg[0], tg[1]) + '</td>' +
           '<td class="num" style="width:104px">' + (head
             ? '<input class="cell num p100" inputmode="decimal" data-p100="' + esc(i.id) + '" value="' + (r.src === 'set' ? esc(i.per100) : '') + '" placeholder="' + (auto == null ? '?' : esc(TS.fmt(auto))) + '"' +
-              ' title="' + (r.src === 'set' ? 'ตั้งเอง — ลบให้ว่างเพื่อให้แอปคิด' : auto == null ? 'ยังไม่รู้ — ใส่เอง' : 'แอปคิดจากที่เบิกจริง — พิมพ์เพื่อตั้งเอง') + '" aria-label="ใช้ต่อ 100 ออเดอร์ ' + esc(i.name) + '">'
-            : (r.rate == null ? '—' : TS.fmt(r.rate) + (r.src === 'auto' ? ' <small class="faint">แอปคิด</small>' : ''))) + '</td>' +
+              ' title="' + (r.src === 'set' ? 'ตั้งเอง — ลบให้ว่างเพื่อให้แอปคิด' : auto == null ? 'ยังไม่รู้ — ใส่เอง' : R.by[i.id].start ? 'คิดจากใช้/วัน ตั้งต้น ÷ ออเดอร์เฉลี่ยต่อวัน — พิมพ์เพื่อตั้งเอง' : 'แอปคิดจากที่เบิกจริง — พิมพ์เพื่อตั้งเอง') + '" aria-label="ใช้ต่อ 100 ออเดอร์ ' + esc(i.name) + '">'
+            : (r.rate == null ? '—' : TS.fmt(r.rate) + (r.src === 'auto' ? ' <small class="faint">แอปคิด</small>' : r.src === 'start' ? ' <small class="faint">จากยอดตั้งต้น</small>' : ''))) + '</td>' +
           '<td class="num">' + (r.need == null ? '—' : TS.fmt(Math.ceil(r.need)) + u) + '</td>' +
           '<td class="num' + (r.before != null && r.before < 0 ? ' neg' : '') + '" title="' + esc(why) + '">' + (r.before == null ? '—' : TS.fmt(Math.round(r.before))) + '</td>' +
           '<td class="num' + (r.after != null && r.after < 0 ? ' neg' : '') + '">' + (r.after == null ? '—' : TS.fmt(Math.round(r.after))) + '</td>' +

@@ -84,7 +84,7 @@ async function story({ api, login }) {
   await step('A เพิ่มของ 3 รายการ', () => api.saveItems([
     { name: ' กล่อง A สมมติ ', unit: 'กล่อง', cat: 'กล่อง', size: '30x40', place: 'ชั้น 1', barcode: 'AAA001', min_qty: 20, price: 12.5, lead_days: 5, qty: 50 },
     { name: 'เทปใส สมมติ', unit: 'ม้วน', cat: 'เทป', min_qty: 10, price: 35, qty: 0 },
-    { name: 'ถุงมือ สมมติ', unit: 'คู่', min_qty: 5, price: 8.255, qty: 3.5, note: 'ไซซ์ M' },
+    { name: 'ถุงมือ สมมติ', unit: 'คู่', min_qty: 5, price: 8.255, qty: 3.5, note: 'ไซซ์ M', per0: 12.345 },
   ]));
   await step('A บาร์โค้ดซ้ำ', () => api.saveItems([{ name: 'ของใหม่ สมมติ', barcode: 'AAA001' }]));
   await step('A แก้บางช่อง', () => api.saveItems([{ id: 'S0002', place: 'ชั้น 2', unit: '' }]));
@@ -96,6 +96,13 @@ async function story({ api, login }) {
   await step('A ใช้ต่อ 100 เกิน', () => api.saveItems([{ id: 'S0001', per100: 100001 }]));
   await step('A แก้ช่องอื่น ใช้ต่อ 100 อยู่เดิม', () => api.saveItems([{ id: 'S0001', note: 'สมมติ' }]));
   await step('A ล้างใช้ต่อ 100', () => api.saveItems([{ id: 'S0002', per100: '' }, { id: 'S0003', per100: null }]));
+  // ใช้/วัน ตั้งต้น (ยอดจากระบบเดิม): ตัวเลข + วันที่ตั้ง · ว่าง / 0 = ไม่มี
+  await step('A ตั้งต้น', () => api.saveItems([{ id: 'S0001', per0: 77.456 }, { id: 'S0002', per0: 0 }, { id: 'S0003', per0: 0.001 }]));
+  await step('A ตั้งต้นติดลบ', () => api.saveItems([{ id: 'S0001', per0: -1 }]));
+  await step('A ตั้งต้นเป็นข้อความ', () => api.saveItems([{ id: 'S0001', per0: '3' }]));
+  await step('A ตั้งต้นเกิน', () => api.saveItems([{ id: 'S0001', per0: 100001 }]));
+  await step('A แก้ช่องอื่น ตั้งต้นอยู่เดิม', () => api.saveItems([{ id: 'S0001', note: 'สมมติ' }]));
+  await step('A ล้างตั้งต้น', () => api.saveItems([{ id: 'S0001', per0: '' }, { id: 'S0002', per0: null }]));
 
   // ── เบิก รับ คืน นับ ──
   await login('c');
@@ -366,6 +373,11 @@ describe('คลังของใช้ — โหมดซ้อมเท่�
     expect(at('A ใช้ต่อ 100 เกิน')).toBe('ERR ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: กล่อง A สมมติ');
     expect(at('A แก้ช่องอื่น ใช้ต่อ 100 อยู่เดิม').items[0]).toMatchObject({ id: 'S0001', note: 'สมมติ', per100: 2.51 });
     expect(at('A ล้างใช้ต่อ 100').items.map((i) => [i.id, i.per100])).toEqual([['S0002', null], ['S0003', null]]);
+    expect(add.items.map((i) => [i.per0, i.per0_day])).toEqual([[null, null], [null, null], [12.35, TODAY]]);   // ของใหม่ใส่ตั้งต้นมาเลย
+    expect(at('A ตั้งต้น').items.map((i) => [i.id, i.per0, i.per0_day])).toEqual([['S0001', 77.46, TODAY], ['S0002', null, null], ['S0003', null, null]]);
+    ['A ตั้งต้นติดลบ', 'A ตั้งต้นเป็นข้อความ', 'A ตั้งต้นเกิน'].forEach((k) => expect(at(k), k).toBe('ERR ใช้/วัน ตั้งต้นไม่ถูกต้อง: กล่อง A สมมติ'));
+    expect(at('A แก้ช่องอื่น ตั้งต้นอยู่เดิม').items[0]).toMatchObject({ per0: 77.46, per0_day: TODAY });
+    expect(at('A ล้างตั้งต้น').items.map((i) => [i.id, i.per0, i.per0_day])).toEqual([['S0001', null, null], ['S0002', null, null]]);
     expect(at('B ลงล่วงหน้า')).toBe('ERR ลงวันที่ล่วงหน้าไม่ได้');
     expect(at('B ย้อนหลังเกิน')).toBe('ERR ลงย้อนหลังได้ไม่เกิน 62 วัน');
     expect(at('B วันที่ผิด')).toBe('ERR วันที่ไม่ถูกต้อง: 2026-02-30');

@@ -587,6 +587,74 @@ describe('store.js — นับตัดเบิก (นับสต๊อก�
   });
 });
 
+describe('store.js — ใช้/วัน ตั้งต้น (ยอดจากระบบเดิม ใช้จนมียอดจริงครบ 4 สัปดาห์)', () => {
+  const D = (n) => TS.addDays(T, n);   // T = ศ. 11 ธ.ค.
+  const P = (items, moves, today, o) => Object.fromEntries(TS.plan(items, moves, [], { today, from: D(-60), days: 30, cover: 30, ...o }).map((r) => [r.id, r]));
+
+  it('plan: ยังไม่มียอดจริง ใช้ยอดตั้งต้นคิดพอใช้ / แนะนำสั่ง · ไม่ตั้ง = เหมือนเดิม', () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 500, lead_days: 10, per0: 50, per0_day: T }), item('S0002', { qty: 500, lead_days: 10 }), item('S0003', { qty: 5, per0: null, per0_day: null })];
+    const by = P(items, [mv(T, 'S0001', 'in', 500), mv(T, 'S0002', 'in', 500)], T);
+    expect(by.S0001).toMatchObject({ per: 50, real: 0, src: 'start', left: 10, suggest: 1500, status: 'order' });   // 50 × (10 + 30) − 500
+    expect(by.S0001.start).toEqual({ per: 50, day: T, from: null, n: 0, need: 28, on: true });
+    expect(by.S0002).toMatchObject({ per: 0, src: null, start: null, left: null, status: 'ok' });
+    expect(by.S0003).toMatchObject({ per: 0, src: null, start: null });
+  });
+
+  it('นับตัดเบิก: นับครั้งแรกถึงล่าสุดหลังวันที่ตั้งครบ 28 วัน = ใช้ยอดจริง · ก่อนนั้นใช้ยอดตั้งต้น (คงเหลือคาดก็ใช้ยอดนี้)', () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 300, per0: 50, per0_day: T })];
+    const ms = [mv(D(-3), 'S0001', 'out', -700, { cnt: 1000 })];   // นับก่อนวันที่ตั้ง ไม่นับเป็นข้อมูลจริง
+    [3, 10, 17, 24, 31].forEach((d) => ms.push(mv(D(d), 'S0001', 'out', -140, { cnt: 1 })));
+    const upto = (n) => ms.filter((m) => m.day <= D(n));
+    expect(P(items, upto(24), D(26)).S0001).toMatchObject({ src: 'start', per: 50, qty: 200, book: 300, start: { from: D(3), n: 21, on: true } });   // 300 − 50 × 2
+    expect(P(items, upto(31), D(31)).S0001).toMatchObject({ src: 'real', per: 20, real: 20, qty: 300, start: { n: 28, on: false } });   // 140 × 4 ÷ 28
+    // ตั้งเลขใหม่ = เริ่มนับ 4 สัปดาห์ใหม่
+    expect(P([{ ...items[0], per0: 80, per0_day: D(31) }], upto(31), D(31)).S0001).toMatchObject({ src: 'start', per: 80, start: { from: D(31), n: 0 } });
+  });
+
+  it('ลงเบิกปกติ: ครบ 28 วันนับจากเบิกครั้งแรกหลังวันที่ตั้ง · รับเข้าอย่างเดียวไม่นับ', () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 300, per0: 50, per0_day: T })], ms = [mv(T, 'S0001', 'in', 900)];
+    expect(P(items, ms, D(60), { from: T }).S0001).toMatchObject({ src: 'start', per: 50, start: { n: 0 } });
+    ms.push(mv(D(2), 'S0001', 'out', -30));
+    expect(P(items, ms, D(29)).S0001).toMatchObject({ src: 'start', per: 50, qty: 300, start: { from: D(2), n: 27 } });
+    expect(P(items, ms, D(30)).S0001).toMatchObject({ src: 'real', per: 1, start: { n: 28, on: false } });   // 30 ÷ 30
+  });
+
+  it('จุดสั่งแนะนำ / วันโปร / ใบทั้งเดือน ใช้ยอดตั้งต้นด้วย', () => {
+    seq = 0;
+    const items = [item('S0001', { qty: 1000, name: 'กล่อง สมมติ', lead_days: 10, per0: 50, per0_day: T })], ms = [mv(D(-1), 'S0001', 'out', -4)];
+    const rows = TS.plan(items, ms, [], { today: T, from: D(-60), days: 30, cover: 30 });
+    expect(TS.safety(items, ms, [], { today: T, from: D(-60), rows })[0]).toMatchObject({ per: 50, src: 'start', how: 'rule', rule: 7, ss: 350 });
+    const orders = {};
+    for (let d = -40; d <= -1; d++) orders[D(d)] = 200;
+    const R = TS.rates(items, ms, orders, { today: T, days: 90, hol: [] });
+    expect(R.ok).toBe(false);   // ข้อมูลเบิกยังน้อย แต่ของที่มียอดตั้งต้นคิดให้ได้
+    expect(R.by.S0001).toEqual({ used: 0, rate: 25, start: true });   // 50 ÷ 200 × 100
+    const rates = { S0001: 25 };
+    expect(TS.promoPlan(items, ms, [], { today: T, day: D(4), orders: 1000, others: [], rates, from: D(-60), days: 30 })[0]).toMatchObject({ src: 'start', rate: 25, per: 50, before: 800, need: 250 });
+    const use = TS.useModel(items, ms, [], { today: T, from: D(-60), days: 30, rates, orders: (d) => (d === D(4) ? 1000 : 200) });
+    expect([use('S0001', D(1)), use('S0001', D(4))]).toEqual([50, 250]);
+    // ออเดอร์กรอกไม่ถึง 7 วัน = ยังเทียบไม่ได้ ใช้ต่อวันตั้งต้นตรง ๆ
+    expect(TS.rates(items, ms, { [D(-1)]: 200 }, { today: T, days: 90, hol: [] }).by.S0001.rate).toBe(null);
+    expect(TS.useModel(items, ms, [], { today: T, from: D(-60), days: 30, rates: { S0001: null }, orders: () => 200 })('S0001', D(1))).toBe(50);
+  });
+
+  it('readRates: จับคู่ด้วยชื่อ ไม่สนลำดับ · ใช้ช่องที่หัวเขียน ใช้/วัน ช่องแรก · รวม / 0 / ว่าง ข้าม · ชื่อไม่ตรงบอก', () => {
+    const items = [item('S0001', { name: 'กล่อง เอ' }), item('S0002', { name: 'กล่อง บี' }), item('S0003', { name: 'กล่อง ซี' }), item('S0009', { name: 'เลิกใช้', active: false })];
+    const t = ['แผนสมมติ\t\t', 'รายการ\tคงเหลือ\tใช้/วัน ปัจจุบัน\tเผื่อ\tใช้/วัน ที่ใช้วางแผน', ' กล่อง  บี\t700\t44.4\t0\t44.4', 'กล่อง เอ\t0\t1,250.25\t20%\t999',
+      'กล่อง ซี\t0\t0\t\t0', 'ของอื่น\t1\t9\t\t9', 'เลิกใช้\t1\t9\t\t9', 'รวม\t700\t1294\t\t99'].join('\n');
+    expect(TS.readRates(t, items)).toEqual({ hits: [{ id: 'S0002', name: 'กล่อง บี', per: 44.4 }, { id: 'S0001', name: 'กล่อง เอ', per: 1250.25 }], miss: ['ของอื่น', 'เลิกใช้'], bad: [], err: '' });
+    expect(TS.readRates('กล่อง เอ\t12.5\nS0002\t3', items).hits.map((h) => [h.id, h.per])).toEqual([['S0001', 12.5], ['S0002', 3]]);   // ไม่มีหัว ช่องตัวเลขเดียว
+    expect(TS.readRates('กล่อง เอ\t12.5\t9', items)).toMatchObject({ hits: [], err: expect.stringContaining('หลายช่อง') });
+    expect(TS.readRates('ชื่อสินค้า\tใช้/วัน\tใช้/เดือน\nกล่อง เอ\tผิด\t9\nกล่อง บี\t5\t9\nกล่อง บี\t6\t9', items)).toMatchObject({ hits: [{ id: 'S0002', per: 5 }], bad: ['กล่อง เอ', 'กล่อง บี (มี 2 ยอด)'] });
+    expect(TS.readRates('', items).err).not.toBe('');
+    expect(TS.readRates('กล่อง เอ', items).err).not.toBe('');
+    expect(TS.readRates('รหัส\tใช้/วัน\nZZZ\t5', items)).toMatchObject({ hits: [], miss: ['ZZZ'], err: 'ไม่มีชื่อที่ตรงกับของในคลัง' });
+  });
+});
+
 describe('หน้า store/index.html — อยู่ในแอปทีม หน้าตาเดียวกับตารางกะ / สมุดกะ', () => {
   const html = read('team/store/index.html');
   const head = html.slice(0, html.indexOf('</head>'));
@@ -653,6 +721,15 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(html).toContain('id="o-safeinfo"');
   });
 
+  it('ใช้/วัน ตั้งต้น: ช่องใน ✏ แก้รายการ + 📋 วางจาก Excel จับคู่ชื่อ (หัวหน้ากดบันทึกเอง) · ป้าย ตั้งต้น ใต้ตัวเลข', () => {
+    expect(html).toContain("['per0', 'ใช้/วัน ตั้งต้น', 92, 1,");
+    expect(html).toContain('data-s="rates"');
+    expect(html).toContain("(c[0] === 'per100' || c[0] === 'per0' ? null : 0)");
+    const dlg = html.slice(html.indexOf('function ratesDlg('), html.indexOf('async function seedDemo('));
+    expect(dlg.length).toBeGreaterThan(500);
+    expect(dlg).not.toContain('api.');   // ใส่ในตารางแก้เท่านั้น
+    expect(html.match(/perCell\(r\)/g).length).toBe(4);   // สต๊อก · ใช้ปกติ · จุดสั่ง + ตัวมันเอง
+  });
   it('🔢 นับสต๊อก: ค่าเริ่มเป็นนับตัดเบิก (post cut) · ✏ ปรับยอดแยกไว้แก้ยอดผิด · ควรสั่งแสดงคงเหลือคาด ≈ · สรุปเดือนมีค่าของใช้ต่อออเดอร์', () => {
     expect(html).toContain("UI.cday = today(); UI.cmode = 'cut';");
     expect(html).toContain("await api.post(cut ? 'cut' : 'count', UI.cday,");

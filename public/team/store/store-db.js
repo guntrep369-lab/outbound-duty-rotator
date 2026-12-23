@@ -8,8 +8,9 @@
  * ทุกคำสั่ง async · ผิดกฎ = throw Error ข้อความภาษาไทยพร้อมแสดง
  *   load(from, to) → {today, from, to, role, name, items, open:{id: ยอดก่อน from}, moves, po, equip, elog}
  *   summary() → {items, out, low, eq, eq_ok, late, fix, po, po_late}
- *   saveItems([{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, per100, sort, note, active, qty?}]) → {items, moves}   หัวหน้า
+ *   saveItems([{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, per100, per0, sort, note, active, qty?}]) → {items, moves}   หัวหน้า
  *     per100 = ใช้ต่อ 100 ออเดอร์ (null / "" = ให้แอปคิด · 0 = ไม่เกี่ยวกับออเดอร์)
+ *     per0 = ใช้/วัน ตั้งต้น (null / "" / 0 = ไม่มี) · เลขเปลี่ยน = per0_day เป็นวันนี้
  *   post(kind 'in'|'out'|'ret'|'count'|'cut', day, [{item, qty, note?, price?}], who, doc, note) → {batch, moves, items:[{id, qty}]}
  *     cut = นับตัดเบิก: ทุกบรรทัดเป็นแถว cnt = ยอดที่นับ · ขาด → out · เกิน → adj · ตรง → adj 0 (หลักรอบนับ) · ต้องมีชื่อคนนับ
  *   undo(moveId, note) → {batch, moves, items}                                                                 หัวหน้า
@@ -252,6 +253,13 @@
             p100 = num(it.per100);
             if (p100 == null || p100 < 0 || p100 > 100000) throw fail('ใช้ต่อ 100 ออเดอร์ไม่ถูกต้อง: ' + name);
           } else p100 = has(it, 'per100') ? null : hit && cur.per100 != null ? cur.per100 : null;
+          var p0;
+          if (has(it, 'per0') && it.per0 !== null && it.per0 !== '') {
+            p0 = num(it.per0);
+            if (p0 == null || p0 < 0 || p0 > 100000) throw fail('ใช้/วัน ตั้งต้นไม่ถูกต้อง: ' + name);
+            if (p0 === 0) p0 = null;
+          } else p0 = has(it, 'per0') ? null : hit && cur.per0 != null ? cur.per0 : null;
+          var p0d = p0 == null ? null : hit && cur.per0 === p0 && cur.per0_day ? cur.per0_day : t;
           if (!hit && !has(it, 'sort')) so = D.items.reduce(function (m, x) { return Math.max(m, x.sort); }, -1) + 1;
           var act = typeof it.active === 'boolean' ? it.active : hit ? cur.active : true;
           if (hit && cur.active && !act && cur.qty !== 0) throw fail(name + ' ยังมีของ ' + fmt(cur.qty) + ' ' + cur.unit + ' — เบิกออกหรือนับให้เหลือ 0 ก่อนเลิกใช้');
@@ -267,14 +275,14 @@
             cur.name = name;
             if (has(it, 'unit')) cur.unit = txt(it.unit, 20) || 'ชิ้น';
             ['cat', 'size', 'place'].forEach(function (f) { if (has(it, f)) cur[f] = txt(it[f], 40); });
-            cur.barcode = bar; cur.min_qty = mn; cur.price = pr; cur.lead_days = ld; cur.sort = so; cur.per100 = p100;
+            cur.barcode = bar; cur.min_qty = mn; cur.price = pr; cur.lead_days = ld; cur.sort = so; cur.per100 = p100; cur.per0 = p0; cur.per0_day = p0d;
             if (has(it, 'note')) cur.note = txt(it.note, 120);
             cur.active = act; cur.at = now(); cur.by = by;
           } else {
             var n = D.items.reduce(function (m, x) { return Math.max(m, parseInt(x.id.slice(1), 10)); }, 0) + 1;
             id = 'S' + (n < 10000 ? String(n).padStart(4, '0') : String(n));
             cur = { id: id, name: name, unit: txt(it.unit, 20) || 'ชิ้น', cat: txt(it.cat, 40), size: txt(it.size, 40), place: txt(it.place, 40),
-              barcode: bar, min_qty: mn, price: pr, lead_days: ld, sort: so, note: txt(it.note, 120), active: act, qty: q, at: now(), by: by, per100: p100 };
+              barcode: bar, min_qty: mn, price: pr, lead_days: ld, sort: so, note: txt(it.note, 120), active: act, qty: q, at: now(), by: by, per100: p100, per0: p0, per0_day: p0d };
             D.items.push(cur);
             if (q > 0) {
               var mv = newMove(D, { day: t, item: id, kind: 'adj', qty: q, note: 'ยอดตั้งต้น', batch: bat }, by);
@@ -579,7 +587,7 @@
         var D = blank(), got = false;
         rows.forEach(function (r) {
           if (!isObj(r) || !Array.isArray(r.v)) return;
-          if (r.k === 'store/items') { D.items = r.v.map(function (x) { if (isObj(x) && !has(x, 'per100')) x.per100 = null; return x; }); got = true; }   // ไฟล์ก่อน v5 ไม่มี per100
+          if (r.k === 'store/items') { D.items = r.v.map(function (x) { if (isObj(x)) ['per100', 'per0', 'per0_day'].forEach(function (f) { if (!has(x, f)) x[f] = null; }); return x; }); got = true; }   // ไฟล์รุ่นก่อนยังไม่มีช่องนี้
           else if (r.k === 'store/po') D.po = r.v;
           else if (r.k === 'store/equip') { D.equip = r.v; got = true; }
           else if (/^store\/moves\/\d{4}-\d\d$/.test(r.k)) D.moves = D.moves.concat(r.v);

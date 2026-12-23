@@ -636,6 +636,9 @@ create table if not exists public.store_items (
 );
 -- team_v5_store_per100: ใช้ต่อ 100 ออเดอร์ (เตรียมของก่อนวันโปร) · ว่าง = ให้แอปคิดจากที่เบิกจริง ÷ ออเดอร์ในสมุดกะ · 0 = ไม่เกี่ยวกับออเดอร์
 alter table public.store_items add column if not exists per100 numeric(14,2) check (per100 is null or per100 between 0 and 100000);
+-- team_v19_store_per0: ใช้/วัน ตั้งต้น (ยอดจากระบบเดิม) — แอปใช้แทนยอดที่คิดเอง จนเบิก / นับจริงครบ 4 สัปดาห์หลังวันที่ตั้ง (per0_day)
+alter table public.store_items add column if not exists per0 numeric(14,2) check (per0 is null or (per0 > 0 and per0 <= 100000));
+alter table public.store_items add column if not exists per0_day date;
 create unique index if not exists store_items_name on public.store_items (lower(name)) where active;
 create unique index if not exists store_items_barcode on public.store_items (barcode) where active and barcode <> '';
 
@@ -832,13 +835,14 @@ end $$;
 -- ── รายการของ (หัวหน้า) ─────────────────────────────────────────────────────────
 -- p_items = [{id?, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty?}]
 -- มี id = แก้ (ช่องที่ไม่ส่งมาคงเดิม · qty แก้ตรงนี้ไม่ได้ ต้องนับ) · ไม่มี id = ของใหม่ qty = ยอดตั้งต้น
+--   per100 = ใช้ต่อ 100 ออเดอร์ · per0 = ใช้/วัน ตั้งต้น (ว่าง / 0 = ไม่มี · เลขเปลี่ยน = per0_day เป็นวันนี้ เริ่มนับ 4 สัปดาห์ใหม่)
 -- เลิกใช้ได้เมื่อของเหลือ 0 · ชื่อ / บาร์โค้ดซ้ำกับของที่ใช้อยู่ไม่ได้ · คืน {items, moves}
 create or replace function public.store_items_save(p_items jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   who text := public.store_who(true);
   it jsonb; cur public.store_items; hit boolean; v_id text; v_name text; v_bar text; v_act boolean;
-  v_min numeric; v_price numeric; v_lead numeric; v_sort numeric; v_qty numeric; v_p100 numeric; k int; n int;
+  v_min numeric; v_price numeric; v_lead numeric; v_sort numeric; v_qty numeric; v_p100 numeric; v_p0 numeric; v_p0d date; k int; n int;
   mv public.store_moves; bat bigint; out_items jsonb := '[]'; out_moves jsonb := '[]';
 begin
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'ไม่มีรายการ' using errcode = 'P0001'; end if;
@@ -872,6 +876,15 @@ begin
     else
       v_p100 := case when it ? 'per100' then null when hit then cur.per100 else null end;
     end if;
+    -- ใช้/วัน ตั้งต้น: null / "" / 0 = ไม่มี · ตัวเลขไม่เกิน 100000
+    if it ? 'per0' and jsonb_typeof(it -> 'per0') <> 'null' and coalesce(it ->> 'per0', '') <> '' then
+      v_p0 := public.store_num(it -> 'per0');
+      if v_p0 is null or v_p0 < 0 or v_p0 > 100000 then raise exception 'ใช้/วัน ตั้งต้นไม่ถูกต้อง: %', v_name using errcode = 'P0001'; end if;
+      v_p0 := nullif(v_p0, 0);
+    else
+      v_p0 := case when it ? 'per0' then null when hit then cur.per0 else null end;
+    end if;
+    v_p0d := case when v_p0 is null then null when hit and cur.per0 = v_p0 and cur.per0_day is not null then cur.per0_day else public.store_today() end;
     if not hit and not (it ? 'sort') then select coalesce(max(sort), -1) + 1 into v_sort from public.store_items; end if;
     v_act := case when jsonb_typeof(it -> 'active') = 'boolean' then (it ->> 'active')::boolean when hit then cur.active else true end;
     if hit and cur.active and not v_act and cur.qty <> 0 then
@@ -896,16 +909,17 @@ begin
         size = case when it ? 'size' then public.store_txt(it -> 'size', 40) else size end,
         place = case when it ? 'place' then public.store_txt(it -> 'place', 40) else place end,
         barcode = v_bar, min_qty = v_min, price = v_price, lead_days = v_lead, sort = v_sort, per100 = v_p100,
+        per0 = v_p0, per0_day = v_p0d,
         note = case when it ? 'note' then public.store_txt(it -> 'note', 120) else note end,
         active = v_act, at = now(), by = who
       where id = v_id returning * into cur;
     else
       select coalesce(max(substr(id, 2)::int), 0) + 1 into n from public.store_items;
       v_id := 'S' || case when n < 10000 then lpad(n::text, 4, '0') else n::text end;
-      insert into public.store_items (id, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty, by, per100)
+      insert into public.store_items (id, name, unit, cat, size, place, barcode, min_qty, price, lead_days, sort, note, active, qty, by, per100, per0, per0_day)
       values (v_id, v_name, coalesce(nullif(public.store_txt(it -> 'unit', 20), ''), 'ชิ้น'), public.store_txt(it -> 'cat', 40),
         public.store_txt(it -> 'size', 40), public.store_txt(it -> 'place', 40), v_bar, v_min, v_price, v_lead, v_sort,
-        public.store_txt(it -> 'note', 120), v_act, v_qty, who, v_p100)
+        public.store_txt(it -> 'note', 120), v_act, v_qty, who, v_p100, v_p0, v_p0d)
       returning * into cur;
       if v_qty > 0 then
         select coalesce(max(id), 0) + 1 into n from public.store_moves;
