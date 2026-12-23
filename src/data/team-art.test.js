@@ -36,7 +36,7 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(103);
+    expect(A.NAMES).toHaveLength(135);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -180,7 +180,7 @@ describe('หน้าในแอปทีมใช้รูปจาก team-a
   });
 
   it('หน้าเช็คบัญชี (team-gate.js): รูปไม่ขึ้นกลับเป็นโลโก้', () => {
-    expect(SRC['team/team-gate.js']).toContain("ART + (again ? 'st-offline' : 'st-sync') + '.webp\" alt=\"\" onerror=\"this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;\"");
+    expect(SRC['team/team-gate.js']).toContain("ART + (!again ? 'st-sync' : (G.navigator || {}).onLine === false || /เน็ต|ตัวเชื่อม/.test(msg.split(' — ')[0]) ? 'mood-offline' : 'mood-error') + '.webp\" alt=\"\" onerror=\"this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;\"");
   });
 });
 
@@ -338,6 +338,30 @@ describe('ปีใหม่ (SEASON) — 25 ธ.ค. – 5 ม.ค. ใช้�
       expect(A.NAMES).toContain(n + '-ny');
       expect(has(n + '-ny'), `ไม่มีไฟล์ team/art/${n}-ny.webp`).toBe(true);
     }
+  });
+  it('เทศกาลอื่น: สงกรานต์ 10–16 เม.ย. ทุกปี · ตรุษจีน / ลอยกระทง 3 วันก่อนถึง 1 วันหลัง · ปีที่ไม่มีในตาราง = วันปกติ', () => {
+    const at = (y, m, d) => A.season(new Date(y, m - 1, d, 23, 50));
+    expect([at(2027, 4, 9), at(2027, 4, 10), at(2027, 4, 16), at(2027, 4, 17)]).toEqual(['', 'songkran', 'songkran', '']);
+    expect([at(2027, 2, 2), at(2027, 2, 3), at(2027, 2, 6), at(2027, 2, 7), at(2027, 2, 8)]).toEqual(['', 'cny', 'cny', 'cny', '']);
+    // 2027 บางปฏิทินว่า 13 บางปฏิทินว่า 14 พ.ย. — ขึ้นทั้งสองวัน
+    expect([at(2027, 11, 9), at(2027, 11, 10), at(2027, 11, 13), at(2027, 11, 14), at(2027, 11, 15)]).toEqual(['', 'loy', 'loy', 'loy', '']);
+    expect([at(2028, 1, 5), at(2028, 1, 22), at(2028, 1, 23), at(2028, 1, 27)]).toEqual(['ny', '', 'cny', 'cny']);
+    expect(at(2050, 11, 13)).toBe('');
+    expect(at(2027, 7, 1)).toBe('');
+    // วันที่ในตารางอยู่ในช่วงที่เป็นไปได้ และไม่ชนช่วงปีใหม่
+    A.MOVING.cny.forEach((d) => expect(d.slice(5) >= '01-21' && d.slice(5) <= '02-20', d).toBe(true));
+    A.MOVING.loy.forEach((d) => expect(d.slice(5) >= '10-28' && d.slice(5) <= '11-30', d).toBe(true));
+  });
+  it('ทุกเทศกาลมีรูปครบทุกใบ + คลิปต้อนรับ', () => {
+    expect(A.SEASONS).toEqual(['ny', 'cny', 'songkran', 'loy']);
+    for (const k of A.SEASONS) {
+      for (const n of A.SEASON) { expect(A.NAMES).toContain(`${n}-${k}`); expect(has(`${n}-${k}`), `ไม่มี ${n}-${k}.webp`).toBe(true); }
+      expect(has('intro-' + k), `ไม่มี intro-${k}.webp`).toBe(true);
+    }
+    expect(A.url('login-night', new Date(2027, 10, 13, 20))).toBe('https://x.test/team/art/login-night-loy.webp');
+    const im = { tagName: 'IMG', getAttribute: () => 'art/mascot-hello.webp', src: 'art/mascot-hello.webp', onerror: null };
+    expect(A.seasonImgs({ querySelectorAll: () => [im] }, new Date(2027, 3, 13))).toBe(1);
+    expect(im.src).toBe('art/mascot-hello-songkran.webp');
   });
   it('url(): ช่วงปีใหม่ให้รูปปีใหม่ · นอกช่วง / รูปที่ไม่อยู่ในรายการ = รูปเดิม', () => {
     expect(A.url('line-week', day(12, 28))).toBe('https://x.test/team/art/line-week-ny.webp');

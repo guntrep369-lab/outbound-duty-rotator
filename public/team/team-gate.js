@@ -69,7 +69,7 @@
       if (!html.classList.contains('tg-lock')) return;
       var c = doc.querySelector('.tg-cover');
       if (!c) { c = doc.createElement('div'); c.className = 'tg-cover' + (doc.querySelector('[data-team-bar]') ? ' side' : ''); doc.body.appendChild(c); }
-      c.innerHTML = '<div class="tg-card"><img class="tg-art" src="' + ART + (again ? 'st-offline' : 'st-sync') + '.webp" alt="" onerror="this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;"><p>' + esc(msg) + '</p>' +
+      c.innerHTML = '<div class="tg-card"><img class="tg-art" src="' + ART + (!again ? 'st-sync' : (G.navigator || {}).onLine === false || /เน็ต|ตัวเชื่อม/.test(msg.split(' — ')[0]) ? 'mood-offline' : 'mood-error') + '.webp" alt="" onerror="this.onerror=null;this.className=&quot;&quot;;this.src=&quot;' + LOGO + '&quot;"><p>' + esc(msg) + '</p>' +
         (again ? '<div class="tg-row"><button type="button" data-tg="again">ลองใหม่</button><a href="' + TEAM + Q + '">ไปหน้าแอปทีม</a></div>' : '') + '</div>';
       var b = c.querySelector('[data-tg=again]');
       if (b) b.onclick = function () { cover('กำลังเช็คบัญชีทีม…'); check(); };
@@ -93,7 +93,14 @@
       name: w ? w.name : '', role: role, roleLabel: role && T ? T.ROLE_LABEL[role] : '',
       head: role === 'head', demo: mode === 'demo', offline: !net, requests: reqN,
       onSignOut: w ? signOut : null,
+      avatar: w ? w.avatar || '' : '', onAvatar: w && net && db && db.setAvatar ? setAvatar : null,
     });
+  }
+
+  /** เลือกรูปประจำตัว (หน้าต่างใน team-shell.js) — จำไว้กับบัญชี + ในเครื่องนี้ */
+  async function setAvatar(id) {
+    try { id = await db.setAvatar(id); } catch (e) { throw new Error(errText(e)); }
+    if (who) { who.avatar = id; remember(who); }
   }
 
   function pass(role, member) {
@@ -134,7 +141,7 @@
     if (!m || !m.active) { forget(); return toTeam(); }
     if (m.pw_temp) return toTeam();      // หัวหน้ารีเซ็ตรหัสให้ — ตั้งรหัสใหม่ที่หน้าแอปทีมก่อน
     net = true;
-    remember({ uid: sess.uid, email: sess.email, name: m.name || sess.email, role: m.role, emp: m.emp || '', mode: mode });
+    remember({ uid: sess.uid, email: sess.email, name: m.name || sess.email, role: m.role, emp: m.emp || '', avatar: sess.avatar || '', mode: mode });
     pass(m.role, m);
   }
 

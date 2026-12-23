@@ -100,6 +100,9 @@
     return m || 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง';
   }
 
+  /** รหัสรูปประจำตัวที่ใช้ได้ — อย่างอื่น = '' (ค่าในบัญชีเจ้าตัวแก้เองได้ ไม่เอาไปต่อเป็นที่อยู่รูปตรง ๆ) */
+  function avatarId(v) { return typeof v === 'string' && /^av-(0[1-9]|1[0-6])$/.test(v) ? v : ''; }
+
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ supabase/team.sql ══ */
   function mem(store, key) {
     key = key || DEMO_KEY;
@@ -145,10 +148,16 @@
         email = String(email || '').trim().toLowerCase();
         var u = S.users[email];
         if (!u || u.pw !== String(pw || '')) throw fail('อีเมลหรือรหัสผ่านไม่ถูก');
-        me = S.session = { uid: u.uid, email: email }; keep();
+        me = S.session = { uid: u.uid, email: email }; if (avatarId(u.avatar)) me.avatar = u.avatar; keep();
         return clone(me);
       },
       signOut: async function () { me = S.session = null; keep(); },
+      setAvatar: async function (id) {
+        uid(); id = avatarId(id);
+        if (id) me.avatar = id; else delete me.avatar;
+        var u = S.users[me.email]; if (u) { if (id) u.avatar = id; else delete u.avatar; }
+        S.session = me; keep(); return id;
+      },
       session: async function () { return clone(me); },
       me: async function () {
         if (!me) throw fail('ยังไม่ได้ล็อกอิน');
@@ -349,7 +358,12 @@
       return r.data;
     }
     async function rows(q) { var r = await q; if (r.error) throw fail(thai(r.error)); return r.data || []; }
-    function sess(s) { return s && s.user ? { uid: s.user.id, email: s.user.email || '' } : null; }
+    function sess(s) {
+      if (!s || !s.user) return null;
+      var o = { uid: s.user.id, email: s.user.email || '' }, a = avatarId((s.user.user_metadata || {}).avatar);
+      if (a) o.avatar = a;
+      return o;
+    }
     return {
       mode: 'live',
       signUp: async function (email, pw) {
@@ -364,6 +378,13 @@
         return sess(r.data.session);
       },
       signOut: async function () { await c.auth.signOut(); },
+      /** รูปประจำตัว (av-01 … av-16 · '' = น้องกล่องเดิม) — เก็บกับบัญชีของคนนั้น เปลี่ยนเครื่องก็ตามไป · คนอื่นไม่เห็น */
+      setAvatar: async function (id) {
+        id = avatarId(id);
+        var r = await c.auth.updateUser({ data: { avatar: id || null } });
+        if (r.error) throw fail(thai(r.error));
+        return id;
+      },
       session: async function () { var r = await c.auth.getSession(); return sess(r.data && r.data.session); },
       me: function () { return rpc('team_me'); },
       claimHead: function (name) { return rpc('team_claim_first_head', { p_name: name }); },

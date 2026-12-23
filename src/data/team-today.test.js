@@ -262,7 +262,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
       navigator: { connection: saveData ? { saveData: true } : undefined },
       matchMedia: () => ({ matches: reduce }),
       setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (i) => { if (timers[i - 1]) timers[i - 1].f = () => {}; },
-      TeamToday: TD, TeamArt: { newYear: (t) => (t.getMonth() === 11 && t.getDate() >= 25) || (t.getMonth() === 0 && t.getDate() <= 5) },
+      TeamToday: TD, TeamArt: { season: (t) => ((t.getMonth() === 11 && t.getDate() >= 25) || (t.getMonth() === 0 && t.getDate() <= 5) ? 'ny' : t.getMonth() === 3 && t.getDate() === 13 ? 'songkran' : '') },
     };
     g.window = g;
     const run = new Function(...Object.keys(g), CODE + '\nreturn { intro: intro, introClip: introClip, ymd: ymd };');
@@ -272,7 +272,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
   }
 
   it('มีคลิป + ภาพแรกครบ เช้า / เย็น / กลางคืน / ปีใหม่ · ไฟล์เล็กพอโหลดบนมือถือ', () => {
-    for (const n of ['morning', 'evening', 'night', 'ny']) {
+    for (const n of ['morning', 'evening', 'night', 'ny', 'cny', 'songkran', 'loy']) {
       expect(fs.existsSync(art(`intro-${n}.mp4`)), `ไม่มี intro-${n}.mp4`).toBe(true);
       expect(fs.existsSync(art(`intro-${n}.webp`)), `ไม่มี intro-${n}.webp`).toBe(true);
       expect(fs.statSync(art(`intro-${n}.mp4`)).size, `intro-${n}.mp4 ใหญ่เกิน`).toBeLessThan(900 * 1024);
@@ -286,6 +286,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
     expect(introClip(new Date(2026, 11, 31, 21))).toBe('intro-ny');
     expect(introClip(new Date(2027, 0, 5, 9))).toBe('intro-ny');
     expect(introClip(new Date(2027, 0, 6, 9))).not.toBe('intro-ny');
+    expect(introClip(new Date(2027, 3, 13, 9))).toBe('intro-songkran');
   });
 
   it('ขึ้นวันละครั้งต่อเครื่อง: ครั้งแรกเล่นคลิปเงียบ ทักชื่อ · เปิดซ้ำวันเดียวกันไม่ขึ้น', () => {

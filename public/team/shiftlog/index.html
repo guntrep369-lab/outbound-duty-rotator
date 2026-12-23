@@ -514,6 +514,15 @@ button.rc{font-family:inherit;cursor:pointer}
 .rp-cmp.bad{color:#b91c1c}
 .rp-gaps{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius-sm);padding:7px 12px;margin-bottom:12px}
 .rp-gaps:empty{display:none}
+/* แสตมป์ความสำเร็จ — ได้แล้วสีเต็ม ยังไม่ได้เป็นสีเทา · เกณฑ์อยู่ใน title และหลัง ⓘ */
+.rp-ach{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px;margin-bottom:12px}
+.rp-ach:empty{display:none}
+.rp-a{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 4px;font-size:12.5px;line-height:1.35;color:var(--txt3)}
+.rp-a img{width:44px;height:44px;object-fit:contain;flex-shrink:0;filter:grayscale(1);opacity:.38}
+.rp-a b{display:block;font-weight:600}
+.rp-a.got{color:var(--txt2)}
+.rp-a.got b{color:var(--txt)}
+.rp-a.got img{filter:none;opacity:1}
 .rp-gaps button{border:none;background:none;color:#b45309;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 .rp-insl{display:flex;flex-direction:column;gap:2px}
 .rp-ins{display:flex;align-items:flex-start;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:var(--radius-sm);padding:5px 8px;font:inherit;font-size:13.5px;color:var(--txt);cursor:pointer;line-height:1.5}
@@ -562,6 +571,8 @@ button.rc{font-family:inherit;cursor:pointer}
 .rp-plan-s{font-size:13px;color:var(--txt2);margin:2px 0}
 .rp-plan-s b{color:var(--txt)}
 #page-rep{page:rep}
+@media(max-width:1320px){.rp-ach{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.rp-ach{gap:8px 2px}.rp-a{flex-direction:column;text-align:center;gap:2px;font-size:11.5px;padding:0}}
 @media(max-width:1100px){.rp-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.rp-2,.rp-3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.rp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-v{font-size:20px}}
@@ -816,9 +827,11 @@ button.rc{font-family:inherit;cursor:pointer}
     <b>เทียบ</b> กับวันที่เดียวกันของเดือนก่อนเสมอ (1–6 เทียบ 1–6) เดือนที่ยังไม่จบก็เทียบได้ ·
     <b>วงแดง</b> = ผิดปกติ ห่างจากค่ากลางของเดือนมากผิดวิสัย (ต้องมีอย่างน้อย 7 วัน) ·
     <b>ข้อสังเกต</b> คิดตามกฎจากตัวเลข ไม่ได้เดา กดแล้วกราฟพาไปดู · ออเดอร์/คน/ชม. คิดแบบเดียวกับแท็บสรุปเดือน ·
-    ช่องหัวหน้าเขียน บันทึกเมื่อออกจากช่อง ขึ้นในรูปส่ง LINE และตอนพิมพ์</div>
+    ช่องหัวหน้าเขียน บันทึกเมื่อออกจากช่อง ขึ้นในรูปส่ง LINE และตอนพิมพ์<br>
+    <b>แสตมป์</b> ของทีม คิดเองจากข้อมูลเดิม: ส่งถูก 7 / 30 / 100 วัน = ไม่มีออเดอร์หลุดถึงลูกค้าติดกัน · ปิดกะครบ / เลิกตรงเวลา 95% ขึ้นไป / ไม่มีงานค้าง ได้เมื่อจบเดือน · วันออเดอร์สูงสุด = มากที่สุดเท่าที่เคยมี</div>
   <div class="rp-head" id="r-head"></div>
   <div class="rp-tiles" id="r-tiles"></div>
+  <div class="rp-ach no-print" id="r-ach" role="list" aria-label="แสตมป์ความสำเร็จของทีม"></div>
   <div class="rp-gaps no-print" id="r-gaps"></div>
   <section class="card">
     <div role="heading" aria-level="3" class="card-title">💡 ข้อสังเกต <span class="hint">คิดจากตัวเลขตามกฎ · กดข้อไหน กราฟพาไปดู</span></div>
@@ -1132,6 +1145,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../roster/roster-people.js"></script>
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-home.js"></script><!-- ส่งถูกติดกันกี่วัน (แสตมป์ในแท็บรายงาน) -->
 <script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
 <script src="../team-chart.js"></script>
@@ -2960,6 +2974,9 @@ function renderRep(){
     tile('ontime','เลิกตรงเวลา',st.onTimePct===null?'—':st.onTimePct+'%',(st.late?'เกินเฉลี่ย '+st.overAvg+' นาที ':'')+arrow(cmpOf(m,'onTimePct')))+
     tile('ot','OT รวม',st.ot+' <small>ชม.</small>',(st.otOs?'OS เสริม '+st.otOs+' ชม. ':'')+arrow(cmpOf(m,'ot')),_rp.metric==='ot'?'on':'')+
     tile('leave','ขาด · ลา · สาย',lv.AB+' · '+(lv.SL+lv.PL+lv.VL)+' · '+lv.lateTimes,'วัน · วัน · ครั้ง '+arrow(cmpOf(m,'absent')));
+  // ── แสตมป์ความสำเร็จ (ทั้งเดือนเสมอ ไม่ตามช่วงที่ลาก) ──
+  el('r-ach').innerHTML=window.TeamArt&&(m.cur.ser.length||st.days)?RPT.stamps({ym:ym,today:m.today,log:log(),ser:m.cur.ser}).map(function(a){
+    return '<div class="rp-a'+(a.got?' got':'')+'" role="listitem" title="'+esc(a.tip)+'" aria-label="'+esc(a.label+(a.got?' ได้แล้ว ':' ยังไม่ได้ ')+a.text)+'">'+TeamArt.img(a.id,'')+'<span><b>'+esc(a.label)+'</b>'+esc(a.text)+'</span></div>';}).join(''):'';
   // ── ข้อมูลยังไม่ครบ ──
   el('r-gaps').innerHTML=m.gaps.length?'<b>* ข้อมูลยังไม่ครบ</b> '+m.gaps.map(function(g){
     return g.date||g.key==='errq'?'<button type="button" onclick="repGo(\''+g.key+'\',\''+(g.date||'')+'\')">'+esc(g.text)+' ›</button>':'<span>'+esc(g.text)+'</span>';}).join(''):'';

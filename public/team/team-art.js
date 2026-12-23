@@ -13,7 +13,7 @@
  * TeamArt.tabIcons(doc, page)    รูปหน้าชื่อแท็บแทน emoji (TABS) — โหลดไฟล์นี้แล้วทำเอง
  * TeamArt.btnIcons(root)         รูปหน้าปุ่มแทน emoji (BTNS) — ปุ่มที่หน้าวาดใหม่ก็ได้รูปเอง
  * TeamArt.itemImg(name, kind)    รูปของในคลังของใช้ตามชนิด · skillArt(id) / rewardArt(id) แสตมป์ทักษะ / ของรางวัล
- * TeamArt.newYear(t)             ช่วงปีใหม่ 25 ธ.ค. – 5 ม.ค. — url() / seasonImgs() ใช้รูปชุดปีใหม่เอง
+ * TeamArt.season(t)              ช่วงเทศกาล 'ny' | 'cny' | 'songkran' | 'loy' ('' = วันปกติ) — url() / seasonImgs() ใช้รูปชุดนั้นเอง
  */
 (function (G) {
   var doc = G.document;
@@ -41,21 +41,43 @@
     // พาสปอร์ตทักษะ — แสตมป์ทักษะ (sk-<id>) + ของรางวัล (rw-<id>)
     'sk-pick', 'sk-packL', 'sk-packS', 'sk-qcS', 'sk-qcL', 'sk-key', 'sk-check', 'sk-print',
     'rw-water', 'rw-snack', 'rw-meal',
-    // ปีใหม่ — ใช้แทนรูปเดิมเองช่วง 25 ธ.ค. – 5 ม.ค. (SEASON)
-    'login-morning-ny', 'login-evening-ny', 'login-night-ny', 'line-week-ny', 'line-month-ny', 'mascot-hello-ny',
+    // แสตมป์ความสำเร็จของทีม (แท็บรายงาน · หน้าวันนี้ของพนักงาน · พาสปอร์ตทักษะ)
+    'ach-acc7', 'ach-acc30', 'ach-acc100', 'ach-closeall', 'ach-record', 'ach-ontime', 'ach-clear', 'ach-skill',
+    // น้องกล่องบอกสถานะ
+    'mood-offline', 'mood-error', 'mood-notfound', 'mood-party', 'mood-sleep', 'mood-search',
   ];
 
-  /* ช่วงปีใหม่ 25 ธ.ค. – 5 ม.ค.: รูปในรายการนี้ใช้ชุดปีใหม่ (<ชื่อ>-ny) แทนเอง ไม่ต้องแก้หน้าไหน
-     — url() ให้ที่อยู่รูปปีใหม่ · <img src=".../art/mascot-hello.webp"> ที่เขียนไว้ในหน้า seasonImgs() เปลี่ยนให้
-     รูปปีใหม่โหลดไม่ขึ้น = กลับไปรูปเดิม */
+  /* เทศกาล: รูปในรายการนี้ใช้ชุดของเทศกาล (<ชื่อ>-<รหัส>) แทนเอง ไม่ต้องแก้หน้าไหน
+     — url() ให้ที่อยู่รูปของเทศกาล · <img src=".../art/mascot-hello.webp"> ที่เขียนไว้ในหน้า seasonImgs() เปลี่ยนให้
+     รูปเทศกาลโหลดไม่ขึ้น = กลับไปรูปเดิม · คลิปต้อนรับ intro-<รหัส> อยู่ที่ introClip() ในหน้าแรก */
   var SEASON = ['login-morning', 'login-evening', 'login-night', 'line-week', 'line-month', 'mascot-hello'];
+  var SEASONS = ['ny', 'cny', 'songkran', 'loy'];
+  SEASONS.forEach(function (k) { SEASON.forEach(function (n) { NAMES.push(n + '-' + k); }); });
   var SEASON_RE = /(?:^|\/)art\/(login-morning|login-evening|login-night|line-week|line-month|mascot-hello)\.webp$/;
+  /* ตรุษจีน (วันเที่ยว) กับลอยกระทง เลื่อนทุกปี — ใช้ 3 วันก่อนถึง 1 วันหลัง · ปีที่ไม่มีในตาราง = ไม่เปลี่ยนรูป (เติมปีต่อไปที่นี่)
+     ลอยกระทงบางปฏิทินคลาดกันวันเดียว (2027: 13 / 14 พ.ย. · 2030: 10 / 11 พ.ย.) ช่วงนี้ครอบทั้งสองวัน */
+  var MOVING = {
+    cny: ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23'],
+    loy: ['2027-11-13', '2028-11-02', '2029-11-21', '2030-11-10'],
+  };
   function newYear(t) {
     t = t || new Date();
     var m = t.getMonth(), d = t.getDate();
     return (m === 11 && d >= 25) || (m === 0 && d <= 5);
   }
-  function seasonal(name, t) { return SEASON.indexOf(name) >= 0 && newYear(t) ? name + '-ny' : name; }
+  /** ปีใหม่ 25 ธ.ค.–5 ม.ค. · สงกรานต์ 10–16 เม.ย. · ตรุษจีน / ลอยกระทง ตาม MOVING */
+  function season(t) {
+    t = t || new Date();
+    if (newYear(t)) return 'ny';
+    if (t.getMonth() === 3 && t.getDate() >= 10 && t.getDate() <= 16) return 'songkran';
+    var day = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    for (var k in MOVING) for (var i = 0; i < MOVING[k].length; i++) {
+      var n = (day - Date.parse(MOVING[k][i])) / 864e5;
+      if (n >= -3 && n <= 1) return k;
+    }
+    return '';
+  }
+  function seasonal(name, t) { var k = SEASON.indexOf(name) >= 0 ? season(t) : ''; return k ? name + '-' + k : name; }
 
   /* คลังของใช้ — รูปตามชนิดของ: อุปกรณ์ดูรหัสชนิด (store.js EQ_TYPES) ของใช้ดูคำในชื่อ / หมวด
      ของใหม่ที่ชื่อเข้าชนิดก็ได้รูปเอง · ไม่เข้าชนิดไหน (แท็บเล็ต วิทยุ รถเข็น ฯลฯ) = ไม่มีรูป */
@@ -264,9 +286,10 @@
     return n;
   }
 
-  /** <img> รูปเดิมที่เขียนไว้ในหน้า (เช่น art/mascot-hello.webp) → รูปปีใหม่ช่วงปีใหม่ · รูปปีใหม่ไม่ขึ้น = กลับรูปเดิม (onerror เดิมทำงานต่อถ้ารูปเดิมก็ไม่ขึ้น) */
+  /** <img> รูปเดิมที่เขียนไว้ในหน้า (เช่น art/mascot-hello.webp) → รูปของเทศกาลช่วงนั้น · รูปเทศกาลไม่ขึ้น = กลับรูปเดิม (onerror เดิมทำงานต่อถ้ารูปเดิมก็ไม่ขึ้น) */
   function seasonImgs(root, t) {
-    if (!newYear(t) || !root || typeof root.querySelectorAll !== 'function') return 0;
+    var k = season(t);
+    if (!k || !root || typeof root.querySelectorAll !== 'function') return 0;
     var n = 0, all = [].slice.call(root.querySelectorAll('img'));
     if (root.tagName === 'IMG') all.push(root);
     all.forEach(function (im) {
@@ -275,7 +298,7 @@
       var old = im.onerror;
       im.__taOrig = src;
       im.onerror = function () { im.onerror = old; im.src = src; };
-      im.src = src.slice(0, -5) + '-ny.webp';
+      im.src = src.slice(0, -5) + '-' + k + '.webp';
       n++;
     });
     return n;
@@ -299,5 +322,5 @@
   }
 
   G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons,
-    SEASON: SEASON, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
+    SEASON: SEASON, SEASONS: SEASONS, MOVING: MOVING, season: season, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
 })(typeof window !== 'undefined' ? window : globalThis);

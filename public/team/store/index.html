@@ -110,6 +110,7 @@ html.tm-dark .chip.on{background:#4F46E5;border-color:#4F46E5}
 .mm-step input{width:64px;height:44px;text-align:center;font:inherit;font-size:17px;font-weight:700;border:1px solid var(--fld-bd);border-radius:10px;background:var(--fld-bg);color:inherit}
 .mm-step input.bad{border-color:var(--bad);color:var(--bad)}
 .mm-empty{padding:22px 12px;text-align:center;color:var(--wms-muted);font-size:14px}
+.mm-empty img{width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 6px}
 @media (max-width:600px){
   .m-mob{display:block}
   .m-desk{display:none !important}
@@ -721,7 +722,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     } catch (e) {
       if (loading !== p) return;
       st.className = 'st-state err'; st.textContent = '⚠ ' + errText(e);
-      if (!D) $('s-body').innerHTML = '<div class="empty"><img src="../art/st-offline.webp" alt="">โหลดคลังไม่ได้ — ' + esc(errText(e)) + '<br><br><button type="button" class="btn" onclick="location.reload()">ลองใหม่</button></div>';
+      if (!D) $('s-body').innerHTML = '<div class="empty"><img src="../art/mood-' + (navigator.onLine === false || /เน็ต/.test(errText(e)) ? 'offline' : 'error') + '.webp" alt="" onerror="this.remove()">โหลดคลังไม่ได้ — ' + esc(errText(e)) + '<br><br><button type="button" class="btn" onclick="location.reload()">ลองใหม่</button></div>';
     }
   }
   function reload() { return load(RANGE.from, RANGE.to); }
@@ -1400,7 +1401,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       return mmMatch(i, q);
     });
     if (!list.length) {
-      $('mm-list').innerHTML = '<div class="mm-empty">' + (MM.chip === 'cart' ? 'ยังไม่ได้เลือกของ — กด ＋ ที่ของ' : q ? 'ไม่พบ "' + esc(MM.q.trim()) + '"' : 'ยังไม่มีของในคลัง') + '</div>';
+      $('mm-list').innerHTML = '<div class="mm-empty">' + (MM.chip === 'cart' || q ? '<img src="../art/mood-' + (MM.chip === 'cart' ? 'search' : 'notfound') + '.webp" alt="" onerror="this.remove()">' : '') + (MM.chip === 'cart' ? 'ยังไม่ได้เลือกของ — กด ＋ ที่ของ' : q ? 'ไม่พบ "' + esc(MM.q.trim()) + '"' : 'ยังไม่มีของในคลัง') + '</div>';
       return;
     }
     $('mm-list').innerHTML = list.map(function (i) {

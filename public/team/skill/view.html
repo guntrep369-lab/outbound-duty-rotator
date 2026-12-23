@@ -71,6 +71,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
 .lg{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--wms-muted);margin-top:10px;justify-content:center}
 .lg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:3px;vertical-align:-1px}
 .next{border:2px solid #534AB7;border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--wms-surface)}
+.next .ach{float:right;width:60px;height:60px;object-fit:contain;margin:-4px -4px 0 8px}
 .next .k{font-size:12px;color:#534AB7;font-weight:700}
 .next .v{font-size:16px;font-weight:700;margin:3px 0}
 .next ul{margin:6px 0 0 18px;font-size:13px;color:var(--ink2);line-height:1.6}
@@ -261,7 +262,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-i
         '<div class="row"><span>ถามได้: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีคนระดับ 4 — ถามหัวหน้า') + '</span></div>' +
         '<div class="k" style="margin-top:8px">ทดสอบผ่านต้องทำได้</div><ul>' + nx.skill.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
     } else {
-      h += '<div class="next"><div class="k">🏅 เก่งมาก</div><div class="v">ทำเองได้ทุกทักษะแล้ว</div><div class="row"><span>ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง สอนน้องจนผ่านได้ +' + CFG.pts.teach + ' ทุกครั้ง</span></div></div>';
+      h += '<div class="next">' + art('ach-skill', 'ach') + '<div class="k">เก่งมาก</div><div class="v">ทำเองได้ทุกทักษะแล้ว</div><div class="row"><span>ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง สอนน้องจนผ่านได้ +' + CFG.pts.teach + ' ทุกครั้ง</span></div></div>';
     }
     var rws = CFG.rewards.filter(function (x) { return x.on; });
     // ร้านแลกแต้มเปิดแล้ว: แต้มรวมแต้มลงข้อมูล (คิดจากสมุดกะ) ซึ่งลิงก์นี้ไม่เห็น — ดูแต้มรวม / แลกของในแอปทีม

@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
 const win = {};
-for (const f of ['wms-pick.js', 'wms-shifts.js', 'team/shiftlog/shiftlog.js', 'team/roster/roster-people.js', 'team/shiftlog/report.js']) new Function('window', read(f))(win);
+for (const f of ['wms-pick.js', 'wms-shifts.js', 'team/shiftlog/shiftlog.js', 'team/roster/roster-people.js', 'team/team-home.js', 'team/shiftlog/report.js']) new Function('window', read(f))(win);
 const L = win.ShiftLog;
 const R = win.ShiftReport;
 
@@ -235,5 +235,70 @@ describe('หน้าสมุดกะ — แท็บ 📄 รายงา�
   it('พิมพ์ A4 — ช่องพิมพ์ของหัวหน้าขึ้นแทนกล่องพิมพ์', () => {
     expect(html).toContain('@page rep{size:A4;margin:10mm}');
     expect(html).toMatch(/@media print\{[\s\S]*\.rp-p,\.rp-note-p\{display:block!important\}/);
+  });
+});
+
+describe('แสตมป์ความสำเร็จของทีม (stamps)', () => {
+  const full = (n, o = 100) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, [o + i, '16:00', '24:00']]));
+  const by = (l) => Object.fromEntries(l.map((a) => [a.id, a]));
+  const nov = build(full(30), '2026-11');
+  const dec = build(full(31, 50));
+  const log = { ...nov.log, ...dec.log };
+
+  it('มี 7 ดวง ทุกดวงมีรูปจริง และเกณฑ์อธิบายไว้', () => {
+    const l = R.stamps({ ym: '2026-11', today: '2026-12-10', log: nov.log, ser: nov.ser });
+    expect(l.map((a) => a.id)).toEqual(['ach-acc7', 'ach-acc30', 'ach-acc100', 'ach-closeall', 'ach-ontime', 'ach-clear', 'ach-record']);
+    for (const a of l) {
+      expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', a.id + '.webp')), a.id).toBe(true);
+      expect(a.tip.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('เดือนที่จบแล้ว ปิดครบ ตรงเวลา ไม่มีค้าง = ได้ · ส่งถูกนับถึงสิ้นเดือนนั้น ไม่นับเดือนถัดไป', () => {
+    const a = by(R.stamps({ ym: '2026-11', today: '2026-12-31', log, ser: nov.ser }));
+    expect([a['ach-acc7'].got, a['ach-acc30'].got, a['ach-acc100'].got]).toEqual([true, true, false]);
+    expect(a['ach-acc30'].text).toBe('ติดกัน 30 วัน');
+    expect(a['ach-acc100'].text).toBe('อีก 70 วัน');
+    expect(a['ach-closeall']).toMatchObject({ got: true, text: 'ครบ 60 กะ' });
+    expect(a['ach-ontime']).toMatchObject({ got: true, text: '100%' });
+    expect(a['ach-clear']).toMatchObject({ got: true, text: 'ค้าง 0' });
+    expect(a['ach-record']).toMatchObject({ got: false, text: '129 · 30 พ.ย.' });   // เดือนแรก ไม่มีของก่อนหน้าให้เทียบ
+  });
+
+  it('เดือนที่ยังไม่จบ: ปิดกะครบ / ตรงเวลา / ไม่มีงานค้าง ยังไม่ให้ · กะของวันนี้ที่ยังไม่ปิดไม่นับว่าขาด', () => {
+    const cur = build({ ...full(9), 10: [120, '16:00', null] });
+    const a = by(R.stamps({ ym: '2026-12', today: '2026-12-10', log: cur.log, ser: cur.ser }));
+    expect(a['ach-closeall']).toMatchObject({ got: false, text: 'ครบ 19 กะ ถึงตอนนี้' });
+    expect(a['ach-ontime']).toMatchObject({ got: false, text: '100% ถึงตอนนี้' });
+    expect(a['ach-clear']).toMatchObject({ got: false, text: 'ค้าง 0 ตอนนี้' });
+    expect(a['ach-acc7'].got).toBe(true);
+  });
+
+  it('หลุดถึงลูกค้า = เริ่มนับส่งถูกใหม่ · หลุดของเดือนหลังไม่ลบของเดือนก่อน', () => {
+    const err = (d) => ({ ['e' + d]: { kind: 'err', date: d, shift: 'morning', found: 'after', at: 1 } });
+    const a = by(R.stamps({ ym: '2026-11', today: '2026-12-31', log: { ...log, ...err('2026-11-25'), ...err('2026-12-02') }, ser: nov.ser }));
+    expect(a['ach-acc7']).toMatchObject({ got: false, text: 'อีก 2 วัน' });
+    const b = by(R.stamps({ ym: '2026-11', today: '2026-12-31', log: { ...log, ...err('2026-12-02') }, ser: nov.ser }));
+    expect(b['ach-acc30'].got).toBe(true);
+  });
+
+  it('ขาดปิดกะ / เลิกเกินเวลา / งานค้าง / วันออเดอร์สูงสุด', () => {
+    const p = full(30); p[3] = [100, '16:00', null]; p[4] = [100, '17:30', '24:00']; p[5] = [100, '17:30', '24:00']; p[6] = [100, '17:30', '24:00']; p[7] = [900, '17:30', '24:00'];
+    const x = build(p, '2026-11');
+    const open = { q1: { date: '2026-11-08', shift: 'morning', reason: 'x', text: 'รอของ', open: true, at: 1 } };
+    const before = { 'orders-2026-10-31': { kind: 'orders', date: '2026-10-31', shift: 'morning', orders: 400, at: 1 } };
+    const a = by(R.stamps({ ym: '2026-11', today: '2026-12-01', log: { ...before, ...x.log, ...open }, ser: x.ser }));
+    expect(a['ach-closeall']).toMatchObject({ got: false, text: 'ขาด 1 กะ' });
+    expect(a['ach-ontime']).toMatchObject({ got: false, text: '93%' });
+    expect(a['ach-clear']).toMatchObject({ got: false, text: 'ค้าง 1 งาน' });
+    expect(a['ach-record']).toMatchObject({ got: true, text: '900 · 7 พ.ย.' });
+    const tie = by(R.stamps({ ym: '2026-11', today: '2026-12-01', log: { ...before, ...x.log, 'orders-2026-10-31': { ...before['orders-2026-10-31'], orders: 900 } }, ser: x.ser }));
+    expect(tie['ach-record']).toMatchObject({ got: false, text: '900 · 31 ต.ค.' });
+  });
+
+  it('เดือนว่าง = ไม่ให้สักดวง', () => {
+    const l = R.stamps({ ym: '2026-11', today: '2026-12-01', log: {}, ser: [] });
+    expect(l.some((a) => a.got)).toBe(false);
+    expect(l.every((a) => a.text === '—')).toBe(true);
   });
 });

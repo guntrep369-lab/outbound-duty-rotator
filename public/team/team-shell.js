@@ -25,6 +25,8 @@
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
  *     opts.onSignOut  กดปุ่ม "ออก"
+ *     opts.avatar / opts.onAvatar(id)  รูปประจำตัว ('av-01' … 'av-16' · '' = น้องกล่องเดิม) · กดเลือกแล้วเรียก onAvatar (คืน Promise)
+ *       มือถือกดรูปในแผ่น "ฉัน" · จอคอมกดรูปหน้าชื่อท้ายเมนูข้าง · ไม่ส่ง onAvatar = เลือกไม่ได้
  *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / งานหัวหน้า / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #tasks #team #setup) ไม่โหลดหน้าใหม่
  *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะ / งานหัวหน้าเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
  *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
@@ -195,8 +197,60 @@
         '<div class="sysbar-title">Outbound <span class="sysbar-by">Team</span></div></div>' +
       '<nav class="sysbar-mods">' + rows + '</nav>' +
       '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg(false) + '</div>' +
-      (who || chips ? '<div class="sysbar-user"><span class="sysbar-user-name" title="' + esc(who) + '">' + esc(who) + '</span>' + chips +
+      (who || chips ? '<div class="sysbar-user">' + (who && o.onAvatar ? '<button type="button" class="tsh-av-b" data-tsh="avatar" title="เลือกรูปของฉัน" aria-label="เลือกรูปของฉัน">' +
+        '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="28" height="28" onerror="this.parentNode.remove()"></button>' : '') + '<span class="sysbar-user-name" title="' + esc(who) + '">' + esc(who) + '</span>' + chips +
         (o.onSignOut ? '<button type="button" class="sysbar-signout" data-tsh="out">ออก</button>' : '') + '</div>' : '');
+  }
+
+  /* ── รูปประจำตัว 16 แบบ (art/av-01 … av-16.webp) — เลือกเอง จำไว้กับบัญชี เห็นเฉพาะเจ้าตัว ── */
+  var AVATARS = ['หมวกนิรภัย', 'หูฟังมีไมค์', 'แว่นกลม', 'หมวกแก๊ป', 'โบว์แดง', 'หมวกไหมพรม', 'เสื้อสะท้อนแสง', 'ผ้าพันคอ',
+    'ดอกชบา', 'เครื่องสแกน', 'แผ่นเช็ค', 'กาแฟ', 'แว่นดาว', 'หูฟังม่วง', 'กัปตัน', 'ผ้าคาดหัว']
+    .map(function (n, i) { return { id: 'av-' + (i < 9 ? '0' : '') + (i + 1), name: n }; });
+  function avOk(id) { return AVATARS.some(function (a) { return a.id === id; }); }
+  /** ที่อยู่รูปของคนนี้ — ยังไม่เลือก = '' */
+  function avSrc(o) { return avOk(o.avatar) ? (o.base || './') + 'art/' + o.avatar + '.webp' : ''; }
+  var avEl = null;
+  function avHtml(o) {
+    var base = o.base || './', cur = avOk(o.avatar) ? o.avatar : '';
+    function cell(id, name, src) {
+      return '<button type="button" class="tsh-av-c" role="radio" aria-checked="' + (cur === id) + '" data-av="' + id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+        '<img src="' + esc(src) + '" alt="" width="64" height="64" decoding="async"></button>';
+    }
+    return '<div class="tsh-av-h"><b id="tsh-av-t">เลือกรูปของฉัน</b><button type="button" class="tsh-av-x" data-av-x aria-label="ปิด">✕</button></div>' +
+      '<div class="tsh-av-g" role="radiogroup" aria-labelledby="tsh-av-t">' + AVATARS.map(function (a) { return cell(a.id, a.name, base + 'art/' + a.id + '.webp'); }).join('') + '</div>' +
+      '<button type="button" class="tsh-av-0" data-av="">' + (cur ? 'กลับเป็นน้องกล่องเดิม' : 'ใช้น้องกล่องเดิม') + '</button>' +
+      '<p class="tsh-av-m" role="status"></p>';
+  }
+  function avOpen() {
+    var o = last;
+    if (!o || !o.onAvatar || !doc.body) return;
+    if (!avEl) {
+      avEl = doc.createElement('dialog');
+      avEl.className = 'tsh-av no-print';
+      avEl.setAttribute('aria-labelledby', 'tsh-av-t');
+      doc.body.appendChild(avEl);
+      avEl.addEventListener('click', function (e) {
+        if (e.target === avEl || e.target.closest('[data-av-x]')) return avEl.close();
+        var b = e.target.closest('[data-av]');
+        if (b) avPick(b.getAttribute('data-av'));
+      });
+    }
+    avEl.innerHTML = avHtml(o);
+    if (avEl.showModal) avEl.showModal(); else avEl.setAttribute('open', '');
+  }
+  /** กดเลือก — ขึ้นรูปใหม่ทันที · บันทึกไม่ผ่านกลับเป็นรูปเดิม แล้วบอกในหน้าต่าง */
+  function avPick(id) {
+    var o = last, old = o && o.avatar;
+    if (!o || !o.onAvatar || avEl.getAttribute('aria-busy') === 'true') return;
+    if ((avOk(old) ? old : '') === id) return avEl.close();
+    avEl.setAttribute('aria-busy', 'true');
+    [].forEach.call(avEl.querySelectorAll('.tsh-av-c'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-av') === id)); });
+    return Promise.resolve().then(function () { return o.onAvatar(id); }).then(function () {
+      last.avatar = id; mount(); avEl.close();
+    }, function (e) {
+      avEl.innerHTML = avHtml(last);
+      avEl.querySelector('.tsh-av-m').textContent = '⚠ ' + ((e && e.message) || 'บันทึกไม่ได้ ลองใหม่');
+    }).then(function () { avEl.removeAttribute('aria-busy'); });
   }
 
   /* ── มือถือ: เมนูล่าง 4 ปุ่ม + แผ่น "ฉัน" (จอคอมซ่อนทั้งคู่ ใช้เมนูข้างเหมือนเดิม) ── */
@@ -222,7 +276,7 @@
         '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.label) + '</span>' + (it.id === 'shiftlog' ? tbadge(oc.n, age >= 2) : '') + '</a>';
     }).join('') +
       '<button type="button" class="tsh-tab' + (meOn ? ' on' : '') + '" data-tsh="me" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
-      '<i class="tsh-pill">' + icon('user', '') + '</i><span>ฉัน</span>' +
+      '<i class="tsh-pill">' + (avSrc(o) ? '<img class="tsh-av-i" src="' + esc(avSrc(o)) + '" alt="" width="30" height="30">' : icon('user', '')) + '</i><span>ฉัน</span>' +
       (req + tc.n ? tbadge(req + tc.n, !!tc.late) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>';
   }
   function sheetHtml(o) {
@@ -241,7 +295,8 @@
       '<p class="tsh-how" data-tsh-how hidden></p>';
     return '<div class="tsh-sheet-bg" data-tsh="close"></div>' +
       '<div class="tsh-sheet-card"><div class="tsh-grab" aria-hidden="true"></div>' +
-      '<div class="tsh-me"><img src="' + esc(base + 'art/mascot-hello.webp') + '" alt="" width="52" height="52" onerror="this.remove()">' +
+      '<div class="tsh-me">' + (o.onAvatar ? '<button type="button" class="tsh-me-av" data-tsh="avatar" aria-label="เลือกรูปของฉัน">' : '') +
+      '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="52" height="52" onerror="this.remove()">' + (o.onAvatar ? '<span>เปลี่ยนรูป</span></button>' : '') +
       '<div><b>' + esc(o.name || 'บัญชีนี้') + '</b><small>' + esc(o.roleLabel || '') + '</small>' + (chips ? '<span class="tsh-chips">' + chips + '</span>' : '') + '</div></div>' +
       rows +
       '<div class="tsh-theme-row">' + icon('moon', '') + '<span>สีหน้าจอ</span>' + themeSeg(true) + '</div>' +
@@ -286,6 +341,7 @@
     var k = t.getAttribute('data-tsh');
     if (k === 'close' || k === 'go') return sheet(false);   // go = ลิงก์ ปล่อยให้ไปหน้านั้น / สลับแท็บด้วย #
     if (k === 'out') { sheet(false); if (last && last.onSignOut) last.onSignOut(); return; }
+    if (k === 'avatar') { sheet(false); avOpen(); return; }
     if (k === 'install') install();
   }
   /** ติดตั้งแอป: มีหน้าต่างติดตั้งของเบราว์เซอร์ก็เปิดเลย · ไม่มี (iPhone / เบราว์เซอร์อื่น) บอกวิธีกดเอง */
@@ -393,11 +449,30 @@
     '.tsh-theme-row .tsh-seg button:hover{color:var(--wms-text,#0F172A)}' +
     '.tsh-theme-row .tsh-seg button[aria-checked=true]{background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.15)}' +
     '.tsh-theme-row .tsh-seg button:focus-visible{outline-color:var(--wms-primary,#4F46E5)}' +
+    // รูปประจำตัว: ปุ่มในแผ่น "ฉัน" · หน้าชื่อท้ายเมนูข้าง (จอคอม) · หน้าต่างเลือก
+    '.tsh-me-av{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:2px 4px;border:0;border-radius:12px;background:none;color:var(--wms-primary,#4F46E5);font:600 11.5px/1.3 var(--wms-font);cursor:pointer}' +
+    '.tsh-av-i{width:30px;height:30px;object-fit:contain;display:block}' +
+    '.tsh-av-b{display:none}' +
+    '@media (min-width:1024px){.tsh-av-b{display:flex;flex-shrink:0;padding:2px;border:0;border-radius:9px;background:#1E293B;cursor:pointer}.tsh-av-b:hover{background:#334155}.tsh-av-b img{width:28px;height:28px;object-fit:contain;display:block}}' +
+    '.tsh-me-av:focus-visible,.tsh-av button:focus-visible{outline:2px solid var(--wms-primary,#4F46E5);outline-offset:1px}' +
+    '.tsh-av-b:focus-visible{outline:2px solid #A5B4FC;outline-offset:1px}' +
+    '.tsh-av{width:min(94vw,372px);max-height:90vh;margin:auto;padding:12px 14px 14px;border:0;border-radius:18px;background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);font-family:var(--wms-font);box-shadow:0 20px 60px rgba(15,23,42,.35)}' +
+    '.tsh-av::backdrop{background:rgba(15,23,42,.55)}' +
+    '.tsh-av-h{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:6px}' +
+    '.tsh-av-x{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--wms-muted,#64748B);font-size:16px;cursor:pointer}' +
+    '.tsh-av-g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}' +
+    '.tsh-av-c{display:flex;align-items:center;justify-content:center;aspect-ratio:1;padding:4px;border:2px solid transparent;border-radius:14px;background:var(--wms-surface2,#F1F5F9);cursor:pointer}' +
+    '.tsh-av-c img{width:100%;height:100%;object-fit:contain}' +
+    '.tsh-av-c:hover{border-color:var(--wms-border2,#CBD5E1)}' +
+    '.tsh-av-c[aria-checked=true]{border-color:var(--wms-primary,#4F46E5);background:var(--wms-primary-light,#EEF2FF)}' +
+    '.tsh-av[aria-busy=true] .tsh-av-g{opacity:.6;pointer-events:none}' +
+    '.tsh-av-0{display:block;width:100%;min-height:44px;margin-top:10px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:none;color:inherit;font:600 13.5px var(--wms-font);cursor:pointer}' +
+    '.tsh-av-m{margin:0;font-size:13px;color:#B91C1C;text-align:center}.tsh-av-m:not(:empty){margin-top:8px}' +
     '@keyframes tsh-up{from{transform:translateY(100%)}to{transform:none}}' +
     '@keyframes tsh-fade{from{opacity:0}}' +
     '@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}' +
     '@media (min-width:1024px){.tsh-tabs,.tsh-sheet{display:none!important}}' +
-    '@media print{[data-team-bar],.tsh-tabs,.tsh-sheet,.tsh-skip{display:none!important}}' +
+    '@media print{[data-team-bar],.tsh-tabs,.tsh-sheet,.tsh-av,.tsh-skip{display:none!important}}' +
     // ข้ามไปเนื้อหา — คนใช้คีย์บอร์ดกด Tab ครั้งแรกเห็นปุ่มนี้ ไม่ต้องไล่ผ่านเมนูทุกครั้ง
     '.tsh-skip{position:fixed;left:8px;top:-60px;z-index:4000;background:#4F46E5;color:#fff;font-weight:600;font-size:14px;line-height:1.2;font-family:inherit;padding:10px 14px;border-radius:8px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}' +
     '.tsh-skip:focus{top:8px;outline:2px solid #fff;outline-offset:-4px}' +
@@ -438,6 +513,8 @@
       var on = slot.querySelector('.sysmod.active');
       if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       var out = slot.querySelector('[data-tsh=out]');
+      var av = slot.querySelector('[data-tsh=avatar]');
+      if (av) av.onclick = avOpen;
       if (out) out.onclick = function () { out.disabled = true; Promise.resolve(o.onSignOut()).then(function () { out.disabled = false; }, function () { out.disabled = false; }); };
     });
     drawTabs();
@@ -454,5 +531,5 @@
   G.addEventListener('storage', function (e) { if (e.key === DATA_KEY || e.key === FUEL_KEY) refresh(); });
 
   G.TeamShell = { mount: mount, refresh: refresh, hide: hide, openCount: openCount, taskCount: taskCount, html: html, icon: icon, tabsHtml: tabsHtml, sheetHtml: sheetHtml,
-    theme: theme, setTheme: setTheme, dark: dark };
+    theme: theme, setTheme: setTheme, dark: dark, AVATARS: AVATARS, avSrc: avSrc, avHtml: avHtml };
 })(window);

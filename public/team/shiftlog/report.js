@@ -164,6 +164,53 @@
   }
 
   /**
+   * แสตมป์ความสำเร็จของทีมในเดือน ym — คิดจากของที่ทีมกรอกอยู่แล้ว ไม่มีช่องให้กรอกเพิ่ม
+   * o: { ym, today (วันทำงานตอนนี้), log (ทั้งหมด), ser (series ของเดือนนั้น) }
+   *   ส่งถูก 7 / 30 / 100 วัน = ไม่มีออเดอร์หลุดถึงลูกค้าติดกันกี่วัน ถึงสิ้นเดือนนั้น (TeamHome.streak ตัวเดียวกับหน้าวันนี้)
+   *   วันออเดอร์สูงสุด = วันที่ออเดอร์มากที่สุดเท่าที่เคยมีอยู่ในเดือนนี้ (ต้องมีเดือนก่อนให้เทียบ · เท่ากันนับของเดิม)
+   *   ปิดกะครบ · เลิกตรงเวลา (ACH_ONTIME % ขึ้นไป และปิดกะอย่างน้อย 9 ใน 10) · ไม่มีงานค้าง = ได้เมื่อจบเดือนแล้วเท่านั้น
+   * คืน [{id (ชื่อรูป art/), label, got, text, tip}] — text = ได้เท่าไร / เหลืออีกเท่าไร
+   */
+  var ACH_ONTIME = 95;
+  function stamps(o) {
+    var ym = o.ym, today = o.today, log = o.log || {}, ser = o.ser || [], ended = today.slice(0, 7) > ym, out = [];
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7), nm = m === 12 ? (y + 1) + '-01' : y + '-' + (m < 9 ? '0' : '') + (m + 1);
+    var until = ended ? nm + '-01' : today, past = {}, best = null, before = false, open = 0;   // until = ไม่รวมวันนั้น
+    for (var id in log) {
+      var e = log[id];
+      if (!e || typeof e !== 'object' || typeof e.date !== 'string') continue;
+      if (e.date < until) past[id] = e;
+      if (e.kind === 'orders' && e.orders > 0 && e.date.slice(0, 7) <= ym) {
+        if (e.date.slice(0, 7) < ym) before = true;
+        if (!best || e.orders > best.orders || (e.orders === best.orders && e.date < best.date)) best = e;
+      }
+    }
+    L().openItems(log).forEach(function (e) { if (e.date < until) open++; });
+    var any = ser.length > 0 && today.slice(0, 7) >= ym;
+    var n = any && G.TeamHome ? G.TeamHome.streak(past, until) : 0;
+    [7, 30, 100].forEach(function (k) {
+      out.push({ id: 'ach-acc' + k, label: 'ส่งถูก ' + k + ' วัน', got: n >= k, text: n >= k ? 'ติดกัน ' + n + ' วัน' : any ? 'อีก ' + (k - n) + ' วัน' : '—',
+        tip: 'ไม่มีออเดอร์หลุดถึงลูกค้าติดกัน ' + k + ' วัน' });
+    });
+    var all = 0, done = 0, ok = 0;
+    ser.forEach(function (d) { d.shifts.forEach(function (s) {
+      if (!s.rec && d.date >= today) return;      // กะของวันนี้ที่ยังไม่ปิด ยังไม่นับว่าขาด
+      all++; if (s.rec) { done++; if (!(s.over > 0)) ok++; }
+    }); });
+    var pct = done ? Math.round(ok / done * 100) : null;   // ปัดแบบเดียวกับช่อง "เลิกตรงเวลา"
+    out.push({ id: 'ach-closeall', label: 'ปิดกะครบ', got: ended && all > 0 && done === all, text: !all ? '—' : done === all ? 'ครบ ' + all + ' กะ' + (ended ? '' : ' ถึงตอนนี้') : 'ขาด ' + (all - done) + ' กะ',
+      tip: 'กดปิดกะทุกกะที่มีคนทำงาน ทั้งเดือน' });
+    out.push({ id: 'ach-ontime', label: 'เลิกตรงเวลา', got: ended && pct !== null && pct >= ACH_ONTIME && done >= all * 0.9, text: pct === null ? '—' : pct + '%' + (ended ? '' : ' ถึงตอนนี้'),
+      tip: 'ไม่เลิกเกินเวลา ' + ACH_ONTIME + '% ของกะที่ปิดขึ้นไป (ปิดกะอย่างน้อย 9 ใน 10)' });
+    out.push({ id: 'ach-clear', label: 'ไม่มีงานค้าง', got: ended && any && !open, text: open ? 'ค้าง ' + open + ' งาน' : any ? 'ค้าง 0' + (ended ? '' : ' ตอนนี้') : '—',
+      tip: 'งานที่ลงไว้ถึงสิ้นเดือนนี้ปิดหมดแล้ว' });
+    var rec = !!best && before && best.date.slice(0, 7) === ym;
+    out.push({ id: 'ach-record', label: 'วันออเดอร์สูงสุด', got: rec, text: !best ? '—' : Math.round(best.orders).toLocaleString('en-US') + ' · ' + dText(best.date),
+      tip: 'วันที่ออเดอร์มากที่สุดเท่าที่เคยมี อยู่ในเดือนนี้ (ต้องมีเดือนก่อนให้เทียบ)' });
+    return out;
+  }
+
+  /**
    * ช่องตัวเลขเทียบช่วงก่อน — {key, label, cur, prev, diff, pct, tone, unit}
    * tone ตามความหมาย: ออเดอร์/คน/ชม. ขึ้น = ดี · OT / เลิกเกิน / ขาดลา ขึ้น = แย่ · ออเดอร์ / คน ไม่ตัดสิน
    */
@@ -297,7 +344,7 @@
 
   G.ShiftReport = {
     METRICS: METRICS, metric: metric, noteId: noteId, repId: repId, noteOf: noteOf, repOf: repOf, notes: notes,
-    series: series, val: val, stats: stats, compare: compare, anomalies: anomalies, loadSplit: loadSplit,
+    series: series, val: val, stats: stats, stamps: stamps, ACH_ONTIME: ACH_ONTIME, compare: compare, anomalies: anomalies, loadSplit: loadSplit,
     project: project, insights: insights, gaps: gaps, median: median, dText: dText,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

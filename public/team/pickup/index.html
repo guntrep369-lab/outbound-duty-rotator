@@ -468,9 +468,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }).join('');
     var rows = all.filter(function (r) { return T.chipOf(r, UI.chip, now) && T.match(r, UI.q); });
     var b = $('l-body');
-    if (!L.loaded && !rows.length) { b.innerHTML = '<div class="empty">' + (L.err ? esc(L.err) : 'กำลังโหลด…') + '</div>'; return; }
+    if ((!L.loaded || (L.err && !all.length)) && !rows.length) { $('l-more').innerHTML = ''; b.innerHTML = '<div class="empty"><img src="../art/mood-' + (!L.err ? 'search' : navigator.onLine === false || /เน็ต/.test(L.err) ? 'offline' : 'error') + '.webp" alt="" onerror="this.remove()">' + (L.err ? esc(L.err) : 'กำลังโหลด…') + '</div>'; return; }
     if (!rows.length) {
-      b.innerHTML = '<div class="empty"><img src="../art/mascot-empty.webp" alt="" onerror="this.remove()">' +
+      b.innerHTML = '<div class="empty"><img src="../art/' + (UI.q ? 'mood-notfound' : 'mascot-empty') + '.webp" alt="" onerror="this.remove()">' +
         (UI.q ? 'ไม่พบ "' + esc(UI.q) + '"' : all.length ? 'ไม่มีรายการในช่วงนี้' : 'ยังไม่มีรายการส่งมอบ — กด ＋ ส่งมอบใหม่ ตอนรถมารับ') + '</div>';
       $('l-more').innerHTML = ''; return;
     }

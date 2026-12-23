@@ -489,8 +489,10 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .hm-row.done b{text-decoration:line-through}
 .hm-row.done .hm-pt{background:none;color:var(--wms-success)}
 .hm-ok{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #A7F3D0;border-radius:12px;background:#ECFDF5;color:#047857;font-size:15px;font-weight:600}
-.hm-ok span{font-size:20px}
-.hm-good{padding:9px 14px;border-radius:12px;background:#ECFDF5;color:#047857;font-size:14px;font-weight:600}
+.hm-ok img,.hm-good img{width:44px;height:44px;object-fit:contain;flex-shrink:0;margin:-6px 0}
+.hm-off{display:flex;align-items:center;gap:12px}
+.hm-off img{width:60px;height:60px;object-fit:contain;flex-shrink:0;margin:-4px 0}
+.hm-good{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;background:#ECFDF5;color:#047857;font-size:14px;font-weight:600}
 .hm-me{padding:0 14px 11px}
 .hm-me-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hm-me-t b{font-size:17px}
@@ -821,6 +823,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   };
   /** แท็บจาก # ในที่อยู่ — เมนูข้างเป็นลิงก์ #home #team #setup (#import = ปุ่มยกข้อมูลจากหน้าตารางกะ) */
   function tabFromHash() { var h = location.hash; return h === '#team' ? 'team' : h === '#tasks' ? 'tasks' : (h === '#setup' || h === '#import') ? 'setup' : 'home'; }
+  /** เลือกรูปประจำตัว (หน้าต่างใน team-shell.js) — จำไว้กับบัญชี */
+  async function setAvatar(id) {
+    try { id = await db.setAvatar(id); } catch (e) { throw new Error(errText(e)); }
+    if (sess) { if (id) sess.avatar = id; else delete sess.avatar; }
+  }
   /** เมนูข้างแบบ WMS (team-shell.js) — วาดใหม่ทุกครั้งที่แท็บ / ชื่อ / คำขอเปลี่ยน */
   function shell() {
     if (!SH || $('v-app').hidden) return;
@@ -829,6 +836,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       base: new URL('./', location.href).href, q: Q, active: tab, inPage: true,
       name: m ? m.name || (sess && sess.email) : '', role: m && m.role, roleLabel: m ? T.ROLE_LABEL[m.role] : '',
       head: isHead(), demo: !!db && db.mode !== 'live', requests: lists.requests.length, onSignOut: signOutNow,
+      avatar: (sess && sess.avatar) || '', onAvatar: sess && db && db.setAvatar ? setAvatar : null,
     });
   }
   var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -839,13 +847,13 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   function myMember() { return me && me.member && me.member.active ? me.member : null; }
 
-  /* ── ต้อนรับครั้งแรกของวัน: คลิปน้องกล่องตามเวลา (เช้า / เย็น / กลางคืน · 25 ธ.ค.–5 ม.ค. = ชุดปีใหม่) ──
+  /* ── ต้อนรับครั้งแรกของวัน: คลิปน้องกล่องตามเวลา (เช้า / เย็น / กลางคืน · ช่วงเทศกาล = ชุดของเทศกาล TeamArt.season) ──
      แต่ละเครื่องเห็นวันละครั้ง (INTRO_KEY = วันที่ของเครื่อง) · แตะ / กดปุ่มใดก็เข้า · จบคลิป / 9 วิ เข้าเอง
      ลดการเคลื่อนไหว / ประหยัดเน็ต / เล่นเองไม่ได้ = ภาพนิ่ง 1.6 วิ · 3.5 วิแล้วคลิปยังไม่ขยับ (เน็ตช้า / ไม่มีไฟล์) = เข้าเลย
      ?nointro ในที่อยู่ = ไม่แสดง */
   var INTRO_KEY = 'wms:team:intro';
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
-  function introClip(t) { return 'intro-' + (window.TeamArt && TeamArt.newYear && TeamArt.newYear(t) ? 'ny' : TeamToday.scene(t)); }
+  function introClip(t) { return 'intro-' + ((window.TeamArt && TeamArt.season && TeamArt.season(t)) || TeamToday.scene(t)); }
   function introDue(t) { try { return localStorage.getItem(INTRO_KEY) !== ymd(t); } catch (e) { return false; } }
   function intro(m) {
     var t = new Date(), box = $('intro'), TDy = window.TeamToday;
@@ -941,13 +949,13 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /** ฉากซ้าย + คำทักในการ์ดตามเวลาตอนนี้ — ทุก 5 นาทีระหว่างหน้าเข้าสู่ระบบเปิดค้าง */
   function gateTime() {
     if (!TD) return;
-    // ช่วงปีใหม่ TeamArt.url ให้ฉากปีใหม่ — โหลดไม่ขึ้นกลับไปฉากเดิม
+    // ช่วงเทศกาล TeamArt.url ให้ฉากของเทศกาล (ปีใหม่ / ตรุษจีน / สงกรานต์ / ลอยกระทง) — โหลดไม่ขึ้นกลับไปฉากเดิม
     var t = new Date(), sc = TD.scene(t), plain = 'art/login-' + sc + '.webp', src = window.TeamArt ? TeamArt.url('login-' + sc, t) : plain, img = $('scene');
     if (img.getAttribute('src') !== src) {
       img.classList.remove('img-gone');
       img.onerror = function () { if (img.getAttribute('src') !== plain) img.src = plain; else img.classList.add('img-gone'); };
       img.src = src;
-      img.parentNode.classList.toggle('ny', src !== plain && /-ny\.webp$/.test(src));
+      img.parentNode.classList.toggle('ny', src !== plain && /-(ny|cny|songkran|loy)\.webp$/.test(src));
     }
     $('au-ic').textContent = SCENE_IC[sc]; $('au-greet').textContent = TD.greet(t); $('au-date').textContent = TD.dateText(t);
   }
@@ -1186,7 +1194,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       return '<a class="' + cls + '" href="' + esc(hmHref(r.href)) + '">' + inner + '</a>';
     }
     var rm = x.rows.filter(function (r) { return r.k === 'rm'; })[0], todo = '';
-    if (x.allDone) todo = '<div class="hm-ok"><span aria-hidden="true">✓</span>เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</div>' +
+    if (x.allDone) todo = '<div class="hm-ok">' + (window.TeamArt ? TeamArt.img('mood-party', '') : '') + '<span>✓ เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</span></div>' +
       (rm ? '<div class="hm-card">' + rowHtml(rm) + '</div>' : '');
     else if (x.rows.length) todo = '<div class="hm-card"><div class="hm-h"><b>ต้องทำวันนี้' + (x.left ? ' · เหลือ ' + x.left : '') + '</b>' +
       (A && full ? '<span>แต้มเดือนนี้เต็มแล้ว 🎉</span>' : '') + '</div>' + x.rows.map(rowHtml).join('') + '</div>';
@@ -1211,7 +1219,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         }).join('') + (my.orders ? '<div class="hm-sub">วันนี้ <b>' + n(my.orders.orders) + '</b> ออเดอร์</div>' : '')
         : my.leave ? '<div class="hm-me-t"><b>วันนี้คุณ' + esc(my.leave.label) + '</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div>'
         : my.noPeriod ? '<div class="hm-me-t"><b>ยังไม่มีตารางกะของวันนี้</b></div><div class="hm-sub">รอหัวหน้าตั้งคาบในตารางกะ</div>'
-        : '<div class="hm-me-t"><b>วันนี้หยุด</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div>';
+        : '<div class="hm-off">' + (window.TeamArt ? TeamArt.img('mood-sleep', '') : '') + '<div><div class="hm-me-t"><b>วันนี้หยุด</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div></div></div>';
       day = '<div class="hm-card"><div class="hm-h"><b>กะของฉัน</b></div><div class="hm-me">' + body + '</div>' +
         my.others.map(function (o) { return '<a class="hm-oth" href="roster/' + Q + '"><span>' + esc(o.name) + ' ' + esc(o.time) + '</span><span>' + o.n + ' คน ›</span></a>'; }).join('') + '</div>';
     }
@@ -1224,7 +1232,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       }).join('') + '</div></div>';
 
     // ข่าวดี — เฉพาะวันที่ครบหลัก (7 / 14 / 30 / 60 …)
-    var sk = H.streak(d.shiftLog, my.day), good = H.milestone(sk) ? '<div class="hm-good">🎉 ทีมส่งถูกติดกัน ' + sk + ' วัน</div>' : '';
+    var sk = H.streak(d.shiftLog, my.day), good = H.milestone(sk) ? '<div class="hm-good">' + (window.TeamArt ? TeamArt.img('ach-acc' + (sk >= 100 ? 100 : sk >= 30 ? 30 : 7), '') : '') + '<span>ทีมส่งถูกติดกัน ' + sk + ' วัน</span></div>' : '';
 
     // ท้ายการ์ด: แต้ม (ไปร้าน / พาสปอร์ต) · OT เดือนนี้ · ดูเพิ่ม
     var ym = my.day.slice(0, 7), more = false;
@@ -1564,7 +1572,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   function allDone(d) {
     var nx = TK.next(d, new Date());
-    return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.img('mascot-ok') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
+    return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.img('mood-party') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
       (nx ? 'งานถัดไป ' + esc(nx.task.name) + ' · ' + esc(TK.dText(nx.due)) : 'ไม่มีงานค้าง') + '</span></div></div>';
   }
   function taskRow(o) {
@@ -2203,7 +2211,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   $('feat-team').innerHTML = artIcon('ic-team', 'users');
   /* รูปหน้ากำลังเปิด: น้องกล่องวิ่งถือกล่อง · เปิดไม่ได้ = น้องกล่องถือสายหลุด (art/st-*.webp) */
   function loadArt(name) { var a = $('load-art'); if (a && window.TeamArt) { a.classList.remove('img-gone'); a.src = TeamArt.url(name); } }
-  function showLoadErr(text) { show('load'); loadArt('st-offline'); $('load-msg').textContent = text; $('load-re').hidden = false; }
+  function showLoadErr(text) { show('load'); loadArt(navigator.onLine === false || /เน็ต/.test(text) ? 'mood-offline' : 'mood-error'); $('load-msg').textContent = text; $('load-re').hidden = false; }
   async function start() {
     show('load'); loadArt('st-sync'); $('load-re').hidden = true; $('load-msg').textContent = 'กำลังเปิด…';
     try { db = await T.open(window.TEAM_CONFIG); }
