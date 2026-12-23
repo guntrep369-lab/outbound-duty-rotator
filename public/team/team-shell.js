@@ -3,10 +3,11 @@
  *
  * แอปทีมเป็นแอปแยกจาก WMS จึงไม่ใช้ wms-shell.js / wms-modules.js (เมนูนั้นคือหน้าของ WMS)
  * แต่ใช้ CSS ชุดเดียวกัน: จอคอมเป็นแถบน้ำเงินเข้มกว้าง 240px สูงเต็มจอ
- * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 4 ปุ่มใหญ่ (วันนี้ · ตารางกะ · สมุดกะ · ฉัน)
- *   "ฉัน" เปิดแผ่นจากล่าง: ชื่อ / สิทธิ์ · สมาชิกทีม · ตั้งค่า (หัวหน้า) · ติดตั้งแอปบนมือถือ · ออกจากระบบ
+ * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 3 ปุ่ม วันนี้ · เมนู (ปุ่มกลมใหญ่ตรงกลาง) · สมุดกะ
+ *   "เมนู" เปิดแผ่นจากล่าง: ชื่อ / รูปของฉัน · ช่องรูปให้เลือกหน้า (ทุกหน้าที่ไม่อยู่ในแถบล่าง) · สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
+ *   ตารางกะอยู่ในแผ่นเมนู ไม่อยู่แถบล่าง — หัวหน้าใช้เป็นหลัก น้องเห็นกะตัวเองในหน้าวันนี้อยู่แล้ว
  *   ติดตั้งแอป: Chrome / Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ (beforeinstallprompt) · iPhone บอกวิธีกดแชร์
- * สีหน้าจอ อัตโนมัติ / สว่าง / มืด: มือถืออยู่ในแผ่น "ฉัน" · จอคอมอยู่ท้ายเมนูข้าง (ปุ่มรูปเล็ก 3 ปุ่ม)
+ * สีหน้าจอ อัตโนมัติ / สว่าง / มืด: มือถืออยู่ในแผ่นเมนู (กดวนทีละแบบ) · จอคอมอยู่ท้ายเมนูข้าง (ปุ่มรูปเล็ก 3 ปุ่ม)
  *   เก็บใน wms:team:theme ของเครื่องนี้ (ไม่มี = อัตโนมัติ ตามที่ตั้งในเครื่อง) · สีอยู่ใน team-dark.css
  *   แต่ละหน้ามีสคริปต์บรรทัดเดียวใน <head> ตั้งคลาส tm-dark ก่อนหน้าขึ้น ตัวนี้คอยสลับตอนกดปุ่ม / เครื่องเปลี่ยนเอง (เช่นตั้งมืดตอนกลางคืน)
  *
@@ -26,7 +27,7 @@
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
  *     opts.onSignOut  กดปุ่ม "ออก"
  *     opts.avatar / opts.onAvatar(id)  รูปประจำตัว ('av-01' … 'av-16' · '' = น้องกล่องเดิม) · กดเลือกแล้วเรียก onAvatar (คืน Promise)
- *       มือถือกดรูปในแผ่น "ฉัน" · จอคอมกดรูปหน้าชื่อท้ายเมนูข้าง · ไม่ส่ง onAvatar = เลือกไม่ได้
+ *       มือถือกดรูปในแผ่นเมนู · จอคอมกดรูปหน้าชื่อท้ายเมนูข้าง · ไม่ส่ง onAvatar = เลือกไม่ได้
  *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / งานหัวหน้า / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #tasks #team #setup) ไม่โหลดหน้าใหม่
  *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะ / งานหัวหน้าเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
  *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
@@ -46,6 +47,8 @@
     notebook: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    grid: '<rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
@@ -73,6 +76,8 @@
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
+  // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
+  var PICS = { roster: 'ic-roster', pickup: 'st-delivery', remind: 'btn-bell', store: 'ic-store', fuel: 'tab-fuel', skill: 'tab-medal', tasks: 'tab-list', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
@@ -90,24 +95,30 @@
     try { var t = G.localStorage.getItem(THEME_KEY); return t === 'dark' || t === 'light' ? t : 'auto'; } catch (e) { return 'auto'; }
   }
   function dark(t) { t = t || theme(); return t === 'dark' || (t === 'auto' && !!(darkMQ && darkMQ.matches)); }
-  /** ใส่ / เอาคลาส tm-dark ตามที่เลือก แล้วติ๊กปุ่มที่ตรงกันทุกที่ (เมนูข้าง + แผ่น "ฉัน") */
+  /** ใส่ / เอาคลาส tm-dark ตามที่เลือก แล้วเปลี่ยนปุ่มที่โชว์อยู่ให้ตรงกัน (เมนูข้าง + แผ่นเมนู) */
   function applyTheme() {
     var t = theme(), root = doc.documentElement;
     if (root && root.classList) root.classList.toggle('tm-dark', dark(t));
     [].forEach.call(doc.querySelectorAll('[data-tsh-theme]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-tsh-theme') === t)); });
+    var b = sheetEl && sheetEl.querySelector('[data-tsh="theme"]');
+    if (b) { b.innerHTML = themeCell(); b.setAttribute('aria-label', themeSay()); }
   }
   function setTheme(t) {
     try { if (t === 'dark' || t === 'light') G.localStorage.setItem(THEME_KEY, t); else G.localStorage.removeItem(THEME_KEY); } catch (e) {}
     applyTheme();
   }
-  /** ปุ่ม 3 ทาง — full = มีตัวหนังสือ (แผ่น "ฉัน") · ไม่ full = รูปอย่างเดียว ชื่ออยู่ใน title (เมนูข้างแคบ) */
-  function themeSeg(full) {
+  /** ปุ่ม 3 ทางในเมนูข้างแคบ — รูปอย่างเดียว ชื่ออยู่ใน title */
+  function themeSeg() {
     var t = theme();
     return '<div class="tsh-seg" role="radiogroup" aria-label="สีหน้าจอ">' + THEMES.map(function (m) {
-      return '<button type="button" role="radio" aria-checked="' + (m.id === t) + '" data-tsh-theme="' + m.id + '" title="' + esc(m.label + ' — ' + m.tip) + '"' +
-        (full ? '' : ' aria-label="' + esc(m.label) + '"') + '>' + icon(m.icon, '') + (full ? '<span>' + esc(m.label) + '</span>' : '') + '</button>';
+      return '<button type="button" role="radio" aria-checked="' + (m.id === t) + '" data-tsh-theme="' + m.id + '" title="' + esc(m.label + ' — ' + m.tip) + '" aria-label="' + esc(m.label) + '">' + icon(m.icon, '') + '</button>';
     }).join('') + '</div>';
   }
+  /** แผ่นเมนู (มือถือ): ปุ่มเดียว กดแล้ววน อัตโนมัติ → สว่าง → มืด */
+  function themeNow() { var t = theme(); return THEMES.filter(function (m) { return m.id === t; })[0]; }
+  function themeCell() { var m = themeNow(); return icon(m.icon, '') + '<span>สีหน้าจอ</span><small>' + esc(m.label) + '</small>'; }
+  function themeSay() { return 'สีหน้าจอ ' + themeNow().label + ' — กดเพื่อเปลี่ยน'; }
+  function themeNext() { setTheme(THEMES[(THEMES.indexOf(themeNow()) + 1) % THEMES.length].id); }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(name, cls) {
@@ -141,7 +152,7 @@
     if (!G.TeamTasks) return { n: 0, late: 0 };
     try {
       var r = raw !== undefined ? raw : G.localStorage.getItem(DATA_KEY), now = new Date(), day = now.toDateString();
-      // วาดเมนูครั้งหนึ่งเรียกหลายที่ (เมนูข้าง · เมนูล่าง · แผ่นฉัน) — ข้อมูลกับวันเดิม ใช้ผลเดิม
+      // วาดเมนูครั้งหนึ่งเรียกหลายที่ (เมนูข้าง · เมนูล่าง · แผ่นเมนู) — ข้อมูลกับวันเดิม ใช้ผลเดิม
       if (tcMemo.v && tcMemo.raw === r && tcMemo.day === day) return tcMemo.v;
       var d = JSON.parse(r || 'null'), v = { n: 0, late: 0 };
       if (d && typeof d === 'object') { var p = G.TeamTasks.pending(d, now); v = { n: p.late + p.today, late: p.late }; }
@@ -196,7 +207,7 @@
         '<img class="sysbar-logo" src="' + esc(logo) + '" alt="" width="26" height="26">' +
         '<div class="sysbar-title">Outbound <span class="sysbar-by">Team</span></div></div>' +
       '<nav class="sysbar-mods">' + rows + '</nav>' +
-      '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg(false) + '</div>' +
+      '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg() + '</div>' +
       (who || chips ? '<div class="sysbar-user">' + (who && o.onAvatar ? '<button type="button" class="tsh-av-b" data-tsh="avatar" title="เลือกรูปของฉัน" aria-label="เลือกรูปของฉัน">' +
         '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="28" height="28" onerror="this.parentNode.remove()"></button>' : '') + '<span class="sysbar-user-name" title="' + esc(who) + '">' + esc(who) + '</span>' + chips +
         (o.onSignOut ? '<button type="button" class="sysbar-signout" data-tsh="out">ออก</button>' : '') + '</div>' : '');
@@ -253,8 +264,12 @@
     }).then(function () { avEl.removeAttribute('aria-busy'); });
   }
 
-  /* ── มือถือ: เมนูล่าง 4 ปุ่ม + แผ่น "ฉัน" (จอคอมซ่อนทั้งคู่ ใช้เมนูข้างเหมือนเดิม) ── */
-  var TABS = [ITEMS[0], ITEMS[1], ITEMS[2]];
+  /* ── มือถือ: เมนูล่าง 3 ปุ่ม + แผ่นเมนู (จอคอมซ่อนทั้งคู่ ใช้เมนูข้างเหมือนเดิม) ── */
+  function item(id) { return ITEMS.filter(function (it) { return it.id === id; })[0]; }
+  var TABS = [item('home'), item('shiftlog')];
+  // ช่องในแผ่นเมนู ตามลำดับนี้ — หัวหน้าเห็นสองกลุ่ม · คนอื่นเห็นรวมกลุ่มเดียว
+  var DAILY = ['pickup', 'store', 'skill', 'remind', 'fuel'].map(item);
+  var HEADS = ['roster', 'tasks', 'team', 'setup'].map(item);
   var HOW_IOS = 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) → เลื่อนหา "เพิ่มไปยังหน้าจอโฮม" → กด "เพิ่ม"';
   var HOW_OTHER = 'กดเมนู ⋮ ของเบราว์เซอร์ (มุมขวาบน) → เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"';
   var tabsEl = null, sheetEl = null, sheetOpen = false, installEvt = null;
@@ -267,42 +282,60 @@
   function isIOS() { var n = G.navigator || {}; return /iPhone|iPad|iPod/.test(n.userAgent || '') || (n.platform === 'MacIntel' && n.maxTouchPoints > 1); }
 
   function tbadge(n, old) { return n ? '<b class="tsh-badge' + (old ? ' old' : '') + '">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
+  /** เลขเตือนของแต่ละช่องในแผ่นเมนู {n, late} — late > 0 = เลขแดง */
+  function countOf(it, o) {
+    return it.id === 'team' ? { n: o.head ? o.requests || 0 : 0, late: 0 } : it.id === 'tasks' ? (o.head ? taskCount() : { n: 0, late: 0 }) :
+      it.id === 'store' ? storeCount() : it.id === 'fuel' ? { n: fuelMe().wait, late: 0 } : { n: 0, late: 0 };
+  }
+  /** เลขรวมบนปุ่มเมนู — ของใกล้หมดนับเฉพาะหัวหน้า (คนอื่นสั่งซื้อไม่ได้ เลขจะค้างอยู่ตลอด) · งานค้างมีเลขที่ปุ่มสมุดกะแล้ว */
+  function menuCount(o) {
+    return DAILY.concat(HEADS).reduce(function (a, it) {
+      if (!shown(it, o) || (it.id === 'store' && !o.head)) return a;
+      var c = countOf(it, o);
+      return { n: a.n + c.n, late: a.late + c.late };
+    }, { n: 0, late: 0 });
+  }
+  function tabHtml(o, it) {
+    var on = it.id === o.active, oc = it.id === 'shiftlog' ? openCount() : { n: 0, oldest: '' };
+    return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
+      '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.label) + '</span>' + tbadge(oc.n, ageDays(oc.oldest, new Date()) >= 2) + '</a>';
+  }
   function tabsHtml(o) {
-    var oc = openCount(), age = ageDays(oc.oldest, new Date()), req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
-    var meOn = o.active === 'team' || o.active === 'setup' || o.active === 'tasks' || o.active === 'store' || o.active === 'remind' || o.active === 'pickup';
-    return TABS.map(function (it) {
-      var on = it.id === o.active;
-      return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
-        '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.label) + '</span>' + (it.id === 'shiftlog' ? tbadge(oc.n, age >= 2) : '') + '</a>';
-    }).join('') +
-      '<button type="button" class="tsh-tab' + (meOn ? ' on' : '') + '" data-tsh="me" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
-      '<i class="tsh-pill">' + (avSrc(o) ? '<img class="tsh-av-i" src="' + esc(avSrc(o)) + '" alt="" width="30" height="30">' : icon('user', '')) + '</i><span>ฉัน</span>' +
-      (req + tc.n ? tbadge(req + tc.n, !!tc.late) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>';
+    var mc = menuCount(o), on = !!o.active && !TABS.some(function (it) { return it.id === o.active; });
+    return tabHtml(o, TABS[0]) +
+      '<button type="button" class="tsh-tab tsh-mid' + (on ? ' on' : '') + '" data-tsh="menu" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
+      '<i class="tsh-disc">' + icon('grid', 'tsh-g') + icon('x', 'tsh-x') + '</i><span>เมนู</span>' +
+      (mc.n ? tbadge(mc.n, !!mc.late) : canInstall() ? '<i class="tsh-dot" title="ติดตั้งเป็นแอปบนมือถือได้"></i>' : '') + '</button>' +
+      tabHtml(o, TABS[1]);
+  }
+  function tileHtml(o, it) {
+    var c = countOf(it, o);
+    return '<a class="tsh-tile" href="' + esc(hrefOf(o, it)) + '" data-tsh="go"' + (it.id === o.active ? ' aria-current="page"' : '') + '>' +
+      '<i class="tsh-ic"><img src="' + esc((o.base || './') + 'art/' + PICS[it.id] + '.webp') + '" alt="" width="44" height="44" loading="lazy" decoding="async" onerror="this.remove()">' + icon(it.icon, '') + '</i>' +
+      '<span>' + esc(it.label) + '</span>' + tbadge(c.n, !!c.late) + '</a>';
+  }
+  function gridHtml(o, title, list) {
+    return '<div class="tsh-gh">' + title + '</div><div class="tsh-grid">' + list.map(function (it) { return tileHtml(o, it); }).join('') + '</div>';
   }
   function sheetHtml(o) {
-    var base = o.base || './', req = o.head ? o.requests || 0 : 0, tc = o.head ? taskCount() : { n: 0, late: 0 };
+    var base = o.base || './', see = function (it) { return shown(it, o); };
     var chips = (o.demo ? '<span class="tsh-chip">โหมดซ้อม</span>' : '') + (o.offline ? '<span class="tsh-chip off">ออฟไลน์</span>' : '') +
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
-    // ทุกเมนูที่ไม่อยู่ในเมนูล่าง (คลังของใช้ · งานหัวหน้า · ทีม · ตั้งค่า)
-    var sc = storeCount();
-    var rows = ITEMS.filter(function (it) { return !it.sep && TABS.indexOf(it) < 0 && shown(it, o); }).map(function (it) {
-      return '<a class="tsh-row" href="' + esc(hrefOf(o, it)) + '" data-tsh="go">' + icon(it.icon, '') + '<span>' + esc(it.label) + '</span>' +
-        (it.id === 'team' ? tbadge(req) : it.id === 'tasks' ? tbadge(tc.n, !!tc.late) : it.id === 'store' ? tbadge(sc.n, !!sc.late) : it.id === 'fuel' ? tbadge(fuelMe().wait) : '') + '</a>';
-    }).join('');
-    var inst = standalone() ? '' :
-      '<button type="button" class="tsh-row" data-tsh="install">' + icon('phone', '') +
-      '<span>ติดตั้งแอปบนมือถือ<small>ไอคอนน้องกล่องบนหน้าจอ เปิดเต็มจอเหมือนแอป</small></span></button>' +
-      '<p class="tsh-how" data-tsh-how hidden></p>';
+    var pages = o.head ? gridHtml(o, 'งานประจำวัน', DAILY.filter(see)) + gridHtml(o, 'ของหัวหน้า', HEADS.filter(see)) :
+      gridHtml(o, 'เลือกหน้าที่จะไป', DAILY.concat(HEADS).filter(see));
+    var inst = !standalone();
     return '<div class="tsh-sheet-bg" data-tsh="close"></div>' +
       '<div class="tsh-sheet-card"><div class="tsh-grab" aria-hidden="true"></div>' +
       '<div class="tsh-me">' + (o.onAvatar ? '<button type="button" class="tsh-me-av" data-tsh="avatar" aria-label="เลือกรูปของฉัน">' : '') +
-      '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="52" height="52" onerror="this.remove()">' + (o.onAvatar ? '<span>เปลี่ยนรูป</span></button>' : '') +
-      '<div><b>' + esc(o.name || 'บัญชีนี้') + '</b><small>' + esc(o.roleLabel || '') + '</small>' + (chips ? '<span class="tsh-chips">' + chips + '</span>' : '') + '</div></div>' +
-      rows +
-      '<div class="tsh-theme-row">' + icon('moon', '') + '<span>สีหน้าจอ</span>' + themeSeg(true) + '</div>' +
-      inst +
-      (o.onSignOut ? '<button type="button" class="tsh-row out" data-tsh="out">' + icon('logout', '') + '<span>ออกจากระบบ</span></button>' : '') +
-      '<button type="button" class="tsh-close" data-tsh="close">ปิด</button></div>';
+      '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="48" height="48" onerror="this.remove()">' + (o.onAvatar ? '<span>เปลี่ยนรูป</span></button>' : '') +
+      '<div><b>' + esc(o.name || 'บัญชีนี้') + '</b><small>' + esc(o.roleLabel || '') + '</small>' + (chips ? '<span class="tsh-chips">' + chips + '</span>' : '') + '</div>' +
+      '<button type="button" class="tsh-close" data-tsh="close" aria-label="ปิดเมนู">' + icon('x', '') + '</button></div>' +
+      pages +
+      '<div class="tsh-acts">' +
+      '<button type="button" class="tsh-act" data-tsh="theme" aria-label="' + esc(themeSay()) + '">' + themeCell() + '</button>' +
+      (inst ? '<button type="button" class="tsh-act" data-tsh="install">' + icon('phone', '') + '<span>ติดตั้งแอป</span>' + (canInstall() ? '<small class="tsh-ok">กดได้เลย</small>' : '') + '</button>' : '') +
+      (o.onSignOut ? '<button type="button" class="tsh-act out" data-tsh="out">' + icon('logout', '') + '<span>ออกจากระบบ</span></button>' : '') + '</div>' +
+      (inst ? '<p class="tsh-how" data-tsh-how role="status" hidden></p>' : '') + '</div>';
   }
 
   function drawTabs() {
@@ -315,25 +348,26 @@
       sheetEl = doc.createElement('div');
       sheetEl.className = 'tsh-sheet no-print';
       sheetEl.hidden = true;
-      sheetEl.setAttribute('role', 'dialog'); sheetEl.setAttribute('aria-modal', 'true'); sheetEl.setAttribute('aria-label', 'ฉัน');
+      sheetEl.setAttribute('role', 'dialog'); sheetEl.setAttribute('aria-modal', 'true'); sheetEl.setAttribute('aria-label', 'เมนู');
       doc.body.appendChild(tabsEl); doc.body.appendChild(sheetEl);
-      tabsEl.addEventListener('click', function (e) { if (e.target.closest('[data-tsh="me"]')) sheet(!sheetOpen); });
+      tabsEl.addEventListener('click', function (e) { if (e.target.closest('[data-tsh="menu"]')) sheet(!sheetOpen); });
       sheetEl.addEventListener('click', onSheet);
     }
     doc.documentElement.classList.add('tsh-on');
     tabsEl.innerHTML = tabsHtml(o);
     sheetEl.innerHTML = sheetHtml(o);
   }
-  /** เปิด / ปิดแผ่น "ฉัน" — เปิดแล้วโฟกัสแถวแรก ปิดแล้วโฟกัสกลับปุ่ม "ฉัน" */
+  /** เปิด / ปิดแผ่นเมนู — แถบล่างอยู่เหนือแผ่น กดปุ่มเมนูซ้ำ = ปิด · เปิดแล้วโฟกัสช่องแรก ปิดแล้วโฟกัสกลับปุ่มเมนู */
   function sheet(open) {
     if (!sheetEl) return;
     var was = sheetOpen;
     sheetOpen = !!open;
     sheetEl.hidden = !sheetOpen;
-    var me = tabsEl.querySelector('[data-tsh="me"]');
-    if (me) me.setAttribute('aria-expanded', String(sheetOpen));
-    if (sheetOpen) { var f = sheetEl.querySelector('.tsh-row'); if (f) f.focus(); }
-    else if (was && me && doc.activeElement && sheetEl.contains(doc.activeElement)) me.focus();
+    tabsEl.classList.toggle('open', sheetOpen);
+    var btn = tabsEl.querySelector('[data-tsh="menu"]');
+    if (btn) btn.setAttribute('aria-expanded', String(sheetOpen));
+    if (sheetOpen) { var f = sheetEl.querySelector('.tsh-tile'); if (f) f.focus({ preventScroll: true }); }
+    else if (was && btn && doc.activeElement && sheetEl.contains(doc.activeElement)) btn.focus();
   }
   function onSheet(e) {
     var t = e.target.closest('[data-tsh]');
@@ -342,6 +376,7 @@
     if (k === 'close' || k === 'go') return sheet(false);   // go = ลิงก์ ปล่อยให้ไปหน้านั้น / สลับแท็บด้วย #
     if (k === 'out') { sheet(false); if (last && last.onSignOut) last.onSignOut(); return; }
     if (k === 'avatar') { sheet(false); avOpen(); return; }
+    if (k === 'theme') return themeNext();
     if (k === 'install') install();
   }
   /** ติดตั้งแอป: มีหน้าต่างติดตั้งของเบราว์เซอร์ก็เปิดเลย · ไม่มี (iPhone / เบราว์เซอร์อื่น) บอกวิธีกดเอง */
@@ -354,15 +389,15 @@
       return;
     }
     var how = sheetEl.querySelector('[data-tsh-how]');
-    if (how) { how.textContent = isIOS() ? HOW_IOS : HOW_OTHER; how.hidden = false; }
+    if (how) { how.textContent = isIOS() ? HOW_IOS : HOW_OTHER; how.hidden = false; if (how.scrollIntoView) how.scrollIntoView({ block: 'nearest' }); }
   }
   function hide() { doc.documentElement.classList.remove('tsh-on'); sheet(false); }
 
-  // Chrome / Edge / Android: เก็บหน้าต่างติดตั้งไว้ให้ปุ่มในแผ่น "ฉัน" (ไม่ให้แถบเด้งเองกลางงาน) · ติดตั้งแล้วจุดเขียวหาย
+  // Chrome / Edge / Android: เก็บหน้าต่างติดตั้งไว้ให้ปุ่มในแผ่นเมนู (ไม่ให้แถบเด้งเองกลางงาน) · ติดตั้งแล้วจุดเขียวหาย
   G.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (last) drawTabs(); });
   G.addEventListener('appinstalled', function () { installEvt = null; if (last) drawTabs(); });
   doc.addEventListener('keydown', function (e) { if (sheetOpen && e.key === 'Escape') sheet(false); });
-  // ปุ่มสีหน้าจอ (เมนูข้าง + แผ่น "ฉัน") · เครื่องสลับมืด/สว่างเอง (ตอนเลือกอัตโนมัติ) · อีกแท็บเปลี่ยน → ตามทันทุกแท็บ
+  // ปุ่มสีหน้าจอในเมนูข้าง · เครื่องสลับมืด/สว่างเอง (ตอนเลือกอัตโนมัติ) · อีกแท็บเปลี่ยน → ตามทันทุกแท็บ
   doc.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-tsh-theme]');
     if (b) setTheme(b.getAttribute('data-tsh-theme'));
@@ -387,11 +422,11 @@
     '.tsh-tabs{display:none}' +
     '@media (max-width:1023px){' +
       '[data-team-bar].sysbar .sysbar-mods,[data-team-bar].sysbar .sysbar-user-name,[data-team-bar].sysbar .sysbar-signout{display:none}' +
-      'html.tsh-on body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}' +
+      'html.tsh-on body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}' +
       'html.tsh-on .wms-busy,html.tsh-on .wms-cheer{bottom:calc(88px + env(safe-area-inset-bottom))}' +
       'html.tsh-on .tsh-tabs{display:grid}' +
     '}' +
-    '.tsh-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:repeat(4,1fr);gap:2px;' +
+    '.tsh-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:repeat(3,1fr);gap:2px;' +
       'padding:4px 6px calc(4px + env(safe-area-inset-bottom));background:rgba(15,23,42,.97);border-top:1px solid #1E293B;' +
       'box-shadow:0 -6px 20px rgba(15,23,42,.18);font-family:var(--wms-font)}' +
     '.tsh-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:4px 0;' +
@@ -402,35 +437,54 @@
     '.tsh-pill svg{width:23px;height:23px}' +
     '.tsh-tab.on{color:#fff;font-weight:600}' +
     '.tsh-tab.on .tsh-pill{background:#312E81;color:#C7D2FE}' +
+    // ปุ่มเมนู: วงกลมใหญ่โผล่พ้นแถบนิดเดียว (~12px) ไม่ทับปุ่มที่ติดล่างของแต่ละหน้า · เปิดอยู่ = รูปกากบาท
+    '.tsh-mid{justify-content:flex-end}.tsh-mid:active{background:none}' +
+    '.tsh-disc{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:54px;height:54px;margin-top:-21px;border:3px solid #0F172A;border-radius:50%;background:#4F46E5;color:#fff;transition:background .15s}' +
+    '.tsh-disc svg{width:24px;height:24px}.tsh-disc .tsh-x,.tsh-mid[aria-expanded=true] .tsh-g{display:none}.tsh-mid[aria-expanded=true] .tsh-x{display:block}' +
+    '.tsh-mid:active .tsh-disc,.tsh-mid[aria-expanded=true] .tsh-disc{background:#3730A3}' +
+    '.tsh-mid[aria-expanded=true]{color:#fff}' +
     '.tsh-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#F59E0B;color:#1C1917;font:700 10.5px/18px var(--wms-font);text-align:center;font-variant-numeric:tabular-nums}' +
     '.tsh-badge.old{background:#EF4444;color:#fff}' +
     '.tsh-tab .tsh-badge{position:absolute;top:3px;left:calc(50% + 8px);box-shadow:0 0 0 2px #0F172A}' +
     '.tsh-dot{position:absolute;top:7px;left:calc(50% + 10px);width:10px;height:10px;border-radius:50%;background:#34D399;box-shadow:0 0 0 2px #0F172A}' +
-    // แผ่น "ฉัน" เลื่อนขึ้นจากล่าง
-    '.tsh-sheet{position:fixed;inset:0;z-index:900;display:flex;align-items:flex-end;justify-content:center}' +
+    '.tsh-mid .tsh-badge{top:-13px;left:calc(50% + 11px)}.tsh-mid .tsh-dot{top:-11px;left:calc(50% + 13px)}' +
+    // แผ่นเมนู เลื่อนขึ้นจากล่าง — จบเหนือแถบล่าง ปุ่มเมนูยังกดปิดได้
+    '.tsh-tabs.open{z-index:901}' +
+    '.tsh-sheet{position:fixed;inset:0;z-index:900;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding-bottom:calc(66px + env(safe-area-inset-bottom))}' +
     '.tsh-sheet[hidden]{display:none}' +
-    '.tsh-sheet-bg{position:absolute;inset:0;background:rgba(15,23,42,.5);animation:tsh-fade .2s ease}' +
-    '.tsh-sheet-card{position:relative;width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);' +
-      'border-radius:20px 20px 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(15,23,42,.25);' +
+    '.tsh-sheet-bg{position:absolute;inset:0;background:rgba(15,23,42,.5);touch-action:none;animation:tsh-fade .2s ease}' +
+    '.tsh-sheet-card{position:relative;width:100%;max-width:520px;max-height:calc(100% - 28px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);' +
+      'border-radius:20px 20px 0 0;padding:8px 14px 24px;box-shadow:0 -10px 40px rgba(15,23,42,.25);' +
       'font-family:var(--wms-font);animation:tsh-up .25s cubic-bezier(.2,.9,.3,1)}' +
-    '.tsh-grab{width:40px;height:4px;border-radius:2px;background:var(--wms-border2,#CBD5E1);margin:0 auto 8px}' +
-    '.tsh-me{display:flex;align-items:center;gap:12px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid var(--wms-border,#E2E8F0)}' +
-    '.tsh-me img{width:52px;height:52px;object-fit:contain;flex-shrink:0}' +
+    '.tsh-grab{width:40px;height:4px;border-radius:2px;background:var(--wms-border2,#CBD5E1);margin:0 auto 4px}' +
+    '.tsh-me{display:flex;align-items:center;gap:12px;padding:2px 0 8px;border-bottom:1px solid var(--wms-border,#E2E8F0)}' +
+    '.tsh-me img{width:48px;height:48px;object-fit:contain;flex-shrink:0}.tsh-me>div{flex:1;min-width:0}' +
     '.tsh-me b{display:block;font-size:16px;line-height:1.35}' +
     '.tsh-me small{display:block;font-size:12.5px;color:var(--wms-muted,#64748B)}' +
     '.tsh-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}' +
-    '.tsh-row{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:8px 10px;border:0;border-radius:12px;background:none;' +
-      'color:var(--wms-text,#0F172A);font:500 15px/1.35 var(--wms-font);text-decoration:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
-    '.tsh-row:hover,.tsh-row:active{background:var(--wms-surface2,#F1F5F9)}' +
-    '.tsh-row:focus-visible{outline:2px solid var(--wms-primary,#4F46E5);outline-offset:-2px}' +
-    '.tsh-row svg{width:22px;height:22px;flex-shrink:0;color:var(--wms-primary,#4F46E5)}' +
-    '.tsh-row small{display:block;font-size:12px;font-weight:400;color:var(--wms-muted,#64748B)}' +
-    '.tsh-row .tsh-badge{margin-left:auto}' +
-    '.tsh-row.out,.tsh-row.out svg{color:#B91C1C}' +
-    '.tsh-how{margin:0 6px 8px 46px;padding:8px 12px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#5B21B6;font-size:13px;line-height:1.6}' +
-    '.tsh-close{display:block;width:100%;margin-top:6px;min-height:46px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:var(--wms-surface,#fff);' +
-      'color:var(--wms-text,#0F172A);font:600 14px var(--wms-font);cursor:pointer}' +
-    // สีหน้าจอ: จอคอม = แถวเล็กท้ายเมนูข้าง (มือถือซ่อน ไปอยู่ในแผ่น "ฉัน") · ปุ่มที่เลือกอยู่พื้นเข้มขึ้น
+    // ช่องเลือกหน้า: รูป + ชื่อ แถวละ 3
+    '.tsh-gh{margin:10px 2px 6px;font-size:12.5px;color:var(--wms-muted,#64748B)}' +
+    '.tsh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}' +
+    '.tsh-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:82px;padding:8px 4px;box-sizing:border-box;border:1.5px solid transparent;border-radius:14px;' +
+      'background:var(--wms-surface2,#F1F5F9);color:var(--wms-text,#0F172A);font:500 13px/1.3 var(--wms-font);text-align:center;text-decoration:none;-webkit-tap-highlight-color:transparent}' +
+    '.tsh-tile:hover,.tsh-tile:active{border-color:var(--wms-border2,#CBD5E1)}' +
+    '.tsh-tile[aria-current]{border-color:var(--wms-primary,#4F46E5);background:var(--wms-primary-light,#EEF2FF)}' +
+    '.tsh-ic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--wms-primary,#4F46E5)}' +
+    '.tsh-ic img{width:44px;height:44px;object-fit:contain}.tsh-ic svg{width:28px;height:28px}.tsh-ic img+svg{display:none}' +
+    '.tsh-tile .tsh-badge{position:absolute;top:6px;right:8px}' +
+    // แถวท้าย: สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
+    '.tsh-acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}' +
+    '.tsh-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;padding:6px 4px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:none;' +
+      'color:var(--wms-text,#0F172A);font:500 12.5px/1.3 var(--wms-font);cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.tsh-act:hover,.tsh-act:active{background:var(--wms-surface2,#F1F5F9)}' +
+    '.tsh-act svg{width:19px;height:19px;color:var(--wms-primary,#4F46E5)}' +
+    '.tsh-act small{font-size:11.5px;font-weight:400;color:var(--wms-muted,#64748B)}.tsh-act small.tsh-ok{color:#047857}' +
+    '.tsh-act.out,.tsh-act.out svg{color:#B91C1C}' +
+    '.tsh-tile:focus-visible,.tsh-act:focus-visible,.tsh-close:focus-visible{outline:2px solid var(--wms-primary,#4F46E5);outline-offset:1px}' +
+    '.tsh-how{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#5B21B6;font-size:13px;line-height:1.6}' +
+    '.tsh-close{display:flex;align-items:center;justify-content:center;flex-shrink:0;align-self:flex-start;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--wms-muted,#64748B);cursor:pointer}' +
+    '.tsh-close svg{width:20px;height:20px}' +
+    // สีหน้าจอ: จอคอม = แถวเล็กท้ายเมนูข้าง (มือถือซ่อน ไปอยู่ในแผ่นเมนู) · ปุ่มที่เลือกอยู่พื้นเข้มขึ้น
     '.tsh-theme{display:none}' +
     '@media (min-width:1024px){.tsh-theme{display:flex;align-items:center;gap:8px;padding:6px 14px 8px 20px;font-size:12px;color:#94A3B8}}' +
     '.tsh-theme>span{flex:1}' +
@@ -440,18 +494,8 @@
     '.tsh-seg button:hover{color:#fff}' +
     '.tsh-seg button[aria-checked=true]{background:#334155;color:#fff}' +
     '.tsh-seg button:focus-visible{outline:2px solid #A5B4FC;outline-offset:-2px}' +
-    '.tsh-theme-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:54px;padding:8px 10px;font:500 15px/1.35 var(--wms-font)}' +
-    '.tsh-theme-row>svg{width:22px;height:22px;flex-shrink:0;color:var(--wms-primary,#4F46E5)}' +
-    '.tsh-theme-row>span{flex:1;min-width:max-content}' +
-    '.tsh-theme-row .tsh-seg{background:var(--wms-surface2,#F1F5F9);border:1px solid var(--wms-border,#E2E8F0);border-radius:11px}' +
-    '.tsh-theme-row .tsh-seg button{width:auto;height:36px;padding:0 10px;border-radius:8px;color:var(--wms-muted,#64748B);font-size:13px;font-weight:500}' +
-    '.tsh-theme-row .tsh-seg button svg{width:16px;height:16px}' +
-    '.tsh-theme-row .tsh-seg button:hover{color:var(--wms-text,#0F172A)}' +
-    '.tsh-theme-row .tsh-seg button[aria-checked=true]{background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.15)}' +
-    '.tsh-theme-row .tsh-seg button:focus-visible{outline-color:var(--wms-primary,#4F46E5)}' +
-    // รูปประจำตัว: ปุ่มในแผ่น "ฉัน" · หน้าชื่อท้ายเมนูข้าง (จอคอม) · หน้าต่างเลือก
+    // รูปประจำตัว: ปุ่มในแผ่นเมนู · หน้าชื่อท้ายเมนูข้าง (จอคอม) · หน้าต่างเลือก
     '.tsh-me-av{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:2px 4px;border:0;border-radius:12px;background:none;color:var(--wms-primary,#4F46E5);font:600 11.5px/1.3 var(--wms-font);cursor:pointer}' +
-    '.tsh-av-i{width:30px;height:30px;object-fit:contain;display:block}' +
     '.tsh-av-b{display:none}' +
     '@media (min-width:1024px){.tsh-av-b{display:flex;flex-shrink:0;padding:2px;border:0;border-radius:9px;background:#1E293B;cursor:pointer}.tsh-av-b:hover{background:#334155}.tsh-av-b img{width:28px;height:28px;object-fit:contain;display:block}}' +
     '.tsh-me-av:focus-visible,.tsh-av button:focus-visible{outline:2px solid var(--wms-primary,#4F46E5);outline-offset:1px}' +

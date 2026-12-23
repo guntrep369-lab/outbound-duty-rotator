@@ -99,10 +99,10 @@ html.tm-dark .tk-alldone{background:linear-gradient(90deg,#12382E,transparent 75
 html.tm-dark .tk-alldone b{color:#6EE7B7}
 html.tm-dark .tk-how a,html.tm-dark .tk-home-h a,html.tm-dark .tk-home-more a{color:#A5B4FC}
 
-/* ── แผ่น "ฉัน" + กล่องรอเข้าหน้า (team-gate.js) ── */
-html.tm-dark .tsh-row.out,html.tm-dark .tsh-row.out svg{color:#FCA5A5}
+/* ── แผ่นเมนู + กล่องรอเข้าหน้า (team-gate.js) ── */
+html.tm-dark .tsh-act.out,html.tm-dark .tsh-act.out svg{color:#FCA5A5}
+html.tm-dark .tsh-act small.tsh-ok{color:#6EE7B7}
 html.tm-dark .tsh-sheet-bg{background:rgba(2,6,23,.65)}
-html.tm-dark .tsh-theme-row .tsh-seg button[aria-checked=true]{background:#334155;color:#fff;box-shadow:none}
 html.tm-dark .tg-card button,html.tm-dark .tg-card a{background:var(--wms-surface2)}
 
 /* ── ตารางกะ: ตาราง (roster-table.css) ── */

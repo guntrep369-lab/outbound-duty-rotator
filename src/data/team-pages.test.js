@@ -391,22 +391,41 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(slot.innerHTML).not.toContain('sysmod-badge');
   });
 
-  it('มือถือ: เมนูล่าง 4 ปุ่ม วันนี้ · ตารางกะ · สมุดกะ · ฉัน — ลิงก์ชุดเดียวกับเมนูข้าง · เลขงานค้างอยู่ที่สมุดกะ', () => {
+  it('มือถือ: เมนูล่าง 3 ปุ่ม วันนี้ · เมนู · สมุดกะ — ตารางกะไม่อยู่แถบล่าง · เลขงานค้างอยู่ที่สมุดกะ', () => {
     const { S } = shell({ employees: [], shiftLog: { a: { open: true, date: iso(Date.now() - 3 * DAY) } } });
-    const t = S.tabsHtml({ base: BASE, q: '?team=demo', active: 'roster' });
-    expect([...t.matchAll(/class="tsh-tab[^"]*"/g)]).toHaveLength(4);
-    expect(t).toContain('<a class="tsh-tab on" aria-current="page" href="' + BASE + 'roster/?team=demo" data-tab="roster">');
+    const t = S.tabsHtml({ base: BASE, q: '?team=demo', active: 'shiftlog' });
+    expect([...t.matchAll(/class="tsh-tab[^"]*"/g)]).toHaveLength(3);
+    expect([...t.matchAll(/data-tab="(\w+)"|data-tsh="(\w+)"/g)].map((m) => m[1] || m[2])).toEqual(['home', 'menu', 'shiftlog']);
+    expect(t).toContain('<a class="tsh-tab on" aria-current="page" href="' + BASE + 'shiftlog/?team=demo" data-tab="shiftlog">');
     expect(t).toContain('href="' + BASE + '?team=demo" data-tab="home"');
+    expect(t).not.toContain('roster/');
     expect(t).toMatch(/data-tab="shiftlog">.*?<b class="tsh-badge old">1<\/b><\/a>/);
-    expect(t).toContain('data-tsh="me" aria-haspopup="dialog" aria-expanded="false"');
-    // หน้าแรกแอปทีม: วันนี้เป็นแท็บในหน้า · อยู่หน้าทีม / ตั้งค่า = ปุ่ม "ฉัน" ติดไฟ · หัวหน้าเห็นเลขคำขอที่ "ฉัน"
+    expect(t).toContain('class="tsh-tab tsh-mid" data-tsh="menu" aria-haspopup="dialog" aria-expanded="false"');
+    // อยู่หน้าไหนก็ตามที่เข้าจากเมนู = ปุ่มเมนูติดไฟ (รวมตารางกะ / เติมน้ำมัน / พาสปอร์ต)
+    for (const active of ['roster', 'pickup', 'remind', 'store', 'fuel', 'skill', 'tasks', 'team', 'setup']) {
+      expect(S.tabsHtml({ base: BASE, active }), active).toContain('class="tsh-tab tsh-mid on"');
+    }
+    expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-mid on');
+    // หน้าแรกแอปทีม: วันนี้เป็นแท็บในหน้า · หัวหน้าเห็นเลขคำขอที่ปุ่มเมนู
     const home = S.tabsHtml({ base: BASE, q: '', active: 'team', inPage: true, head: true, requests: 2 });
     expect(home).toContain('href="#home" data-tab="home"');
-    expect(home).toMatch(/<button type="button" class="tsh-tab on" data-tsh="me"[^>]*>.*<b class="tsh-badge">2<\/b><\/button>/);
+    expect(home).toMatch(/data-tsh="menu"[^>]*>.*<b class="tsh-badge">2<\/b><\/button>/);
     expect(S.tabsHtml({ base: BASE, active: 'home', head: false, requests: 2 })).not.toContain('tsh-badge">2');
   });
 
-  it('แผ่น "ฉัน": ชื่อ (กันโค้ดแปลก) · สมาชิกทีม · ตั้งค่าเฉพาะหัวหน้า · ติดตั้งแอป · ออกจากระบบ', () => {
+  it('เลขบนปุ่มเมนู = รวมเลขทุกช่อง · ของใกล้หมดนับเฉพาะหัวหน้า · เลขของช่องที่คนนั้นไม่เห็นไม่นับ', () => {
+    const { S, store } = shell({ employees: [], shiftLog: {} });
+    store.set('wms:team:store:sum', JSON.stringify({ n: 3, late: 1 }));
+    store.set('wms:team:fuel:me', JSON.stringify({ listed: false, boss: true, wait: 2 }));
+    const n = (o) => (S.tabsHtml({ base: BASE, active: 'home', ...o }).match(/data-tsh="menu".*?<b class="(tsh-badge[^"]*)">(\d+)<\/b><\/button>/) || []).slice(1);
+    expect(n({ head: true, role: 'head', requests: 4 })).toEqual(['tsh-badge old', '9']);   // 4 คำขอ + 3 ของใกล้หมด (มีเลยกำหนดคืน = แดง) + 2 รอตรวจ
+    expect(n({ role: 'lead', requests: 4 })).toEqual(['tsh-badge', '2']);
+    expect(n({ role: 'staff', requests: 4 })).toEqual([]);                                  // ไม่อยู่ในรายชื่อคนเติม = ไม่เห็นช่อง ไม่นับ
+    // เลขของแต่ละช่องยังดูได้ในแผ่น
+    expect(S.sheetHtml({ base: BASE, role: 'staff' })).toMatch(/store\/"[^>]*>.*?คลังของใช้<\/span><b class="tsh-badge old">3<\/b><\/a>/);
+  });
+
+  it('แผ่นเมนู: ชื่อ (กันโค้ดแปลก) · ช่องเลือกหน้า · สมาชิกทีม · ตั้งค่าเฉพาะหัวหน้า · ติดตั้งแอป · ออกจากระบบ', () => {
     const { S } = shell();
     const s = S.sheetHtml({ base: BASE, q: '', active: 'home', inPage: true, name: 'ก้อง<b>', roleLabel: 'หัวหน้ากะ', role: 'lead', demo: true, onSignOut() {} });
     expect(s).toContain('<b>ก้อง&lt;b&gt;</b><small>หัวหน้ากะ</small>');
@@ -415,13 +434,30 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(s).toContain('data-tsh="install"');
     expect(s).toContain('data-tsh="out"');
     expect(s).toContain('>โหมดซ้อม</span>');
+    expect(s).toContain('aria-label="ปิดเมนู"');
     const head = S.sheetHtml({ base: BASE, q: '?team=demo', active: 'roster', head: true, requests: 4 });
     expect(head).toContain('href="' + BASE + '?team=demo#setup" data-tsh="go"');
     expect(head).toMatch(/#team" data-tsh="go">.*?<b class="tsh-badge">4<\/b><\/a>/);
+    expect(head).toContain('href="' + BASE + 'roster/?team=demo" data-tsh="go" aria-current="page"');
     expect(head).not.toContain('data-tsh="out"');
   });
 
-  it('ติดตั้งแอป: เก็บหน้าต่างติดตั้งของเบราว์เซอร์ไว้ (ไม่เด้งเอง) แล้วขึ้นจุดเขียวที่ "ฉัน" จนกว่าจะติดตั้ง', () => {
+  it('แผ่นเมนู: หัวหน้าเห็นสองกลุ่ม (ตารางกะช่องแรกของกลุ่มหัวหน้า) · น้องเห็นกลุ่มเดียว ตารางกะช่องสุดท้าย · ทุกหน้าในเมนูข้างมีที่กดบนมือถือ', () => {
+    const { S } = shell();
+    const names = (o) => [...S.sheetHtml({ base: BASE, ...o }).matchAll(/<\/i><span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(names({ role: 'staff' })).toEqual(['ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ', 'เตือนปิดกะ', 'ตารางกะ']);
+    expect(names({ role: 'head', head: true })).toEqual(['ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ', 'เตือนปิดกะ', 'เติมน้ำมัน', 'ตารางกะ', 'งานหัวหน้า', 'สมาชิกทีม', 'ตั้งค่า']);
+    const head = S.sheetHtml({ base: BASE, role: 'head', head: true });
+    expect([...head.matchAll(/class="tsh-gh">([^<]+)</g)].map((m) => m[1])).toEqual(['งานประจำวัน', 'ของหัวหน้า']);
+    expect([...S.sheetHtml({ base: BASE, role: 'staff' }).matchAll(/class="tsh-gh"/g)]).toHaveLength(1);
+    const side = [...S.html({ base: BASE, role: 'head', head: true }).matchAll(/data-mod="(\w+)"/g)].map((m) => m[1]);
+    const phone = head + S.tabsHtml({ base: BASE, role: 'head', head: true });
+    for (const id of side) expect(phone, id).toMatch(id === 'home' ? /data-tab="home"/ : new RegExp(id + '/"|#' + id + '"'));
+    // รูปในช่องมีไฟล์จริงทุกช่อง
+    for (const m of head.matchAll(/class="tsh-ic"><img src="[^"]*\/art\/([^"]+)"/g)) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', m[1])), m[1]).toBe(true);
+  });
+
+  it('ติดตั้งแอป: เก็บหน้าต่างติดตั้งของเบราว์เซอร์ไว้ (ไม่เด้งเอง) แล้วขึ้นจุดเขียวที่ปุ่มเมนู จนกว่าจะติดตั้ง', () => {
     const { S, listeners } = shell();
     expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-dot');
     let stopped = false;
@@ -432,10 +468,10 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-dot');
   });
 
-  it('เมนูล่าง / แผ่น "ฉัน" มีแค่บนจอแคบ · จอคอมใช้เมนูข้างเหมือนเดิม · หน้าเข้าสู่ระบบซ่อนเมนูล่าง', () => {
+  it('เมนูล่าง / แผ่นเมนู มีแค่บนจอแคบ · จอคอมใช้เมนูข้างเหมือนเดิม · หน้าเข้าสู่ระบบซ่อนเมนูล่าง', () => {
     const src = read('team/team-shell.js');
     expect(src).toContain("'@media (min-width:1024px){.tsh-tabs,.tsh-sheet{display:none!important}}'");
-    expect(src).toContain("'html.tsh-on body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}'");
+    expect(src).toContain("'html.tsh-on body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}'");
     expect(src).toContain('@media (prefers-reduced-motion:reduce){.tsh-sheet-card,.tsh-sheet-bg{animation:none}}');
     expect(read('team/index.html')).toContain("if (v !== 'app' && window.TeamShell && TeamShell.hide) TeamShell.hide();");
   });
@@ -514,10 +550,10 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
     expect(side).toMatch(/aria-checked="true" data-tsh-theme="dark"[^>]*aria-label="มืด"/);
     expect(side).toMatch(/aria-checked="false" data-tsh-theme="auto"/);
     const sheet = S.sheetHtml({ base: BASE, active: 'home', name: 'ก้อง' });
-    expect(sheet).toContain('<div class="tsh-theme-row">');
-    for (const w of ['อัตโนมัติ', 'สว่าง', 'มืด']) expect(sheet).toContain('<span>' + w + '</span></button>');
+    // มือถือ: ปุ่มเดียวในแผ่นเมนู บอกแบบที่ใช้อยู่ กดแล้ววนไปแบบถัดไป
+    expect(sheet).toMatch(/data-tsh="theme" aria-label="สีหน้าจอ มืด — กดเพื่อเปลี่ยน">.*?<span>สีหน้าจอ<\/span><small>มืด<\/small><\/button>/);
     // ไม่เคยเลือก = อัตโนมัติ
-    expect(shell().S.sheetHtml({ base: BASE, active: 'home' })).toMatch(/aria-checked="true" data-tsh-theme="auto"/);
+    expect(shell().S.sheetHtml({ base: BASE, active: 'home' })).toContain('<small>อัตโนมัติ</small>');
   });
 
   it('กดปุ่ม → เก็บในเครื่อง + สลับคลาสทันที · อัตโนมัติ = ลบค่าทิ้ง แล้วตามเครื่อง (เครื่องสลับเองก็ตาม) · อีกแท็บเปลี่ยนก็ตาม', () => {

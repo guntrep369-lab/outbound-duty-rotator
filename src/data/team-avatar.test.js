@@ -35,13 +35,11 @@ describe('รูปประจำตัว', () => {
       expect(fs.statSync(path.resolve(__dirname, '../../public/team/art', a.id + '.webp')).size).toBeLessThan(40 * 1024);
     }
   });
-  it('เลือกแล้วขึ้นที่ปุ่ม "ฉัน" · แผ่น "ฉัน" · ท้ายเมนูข้าง — ยังไม่เลือก = น้องกล่องเดิม', () => {
+  it('เลือกแล้วขึ้นในแผ่นเมนู (มือถือ) · ท้ายเมนูข้าง (จอคอม) — ยังไม่เลือก = น้องกล่องเดิม', () => {
     const on = { ...O, avatar: 'av-07' };
     expect(S.avSrc(on)).toBe('https://x.test/team/art/av-07.webp');
-    expect(S.tabsHtml(on)).toContain('art/av-07.webp');
     expect(S.sheetHtml(on)).toContain('art/av-07.webp');
     expect(S.html(on)).toContain('art/av-07.webp');
-    expect(S.tabsHtml(O)).not.toContain('art/av-');
     expect(S.sheetHtml(O)).toContain('art/mascot-hello.webp');
     expect(S.sheetHtml(O)).toContain('data-tsh="avatar"');
   });

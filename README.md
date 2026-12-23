@@ -498,12 +498,15 @@ gently, jumps when sign-in works, and wobbles on a wrong password; it stays stil
 reduce motion. The card greets by time of day and has a show-password button. It can remember the email
 on this computer (never the password), and the first-time help sits behind the "i" button.
 
-**On a phone:** below 1024px wide the top bar shows only the app name, and four large buttons sit at the
-bottom: วันนี้ · ตารางกะ · สมุดกะ · ฉัน ([`team-shell.js`](public/team/team-shell.js)). "ฉัน" opens a sheet
-from the bottom with your name and role, สมาชิกทีม, ตั้งค่า (heads only), "ติดตั้งแอปบนมือถือ", and
-ออกจากระบบ. The team app can be installed as a phone app
+**On a phone:** below 1024px wide the top bar shows only the app name, and three buttons sit at the
+bottom: วันนี้ · เมนู (a large round button in the middle) · สมุดกะ ([`team-shell.js`](public/team/team-shell.js)).
+"เมนู" opens a sheet from the bottom with your name and picture, a grid of picture tiles for every other
+page, and one row for the screen colour, "ติดตั้งแอป" and ออกจากระบบ. ตารางกะ is a tile there, not a bottom
+button, because mostly heads use it; staff see their own shifts on วันนี้. Heads get two groups (งานประจำวัน,
+ของหัวหน้า), everyone else one. The number on เมนู adds up the tiles' numbers (low stock counts for heads
+only). The team app can be installed as a phone app
 ([`manifest.webmanifest`](public/team/manifest.webmanifest), mascot icons `app-icon-*.png`, opens full
-screen). On Chrome/Android the button opens the browser's install window, and a green dot on "ฉัน" shows
+screen). On Chrome/Android the button opens the browser's install window, and a green dot on "เมนู" shows
 that the app can be installed. On iPhone the button explains Share → Add to Home Screen. There is no
 service worker, so nothing is cached and every push shows up on the next open.
 
@@ -524,8 +527,8 @@ incomplete (a shift hasn't answered or a day has no order count). Work tables st
 pictures inside the tables. Every picture is decoration. If it doesn't load, it hides itself or the old
 icon comes back, and the LINE image falls back to the plain text header. Pictures don't print.
 
-**Dark mode:** each person picks อัตโนมัติ / สว่าง / มืด for the screen colour. On a phone the picker is
-in the "ฉัน" sheet; on a computer it is three small buttons at the bottom of the sidebar. อัตโนมัติ
+**Dark mode:** each person picks อัตโนมัติ / สว่าง / มืด for the screen colour. On a phone it is a
+button in the "เมนู" sheet that steps through the three; on a computer it is three small buttons at the bottom of the sidebar. อัตโนมัติ
 follows the device, so a phone that turns dark at night takes the app with it. The choice is kept
 on that device only (`wms:team:theme`, never backed up). One line of script in each page's `<head>`
 sets the `tm-dark` class before the page draws, so the screen does not flash white first. The
@@ -617,7 +620,7 @@ The maths is in [`request.js`](public/team/shiftlog/request.js) (`ShiftRequest`)
 [`src/data/request.test.js`](src/data/request.test.js).
 
 **📌 งานหัวหน้า (head's monthly checklist, `#tasks`):** a head-only page in the team app (sidebar
-งานหัวหน้า, or the "ฉัน" sheet on a phone) for the jobs a head must not forget each month. Each job has a
+งานหัวหน้า, or the "เมนู" sheet on a phone) for the jobs a head must not forget each month. Each job has a
 name, a due rule, an optional how-to line and an optional link. The list resets every month and remembers
 who ticked each job and when.
 
@@ -650,7 +653,7 @@ who ticked each job and when.
   `<YYYY-MM>|<id>` for monthly jobs and `<promo day / period start / round date>|<id>` for the other rules,
   with `{by, at, skip?}`.
 - **Elsewhere in the app:** the วันนี้ page shows a "งานหัวหน้า" box (up to 6 jobs that are late, due or
-  near, each with its own ✓). The sidebar item and the "ฉัน" button show how many are late or due today
+  near, each with its own ✓). The sidebar item and the "เมนู" button show how many are late or due today
   (red when any is late). Leads and read-only members never see the page or the count.
 - **📅 ลงปฏิทิน** downloads `งานหัวหน้า-outbound.ics` for Google Calendar, iPhone or Outlook: repeating events
   for `month` / `days` jobs and single events for the next year of promo and period jobs, each at 09:00
@@ -674,7 +677,7 @@ Tests: [`src/data/team-tasks.test.js`](src/data/team-tasks.test.js),
 **🧰 คลังของใช้ (team store, `team/store/`):** the team's own store of consumables (boxes, tape, gloves, …)
 and equipment (PDA, printers, pallet jacks, …), one store with a ที่เก็บ (place) field. The functions come
 from the public repo `wms-tracker/warehouse-stock`; the look and the data are ours (no Firebase, nothing of
-theirs copied). Sidebar คลังของใช้; on a phone it is in the "ฉัน" sheet. The badge counts items that are out
+theirs copied). Sidebar คลังของใช้; on a phone it is in the "เมนู" sheet. The badge counts items that are out
 or low plus equipment past its return date.
 [`public/team/store/index.html`](public/team/store/index.html) has six tabs:
 
