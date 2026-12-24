@@ -240,6 +240,50 @@ html.tm-dark .td-tile.bad b{color:#FB7185}
 .td-empty img{width:88px;height:88px;object-fit:contain;flex-shrink:0}
 .tm-art{display:block;width:120px;height:120px;object-fit:contain;margin:0 auto 4px}
 @media (max-width:640px){ .td-mascot{width:54px;height:54px} .td-hi b{font-size:17px} .td-n{font-size:22px} .td-band{height:56px} }
+/* ── หัวหน้า / หัวหน้ากะ บนมือถือ: ก้อน "รอคุณ" + กะวันนี้ + ตัวเลข 3 ตัว (headHome) ── */
+.hw-re,.hw-nts{display:none}
+.hw em{font-style:normal;display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;background:#BE123C;color:#fff;font-size:12.5px;line-height:20px;text-align:center;vertical-align:1px}
+.hw .hm-h b{font-size:15px}
+.hw-r{display:flex;align-items:center;gap:10px;min-height:58px;padding:6px 10px 6px 12px;border-top:1px solid var(--wms-border);color:var(--wms-text);text-decoration:none}
+.hw-ic{width:34px;height:34px;object-fit:contain;flex-shrink:0}
+.hw-t{flex:1;min-width:0;color:inherit;text-decoration:none}
+.hw-t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.hw-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.45;color:var(--wms-muted)}
+.hw .bad{color:#BE123C} .hw .warn{color:#B45309} .hw .good{color:#047857}
+.hw-b{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-width:62px;min-height:44px;padding:0 13px;border:1px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:var(--wms-primary);font:600 14px var(--wms-font);text-decoration:none;white-space:nowrap;cursor:pointer}
+.hw-b.ok{background:#ECFDF5;border-color:#6EE7B7;color:#047857}
+.hw-b:disabled{opacity:.55}
+.tk-ck.hw-ck{width:40px;height:40px;flex-shrink:0;margin:0 2px}
+.hw-more{display:flex;align-items:center;min-height:44px;padding:0 14px;border-top:1px solid var(--wms-border);color:var(--wms-primary);font-size:14px;font-weight:600;text-decoration:none}
+.hw-now{display:inline-block;margin-left:2px;padding:0 8px;border-radius:999px;background:var(--wms-primary);color:#fff;font-size:12px;font-weight:700;line-height:20px;vertical-align:1px}
+.hw-n{flex-shrink:0;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.hw-n small{margin-left:4px;font-size:13px;font-weight:400;color:var(--wms-muted)}
+.hw-ok img{width:44px;height:44px;object-fit:contain;flex-shrink:0}
+.hw-k{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--wms-border);border-radius:12px;background:var(--wms-surface);overflow:hidden}
+.hw-k a{padding:8px 10px 9px;min-width:0;color:var(--wms-text);text-decoration:none}
+.hw-k a+a{border-left:1px solid var(--wms-border)}
+.hw-k small{display:block;font-size:12px;color:var(--wms-muted);white-space:nowrap}
+.hw-k b{font-size:19px;font-variant-numeric:tabular-nums}
+.hw-b:focus-visible,.hw-t:focus-visible,.hw-more:focus-visible,.hw-k a:focus-visible,a.hw-r:focus-visible,.hw-re:focus-visible{outline:2px solid var(--wms-primary);outline-offset:-2px}
+html.tm-dark .hw .bad{color:#FDA4AF} html.tm-dark .hw .warn{color:#FBBF24} html.tm-dark .hw .good{color:#6EE7B7}
+html.tm-dark .hw-b.ok{background:#123329;border-color:#1F6F5C;color:#6EE7B7}
+html.tm-dark .hw-now{color:#0B1220}
+@media screen and (max-width:640px){
+  .hw-on .mod-head{display:none}
+  .hw-on .td-hello{flex-wrap:wrap;gap:10px;margin-bottom:10px}
+  .hw-on .td-mascot{width:46px;height:46px}
+  .hw-on .td-sync:not(.bad){display:none}
+  .hw-on .hw-nts:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 10px}
+  .hw-on .hw-nts .td-nt{margin:0;max-width:100%}
+  .hw-on .hw-nts small{font-size:13px;color:var(--wms-muted)}
+  .hw-on .td-r{display:contents}
+  .hw-on .td-sync.bad{order:9;flex-basis:100%;white-space:normal;font-size:13px}
+  .hw-on .hw-re{display:inline-flex;align-items:center;gap:4px;min-width:44px;min-height:44px;justify-content:flex-end;padding:0 4px;border:0;background:none;color:var(--wms-muted);font:500 13px var(--wms-font);cursor:pointer}
+  .hw-on .td-acts{display:grid;grid-template-columns:1fr 1fr}
+  .hw-on .td-acts .btn{min-height:46px;border-radius:12px}
+  .hw-on .td-acts .btn.pri{grid-column:1/-1}
+  .hw-on .td-head a{min-height:40px;padding:4px 12px;font-size:13px}
+}
 
 /* ── งานหัวหน้า (#tasks) — งานประจำที่มีกำหนด (team-tasks.js)
    แถบเดือน (รางวันที่ 1–31 เหมือนปฏิทินแขวนผนัง งานปักไว้วันครบกำหนด) + รายการแยก ต้องทำ / ยังไม่ถึง / เรียบร้อย
@@ -699,8 +743,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <div class="td-hello">
         <img class="td-mascot" src="art/mascot-hello.webp" alt="" onerror="this.classList.add('img-gone')">
         <div class="td-hi"><b id="td-greet">สวัสดี</b><span id="td-date"></span></div>
-        <div class="td-r"><a class="td-star" id="td-star" hidden></a><span class="td-sync" id="td-sync"></span></div>
+        <div class="td-r"><a class="td-star" id="td-star" hidden></a><button type="button" class="hw-re" id="td-re" aria-label="โหลดใหม่" title="โหลดใหม่">↻ <span id="td-re-t"></span></button><span class="td-sync" id="td-sync"></span></div>
       </div>
+      <div class="hw-nts" id="td-nts"></div>
       <p class="tm-data" id="home-data" hidden></p>
       <div class="tk-home" id="td-tasks" hidden></div>
       <div id="td-body"></div>
@@ -811,6 +856,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="shiftlog/shiftlog.js"></script>
 <script src="team-today.js"></script>
 <script src="team-home.js"></script>
+<script src="team-wait.js"></script><!-- ก้อน "รอคุณ" ของหัวหน้าบนมือถือ -->
 <script src="team-quick.js"></script>
 <script src="team-tasks.js"></script>
 <script src="store/store-db.js"></script>
@@ -1109,7 +1155,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('head-ic').innerHTML = artIcon(HEAD_ART[t], h[0]);
     $('head-t').querySelector('h2').textContent = h[1]; $('head-t').querySelector('p').textContent = h[2];
     document.title = h[1] + ' — Outbound Team';
-    shell();
+    hwMode(); shell();
     if (t === 'home') renderHome();
     if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); tkRemind(); }
     await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' || t === 'tasks' || t === 'team' ? homeSync() : null]);
@@ -1132,19 +1178,22 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function dshort(s) { var p = String(s).split('-'); return p.length === 3 ? +p[2] + ' ' + MON[+p[1] - 1] : s; }
   /** วันนี้ / พรุ่งนี้มีอะไร — ป้ายข้างวันที่ (team-today.js notes) · โปรหลายวันบอกว่าถึงวันไหน */
   var TD_IC = { promo: '🎉', pro: '⚡', event: '📌', day: '📅', last: '⏰', per: '🔄', hol: '🏖️' };
-  function tdNotes(t) {
+  /** once = บอกคำว่าพรุ่งนี้ครั้งเดียวหน้าป้ายแรก (แถวป้ายของหัวหน้าบนมือถือ) */
+  function tdNotes(t, once) {
     var n = t.notes || { today: [], tomorrow: [] };
     return n.today.map(function (x) {
       return '<span class="td-nt k-' + x.kind + '" title="' + esc(x.name) + '">' + (TD_IC[x.kind] || '') + ' ' + esc(x.name) + (x.to > t.date ? ' · ถึง ' + dshort(x.to) : '') + '</span>';
-    }).join('') + n.tomorrow.map(function (x) {
-      return '<span class="td-nt tmr k-' + x.kind + '" title="พรุ่งนี้ · ' + esc(x.name) + '">พรุ่งนี้ ' + (TD_IC[x.kind] || '') + ' ' + esc(x.name) + '</span>';
+    }).join('') + (once && n.tomorrow.length ? '<small>พรุ่งนี้</small>' : '') + n.tomorrow.map(function (x) {
+      return '<span class="td-nt tmr k-' + x.kind + '" title="พรุ่งนี้ · ' + esc(x.name) + '">' + (once ? '' : 'พรุ่งนี้ ') + (TD_IC[x.kind] || '') + ' ' + esc(x.name) + '</span>';
     }).join('');
   }
   function renderHome() {
+    hwMode();
     [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q + (a.getAttribute('data-h') || ''); });
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember(), staff = isStaff() && !!window.TeamHome;
     $('td-greet').textContent = staff ? 'สวัสดี ' + (myNick(d) || (m && m.name) || '') : (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
-    $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t ? tdNotes(t) : '');
+    $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t && !headPh() ? tdNotes(t) : '');
+    $('td-nts').innerHTML = t && headPh() ? tdNotes(t, true) : '';
     [].forEach.call(document.querySelectorAll('.td-acts [data-lead]'), function (a) { a.hidden = staff; });
     // พนักงานจดออเดอร์ในหน้านี้ได้เลย (ปุ่มอยู่ใต้รายการ) — บัญชีที่ยังไม่ผูกชื่อใช้ปุ่มเดิมไปสมุดกะ
     $('td-acts').hidden = !!(t && staff && qkOn());
@@ -1152,6 +1201,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (t && staff && qkTyping()) { renderData(); shell(); return; }
     hmStar = null;
     $('td-body').innerHTML = t && staff ? staffHome(t, d, now)
+      : t && headPh() ? headHome(t, d, now)
       : t ? fuelCard(d) + (isStaff() ? myCard(t, d, now) : '') + ptsCard(d, now) + shiftCards(t) + todayTiles(t)
       : '<div class="td-empty">' + img('mascot-empty') + '<div><b>ยังไม่มีข้อมูลตารางกะในเครื่องนี้</b>' +
         (meta ? 'กำลังดึงจากแอปทีม — ไม่ขึ้นสักที กด ↻ โหลดใหม่' : isHead() ? 'ยกข้อมูลตารางกะเดิมขึ้นแอปทีมก่อน (เมนูตั้งค่า)' : 'รอหัวหน้ายกข้อมูลตารางกะขึ้นแอปทีม') + '</div></div>' +
@@ -1166,7 +1216,125 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
     storeSum(); loadPts(); rmLoad(); fuelLoad();
+    if (headPh()) { storeNames(); reqLoad(); }
     if (qkWant && t && staff && qkOn()) qkGo();
+  }
+  /* ── หัวหน้า / หัวหน้ากะ บนมือถือ (≤ 640px): "รอคุณ" บนสุด กดจบได้เลย แล้วค่อยกะวันนี้ กับตัวเลขสำคัญ 3 ตัว ──
+     คอมเห็นการ์ดเดิมทั้งหมด · พนักงานใช้ staffHome · แถวไหนขึ้นบ้างคิดใน team-wait.js */
+  var PHQ = window.matchMedia ? window.matchMedia('(max-width:640px)') : null;
+  function headPh() { return !!(PHQ && PHQ.matches && window.TeamWait && myMember() && !isStaff()); }
+  /** หน้าวันนี้บนมือถือไม่ต้องมีหัวเพจ (คำทักบอกอยู่แล้วว่าหน้าไหน) */
+  function hwMode() { $('v-app').classList.toggle('hw-on', tab === 'home' && headPh()); }
+  if (PHQ && PHQ.addEventListener) PHQ.addEventListener('change', function () { if (!$('v-app').hidden && tab === 'home') renderHome(); });
+  $('td-re').onclick = function () { $('team-re').click(); };
+
+  /** ข้อมูลของก้อนรอคุณ — จากที่หน้านี้อ่านไว้แล้วทั้งหมด */
+  function waitCtx(t, d) {
+    var c = { t: t, head: isHead(), requests: isHead() ? lists.requests : [], tasks: [], reqs: [], fuel: null, store: null };
+    if (isHead() && TK) c.tasks = TK.pending(localAll(), new Date()).rows.map(function (o) {
+      return { key: o.key, name: o.task.name + (o.label ? ' · ' + o.label : ''), state: o.state, when: o.state === 'late' ? stText(o) : (o.state === 'today' ? 'ครบกำหนดวันนี้' : stText(o) + ' (' + TK.dText(o.due) + ')') };
+    });
+    if (fuel && fuel.people.some(function (p) { return p.active; })) {
+      var F = TeamFuel, x = fuelToday(d), D = x.D, nk = function (e) { return F.nick(d || {}, e); };
+      var cur = F.cycleOf(x.day, fuel.cfg), prev = F.cycleStep(cur, -1, fuel.cfg), lf = F.left(F.dueOf(prev, fuel.cfg, fuel.holidays).ms), go = D ? D.goes.map(function (g) { return g.nick; }).join(' · ') : '';
+      if (lf.late) lf = F.left(F.dueOf(cur, fuel.cfg, fuel.holidays).ms);
+      c.fuel = {
+        nobody: !x.recs.length && !!(D && D.nobody && D.list.length),
+        quiet: !x.recs.length && go && fuel.cfg.late_at && F.hmNow() > fuel.cfg.late_at ? fuel.cfg.late_at : '', goes: go,
+        hr: fuel.me.boss && !lf.late && lf.d < 1 ? lf.text : '',
+        wait: !fuel.me.boss ? [] : fuel.recs.filter(function (r) { return r.review === 'wait'; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; })
+          .map(function (r) { return { day: r.day, emp: r.emp, nick: nk(r.emp), why: TeamWait.flag(r, F.flagList(r)), arr_why: r.arr_why, ret_why: r.ret_why }; }),
+      };
+    }
+    var s = readSum();
+    if (s) c.store = Object.assign({ nOut: s.out || 0, nLow: s.low || 0, nPo: s.po_late || 0, nEq: s.late || 0 }, hwStore && hwStore.sig === sumSig(s) ? hwStore.v : null);
+    if (isHead() && hwReq) c.reqs = hwReq.list.map(function (q) {
+      return { id: q.id, name: q.name, cost: q.cost, nick: nameOf(d, q.emp), have: hwReq.have[q.emp], ic: (window.TeamArt && TeamArt.rewardArt ? TeamArt.rewardArt(q.rw) : '') };
+    });
+    return c;
+  }
+  /** ชื่อเล่นในตารางกะ (ไม่มี = ชื่อแรก) */
+  function nameOf(d, emp) {
+    var e = d && Array.isArray(d.employees) ? d.employees.filter(function (x) { return x && x.name === emp; })[0] : null;
+    return TD.short(e || { name: emp || '?' });
+  }
+  function hwRow(r) {
+    var go = esc(hmHref(r.href));
+    return '<div class="hw-r"' + (r.key ? ' data-key="' + esc(r.key) + '"' : '') + '>' + img(r.ic, 'hw-ic') +
+      '<a class="hw-t" href="' + go + '"><b>' + esc(r.t) + '</b><small' + (r.tone ? ' class="' + r.tone + '"' : '') + '>' + esc(r.s) + '</small></a>' +
+      (r.do === 'tick' ? '<button type="button" class="tk-ck hw-ck" data-hw="tick" aria-label="ทำแล้ว ' + esc(r.t) + '">' + TK_CK + '</button>'
+        : r.do ? '<button type="button" class="hw-b ok" data-hw="' + r.do + '" aria-label="' + esc(r.btn.replace(/^✓ /, '') + ' — ' + r.t) + '">' + esc(r.btn) + '</button>'
+        : '<a class="hw-b" href="' + go + '" aria-label="' + esc(r.btn + ' — ' + r.t) + '">' + esc(r.btn) + '</a>') + '</div>';
+  }
+  function hwShift(t, s) {
+    var nk = function (L) { return hmNicks(L.map(TD.short), 3); }, lv = t.leave.filter(function (x) { return x.shift === s.id; });
+    var who = (s.off.length ? 'หยุด ' + nk(s.off) : '') + (lv.length ? (s.off.length ? ' · ' : '') + '<span class="warn">ลา / ขาด ' + nk(lv) + '</span>' : '');
+    var st = s.done ? '<small class="good">✓ ปิดกะแล้ว ' + esc(s.done.time) + (s.done.by ? ' · ' + esc(s.done.by) : '') + '</small>' : s.ended ? '<small class="warn">เลยเวลาเลิกแล้ว ยังไม่ปิดกะ</small>' : '';
+    return '<a class="hw-r" href="roster/' + Q + '"><span class="hw-t"><b>' + esc(s.name) + (s.now ? ' <span class="hw-now">ตอนนี้</span>' : '') + '</b><small>' + esc(s.time) + (who ? ' · ' + who : '') + '</small>' + st + '</span>' +
+      '<span class="hw-n">' + s.total + '<small>คน</small></span></a>';
+  }
+  function headHome(t, d, now) {
+    var w = TeamWait.build(waitCtx(t, d)), od = t.orders.today, e = t.err;
+    var acc = !e || e.accuracy === null ? '–' : (e.accuracy === 100 ? '100' : e.accuracy.toFixed(2)) + '%';
+    return fuelCard(d) + '<div class="hm hw"><section class="hm-card"><div class="hm-h"><b>รอคุณ' + (w.n ? ' <em>' + w.n + '</em>' : '') + '</b></div>' +
+      (w.rows.length ? w.rows.map(hwRow).join('') : '<div class="hw-r hw-ok">' + img('mascot-ok') + '<span class="hw-t"><b>ไม่มีอะไรรอคุณ</b><small>งานที่ต้องกดหมดแล้ว</small></span></div>') +
+      w.more.map(function (m) { return '<a class="hw-more" href="' + esc(hmHref(m.href)) + '">' + esc(m.t) + ' ›</a>'; }).join('') + '</section>' +
+      '<section class="hm-card"><div class="hm-h"><b>กะวันนี้</b></div>' +
+      (t.noPeriod ? '<a class="hw-r" href="roster/' + Q + '#periods"><span class="hw-t"><b>ยังไม่มีคาบที่มีวันนี้</b><small>ตั้งคาบในตารางกะก่อน</small></span></a>' : t.shifts.map(function (s) { return hwShift(t, s); }).join('')) + '</section>' +
+      '<div class="hw-k"><a href="shiftlog/' + Q + '"><small>ออเดอร์วันนี้</small><b>' + (od ? Number(od.orders).toLocaleString('th-TH') : '–') + '</b></a>' +
+      '<a href="shiftlog/' + Q + '#err"><small>ส่งถูกเดือนนี้</small><b' + (e && e.escaped ? ' class="warn"' : '') + '>' + acc + (e && e.partial && e.accuracy !== null ? '*' : '') + '</b></a>' +
+      '<a href="roster/' + Q + '#leave"><small>ลา / ขาด วันนี้</small><b' + (t.leave.length ? ' class="warn"' : '') + '>' + t.leave.length + '</b></a></div>' + ptsCard(d, now) + '</div>';
+  }
+  /** ปุ่มที่กดจบในแถว: ✓ ตรวจเติมน้ำมัน · ให้ของที่แลก · ติ๊กงานหัวหน้า */
+  function hwClick(ev) {
+    var b = ev.target.closest('[data-hw]'), r = b && b.closest('[data-key]');
+    if (!r) return;
+    var act = b.getAttribute('data-hw'), key = r.getAttribute('data-key'), i = key.indexOf('|');
+    if (act === 'tick') return tkTick(b, key, 'done');
+    if (act === 'fuel') return busy(b, async function () {
+      try { await fuelApi.review([{ day: key.slice(0, i), emp: key.slice(i + 1) }]); qkSay('✓ ตรวจแล้ว'); await fuelLoad(true); }
+      catch (e) { qkSay('⚠ ' + errText(e)); }
+    });
+    var q = hwReq && hwReq.list.filter(function (x) { return String(x.id) === key; })[0], who = q && nameOf(localAll(), q.emp);
+    if (!q || !confirm('ให้ ' + q.name + ' กับ ' + who + ' แล้ว?\n\nหัก ' + q.cost + ' แต้ม')) return;
+    busy(b, async function () {
+      try { await TeamShop.open(db).decide(q.id, true, ''); qkSay('✓ ให้' + q.name + 'กับ ' + who + ' แล้ว'); }
+      catch (e) { qkSay('⚠ ' + errText(e)); }
+      reqAt = 0; await reqLoad();
+    });
+  }
+  /** ชื่อของที่หมด / ใบสั่งที่ส่งช้า — อ่านเฉพาะตอนตัวเลขสรุปบอกว่ามี และตัวเลขเปลี่ยนหรือเกิน 5 นาที · อ่านไม่ได้ = ขึ้นเป็นจำนวน */
+  var hwStore = null, hwStoreAt = 0, hwStoreBusy = false;
+  function sumSig(s) { return [s.out || 0, s.low || 0, s.po_late || 0, s.late || 0].join('/'); }
+  async function storeNames() {
+    var s = readSum();
+    if (!s || !(s.out || s.low || s.po_late || s.late) || !window.StoreDB || !db || hwStoreBusy) return;
+    var sig = sumSig(s);
+    if (hwStore && hwStore.sig === sig && Date.now() - hwStoreAt < 300000) return;
+    if (!hwStore && Date.now() - hwStoreAt < 60000) return;      // เพิ่งอ่านไม่ได้ — รอก่อน
+    hwStoreBusy = true; hwStoreAt = Date.now();
+    try {
+      var t = StoreDB.today(), v = TeamWait.storeOf(await StoreDB.open(db).load(t, t), t), old = JSON.stringify(hwStore);
+      if (v.out.length === 1 && window.TeamArt) v.ic = TeamArt.itemArt(v.out[0], '') || '';
+      hwStore = { sig: sig, v: v };
+      if (JSON.stringify(hwStore) !== old && tab === 'home') renderHome();
+    } catch (e) { /* ใช้จำนวนจากสรุปไปก่อน */ } finally { hwStoreBusy = false; }
+  }
+  /** คำขอแลกของที่รอหัวหน้า + แต้มที่น้องมี (ให้ของได้เมื่อแต้มพอ — กฎเดียวกับหน้าพาสปอร์ต) — ไม่เกินนาทีละครั้ง */
+  var hwReq = null, reqAt = 0;
+  async function reqLoad() {
+    if (!isHead() || !window.TeamShop || !window.TeamSkill || !db || Date.now() - reqAt < 60000) return;
+    reqAt = Date.now();
+    try {
+      var L = (await TeamShop.open(db).list(TeamFuel.today())).filter(function (q) { return q.st === 'wait'; }).reverse(), have = {}, old = JSON.stringify(hwReq);
+      if (L.length) {
+        var r = await TeamSkill.store(db, '').load(new Date()), picks = [];
+        if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) picks = await PickupDB.open(db).ptsRows();
+        TeamPts.wallet(r, localAll(), L, new Date(), null, picks).st.people.forEach(function (p) { have[p.name] = p.pts; });
+      }
+      hwReq = { list: L, have: have };
+      if (JSON.stringify(hwReq) !== old && tab === 'home') renderHome();
+    } catch (e) { /* ร้านแลกแต้มยังไม่พร้อม / เน็ตหลุด — ไม่ขึ้นแถว */ }
   }
   /** พนักงาน: กะของฉันวันนี้ · ปิดกะหรือยัง · OT / ปิดกะ / แต้มพาสปอร์ต เดือนนี้ — เหตุผลให้เปิดแอปทุกวัน */
   var myPts = null, ptsAt = 0;
@@ -1405,6 +1573,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (a('data-qk-more')) { qk.f[a('data-qk-more')] = !qk.f[a('data-qk-more')]; qkDraw(qk.k === 'ot' ? '#qk-h' : '[data-qk-c=reason]:nth-child(6)'); return; }
     if (a('data-qk-c')) { qk.f[a('data-qk-c')] = a('data-v'); qk.e = null; qkDraw('[data-qk-c="' + a('data-qk-c') + '"][data-v="' + a('data-v') + '"]'); }
   });
+  $('td-body').addEventListener('click', hwClick);
   $('td-body').addEventListener('submit', function (ev) { if (ev.target.id !== 'qk-box') return; ev.preventDefault(); qkSave(); });
   ['input', 'change'].forEach(function (n) {
     $('td-body').addEventListener(n, function (ev) {
@@ -1633,6 +1802,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     else if (state === 'saving' || state === 'pending') txt = 'กำลังส่งของเครื่องนี้…';
     else if (pulledAt) txt = 'ข้อมูลล่าสุด ' + when(new Date(pulledAt).toISOString()).split(' ').pop();
     [el, $('tk-sync')].forEach(function (x) { x.textContent = txt; x.className = 'td-sync' + (bad ? ' bad' : ''); });
+    $('td-re-t').textContent = pulledAt ? when(new Date(pulledAt).toISOString()).split(' ').pop() : '';
   }
   var homeBusy = false;
   async function homeSync() {
@@ -1930,6 +2100,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function renderHomeTasks() {
     var box = $('td-tasks');
     if (!TK || !isHead()) { box.hidden = true; return; }
+    if (headPh()) { box.hidden = true; return; }   // มือถือ: งานหัวหน้าอยู่ในก้อน "รอคุณ" แล้ว
     var p = TK.pending(localAll(), new Date()), max = 6;
     box.hidden = !p.rows.length;
     if (box.hidden) return;

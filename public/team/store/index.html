@@ -26,6 +26,7 @@
 <script src="../roster/roster-calc.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script><!-- กดปุ่มรัวๆ บนมือถือไม่ซูม -->
+<script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="../team-art.js"></script><!-- แถบหัวน้องกล่องบนรูปใบสั่งส่ง LINE -->
 <script src="store-db.js"></script>
 <script src="store.js"></script>
@@ -449,10 +450,10 @@ html.qk-on{overflow:hidden}
     <nav class="mod-subnav" id="tabs">
       <button type="button" class="mod-tab active" data-page="stock">📦 สต๊อก</button>
       <button type="button" class="mod-tab" data-page="move">⇄ เบิก / รับ</button>
-      <button type="button" class="mod-tab" data-page="eq">🔧 อุปกรณ์</button>
+      <button type="button" data-more class="mod-tab" data-page="eq">🔧 อุปกรณ์</button>
       <button type="button" class="mod-tab" data-page="order">🛒 สั่งซื้อ</button>
-      <button type="button" class="mod-tab" data-page="log">🕘 ประวัติ</button>
-      <button type="button" class="mod-tab" data-page="month">📊 สรุปเดือน</button>
+      <button type="button" data-more class="mod-tab" data-page="log">🕘 ประวัติ</button>
+      <button type="button" data-more class="mod-tab" data-page="month">📊 สรุปเดือน</button>
     </nav>
   </div>
 

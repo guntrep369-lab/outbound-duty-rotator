@@ -63,6 +63,9 @@ describe('หน้าวันนี้ — คนเข้ากะ / ลา /
   it('ลา / ขาด แยกออกมา (คนหยุดประจำไม่ขึ้น) · สายบอกนาที', () => {
     expect(t.leave).toEqual([{ name: 'นางสาววิภา สมมติ', nick: '', label: 'ลาป่วย', shift: 'morning' }]);
     expect(t.late).toEqual([{ name: 'นายก้อง บ่ายดี', nick: '', min: 15, shift: 'evening' }]);
+    // คนหยุดประจำไม่ใช่ลา / ขาด / มาทำงาน — อยู่ใน off ของกะตัวเองที่เดียว (มือถือหัวหน้า "หยุด …")
+    expect(t.shifts.map((s) => s.off.map((p) => p.name))).toEqual([['นายมานพ ทดสอบ'], []]);
+    t.shifts.forEach((s) => { delete s.off; });
     expect(JSON.stringify(t)).not.toContain('มานพ');
   });
 });

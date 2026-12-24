@@ -765,10 +765,10 @@ button.rc{font-family:inherit;cursor:pointer}
     <nav class="mod-subnav">
       <button type="button" class="mod-tab active" data-page="log" onclick="showPage('log',this)">📓 ต่องาน</button>
       <button type="button" class="mod-tab" data-page="day" onclick="showPage('day',this)">📅 ย้อนดูรายวัน</button>
-      <button type="button" class="mod-tab" data-page="month" onclick="showPage('month',this)">📊 สรุปเดือน</button>
+      <button type="button" data-more class="mod-tab" data-page="month" onclick="showPage('month',this)">📊 สรุปเดือน</button>
       <button type="button" class="mod-tab" data-page="err" onclick="showPage('err',this)">🎯 ส่งผิด</button>
-      <button type="button" class="mod-tab" data-page="rep" onclick="showPage('rep',this)">📄 รายงาน</button>
-      <button type="button" class="mod-tab" data-page="req" onclick="showPage('req',this)">📣 ขอคน</button>
+      <button type="button" data-more class="mod-tab" data-page="rep" onclick="showPage('rep',this)">📄 รายงาน</button>
+      <button type="button" data-more class="mod-tab" data-page="req" onclick="showPage('req',this)">📣 ขอคน</button>
     </nav>
   </div>
 
@@ -1202,6 +1202,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-today.js"></script>
 <script src="../team-home.js"></script><!-- กะของฉันวันนี้ (หน้าของพนักงาน) · ส่งถูกติดกันกี่วัน (แสตมป์ในแท็บรายงาน) -->
+<script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="../team-art.js"></script>
 <script src="shiftlog.js"></script>
 <script src="../team-chart.js"></script>

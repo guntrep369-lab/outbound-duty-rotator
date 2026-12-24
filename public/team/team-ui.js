@@ -12,6 +12,8 @@
  *     (ช่องที่ตั้งใจให้ใหญ่กว่า 16px ยกเว้นไว้ใน :not)
  *   + <table class="pcard"> = บนมือถือแถวละการ์ด ไม่ต้องเลื่อนซ้ายขวา · <td data-l="ป้าย"> = ป้ายเล็กเหนือค่า
  *     หน้านั้นจัดช่องในการ์ดเอง · จอกว้างกว่า 640px และตอนพิมพ์เป็นตารางเดิมทุกอย่าง
+ *   + มือถือ (≤ 640px): หัวเพจแถวเดียว ชื่อหน้า + สถานะ + ปุ่ม (…-headrow) — สถานะยาวตัดท้าย … ยกเว้นสถานะผิดพลาด (.err) ขึ้นเต็มข้อความ
+ *     ปุ่มสูงอย่างน้อย 40px ชิป / ปุ่มเล็ก 36px ให้นิ้วกดโดน · ปุ่มกลมเล็ก (ⓘ) รูปเท่าเดิม แต่ขยายพื้นที่แตะรอบตัว
  */
 (function (G) {
   var doc = G.document;
@@ -31,6 +33,26 @@
       'table.pcard>tbody>tr>td{display:block;width:auto;height:auto;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}' +
       'table.pcard>tbody>tr>td[colspan]{grid-column:1/-1}' +
       'table.pcard>tbody>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;line-height:1.35;color:var(--wms-muted)}' +
+      '.mod-head{padding:4px 12px 0}' +
+      '.mod-head>[class$="-headrow"]{flex-wrap:nowrap;gap:8px;min-height:44px}' +
+      '.mod-head>[class$="-headrow"]:has(.info-open,.err){flex-wrap:wrap;justify-content:flex-end}' +
+      '.mod-head>[class$="-headrow"] .mod-title{flex:1 0 auto;min-width:0;max-width:100%}' +
+      '.mod-head>[class$="-headrow"] .mod-title.info-open{flex:1 0 100%}' +
+      '.mod-head h2{font-size:16px;white-space:nowrap}' +
+      '.mod-head [class$="-state"],.mod-head .rs-saved,.mod-head .sl-saved{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}' +
+      '.mod-head [class$="-state"]:empty,.mod-head .rs-saved:empty,.mod-head .sl-saved:empty{display:none}' +
+      '.mod-head [class$="-headrow"] .err{order:9;flex:1 0 100%;white-space:normal;text-align:left;font-size:13px;padding-bottom:4px}' +
+      // html นำหน้า = ชนะขนาดที่หน้านั้นตั้งไว้ (ปุ่มที่หน้าตั้งใจให้ใหญ่กว่านี้ยังใหญ่เท่าเดิม)
+      'html :is(.btn,.btn-add,.btn-sec,.btn-nav,.btn-edit,.btn-del,.btn-s,.btn-plan,.btn-clear,.btn-warn,.seg button){min-height:40px}' +
+      'html :is(.btn,.btn-nav){min-width:40px}' +
+      'html .btn.sm{min-height:36px;min-width:40px}' +
+      'html :is(.chip,.dn-chip,.ot-chip,.bd-num,.rp-ins,.er-slot button,.tk-skip,.who,.t .cell){min-height:36px}' +
+      'html :is(.er-slot button,.who){min-width:36px}' +
+      'html :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=file]),select){min-height:36px}' +
+      'a.btn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:6px}' +
+      '.mod-info,.ib,.dn-i,.tk-i,.sh-i,.tk-ck{position:relative}' +
+      '.mod-info::after,.tk-i::after,.sh-i::after{content:"";position:absolute;inset:-12px}' +
+      '.ib::after,.dn-i::after,.tk-ck::after,.tk-pin::before{content:"";position:absolute;inset:-7px}' +
     '}';
   (doc.head || doc.documentElement).appendChild(css);
 

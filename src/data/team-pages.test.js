@@ -644,13 +644,14 @@ describe('ตารางกะบนมือถือ — คอลัมน�
   });
 
   it('ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลัง ⋯ (ซ่อนปุ่ม ⋯ บนคอม) · คำอธิบายสีกดเปิดทุกจอ', () => {
-    expect(html).toMatch(/<div class="rs-actions">\s*<span id="save-state" class="rs-saved"><\/span>\s*<button type="button" class="btn-sec rs-more"/);
+    expect(html).toMatch(/<div class="rs-actions" data-tools>\s*<span id="save-state" class="rs-saved"><\/span>\s*<button type="button" class="mt-dots" onclick="TeamTabs\.tools\(this\.parentNode\)"/);
     expect(html).toMatch(/<div class="legend">\s*<button type="button" class="leg-tog"/);
-    expect(html).toContain('.rs-more{display:none}');
+    const tabs = read('team/team-tabs.js');
+    expect(tabs).toContain("'.mt-more,.mt-dots{display:none}'");                                             // คอมไม่มีปุ่ม ⋯ / อื่นๆ
+    expect(tabs).toContain('[data-tools]>:is(button,a,input):not(.mt-dots){display:none!important}');        // มือถือ: เหลือสถานะบันทึกกับ ⋯
     expect(html).toContain('.legend .leg-item,.legend .leg-hint{display:none}');
     const ph = html.slice(html.indexOf('@media(max-width:640px){'));
     expect(ph).toContain('.legend.open .leg-item{display:flex}');
-    expect(ph).toContain('.rs-actions.open .btn-sec{display:inline-flex}');
   });
 });
 

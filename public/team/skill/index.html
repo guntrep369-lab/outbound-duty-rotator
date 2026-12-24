@@ -29,6 +29,7 @@
 <script src="../team-today.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
+<script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="skill.js"></script>
 <script src="pts.js"></script><!-- แต้มลงข้อมูล (คิดจากสมุดกะ) -->
 <script src="shop-db.js"></script><!-- คำขอแลกของจากร้านแลกแต้ม -->
@@ -50,6 +51,8 @@ html.tm-dark{
 body{margin:0;font-family:var(--wms-font);color:var(--wms-text)}  /* ไม่มี margin:0 เบราว์เซอร์เว้นขอบ 8px รอบหน้า เมนูข้างเลื่อนลง */
 .sk-headrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sk-headrow .mod-title{flex:1;min-width:220px}
+.sk-tools{display:contents}
+.mt-dots{display:none}                /* ⋯ มีเฉพาะมือถือ — team-tabs.js เปิดให้ */
 .sk-state{font-size:12px;color:var(--wms-muted)}
 .sk-state.err{color:var(--wms-danger);font-weight:600}
 .sk-main{padding:14px 20px 40px}
@@ -252,16 +255,19 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         </div>
       </div>
       <span id="sk-state" class="sk-state" role="status"></span>
+      <div class="sk-tools" data-tools>
+      <button type="button" class="mt-dots" onclick="TeamTabs.tools(this.parentNode)" aria-haspopup="dialog" aria-label="ร้านแลกแต้ม / ลิงก์ให้น้อง / โหลดใหม่">⋯</button>
       <a class="btn" id="b-shop" href="shop.html" hidden>🛒 ร้านแลกแต้ม</a>
       <button type="button" class="btn" id="b-link" hidden>🔗 ลิงก์ให้น้อง</button>
       <button type="button" class="btn" id="b-reload" aria-label="โหลดใหม่">↻</button>
+      </div>
     </div>
     <nav class="mod-subnav" id="tabs">
       <button type="button" class="mod-tab active" data-page="grid">🎖 ตารางทักษะ</button>
       <button type="button" class="mod-tab" data-page="log">📒 สมุดแต้ม</button>
       <button type="button" class="mod-tab" data-page="reward">🎁 แลกของ</button>
-      <button type="button" class="mod-tab" data-page="week">📅 7 วันข้างหน้า</button>
-      <button type="button" class="mod-tab" data-page="setup" id="tab-setup" hidden>⚙ ตั้งค่า</button>
+      <button type="button" data-more class="mod-tab" data-page="week">📅 7 วันข้างหน้า</button>
+      <button type="button" data-more class="mod-tab" data-page="setup" id="tab-setup" hidden>⚙ ตั้งค่า</button>
     </nav>
   </div>
   <div class="sk-main" role="main" data-main>

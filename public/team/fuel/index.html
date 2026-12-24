@@ -33,6 +33,7 @@
 <script src="../team-remind.js"></script><!-- เครื่องนี้รับเตือนบนมือถือไหม · หัวหน้าดูว่าใครเปิดรับแล้ว -->
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
+<script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="fuel.js"></script>
 <script src="fuel-db.js"></script>
 <script src="fuel-press.js"></script>
@@ -245,8 +246,8 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       <button type="button" class="mod-tab active" data-page="over">📅 ภาพรวม</button>
       <button type="button" class="mod-tab" data-page="list">📋 รายการ</button>
       <button type="button" class="mod-tab" data-page="doc" data-boss>🖨 เอกสารส่ง HR</button>
-      <button type="button" class="mod-tab" data-page="set" data-head>⚙ ตั้งค่า</button>
-      <button type="button" class="mod-tab" data-page="log" data-boss>🕘 ประวัติแก้ไข</button>
+      <button type="button" data-more class="mod-tab" data-page="set" data-head>⚙ ตั้งค่า</button>
+      <button type="button" data-more class="mod-tab" data-page="log" data-boss>🕘 ประวัติแก้ไข</button>
     </nav>
   </div>
 

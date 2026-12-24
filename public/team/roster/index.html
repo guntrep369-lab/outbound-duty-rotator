@@ -31,6 +31,7 @@
 .rs-headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rs-headrow .mod-title{flex:1;min-width:220px}
 .rs-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mt-dots{display:none}                /* ⋯ มีเฉพาะมือถือ — team-tabs.js เปิดให้ */
 .rs-saved{font-size:12px;color:var(--wms-muted);margin-right:4px}
 .rs-saved.ok{color:var(--wms-success)}
 .rs-saved.err{color:var(--wms-danger);font-weight:600}
@@ -354,7 +355,6 @@ button.sh-lk{cursor:pointer}
 /* หัวกะ (กะเช้า / กะบ่าย) ตามจอไปด้วยเวลาเลื่อนดูวันท้ายคาบ · วันนี้มีขีดใต้เลขวันที่ */
 .sh-t{position:sticky;left:12px;display:inline-block}
 th.date-hdr.is-today{box-shadow:inset 0 -3px 0 #38bdf8}
-.rs-more{display:none}
 
 /* ═══ มุมมอง: 📋 ตาราง (วางแผนทั้งคาบ) / 📅 รายวัน (บอร์ดวันเดียว) — เครื่องจำว่าเลือกแบบไหน ═══ */
 .rs-modebar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px}
@@ -505,17 +505,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
    ปุ่มไฟล์ / พิมพ์ / ลิงก์ HR อยู่หลังปุ่ม ⋯ · คำอธิบายสีกดเปิดดู ═══ */
 @media(max-width:640px){
   .rs-main{padding:10px 8px 24px}
-  .rs-headrow{gap:6px 8px}
-  .rs-headrow .mod-title{flex:1;min-width:0}
-  .rs-headrow .mod-title p{display:none}
-  /* ปุ่มในแถบขวาเรียงต่อหัวข้อ: ⋯ อยู่ขวาหัวข้อ · สถานะบันทึกขึ้นบรรทัดของตัวเอง · กด ⋯ แล้วปุ่มอื่นต่อท้าย */
   .rs-actions{display:contents}
-  .rs-more{display:inline-flex;order:1;padding:6px 12px;font-size:16px;line-height:1}
-  .rs-saved{order:2;flex-basis:100%;margin:0;font-size:11px}
-  .rs-saved:empty{display:none}
-  .rs-actions .btn-sec:not(.rs-more){display:none;order:3}
-  .rs-actions.open .btn-sec{display:inline-flex}
-  .mod-tab{padding:8px 10px;font-size:13px}
   .period-bar{padding:10px;gap:8px;margin-bottom:8px}
   .period-info{flex-basis:100%;min-width:0;order:2}
   .period-title{display:none}
@@ -641,9 +631,9 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
           <p>กลุ่ม A/B สลับกะทุกคาบ · ชื่อและเวลากะตั้งเองได้ · วันหยุด · วันโปรฯ · KPI รายเดือน</p>
         </div>
       </div>
-      <div class="rs-actions">
+      <div class="rs-actions" data-tools>
         <span id="save-state" class="rs-saved"></span>
-        <button type="button" class="btn-sec rs-more" onclick="this.parentNode.classList.toggle('open')" aria-label="ส่งออก / นำเข้า / พิมพ์ / ลิงก์ HR">⋯</button>
+        <button type="button" class="mt-dots" onclick="TeamTabs.tools(this.parentNode)" aria-haspopup="dialog" aria-label="ส่งออก / นำเข้า / พิมพ์ / ลิงก์ HR">⋯</button>
         <button type="button" class="btn-sec" onclick="openHrs()" title="แถวสรุปรายวันสำหรับชีตที่ HR ให้กรอก (คนมา · OS เสริม · OT) — คัดลอกแล้ววางในชีตได้เลย">📋 ชีต HR</button>
         <button type="button" class="btn-sec" onclick="exportFile()" title="เก็บข้อมูลตารางกะเป็นไฟล์ ไว้ย้ายเครื่องหรือสำรอง">⬇ ส่งออกไฟล์</button>
         <button type="button" class="btn-sec" onclick="document.getElementById('import-file').click()" title="รับไฟล์ที่ส่งออกจากหน้านี้ หรือ shift-program.html ที่บันทึกจากโปรแกรมเดิม">⬆ นำเข้าไฟล์</button>
@@ -656,10 +646,10 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <button type="button" class="mod-tab active" data-page="schedule" onclick="showPage('schedule',this)">📅 ตารางกะ</button>
       <button type="button" class="mod-tab" data-page="employees" onclick="showPage('employees',this)">👥 พนักงาน</button>
       <button type="button" class="mod-tab" data-page="leave" onclick="showPage('leave',this)">📝 การลา</button>
-      <button type="button" class="mod-tab" data-page="periods" onclick="showPage('periods',this)">🔄 คาบเปลี่ยนกะ</button>
-      <button type="button" class="mod-tab" data-page="shifts" onclick="showPage('shifts',this)">⏰ กะ</button>
-      <button type="button" class="mod-tab" data-page="holidays" onclick="showPage('holidays',this)">🏖️ วันหยุด</button>
-      <button type="button" class="mod-tab" data-page="kpi" onclick="showPage('kpi',this)">📊 KPI</button>
+      <button type="button" data-more class="mod-tab" data-page="periods" onclick="showPage('periods',this)">🔄 คาบเปลี่ยนกะ</button>
+      <button type="button" data-more class="mod-tab" data-page="shifts" onclick="showPage('shifts',this)">⏰ กะ</button>
+      <button type="button" data-more class="mod-tab" data-page="holidays" onclick="showPage('holidays',this)">🏖️ วันหยุด</button>
+      <button type="button" data-more class="mod-tab" data-page="kpi" onclick="showPage('kpi',this)">📊 KPI</button>
     </nav>
   </div>
 
@@ -1094,6 +1084,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
 <script src="roster-calc.js"></script>
 <script src="../team-art.js"></script>
 <script src="roster-week.js"></script>
+<script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script>
 var DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];

@@ -9,7 +9,7 @@
  *   notes: {today:[{kind, name, from, to}], tomorrow:[…]}   โปร / กิจกรรม / วันสำคัญ / ท้ายคาบ (RosterCalc.periodNotes)
  *          วันนี้ไม่มีวันหยุด (ขึ้นที่ holiday อยู่แล้ว) · พรุ่งนี้ไม่ซ้ำกับที่วันนี้มีอยู่ (โปรหลายวันขึ้นครั้งเดียว)
  *   shifts: [{id, name, time, now, ended, art, staff, os, extra, extraReq, total,
- *             people:[{name, nick, os}], done:{time, by}|null}],   เรียงตามเวลาเข้า
+ *             people:[{name, nick, os}], off:[{name, nick, os}], done:{time, by}|null}],   เรียงตามเวลาเข้า · off = หยุดวันนี้ (ไม่นับลา / ขาด)
  *   leave: [{name, nick, label, shift}]      ลา / ขาด วันนี้ (ทุกกะ)
  *   late:  [{name, nick, min, shift}]        มาสายวันนี้
  *   open:  {n, old, oldest}                  งานค้างในสมุดกะ (old = ค้างข้ามวัน)
@@ -90,7 +90,7 @@
     var shifts = order.map(function (id, i) {
       var s = def.shifts[id];
       var row = { id: id, name: s.name, time: SH.timeText(s), now: i === curIdx, ended: false, art: art(s.start),
-        staff: 0, os: 0, extra: 0, extraReq: false, total: 0, people: [], done: doneOf(log, today, id) };
+        staff: 0, os: 0, extra: 0, extraReq: false, total: 0, people: [], off: [], done: doneOf(log, today, id) };
       // กะเลยเวลาออกของตัวเองแล้ว — ไว้เตือนว่ายังไม่ได้กด 🏁 งานเสร็จ · ดูเวลาของกะนั้น ไม่ดูว่ากะถัดไปเข้าหรือยัง (กะทับเวลากันได้ เช่น 07–16 กับ 10–19)
       var startM = mins(s.start), endM = mins(s.end), nowM = now.getHours() * 60 + now.getMinutes();
       if (curIdx >= i) {
@@ -109,6 +109,7 @@
             row.people.push(who);
             if (c.late > 0) late.push({ name: x.name, nick: who.nick, min: c.late, shift: id });
           } else if (c.leave) leave.push({ name: x.name, nick: who.nick, label: c.text, shift: id });
+          else row.off.push(who);
         });
       });
       var hc = RC.headcount(data, today, id);
