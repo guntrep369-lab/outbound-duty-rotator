@@ -24,6 +24,8 @@
 .an-more{padding:2px 14px 12px}
 .an-pic{display:block;margin-top:10px;border-radius:10px;overflow:hidden;background:var(--wms-surface2);min-height:60px}
 .an-pic img{display:block;width:100%;max-height:340px;object-fit:contain}
+.an-top{max-width:460px;margin:0 0 10px;border-radius:10px;overflow:hidden;background:#DDD6FE}
+.an-top img{display:block;width:100%;height:auto}
 .an-ok:focus-visible,.an-line:focus-visible,.an-pic:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .an-line:focus-visible{outline-offset:-3px}
 

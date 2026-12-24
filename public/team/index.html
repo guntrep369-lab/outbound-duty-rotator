@@ -984,6 +984,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="skill/pts.js"></script>
 <script src="skill/shop-db.js"></script>
 <script src="skill/pts-ui.js"></script>
+<script src="team-grow.js"></script><!-- น้องกล่องโตตามแต้ม -->
 <script src="team-remind.js"></script>
 <script src="fuel/fuel.js"></script>
 <script src="fuel/fuel-db.js"></script>
@@ -1062,7 +1063,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /** เทศกาล = คลิปเทศกาล · วันปกติ = คลิปตามเวลา สลับสองชุดวันเว้นวัน (intro-morning / intro-morning-2) */
   function introClip(t) {
     var k = window.TeamArt && TeamArt.season && TeamArt.season(t);
-    return 'intro-' + (k || TeamToday.scene(t) + (Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5 % 2 ? '-2' : ''));
+    return 'intro-' + (k || TeamToday.scene(t) + ['', '-2', '-3'][Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5 % 3]);
   }
   function introDue(t) { try { return localStorage.getItem(INTRO_KEY) !== ymd(t); } catch (e) { return false; } }
   function intro(m) {
@@ -1071,7 +1072,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     try { localStorage.setItem(INTRO_KEY, ymd(t)); } catch (e) {}
     var clip = introClip(t), v = $('intro-v'), bar = $('intro-bar'), timers = [], done = false;
     var still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
-    if (still) clip = clip.replace(/-2$/, '');   // ภาพนิ่งใช้ชุดแรก (ภาพแรกของชุดสองยังไม่มีน้องกล่อง)
+    if (still) clip = clip.replace(/-[23]$/, '');   // ภาพนิ่งใช้ชุดแรก (ภาพแรกของชุดอื่นยังไม่มีน้องกล่อง)
     var poster = 'art/' + clip + '.webp';
     $('intro-hi').textContent = TDy.greet(t) + (m && m.name ? ' ' + m.name : '');
     $('intro-date').textContent = TDy.dateText(t);
@@ -1519,7 +1520,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     function n(v) { return Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }); }
     if (!emp) return '<div class="hm"><div class="hm-card"><div class="hm-h"><b>บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ</b></div>' +
       '<div class="hm-me"><div class="hm-sub">บอกหัวหน้าให้ผูกชื่อ — แล้วหน้านี้จะขึ้นกะและงานของคุณ</div></div></div>' + hmStore() + '</div>';
-    var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null;
+    var my = H.myDay(d, emp, now), A = null, evs = [], full = false, bal = null, got = null;   // got = แต้มที่เคยได้ทั้งหมด (น้องกล่องโต)
     qkCheck(my);
     if (ptsOn()) {
       try {
@@ -1527,7 +1528,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         A = PTS.d.cfg.auto; evs = w.ev.filter(function (s) { return s.p === emp; });
         full = A.cap > 0 && TeamPts.monthUsed(w.ev, emp, my.day.slice(0, 7)) >= A.cap;
         bal = row ? row.use : null;
+        got = row ? row.earned : null;
       } catch (e) { A = null; evs = []; }
+    } else if (PTS && PTS.d.cfg.hide.indexOf(emp) < 0) {   // ร้านปิดอยู่ — นับแต้มพาสปอร์ตอย่างเดียว ยังไม่มีแต้ม = ไม่ขึ้น
+      try { got = TeamSkill.build(PTS.d.cfg, PTS.d.list, [{ name: emp }]).people[0].earned || null; } catch (e) {}
     }
     // ⛽ เวรเติมน้ำมัน — การ์ดเดิม (fuelCard) ใต้รายการ จนกดกลับคลัง
     var fc = fuelCard(d), fuelRow = null;
@@ -1614,7 +1618,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       (ppl.length ? '<div class="hm-card">' + ppl.map(function (s) {
         return '<div class="hm-ppl"><b>' + esc(s.name) + '</b> · ' + s.people.map(function (p) { return esc(TD.short(p)); }).join(' · ') + '</div>';
       }).join('') + '</div>' : '') + '</div>';
-    return '<div class="hm">' + good + todo + hmStore() + day + wk + ft + fold + '</div>';
+    // น้องกล่องของฉัน โตตามแต้มที่เคยได้ (team-grow.js) — เพิ่งโต = แถบทองบนสุดจนกว่าจะแตะดู
+    var GW = got !== null && window.TeamGrow ? TeamGrow : null, up = GW ? GW.up(localStorage, emp, got) : 0;
+    return '<div class="hm">' + (up ? GW.upHtml(up, got, emp) : '') + good + todo + hmStore() + day + (GW ? GW.row(got) : '') + wk + ft + fold + '</div>';
   }
   /* ── บันทึกในหน้านี้ (team-quick.js): แตะแถว = กางฟอร์มใต้แถว บันทึกแล้วหุบ ──
      qk = ฟอร์มที่กางอยู่ {key: 'close|<กะ>' | 'ot' | 'oty|<กะ>|<วัน>' (OT เมื่อวาน) | 'orders' | 'prob', k, c: {day, shift}, f: ค่าในช่อง, e: ที่ผิด} · null = ไม่ได้กาง

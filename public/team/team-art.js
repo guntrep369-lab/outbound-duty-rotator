@@ -49,6 +49,11 @@
     'ic-pickup', 'pk-car', 'pk-boxes', 'pk-load', 'pk-rider', 'pk-self', 'pk-sign', 'ic-fuel', 'fuel-at', 'fuel-back',
     // น้องกล่องบอกสถานะ
     'mood-offline', 'mood-error', 'mood-notfound', 'mood-party', 'mood-sleep', 'mood-search',
+    // น้องกล่องโตตามแต้ม 10 ขั้น (team-grow.js)
+    'gr-01', 'gr-02', 'gr-03', 'gr-04', 'gr-05', 'gr-06', 'gr-07', 'gr-08', 'gr-09', 'gr-10',
+    // การ์ดขอบคุณส่ง LINE cd-<แบบ> (announce/card.js) · รูปหัวประกาศ an-<เรื่อง> (announce/announce.js HEADS)
+    'cd-promo', 'cd-birthday', 'cd-welcome', 'cd-accurate', 'cd-ot', 'cd-fast', 'cd-help', 'cd-star', 'cd-farewell', 'cd-getwell', 'cd-rest', 'cd-congrats',
+    'an-promo', 'an-meeting', 'an-shift', 'an-holiday', 'an-wrong', 'an-safety', 'an-train', 'an-urgent', 'an-count', 'an-clean', 'an-party', 'an-system',
   ];
 
   /* ปุ่มเลือกในสมุดกะ / หน้าวันนี้ + ช่องสรุปการลา — รูป = <ชนิด>-<รหัสตัวเลือก> (at_in → rs-at-in)

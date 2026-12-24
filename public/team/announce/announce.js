@@ -14,6 +14,8 @@
  *   targets(members, emps, R) → {to: [ชื่อ], none: [ชื่อเล่น]}   emps = null คือทุกคน · none = อยู่ในตารางกะแต่ยังไม่มีบัญชี ต้องบอกเอง
  *   tally(a) → {n, read, left: [คนที่ยังไม่อ่าน], can: เตือนได้กี่คน, tell: [ต้องบอกเอง]}
  *   homeHtml(list, o) การ์ดในหน้าวันนี้ · whoHtml(a) ใครอ่านแล้ว
+ *   HEADS รูปหัวสำเร็จ 12 แบบ (art/an-<id>.webp) — แนบเป็นไฟล์ชื่อ hd<id>.jpg ฐานข้อมูลเห็นเป็นรูปแนบธรรมดา
+ *     headOf(pic) → id | '' · headHtml(pic, base) รูปหัวจากไฟล์ของเว็บ (ไม่ต้องขอลิงก์) ใช้บนสุดของการ์ด
  *
  * ต้องโหลด roster-people.js + roster-calc.js + wms-shifts.js ก่อน (เฉพาะ shifts / spans) · โหลดเป็น classic script
  */
@@ -26,6 +28,11 @@
   var DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var PIC_RE = /^[a-z0-9]{6,16}\.jpg$/;
+  var HEADS = [
+    { id: 'promo', name: 'วันโปร' }, { id: 'urgent', name: 'ด่วน' }, { id: 'meeting', name: 'ประชุม' }, { id: 'shift', name: 'เปลี่ยนกะ' },
+    { id: 'holiday', name: 'วันหยุด' }, { id: 'wrong', name: 'ระวังส่งผิด' }, { id: 'safety', name: 'ความปลอดภัย' }, { id: 'train', name: 'สอนงาน' },
+    { id: 'count', name: 'นับสต๊อก' }, { id: 'clean', name: 'ทำความสะอาด' }, { id: 'party', name: 'เลี้ยงทีม' }, { id: 'system', name: 'ระบบ / แอป' },
+  ];
 
   function fail(m) { var e = new Error(m); e.team = true; return e; }
   function len(s) { return Array.from(s).length; }
@@ -125,7 +132,16 @@
     return '<div class="an-bar" aria-hidden="true"><i style="width:' + (t.n ? Math.round(t.read / t.n * 100) : 0) + '%"></i></div>';
   }
 
-  function picHtml(a) { return a.pic ? '<a class="an-pic" data-an-pic="' + esc(a.id) + '" target="_blank" rel="noopener" aria-label="ดูรูปเต็ม"><img alt="รูปที่แนบมากับประกาศ"></a>' : ''; }
+  /** hd<id>.jpg → id · รูปที่แนบเองชื่อเป็นเลขฐานสิบหก ไม่มีตัว h ไม่ชนกัน */
+  function headOf(pic) {
+    var m = /^hd([a-z]+)\.jpg$/.exec(pic || '');
+    return m && HEADS.some(function (h) { return h.id === m[1]; }) ? m[1] : '';
+  }
+  function headHtml(pic, base) {
+    var id = headOf(pic);
+    return id ? '<div class="an-top"><img src="' + esc(base || '') + 'art/an-' + id + '.webp" alt="" width="1120" height="480" decoding="async" onerror="this.parentNode.remove()"></div>' : '';
+  }
+  function picHtml(a) { return a.pic && !headOf(a.pic) ? '<a class="an-pic" data-an-pic="' + esc(a.id) + '" target="_blank" rel="noopener" aria-label="ดูรูปเต็ม"><img alt="รูปที่แนบมากับประกาศ"></a>' : ''; }
   /** การ์ดของน้อง 1 ประกาศ — ยังไม่อ่าน = การ์ดเต็ม + ปุ่มรับทราบ · อ่านแล้ว = บรรทัดเดียว แตะเปิดดูซ้ำได้ · บัญชีกลาง = อ่านได้ กดไม่ได้ */
   function cardHtml(a, o) {
     var id = esc(a.id), foot = 'ส่งถึง' + esc(audText(a)) + ' · ' + esc(tilText(a.until, o.today));
@@ -133,10 +149,10 @@
       var open = !!(o.open || {})[a.id];
       return '<div class="an-one"><button type="button" class="an-line" data-an-open="' + id + '" aria-expanded="' + open + '">' + icon('horn', 18) +
         '<span>' + (open ? 'ประกาศจากหัวหน้า' : esc(a.body)) + '</span><i class="an-ch">' + icon('down', 18) + '</i></button>' +
-        (open ? '<div class="an-more"><p class="an-body">' + esc(a.body) + '</p>' + picHtml(a) + '<small>รับทราบแล้ว ' + esc(whenText(a.read_at)) + ' · ' + esc(tilText(a.until, o.today)) + '</small></div>' : '') + '</div>';
+        (open ? '<div class="an-more">' + headHtml(a.pic, o.base) + '<p class="an-body">' + esc(a.body) + '</p>' + picHtml(a) + '<small>รับทราบแล้ว ' + esc(whenText(a.read_at)) + ' · ' + esc(tilText(a.until, o.today)) + '</small></div>' : '') + '</div>';
     }
     var err = (o.err || {})[a.id];
-    return '<section class="an-card" aria-label="ประกาศจากหัวหน้า"><div class="an-hd">' + icon('horn', 18) + 'ประกาศจากหัวหน้า</div><p class="an-body">' + esc(a.body) + '</p>' + picHtml(a) +
+    return '<section class="an-card" aria-label="ประกาศจากหัวหน้า">' + headHtml(a.pic, o.base) + '<div class="an-hd">' + icon('horn', 18) + 'ประกาศจากหัวหน้า</div><p class="an-body">' + esc(a.body) + '</p>' + picHtml(a) +
       (a.can ? '<button type="button" class="an-ok" data-an-ack="' + id + '">' + icon('check', 20) + 'รับทราบ</button>'
         : '<p class="an-shared">นี่คือบัญชีกลาง กดรับทราบแทนใครไม่ได้ — เข้าด้วยบัญชีของตัวเอง</p>') +
       '<p class="an-err" role="alert">' + (err ? '⚠ ' + esc(err) : '') + '</p><small>' + foot + '</small></section>';
@@ -144,7 +160,7 @@
   function homeHtml(list, o) { return (list || []).map(function (a) { return cardHtml(a, o || {}); }).join(''); }
 
   G.TeamAnn = {
-    MAX: MAX, GAP: GAP, TIMES: TIMES, DAYS: DAYS, PIC_RE: PIC_RE, UUID_RE: UUID_RE,
+    MAX: MAX, GAP: GAP, TIMES: TIMES, DAYS: DAYS, HEADS: HEADS, headOf: headOf, headHtml: headHtml, PIC_RE: PIC_RE, UUID_RE: UUID_RE,
     bkk: bkk, addD: addD, untilOf: untilOf, dayText: dayText, untilText: untilText, tilText: tilText, whenText: whenText, audText: audText,
     clean: clean, cleanBody: cleanBody, len: len, shifts: shifts, spans: spans, reader: reader, targets: targets, tally: tally, remindText: remindText,
     icon: icon, whoHtml: whoHtml, barHtml: barHtml, cardHtml: cardHtml, homeHtml: homeHtml, esc: esc, fail: fail,

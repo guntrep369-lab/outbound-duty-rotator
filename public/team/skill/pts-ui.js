@@ -2,7 +2,7 @@
  * @file pts-ui.js — การ์ด "แต้มของฉัน" (แต้มลงข้อมูล + พาสปอร์ต) ใช้ทั้งหน้าวันนี้ (team/index.html) และร้านแลกแต้ม (skill/shop.html)
  *   TeamPtsUI.card(o) → HTML · o = {w: TeamPts.wallet(…), cfg, emp, R (ตารางกะในเครื่อง), now, base ('' | '../'), q ('?team=demo'), shop: true = มีปุ่มไปร้าน}
  *   แต้มใหญ่ = ใช้ได้ (แต้มทั้งหมด − ที่จองรอหัวหน้า) · วันนี้ได้อะไร / ยังได้อะไรอีก (แตะไปสมุดกะ) · แต้มลงข้อมูลเดือนนี้เทียบเพดาน · ของชิ้นถัดไป
- * ไม่มีลำดับ ไม่เทียบกับคนอื่น · โหลดต่อจาก pts.js (+ team-art.js ถ้ามี — รูปของรางวัล)
+ * มี team-grow.js = แถบน้องกล่องโตตามแต้ม · ไม่มีลำดับ ไม่เทียบกับคนอื่น · โหลดต่อจาก pts.js (+ team-art.js ถ้ามี — รูปของรางวัล)
  */
 (function (G) {
   'use strict';
@@ -76,6 +76,7 @@
           '<span class="pc-bar' + (t.full ? ' full' : '') + '" role="progressbar" aria-label="แต้มลงข้อมูลเดือนนี้" aria-valuemin="0" aria-valuemax="' + A.cap + '" aria-valuenow="' + Math.min(t.month, A.cap) + '"><i style="width:' + cap + '%"></i></span>' : '') +
       '</div></div>' +
       (got || left ? '<div class="pc-day">' + (got ? '<span>วันนี้</span>' + got : '') + (left ? '<span>ยังได้อีก</span>' + left : '') + '</div>' : '') +
+      (G.TeamGrow ? G.TeamGrow.row(row.earned) : '') +
       (o.shop ? '<a class="pc-go" href="' + esc(base + 'skill/shop.html' + q) + '">🛒 ร้านแลกแต้ม</a>' : '') +
       '</div>';
   }

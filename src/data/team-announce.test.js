@@ -107,6 +107,30 @@ describe('การ์ดในหน้าวันนี้', () => {
   });
 });
 
+describe('รูปหัวสำเร็จ', () => {
+  const o = { today: '2026-12-24' }, a = { id: ID, body: 'พรุ่งนี้วันโปร', aud: 'all', until: '2026-12-25', can: true, read_at: null };
+  it('มีไฟล์รูปครบทุกแบบ · ชื่อไฟล์ผ่านกฎเดิมของฐานข้อมูล · ไม่ชนกับรูปที่แนบเอง', () => {
+    expect(AN.HEADS).toHaveLength(12);
+    for (const h of AN.HEADS) {
+      expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art/an-' + h.id + '.webp')), h.id).toBe(true);
+      expect('hd' + h.id + '.jpg').toMatch(AN.PIC_RE);
+      expect(AN.headOf('hd' + h.id + '.jpg')).toBe(h.id);
+    }
+    for (const x of ['', null, 'a1b2c3d4e5f6.jpg', 'hdnope.jpg', 'hdpromo.png']) expect(AN.headOf(x)).toBe('');
+  });
+  it('ขึ้นบนสุดของการ์ดจากไฟล์ของเว็บ ไม่ขอลิงก์รูป · รูปที่แนบเองอยู่ใต้ข้อความเหมือนเดิม', () => {
+    const h = AN.homeHtml([{ ...a, pic: 'hdpromo.jpg' }], o);
+    expect(h).toContain('src="art/an-promo.webp"'); expect(h).not.toContain('data-an-pic');
+    expect(h.indexOf('an-promo')).toBeLessThan(h.indexOf('พรุ่งนี้วันโปร'));
+    const p = AN.homeHtml([{ ...a, pic: 'a1b2c3d4e5f6.jpg' }], o);
+    expect(p).toContain('data-an-pic'); expect(p).not.toContain('an-top');
+    const r = { ...a, pic: 'hdparty.jpg', read_at: '2026-12-24T05:00:00Z' };
+    expect(AN.homeHtml([r], o)).not.toContain('an-party');                                 // อ่านแล้ว = บรรทัดเดียว
+    expect(AN.homeHtml([r], { ...o, open: { [ID]: true } })).toContain('art/an-party.webp');
+    expect(AN.headHtml('hdparty.jpg', '../')).toContain('src="../art/an-party.webp"');
+  });
+});
+
 describe('หน้าแอป', () => {
   const home = read('index.html'), page = read('announce/index.html'), css = read('announce/announce.css');
   it('การ์ดอยู่บนสุดของหน้าวันนี้ ก่อนงานหัวหน้าและเนื้อหา · แตะเตือน (#ann) ล้าง # แล้วเลื่อนมาหา', () => {

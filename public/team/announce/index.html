@@ -32,6 +32,7 @@
 <script src="../pickup/pickup-draw.js"></script>
 <script src="announce.js"></script>
 <script src="announce-db.js"></script>
+<script src="card.js"></script><!-- การ์ดขอบคุณส่ง LINE -->
 <!-- ประกาศทีม — ฐานข้อมูล team_ann / team_ann_to (supabase/team.sql) · ตัวคิด announce.js · คนอ่านเห็นในหน้าวันนี้ (team/index.html) -->
 <style>
 *{box-sizing:border-box}
@@ -74,16 +75,31 @@ html.tm-dark .inp{color-scheme:dark}
 .seg.col button{flex:1 1 100%;padding:8px 12px;text-align:left}
 .note{margin:10px 0 0;font-size:13.5px;line-height:1.55;color:var(--wms-muted)}
 .note.warn{color:var(--warn);font-weight:600}
-.pic{display:flex;align-items:center;gap:10px;margin:14px 0}
-.pic label.btn{min-height:46px;position:relative;overflow:hidden}
+.pic{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.pic>.btn{min-height:46px}
+.pic label.btn{position:relative;overflow:hidden}
 .pic label.btn:focus-within{outline:2px solid var(--wms-primary);outline-offset:2px}
 .pic input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.pic label img{width:26px;height:26px;object-fit:contain}
+.pic .btn img{width:26px;height:26px;object-fit:contain}
+.pic .thumb.wide{width:auto;height:72px;max-width:calc(100% - 130px);aspect-ratio:21/9}
+.heads{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:-4px 0 14px}
+.heads button{padding:0 0 5px;border:1px solid var(--wms-border2);border-radius:10px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:13px;line-height:1.4;overflow:hidden;cursor:pointer}
+.heads button:hover{border-color:var(--wms-primary)}
+.heads button:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.heads img{display:block;width:100%;aspect-ratio:21/9;object-fit:cover;margin-bottom:4px;background:#DDD6FE}
 .pic .thumb{width:84px;height:84px;border-radius:10px;object-fit:cover;border:1px solid var(--wms-border)}
+.card-go{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px 10px 10px;color:var(--wms-text);font:inherit;text-align:left;cursor:pointer}
+.card-go:hover{border-color:var(--wms-primary)}
+.card-go:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.card-go img{flex-shrink:0;border-radius:8px;object-fit:cover}
+.card-go span{flex:1;font-size:13px;line-height:1.45;color:var(--wms-muted)}
+.card-go b{display:block;font-size:15.5px;color:var(--wms-text)}
+.card-go::after{content:"›";color:var(--wms-faint);font-size:20px}
 .img-gone{display:none!important}
 .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .top b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .msg{margin-top:2px;padding:10px 12px;border-radius:10px;background:var(--wms-surface2)}
+.msg .an-top{max-width:400px}
 .msg small{display:block;margin-top:6px;font-size:12.5px;color:var(--wms-muted)}
 .done{margin:12px 0 0;font-size:14.5px;font-weight:600;color:var(--wms-success)}
 .off{margin-top:8px;text-align:center}
@@ -148,8 +164,10 @@ html.tm-dark .inp{color-scheme:dark}
           <div class="seg" id="a-til" role="group" aria-labelledby="l-til"></div>
           <p class="note" id="a-note" role="status"></p>
           <div class="pic" id="a-pic"></div>
+          <div class="heads" id="a-heads" role="group" aria-label="เลือกรูปหัวประกาศ" hidden></div>
           <button type="submit" class="btn pri big" id="a-send">ส่งประกาศ</button>
         </form>
+        <button type="button" class="box card-go" id="b-card"><img src="../art/cd-star.webp" alt="" width="96" height="64" onerror="this.classList.add('img-gone')"><span><b>ทำการ์ดส่ง LINE</b>ขอบคุณ วันเกิด ต้อนรับ · 12 แบบ</span></button>
       </div>
       <div>
         <div id="live"></div>
@@ -238,8 +256,30 @@ html.tm-dark .inp{color-scheme:dark}
       (t.none.length ? ' · ยังไม่มีบัญชี ต้องบอกเอง: ' + t.none.join(' · ') : '');
   }
   function drawPic() {
-    $('a-pic').innerHTML = pic ? '<img class="thumb" alt="รูปที่แนบ" src="' + esc(pic.src) + '"><button type="button" class="btn" data-pic-x>เอารูปออก</button>'
-      : '<label class="btn"><img src="../art/btn-camera.webp" alt="" onerror="this.classList.add(\'img-gone\')">แนบรูป<input type="file" accept="image/*" aria-label="แนบรูป"></label>';
+    if (pic) $('a-heads').hidden = true;
+    $('a-pic').innerHTML = pic ? '<img class="thumb' + (AN.headOf(pic.name) ? ' wide' : '') + '" alt="รูปที่แนบ" src="' + esc(pic.src) + '"><button type="button" class="btn" data-pic-x>เอารูปออก</button>'
+      : '<label class="btn"><img src="../art/btn-camera.webp" alt="" onerror="this.classList.add(\'img-gone\')">แนบรูป<input type="file" accept="image/*" aria-label="แนบรูป"></label>' +
+        '<button type="button" class="btn" data-heads aria-expanded="' + !$('a-heads').hidden + '" aria-controls="a-heads"><img src="../art/btn-palette.webp" alt="" onerror="this.classList.add(\'img-gone\')">รูปสำเร็จ</button>';
+  }
+  /** รูปหัวสำเร็จ — ย่อเป็น jpg แล้วแนบแบบรูปถ่าย (ฐานข้อมูลเดิม) · น้องเห็นรูปนี้บนสุดของการ์ด */
+  function openHeads() {
+    var el = $('a-heads');
+    el.hidden = !el.hidden;
+    if (!el.firstElementChild) el.innerHTML = AN.HEADS.map(function (h) {
+      return '<button type="button" data-head="' + h.id + '"><img src="../art/an-' + h.id + '.webp" alt="" decoding="async" onerror="this.remove()">' + esc(h.name) + '</button>';
+    }).join('');
+    drawPic(); $('a-pic').querySelector('[data-heads]').focus({ preventScroll: true });
+  }
+  async function pickHead(id) {
+    try {
+      var r = await fetch('../art/an-' + id + '.webp');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var s = await PickupDraw.shrink(await r.blob(), 1280);
+      dropPic();
+      pic = { name: 'hd' + id + '.jpg', blob: s.blob, src: URL.createObjectURL(s.blob), up: false };
+      err('');
+    } catch (e) { err('โหลดรูปนี้ไม่ได้ — เช็คเน็ตแล้วลองใหม่'); return; }
+    drawPic(); $('a-pic').querySelector('[data-pic-x]').focus({ preventScroll: true });
   }
   function err(t, bad) { $('a-err').textContent = t ? '⚠ ' + t : ''; $('a-body').classList.toggle('bad', !!bad); $('a-body').setAttribute('aria-invalid', String(!!bad)); }
   /** เอารูปออก — ขึ้นไปแล้วแต่ยังไม่ได้ส่งประกาศ ลบทิ้งด้วย */
@@ -255,6 +295,8 @@ html.tm-dark .inp{color-scheme:dark}
     if (a('data-to')) { F.aud = a('data-to'); F.span = ''; sel = '[data-to="' + F.aud + '"]'; }
     else if (a('data-til')) { F.days = +a('data-til'); F.span = ''; sel = '[data-til="' + F.days + '"]'; }
     else if (a('data-span')) { F.span = a('data-span'); sel = '[data-span="' + F.span + '"]'; }
+    else if (b.hasAttribute('data-heads')) return openHeads();
+    else if (a('data-head')) return void busy(b, function () { return pickHead(a('data-head')); });
     else if (b.hasAttribute('data-pic-x')) { dropPic(); drawPic(); $('a-pic').querySelector('input').focus(); return; }
     else return;
     err(''); keepDraft(); drawForm();
@@ -313,8 +355,8 @@ html.tm-dark .inp{color-scheme:dark}
       msgHtml(a) + AN.whoHtml(a) + h + '</section>';
   }
   function msgHtml(a) {
-    return '<div class="msg"><p class="an-body">' + esc(a.body) + '</p><small>ส่งถึง' + esc(AN.audText(a)) + ' · ' + esc(AN.tilText(a.until, today())) + ' · ส่ง ' + esc(AN.whenText(a.at)) + '</small>' +
-      (!a.pic || a.off_at ? '' : urls[a.id] ? '<a class="an-pic" href="' + esc(urls[a.id]) + '" target="_blank" rel="noopener" aria-label="ดูรูปเต็ม"><img alt="รูปที่แนบมากับประกาศ" src="' + esc(urls[a.id]) + '"></a>'
+    return '<div class="msg">' + AN.headHtml(a.pic, '../') + '<p class="an-body">' + esc(a.body) + '</p><small>ส่งถึง' + esc(AN.audText(a)) + ' · ' + esc(AN.tilText(a.until, today())) + ' · ส่ง ' + esc(AN.whenText(a.at)) + '</small>' +
+      (!a.pic || a.off_at || AN.headOf(a.pic) ? '' : urls[a.id] ? '<a class="an-pic" href="' + esc(urls[a.id]) + '" target="_blank" rel="noopener" aria-label="ดูรูปเต็ม"><img alt="รูปที่แนบมากับประกาศ" src="' + esc(urls[a.id]) + '"></a>'
         : '<button type="button" class="btn quiet" data-show="' + esc(a.id) + '">ดูรูปที่แนบ</button>') + '</div>';
   }
   function drawList() {
@@ -365,6 +407,10 @@ html.tm-dark .inp{color-scheme:dark}
     drawForm(); drawList();
   }
   $('b-reload').addEventListener('click', function () { if (!api) return; state('⏳ กำลังโหลด…'); reload(); if (sync) sync.poll(); });
+  $('b-card').addEventListener('click', function () {
+    var L = (R && Array.isArray(R.employees) ? R.employees : []).map(function (x) { return x && (x.nick || x.name); }).filter(Boolean);
+    TeamCard.open({ base: '../', from: G.name(), names: L });
+  });
   $('b-more').addEventListener('click', function () {
     busy(this, async function () {
       try { var r = await api.list(list[list.length - 1].at, PAGE); list = list.concat(r); more = r.length === PAGE; drawList(); }
