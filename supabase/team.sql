@@ -1579,6 +1579,7 @@ end $$;
 --   • เติมน้ำมัน (team_v13_fuel_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ตั้งเวลาในหน้าเติมน้ำมัน (fuel_cfg.rm_*) ดู team_private.fuel_tick
 --   • งานหัวหน้า (team_v17_task_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ดู team_private.task_tick ท้ายไฟล์
 --   • ถาม "วันนี้มี OT ไหม" หลังเลิกกะ (team_v20_ot_ask · ot_after) ใช้คิว / ตัวส่งชุดนี้ด้วย — ดู team_private.ot_tick ท้ายไฟล์
+--   • ประกาศทีม (team_v22_announce) ใช้คิว / ตัวส่งชุดนี้ด้วย (kind 'ann') — ดู team_private.ann_push ท้ายไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 create schema if not exists team_private;
 revoke all on schema team_private from public;
@@ -1634,7 +1635,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot')),
+  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot', 'ann')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1649,7 +1650,7 @@ create index if not exists team_push_outbox_user on public.team_push_outbox (use
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
 -- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop' / 'task' / 'ot') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot', 'ann'));
 
 alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
@@ -1992,7 +1993,7 @@ create policy team_redeem_read on public.team_redeem for select to authenticated
 
 -- คิวเตือนมือถือรับเรื่อง 'shop' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot', 'ann'));
 
 create or replace function public.team_redeem_out(q public.team_redeem) returns jsonb
 language sql stable set search_path = public as $$
@@ -3257,7 +3258,7 @@ revoke all on public.team_task_cfg, public.team_task_due from anon, authenticate
 
 -- คิวเตือนมือถือรับเรื่อง 'task' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot', 'ann'));
 
 /** เข้าคิวเตือนงานหัวหน้าของวันนี้ (คนละครั้งต่อวัน — tag มีวันที่) · team_private.tick เรียกทุก 5 นาที · คืนจำนวนข้อความ */
 create or replace function team_private.task_tick(p_now timestamptz) returns integer
@@ -3386,5 +3387,259 @@ begin
 end $$;
 
 revoke all on all functions in schema team_private from public;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  ประกาศทีม (team_v22_announce) — หน้า public/team/announce/ (หัวหน้าส่ง) + การ์ดในหน้าวันนี้ (น้อง / หัวหน้ากะ กดรับทราบ)
+--   • หัวหน้าเท่านั้นที่ส่ง / ถอน / เตือนซ้ำ / ดูว่าใครอ่านแล้ว · ข้อความไม่เกิน 300 ตัว + รูปได้ 1 ใบ
+--   • รายชื่อผู้รับคิดตอนส่งแล้วคงที่ (team_ann_to) ตารางกะ / สมาชิกเปลี่ยนทีหลัง จำนวนไม่ขยับ
+--     ทุกคน = หัวหน้ากะ + พนักงานที่ใช้งานอยู่และผูกชื่อในตารางกะ · กะเดียว = คนในชื่อที่เครื่องหัวหน้าส่งมา (คิดจากตารางกะ announce.js spans)
+--     หัวหน้า / คนดูอย่างเดียว / บัญชีกลาง (หัวหน้ากะที่ไม่ผูกชื่อ) ไม่นับ
+--   • บัญชีกลางเห็นประกาศได้ แต่กดรับทราบไม่ได้ (ไม่รู้ว่าใครอ่าน) · คนนอกรายชื่ออ่านไม่ได้ทั้งข้อความและรูป
+--   • แสดงถึงวันที่ until_day ตามวันไทย แล้วหายเอง · ถอน = หายทันที + เตือนที่ยังไม่ได้ส่งถูกยกเลิก
+--   • เตือนมือถือ: คิว / ตัวส่งชุดเดียวกับเตือนปิดกะ (kind 'ann') ข้อความกลาง ๆ เสมอ ไม่มีเนื้อประกาศ / ชื่อคน (คนอื่นเห็นจอล็อกได้)
+--     เตือนซ้ำเฉพาะคนที่ยังไม่อ่าน · ห่างจากครั้งก่อน 30 นาที · ไม่เกิน 5 ครั้งต่อประกาศ
+--   • รูปอยู่ใน Storage bucket 'announce' (ส่วนตัว · ดูผ่าน signed URL) ที่ <id ประกาศ>/<ไฟล์>.jpg — ส่งรูปขึ้นก่อน แล้วค่อยส่งประกาศ
+--   • กดรับทราบไม่ได้แต้ม · ไม่อยู่ในไฟล์สำรองทุกคืน (team_backup)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.team_ann (
+  id        uuid primary key,                                              -- เครื่องหัวหน้าสร้าง ส่งซ้ำได้ไม่เบิ้ล
+  body      text not null check (char_length(body) between 1 and 300),
+  aud       text not null check (aud in ('all', 'morning', 'evening')),    -- รหัสกะเดียวกับตารางกะ
+  aud_name  text not null default '' check (char_length(aud_name) <= 40),  -- ชื่อกะตอนส่ง เช่น "กะเช้า" (ทุกคน = ว่าง)
+  until_day date not null,                                                 -- วันสุดท้ายที่ยังแสดง (วันไทย)
+  pic       text not null default '' check (pic = '' or pic ~ '^[a-z0-9]{6,16}\.jpg$'),
+  at        timestamptz not null default now(),
+  by        text not null default '',
+  uid       uuid,
+  off_at    timestamptz,                                                   -- ถอนแล้ว
+  remind_n  smallint not null default 0,
+  remind_at timestamptz
+);
+create index if not exists team_ann_at on public.team_ann (at desc);
+
+-- ผู้รับของแต่ละประกาศ (คงที่ตั้งแต่ตอนส่ง) — ไม่ผูกกับ auth.users ลบบัญชีแล้วจำนวนไม่ขยับ
+create table if not exists public.team_ann_to (
+  ann     uuid not null references public.team_ann (id) on delete cascade,
+  user_id uuid not null,
+  name    text not null default '',
+  emp     text not null default '',
+  read_at timestamptz,
+  primary key (ann, user_id)
+);
+create index if not exists team_ann_to_user on public.team_ann_to (user_id);
+
+alter table public.team_ann enable row level security;
+alter table public.team_ann_to enable row level security;
+-- อ่าน / เขียนผ่านฟังก์ชันด้านล่างเท่านั้น
+revoke all on public.team_ann, public.team_ann_to from anon, authenticated;
+
+/** เข้าคิวเตือนคนที่ยังไม่อ่าน (เฉพาะคนที่เปิดรับเตือน) แล้วปลุกตัวส่งครั้งเดียว · คืนจำนวนคนที่เข้าคิว */
+create or replace function team_private.ann_push(p_id uuid, p_tag text) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare u record; n integer := 0;
+begin
+  perform set_config('team.no_kick', '1', true);
+  for u in select t.user_id from public.team_ann_to t where t.ann = p_id and t.read_at is null loop
+    if team_private.notify(u.user_id, 'ann', '📢 มีประกาศใหม่จากหัวหน้า', 'แตะเพื่ออ่าน', './#ann', p_tag) then n := n + 1; end if;
+  end loop;
+  perform set_config('team.no_kick', '', true);
+  if n > 0 then perform team_private.push_kick(); end if;
+  return n;
+end $$;
+
+/** ประกาศ 1 เรื่องที่หัวหน้าเห็น — พร้อมว่าใครอ่านแล้ว / ใครเปิดรับเตือน · wait = อีกกี่วินาทีจึงเตือนซ้ำได้ */
+create or replace function team_private.ann_head(r public.team_ann) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', r.id, 'body', r.body, 'aud', r.aud, 'aud_name', r.aud_name, 'until', r.until_day, 'pic', r.pic,
+    'at', r.at, 'by', r.by, 'off_at', r.off_at, 'remind_n', r.remind_n, 'remind_at', r.remind_at,
+    'live', r.off_at is null and r.until_day >= team_private.bkk(now()),
+    'wait', greatest(0, ceil(extract(epoch from coalesce(r.remind_at, r.at) + interval '30 minutes' - now())))::integer,
+    'to', coalesce((select jsonb_agg(jsonb_build_object('name', t.name, 'emp', t.emp, 'read_at', t.read_at,
+        'push', exists (select 1 from public.team_push_subs s join public.team_members m on m.user_id = s.user_id and m.active
+                         where s.user_id = t.user_id)) order by t.read_at is not null, t.name collate "C", t.emp collate "C")
+      from public.team_ann_to t where t.ann = r.id), '[]'::jsonb))
+$$;
+
+-- ส่งประกาศ p = {id, body, aud: all|morning|evening, aud_name, emps: [ชื่อในตารางกะ] (กะเดียว), days: 1|2|7, pic: '<ไฟล์>.jpg' | ''}
+-- ส่ง id เดิมซ้ำ (เน็ตหลุดตอนรอคำตอบ) = ได้ของเดิมคืน ไม่เบิ้ล ไม่เตือนซ้ำ · คืน {ann, push: เด้งกี่คน}
+create or replace function public.team_ann_send(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.team_need_head(); r public.team_ann; v_id uuid; v_body text; v_aud text; v_name text; v_pic text;
+  v_until date; v_emps text[]; n integer;
+begin
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'รหัสประกาศไม่ถูกต้อง' using errcode = 'P0001';
+  end if;
+  v_id := (p ->> 'id')::uuid;
+  v_body := btrim(regexp_replace(replace(coalesce(p ->> 'body', ''), E'\r', ''), '\n{3,}', E'\n\n', 'g'), E' \n\t');
+  if v_body = '' then raise exception 'พิมพ์ข้อความก่อน' using errcode = 'P0001'; end if;
+  if char_length(v_body) > 300 then raise exception 'ข้อความยาวเกิน 300 ตัว' using errcode = 'P0001'; end if;
+  v_aud := p ->> 'aud';
+  if v_aud is null or v_aud not in ('all', 'morning', 'evening') then raise exception 'เลือกว่าส่งถึงใคร' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'days', '') not in ('1', '2', '7') then raise exception 'เลือกว่าแสดงถึงวันไหน' using errcode = 'P0001'; end if;
+  v_until := team_private.bkk(now()) + (p ->> 'days')::integer - 1;
+  v_name := case when v_aud = 'all' then '' else left(btrim(coalesce(p ->> 'aud_name', '')), 40) end;
+  v_pic := coalesce(p ->> 'pic', '');
+  if v_pic <> '' and v_pic !~ '^[a-z0-9]{6,16}\.jpg$' then raise exception 'ชื่อไฟล์รูปไม่ถูกต้อง' using errcode = 'P0001'; end if;
+
+  select * into r from public.team_ann where id = v_id;
+  if found then
+    if r.uid is distinct from auth.uid() or r.body <> v_body or r.aud <> v_aud or r.pic <> v_pic or r.until_day <> v_until then
+      raise exception 'ประกาศนี้ส่งไปแล้ว — โหลดหน้าใหม่' using errcode = 'P0001';
+    end if;
+    return jsonb_build_object('ann', team_private.ann_head(r), 'push', 0);
+  end if;
+  if v_pic <> '' and not exists (select 1 from storage.objects o where o.bucket_id = 'announce' and o.name = v_id::text || '/' || v_pic) then
+    raise exception 'รูปยังขึ้นไม่ครบ ลองส่งใหม่' using errcode = 'P0001';
+  end if;
+  if v_aud <> 'all' then
+    select coalesce(array_agg(distinct x), '{}') into v_emps
+      from jsonb_array_elements_text(case when jsonb_typeof(p -> 'emps') = 'array' then p -> 'emps' else '[]'::jsonb end) x where coalesce(x, '') <> '';
+  end if;
+
+  insert into public.team_ann (id, body, aud, aud_name, until_day, pic, by, uid)
+    values (v_id, v_body, v_aud, v_name, v_until, v_pic, who, auth.uid()) on conflict (id) do nothing returning * into r;
+  if not found then raise exception 'ประกาศนี้ส่งไปแล้ว — โหลดหน้าใหม่' using errcode = 'P0001'; end if;   -- สองคำขอเข้ามาพร้อมกัน
+  insert into public.team_ann_to (ann, user_id, name, emp)
+    select r.id, m.user_id, coalesce(nullif(m.name, ''), m.emp), m.emp from public.team_members m
+     where m.active and m.role in ('lead', 'staff') and coalesce(m.emp, '') <> '' and (v_aud = 'all' or m.emp = any (v_emps));
+  get diagnostics n = row_count;
+  if n = 0 then
+    raise exception '%', case when v_aud = 'all' then 'ยังไม่มีใครในทีมให้ส่งถึง' else 'กะนี้ยังไม่มีใครมีบัญชี — ส่งถึงทุกคนแทน' end using errcode = 'P0001';
+  end if;
+  n := team_private.ann_push(r.id, 'ann|' || r.id);
+  return jsonb_build_object('ann', team_private.ann_head(r), 'push', n);
+end $$;
+
+-- ประกาศที่ยังแสดงอยู่ของคนที่ล็อกอิน — อยู่ในรายชื่อ หรือเป็นบัญชีกลาง (can = false กดรับทราบไม่ได้) · ยังไม่อ่านก่อน ใหม่ก่อน
+create or replace function public.team_ann_mine() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'body', a.body, 'aud', a.aud, 'aud_name', a.aud_name, 'until', a.until_day, 'pic', a.pic,
+      'at', a.at, 'can', t.user_id is not null, 'read_at', t.read_at) order by t.read_at is not null, a.at desc), '[]'::jsonb)
+    from public.team_members m
+    join public.team_ann a on a.off_at is null and a.until_day >= team_private.bkk(now())
+    left join public.team_ann_to t on t.ann = a.id and t.user_id = m.user_id
+   where m.user_id = (select auth.uid()) and m.active
+     and (t.user_id is not null or (m.role = 'lead' and coalesce(m.emp, '') = ''))
+$$;
+
+-- กดรับทราบ — ของตัวเองเท่านั้น (ชื่อจากบัญชีที่ล็อกอิน) · กดซ้ำได้เวลาเดิม · คืนเวลาที่อ่าน
+create or replace function public.team_ann_ack(p_id uuid) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare m public.team_members; r public.team_ann; t public.team_ann_to;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  select * into t from public.team_ann_to where ann = p_id and user_id = m.user_id;
+  if not found then
+    raise exception '%', case when m.role = 'lead' and coalesce(m.emp, '') = '' then 'บัญชีกลางกดรับทราบไม่ได้ — เข้าด้วยบัญชีของตัวเอง'
+      else 'ประกาศนี้ไม่ได้ส่งถึงคุณ' end using errcode = 'P0001';
+  end if;
+  select * into r from public.team_ann where id = p_id;
+  if r.off_at is not null then raise exception 'หัวหน้าถอนประกาศนี้แล้ว' using errcode = 'P0001'; end if;
+  update public.team_ann_to set read_at = now() where ann = p_id and user_id = m.user_id and read_at is null returning * into t;
+  if not found then select * into t from public.team_ann_to where ann = p_id and user_id = m.user_id; end if;
+  return t.read_at;
+end $$;
+
+-- ประกาศทั้งหมด ใหม่ก่อน (หัวหน้า) · p_before = เก่ากว่าเวลานี้ (โหลดเพิ่ม) · ทีละไม่เกิน 50
+create or replace function public.team_ann_list(p_before timestamptz, p_limit integer) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.team_need_head();
+  return coalesce((select jsonb_agg(team_private.ann_head(a) order by a.at desc) from (
+    select * from public.team_ann where p_before is null or at < p_before
+     order by at desc limit least(greatest(coalesce(p_limit, 20), 1), 50)) a), '[]'::jsonb);
+end $$;
+
+-- เตือนคนที่ยังไม่อ่านอีกครั้ง (หัวหน้า) · คืน {ann, push: เด้งกี่คน, tell: ยังไม่อ่านและไม่ได้เปิดรับเตือน กี่คน}
+-- ไม่มีใครรับเตือนได้ = ไม่นับครั้ง
+create or replace function public.team_ann_remind(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r public.team_ann; v_left integer; v_can integer; n integer := 0; w interval;
+begin
+  perform public.team_need_head();
+  select * into r from public.team_ann where id = p_id for update;
+  if not found then raise exception 'ไม่พบประกาศนี้' using errcode = 'P0001'; end if;
+  if r.off_at is not null then raise exception 'ถอนประกาศนี้ไปแล้ว' using errcode = 'P0001'; end if;
+  if r.until_day < team_private.bkk(now()) then raise exception 'ประกาศนี้หมดเวลาแล้ว' using errcode = 'P0001'; end if;
+  select count(*), count(*) filter (where exists (select 1 from public.team_push_subs s join public.team_members m on m.user_id = s.user_id and m.active
+      where s.user_id = t.user_id)) into v_left, v_can
+    from public.team_ann_to t where t.ann = p_id and t.read_at is null;
+  if v_can > 0 then
+    if r.remind_n >= 5 then raise exception 'เตือนครบ 5 ครั้งแล้ว — ที่เหลือบอกเองดีกว่า' using errcode = 'P0001'; end if;
+    w := coalesce(r.remind_at, r.at) + interval '30 minutes' - now();
+    if w > interval '0' then
+      raise exception 'เพิ่งเตือนไป รออีก % นาที', ceil(extract(epoch from w) / 60)::integer using errcode = 'P0001';
+    end if;
+    n := team_private.ann_push(p_id, 'ann|' || p_id || '|' || (r.remind_n + 1));
+    update public.team_ann set remind_n = remind_n + 1, remind_at = now() where id = p_id returning * into r;
+  end if;
+  return jsonb_build_object('ann', team_private.ann_head(r), 'push', n, 'tell', v_left - n);
+end $$;
+
+-- ถอนประกาศ (หัวหน้า) — หายจากหน้าของทุกคนทันที · เตือนที่ยังค้างในคิวไม่ส่งแล้ว · ถอนซ้ำได้
+create or replace function public.team_ann_off(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r public.team_ann;
+begin
+  perform public.team_need_head();
+  update public.team_ann set off_at = coalesce(off_at, now()) where id = p_id returning * into r;
+  if not found then raise exception 'ไม่พบประกาศนี้' using errcode = 'P0001'; end if;
+  delete from public.team_push_outbox where kind = 'ann' and sent_at is null and tag like 'ann|' || p_id || '%';
+  return team_private.ann_head(r);
+end $$;
+
+-- ── รูป (สิทธิ์ของ storage.objects) ─────────────────────────────────────────────
+-- ดูได้: หัวหน้า · คนที่เห็นประกาศนั้นอยู่ (อยู่ในรายชื่อ / บัญชีกลาง · ยังไม่หมดเวลา · ยังไม่ถอน)
+create or replace function public.team_ann_pic_see(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.team_members m where m.user_id = auth.uid() and m.active and (m.role = 'head'
+    or exists (select 1 from public.team_ann a where a.id = public.pickup_path_id(p_name) and a.pic = split_part(p_name, '/', 2)
+        and a.off_at is null and a.until_day >= team_private.bkk(now())
+        and ((m.role = 'lead' and coalesce(m.emp, '') = '')
+          or exists (select 1 from public.team_ann_to t where t.ann = a.id and t.user_id = m.user_id)))))
+$$;
+-- ส่งขึ้นได้: หัวหน้า ก่อนส่งประกาศ (ส่งแล้วเปลี่ยนรูปไม่ได้)
+create or replace function public.team_ann_pic_add(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.team_role() = 'head' and split_part(p_name, '/', 2) ~ '^[a-z0-9]{6,16}\.jpg$'
+    and public.pickup_path_id(p_name) is not null
+    and not exists (select 1 from public.team_ann a where a.id = public.pickup_path_id(p_name)), false)
+$$;
+-- ลบได้: หัวหน้า — รูปของประกาศที่ถอนแล้ว หรือที่ยังไม่ได้ส่ง
+create or replace function public.team_ann_pic_drop(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.team_role() = 'head' and public.pickup_path_id(p_name) is not null
+    and not exists (select 1 from public.team_ann a where a.id = public.pickup_path_id(p_name) and a.off_at is null), false)
+$$;
+
+revoke all on all functions in schema team_private from public;
+revoke execute on function public.team_ann_send(jsonb), public.team_ann_mine(), public.team_ann_ack(uuid), public.team_ann_list(timestamptz, integer),
+  public.team_ann_remind(uuid), public.team_ann_off(uuid), public.team_ann_pic_see(text), public.team_ann_pic_add(text), public.team_ann_pic_drop(text)
+  from public, anon;
+grant execute on function public.team_ann_send(jsonb), public.team_ann_mine(), public.team_ann_ack(uuid), public.team_ann_list(timestamptz, integer),
+  public.team_ann_remind(uuid), public.team_ann_off(uuid), public.team_ann_pic_see(text), public.team_ann_pic_add(text), public.team_ann_pic_drop(text)
+  to authenticated;
+
+-- bucket ส่วนตัว + สิทธิ์ไฟล์ (ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้) · ไม่มีสิทธิ์แก้ / ทับไฟล์
+do $$
+begin
+  if to_regclass('storage.objects') is null or to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('announce', 'announce', false, 1048576, array['image/jpeg'])
+    on conflict (id) do nothing;
+  execute 'drop policy if exists announce_read on storage.objects';
+  execute $q$create policy announce_read on storage.objects for select to authenticated
+    using (bucket_id = 'announce' and public.team_ann_pic_see(name))$q$;
+  execute 'drop policy if exists announce_add on storage.objects';
+  execute $q$create policy announce_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'announce' and public.team_ann_pic_add(name))$q$;
+  execute 'drop policy if exists announce_drop on storage.objects';
+  execute $q$create policy announce_drop on storage.objects for delete to authenticated
+    using (bucket_id = 'announce' and public.team_ann_pic_drop(name))$q$;
+end $$;
 
 select 'Outbound Team พร้อมใช้ ✓' as result;

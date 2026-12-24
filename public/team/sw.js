@@ -2,6 +2,7 @@
  * ไม่เก็บไฟล์แอปไว้ในเครื่อง (ไม่มี fetch — เปิดแอปได้เมื่อมีเน็ตเหมือนเดิม) มีไว้รับเตือนอย่างเดียว
  * ข้อความเข้ารหัสมาจากตัวส่ง (supabase/functions/team-notify) · มีแค่หัวข้อสั้น ๆ ไม่มีชื่อคน (คนอื่นเห็นจอล็อกได้)
  *   ใกล้เลิกกะ / เลยเวลาเลิกแล้วยังไม่ปิดกะ → แตะแล้วไปสมุดกะ · งานหัวหน้าใกล้ถึง / เลยกำหนด → แตะแล้วไปแท็บงานหัวหน้า
+ *   ประกาศใหม่จากหัวหน้า → แตะแล้วไปการ์ดประกาศในหน้าวันนี้ (#ann)
  */
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
@@ -13,7 +14,8 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.registration.showNotification(d.title || 'Outbound', {
     body: d.body || 'มีเรื่องใหม่ในทีม',
     // งานหัวหน้าเตือนได้ทุกวัน — ของวันใหม่แทนของเมื่อวาน ไม่ซ้อนกันบนจอ
-    tag: d.kind === 'task' ? 'task' : d.tag || undefined,
+    // ประกาศจากหัวหน้า เตือนซ้ำแทนอันเดิมของเรื่องเดียวกัน (tag = ann|<ประกาศ>|<ครั้งที่>)
+    tag: d.kind === 'task' ? 'task' : d.kind === 'ann' ? String(d.tag).split('|').slice(0, 2).join('|') : d.tag || undefined,
     renotify: !!d.tag,
     icon: 'app-icon-192.png',
     badge: 'app-icon-192.png',

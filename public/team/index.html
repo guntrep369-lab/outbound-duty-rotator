@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-title" content="Outbound">
 <link rel="stylesheet" href="../wms-theme.css">
 <link rel="stylesheet" href="team-rows.css"><!-- แถว + แผ่นบนมือถือ -->
+<link rel="stylesheet" href="announce/announce.css"><!-- ประกาศจากหัวหน้า บนสุดของหน้าวันนี้ -->
 <!--
   แอปของทีม Outbound เท่านั้น — แยกจาก WMS (ไม่มีหน้าเข้าระบบ wms-gate และไม่อยู่ในเมนู WMS)
   ข้อมูลอยู่บน Supabase ของทีมเอง (supabase/team.sql) ล็อกอินด้วยอีเมล + รหัสผ่าน
@@ -832,6 +833,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <div class="td-r"><a class="td-star" id="td-star" hidden></a><button type="button" class="hw-re" id="td-re" aria-label="โหลดใหม่" title="โหลดใหม่">↻ <span id="td-re-t"></span></button><span class="td-sync" id="td-sync"></span></div>
       </div>
       <div class="hw-nts" id="td-nts"></div>
+      <div class="an-home" id="td-ann"></div>
       <p class="tm-data" id="home-data" hidden></p>
       <div class="tk-home" id="td-tasks" hidden></div>
       <div id="td-body"></div>
@@ -969,6 +971,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="fuel/fuel-db.js"></script>
 <script src="fuel/fuel-press.js"></script>
 <script src="pickup/pickup-db.js"></script>
+<script src="announce/announce.js"></script>
+<script src="announce/announce-db.js"></script>
 <script>
 (function () {
   'use strict';
@@ -1033,7 +1037,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /* ── ต้อนรับครั้งแรกของวัน: คลิปน้องกล่องตามเวลา (เช้า / เย็น / กลางคืน · ช่วงเทศกาล = ชุดของเทศกาล TeamArt.season) ──
      แต่ละเครื่องเห็นวันละครั้ง (INTRO_KEY = วันที่ของเครื่อง) · แตะ / กดปุ่มใดก็เข้า · จบคลิป / 9 วิ เข้าเอง
      ลดการเคลื่อนไหว / ประหยัดเน็ต / เล่นเองไม่ได้ = ภาพนิ่ง 1.6 วิ · 3.5 วิแล้วคลิปยังไม่ขยับ (เน็ตช้า / ไม่มีไฟล์) = เข้าเลย
-     ?nointro ในที่อยู่ = ไม่แสดง */
+     ?nointro ในที่อยู่ / แตะเตือนประกาศมา (#ann) = ไม่แสดง */
   var INTRO_KEY = 'wms:team:intro';
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
   function introClip(t) { return 'intro-' + ((window.TeamArt && TeamArt.season && TeamArt.season(t)) || TeamToday.scene(t)); }
@@ -1110,13 +1114,13 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
         location.replace(nx[1] + '/' + Q + at); return;
       }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
-      show('app'); intro(myMember()); return openTab(tabFromHash());
+      show('app'); if (!annWant) intro(myMember()); return openTab(tabFromHash());
     }
     if (me.member) { $('off-email').textContent = sess.email; return show('off'); }
     if (me.request) {
@@ -1199,7 +1203,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     });
   });
   async function signOutNow() {
-    await db.signOut(); tab = 'home'; syncer = null; meta = null; metaKnown = false; shares = null; lists = { members: [], requests: [] }; hideCode();
+    await db.signOut(); tab = 'home'; annReset(); syncer = null; meta = null; metaKnown = false; shares = null; lists = { members: [], requests: [] }; hideCode();
     try { localStorage.removeItem('wms:team:me'); } catch (e) {}
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     await route();
@@ -1243,7 +1247,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   });
 
   /* ── ในแอป ── */
-  window.addEventListener('hashchange', function () { qkHash(); if (!$('v-app').hidden) openTab(tabFromHash()); });
+  window.addEventListener('hashchange', function () { qkHash(); annHash(); if (!$('v-app').hidden) openTab(tabFromHash()); });
   window.addEventListener('pageshow', function (e) { if (e.persisted && tab === 'home' && !$('v-app').hidden) renderHome(); });   // กดย้อนกลับมาจากสมุดกะ — ข้อมูลในเครื่องอาจใหม่กว่า
   async function openTab(t) {
     tab = t;
@@ -1315,7 +1319,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
-    storeSum(); loadPts(); rmLoad(); fuelLoad();
+    storeSum(); loadPts(); rmLoad(); fuelLoad(); annLoad();
     if (headPh()) { storeNames(); reqLoad(); }
     if (qkWant && t && staff && qkOn()) qkGo();
   }
@@ -1707,6 +1711,65 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       x.onclick = function () { var el = $(x.getAttribute('data-scroll')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     });
   }
+  /* ── 📢 ประกาศจากหัวหน้า (announce/announce.js): บนสุดของหน้าวันนี้ น้อง / หัวหน้ากะ กดรับทราบทีเดียว แล้วพับเหลือบรรทัดเดียว ──
+     อ่านไม่เกินนาทีละครั้ง (แตะเตือน / กดโหลดใหม่ = อ่านเลย) · อยู่นอก td-body วาดหน้าใหม่ไม่กระพริบ · หัวหน้าดูในหน้าประกาศทีม */
+  var AN = window.TeamAnn, ann = [], annAt = 0, annUi = { open: {}, err: {} }, annUrl = {}, annWant = false;
+  /** แตะเตือนบนมือถือ (#ann) — จำไว้ก่อน อ่านประกาศได้แล้วค่อยเลื่อนไปหา แล้วล้าง # */
+  function annHash() { if (location.hash === '#ann') { annWant = true; annAt = 0; history.replaceState(null, '', location.pathname + location.search); } }
+  annHash();
+  function annReset() { ann = []; annAt = 0; annUi = { open: {}, err: {} }; annUrl = {}; annDraw(); }
+  function annDraw() {
+    var el = $('td-ann'), day = AN ? AN.bkk(Date.now()) : '';
+    var html = AN ? AN.homeHtml(ann.filter(function (a) { return a.until >= day; }), { today: day, open: annUi.open, err: annUi.err }) : '';   // ข้ามเที่ยงคืนแล้วหายเอง
+    if (el._h === html) return;
+    el._h = html; el.innerHTML = html;
+    [].forEach.call(el.querySelectorAll('[data-an-pic]'), async function (x) {
+      var id = x.getAttribute('data-an-pic'), a = ann.filter(function (y) { return y.id === id; })[0], c = annUrl[id];
+      try {
+        if (!c || Date.now() - c.t > 50 * 60000) c = annUrl[id] = { u: await TeamAnnDB.open(db).url(id, a.pic), t: Date.now() };   // ลิงก์รูปใช้ได้ 1 ชม.
+        x.href = c.u; x.querySelector('img').src = c.u;
+      } catch (e) { x.removeAttribute('href'); x.querySelector('img').alt = 'เปิดรูปไม่ได้ — ' + errText(e); }
+    });
+  }
+  async function annLoad() {
+    var m = myMember();
+    if (!AN || !db || !m || m.role === 'head') { annWant = false; if (ann.length) annReset(); return; }
+    annDraw();
+    if (Date.now() - annAt < 55000) return;
+    annAt = Date.now();
+    var L;
+    try { L = await TeamAnnDB.open(db).mine() || []; } catch (e) { annWant = false; return; }   // เน็ตหลุด — ใช้ของเดิม รอบหน้าลองใหม่
+    if (myMember() !== m && (!myMember() || myMember().user_id !== m.user_id)) return annReset();   // ออกจากระบบไประหว่างรอ
+    ann.forEach(function (o) { if (o.read_at) L.forEach(function (a) { if (a.id === o.id && !a.read_at) a.read_at = o.read_at; }); });   // กดรับทราบไประหว่างที่คำตอบเก่ากำลังมา
+    ann = L;
+    annDraw();
+    if (!annWant) return;
+    annWant = false;
+    if (!$('td-ann').firstElementChild) return qkSay('ไม่มีประกาศที่ต้องอ่านแล้ว');
+    if (ann[0].read_at) { annUi.open[ann[0].id] = true; annDraw(); }
+    $('td-ann').scrollIntoView({ block: 'start' });
+  }
+  $('td-ann').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'), id;
+    if (!b) return;
+    if ((id = b.getAttribute('data-an-open'))) {
+      annUi.open[id] = !annUi.open[id]; annDraw();
+      return $('td-ann').querySelector('[data-an-open="' + id + '"]').focus({ preventScroll: true });
+    }
+    if ((id = b.getAttribute('data-an-ack'))) busy(b, async function () {
+      try {
+        var at = await TeamAnnDB.open(db).ack(id);
+        delete annUi.err[id];
+        ann.forEach(function (a) { if (a.id === id) a.read_at = at; });
+        ann.sort(function (x, y) { return (x.read_at ? 1 : 0) - (y.read_at ? 1 : 0); });
+        annDraw(); qkSay('✓ รับทราบแล้ว');
+        var l = $('td-ann').querySelector('[data-an-open="' + id + '"]'); if (l) l.focus({ preventScroll: true });
+      } catch (e) {
+        if (/ถอน/.test(errText(e))) { qkSay(errText(e)); annAt = 0; return annLoad(); }
+        annUi.err[id] = errText(e); annDraw();
+      }
+    });
+  });
   /** เตือนปิดกะ: เครื่องนี้เปิดรับหรือยัง (ชวนในการ์ดของฉัน) · หัวหน้า / หัวหน้ากะส่งแผนกะให้ตัวเตือน — ไม่เกินนาทีละครั้ง */
   var rmAsk = false, rmAt = 0;
   async function rmLoad() {
@@ -2684,7 +2747,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var t = $('pw-code').textContent;
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { say('team-msg', 'คัดลอกแล้ว', true); }, function () {});
   });
-  $('team-re').addEventListener('click', function () { busy($('team-re'), function () { return openTab(tab); }); });
+  $('team-re').addEventListener('click', function () { annAt = 0; busy($('team-re'), function () { return openTab(tab); }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('v-app').hidden) { loadLists(); homeSync(); } });
 
   /* โหมดซ้อม: กดสองครั้งถึงล้าง */

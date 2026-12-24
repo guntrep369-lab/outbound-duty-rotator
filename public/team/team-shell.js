@@ -20,7 +20,7 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | skill | tasks | team | setup
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | skill | tasks | announce | team | setup
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
@@ -59,6 +59,7 @@
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     fuel: '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+    horn: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
@@ -71,13 +72,14 @@
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
     { id: 'skill', label: 'พาสปอร์ตทักษะ', icon: 'award', page: 'skill/', tip: 'ใครทำงานไหนเป็น · แสตมป์ · แต้มแลกของ' },
+    { id: 'announce', label: 'ประกาศทีม', icon: 'horn', page: 'announce/', head: true, tip: 'เขียนประกาศ · ใครอ่านแล้ว · เตือนซ้ำ' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { sep: true },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ];
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', team: 'ic-team', setup: 'ic-setup' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
@@ -179,7 +181,7 @@
     return n ? '<b class="sysmod-badge' + (cls ? ' ' + cls : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (n > 99 ? '99+' : n) + '</b>' : '';
   }
 
-  /** เมนูนี้คนนี้เห็นไหม — งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม · เติมน้ำมัน พนักงานเห็นเฉพาะคนในรายชื่อ */
+  /** เมนูนี้คนนี้เห็นไหม — ประกาศทีม / งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม · เติมน้ำมัน พนักงานเห็นเฉพาะคนในรายชื่อ */
   function shown(it, o) { return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.fuel && o.role === 'staff' && !fuelMe().listed); }
   function html(o) {
     var base = o.base || './', q = o.q || '', logo = o.logo || new URL('../wms-logo.png', base).href;
@@ -269,7 +271,7 @@
   var TABS = [item('home'), item('shiftlog')];
   // ช่องในแผ่นเมนู ตามลำดับนี้ — หัวหน้าเห็นสองกลุ่ม · คนอื่นเห็นรวมกลุ่มเดียว
   var DAILY = ['pickup', 'store', 'skill', 'remind', 'fuel'].map(item);
-  var HEADS = ['roster', 'tasks', 'team', 'setup'].map(item);
+  var HEADS = ['roster', 'announce', 'tasks', 'team', 'setup'].map(item);
   var HOW_IOS = 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) → เลื่อนหา "เพิ่มไปยังหน้าจอโฮม" → กด "เพิ่ม"';
   var HOW_OTHER = 'กดเมนู ⋮ ของเบราว์เซอร์ (มุมขวาบน) → เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"';
   var tabsEl = null, sheetEl = null, sheetOpen = false, installEvt = null;

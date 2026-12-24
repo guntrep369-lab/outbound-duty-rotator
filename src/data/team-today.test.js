@@ -369,7 +369,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
   });
 
   it('หน้าแอปเรียกตอนเข้าแอปเท่านั้น (ไม่ใช่ตอนพาไปหน้าอื่นด้วย ?next=) · ซ้อนบนทุกอย่าง · พิมพ์ไม่ติด', () => {
-    expect(PAGE).toContain("show('app'); intro(myMember()); return openTab(tabFromHash());");
+    expect(PAGE).toContain("show('app'); if (!annWant) intro(myMember()); return openTab(tabFromHash());");
     expect(PAGE.indexOf("if (nx) { location.replace(")).toBeLessThan(PAGE.indexOf('intro(myMember())'));
     expect(PAGE).toContain('<div class="tm-intro" id="intro" hidden role="dialog"');
     expect(PAGE).toContain('.tm-intro{position:fixed;inset:0;z-index:5000;');

@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -402,7 +402,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(t).toMatch(/data-tab="shiftlog">.*?<b class="tsh-badge old">1<\/b><\/a>/);
     expect(t).toContain('class="tsh-tab tsh-mid" data-tsh="menu" aria-haspopup="dialog" aria-expanded="false"');
     // อยู่หน้าไหนก็ตามที่เข้าจากเมนู = ปุ่มเมนูติดไฟ (รวมตารางกะ / เติมน้ำมัน / พาสปอร์ต)
-    for (const active of ['roster', 'pickup', 'remind', 'store', 'fuel', 'skill', 'tasks', 'team', 'setup']) {
+    for (const active of ['roster', 'pickup', 'remind', 'store', 'fuel', 'skill', 'announce', 'tasks', 'team', 'setup']) {
       expect(S.tabsHtml({ base: BASE, active }), active).toContain('class="tsh-tab tsh-mid on"');
     }
     expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-mid on');
@@ -446,7 +446,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     const { S } = shell();
     const names = (o) => [...S.sheetHtml({ base: BASE, ...o }).matchAll(/<\/i><span>([^<]+)<\/span>/g)].map((m) => m[1]);
     expect(names({ role: 'staff' })).toEqual(['ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ', 'เตือนปิดกะ', 'ตารางกะ']);
-    expect(names({ role: 'head', head: true })).toEqual(['ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ', 'เตือนปิดกะ', 'เติมน้ำมัน', 'ตารางกะ', 'งานหัวหน้า', 'สมาชิกทีม', 'ตั้งค่า']);
+    expect(names({ role: 'head', head: true })).toEqual(['ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ', 'เตือนปิดกะ', 'เติมน้ำมัน', 'ตารางกะ', 'ประกาศทีม', 'งานหัวหน้า', 'สมาชิกทีม', 'ตั้งค่า']);
     const head = S.sheetHtml({ base: BASE, role: 'head', head: true });
     expect([...head.matchAll(/class="tsh-gh">([^<]+)</g)].map((m) => m[1])).toEqual(['งานประจำวัน', 'ของหัวหน้า']);
     expect([...S.sheetHtml({ base: BASE, role: 'staff' }).matchAll(/class="tsh-gh"/g)]).toHaveLength(1);
@@ -587,12 +587,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 9 หน้าของแอปทีม (หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 10 หน้าของแอปทีม (ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['fuel/index.html', 'index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['announce/index.html', 'fuel/index.html', 'index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

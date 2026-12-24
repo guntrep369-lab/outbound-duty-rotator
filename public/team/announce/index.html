@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ประกาศทีม — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<link rel="stylesheet" href="announce.css">
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="announce"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<script src="../pickup/pickup.js"></script><!-- ย่อรูปก่อนส่ง (pickup-draw.js ใช้ fitSize) -->
+<script src="../pickup/pickup-draw.js"></script>
+<script src="announce.js"></script>
+<script src="announce-db.js"></script>
+<!-- ประกาศทีม — ฐานข้อมูล team_ann / team_ann_to (supabase/team.sql) · ตัวคิด announce.js · คนอ่านเห็นในหน้าวันนี้ (team/index.html) -->
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{ --fld-bg:#FFFFFF; --fld-bd:#BFC9D9; --fld-ring:rgba(79,70,229,.18); --warn:#B45309 }
+html.tm-dark{ --fld-bg:#182235; --fld-bd:#3B4B69; --fld-ring:rgba(129,140,248,.30); --warn:#FBBF24 }
+body{margin:0;font-family:var(--wms-font);color:var(--wms-text)}
+.aa-headrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.aa-headrow .mod-title{flex:1;min-width:200px}
+.aa-state{font-size:12px;color:var(--wms-muted)}
+.aa-state.err{color:var(--wms-danger);font-weight:600}
+.aa-main{padding:14px 20px 40px;max-width:1040px}
+.aa-cols{display:grid;gap:14px;align-items:start}
+.aa-cols>div{min-width:0}
+.btn{font:inherit;font-size:14px;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:10px;padding:6px 14px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:var(--wms-primary);color:var(--wms-primary)}
+.btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff;font-weight:700}
+.btn.pri:hover{background:var(--wms-primary-dark);border-color:var(--wms-primary-dark);color:#fff}
+.btn.big{width:100%;min-height:52px;font-size:17px;border-radius:12px}
+.btn.wide{width:100%;min-height:46px;font-size:15px;margin-top:12px}
+.btn.bad{color:var(--wms-danger);border-color:var(--wms-danger)}
+.btn.quiet{border-color:transparent;background:none;color:var(--wms-muted);font-size:13.5px;text-decoration:underline}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,.seg button:focus-visible,.old summary:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.box{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h3{margin:0;font-size:16px}
+#live .box{scroll-margin-top:72px}
+.inp{display:block;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--fld-bd);border-radius:10px;background:var(--fld-bg);color:var(--wms-text);font:inherit;font-size:16px;line-height:1.55;resize:vertical}
+.inp:focus{outline:0;border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--fld-ring)}
+.inp.bad{border-color:#DC2626}
+html.tm-dark .inp{color-scheme:dark}
+.cnt{float:right;font-size:12.5px;color:var(--wms-muted);font-variant-numeric:tabular-nums}
+.err{margin:6px 0 0;color:var(--wms-danger);font-size:14px;font-weight:600}
+.err:empty{display:none}
+.lb{display:block;margin:14px 0 6px;font-size:13.5px;font-weight:600;color:var(--wms-muted)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:84px;min-height:46px;padding:4px 10px;border:1px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:15px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--wms-primary);background:var(--wms-primary-light);color:var(--wms-primary);font-weight:700}
+.seg button small{display:block;font-size:12.5px;font-weight:400;color:var(--wms-muted);overflow-wrap:anywhere}
+.seg.col button{flex:1 1 100%;padding:8px 12px;text-align:left}
+.note{margin:10px 0 0;font-size:13.5px;line-height:1.55;color:var(--wms-muted)}
+.note.warn{color:var(--warn);font-weight:600}
+.pic{display:flex;align-items:center;gap:10px;margin:14px 0}
+.pic label.btn{min-height:46px;position:relative;overflow:hidden}
+.pic label.btn:focus-within{outline:2px solid var(--wms-primary);outline-offset:2px}
+.pic input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pic label img{width:26px;height:26px;object-fit:contain}
+.pic .thumb{width:84px;height:84px;border-radius:10px;object-fit:cover;border:1px solid var(--wms-border)}
+.img-gone{display:none!important}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.top b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.msg{margin-top:2px;padding:10px 12px;border-radius:10px;background:var(--wms-surface2)}
+.msg small{display:block;margin-top:6px;font-size:12.5px;color:var(--wms-muted)}
+.done{margin:12px 0 0;font-size:14.5px;font-weight:600;color:var(--wms-success)}
+.off{margin-top:8px;text-align:center}
+.off p{margin:0 0 8px;font-size:14px}
+.off .two{display:flex;gap:8px}
+.off .two .btn{flex:1;min-height:46px}
+.old{border-top:1px solid var(--wms-border)}
+.old:first-of-type{border-top:0}
+.old summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 2px;cursor:pointer;list-style:none}
+.old summary::-webkit-details-marker{display:none}
+.old summary span{flex:1;min-width:0}
+.old summary b{display:block;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.old summary small{display:block;margin-top:2px;font-size:12.5px;color:var(--wms-muted)}
+.old summary::after{content:"";flex-shrink:0;width:8px;height:8px;margin:-4px 6px 0 0;border:solid var(--wms-faint);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.old[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.old[open] summary b{color:var(--wms-muted)}
+.old>div{padding:0 0 14px}
+.empty{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--wms-muted)}
+.empty img{width:72px;height:72px;object-fit:contain}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#065F46;color:#fff;padding:11px 18px;border-radius:12px;font-size:14.5px;font-weight:600;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.3);width:max-content;max-width:calc(100% - 32px);display:none}
+.toast.on{display:block}
+@media(min-width:900px){ .aa-cols{grid-template-columns:minmax(0,430px) minmax(0,1fr)} }
+@media(max-width:1023px){ html.tsh-on .toast{bottom:calc(92px + env(safe-area-inset-bottom))} }
+@media(max-width:640px){ .aa-main{padding:10px 10px 30px} }
+</style>
+<link rel="stylesheet" href="../team-dark.css">
+</head>
+<body data-wms-module="announce">
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+  <div class="mod-head">
+    <div class="aa-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/tab-megaphone.webp" alt="" width="38" height="38" onerror="this.classList.add('img-gone')"></div>
+        <div>
+          <h2>ประกาศทีม</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ส่งแล้วขึ้นบนสุดของหน้าวันนี้ของทุกคนที่เลือก แต่ละคนกดรับทราบเอง · คนที่เปิดรับเตือนไว้ มือถือจะเด้งด้วย (ไม่มีข้อความประกาศบนจอล็อก) · ครบวันที่ตั้งไว้แล้วหายเอง</p>
+        </div>
+      </div>
+      <span id="aa-state" class="aa-state" role="status"></span>
+      <button type="button" class="btn" id="b-reload" aria-label="โหลดใหม่">↻</button>
+    </div>
+  </div>
+  <div class="aa-main" role="main" data-main>
+    <div class="box" id="nohead" hidden>
+      <p class="note" style="margin:0 0 12px">หน้านี้ของหัวหน้า — ประกาศที่ส่งถึงคุณอยู่บนสุดของหน้าวันนี้</p>
+      <a class="btn pri" id="gohome" href="../">ไปหน้าวันนี้</a>
+    </div>
+    <div class="aa-cols" id="head" hidden>
+      <div>
+        <form class="box" id="comp" novalidate>
+          <span class="cnt" id="a-cnt" aria-hidden="true"></span>
+          <h3><label for="a-body">เขียนประกาศ</label></h3>
+          <textarea class="inp" id="a-body" rows="4" maxlength="300" aria-describedby="a-err" placeholder="พิมพ์สั้น ๆ ให้อ่านรู้เรื่องทันที"></textarea>
+          <p class="err" id="a-err" role="alert"></p>
+          <span class="lb" id="l-to">ส่งถึง</span>
+          <div class="seg" id="a-to" role="group" aria-labelledby="l-to"></div>
+          <div id="a-span" hidden></div>
+          <span class="lb" id="l-til">แสดงถึง</span>
+          <div class="seg" id="a-til" role="group" aria-labelledby="l-til"></div>
+          <p class="note" id="a-note" role="status"></p>
+          <div class="pic" id="a-pic"></div>
+          <button type="submit" class="btn pri big" id="a-send">ส่งประกาศ</button>
+        </form>
+      </div>
+      <div>
+        <div id="live"></div>
+        <div class="box" id="olds" hidden><h3>ที่ผ่านมา</h3><div id="old"></div><button type="button" class="btn wide" id="b-more" hidden>ดูเก่ากว่านี้</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">import { mountMotion } from '../../wms-motion.js'; mountMotion(document, '../../');</script>
+<script>
+(function () {
+  'use strict';
+  var AN = window.TeamAnn, G = window.TeamGate;
+  var ROSTER_KEY = 'wms:team:roster', SYNC_KEY = 'wms:team:sync', DRAFT = 'wms:team:annDraft', PAGE = 20;
+  var $ = function (id) { return document.getElementById(id); }, esc = AN.esc;
+  function errText(e) { return e && e.team ? e.message : (window.TeamDB ? TeamDB.thai(e) : String(e && e.message || e)); }
+  function hhmm(ts) { return new Date(ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }); }
+  function today() { return AN.bkk(Date.now()); }
+
+  var db = null, api = null, sync = null, R = readRoster(), members = [], known = false, list = [], more = false, loadedAt = 0;
+  /* ร่างที่กำลังเขียน — id เดิมตลอดจนกว่าจะส่งสำเร็จ (เน็ตหลุดแล้วกดซ้ำ ไม่เบิ้ล) · เก็บไว้ในแท็บ เผื่อมือถือโหลดหน้าใหม่ตอนถ่ายรูป (รูปไม่เก็บ) */
+  var F = draft(), pic = null;                         // pic = {name, blob, src, up: ขึ้นแล้ว}
+  var ask = '', res = {}, urls = {};                   // ask = ประกาศที่กำลังถามว่าถอนไหม · res[id] = ผลเตือนซ้ำ · urls[id] = รูปที่กดดูแล้ว
+
+  function uuid() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    var h = Array.from(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function fresh() { return { id: uuid(), body: '', aud: 'all', days: 2, span: '' }; }
+  function draft() {
+    try { var d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (d && AN.UUID_RE.test(d.id) && typeof d.body === 'string') return Object.assign(fresh(), d); } catch (e) {}
+    return fresh();
+  }
+  function keepDraft() { try { sessionStorage.setItem(DRAFT, JSON.stringify(F)); } catch (e) {} }
+  function readRoster() { try { var d = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+
+  var toastT = 0;
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.className = 'toast on'; clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, 4000); }
+  function state(t, bad) { var el = $('aa-state'); el.textContent = t; el.className = 'aa-state' + (bad ? ' err' : ''); }
+  async function busy(btn, fn) {
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try { return await fn(); } finally { btn.disabled = false; }
+  }
+  /** วาดเฉพาะตอนเปลี่ยนจริง — โหลดซ้ำทุกครึ่งนาทีแล้วปุ่ม / รายการที่กางอยู่ไม่กระพริบ */
+  function put(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+
+  /* ── เขียนประกาศ ── */
+  function seg(el, opts, cur, attr) {
+    put(el, opts.map(function (o) { return '<button type="button" ' + attr + '="' + esc(o.v) + '" aria-pressed="' + (o.v === String(cur)) + '">' + esc(o.t) + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</button>'; }).join(''));
+  }
+  function nick(name) {
+    var m = members.filter(function (x) { return x.active && x.emp === name; })[0], p = (R && Array.isArray(R.employees) ? R.employees : []).filter(function (x) { return x && x.name === name; })[0];
+    return (m && m.name) || (p && p.nick) || name;
+  }
+  /** ชุดคนที่เลือก: {emps, err, spans} · กะเดียวแต่คาบสลับกลางช่วง = ต้องเลือกก่อนว่าชุดไหน */
+  function who() {
+    if (F.aud === 'all') return { emps: null, spans: [] };
+    var sp = AN.spans(R, today(), F.days, F.aud);
+    if (!sp.length) return { emps: [], spans: sp, err: 'ตารางกะยังไม่มีช่วงนี้ — ส่งถึงทุกคนแทน' };
+    if (sp.length === 1) return { emps: sp[0].names, spans: sp };
+    var x = sp.filter(function (s) { return s.from === F.span; })[0];
+    return { emps: x ? x.names : null, spans: sp, err: x ? '' : 'เลือกก่อนว่าคนกะนี้ของวันไหน', pick: !x };
+  }
+  function spanText(s) { var a = AN.untilText(s.from, today()); return s.from === s.to ? a : a + ' – ' + AN.untilText(s.to, today()); }
+  function drawForm() {
+    var names = AN.shifts(R, today());
+    if ($('a-body').value !== F.body) $('a-body').value = F.body;
+    $('a-cnt').textContent = AN.len(F.body) + '/' + AN.MAX;
+    seg($('a-to'), [{ v: 'all', t: 'ทุกคน' }].concat(names.map(function (s) { return { v: s.id, t: s.name }; })), F.aud, 'data-to');
+    seg($('a-til'), AN.DAYS.map(function (d) { return { v: String(d.n), t: d.label }; }), F.days, 'data-til');
+    var w = who(), sp = $('a-span'), til = AN.tilText(AN.untilOf(Date.now(), F.days), today());
+    sp.hidden = w.spans.length < 2;
+    put(sp, sp.hidden ? '' : '<span class="lb" id="l-span">ช่วงนี้มีสลับกะ — หมายถึงคนกะนี้ของวันไหน</span><div class="seg col" role="group" aria-labelledby="l-span">' + w.spans.map(function (s) {
+      return '<button type="button" data-span="' + s.from + '" aria-pressed="' + (s.from === F.span) + '">' + esc(spanText(s)) + '<small>' + esc(s.names.map(nick).join(' · ') || 'ไม่มีคน') + '</small></button>';
+    }).join('') + '</div>');
+    var note = $('a-note'), t = known && !w.err ? AN.targets(members, w.emps, R) : null;
+    note.className = 'note' + (w.err && !w.pick ? ' warn' : '');
+    note.textContent = w.err && !w.pick ? w.err : !t ? '' : 'ถึง ' + t.to.length + ' คน' + (F.aud === 'all' ? '' : ' (' + t.to.join(' · ') + ')') + ' · ' + til +
+      (t.none.length ? ' · ยังไม่มีบัญชี ต้องบอกเอง: ' + t.none.join(' · ') : '');
+  }
+  function drawPic() {
+    $('a-pic').innerHTML = pic ? '<img class="thumb" alt="รูปที่แนบ" src="' + esc(pic.src) + '"><button type="button" class="btn" data-pic-x>เอารูปออก</button>'
+      : '<label class="btn"><img src="../art/btn-camera.webp" alt="" onerror="this.classList.add(\'img-gone\')">แนบรูป<input type="file" accept="image/*" aria-label="แนบรูป"></label>';
+  }
+  function err(t, bad) { $('a-err').textContent = t ? '⚠ ' + t : ''; $('a-body').classList.toggle('bad', !!bad); $('a-body').setAttribute('aria-invalid', String(!!bad)); }
+  /** เอารูปออก — ขึ้นไปแล้วแต่ยังไม่ได้ส่งประกาศ ลบทิ้งด้วย */
+  function dropPic() {
+    if (!pic) return;
+    if (pic.up && api) api.drop(F.id, pic.name).catch(function () {});
+    URL.revokeObjectURL(pic.src); pic = null;
+  }
+  $('a-body').addEventListener('input', function () { F.body = this.value; $('a-cnt').textContent = AN.len(F.body) + '/' + AN.MAX; err(''); keepDraft(); });
+  $('comp').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var a = function (n) { return b.getAttribute(n); }, sel = '';
+    if (a('data-to')) { F.aud = a('data-to'); F.span = ''; sel = '[data-to="' + F.aud + '"]'; }
+    else if (a('data-til')) { F.days = +a('data-til'); F.span = ''; sel = '[data-til="' + F.days + '"]'; }
+    else if (a('data-span')) { F.span = a('data-span'); sel = '[data-span="' + F.span + '"]'; }
+    else if (b.hasAttribute('data-pic-x')) { dropPic(); drawPic(); $('a-pic').querySelector('input').focus(); return; }
+    else return;
+    err(''); keepDraft(); drawForm();
+    var x = $('comp').querySelector(sel); if (x) x.focus({ preventScroll: true });
+  });
+  $('a-pic').addEventListener('change', async function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    err('');
+    try {
+      var s = await PickupDraw.shrink(f, 1280);
+      if (s.blob.size > 1000000) s = await PickupDraw.shrink(f, 800);
+      dropPic();
+      pic = { name: uuid().replace(/-/g, '').slice(0, 12) + '.jpg', blob: s.blob, src: URL.createObjectURL(s.blob), up: false };
+    } catch (e) { err('เปิดรูปนี้ไม่ได้ ลองรูปอื่น'); }
+    drawPic();
+  });
+  $('comp').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!api) return;
+    var w = who();
+    if (!AN.cleanBody(F.body)) { err('พิมพ์ข้อความก่อน', true); $('a-body').focus(); return; }
+    if (w.err) { err(w.err); $('a-err').scrollIntoView({ block: 'center' }); return; }
+    var s = AN.shifts(R, today()).filter(function (x) { return x.id === F.aud; })[0];
+    var p = { id: F.id, body: F.body, aud: F.aud, aud_name: s ? s.name : '', emps: w.emps, days: F.days, pic: pic ? pic.name : '' };
+    err('');
+    busy($('a-send'), async function () {
+      try {
+        if (pic && !pic.up) { await api.upload(F.id, pic.name, pic.blob); pic.up = true; }
+        var r = await api.send(p), n = r.ann.to.length;
+        if (pic) { URL.revokeObjectURL(pic.src); pic = null; }
+        F = fresh(); keepDraft(); $('a-body').blur();
+        list = [r.ann].concat(list.filter(function (a) { return a.id !== r.ann.id; })); loadedAt = Date.now();
+        drawForm(); drawPic(); drawList();
+        toast('✓ ส่งแล้ว ถึง ' + n + ' คน' + (r.push ? ' · เด้งมือถือ ' + r.push + ' คน' : ''));
+        var el = $('live').firstElementChild;
+        if (el && el.getBoundingClientRect().top > innerHeight - 200) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) { err(errText(e)); reload(); }
+    });
+  });
+
+  /* ── ใครอ่านแล้ว ── */
+  function liveHtml(a) {
+    var t = AN.tally(a), id = esc(a.id), wait = Math.ceil((a.wait * 1000 - (Date.now() - loadedAt)) / 60000), full = a.remind_n >= AN.TIMES, h = '',
+      said = res[a.id] ? '<p class="note" role="status">' + esc(res[a.id]) + '</p>' : '';
+    if (!t.left.length) h = '<p class="done">✓ อ่านครบทุกคนแล้ว</p>';
+    else {
+      if (t.tell.length) h += '<p class="note">🔕 ยังไม่เปิดรับเตือน จะเห็นตอนเข้าแอป</p>';
+      if (t.can) h += '<button type="button" class="btn wide" data-remind="' + id + '"' + (wait > 0 || full ? ' disabled' : '') + '>🔔 เตือนคนที่ยังไม่อ่าน</button>' + said +
+        (full ? '<p class="note">เตือนครบ ' + AN.TIMES + ' ครั้งแล้ว ที่เหลือบอกเองดีกว่า</p>' : wait > 0 ? '<p class="note">เตือนซ้ำได้อีกใน ' + wait + ' นาที</p>' : '');
+      else h += said + '<p class="note warn">เหลือ ' + t.tell.length + ' คน เตือนผ่านมือถือไม่ได้ ต้องบอกเอง</p>';
+    }
+    h += '<div class="off">' + (ask === a.id ? '<p>ถอนแล้วจะไม่มีใครเห็นประกาศนี้อีก</p><div class="two"><button type="button" class="btn" data-off-no>ไม่ถอน</button><button type="button" class="btn bad" data-off-yes="' + id + '">ถอนเลย</button></div>'
+      : '<button type="button" class="btn quiet" data-off="' + id + '">ถอนประกาศนี้</button>') + '</div>';
+    return '<section class="box" data-id="' + id + '" aria-label="ใครอ่านแล้ว"><div class="top"><h3>ใครอ่านแล้ว</h3><b>' + t.read + ' จาก ' + t.n + ' คน</b></div>' + AN.barHtml(t) +
+      msgHtml(a) + AN.whoHtml(a) + h + '</section>';
+  }
+  function msgHtml(a) {
+    return '<div class="msg"><p class="an-body">' + esc(a.body) + '</p><small>ส่งถึง' + esc(AN.audText(a)) + ' · ' + esc(AN.tilText(a.until, today())) + ' · ส่ง ' + esc(AN.whenText(a.at)) + '</small>' +
+      (!a.pic || a.off_at ? '' : urls[a.id] ? '<a class="an-pic" href="' + esc(urls[a.id]) + '" target="_blank" rel="noopener" aria-label="ดูรูปเต็ม"><img alt="รูปที่แนบมากับประกาศ" src="' + esc(urls[a.id]) + '"></a>'
+        : '<button type="button" class="btn quiet" data-show="' + esc(a.id) + '">ดูรูปที่แนบ</button>') + '</div>';
+  }
+  function drawList() {
+    var live = list.filter(function (a) { return a.live; }), old = list.filter(function (a) { return !a.live; });
+    put($('live'), live.map(liveHtml).join('') || '<div class="box empty"><img src="../art/empty-log.webp" alt="" onerror="this.classList.add(\'img-gone\')"><span>ตอนนี้ไม่มีประกาศที่แสดงอยู่<br>ส่งแล้วจะเห็นตรงนี้ว่าใครอ่านแล้ว</span></div>');
+    var open = [].map.call($('old').querySelectorAll('details[open]'), function (d) { return d.getAttribute('data-id'); });
+    $('olds').hidden = !old.length && !more;
+    put($('old'), old.map(function (a) {
+      var t = AN.tally(a);
+      return '<details class="old" data-id="' + esc(a.id) + '"' + (open.indexOf(a.id) >= 0 ? ' open' : '') + '><summary><span><b>' + esc(a.body) + '</b><small>' + esc(AN.whenText(a.at)) + ' · อ่าน ' + t.read + ' จาก ' + t.n + ' คน' +
+        (a.off_at ? ' · ถอนแล้ว' : '') + '</small></span></summary><div>' + msgHtml(a) + AN.whoHtml(a) + '</div></details>';
+    }).join(''));
+    $('b-more').hidden = !more;
+  }
+  function swap(a) { list = list.map(function (x) { return x.id === a.id ? a : x; }); loadedAt = Date.now(); drawList(); }
+  $('head').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || !api) return;
+    var a = function (n) { return b.getAttribute(n); }, id;
+    if ((id = a('data-off'))) { ask = id; drawList(); var y = $('live').querySelector('[data-off-no]'); if (y) y.focus(); return; }
+    if (b.hasAttribute('data-off-no')) { id = ask; ask = ''; drawList(); var o = $('live').querySelector('[data-off="' + id + '"]'); if (o) o.focus(); return; }
+    if ((id = a('data-off-yes'))) return void busy(b, async function () {
+      try {
+        var x = await api.off(id);
+        if (x.pic) api.drop(id, x.pic).catch(function () {});       // รูปของที่ถอนแล้วไม่เก็บไว้
+        ask = ''; delete res[id]; swap(x); toast('✓ ถอนประกาศแล้ว');
+      } catch (e) { res[id] = '⚠ ' + errText(e); ask = ''; drawList(); }
+    });
+    if ((id = a('data-remind'))) return void busy(b, async function () {
+      try { var r = await api.remind(id); res[id] = AN.remindText(r.push, r.tell); swap(r.ann); }
+      catch (e) { res[id] = '⚠ ' + errText(e); drawList(); }
+    });
+    if ((id = a('data-show'))) return void busy(b, async function () {
+      var x = list.filter(function (y) { return y.id === id; })[0];
+      try { urls[id] = await api.url(id, x.pic); drawList(); }
+      catch (e) { b.textContent = '⚠ ' + errText(e); }
+    });
+  });
+
+  async function reload() {
+    if (!api) return;
+    try {
+      var r = await Promise.all([api.list(null, PAGE), db.members()]);
+      var last = r[0][r[0].length - 1], keep = last ? list.filter(function (a) { return a.at < last.at && !r[0].some(function (x) { return x.id === a.id; }); }) : [];
+      if (!keep.length) more = r[0].length === PAGE;
+      list = r[0].concat(keep); members = r[1]; known = true; loadedAt = Date.now();
+      state('☁ ล่าสุด ' + hhmm(loadedAt));
+    } catch (e) { state('⚠ ' + errText(e) + ' · กด ↻ ลองใหม่', true); }
+    drawForm(); drawList();
+  }
+  $('b-reload').addEventListener('click', function () { if (!api) return; state('⏳ กำลังโหลด…'); reload(); if (sync) sync.poll(); });
+  $('b-more').addEventListener('click', function () {
+    busy(this, async function () {
+      try { var r = await api.list(list[list.length - 1].at, PAGE); list = list.concat(r); more = r.length === PAGE; drawList(); }
+      catch (e) { state('⚠ ' + errText(e), true); }
+    });
+  });
+
+  /* ── เริ่ม ── */
+  state('⏳ กำลังต่อแอปทีม…');
+  G.ready.then(function (r) {
+    db = r.db;
+    if (r.role !== 'head') { state(''); $('b-reload').hidden = true; $('gohome').href = '../' + G.q(); $('nohead').hidden = false; return; }
+    api = TeamAnnDB.open(db);
+    $('head').hidden = false;
+    drawForm(); drawPic(); drawList();
+    // ตารางกะ (ใครอยู่กะไหน · ชื่อกะ) — ดึงก้อนที่เปลี่ยนลงเครื่อง หน้านี้ไม่แก้ตารางกะ
+    if (window.TeamSync) {
+      sync = TeamSync.create({
+        ready: G.ready,
+        project: function () { return G.demo() ? 'demo' : ((window.TEAM_CONFIG && TEAM_CONFIG.url) || ''); },
+        key: SYNC_KEY,
+        store: { getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                 setItem: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } },
+        me: function () { return G.name(); },
+        get: function () { return readRoster() || {}; },
+        put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(ROSTER_KEY, JSON.stringify(o)); } catch (e) {} R = o; drawForm(); return {}; },
+        ask: function (m) { return confirm(m); },
+        canApply: function () { return true; },
+        status: function () {},
+      });
+      sync.poll();
+    }
+    reload();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { reload(); if (sync) sync.poll(); } });
+    setInterval(function () { if (!document.hidden) reload(); }, 30000);
+  });
+  window.addEventListener('storage', function (e) { if (e.key === ROSTER_KEY) { R = readRoster(); if (api) drawForm(); } });
+})();
+</script>
+</body>
+</html>

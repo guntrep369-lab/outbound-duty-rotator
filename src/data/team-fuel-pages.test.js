@@ -63,7 +63,7 @@ describe('หน้าวันนี้ (team/index.html) — การ์ด�
   });
   it('ไฟล์สำรอง ⬇ รวมเติมน้ำมัน · ?next= พากลับหน้าเติมน้ำมันได้', () => {
     expect(html).toContain('fu = await FuelDB.open(db).exportRows();');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce)(?:&|$)/');
   });
 });
 

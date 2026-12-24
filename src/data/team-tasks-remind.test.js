@@ -222,5 +222,9 @@ describe('หน้าแอป', () => {
     const push = (d) => on.push({ data: { json: () => d }, waitUntil: () => {} });
     push({ kind: 'task', tag: 'task|2026-12-20', url: './#tasks' }); push({ kind: 'end', tag: 'end|x', url: 'shiftlog/' });
     expect(shown.map((o) => [o.tag, o.data.url])).toEqual([['task', 'https://x.test/team/#tasks'], ['end|x', 'https://x.test/team/shiftlog/']]);
+    // ประกาศทีม: เตือนซ้ำแทนอันเดิมของประกาศเดียวกัน คนละประกาศไม่ทับกัน
+    shown.length = 0;
+    push({ kind: 'ann', tag: 'ann|a1', url: './#ann' }); push({ kind: 'ann', tag: 'ann|a1|2', url: './#ann' }); push({ kind: 'ann', tag: 'ann|b2', url: './#ann' });
+    expect(shown.map((o) => [o.tag, o.data.url])).toEqual([['ann|a1', 'https://x.test/team/#ann'], ['ann|a1', 'https://x.test/team/#ann'], ['ann|b2', 'https://x.test/team/#ann']]);
   });
 });

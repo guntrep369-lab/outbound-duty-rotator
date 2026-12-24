@@ -27,10 +27,24 @@ alter default privileges in schema public grant all on functions to anon, authen
 create publication supabase_realtime;
 `;
 
-/** ฐานใหม่ + วาง team.sql แล้ว · as(uid | 'anon' | 'owner') สลับคนที่เรียก */
-export async function teamPg(users = []) {
+/** Storage จำลองพอให้ RLS ทำงาน — อัปโหลด = insert แถว · ลบ = delete แถว แบบที่ Storage API ทำในนามคนที่ล็อกอิน */
+export const STORAGE = `
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], created_at timestamptz default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id),
+  name text not null, owner uuid, created_at timestamptz default now(), unique (bucket_id, name));
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
+grant select on storage.buckets to authenticated;
+`;
+
+/** ฐานใหม่ + วาง team.sql แล้ว · as(uid | 'anon' | 'owner') สลับคนที่เรียก · opt.storage = มี Storage จำลองด้วย */
+export async function teamPg(users = [], opt = {}) {
   const db = new PGlite();
   await db.exec(STUB);
+  if (opt.storage) await db.exec(STORAGE);
   await db.exec(SQL);
   for (const [id, email] of users) await db.query('insert into auth.users values ($1, $2)', [id, email]);
   async function as(uid) {
