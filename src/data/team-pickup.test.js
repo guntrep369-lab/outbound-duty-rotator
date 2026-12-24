@@ -372,10 +372,12 @@ describe('📊 สรุปเดือน (monthSum / monthSheets / monthRows)'
   it('Excel: ทุกคัน (เก่าก่อน) + สรุปเทียบเดือนก่อน', () => {
     const s = P.monthSum(rows, '2026-12'), p = P.monthSum([rec('a', 5, 9, { at: new Date(2026, 10, 5, 9).toISOString() })], '2026-11');
     const x = P.monthSheets(s, p);
-    expect(x.list[0]).toEqual(['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น']);
+    expect(x.list[0]).toEqual(['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น', 'แก้ไขหลังบันทึก']);
     expect(x.list).toHaveLength(6);
-    expect(x.list[3]).toEqual(['2026-12-03', '14:05', 'CR-90001, CR-90009', 2, 'ลูกค้ารับเอง', '', 1, '1กข 1000', 'ไรเดอร์', 'บอล', '', '', 'ครบ']);
-    expect(x.list[4].slice(10)).toEqual(['มีปัญหา', 'กล่องบุบ', 'ยังไม่ครบ']);
+    expect(x.list[3]).toEqual(['2026-12-03', '14:05', 'CR-90001, CR-90009', 2, 'ลูกค้ารับเอง', '', 1, '1กข 1000', 'ไรเดอร์', 'บอล', '', '', 'ครบ', '']);
+    expect(x.list[4].slice(10)).toEqual(['มีปัญหา', 'กล่องบุบ', 'ยังไม่ครบ', '']);
+    const ed = P.monthSheets(P.monthSum([rec('e', 4, 9, { boxes: 3, fixes: [{ at: at(4, 10), by: 'หัวหน้า', why: 'นับกล่องผิด', old: { boxes: 2 }, new: { boxes: 3 } }] })], '2026-12'));
+    expect(ed.list[1][13]).toBe('1 ครั้ง · ล่าสุด: นับกล่องผิด (กล่อง: 2 → 3)');
     expect(x.sum[0]).toEqual(['ส่งมอบด่วน · สรุปธันวาคม 2569']);
     expect(x.sum[2]).toEqual(['', 'ธ.ค. 2569', 'พ.ย. 2569']);
     expect(x.sum[3]).toEqual(['รถ (คัน)', 5, 1]);
@@ -422,5 +424,69 @@ describe('📊 สรุปเดือน — หน้าเว็บ', () => 
     const url = (h) => (h.match(/XLSX_URL\s*=\s*'([^']+)'/) || [])[1];
     expect(url(html)).toBe(url(read('team/shiftlog/index.html')));
     expect(read('team/pickup/pickup-draw.js')).toContain('monthCard: monthCard');
+  });
+});
+
+describe('✏️ แก้หลังบันทึก — ตัวคิด (canFix / fixDiff / fixPayload / fixLines / origOf)', () => {
+  const now = Date.parse('2026-12-24T10:00:00Z');
+  const R = (o = {}) => ({ id: ID, kind: 'app', app: 'Grab', orders: ['CR-90001'], boxes: 2, plate: '1กข 1000', bad: false, bad_note: '',
+    receiver: 'ไรเดอร์ Grab', at: '2026-12-24T08:00:00Z', mine: true, fixes: [], ...o });
+  it('ใครเห็นปุ่ม ✏️: หัวหน้า / หัวหน้ากะ ทุกคัน · พนักงาน ของตัวเองภายใน 24 ชม. · คนดู / ยังไม่ส่งขึ้น / ครบ 20 ครั้ง = ไม่เห็น', () => {
+    expect(P.canFix(R(), 'staff', now)).toBe(true);
+    expect(P.canFix(R({ mine: false }), 'staff', now)).toBe(false);
+    expect(P.canFix(R({ at: '2026-12-23T09:59:00Z' }), 'staff', now)).toBe(false);
+    expect(P.canFix(R({ at: '2026-12-23T10:00:00Z' }), 'staff', now)).toBe(true);
+    for (const role of ['head', 'lead']) expect(P.canFix(R({ mine: false, at: '2025-01-01T00:00:00Z' }), role, now), role).toBe(true);
+    expect(P.canFix(R(), 'viewer', now)).toBe(false);
+    expect(P.canFix(R({ local: true }), 'head', now)).toBe(false);
+    expect(P.canFix(R({ fixes: Array.from({ length: 20 }, () => ({})) }), 'head', now)).toBe(false);
+    expect([P.FIX_HOURS, P.FIX_MAX, P.WHY_MAX]).toEqual([24, 20, 100]);
+  });
+  it('fixDiff: ช่องที่ไม่ส่ง = คงเดิม · เก็บเฉพาะที่เปลี่ยน · ไม่ติ๊กปัญหา = ทิ้งหมายเหตุ · ไม่เปลี่ยน = แจ้ง', () => {
+    expect(P.fixDiff(R(), { boxes: 3 })).toEqual({ set: { kind: 'app', app: 'Grab', orders: ['CR-90001'], boxes: 3, plate: '1กข 1000', bad: false, bad_note: '', receiver: 'ไรเดอร์ Grab' },
+      old: { boxes: 2 }, new: { boxes: 3 } });
+    expect(P.fixDiff(R(), { kind: 'self', bad: true, bad_note: ' บุบ ' })).toMatchObject({ old: { kind: 'app', app: 'Grab', bad: false, bad_note: '' }, new: { kind: 'self', app: '', bad: true, bad_note: 'บุบ' } });
+    expect(P.fixDiff(R({ bad: true, bad_note: 'บุบ' }), { bad: false }).new).toEqual({ bad: false, bad_note: '' });
+    expect(() => P.fixDiff(R(), { orders: ['cr-90001'], plate: ' 1กข  1000 ' })).toThrow('ไม่มีอะไรเปลี่ยน');
+    expect(() => P.fixDiff(R(), { orders: [] })).toThrow('ใส่เลขออเดอร์อย่างน้อย 1 เลข');
+    expect(() => P.fixDiff(R(), { boxes: '3' })).toThrow('จำนวนกล่องต้องเป็น 1–999');
+    expect(() => P.fixDiff(R({ kind: 'self', app: '' }), { kind: 'app' })).toThrow('เลือกแอปขนส่ง');
+  });
+  it('fixPayload: ค่าในฟอร์ม → ส่งฐาน · base = ครั้งที่แก้ไปแล้ว · ชื่อผู้รับที่แอปเติมให้ เปลี่ยนตามประเภท', () => {
+    const d = { kind: 'self', app: 'Grab', appOther: '', orders: ['CR-90002'], boxes: 2, plate: '1กข  1000', receiver: 'ไรเดอร์ Grab', bad: false, badNote: 'ทิ้ง' };
+    expect(P.fixPayload(R({ fixes: [{}] }), d, '  พิมพ์   ผิด ')).toEqual({ id: ID, base: 1, why: 'พิมพ์ ผิด', kind: 'self', app: '', orders: ['CR-90002'], boxes: 2,
+      plate: '1กข 1000', bad: false, bad_note: '', receiver: 'ลูกค้ารับเอง' });
+    expect(P.fixPayload(R(), { ...d, kind: 'app', app: 'อื่นๆ', appOther: ' รถบริษัท ', receiver: 'คุณสมมติ' }, 'x')).toMatchObject({ app: 'รถบริษัท', receiver: 'คุณสมมติ' });
+    expect(P.fixPayload(R(), { ...d, kind: 'app', app: 'Lalamove', receiver: '' }, 'x').receiver).toBe('ไรเดอร์ Lalamove');
+  });
+  it('fixLines / origOf: ประวัติอ่านง่าย · ค่าตอนส่งมอบ (ข้อความที่ผู้รับเซ็น) ย้อนจากทุกครั้งที่แก้', () => {
+    expect(P.fixLines({ old: { kind: 'app', app: 'Grab', orders: ['CR-1'], boxes: 2 }, new: { kind: 'self', app: '', orders: ['CR-2', 'CR-3'], boxes: 3 } }))
+      .toEqual(['ประเภท: Grab → ลูกค้ารับเอง', 'เลขออเดอร์: CR-1 → CR-2, CR-3', 'กล่อง: 2 → 3']);
+    expect(P.fixLines({ old: { app: 'Grab' }, new: { app: 'Lalamove' } })).toEqual(['ประเภท: Grab → Lalamove']);
+    expect(P.fixLines({ old: { bad: false, bad_note: '' }, new: { bad: true, bad_note: 'บุบ' } })).toEqual(['กล่องมีปัญหา: ไม่มี → มี', 'หมายเหตุกล่อง: — → บุบ']);
+    expect(P.fixLines({ old: { plate: '', receiver: 'ก' }, new: { plate: '1กข 1', receiver: 'ข' } })).toEqual(['ทะเบียน: — → 1กข 1', 'ผู้รับ: ก → ข']);
+    const r = R({ boxes: 4, orders: ['CR-3'], fixes: [{ old: { boxes: 2, orders: ['CR-1'] }, new: { boxes: 3, orders: ['CR-2'] } }, { old: { boxes: 3, orders: ['CR-2'] }, new: { boxes: 4, orders: ['CR-3'] } }] });
+    expect(P.origOf(r)).toMatchObject({ boxes: 2, orders: ['CR-1'] });
+    expect(P.statement(P.origOf(r))).toBe('รับสินค้า 2 กล่อง ออเดอร์ CR-1 สภาพเรียบร้อย ครบตามจำนวน');
+    expect(P.origOf(R())).toMatchObject({ boxes: 2 });
+  });
+});
+
+describe('✏️ แก้หลังบันทึก — หน้าเว็บ', () => {
+  const html = read('team/pickup/index.html');
+  it('ปุ่ม ✏️ ตาม TeamPickup.canFix · ฟอร์มส่ง TeamPickup.fixPayload → api.fix · ต้องใส่เหตุผล · มีคนแก้ก่อน = โหลดใหม่', () => {
+    expect(html).toContain("var fixOk = T.canFix(r, role)");
+    expect(html).toContain('data-fix="');
+    expect(html).toContain('api.fix(T.fixPayload(FX.r, FX.d, FX.why))');
+    expect(html).toContain("if (!String(FX.why).trim()) { msg.textContent = 'ใส่เหตุผลที่แก้ก่อน");
+    expect(html).toContain("if (/แก้รายการนี้ไปก่อน/.test(msg.textContent)) load();");
+    expect(html).toContain('แก้เองได้ภายใน 24 ชม. หลังบันทึก — เกินแล้วให้หัวหน้าแก้ให้');
+  });
+  it('รายการที่แก้แล้วมีป้าย + ประวัติหลัง ⓘ · รูปส่ง LINE บอกการแก้และใช้ข้อความตอนส่งมอบ', () => {
+    expect(html).toContain('<span class="tag fixd">✏️ แก้แล้ว');
+    expect(html).toContain('ⓘ ประวัติการแก้');
+    const draw = read('team/pickup/pickup-draw.js');
+    expect(draw).toContain("'✏️ แก้ไขหลังบันทึก '");
+    expect(draw).toContain('P().statement(fx.length ? P().origOf(o) : o)');
   });
 });
