@@ -7,6 +7,10 @@
  *   fieldSel(el)      selector ของช่อง — ใช้ตอนช่องจะถูกวาดใหม่ก่อนเรียก fieldErr (จำไว้ก่อนวาด)
  *   fieldErrOff()     เอาข้อความแดงออก (เรียกตอนปิดฟอร์ม)
  *
+ *   phTg(ปุ่ม)       พับ / กางหัวข้อ [data-sec] บนมือถือ (.ph-tg ใน team-rows.css) — จอใหญ่กับตอนพิมพ์กางตลอด
+ *
+ *   monthStep(id, n) ปุ่ม ‹ › ข้างช่องเดือน (มือถือ) — เลื่อนไป n เดือน แล้วช่องส่ง change เหมือนคนเลือกเอง
+ *
  *   + กดปุ่มรัวๆ บนมือถือไม่ซูม (touch-action:manipulation เฉพาะปุ่ม / ช่องกรอก — สองนิ้วซูมหน้าได้เหมือนเดิม)
  *   + ช่องกรอกบนมือถือตัวหนังสือ 16px ทุกหน้า — เล็กกว่านี้ iPhone ซูมหน้าทั้งหน้าตอนแตะช่อง
  *     (ช่องที่ตั้งใจให้ใหญ่กว่า 16px ยกเว้นไว้ใน :not)
@@ -96,5 +100,17 @@
     G.addEventListener('scroll', place, true); G.addEventListener('resize', place);
     t.addEventListener('input', fieldErrOff, { once: true }); t.addEventListener('change', fieldErrOff, { once: true });
   }
+  function monthStep(id, n) {
+    var i = doc.getElementById(id), m = /^(\d{4})-(\d\d)$/.exec(i ? i.value : '');
+    if (!m) return;
+    var d = new Date(+m[1], +m[2] - 1 + n, 1), k = d.getMonth() + 1;
+    i.value = d.getFullYear() + '-' + (k < 10 ? '0' : '') + k;
+    i.dispatchEvent(new G.Event('change', { bubbles: true }));
+  }
+  function phTg(b, on) {
+    var c = b.closest('[data-sec]');
+    c.classList.toggle('open', on); b.setAttribute('aria-expanded', String(c.classList.contains('open')));
+  }
+  G.monthStep = monthStep; G.phTg = phTg;
   G.fieldErr = fieldErr; G.fieldSel = fieldSel; G.fieldErrOff = fieldErrOff;
 })(window);

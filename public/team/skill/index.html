@@ -257,6 +257,11 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   .bar select.inp{min-height:44px;border-radius:12px;font-size:14px;text-overflow:ellipsis} #g-skill{flex:none;width:112px}
   #p-log>.bar{flex-wrap:nowrap} #p-log>.bar>select{flex:1 1 0;min-width:0;padding:7px 6px}
   .banner{margin-bottom:8px}
+  /* ตั้งค่า: หัวข้อพับไว้ แตะแล้วกาง */
+  #p-setup>.h3{position:relative;margin:0 0 8px;padding:8px 34px 8px 12px;min-height:48px;box-sizing:border-box;border:1px solid var(--wms-border);border-radius:14px;background:var(--wms-surface);flex-wrap:wrap;gap:0 8px}
+  #p-setup>.h3:not(.open)>.muted,#p-setup>.h3:not(.open)+*,#p-setup>.h3:not(.open)+*+.bar{display:none}
+  #p-setup>.sticky-foot .err:empty{display:none}
+  #p-setup>.sticky-foot .btn{flex:1;min-height:46px;justify-content:center;border-radius:12px}
   .rq li{gap:8px} .rq-b{flex:1 0 100%} .rq-b .btn{flex:1;min-height:44px;justify-content:center;font-size:14px} .rq-b .btn.pri{flex:2}
   .tri{table-layout:fixed} .tri td,.tri th{white-space:normal} .tri .faint{display:block;font-size:12px}
   #r-note{margin-top:0} #r-month .h3{flex-wrap:wrap} #r-mon{min-height:40px!important;font-size:14px!important}
@@ -352,31 +357,31 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
 
 <!-- ═══ ตั้งค่า (หัวหน้า) ═══ -->
 <section id="p-setup" class="page">
-  <div class="h3">ทักษะ + เช็กลิสต์ทดสอบ <span class="muted" style="font-weight:400;font-size:12.5px">เช็กลิสต์ใส่บรรทัดละข้อ · ไม่ใช้แล้วเอาติ๊กออก (ประวัติยังอยู่)</span></div>
+  <div class="h3" data-sec>ทักษะ + เช็กลิสต์ทดสอบ <span class="muted" style="font-weight:400;font-size:12.5px">เช็กลิสต์ใส่บรรทัดละข้อ · ไม่ใช้แล้วเอาติ๊กออก (ประวัติยังอยู่)</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ ทักษะ + เช็กลิสต์ทดสอบ" onclick="phTg(this)"></button></div>
   <div class="wrap" style="max-height:none"><table class="t set-t sk pcard"><thead><tr><th>ทักษะ</th><th>เช็กลิสต์ (บรรทัดละข้อ)</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-skills"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-skill">＋ เพิ่มทักษะ</button></div>
 
-  <div class="h3">แต้ม</div>
+  <div class="h3" data-sec>แต้ม<button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ แต้ม" onclick="phTg(this)"></button></div>
   <div class="form box" id="s-pts"></div>
 
-  <div class="h3">ของรางวัล</div>
+  <div class="h3" data-sec>ของรางวัล<button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ ของรางวัล" onclick="phTg(this)"></button></div>
   <div class="wrap" style="max-height:none"><table class="t set-t rw pcard"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="num" title="ราคาจริง — นับงบเดือน">บาท</th><th class="num" title="แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด">จำกัด/เดือน</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-reward">＋ เพิ่มของรางวัล</button></div>
 
-  <div class="h3">แต้มลงข้อมูล + ร้านแลกแต้ม <span class="muted" style="font-weight:400;font-size:12.5px">แต้มคิดจากสมุดกะ — ได้เฉพาะที่กดจากบัญชีของตัวเอง · ลงช้าได้ 0 · น้องขอแลกของเองในแอป หัวหน้ากดให้ของ</span></div>
+  <div class="h3" data-sec>แต้มลงข้อมูล + ร้านแลกแต้ม <span class="muted" style="font-weight:400;font-size:12.5px">แต้มคิดจากสมุดกะ — ได้เฉพาะที่กดจากบัญชีของตัวเอง · ลงช้าได้ 0 · น้องขอแลกของเองในแอป หัวหน้ากดให้ของ</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ แต้มลงข้อมูล + ร้านแลกแต้ม" onclick="phTg(this)"></button></div>
   <div class="form box" id="s-auto"></div>
 
-  <div class="h3">แต้มพิเศษที่ใช้บ่อย <span class="muted" style="font-weight:400;font-size:12.5px">กดเลือกได้ตอนให้แต้มพิเศษ</span></div>
+  <div class="h3" data-sec>แต้มพิเศษที่ใช้บ่อย <span class="muted" style="font-weight:400;font-size:12.5px">กดเลือกได้ตอนให้แต้มพิเศษ</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ แต้มพิเศษที่ใช้บ่อย" onclick="phTg(this)"></button></div>
   <div class="wrap" style="max-height:none"><table class="t set-t bn pcard"><thead><tr><th>เพราะอะไร</th><th class="num">แต้ม</th><th></th></tr></thead><tbody id="s-bonus"></tbody></table></div>
   <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-bonus">＋ เพิ่ม</button></div>
 
-  <div class="h3">เป้าทีมต่อเดือน</div>
+  <div class="h3" data-sec>เป้าทีมต่อเดือน<button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ เป้าทีมต่อเดือน" onclick="phTg(this)"></button></div>
   <div class="form box">
     <label class="lbl">แสตมป์ทั้งทีม<input class="inp" id="s-goal-n" type="number" min="0" max="999" step="1" inputmode="numeric"></label>
     <label class="lbl full">ครบแล้วได้อะไร<input class="inp" id="s-goal-p" maxlength="60" autocomplete="off"></label>
   </div>
 
-  <div class="h3">คนที่ไม่เข้าร่วม <span class="muted" style="font-weight:400;font-size:12.5px">รายชื่อจากตารางกะ (ไม่มี OS) · ติ๊ก = ไม่ขึ้นตาราง เช่น หัวหน้าเอง</span></div>
+  <div class="h3" data-sec>คนที่ไม่เข้าร่วม <span class="muted" style="font-weight:400;font-size:12.5px">รายชื่อจากตารางกะ (ไม่มี OS) · ติ๊ก = ไม่ขึ้นตาราง เช่น หัวหน้าเอง</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ คนที่ไม่เข้าร่วม" onclick="phTg(this)"></button></div>
   <div class="box" id="s-hide"></div>
 
   <div class="sticky-foot">

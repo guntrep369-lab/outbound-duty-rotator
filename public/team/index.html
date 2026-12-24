@@ -17,6 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Outbound">
 <link rel="stylesheet" href="../wms-theme.css">
+<link rel="stylesheet" href="team-rows.css"><!-- แถว + แผ่นบนมือถือ -->
 <!--
   แอปของทีม Outbound เท่านั้น — แยกจาก WMS (ไม่มีหน้าเข้าระบบ wms-gate และไม่อยู่ในเมนู WMS)
   ข้อมูลอยู่บน Supabase ของทีมเอง (supabase/team.sql) ล็อกอินด้วยอีเมล + รหัสผ่าน
@@ -495,6 +496,84 @@ html.tm-dark .hw-now{color:#0B1220}
   .mem-t.pcard .m-ok{display:flex;gap:8px}
   .mem-t.pcard .m-ok .btn{flex:1}
 }
+/* มือถือ — ตารางในตั้งค่าเป็นการ์ด: ชื่อ · รายละเอียด · ปุ่มเต็มแถว */
+@media screen and (max-width:640px){
+  .tm-scroll:has(>.su-t){overflow:visible}
+  .su-t.pcard>tbody>tr{grid-template-columns:minmax(0,1fr);gap:5px;padding:11px 12px}
+  .su-t.pcard td{font-size:13px}
+  .su-t.pcard td b{font-size:14.5px}
+  .su-t.pcard td:has(>.btn){display:flex;gap:8px;margin-top:3px;text-align:left}
+  .su-t.pcard td>.btn{flex:1;min-height:44px;font-size:14px}
+  .su-t.pcard>tbody>tr:has(.btn):not(:has(.btn + .btn,input)){grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+  .su-t.pcard>tbody>tr:not(:has(.btn + .btn,input))>td:has(>.btn){grid-area:1/2/span 2;align-self:center;margin:0}
+  .su-t.pcard td>input.code{width:100%;min-height:44px;box-sizing:border-box}
+  .tk-e.pcard>tbody>tr{grid-template-columns:auto 52px minmax(0,1fr);gap:8px 10px;padding:12px}
+  .tk-e.pcard td:is(.tk-when,.tk-w,.end,[data-l]){grid-column:1/-1}
+  .tk-e.pcard td.end{display:flex;gap:8px;justify-content:flex-end}
+  .tk-e.pcard td.end .btn{min-width:56px;min-height:44px}
+  .tk-e.pcard td>:is(select,input[type=text]){width:100%;box-sizing:border-box;min-height:42px}
+  .tk-e.pcard td.tk-when{font-size:13.5px;line-height:2.6}
+  .tk-e.pcard td.tk-when>:is(select,input){width:auto;min-height:40px}
+  .tk-e.pcard input[type=checkbox]{width:24px;height:24px}
+}
+/* มือถือ (≤ 600px) — สมาชิกทีมเป็นแถว แตะ = แผ่นแก้ (team-members.js · แบบแถวอยู่ใน team-rows.css) · งานหัวหน้า: รายการขึ้นก่อน */
+@media screen and (max-width:600px){
+  .ph-off{display:none!important}
+  .mb-miss{margin-bottom:12px}
+  .mb-miss .btn{white-space:nowrap}
+  .mb-r{flex-shrink:0;padding:3px 10px;border-radius:99px;background:var(--wms-surface2);color:var(--wms-muted);font-size:12.5px;font-weight:600}
+  .mb-r.head{background:var(--wms-primary-light);color:var(--wms-primary-dark)}
+  .mb-r.lead{background:var(--ok-bg);color:var(--ok)}
+  .su-how{display:flex;align-items:center;min-height:44px;margin:-10px 0 6px;padding:0 4px;border:0;background:none;color:var(--wms-primary);font:600 13px/1 var(--wms-font);cursor:pointer}
+  .su-how[aria-expanded=false]+.tm-legend{display:none}
+  #mb-dlg{padding:0;border:0;background:var(--wms-surface);color:var(--wms-text);box-shadow:0 -10px 40px rgba(15,23,42,.25)}
+  #mb-dlg::backdrop{background:rgba(15,23,42,.5)}
+  #mb-form{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  #mb-form .dlg-h{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--wms-border)}
+  #mb-form .dlg-h b{flex:1;font-size:16px}
+  #mb-form .x{border:0;border-radius:12px;background:none;color:var(--wms-muted);cursor:pointer}
+  #mb-form .dlg-b{display:grid;gap:14px;padding:14px 16px;overflow-y:auto}
+  #mb-form .dlg-f{display:flex;gap:8px;border-top:1px solid var(--wms-border)}
+  #mb-form .tm-msg{min-height:0;margin:0;padding:0 16px}
+  #mb-form .tm-msg:not(:empty){padding-bottom:10px;font-size:13px}
+  .mb-f{display:block;min-width:0;margin:0;padding:0;border:0}
+  .mb-f>:is(span,legend){display:block;margin-bottom:5px;padding:0;font-size:13px;color:var(--wms-muted)}
+  .mb-f :is(input[type=text],select){width:100%;min-height:46px;box-sizing:border-box;padding:0 12px;border:1px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:var(--wms-text);font:inherit}
+  .mb-seg{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .mb-seg label{position:relative;cursor:pointer}
+  .mb-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .mb-seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--wms-border2);border-radius:12px;font-size:14px;font-weight:600}
+  .mb-seg input:checked+span{border-color:var(--wms-primary);background:var(--wms-primary-light);color:var(--wms-primary-dark)}
+  .mb-seg input:focus-visible+span{outline:2px solid var(--wms-primary);outline-offset:2px}
+  .mb-on{display:flex;align-items:center;gap:12px;min-height:44px;font-size:14.5px;font-weight:600;cursor:pointer}
+  .mb-on span{flex:1}
+  .mb-on small{display:block;font-size:12.5px;font-weight:400;color:var(--wms-muted)}
+  .mb-on input{width:26px;height:26px;flex-shrink:0;accent-color:var(--wms-primary)}
+  .mb-s{margin:0;font-size:12.5px;line-height:1.6;color:var(--wms-muted)}
+  #t-tasks:not([hidden]){display:flex;flex-direction:column}
+  #tk-view,#tk-editor{order:1}
+  #tk-rm{order:2;margin:14px 2px 0}
+  #tk-help{order:3}
+  .tk-help summary{min-height:44px;line-height:44px}
+  #tk-msg{margin:0;min-height:0}
+  #tk-msg:not(:empty){margin-bottom:10px}
+  .tk-rail-w{display:none}
+  .tk-bar{gap:8px;margin-bottom:10px}
+  .tk-nav{flex:1 1 calc(100% - 60px);gap:6px}
+  .tk-nav b{flex:1;min-width:0;white-space:nowrap}
+  .tk-nav .btn:not(#tk-now){width:48px;height:44px;border-radius:12px}
+  .tk-nav .btn#tk-now{height:44px;margin:0}
+  .tk-bar .tk-chips{order:2;flex:1 1 60%}
+  .tk-bar .tk-chip{padding:4px 11px}
+  .tk-bar .td-sync{order:2}
+  .tk-list .tk-row{grid-template-columns:36px 42px minmax(0,1fr) auto;padding:9px 10px;align-items:center}
+  .tk-list .tk-row>.tk-ck{width:36px;height:36px;margin:0}
+  .tk-list .tk-skip{min-width:44px;min-height:44px}
+  .tk-list .tk-tn a{white-space:normal}
+  .tk-erow{position:sticky;bottom:0;z-index:5;margin:0 -12px;padding:10px 12px;border-top:1px solid var(--wms-border);background:var(--wms-surface)}
+  html.tsh-on .tk-erow{bottom:calc(66px + env(safe-area-inset-bottom))}
+  .tk-erow .btn{flex:1;min-height:46px;padding:4px 6px;border-radius:12px;font-size:14px}
+}
 .tm-faint{color:var(--wms-faint);font-size:12px}
 .tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7;margin-bottom:14px}
 .tm-data{font-size:13px;margin:0 0 12px;padding:7px 10px;border-radius:8px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
@@ -775,9 +854,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         </div>
         <div class="tk-chips" id="tk-chips"></div>
         <span class="td-sync" id="tk-sync"></span>
-        <div class="tk-acts">
+        <div class="tk-acts" data-tools>
           <button type="button" class="btn" id="tk-edit" aria-pressed="false">✏ แก้รายการ</button>
           <button type="button" class="btn" id="tk-ics" title="ไฟล์ปฏิทิน (.ics) — นำเข้า Google Calendar แล้วมือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง">📅 ลงปฏิทิน</button>
+          <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode,'งานหัวหน้า')">⋯</button>
         </div>
       </div>
       <div class="tk-rm" id="tk-rm" hidden><label for="tk-rm-at">🔔 เตือนเข้ามือถือ</label><select id="tk-rm-at"></select><span id="tk-rm-dev"></span></div>
@@ -786,8 +866,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <div class="tk-list" id="tk-tb"></div>
       </div>
       <div id="tk-editor" hidden>
-        <div class="tm-scroll"><table class="tm-t tk-e"><thead><tr><th>ใช้</th><th>ไอคอน</th><th>งาน</th><th>รอบ</th><th>กำหนด</th><th>เหลืองก่อน (วัน)</th><th>วิธีทำ</th><th>ลิงก์</th><th></th></tr></thead><tbody id="tk-etb"></tbody></table></div>
-        <div class="tk-erow"><button type="button" class="btn pri" id="tk-add">＋ เพิ่มงาน</button><button type="button" class="btn" id="tk-reset">คืนค่าเริ่มต้น</button></div>
+        <div class="tm-scroll"><table class="tm-t tk-e pcard"><thead><tr><th>ใช้</th><th>ไอคอน</th><th>งาน</th><th>รอบ</th><th>กำหนด</th><th>เหลืองก่อน (วัน)</th><th>วิธีทำ</th><th>ลิงก์</th><th></th></tr></thead><tbody id="tk-etb"></tbody></table></div>
+        <div class="tk-erow"><button type="button" class="btn pri" id="tk-add">＋ เพิ่มงาน</button><button type="button" class="btn" id="tk-reset">คืนค่าเริ่มต้น</button><button type="button" class="btn pri ph-only" id="tk-done">✓ เสร็จ</button></div>
         <datalist id="tk-links"></datalist>
       </div>
       <p class="tm-msg" id="tk-msg" role="status"></p>
@@ -804,43 +884,54 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
       </div>
       <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3></div>
-      <p class="tm-data warn" id="emp-miss" hidden></p>
+      <p class="tm-data warn ph-off" id="emp-miss" hidden></p>
       <div class="tm-code" id="pw-box" hidden>
         <b id="pw-for"></b> — บอกน้องเอง (อย่าส่งในกลุ่ม LINE) · เข้าด้วยรหัสนี้แล้วแอปให้ตั้งรหัสใหม่ทันที · ขึ้นครั้งเดียว ปิดแล้วดูอีกไม่ได้
         <div class="pw-code" id="pw-code" aria-live="polite"></div>
         <button type="button" class="btn pri" id="pw-copy">คัดลอก</button> <button type="button" class="btn" id="pw-hide">ปิด</button>
       </div>
-      <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อ</th><th>เป็นใครในตารางกะ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th title="กด 🏁 ปิดกะในสมุดกะเดือนนี้">ปิดกะเดือนนี้</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="mem-tb"></tbody></table></div>
+      <div class="ph-only" id="mem-ph"></div>
+      <div class="tm-scroll ph-off"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อ</th><th>เป็นใครในตารางกะ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th title="กด 🏁 ปิดกะในสมุดกะเดือนนี้">ปิดกะเดือนนี้</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="mem-tb"></tbody></table></div>
       <p class="tm-msg" id="team-msg" role="status"></p>
+      <dialog class="dlg sheet" id="mb-dlg" aria-labelledby="mb-t"><form method="dialog" id="mb-form">
+        <div class="dlg-h"><b id="mb-t"></b><button type="button" class="x" data-mb="close" aria-label="ปิด">✕</button></div>
+        <div class="dlg-b" id="mb-b"></div>
+        <p class="tm-msg" id="mb-msg" role="alert"></p>
+        <div class="dlg-f"><button type="button" class="btn" data-mb="pw" id="mb-pw">🔑 รีเซ็ตรหัส</button><button type="submit" class="btn pri" id="mb-ok">บันทึก</button></div>
+      </form></dialog>
       <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · พนักงาน = ลงสมุดกะ ปิดกะ OT ได้ ชื่อติดไปเอง แก้ตารางกะไม่ได้ ไม่เห็น KPI · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>พนักงานต้องเลือกว่าเป็นใครในตารางกะ ชื่อในทีมเป็นชื่อเล่นของคนนั้นเอง · ลืมรหัส = กด 🔑 รีเซ็ตรหัส ได้รหัสชั่วคราวบอกน้อง<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
     </div>
 
     <div id="t-setup" hidden>
       <div class="tm-bar"><h3>ยกข้อมูลตารางกะ + สมุดกะ เดิมขึ้นแอปทีม</h3></div>
       <p class="tm-data" id="imp-state"></p>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ยกจาก</th><th>ในนั้นมี</th><th></th></tr></thead><tbody id="imp-tb"></tbody></table></div>
+      <div class="tm-scroll"><table class="tm-t su-t pcard"><thead><tr><th>ยกจาก</th><th>ในนั้นมี</th><th></th></tr></thead><tbody id="imp-tb"></tbody></table></div>
       <input type="file" id="imp-file" accept=".json,.html,.htm" hidden>
       <p class="tm-msg" id="imp-msg" role="status"></p>
+      <button type="button" class="su-how ph-only" aria-expanded="false" onclick="this.setAttribute('aria-expanded',String(this.getAttribute('aria-expanded')!=='true'))">ⓘ วิธีทำ</button>
       <p class="tm-legend">ยกแล้ว ตารางกะ / สมุดกะ ทุกเครื่องใช้ชุดนี้ · ชีตเดิมไม่ถูกแก้อีก (เก็บไว้ดูย้อนหลังได้) · ยกซ้ำได้ แต่ของในแอปทีมจะถูกแทนทั้งชุด<br>ชีตเดิม = ใช้ URL กับรหัสตารางกะที่ตั้งไว้ในหน้าตั้งค่า WMS ของเครื่องนี้ · ไม่มี ใช้เครื่องที่เปิดตารางกะประจำ หรือกด "ส่งออกไฟล์" ในหน้าตารางกะเดิมแล้วยกจากไฟล์</p>
 
       <div class="tm-bar"><h3>สำรองไป Google Drive</h3></div>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>วิธี</th><th>สถานะ</th><th></th></tr></thead><tbody id="bk-tb"></tbody></table></div>
+      <div class="tm-scroll"><table class="tm-t su-t pcard"><thead><tr><th>วิธี</th><th>สถานะ</th><th></th></tr></thead><tbody id="bk-tb"></tbody></table></div>
       <div class="tm-code" id="bk-code" hidden>
         <b>วางทับ 3 บรรทัดบนสุดของ team-backup.gs</b> แล้วเรียกใช้ installBackup · ขึ้นครั้งเดียว ออกจากหน้านี้แล้วดูอีกไม่ได้
         <textarea id="bk-lines" rows="3" readonly spellcheck="false" aria-label="3 บรรทัดสำหรับสคริปต์สำรอง"></textarea>
         <button type="button" class="btn pri" id="bk-copy">คัดลอก 3 บรรทัด</button> <button type="button" class="btn" id="bk-hide">ซ่อน</button>
       </div>
       <p class="tm-msg" id="bk-msg" role="status"></p>
+      <button type="button" class="su-how ph-only" aria-expanded="false" onclick="this.setAttribute('aria-expanded',String(this.getAttribute('aria-expanded')!=='true'))">ⓘ วิธีทำ</button>
       <p class="tm-legend">ตั้งครั้งเดียว: script.google.com → โปรเจกต์ใหม่ → วางไฟล์ team-backup.gs → กด "สร้างรหัส" แล้ววาง 3 บรรทัดทับของเดิม → เลือก installBackup กด ▶ เรียกใช้ → อนุญาตสิทธิ์<br>ได้ไฟล์ทุกคืนตี 2 ในโฟลเดอร์ "Outbound Team สำรอง" ของ Drive คนตั้ง เก็บ 60 วัน · กู้ = ดาวน์โหลดไฟล์จาก Drive แล้วกด "เลือกไฟล์…" ในส่วนยกข้อมูลด้านบน · ไฟล์มีชื่อพนักงาน วันลา OT ทั้งหมด อย่าแชร์โฟลเดอร์</p>
 
       <div class="tm-bar"><h3>หน้าให้คนนอก — เปิดด้วยลิงก์ ไม่ต้องล็อกอิน</h3></div>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>หน้า</th><th>เห็นอะไร</th><th>สถานะ</th><th>รหัสใหม่</th><th></th></tr></thead><tbody id="share-tb"></tbody></table></div>
+      <div class="tm-scroll"><table class="tm-t su-t pcard"><thead><tr><th>หน้า</th><th>เห็นอะไร</th><th>สถานะ</th><th>รหัสใหม่</th><th></th></tr></thead><tbody id="share-tb"></tbody></table></div>
       <p class="tm-msg" id="share-msg" role="status"></p>
+      <button type="button" class="su-how ph-only" aria-expanded="false" onclick="this.setAttribute('aria-expanded',String(this.getAttribute('aria-expanded')!=='true'))">ⓘ วิธีทำ</button>
       <p class="tm-legend">รหัสยาวอย่างน้อย 8 ตัว · HR กับ Logis ต้องคนละรหัส · ตั้งแล้วคัดลอกลิงก์ให้เอง<br>ใส่รหัสเดิมจาก Apps Script (HR_TOKEN / VIEW_TOKEN) ได้ — ลิงก์ที่ส่งไปแล้วใช้ต่อได้ทันที · เปลี่ยนรหัส = ลิงก์เดิมใช้ไม่ได้ทันที · ฐานเก็บแค่ค่าแฮช ไม่มีใครดูรหัสย้อนหลังได้ ลืมก็ตั้งใหม่<br>เปิดลิงก์ล่าสุด = มีคนเปิดหน้านั้นจากลิงก์ (ไม่นับปุ่ม 🔗 ของหัวหน้า)</p>
 
       <div class="tm-bar"><h3>ปิดชีตตารางกะเดิม</h3></div>
       <p class="tm-data" id="off-state"></p>
-      <div class="tm-scroll"><table class="tm-t"><thead><tr><th>ก่อนปิด</th><th>สถานะ</th></tr></thead><tbody id="off-tb"></tbody></table></div>
+      <div class="tm-scroll"><table class="tm-t su-t pcard"><thead><tr><th>ก่อนปิด</th><th>สถานะ</th></tr></thead><tbody id="off-tb"></tbody></table></div>
+      <button type="button" class="su-how ph-only" aria-expanded="false" onclick="this.setAttribute('aria-expanded',String(this.getAttribute('aria-expanded')!=='true'))">ⓘ วิธีทำ</button>
       <p class="tm-legend">ครบแล้วปิด: เปิดชีตตารางกะเดิม → ส่วนขยาย → Apps Script → การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → เก็บถาวร (สคริปต์ชีตหยุดตอบ) · แชร์ชีตเหลือสิทธิ์ "ผู้ดู" เก็บไว้ดูย้อนหลัง ไม่ต้องลบ<br>ลิงก์ HR / Logis ที่ส่งไปแล้วเปิดจากแอปทีมอยู่แล้ว ปิดชีตแล้วยังใช้ได้</p>
     </div>
   </div>
@@ -866,6 +957,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="team-wait.js"></script><!-- ก้อน "รอคุณ" ของหัวหน้าบนมือถือ -->
 <script src="team-quick.js"></script>
 <script src="team-tasks.js"></script>
+<script src="team-tabs.js"></script><!-- ปุ่ม ⋯ บนมือถือ -->
+<script src="team-members.js"></script><!-- สมาชิกทีมเป็นแถวบนมือถือ -->
 <script src="store/store-db.js"></script>
 <script src="skill/skill.js"></script>
 <script src="skill/pts.js"></script>
@@ -1991,6 +2084,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   $('tk-next').addEventListener('click', function () { tkMonth = TK.ymAdd(tkMonth, 1); renderTasks(); });
   $('tk-now').addEventListener('click', function () { tkMonth = ''; renderTasks(); });
   $('tk-edit').addEventListener('click', function () { tkEdit = !tkEdit; say('tk-msg', ''); renderTasks(); });
+  $('tk-done').addEventListener('click', function () { $('tk-edit').click(); scrollTo(0, 0); });
   $('tk-ics').addEventListener('click', function () {
     var r = TK.ics(localAll(), new Date(), new URL('./', location.href).href.split('?')[0] + '#tasks');
     var url = URL.createObjectURL(new Blob([r.text], { type: 'text/calendar;charset=utf-8' })), a = document.createElement('a');
@@ -2021,11 +2115,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         '<td><input type="checkbox" data-f="on"' + (t.on ? ' checked' : '') + ' aria-label="ใช้งานนี้"></td>' +
         '<td><input type="text" class="tk-icon" data-f="icon" value="' + esc(t.icon) + '" maxlength="8" aria-label="ไอคอน"></td>' +
         '<td><input type="text" class="tk-nm" data-f="name" value="' + esc(t.name) + '" maxlength="80" aria-label="ชื่องาน"></td>' +
-        '<td><select data-f="rule" aria-label="รอบ">' + TK.RULES.map(function (r) { return opt(r, RULE_LABEL[r], t.rule); }).join('') + '</select></td>' +
-        '<td class="tk-when">' + whenCell(t) + '</td>' +
-        '<td>' + num('warn', t.warn, 0, 60, 'เหลืองก่อนกี่วัน') + '</td>' +
-        '<td><input type="text" class="tk-hw" data-f="how" value="' + esc(t.how) + '" maxlength="400" aria-label="วิธีทำ"></td>' +
-        '<td><input type="text" class="tk-ln" data-f="link" value="' + esc(t.link) + '" list="tk-links" placeholder="หน้าในแอป / https://" aria-label="ลิงก์"></td>' +
+        '<td data-l="รอบ"><select data-f="rule" aria-label="รอบ">' + TK.RULES.map(function (r) { return opt(r, RULE_LABEL[r], t.rule); }).join('') + '</select></td>' +
+        '<td class="tk-when" data-l="กำหนด">' + whenCell(t) + '</td>' +
+        '<td data-l="เหลืองก่อน (วัน)">' + num('warn', t.warn, 0, 60, 'เหลืองก่อนกี่วัน') + '</td>' +
+        '<td class="tk-w" data-l="วิธีทำ"><input type="text" class="tk-hw" data-f="how" value="' + esc(t.how) + '" maxlength="400" aria-label="วิธีทำ"></td>' +
+        '<td class="tk-w" data-l="ลิงก์"><input type="text" class="tk-ln" data-f="link" value="' + esc(t.link) + '" list="tk-links" placeholder="หน้าในแอป / https://" aria-label="ลิงก์"></td>' +
         '<td class="end">' + (i ? '<button type="button" class="btn" data-tk="up" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น">↑</button> ' : '') +
           '<button type="button" class="btn" data-tk="del" title="ลบงานนี้" aria-label="ลบงานนี้">✕</button></td></tr>';
     }).join('') || '<tr><td colspan="9" class="tk-none">ยังไม่มีงาน — กด ＋ เพิ่มงาน</td></tr>';
@@ -2271,7 +2365,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       return '<tr data-k="' + x.kind + '"><td><b>' + x.label + '</b></td><td class="wrap">' + x.what + '</td>' +
         '<td>' + (st ? '✓ เปิดอยู่ <span class="tm-faint">ตั้ง ' + when(st.at) + (st.by ? ' · ' + esc(st.by) : '') +
           ' · ' + (st.used ? 'เปิดลิงก์ล่าสุด ' + when(st.used) : 'ยังไม่มีใครเปิดลิงก์') + '</span>' : '<span class="tm-faint">ปิดอยู่</span>') + '</td>' +
-        '<td><input class="code" type="text" data-f="code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="อย่างน้อย 8 ตัว" aria-label="รหัสหน้า ' + x.label + '"></td>' +
+        '<td data-l="รหัสใหม่"><input class="code" type="text" data-f="code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="อย่างน้อย 8 ตัว" aria-label="รหัสหน้า ' + x.label + '"></td>' +
         '<td><button type="button" class="btn pri" data-sh="set">ตั้ง + คัดลอกลิงก์</button>' + (st ? ' <button type="button" class="btn" data-sh="off">ปิดหน้า</button>' : '') + '</td></tr>';
     }).join('');
   }
@@ -2476,6 +2570,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var miss = emps().filter(function (p) { return !linked[p.name]; });
     $('emp-miss').hidden = !head || !emps().length || !miss.length;
     $('emp-miss').textContent = 'ยังไม่มีบัญชี ' + miss.length + ' คน: ' + miss.map(function (p) { return p.nick || p.name; }).join(' · ') + ' — ส่งลิงก์แอปทีมให้สมัคร แล้วอนุมัติเป็นพนักงาน';
+    if (isPh()) $('mem-ph').innerHTML = MB.miss(head ? miss.map(function (p) { return p.nick || p.name; }) : []) + MB.list(ms.map(mbRow), head);
     $('mem-tb').innerHTML = ms.map(function (m) {
       var cls = (m.active ? '' : 'off') + (m.user_id === mine ? ' me' : '');
       var by = '<td class="tm-faint m-by" data-l="แก้ล่าสุด">' + when(m.at) + (m.by ? ' · ' + esc(m.by) : '') + '</td>';
@@ -2523,14 +2618,63 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /* 🔑 รีเซ็ตรหัส — รหัสชั่วคราวขึ้นครั้งเดียว · หัวหน้าบอกน้องเอง */
   $('mem-tb').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-act=pw]'); if (!b) return;
-    var tr = b.closest('tr[data-u]'), u = tr.getAttribute('data-u'), nm = tr.getAttribute('data-n');
+    var tr = b.closest('tr[data-u]');
+    resetPw(tr.getAttribute('data-u'), tr.getAttribute('data-n'), b);
+  });
+  function resetPw(u, nm, b) {
     if (!confirm('รีเซ็ตรหัสของ ' + nm + '?\n\nรหัสเดิมใช้ไม่ได้ทันที · ได้รหัสชั่วคราว 6 ตัวให้บอกน้อง แล้วน้องตั้งรหัสใหม่เอง')) return;
     busy(b, async function () {
       try {
         var code = await db.resetPw(u);
         $('pw-for').textContent = 'รหัสชั่วคราวของ ' + nm; $('pw-code').textContent = code; $('pw-box').hidden = false;
         say('team-msg', '');
-      } catch (e) { say('team-msg', errText(e)); }
+        if ($('mb-dlg').open) { $('mb-dlg').close(); $('pw-box').scrollIntoView({ block: 'center' }); }
+      } catch (e) { say($('mb-dlg').open ? 'mb-msg' : 'team-msg', errText(e)); }
+      await loadLists();
+    });
+  }
+  /* มือถือ (จอ ≤ 600px): รายชื่อสั้น แตะ = แผ่นแก้ (team-members.js) — บันทึก / รีเซ็ตรหัส ทางเดียวกับตารางบนคอม */
+  var MB = TeamMembers({ esc: esc, roles: T.ROLES, label: T.ROLE_LABEL }), PH6 = window.matchMedia ? matchMedia('(max-width:600px)') : null, mbU = '';
+  function isPh() { return !!(PH6 && PH6.matches); }
+  if (PH6 && PH6.addEventListener) PH6.addEventListener('change', function () { if ($('mb-dlg').open) $('mb-dlg').close(); if (tab === 'team') renderTeam(); });
+  function mbRow(m) {
+    var p = emps().filter(function (x) { return x.name === m.emp; })[0];
+    return { uid: m.user_id, name: m.name, email: m.email, emp: m.emp || '', nick: p && p.nick || m.emp || '', role: m.role, active: m.active, me: !!(sess && m.user_id === sess.uid), pend: !!m.pw_temp, close: closeCount(m.name),
+      when: when(m.at) + (m.by ? ' · ' + esc(m.by) : '') };
+  }
+  function mbOf(u) { return lists.members.filter(function (m) { return m.user_id === u; })[0]; }
+  function mbOpen(u) {
+    var m = mbOf(u); if (!m || !isHead()) return;
+    mbU = u; $('mb-t').textContent = m.name; say('mb-msg', '');
+    $('mb-b').innerHTML = MB.form(mbRow(m), empSelect(m.emp || '', u, 'data-f="emp"'));
+    $('mb-pw').hidden = u === (sess && sess.uid) || m.role === 'head';
+    $('mb-dlg').showModal();
+  }
+  $('mem-ph').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-mu]'); if (b) return mbOpen(b.getAttribute('data-mu'));
+    if (ev.target.closest('[data-mb=link]')) sendLink();
+  });
+  /** ลิงก์แอปทีมให้คนที่ยังไม่มีบัญชี — เปิดแผ่นแชร์ของเครื่อง (เลือก LINE เอง) · แชร์ไม่ได้ = คัดลอก */
+  async function sendLink() {
+    var url = location.origin + location.pathname, text = 'แอปทีม Outbound — กด "สมัครใหม่" แล้วรอหัวหน้าอนุมัติ';
+    if (navigator.share) { try { await navigator.share({ title: 'แอปทีม Outbound', text: text, url: url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text + '\n' + url); say('team-msg', 'คัดลอกลิงก์แล้ว — วางใน LINE ได้เลย', true); } catch (e) { prompt('คัดลอกลิงก์นี้', url); }
+  }
+  $('mb-dlg').addEventListener('click', function (ev) {
+    if (ev.target === $('mb-dlg') || ev.target.closest('[data-mb=close]')) return $('mb-dlg').close();
+    if (ev.target.closest('[data-mb=pw]')) { var m = mbOf(mbU); if (m) resetPw(mbU, m.name, $('mb-pw')); }
+  });
+  $('mb-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = $('mb-form'), n = f.querySelector('[data-f=name]'), u = mbU;
+    if (n && !n.value.trim()) return fieldErr(n, 'ใส่ชื่อ');
+    busy($('mb-ok'), async function () {
+      say('mb-msg', 'กำลังบันทึก…', true);
+      try {
+        await db.setMember(u, f.querySelector('[name=mb-role]:checked').value, f.querySelector('[data-f=active]').checked, n ? n.value.trim() : '', f.querySelector('[data-f=emp]').value);
+      } catch (e) { say('mb-msg', errText(e)); return; }       // ผิดกฎ = แผ่นยังเปิดอยู่ แก้ต่อได้
+      $('mb-dlg').close(); say('team-msg', 'บันทึกแล้ว', true);
+      if (u === sess.uid) return route();
       await loadLists();
     });
   });

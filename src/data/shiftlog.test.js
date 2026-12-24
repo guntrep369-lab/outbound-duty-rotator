@@ -587,11 +587,11 @@ describe('หน้าสมุดกะ — 🏁 ทุกกะ', () => {
   });
   it('เทียบเดือนก่อน — ตามปุ่มเลือกกะ ทั้งหน้า Excel รูป', () => {
     expect(html).toContain("ps=L.doneStats(L.doneFilter(doneData(pm),_dnShift))");
-    expect(html).toContain('<div class="dn-cmp" id="dn-cmp">');
+    expect(html).toMatch(/<div class="dn-cmp" id="dn-cmp"[^>]*>/);
     expect(html.match(/cmpData\(ym,/g).length).toBe(4);   // ตัวฟังก์ชัน + หน้า + Excel + รูป
   });
   it('OT รายคน — ตามปุ่มเลือกกะ ทั้งหน้า Excel รูป · คนจาก RosterCalc.otOf', () => {
-    expect(html).toContain('<div class="dn-ot" id="dn-ot">');
+    expect(html).toMatch(/<div class="dn-ot" id="dn-ot"[^>]*>/);
     expect(html).toContain("var o=otOfDay(r.date,r.shift)||{people:[],os:{hours:0,people:0}};");
     expect(html.match(/L\.otMonth\(otList\((dm|t\.dm)\)\)/g).length).toBe(3);   // หน้า + Excel + รูป
     expect(html).toContain("X.utils.book_append_sheet(wb,ws3,'OT รายคน');");
@@ -943,7 +943,7 @@ describe('🎯 ส่งผิด — ปิดกะถามเฉพาะท
 describe('หน้าสมุดกะ — ปุ่มลูกค้าได้ของผิด (Logis แจ้ง เราบันทึกเอง)', () => {
   const html = read('team/shiftlog/index.html');
   it('ต่องานกับแท็บส่งผิดมีปุ่ม ＋ ลูกค้าได้ของผิด เปิดฟอร์มเลือกหลุดถึงลูกค้า ไม่รู้กะ', () => {
-    expect(html.match(/errNew\('','',\{found:'after',noShift:true\}\)"[^>]*>＋ ลูกค้าได้ของผิด/g)).toHaveLength(2);
+    expect(html.match(/errNew\('','',\{found:'after',noShift:true\}\)"[^>]*>＋ ลูกค้าได้ของผิด/g)).toHaveLength(3);   // ต่องาน + แท็บส่งผิดบนคอม + แถบล่างบนมือถือ
     expect(html).toContain("🎯 กะนี้จับได้ว่าหยิบผิด / แพ็คผิดไหม? (ก่อนส่ง)");
     expect(html).not.toContain('กะนี้เจอส่งผิด');
   });

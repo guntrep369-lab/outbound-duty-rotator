@@ -23,6 +23,7 @@
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
 <script src="../team-gate.js" data-page="shiftlog"></script>
+<link rel="stylesheet" href="../team-rows.css"><!-- แถวบนมือถือ -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -714,6 +715,73 @@ button.rc{font-family:inherit;cursor:pointer}
   .ml-t.pcard :is(.c-day,.c-sh,.c-sup,.c-txt){color:var(--txt2)}
   .ml-t.pcard td:empty{display:none}
 }
+/* มือถือ (≤ 600px) — ส่งผิดเป็นแถว (shiftlog-phone.js · แบบแถวอยู่ใน team-rows.css) · ช่องเดือน ‹ › · ปุ่มนานๆ ใช้อยู่ใน ⋯ · หัวข้อท้ายหน้าพับไว้ */
+.pg-tools{display:contents}
+@media screen and (max-width:600px){
+  .ph-off{display:none!important}
+  .m-bar{align-items:center;gap:8px;margin-bottom:12px}
+  .m-bar>.sp{display:none}
+  .m-bar .fg:has(>.mm-ar){flex:1 1 0;min-width:0}
+  .m-bar .mt-dots{margin:0 -6px 0 0}
+  .m-bar .er-msg{order:9;flex-basis:100%}
+  .m-bar .er-msg:empty{display:none}
+  .m-bar .fg:has(>.dn-chips){flex:1}
+  .m-bar .fg:has(>.dn-chips)>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .m-bar .dn-chips{margin:0}
+  .m-bar .dn-chip{min-height:44px}
+  #page-month .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  #page-month .tile{min-width:0;padding:9px 12px}
+  #page-month .tile-v{font-size:21px}
+  :is(#page-err,#page-month,#page-rep,#page-req) .card{margin-bottom:12px}
+  /* ส่งผิด */
+  .ep-ts{display:flex;gap:8px}
+  .ep-t{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--wms-border);border-radius:14px;background:var(--wms-surface)}
+  .ep-t:first-child{flex:1.5}
+  .ep-t span{display:block;font-size:12px;color:var(--wms-muted);white-space:nowrap}
+  .ep-t b{display:flex;align-items:center;gap:5px;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ep-t sup{color:var(--warn);font-size:14px}
+  .ep-t img{width:24px;height:24px}
+  .ep-t.ok b{color:var(--ok)} .ep-t.bad b{color:var(--bad)}
+  .ep-n{margin:7px 2px 12px;font-size:12.5px;line-height:1.55;color:var(--wms-muted)}
+  .ep-y,.ep-no{flex-shrink:0;min-width:58px;min-height:44px;padding:0 12px;border:1px solid var(--wms-border2);border-radius:11px;background:var(--wms-surface);color:var(--wms-text);font:600 14px/1.2 var(--wms-font);cursor:pointer}
+  .ep-no{border-color:#059669;background:#059669;color:#fff}
+  .ep-gap{display:block;width:100%;min-height:44px;margin-top:10px;padding:8px 12px;border:1px solid var(--wms-border);border-radius:14px;background:var(--warn-bg);color:var(--warn);font:400 13px/1.55 var(--wms-font);text-align:left;cursor:pointer}
+  p.ep-gap{margin-bottom:0;box-sizing:border-box;cursor:default}
+  .ep-gap b{white-space:nowrap}
+  .ep-ch{flex-wrap:nowrap;gap:7px;margin:14px 0 9px}
+  .ep-ch .dn-chip{min-height:40px;padding:4px 13px;white-space:nowrap}
+  .ep-d{flex:0 0 34px;font-size:12px;line-height:1.3;color:var(--wms-muted);text-align:center}
+  .ep-d b{display:block;font-size:18px;color:var(--wms-text);font-variant-numeric:tabular-nums}
+  .mm-nm .ep-x{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .mm-tap .fchip{flex-shrink:0;font-weight:600}
+  #e-ph{margin-bottom:12px}
+  #e-ph-tr .mm-list{margin:0 -4px;border:0;border-radius:0}
+  #e-ph-tr .mm-it{padding:7px 4px}
+  .ep-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;margin:0 -12px;padding:10px 12px;border-top:1px solid var(--wms-border);background:var(--wms-surface)}
+  html.tsh-on .ep-bar{bottom:calc(66px + env(safe-area-inset-bottom))}
+  .ep-bar button{flex:1;min-height:46px;padding:0 6px;border-radius:12px;font-size:14.5px;white-space:nowrap}
+  /* หัวข้อที่พับได้ — แตะทั้งหัว */
+  [data-sec]>:is(.card-title,.dn-plan-h){position:relative;padding-right:26px}
+  .ph-tg{inset:-14px}
+  /* ตารางตัวเลขสั้นๆ พอดีจอ 360 ไม่ต้องปัดข้าง */
+  :is(#r-leave,#r-cmp) .mtbl :is(th,td){padding:8px 4px} #r-leave .mtbl th+th{text-align:center} :is(#r-leave,#r-cmp) .mtbl :is(th,td){white-space:normal}
+  #q-past .rq-in{width:58px;padding:4px 5px} #q-past .rq-in::placeholder{font-size:11px;font-weight:400}
+  @media (max-width:379px){ #q-past td.nw{white-space:normal} }
+  .ph-tg::after{right:18px}
+  [data-sec]:not(.open)>:not(.card-title,.dn-plan-h),[data-sec]:not(.open)>.dn-plan-h>.dn-i{display:none!important}
+  [data-sec]:not(.open)>.card-title{margin:0;padding-bottom:0;border-bottom-color:transparent}
+  .dn-plan-h>.dn-i{position:relative;z-index:1}
+  .dn-two{flex-direction:column;gap:0;margin-top:10px;padding-top:0;border-top:0}
+  .dn-two>[data-sec]{flex:none;width:100%;padding:13px 0;border-top:1px solid var(--border)}
+  .dn-two>[data-sec]:last-child{padding-bottom:0}
+  /* รายงาน */
+  .rp-range:not(:has(.rp-pill)),.rp-title{display:none}
+  .rp-range{order:8;flex-basis:100%;min-height:0;margin:0}
+  .rp-tiles{gap:8px}
+  .rp-tile{padding:8px 11px}
+  .m-fold.rp-ach{display:none}
+  .rp-gaps button{min-height:36px;text-align:left}
+}
 #page-req{page:req}
 @page req{size:A4;margin:10mm}
 @page rep{size:A4;margin:10mm}
@@ -827,13 +895,14 @@ button.rc{font-family:inherit;cursor:pointer}
 <!-- ═══ ส่งผิด / หยิบผิด ═══ -->
 <div id="page-err" class="page">
   <div class="m-bar no-print">
-    <div class="fg"><label for="e-month">เดือน</label><input id="e-month" type="month" onchange="renderErr()"></div>
-    <button type="button" class="btn-add" onclick="errNew('','',{found:'after',noShift:true})">＋ ลูกค้าได้ของผิด</button>
-    <button type="button" class="btn-add2" onclick="errNew('','',{found:'before'})">＋ จับได้ก่อนส่ง</button>
+    <div class="fg"><label for="e-month">เดือน</label><button type="button" class="mm-ar ph-only" onclick="monthStep('e-month',-1)" aria-label="เดือนก่อน">‹</button><input id="e-month" type="month" onchange="renderErr()"><button type="button" class="mm-ar ph-only" onclick="monthStep('e-month',1)" aria-label="เดือนถัดไป">›</button></div>
+    <button type="button" class="btn-add ph-off" onclick="errNew('','',{found:'after',noShift:true})">＋ ลูกค้าได้ของผิด</button>
+    <button type="button" class="btn-add2 ph-off" onclick="errNew('','',{found:'before'})">＋ จับได้ก่อนส่ง</button>
     <span class="sp"></span>
     <span class="er-msg" id="e-msg"></span>
-    <button type="button" class="btn-s" onclick="errXlsx()">⬇️ Excel</button>
+    <span class="pg-tools" data-tools><button type="button" class="btn-s" onclick="errXlsx()">⬇️ Excel</button>
     <button type="button" class="dn-i" id="e-i" aria-expanded="false" aria-controls="e-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="errNote()">ⓘ</button>
+    <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode)">⋯</button></span>
   </div>
   <div class="dn-plan-note" id="e-note" hidden>บันทึกเฉพาะตอนเกิด ไม่ต้องโหลดรีพอร์ต ·
     <b>จับได้ก่อนส่ง</b> รู้ในกะ — ปิดกะถามทีเดียว ไม่มีกด <b>✓ ไม่มี</b> (แยก "ไม่มีจริง" กับ "ลืมกรอก" ได้) ·
@@ -842,9 +911,10 @@ button.rc{font-family:inherit;cursor:pointer}
     <b>ความแม่นยำ</b> = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ ใช้ออเดอร์ที่กะเช้ากรอกทุกวัน นับเฉพาะวันที่กรอก ·
     <b>ด่านตรวจ</b> = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ % · <b>ตอบครบ</b> นับตั้งแต่วันแรกที่มีคนกด ✓ ไม่มี · ตัวเลขมี <b>*</b> = ยังไม่ครบ ดูแถบเหลือง ·
     ไม่ใส่ชื่อคนผิด ดูที่ขั้นตอน — แก้แถวบนสุดของ "ผิดแบบไหน / เพราะ" ก่อน ได้ผลมากสุด</div>
-  <div class="tiles" id="e-tiles"></div>
-  <div id="e-gaps"></div>
-  <section class="card">
+  <div class="ph-only" id="e-ph"></div>
+  <div class="tiles ph-off" id="e-tiles"></div>
+  <div class="ph-off" id="e-gaps"></div>
+  <section class="card ph-off">
     <div role="heading" aria-level="3" class="card-title">รายการ <span class="cnt" id="e-count">0</span><span class="sp"></span><div class="dn-chips no-print" id="e-chips" role="group" aria-label="กรองรายการ"></div></div>
     <div class="tbl-x"><table class="mtbl er-tbl"><thead><tr><th>วันที่</th><th>กะ</th><th>เจอ</th><th>ผิดแบบไหน</th><th>เกิดตอน</th><th>เพราะ</th><th>Order ID</th><th>ออเดอร์</th><th>SKU</th><th>เกิดอะไร</th><th>แก้ / กันยังไง</th><th>คนบันทึก</th><th class="no-print"></th></tr></thead><tbody id="e-rows"></tbody></table></div>
   </section>
@@ -857,22 +927,28 @@ button.rc{font-family:inherit;cursor:pointer}
       <div><div class="er-sub">กะ</div><div id="e-shift"></div></div>
     </div>
   </section>
-  <section class="card">
-    <div role="heading" aria-level="3" class="card-title">📈 ย้อนหลัง 6 เดือน</div>
-    <div class="tbl-x"><table class="mtbl" id="e-trend"></table></div>
+  <section class="card" data-sec>
+    <div role="heading" aria-level="3" class="card-title">📈 ย้อนหลัง 6 เดือน<button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ ย้อนหลัง 6 เดือน" onclick="phTg(this)"></button></div>
+    <div class="tbl-x ph-off"><table class="mtbl" id="e-trend"></table></div>
+    <div class="ph-only" id="e-ph-tr"></div>
   </section>
+  <div class="ep-bar ph-only no-print">
+    <button type="button" class="btn-add2" onclick="errNew('','',{found:'before'})">＋ จับได้ก่อนส่ง</button>
+    <button type="button" class="btn-add" onclick="errNew('','',{found:'after',noShift:true})">＋ ลูกค้าได้ของผิด</button>
+  </div>
 </div>
 
 <!-- ═══ 📄 รายงานเดือน — ส่งหัวหน้าใหญ่ · กราฟกดได้ ═══ -->
 <div id="page-rep" class="page">
   <div class="m-bar no-print">
-    <div class="fg"><label for="r-month">เดือน</label><input id="r-month" type="month" onchange="repMonth(this.value)"></div>
+    <div class="fg"><label for="r-month">เดือน</label><button type="button" class="mm-ar ph-only" onclick="monthStep('r-month',-1)" aria-label="เดือนก่อน">‹</button><input id="r-month" type="month" onchange="repMonth(this.value)"><button type="button" class="mm-ar ph-only" onclick="monthStep('r-month',1)" aria-label="เดือนถัดไป">›</button></div>
     <div class="rp-range" id="r-range"></div>
     <span class="sp"></span>
     <span class="er-msg" id="r-msg" role="status"></span>
-    <button type="button" class="btn-s" onclick="repImage()">📷 รูปส่ง LINE</button>
+    <span class="pg-tools" data-tools><button type="button" class="btn-s" onclick="repImage()">📷 รูปส่ง LINE</button>
     <button type="button" class="btn-s" onclick="repPrint()">🖨 พิมพ์ A4</button>
     <button type="button" class="dn-i" id="r-i" aria-expanded="false" aria-controls="r-note" title="ใช้ยังไง / คิดยังไง" aria-label="ใช้ยังไง / คิดยังไง" onclick="repHelp()">ⓘ</button>
+    <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode)">⋯</button></span>
   </div>
   <div class="dn-plan-note no-print" id="r-note" hidden>ตัวเลขมาจากที่ทีมกรอกทุกวันในสมุดกะกับตารางกะ ไม่ต้องโหลดไฟล์ ·
     <b>กดแท่ง</b> = ดูวันนั้น กราฟอื่นเลือกวันเดียวกัน + กล่องรายละเอียด จดโน้ตได้ (เช่น ลดราคา 12.12) ขึ้นเป็นธงบนกราฟ ·
@@ -884,6 +960,7 @@ button.rc{font-family:inherit;cursor:pointer}
     <b>แสตมป์</b> ของทีม คิดเองจากข้อมูลเดิม: ส่งถูก 7 / 30 / 100 วัน = ไม่มีออเดอร์หลุดถึงลูกค้าติดกัน · ปิดกะครบ / เลิกตรงเวลา 95% ขึ้นไป / ไม่มีงานค้าง ได้เมื่อจบเดือน · วันออเดอร์สูงสุด = มากที่สุดเท่าที่เคยมี</div>
   <div class="rp-head" id="r-head"></div>
   <div class="rp-tiles" id="r-tiles"></div>
+  <button type="button" class="btn-s m-more no-print" id="r-ach-b" aria-expanded="false" aria-controls="r-ach" onclick="mFold(this)" hidden></button>
   <div class="rp-ach no-print" id="r-ach" role="list" aria-label="แสตมป์ความสำเร็จของทีม"></div>
   <div class="rp-gaps no-print" id="r-gaps"></div>
   <section class="card">
@@ -910,14 +987,14 @@ button.rc{font-family:inherit;cursor:pointer}
   <div class="rp-2">
     <section class="card"><div role="heading" aria-level="3" class="card-title">ปัญหาหลัก <span class="hint">มากสุดก่อน · กดแท่ง = ดูรายการ</span><span class="sp"></span><div class="dn-chips rp-chips no-print" id="r-pchips" role="group" aria-label="เลือกเรื่อง"></div></div>
       <div class="rp-chart" id="r-c4"></div><div class="tbl-x" id="r-plist"></div></section>
-    <section class="card"><div role="heading" aria-level="3" class="card-title">เทียบเดือนก่อน <span class="hint" id="r-cmp-t"></span></div><div class="tbl-x" id="r-cmp"></div></section>
+    <section class="card" data-sec><div role="heading" aria-level="3" class="card-title">เทียบเดือนก่อน <span class="hint" id="r-cmp-t"></span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ เทียบเดือนก่อน" onclick="phTg(this)"></button></div><div class="tbl-x" id="r-cmp"></div></section>
   </div>
   <div class="rp-2">
-    <section class="card"><div role="heading" aria-level="3" class="card-title">👥 ขาด · ลา · สาย <span class="hint">จากตารางกะ</span></div><div class="tbl-x" id="r-leave"></div></section>
-    <section class="card no-print"><div role="heading" aria-level="3" class="card-title">🧮 ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน <span class="hint">ลากดู</span></div><div id="r-planbox"></div></section>
+    <section class="card" data-sec><div role="heading" aria-level="3" class="card-title">👥 ขาด · ลา · สาย <span class="hint">จากตารางกะ</span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ ขาด ลา สาย" onclick="phTg(this)"></button></div><div class="tbl-x" id="r-leave"></div></section>
+    <section class="card no-print" data-sec><div role="heading" aria-level="3" class="card-title">🧮 ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน <span class="hint">ลากดู</span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ ถ้าออเดอร์เท่านี้ ต้องใช้กี่คน" onclick="phTg(this)"></button></div><div id="r-planbox"></div></section>
   </div>
-  <section class="card">
-    <div role="heading" aria-level="3" class="card-title">✍️ หัวหน้าเขียน <span class="hint" id="r-rep-by"></span></div>
+  <section class="card" data-sec>
+    <div role="heading" aria-level="3" class="card-title">✍️ หัวหน้าเขียน <span class="hint" id="r-rep-by"></span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ หัวหน้าเขียน" onclick="phTg(this)"></button></div>
     <div class="rp-3">
       <div><label class="rp-lb good" for="r-good">ผลงานเด่น</label><textarea id="r-good" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น ส่งถูก 99.9% ทั้งเดือน · วัน 12.12 ออเดอร์ 1,800 ยังเลิกทัน"></textarea><div class="rp-p" id="r-good-p"></div></div>
       <div><label class="rp-lb bad" for="r-issue">ปัญหา + แก้อะไรไป</label><textarea id="r-issue" class="no-print" rows="4" maxlength="600" onblur="repNoteMonth()" placeholder="เช่น กะดึกเลิกช้า 6 วัน เพราะรถมาช้า → คุยขนส่งให้มาก่อน 20:00"></textarea><div class="rp-p" id="r-issue-p"></div></div>
@@ -932,9 +1009,10 @@ button.rc{font-family:inherit;cursor:pointer}
     <div class="fg"><label>ขอช่วง</label><div class="dn-chips rp-chips" id="q-n" role="group" aria-label="กี่วันข้างหน้า"></div></div>
     <span class="sp"></span>
     <span class="er-msg" id="q-msg" role="status"></span>
-    <button type="button" class="btn-s" onclick="rqImage()">📷 รูปส่ง LINE</button>
+    <span class="pg-tools" data-tools><button type="button" class="btn-s" onclick="rqImage()">📷 รูปส่ง LINE</button>
     <button type="button" class="btn-s" onclick="rqPrint()">🖨 พิมพ์ A4</button>
     <button type="button" class="dn-i" id="q-i" aria-expanded="false" aria-controls="q-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="rqHelp()">ⓘ</button>
+    <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode)">⋯</button></span>
   </div>
   <div class="dn-plan-note no-print" id="q-note" hidden>ใบนี้ไว้คุยกับเจ้านายเรื่อง OS เสริม · ตัวเลขย้อนหลังมาจากที่ทีมกรอกทุกวัน (งานเสร็จ ออเดอร์ OT ตารางกะ) ไม่ต้องโหลดไฟล์ ·
     <b>ออเดอร์คาด</b> ใส่แล้วระบบคิดคนที่ต้องใช้จากวันที่เลิกทันที่ผ่านมา (แบบเดียวกับ 🧮 ในสรุปเดือน) ลบคนที่มีในตารางกะ (พนักงาน + OS ประจำ) = ขาด · ไม่ใส่ = ใช้ OS เสริมที่ขอไว้ในตารางกะ ·
@@ -954,8 +1032,8 @@ button.rc{font-family:inherit;cursor:pointer}
     <div class="rq-opts" id="q-opts"></div>
     <div class="rq-foot" id="q-foot"></div>
   </section>
-  <section class="card">
-    <div role="heading" aria-level="3" class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span></div>
+  <section class="card" data-sec id="q-past-c">
+    <div role="heading" aria-level="3" class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ 2 สัปดาห์ที่ผ่านมา" onclick="phTg(this)"></button></div>
     <div class="tbl-x" id="q-past"></div>
   </section>
 </div>
@@ -963,30 +1041,33 @@ button.rc{font-family:inherit;cursor:pointer}
 <!-- ═══ สรุปเดือน ═══ -->
 <div id="page-month" class="page">
   <div class="m-bar no-print">
-    <div class="fg"><label for="m-month">เดือน</label><input id="m-month" type="month" onchange="renderMonth()"></div>
-    <button type="button" class="btn-cancel" onclick="window.print()">🖨 พิมพ์</button>
+    <div class="fg"><label for="m-month">เดือน</label><button type="button" class="mm-ar ph-only" onclick="monthStep('m-month',-1)" aria-label="เดือนก่อน">‹</button><input id="m-month" type="month" onchange="renderMonth()"><button type="button" class="mm-ar ph-only" onclick="monthStep('m-month',1)" aria-label="เดือนถัดไป">›</button></div>
+    <span class="pg-tools" data-tools><button type="button" class="btn-cancel" onclick="window.print()">🖨 พิมพ์</button>
+    <button type="button" class="btn-s ph-only" onclick="doneImage()">📷 งานเสร็จ — รูปส่ง LINE</button>
+    <button type="button" class="btn-s ph-only" onclick="doneXlsx()">⬇️ งานเสร็จ — Excel</button>
+    <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode)">⋯</button></span>
   </div>
   <div class="tiles" id="m-tiles"></div>
   <div class="card">
     <div role="heading" aria-level="3" class="card-title">🏁 <span id="dn-title">งานเสร็จกี่โมง · ทุกกะ</span> <span class="hint">คนกับงานพอดีกันไหม</span>
       <span class="sp"></span>
       <span class="dn-msg no-print" id="dn-msg"></span>
-      <button type="button" class="btn-s no-print" onclick="doneXlsx()">⬇️ Excel</button>
-      <button type="button" class="btn-s no-print" onclick="doneImage()">📷 รูปส่ง LINE</button>
+      <button type="button" class="btn-s no-print ph-off" onclick="doneXlsx()">⬇️ Excel</button>
+      <button type="button" class="btn-s no-print ph-off" onclick="doneImage()">📷 รูปส่ง LINE</button>
     </div>
     <div class="dn-chips no-print" id="dn-chips" role="group" aria-label="เลือกกะ"></div>
     <div class="dn-sum" id="dn-sum"></div>
     <button type="button" class="btn-s m-more no-print" id="dn-more" aria-expanded="false" aria-controls="dn-x" onclick="mFold(this)"></button>
     <div class="tbl-x m-fold" id="dn-x"><table class="mtbl dn-t pcard"><thead><tr><th>วันที่</th><th>กะ</th><th>เลิกตามกะ</th><th>เสร็จจริง</th><th>เกิน (นาที)</th><th>คนทำงาน</th><th>OT (ชม.)</th><th>ออเดอร์</th><th>ชิ้น</th><th>ออเดอร์ / คน</th><th title="ออเดอร์ ÷ (คน × ชั่วโมงกะ + OT)">ออเดอร์ / คน / ชม.</th><th>เพราะ</th><th>คนกด</th></tr></thead><tbody id="dn-rows"></tbody></table></div>
     <div class="dn-two" id="dn-two" hidden>
-    <div class="dn-cmp" id="dn-cmp">
-      <div class="dn-plan-h">📊 เทียบเดือนก่อน <span class="hint" id="dn-cmp-h"></span></div>
+    <div class="dn-cmp" id="dn-cmp" data-sec>
+      <div class="dn-plan-h">📊 เทียบเดือนก่อน <span class="hint" id="dn-cmp-h"></span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ เทียบเดือนก่อน" onclick="phTg(this)"></button></div>
       <div class="dn-plan-r" id="dn-cmp-r"></div>
       <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-cmp-t"></table></div>
     </div>
-    <div class="dn-plan" id="dn-plan">
+    <div class="dn-plan" id="dn-plan" data-sec>
       <div class="dn-plan-h">👥 ออเดอร์เท่านี้ ใช้คนเท่าไร <span class="hint">ทั้งวัน ทุกกะรวม</span>
-        <button type="button" class="dn-i no-print" id="dn-plan-i" aria-expanded="false" aria-controls="dn-plan-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="dnPlanNote()">ⓘ</button></div>
+        <button type="button" class="dn-i no-print" id="dn-plan-i" aria-expanded="false" aria-controls="dn-plan-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="dnPlanNote()">ⓘ</button><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ ออเดอร์เท่านี้ ใช้คนเท่าไร" onclick="phTg(this)"></button></div>
       <div class="dn-plan-note" id="dn-plan-note" hidden>คิดจากวันในเดือนที่เลือกที่มีออเดอร์ (กะเช้ากรอก) กับคนทำงาน ทั้งวันทุกกะรวม ·
         <b>ออเดอร์/คน/ชม.</b> = ออเดอร์ ÷ (คน × ชั่วโมงกะ + ชั่วโมง OT) ·
         <b>วันที่เลิกทัน</b> = ทุกกะกด 🏁 แล้ว ไม่มีกะไหนเลิกเกินเวลา ·
@@ -997,8 +1078,8 @@ button.rc{font-family:inherit;cursor:pointer}
         <input id="dn-ask" type="number" inputmode="numeric" min="1" step="1" placeholder="เช่น 300" aria-describedby="dn-ask-out"> → <span id="dn-ask-out" aria-live="polite"></span></div>
       <div class="tbl-x"><table class="mtbl dn-plan-t" id="dn-plan-t"></table></div>
     </div>
-    <div class="dn-ot" id="dn-ot">
-      <div class="dn-plan-h">⏱ OT รายคน <span class="hint" id="dn-ot-h">มากสุดก่อน</span></div>
+    <div class="dn-ot" id="dn-ot" data-sec>
+      <div class="dn-plan-h">⏱ OT รายคน <span class="hint" id="dn-ot-h">มากสุดก่อน</span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ OT รายคน" onclick="phTg(this)"></button></div>
       <div class="dn-plan-r" id="dn-ot-r"></div>
       <div class="tbl-x"><table class="mtbl dn-plan-t ot-t pcard" id="dn-ot-t"></table></div>
     </div>
@@ -1011,12 +1092,12 @@ button.rc{font-family:inherit;cursor:pointer}
       <div id="m-reasons"></div>
     </div>
     <div>
-      <div class="card">
-        <div role="heading" aria-level="3" class="card-title">แยกตามขนส่ง</div>
+      <div class="card" data-sec>
+        <div role="heading" aria-level="3" class="card-title">แยกตามขนส่ง<button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ แยกตามขนส่ง" onclick="phTg(this)"></button></div>
         <div class="tbl-x"><table class="mtbl"><thead><tr><th>Sup</th><th>ออเดอร์</th></tr></thead><tbody id="m-sups"></tbody></table></div>
       </div>
-      <div class="card">
-        <div role="heading" aria-level="3" class="card-title">สินค้าที่ติดบ่อย</div>
+      <div class="card" data-sec>
+        <div role="heading" aria-level="3" class="card-title">สินค้าที่ติดบ่อย<button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ สินค้าที่ติดบ่อย" onclick="phTg(this)"></button></div>
         <div class="tbl-x"><table class="mtbl"><thead><tr><th>สินค้า</th><th>ครั้ง</th></tr></thead><tbody id="m-products"></tbody></table></div>
       </div>
     </div>
@@ -1208,6 +1289,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../team-chart.js"></script>
 <script src="report.js"></script>
 <script src="request.js"></script>
+<script src="shiftlog-phone.js"></script><!-- แท็บส่งผิดเป็นแถวบนมือถือ -->
 <script>
 var L=window.ShiftLog;
 var MON_F=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -2800,7 +2882,7 @@ function renderMonth(){
   if(!inp.value)inp.value=nowShift().date.slice(0,7);
   var ym=inp.value,s=L.month(log(),ym,defs()),y=+ym.slice(0,4),m=+ym.slice(5,7);
   el('m-tiles').innerHTML=
-    '<div class="tile"><div class="tile-l">ออเดอร์ติดปัญหา '+MON_F[m-1]+' '+(y+543)+'</div><div class="tile-v">'+s.orders+'</div><div class="tile-s">'+s.byName.map(function(x){return esc(x.name)+' '+x.n;}).join(' · ')+'</div></div>'+
+    '<div class="tile"><div class="tile-l">ออเดอร์ติดปัญหา<span class="ph-off"> '+MON_F[m-1]+' '+(y+543)+'</span></div><div class="tile-v">'+s.orders+'</div><div class="tile-s">'+s.byName.map(function(x){return esc(x.name)+' '+x.n;}).join(' · ')+'</div></div>'+
     '<div class="tile"><div class="tile-l">ส่งออกได้แล้ว</div><div class="tile-v">'+s.shipped+'</div><div class="tile-s">เลื่อนส่ง '+s.postponed+' · ยกเลิก '+s.cancelled+'</div></div>'+
     '<div class="tile'+(s.open?' warn':'')+'"><div class="tile-l">ยังไม่ได้ส่ง</div><div class="tile-v">'+s.open+'</div><div class="tile-s">ออเดอร์ของเดือนนี้ · เรื่องอื่นค้าง '+s.openOther+'</div></div>'+
     '<div class="tile"><div class="tile-l">ปิดงานได้ในเฉลี่ย</div><div class="tile-v">'+(!s.closeDays.n?'—':s.closeDays.avg?s.closeDays.avg+' วัน':'วันเดียว')+'</div>'+
@@ -2954,6 +3036,39 @@ function erBars(list){
   }).join('');
 }
 function erPick(f){_erFilter=f;renderErr();}
+/* มือถือ (จอ ≤ 600px) — แถวจาก shiftlog-phone.js แทนตาราง 13 ช่อง (ตัวเลขชุดเดียวกับจอใหญ่) */
+var SPH=window.ShiftPhone?ShiftPhone({esc:esc,js:jsAttr}):null,PH6=window.matchMedia?matchMedia('(max-width:600px)'):null;
+function isRow(){return !!(SPH&&PH6&&PH6.matches);}
+if(PH6&&PH6.addEventListener)PH6.addEventListener('change',function(){if(curPage==='err')renderErr();});
+function erPhone(ym,s){
+  var nt=[s.accuracy===null?'ยังไม่มีออเดอร์ (กะเช้ากรอก)':'จาก '+s.orders.toLocaleString()+' ออเดอร์'+(s.oneIn?' ผิด 1 ใน '+s.oneIn.toLocaleString():'')];
+  if(s.catchRate!==null)nt.push('ด่านตรวจจับได้ '+s.catchRate+'%');
+  if(s.slots)nt.push('ตอบแล้ว '+s.answered+'/'+s.slots+' กะ');
+  if(s.accuracy!==null&&s.settling)nt.push('⏳ รอเรื่องจาก Logis ถึง '+shortDay(s.waitUntil));
+  var gap=[];
+  if(s.noOrders.length)gap.push('ยังไม่กรอกออเดอร์ '+s.noOrders.length+' วัน ('+s.noOrders.slice(0,5).map(shortDay).join(', ')+(s.noOrders.length>5?' …':'')+')');
+  if(s.uncounted)gap.push('ถึงลูกค้า '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอก ยังไม่นับ');
+  // ยอดย้อนหลังแก้ได้ในตาราง 2 สัปดาห์ของแท็บขอคน — วันที่เก่ากว่านั้นไม่มีที่ให้กรอก จึงไม่ชวนไป
+  var from=new Date(nowShift().date+'T12:00:00');from.setDate(from.getDate()-14);
+  var late=s.noOrders.some(function(d){return new Date(d+'T12:00:00')>=from;});
+  var cnt=function(f){return s.list.filter(function(e){return erFound(e)===f;}).length;};
+  var list=s.list.filter(function(e){return !_erFilter||erFound(e)===_erFilter;}).slice().reverse();
+  el('e-ph').innerHTML=SPH.top({acc:accText(s.accuracy),star:s.partial&&s.accuracy!==null,good:s.accuracy!==null&&!(s.escaped-s.uncounted),
+      medal:window.TeamArt?TeamArt.medalImg(s.accuracy,s.partial):'',escaped:s.escaped,caught:s.caught,notes:nt})+
+    SPH.ask(s.unanswered.map(function(u){return {date:u.date,shift:u.shift,day:shortDay(u.date),name:u.name};}))+
+    (!gap.length?'':late?'<button type="button" class="ep-gap" onclick="showPage(\'req\')">⚠ '+esc(gap.join(' · '))+' <b>ไปกรอก ›</b></button>':'<p class="ep-gap">⚠ '+esc(gap.join(' · '))+'</p>')+
+    (s.list.length?'<div class="dn-chips ep-ch" role="group" aria-label="กรองรายการ">'+SPH.chips([['','ทั้งหมด',s.list.length],['after','ถึงลูกค้า',cnt('after')],['before','จับได้ก่อน',cnt('before')]],_erFilter)+'</div>':'')+
+    (list.length?SPH.list(list.map(function(e){
+      var f=erFound(e),p=shortDay(e.date).split(' ');
+      return {id:e.id,dow:p[0],d:p[1],type:erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),order:e.order||'',linked:!!e.src,n:L.errN(e),text:flat(e.text),found:f,foundT:f==='after'?'ถึงลูกค้า':'จับได้ก่อน',
+        sub:[e.shift?L.shiftName(e,defs()):L.ERR_NO_SHIFT,erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,'')].filter(Boolean)};})):
+      '<div class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':s.orders?artEmpty('err-clean','<b>เดือนนี้ยังไม่มีส่งผิด</b>ไม่มีหลุดถึงลูกค้า และไม่มีที่จับได้ก่อนส่ง'):'เดือนนี้ยังไม่มีรายการ')+'</div>');
+  el('e-ph-tr').innerHTML=SPH.trend(L.errTrend(log(),ym,6,defs(),errOpt()).reverse().map(function(x){
+    return {name:monS(x.ym),star:x.partial,wait:x.settling&&x.accuracy!==null,acc:accText(x.accuracy),orders:x.orders?x.orders.toLocaleString():0,escaped:x.escaped,
+      oneIn:x.oneIn?x.oneIn.toLocaleString():'',caught:x.caught,rate:x.catchRate,answered:x.answered,slots:x.slots};}));
+}
+/* หัวข้อที่พับไว้บนมือถือ (data-sec · phTg ใน team-ui.js) — ไปหาตัวเลขในหัวข้อที่พับอยู่ กางให้ก่อน */
+function phOpen(id){var c=el(id).closest('[data-sec]'),b=c&&c.querySelector('.ph-tg');if(b)phTg(b,true);}
 function renderErr(){
   var inp=el('e-month');
   if(!inp.value)inp.value=nowShift().date.slice(0,7);
@@ -2976,6 +3091,7 @@ function renderErr(){
     (s.uncounted?' · หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอก ยังไม่นับ':'')+'</span></div>';
   else if(s.uncounted)g+='<div class="oxr need er-gap"><span class="oxr-t">⚠ หลุด '+s.uncounted+' ออเดอร์อยู่ในวันที่ยังไม่กรอกออเดอร์ — ยังไม่นับในความแม่นยำ</span></div>';
   el('e-gaps').innerHTML=g;
+  if(isRow())erPhone(ym,s);
   var cnt=function(f){return s.list.filter(function(e){return erFound(e)===f;}).length;};
   el('e-count').textContent=s.list.length;
   el('e-chips').innerHTML=s.list.length?[['','ทั้งหมด',s.list.length],['after','หลุดถึงลูกค้า',cnt('after')],['before','จับได้ก่อนส่ง',cnt('before')]].map(function(c){
@@ -3082,7 +3198,7 @@ function repTile(k){
   if(k==='orders'||k==='perHour'||k==='ot'){_rp.metric=k;renderRep();el('r-c1').scrollIntoView({block:'nearest',behavior:'smooth'});}
   else if(k==='acc'){_rp.ptab='err';_rp.pid='';renderRep();el('r-c3').scrollIntoView({block:'nearest',behavior:'smooth'});}
   else if(k==='ontime')el('r-c2').scrollIntoView({block:'nearest',behavior:'smooth'});
-  else if(k==='leave')el('r-leave').scrollIntoView({block:'nearest',behavior:'smooth'});
+  else if(k==='leave'){phOpen('r-leave');el('r-leave').scrollIntoView({block:'nearest',behavior:'smooth'});}
 }
 function arrow(c,unit){
   if(!c||c.diff===null)return '<span class="rp-cmp">— ไม่มีของเดือนก่อน</span>';
@@ -3119,6 +3235,7 @@ function renderRep(){
   // ── แสตมป์ความสำเร็จ (ทั้งเดือนเสมอ ไม่ตามช่วงที่ลาก) ──
   el('r-ach').innerHTML=window.TeamArt&&(m.cur.ser.length||st.days)?RPT.stamps({ym:ym,today:m.today,log:log(),ser:m.cur.ser}).map(function(a){
     return '<div class="rp-a'+(a.got?' got':'')+'" role="listitem" title="'+esc(a.tip)+'" aria-label="'+esc(a.label+(a.got?' ได้แล้ว ':' ยังไม่ได้ ')+a.text)+'">'+TeamArt.img(a.id,'')+'<span><b>'+esc(a.label)+'</b>'+esc(a.text)+'</span></div>';}).join(''):'';
+  var ach=el('r-ach').children.length;mMore('r-ach-b','แสตมป์ของทีม ได้แล้ว '+el('r-ach').querySelectorAll('.got').length+' จาก '+ach,ach);
   // ── ข้อมูลยังไม่ครบ ──
   el('r-gaps').innerHTML=m.gaps.length?'<b>* ข้อมูลยังไม่ครบ</b> '+m.gaps.map(function(g){
     return g.date||g.key==='errq'?'<button type="button" onclick="repGo(\''+g.key+'\',\''+(g.date||'')+'\')">'+esc(g.text)+' ›</button>':'<span>'+esc(g.text)+'</span>';}).join(''):'';
@@ -3418,6 +3535,7 @@ function renderReq(){
   if(ps.missing.length)g.push('<b>ยังไม่ได้กรอกออเดอร์</b> '+ps.missing.map(function(d){return esc(RPT.dText(d));}).join(', '));
   if(ps.odd.length)g.push('<b>ยอดแปลก (พิมพ์ผิด?)</b> '+ps.odd.map(function(d){var x=m.past.filter(function(y){return y.date===d;})[0];return esc(RPT.dText(d))+' = '+n0(x.orders);}).join(', '));
   el('q-gaps').innerHTML=g.length?g.join(' · ')+' — แก้ในตาราง 2 สัปดาห์ที่ผ่านมาด้านล่าง ตัวเลขจะชัดขึ้น':'';
+  if(g.length&&!_rq.seen){_rq.seen=true;phOpen('q-past-c');}   // มีวันที่ต้องแก้ — มือถือกางตารางย้อนหลังไว้ให้เลย
   // วันที่จะถึง
   var sl=function(o){return I.map(function(id){return o[id]===null||o[id]===undefined?'—':o[id];}).join(' / ');};
   var hd=I.map(nm).join(' / ');

@@ -159,3 +159,19 @@ describe('ต่อเข้าหน้า store/index.html', () => {
   });
   it('ช่อง "สั่งภายใน" ว่างบนคอมเหมือนเดิม ขีดมีเฉพาะมือถือ', () => { expect(html).toContain("(by || (isMob() ? '—' : ''))"); });
 });
+
+describe('สรุปเดือน', () => {
+  const PM = phone('head'), it0 = (id, o = {}) => ({ item: { ...ITEMS[id], active: true }, open: 0, in: 0, out: 0, ret: 0, adj: 0, close: 0, outValue: 0, ...o });
+  it('รายของ: ที่ขยับขึ้นก่อน เรียงมูลค่าเบิก · ที่ไม่ขยับพับไว้ · บอกเฉพาะช่องที่มีเลข', () => {
+    const h = PM.items([it0('S1', { open: 100, out: 40, outValue: 240, close: 60 }), it0('S2', { open: 5, close: 5 }), it0('S3', { open: 70, in: 6, out: 10, adj: -1, outValue: 900, close: 65 })]);
+    expect(h.indexOf('ฟิล์มสมมติ')).toBeLessThan(h.indexOf('กล่องสมมติ'));
+    expect(h.indexOf('เทปสมมติ')).toBeGreaterThan(h.indexOf('<details')); expect(h).toContain('ไม่ขยับเดือนนี้ 1 รายการ');
+    expect(h).toContain('ยกมา 100 · เบิก 40 (240 ฿)<'); expect(h).toContain('รับ 6 · เบิก 10 (900 ฿) · ปรับ -1<'); expect(h).toContain('เทปสมมติ &lt;b&gt;');
+    expect(PM.items([it0('S1')])).toContain('เดือนนี้ยังไม่มีของขยับ');
+  });
+  it('ค่าของใช้ต่อออเดอร์: สัปดาห์ละแถว · นับครั้งแรกยังไม่คิด · วันที่ไม่กรอกบอกไว้', () => {
+    const h = PM.cost([{ lab: '1 – 6 ธ.ค.', days: 6, value: '1,480', orders: '2,390', per: '0.62', miss: 1 }, { lab: '30 พ.ย.', first: true }]);
+    expect(h).toContain('ใช้ไป 1,480 ฿ ÷ 2,390 ออเดอร์ · 6 วัน · กะเช้าไม่กรอก 1 วัน'); expect(h).toContain('<b>0.62</b>');
+    expect(h).toContain('ยังไม่คิด'); expect(h.match(/mm-qt/g)).toHaveLength(1);
+  });
+});

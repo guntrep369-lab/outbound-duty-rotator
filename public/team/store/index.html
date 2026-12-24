@@ -523,6 +523,9 @@ button.mm-tap,label.mm-tap{cursor:pointer}
   .dlg-h .x{width:40px;height:40px;margin:-6px -8px -6px 0;font-size:18px} .po-d .inp,.po-d .x{min-height:40px} .po-d .x{width:36px} .po-in .inp,.po-in .seg button{min-height:42px}
   .ib{position:relative} .ib::after{content:'';position:absolute;inset:-9px}
   .pr-t input[type=checkbox]{width:22px;height:22px} html .pr-t>tbody>tr>td[data-l="สั่งภายใน"]{white-space:normal!important}
+  #p-month>.bar{flex-wrap:nowrap;gap:6px} #p-month>.bar>.sp{display:none} #p-month>.bar>.btn{flex:none;width:48px;height:44px;justify-content:center;border-radius:12px;font-size:22px} #mo-label{flex:1}
+  #p-month>.bar{margin-bottom:10px} #mo-body .box .mm-list{margin:8px -4px 0;border:0;border-radius:0} #mo-body .box .mm-it{padding:7px 4px}
+  .mo-still>summary{min-height:44px;padding:0 4px;line-height:44px;font-size:13.5px;font-weight:600;color:var(--wms-muted);cursor:pointer}
   #mo-body .two>.box{min-width:0} #mo-body .two .t td:first-child{white-space:normal;overflow-wrap:anywhere}
 }
 @media (max-width:379px){ .mm-it:has(.mm-step.sm) :is(.ta-item,.mm-ic){display:none} }
@@ -3835,15 +3838,16 @@ button.mm-tap,label.mm-tap{cursor:pointer}
     var el = D.elog.filter(function (l) { return l.day >= start && l.day <= end; });
     var eqB = el.filter(function (l) { return l.kind === 'borrow'; }).length, eqR = el.filter(function (l) { return l.kind === 'repair' || (l.kind === 'return' && l.info && l.info.cond === 'bad') || (l.kind === 'check' && l.info && l.info.ok === false); }).length;
     var cost = el.reduce(function (a, l) { return a + (l.info && l.info.cost || 0); }, 0), late = el.filter(function (l) { return l.kind === 'return' && l.info && l.info.late; }).length;
-    // แกนเต็มเดือน (วันที่ยังไม่ถึงว่างไว้) ขนาดคงที่ 22px ต่อวัน — จอแคบเลื่อนซ้ายขวาได้
+    // แกนเต็มเดือน (วันที่ยังไม่ถึงว่างไว้) 22px ต่อวัน — มือถือ 9px ให้ทั้งเดือนพอดีจอ บอกวันที่ทุก 5 วัน
+    var bw = isMob() ? 9 : 22;
     var byDay = {}, full = [];
     M.days.forEach(function (d) { byDay[d.day] = d; });
     for (var dd = start; dd <= monthEnd(start); dd = TS.addDays(dd, 1)) full.push(byDay[dd] || { day: dd, out: 0, in: 0 });
-    var max = M.days.reduce(function (m, d) { return Math.max(m, d.out); }, 0), W = full.length * 22, H = 110;
+    var max = M.days.reduce(function (m, d) { return Math.max(m, d.out); }, 0), W = full.length * bw, H = 110;
     var bars = '<div style="overflow-x:auto"><svg width="' + W + '" height="' + (H + 18) + '" role="img" aria-label="มูลค่าเบิกรายวัน">' + full.map(function (d, k) {
-      var bw = 22, bh = max ? Math.max(d.out > 0 ? 2 : 0, Math.round(d.out / max * H)) : 0;
+      var bh = max ? Math.max(d.out > 0 ? 2 : 0, Math.round(d.out / max * H)) : 0;
       return '<rect x="' + (k * bw + 2) + '" y="' + (H - bh) + '" width="' + (bw - 4) + '" height="' + bh + '" rx="2" fill="var(--wms-primary)"><title>' + esc(TS.thDay(d.day) + ' เบิก ' + TS.money(d.out) + ' ฿') + '</title></rect>' +
-        '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 13) + '" font-size="9" text-anchor="middle" fill="' + (d.day === t ? 'var(--wms-primary)' : 'var(--wms-faint)') + '">' + (+d.day.slice(8)) + '</text>';
+        (bw < 22 && k && (k + 1) % 5 ? '' : '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 13) + '" font-size="9" text-anchor="middle" fill="' + (d.day === t ? 'var(--wms-primary)' : 'var(--wms-faint)') + '">' + (+d.day.slice(8)) + '</text>');
     }).join('') + '</svg></div>';
     var h = '<div class="tiles">' +
       '<div class="tile"><small>มูลค่าเบิกออก</small><b>' + TS.money(M.outValue) + '</b> ฿</div>' +
@@ -3859,12 +3863,12 @@ button.mm-tap,label.mm-tap{cursor:pointer}
       '</tbody></table></div><div class="box"><b style="font-size:13px">เบิกตามคน</b><table class="t" style="margin-top:6px"><tbody>' +
       (M.who.length ? M.who.slice(0, 8).map(function (w) { return '<tr><td>' + esc(w.who) + '</td><td class="num">' + w.n + ' ครั้ง</td><td class="num">' + TS.money(w.value) + ' ฿</td></tr>'; }).join('') : '<tr><td class="faint">—</td></tr>') +
       '</tbody></table></div></div>' +
-      '<div class="h3">รายของ</div><div class="wrap free"><table class="t"><thead><tr><th>ของ</th><th class="num">ยกมา</th><th class="num">รับ</th><th class="num">เบิก</th><th class="num">คืน</th><th class="num">ปรับ</th><th class="num">คงเหลือ</th><th class="num">มูลค่าเบิก</th></tr></thead><tbody>' +
+      '<div class="h3">รายของ</div>' + (isMob() ? PH.items(M.rows) : '<div class="wrap free"><table class="t"><thead><tr><th>ของ</th><th class="num">ยกมา</th><th class="num">รับ</th><th class="num">เบิก</th><th class="num">คืน</th><th class="num">ปรับ</th><th class="num">คงเหลือ</th><th class="num">มูลค่าเบิก</th></tr></thead><tbody>' +
       M.rows.map(function (r) {
         return '<tr class="' + (r.item.active ? '' : 'off') + '"><td>' + esc(r.item.name) + ' <span class="sub" style="display:inline">' + esc(r.item.unit) + '</span></td><td class="num">' + f(r.open) + '</td><td class="num">' + (r.in ? f(r.in) : '') + '</td>' +
           '<td class="num">' + (r.out ? f(r.out) : '') + '</td><td class="num">' + (r.ret ? f(r.ret) : '') + '</td><td class="num">' + (r.adj ? (r.adj > 0 ? '+' : '') + f(r.adj) : '') + '</td>' +
           '<td class="num nm">' + f(r.close) + '</td><td class="num">' + (r.outValue ? TS.money(r.outValue) : '') + '</td></tr>';
-      }).join('') + '</tbody></table></div><div class="note">มูลค่า = จำนวน × ราคาต่อหน่วยปัจจุบัน · รายการที่กลับแล้วไม่นับ' + (end < monthEnd(start) ? ' · ถึงวันนี้' : '') + '</div>';
+      }).join('') + '</tbody></table></div>') + '<div class="note">มูลค่า = จำนวน × ราคาต่อหน่วยปัจจุบัน · รายการที่กลับแล้วไม่นับ' + (end < monthEnd(start) ? ' · ถึงวันนี้' : '') + '</div>';
     $('mo-body').innerHTML = h;
     UI.mdata = { M: M, start: start, end: end };
   }
@@ -3912,7 +3916,11 @@ button.mm-tap,label.mm-tap{cursor:pointer}
       return '<tr><td>' + lab + '</td><td class="num">' + w.days + '</td><td class="num">' + TS.money(w.value) + '</td><td class="num' + (w.miss ? ' cpo-gray' : '') + '">' + f(w.orders) + '</td>' +
         '<td class="num nm' + (w.miss ? ' cpo-gray' : '') + '">' + (w.per == null ? '—' : per2(w.per)) + '</td><td class="faint">' + (w.miss ? 'กะเช้าไม่กรอก ' + w.miss + ' วัน (ใช้ค่ากลาง)' : '') + '</td></tr>';
     }).join('');
-    return '<div class="box">' + head + big + (rows ? '<div class="wrap free"><table class="t"><thead><tr><th>' + (C.mode === 'cut' ? 'รอบนับ' : 'สัปดาห์') + '</th><th class="num">วัน</th><th class="num">ใช้ไป (฿)</th><th class="num">ออเดอร์</th><th class="num">฿/ออเดอร์</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+    if (rows && isMob()) rows = PH.cost(C.weeks.map(function (w) {
+      return { lab: w.first ? TS.thDay(w.e, t) : TS.thDay(w.start, t) + ' – ' + TS.thDay(w.e, t), first: w.first, days: w.days, value: TS.money(w.value), orders: f(w.orders), per: w.per == null ? '—' : per2(w.per), miss: w.miss };
+    }));
+    else if (rows) rows = '<div class="wrap free"><table class="t"><thead><tr><th>' + (C.mode === 'cut' ? 'รอบนับ' : 'สัปดาห์') + '</th><th class="num">วัน</th><th class="num">ใช้ไป (฿)</th><th class="num">ออเดอร์</th><th class="num">฿/ออเดอร์</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    return '<div class="box">' + head + big + rows +
       (C.mode === 'week' ? '<div class="note">ยังไม่มีการนับตัดเบิก — คิดรายสัปดาห์จากที่ลงเบิก · นับกล่องทุกสัปดาห์ให้ใช้ 🔢 นับสต๊อก › นับตัดเบิก</div>' : '') + '</div>';
   }
   $('mo-body').addEventListener('click', function (e) { if (e.target.closest('[data-cpoinfo]')) { cpoInfo = !cpoInfo; renderMonth(); } });

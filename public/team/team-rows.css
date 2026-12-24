@@ -1,6 +1,8 @@
-/* team-rows.css — แถวรายการบนมือถือของพาสปอร์ตทักษะ + เติมน้ำมัน (หน้าตาเดียวกับคลังของใช้ store/index.html)
+/* team-rows.css — แถวรายการบนมือถือ: พาสปอร์ตทักษะ · เติมน้ำมัน · ตารางกะ · สมุดกะ · หน้าแอปทีม (หน้าตาเดียวกับคลังของใช้ store/index.html)
    1 เรื่อง = 1 แถว: ชื่อหนา + บรรทัดเล็ก · เลข / ปุ่มอยู่ขวา · แตะแถว = แผ่นรายละเอียดเลื่อนขึ้นจากล่าง
    ใส่ก่อน <style> ของหน้า · จอเกิน 600px ไม่มีอะไรในไฟล์นี้โผล่ (.ph-only ซ่อน · แถว .mm-* สร้างเฉพาะบนมือถือ) */
+:root{--ok:#047857;--ok-bg:#ECFDF5;--warn:#B45309;--warn-bg:#FFFBEB;--bad:#BE123C;--bad-bg:#FFF1F2;--info:#1D4ED8}
+html.tm-dark{--ok:#34D399;--ok-bg:#12302B;--warn:#FBBF24;--warn-bg:#332E29;--bad:#FB7185;--bad-bg:#3B2332;--info:#93C5FD}
 .ph-only,.mt-dots{display:none}
 .ph-only[hidden],.mt-dots[hidden]{display:none!important}
 .mm-list{border:1px solid var(--wms-border);border-radius:14px;overflow:hidden;background:var(--wms-surface)}
@@ -27,8 +29,25 @@ button.mm-tap{cursor:pointer}
 .mm-it>.btn{min-height:44px;min-width:56px;padding:6px 12px;justify-content:center;border-radius:11px;font-size:14px}
 .mm-it>.btn.ic{min-width:44px;margin:0 -6px;padding:0;border-color:transparent;background:none;color:var(--wms-muted);font-size:20px}
 .btn.mm-more{display:flex;width:100%;min-height:44px;margin-top:4px;justify-content:center;border-color:transparent;background:none;color:var(--wms-primary);font-size:14px;font-weight:600}
+.mm-rest{margin-top:10px}
+.mm-rest>summary{display:flex;align-items:center;min-height:44px;padding:0 4px;font-size:13.5px;font-weight:600;color:var(--wms-muted);cursor:pointer;list-style:none}
+.mm-rest>summary::-webkit-details-marker{display:none}
+.mm-rest>summary::after{content:"";width:7px;height:7px;margin:-4px 0 0 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.mm-rest[open]>summary::after{margin-top:3px;transform:rotate(225deg)}
+.mm-rest>p{margin:0;padding:0 4px 6px;font-size:14px;line-height:1.8;color:var(--wms-text)}
+.mm-rest>p small{color:var(--wms-muted);font-size:12.5px}
 @media screen and (max-width:600px){
   .ph-only{display:block}
+  /* ช่องเดือนมี ‹ › สองข้าง (monthStep ใน team-ui.js) */
+  .fg:has(>.mm-ar){display:flex;flex-direction:row;align-items:center;gap:6px;flex:1 1 100%;margin:0}
+  .fg:has(>.mm-ar)>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .fg:has(>.mm-ar)>input{flex:1;min-width:0;min-height:44px;text-align:center;font-weight:700}
+  .mm-ar{flex:none;width:48px;height:44px;padding:0;border:1px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:var(--wms-text);font:600 22px/1 var(--wms-font);cursor:pointer}
+  /* หัวข้อพับได้ — ปุ่มใสทับทั้งหัว (phTg ใน team-ui.js) หน้านั้นเป็นคนซ่อนเนื้อใน [data-sec]:not(.open) */
+  .ph-tg{position:absolute;inset:0;padding:0;border:0;background:none;color:var(--wms-muted);cursor:pointer}
+  .ph-tg::after{content:"";position:absolute;right:10px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .ph-tg[aria-expanded=true]::after{margin-top:-2px;transform:rotate(225deg)}
+  .ph-tg:focus-visible{outline:2px solid var(--wms-primary);outline-offset:-3px;border-radius:12px}
   /* ชิปกรองแถวเดียว ปัดข้างได้ */
   .chips.mm-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px 10px;padding:1px 10px;gap:7px}
   .chips.mm-chips::-webkit-scrollbar{display:none}

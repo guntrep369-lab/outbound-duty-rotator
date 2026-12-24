@@ -7,6 +7,7 @@
  *   pos     ใบที่รอรับ เลยกำหนดขึ้นก่อน กดรับของจากแถวเลย · แตะแถว = ของในใบ + ปุ่มอื่น
  *   equip   อุปกรณ์ เลยกำหนดคืนขึ้นก่อน ปุ่มยืม / คืนขวามือ · แตะแถว = บัตรอุปกรณ์
  *   moves   ประวัติของใช้ แบ่งตามวัน · elog ประวัติอุปกรณ์
+ *   cost    ค่าของใช้ต่อออเดอร์รายสัปดาห์ · items รายของของเดือน (ที่ไม่ขยับพับไว้)
  * ฟังก์ชันคืน HTML อย่างเดียว ไม่แตะหน้าจอ — ปุ่มใช้ data-* ชุดเดียวกับตารางบนคอม (ตัวฟังคลิกตัวเดียวกัน) สิทธิ์จึงเท่ากันทุกจอ
  *
  *   var PH = StorePhone({ esc, f, tag, pic, item, … })   ตัวช่วยของหน้า index.html · tests: src/data/team-store-phone.test.js
@@ -149,7 +150,26 @@
       });
     }
 
-    return { stock: stock, plan: plan, foot: foot, pos: pos, poSort: poSort, equip: equip, moves: moves, elog: elog, dueTxt: dueTxt };
+    /* ── สรุปเดือน ── weeks = [{lab, days, value, orders, per, miss, first}] ข้อความพร้อมแสดง */
+    function cost(weeks) {
+      return '<div class="mm-list">' + weeks.map(function (w) {
+        return '<div class="mm-it">' + nm(w.lab, w.first ? 'นับครั้งแรก = จุดเริ่ม ยังไม่คิด' : 'ใช้ไป ' + w.value + ' ฿ ÷ ' + w.orders + ' ออเดอร์ · ' + w.days + ' วัน' + (w.miss ? ' · กะเช้าไม่กรอก ' + w.miss + ' วัน (ใช้ค่ากลาง)' : '')) +
+          (w.first ? '' : '<span class="mm-qt"><b>' + w.per + '</b><small>฿ / ออเดอร์</small></span>') + '</div>';
+      }).join('') + '</div>';
+    }
+    /** ของที่ขยับเดือนนี้ก่อน (มูลค่าเบิกมากสุดบน) · ที่ไม่ขยับพับไว้ */
+    function items(rows) {
+      function one(r) {
+        var p = ['ยกมา ' + f(r.open), r.in ? 'รับ ' + f(r.in) : '', r.out ? 'เบิก ' + f(r.out) + (r.outValue ? ' (' + TS.money(r.outValue) + ' ฿)' : '') : '', r.ret ? 'คืน ' + f(r.ret) : '', r.adj ? 'ปรับ ' + (r.adj > 0 ? '+' : '') + f(r.adj) : ''];
+        return '<div class="mm-it' + (r.item.active ? '' : ' off') + '">' + nm(esc(r.item.name), p.filter(Boolean).join(' · ')) + '<span class="mm-qt"><b>' + f(r.close) + '</b><small>' + esc(r.item.unit) + '</small></span></div>';
+      }
+      var mv = rows.filter(function (r) { return r.in || r.out || r.ret || r.adj; }), st = rows.filter(function (r) { return mv.indexOf(r) < 0; });
+      mv.sort(function (a, b) { return (b.outValue || 0) - (a.outValue || 0); });
+      return (mv.length ? '<div class="mm-list">' + mv.map(one).join('') + '</div>' : '<div class="empty">เดือนนี้ยังไม่มีของขยับ</div>') +
+        (st.length ? '<details class="mo-still"><summary>ไม่ขยับเดือนนี้ ' + st.length + ' รายการ</summary><div class="mm-list">' + st.map(one).join('') + '</div></details>' : '');
+    }
+
+    return { cost: cost, items: items, stock: stock, plan: plan, foot: foot, pos: pos, poSort: poSort, equip: equip, moves: moves, elog: elog, dueTxt: dueTxt };
   }
 
   G.StorePhone = make;
