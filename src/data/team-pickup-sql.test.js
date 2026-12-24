@@ -214,6 +214,27 @@ describe('รูปใน Storage', () => {
   });
 });
 
+describe('✏️ แก้หลังบันทึก (pickup_fix · team_v23_pickup_fix)', () => {
+  it('คนนอกเรียกไม่ได้ · แก้ตารางตรง ๆ ไม่ได้ (ทั้ง fixes) · ประวัติเกิน 20 ครั้งฐานไม่รับ', async () => {
+    expect(await fail('anon', 'pickup_fix', { id: ID2, base: 0, why: 'x', boxes: 2 })).toMatch('permission denied');
+    expect(await qerr(HEAD, "update public.pickup_rec set fixes = '[]'")).toMatch('permission denied');
+    const many = JSON.stringify(Array.from({ length: 21 }, () => ({})));
+    expect(await qerr('owner', 'update public.pickup_rec set fixes = $1::jsonb where id = $2', [many, ID2])).toMatch('pickup_rec_fixes_ok');
+    expect(await qerr('owner', "update public.pickup_rec set fixes = '{}'::jsonb where id = $1", [ID2])).toMatch('pickup_rec_fixes_ok');
+  });
+  it('รายการที่อ่านได้บอก mine (คนบันทึกเอง) · ผู้ส่งมอบ เวลา รูป ไม่เปลี่ยนเมื่อหัวหน้าแก้', async () => {
+    const before = (await q(HEAD, 'select public.pickup_list(null, 50) r')).rows[0].r.find((r) => r.id === ID2);
+    expect(before).toBeTruthy();
+    const mineOf = async (who) => (await q(who, 'select public.pickup_list(null, 50) r')).rows[0].r.map((r) => [r.id, r.mine]);
+    const owner = (await q('owner', 'select uid from public.pickup_rec where id = $1', [ID2])).rows[0].uid;
+    for (const who of [HEAD, LEAD, A, B]) for (const [id, m] of await mineOf(who)) if (id === ID2) expect(m, who).toBe(owner === who);
+    const r = await rpc(LEAD, 'pickup_fix', { id: ID2, base: before.fixes.length, why: 'ลองแก้', plate: '9ขข 9999' });
+    expect(r).toMatchObject({ plate: '9ขข 9999', by: before.by, at: before.at, files: before.files, up_ok: before.up_ok, acc: before.acc });
+    expect(r.fixes.at(-1)).toMatchObject({ by: 'หัวหน้ากะ ข', why: 'ลองแก้', old: { plate: before.plate }, new: { plate: '9ขข 9999' } });
+    expect(r).not.toHaveProperty('uid');
+  });
+});
+
 describe('สำรองไป Drive ทุกคืน (team_backup)', () => {
   it('ได้ตัวหนังสือทุกรายการเป็นก้อน pickup/rec/ปปปป-ดด ตามเดือนไทย · ไม่มี uid · ไม่มีรูป · เรียก pickup_rows ตรง ๆ ไม่ได้', async () => {
     const CODE = 'Abcd2345Efgh6789Jkmn2345Pqrs6789';
@@ -230,6 +251,8 @@ describe('สำรองไป Drive ทุกคืน (team_backup)', () => {
     expect(recs.find((r) => r.id === ID1)).toMatchObject({ orders: ['CR-90001', 'CR-90002'], receiver: 'สมมติ ใจดี', files: FILES });
     expect(recs.find((r) => r.id === ID1).gone_at).not.toBe(null);   // ลบรูปแล้ว ตัวหนังสือยังอยู่ในไฟล์สำรอง
     expect(JSON.stringify(mine)).not.toContain('"uid"');
+    expect(JSON.stringify(mine)).not.toContain('"mine"');
+    expect(recs.find((r) => r.id === ID2).fixes.length).toBeGreaterThan(0);   // ประวัติการแก้อยู่ในไฟล์สำรอง
     for (const who of [A, HEAD, 'anon']) expect(await fail(who, 'pickup_rows'), who).toMatch('permission denied');
   });
 });

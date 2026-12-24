@@ -654,10 +654,22 @@ who ticked each job and when.
   the end of its row renames it, moves the date or deletes it. Left unticked it stays in ต้องทำ with no time
   limit (the phone reminder stops after 92 days); once ticked it shows in its own month only and is dropped
   from the list 400 days later. One-off jobs are not in the ✏️ แก้รายการ table, and "คืนค่าเริ่มต้น" keeps them.
+- **Ticked by the app** (shown as "แอปติ๊กให้"): a `period` job is done as soon as that period is in ตารางกะ
+  (worked out live, nothing stored, so removing the period brings the job back). A job named "เทียบสลิป…" is
+  ticked once 3 days of the fuel cycle that closes nearest its due date are compared; a day that does not
+  match the slip counts only after its time is corrected (`TeamTasks.spotTicks`). That tick is written only
+  within 2 minutes of a good pull from the team app, so an old copy on a device cannot overwrite another
+  device's answer. Pressing the green circle on one of these stores `no: true`: the job goes back to
+  ต้องทำ and the app never ticks that round again.
+- **Orders are asked about, never ticked:** for an unticked buying job (its name has สั่ง / ซื้อ plus กล่อง, ถุง or
+  อุปกรณ์, or it links to `store/#order`) the row shows a matching order from คลังของใช้ dated from 14 days
+  before the due date, with ✓ ใช่งานนี้ / ไม่ใช่ (`TeamTasks.poHints`). ใช่ ticks it under the head's name with the
+  order number (`po`); ไม่ใช่ keeps the job open and never asks about that order again (`nopo`). One order
+  belongs to one round of a job. Orders are read only while such a job is open, at most every 5 minutes.
 - **Data:** the list is `headTasks` (a whole-list bucket `roster/headTasks`; missing = the defaults) and
   the ticks are `headDone` (monthly buckets `roster/headDone/<YYYY-MM>`). A tick's key is
   `<YYYY-MM>|<id>` for monthly jobs and `<promo day / period start / round or one-off date>|<id>` for the other rules,
-  with `{by, at, skip?}`.
+  with `{by, at, skip?, auto?, po?}`, or `{by, at, no: true, nopo?}` for "not done yet".
 - **Elsewhere in the app:** the วันนี้ page shows a "งานหัวหน้า" box (up to 6 jobs that are late, due or
   near, each with its own ✓). The sidebar item and the "เมนู" button show how many are late or due today
   (red when any is late). Leads and read-only members never see the page or the count.

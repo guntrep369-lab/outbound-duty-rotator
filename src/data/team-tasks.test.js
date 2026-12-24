@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
 const win = {};
-for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js', 'team/roster/roster-sync.js', 'team/team-db.js', 'team/team-sync.js', 'team/team-tasks.js']) {
+for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js', 'team/roster/roster-sync.js', 'team/team-db.js', 'team/team-sync.js', 'team/fuel/fuel.js', 'team/team-tasks.js']) {
   new Function('window', read(f))(win);
 }
 const TK = win.TeamTasks, S = win.TeamSync, RS = win.RosterSync;
@@ -477,6 +477,186 @@ describe('หน้าในแอป', () => {
       expect(fs.existsSync(path.resolve(__dirname, '../../public/team', p, 'index.html')), l).toBe(true);
       if (h) expect(read('team/' + p + 'index.html'), l).toMatch(new RegExp(`data-page="${h}"|id="page-${h}"`));
     }
+  });
+});
+
+describe('ติ๊กให้เอง', () => {
+  const row = (d, now, id, ym) => TK.build(d, at(now), ym).rows.filter((o) => o.task.id === id);
+
+  describe('คาบตารางกะ', () => {
+    const base = (periods) => ({ periods, headTasks: [{ id: 'period', name: 'ตั้งคาบ', rule: 'period', before: 7, since: '2026-12-01' }] });
+    const P = [{ id: 1, start: '2026-12-19', end: '2027-01-22', groupA: 'morning' }];
+    const P2 = P.concat([{ id: 2, start: '2027-01-23', end: '2027-02-19', groupA: 'evening' }]);
+
+    it('ยังไม่มีคาบถัดไป = ค้าง · เพิ่มคาบแล้ว = เสร็จ ไม่นับ ไม่เตือน · ลบคาบออก งานกลับมา', () => {
+      const d = base(P);
+      expect(row(d, '2027-01-17', 'period')[0]).toMatchObject({ key: '2027-01-23|period', state: 'late' });
+      d.periods = P2;
+      const o = row(d, '2027-01-17', 'period')[0];
+      expect(o).toMatchObject({ key: '2027-01-23|period', state: 'done', rec: { auto: 'period', skip: false } });
+      expect(TK.pending(d, at('2027-01-17')).rows).toEqual([]);
+      expect(TK.plan(d, at('2027-01-17')).map((x) => x.key)).not.toContain('2027-01-23|period');
+      expect(TK.plan(d, at('2027-01-17')).map((x) => x.key)).toContain('2027-02-20|period');
+      expect(d.headDone).toBeUndefined();          // คิดสด ไม่เขียนข้อมูล
+      d.periods = P;
+      expect(row(d, '2027-01-17', 'period')[0].state).toBe('late');
+    });
+
+    it('บอกว่ายังไม่เสร็จ = กลับไปค้าง ไม่เด้งกลับมาเอง · ติ๊กเองทีหลังได้ชื่อคนติ๊ก', () => {
+      const d = base(P2), k = '2027-01-23|period';
+      TK.undo(d, k, 'หัวหน้า', 5, null);
+      expect(d.headDone[k]).toEqual({ by: 'หัวหน้า', at: 5, no: true });
+      expect(row(d, '2027-01-17', 'period')[0]).toMatchObject({ state: 'late', rec: null });
+      expect(TK.plan(d, at('2027-01-17')).map((x) => x.key)).toContain(k);
+      TK.mark(d, k, 'หัวหน้า', 6);
+      expect(row(d, '2027-01-17', 'period')[0]).toMatchObject({ state: 'done', rec: { by: 'หัวหน้า', at: 6 } });
+      TK.undo(d, k, 'หัวหน้า', 7, null);           // ติ๊กเองแล้วยกเลิก แต่คาบยังอยู่ — ต้องไม่ติ๊กให้ทันที
+      expect(row(d, '2027-01-17', 'period')[0].state).toBe('late');
+    });
+
+    it('ติ๊กเองก่อนมีคาบแล้วยกเลิก = ลบติ๊กเฉย ๆ พอเพิ่มคาบแอปยังติ๊กให้', () => {
+      const d = base(P), k = '2027-01-23|period';
+      TK.mark(d, k, 'หัวหน้า', 5); TK.undo(d, k, 'หัวหน้า', 6, null);
+      expect(d.headDone).toEqual({});
+      d.periods = P2;
+      expect(row(d, '2027-01-17', 'period')[0].state).toBe('done');
+    });
+
+    it('ลงปฏิทิน: คาบที่ตั้งแล้วไม่ต้องนัด', () => {
+      expect(TK.ics(base(P), at('2027-01-10'), '').text).toContain('DTSTART;TZID=Asia/Bangkok:20270116T');
+      const t = TK.ics(base(P2), at('2027-01-10'), '').text;
+      expect(t).not.toContain('DTSTART;TZID=Asia/Bangkok:20270116T');
+      expect(t).toContain('DTSTART;TZID=Asia/Bangkok:20270213T');
+    });
+  });
+
+  describe('เทียบสลิปเติมน้ำมัน', () => {
+    const rec = (day, o) => ({ day, emp: 'นายเอ ทดสอบ', arr_at: '06:20', counted: true, flags: [], spot: null, at: 'a', ed_at: null, ...o });
+    const fuel = (...recs) => ({ cfg: { end_day: 20 }, recs });
+    const task = (day) => ({ headTasks: [{ id: 'sp', name: 'เทียบสลิปเติมน้ำมัน 3 วัน', rule: 'month', day, since: '2026-12-23', link: 'fuel/#over' }] });
+    const three = [rec('2026-12-22', { spot: 'ok' }), rec('2027-01-05', { spot: 'ok' }), rec('2027-01-18', { spot: 'ok' })];
+
+    it.each([20, 21])('ครบ 3 วันของรอบที่ปิดวันที่ 20 → ติ๊กให้ (กำหนดวันที่ %i)', (day) => {
+      const d = task(day);
+      expect(TK.spotTicks(d, fuel(...three.slice(0, 2)), at('2027-01-21'))).toEqual([]);
+      expect(d.headDone).toBeUndefined();
+      expect(TK.spotTicks(d, fuel(...three), at('2027-01-21'))).toEqual(['เทียบสลิปเติมน้ำมัน 3 วัน']);
+      expect(d.headDone).toEqual({ '2027-01|sp': { by: '', at: at('2027-01-21').getTime(), auto: 'spot' } });
+      expect(row(d, '2027-01-21', 'sp')[0]).toMatchObject({ state: 'done', rec: { auto: 'spot' } });
+      expect(TK.spotTicks(d, fuel(...three), at('2027-01-21'))).toEqual([]);   // ไม่ติ๊กซ้ำ
+    });
+
+    it('ของรอบก่อน / วันที่ไม่นับ ไม่เอามารวม', () => {
+      const d = task(20);
+      expect(TK.spotTicks(d, fuel(rec('2026-12-19', { spot: 'ok' }), ...three.slice(1)), at('2027-01-21'))).toEqual([]);
+      expect(TK.spotTicks(d, fuel({ ...three[0], counted: false }, ...three.slice(1)), at('2027-01-21'))).toEqual([]);
+    });
+
+    it('ไม่ตรงสลิป = ยังไม่เสร็จจนกว่าจะแก้เวลา', () => {
+      const d = task(20), two = three.slice(0, 2);
+      expect(TK.spotTicks(d, fuel(...two, rec('2027-01-18', { spot: 'diff' })), at('2027-01-20'))).toEqual([]);
+      expect(TK.spotTicks(d, fuel(...two, rec('2027-01-18', { spot: 'diff', flags: ['boss'], ed_at: 'a' })), at('2027-01-20'))).toEqual([]);
+      expect(TK.spotTicks(clone(d), fuel(...two, rec('2027-01-18', { spot: 'diff', flags: ['boss'], ed_at: 'b' })), at('2027-01-20')).length).toBe(1);
+      expect(TK.spotTicks(d, fuel(...two, rec('2027-01-18', { spot: 'diff', flags: ['edited'], ed_at: 'b' })), at('2027-01-20')).length).toBe(1);
+    });
+
+    it('ยกเลิกแล้วไม่ติ๊กซ้ำ · ที่ข้าม / ติ๊กเองไว้ ไม่ไปทับ · งานปิดอยู่ไม่ยุ่ง', () => {
+      const d = task(20), f = fuel(...three), k = '2027-01|sp', now = at('2027-01-21');
+      TK.spotTicks(d, f, now);
+      TK.undo(d, k, 'หัวหน้า', 9, f);
+      expect(d.headDone[k]).toEqual({ by: 'หัวหน้า', at: 9, no: true });
+      expect(TK.spotTicks(d, f, now)).toEqual([]);
+      expect(row(d, '2027-01-21', 'sp')[0].state).toBe('late');
+      const m = task(20);
+      TK.mark(m, k, 'หัวหน้า', 1, true);
+      expect(TK.spotTicks(m, f, now)).toEqual([]);
+      expect(m.headDone[k]).toEqual({ by: 'หัวหน้า', at: 1, skip: true });
+      TK.undo(m, k, 'หัวหน้า', 2, f);              // ยกเลิกเองทั้งที่เทียบครบ = ไม่เด้งกลับ
+      expect(TK.spotTicks(m, f, now)).toEqual([]);
+      const off = task(20); off.headTasks[0].on = false;
+      expect(TK.spotTicks(off, f, now)).toEqual([]);
+      expect(TK.spotTicks(task(20), null, now)).toEqual([]);
+    });
+
+    it('งานเติมน้ำมันอื่น (พิมพ์ใบส่ง HR) ไม่ติ๊กให้', () => {
+      const d = { headTasks: [{ id: 'hr', name: 'พิมพ์ใบเติมน้ำมัน เซ็น ส่ง HR', rule: 'month', day: 21, since: '2026-12-23', link: 'fuel/#doc' }] };
+      expect(TK.spotTicks(d, fuel(...three), at('2027-01-21'))).toEqual([]);
+    });
+  });
+
+  describe('สั่งของ: เจอใบสั่งแล้วถาม', () => {
+    const T = (id, name, day, o) => ({ id, name, rule: 'month', day, since: '2026-12-01', ...o });
+    const data = () => ({ headTasks: [T('box', 'สั่งกล่อง Pack', 10), T('bag', 'สั่งถุงไปรษณีย์', 10), T('sup', 'สั่งอุปกรณ์ทั่วไปของทีม', 20),
+      { id: 'food', name: 'สั่งข้าววันโปร', rule: 'pro', set: 'double', before: 7, since: '2026-12-01' }] });
+    const items = [{ id: 'S1', name: 'ทดสอบ L', cat: 'บรรจุภัณฑ์' }, { id: 'S2', name: 'ถุงใหญ่ 60x80', cat: 'ถุง' }, { id: 'S3', name: 'ฟิล์มยืด', cat: 'อุปกรณ์' },
+      { id: 'S4', name: 'OPP Tape', cat: 'บรรจุภัณฑ์' }, { id: 'S5', name: 'ถุงมือผ้า', cat: '' }];
+    const po = (id, day, ids, o) => ({ id, no: 'PO-T-0' + id, day, status: 'open', lines: ids.map((i) => ({ item: i, qty: 1200, got: 0 })), ...o });
+    const hints = (d, now, ...p) => TK.poHints(d, { items, po: p }, at(now));
+
+    it('แยกชนิดของ: กล่อง / ถุง / อุปกรณ์ · ถุงมือกับเทปเป็นอุปกรณ์ · สั่งข้าวไม่เกี่ยว', () => {
+      expect(items.map(TK.itemKind)).toEqual(['box', 'bag', 'gear', 'gear', 'gear']);
+      const k = (name, o) => TK.buyKinds(TK.norm({ id: 'x', name, rule: 'month', ...o }));
+      expect(k('สั่งกล่อง Pack')).toEqual(['box']);
+      expect(k('สั่งถุงและกล่อง')).toEqual(['bag', 'box']);
+      expect(k('ซื้อถุงมือ')).toEqual(['gear']);
+      expect(k('สั่งข้าววันโปร')).toEqual([]);
+      expect(k('นับกล่องที่เหลือ')).toEqual([]);
+      expect(k('เตรียมของ', { link: 'store/#order' })).toEqual(['bag', 'box', 'gear']);
+    });
+
+    it('ถามเฉพาะงานที่ของตรงชนิดและยังไม่ติ๊ก · ใบใหม่ก่อน · ใบยกเลิก / เก่าเกิน 14 วัน / ล่วงหน้า ไม่เอา', () => {
+      const d = data();
+      TK.mark(d, '2026-12|box', 'หัวหน้า', 1); TK.mark(d, '2026-12|bag', 'หัวหน้า', 1);
+      const h = hints(d, '2026-12-24', po(1, '2026-12-14', ['S1']), po(2, '2026-12-14', ['S3', 'S1']), po(3, '2026-12-22', ['S4', 'S5', 'S3']),
+        po(4, '2026-12-15', ['S3'], { status: 'cancel' }), po(5, '2026-12-05', ['S3']), po(6, '2026-12-26', ['S3']));
+      expect(Object.keys(h)).toEqual(['2026-12|sup']);
+      expect(h['2026-12|sup'].map((x) => x.id)).toEqual([3, 2]);
+      expect(h['2026-12|sup'][0]).toEqual({ id: 3, no: 'PO-T-03', day: '2026-12-22', text: 'OPP Tape ×1,200 · ถุงมือผ้า ×1,200 · อีก 1 อย่าง' });
+      expect(h['2026-12|sup'][1].text).toBe('ฟิล์มยืด ×1,200');
+    });
+
+    it('ใบหนึ่งเป็นของรอบเดียว: ใบของรอบธันวาไม่ถูกเอามาถามรอบมกรา', () => {
+      const d = data();
+      TK.mark(d, '2026-12|box', 'หัวหน้า', 1);
+      expect(hints(d, '2027-01-08', po(1, '2026-12-14', ['S1']))).toEqual({});
+      expect(Object.keys(hints(d, '2027-01-08', po(1, '2026-12-14', ['S1']), po(2, '2027-01-02', ['S1'])))).toEqual(['2027-01|box']);
+    });
+
+    it('ใช่ = ติ๊กชื่อหัวหน้าพร้อมเลขใบ · ไม่ใช่ = งานยังค้าง ไม่ถามใบเดิม แต่ใบใหม่ยังถาม', () => {
+      const d = data(), k = '2026-12|sup', p = po(1, '2026-12-14', ['S3']), q = po(2, '2026-12-23', ['S3']);
+      TK.denyPo(d, k, 1, 'หัวหน้า', 5);
+      expect(d.headDone[k]).toEqual({ by: 'หัวหน้า', at: 5, no: true, nopo: [1] });
+      expect(row(d, '2026-12-24', 'sup')[0].state).toBe('late');
+      expect(hints(d, '2026-12-24', p)[k]).toBeUndefined();
+      expect(hints(d, '2026-12-24', p, q)[k].map((x) => x.id)).toEqual([2]);
+      TK.denyPo(d, k, 2, 'หัวหน้า', 6);
+      expect(d.headDone[k].nopo).toEqual([1, 2]);
+      const e = data();
+      TK.markPo(e, k, hints(e, '2026-12-24', p)[k][0], 'หัวหน้า', 7);
+      expect(e.headDone[k]).toEqual({ by: 'หัวหน้า', at: 7, po: 'PO-T-01' });
+      expect(row(e, '2026-12-24', 'sup')[0]).toMatchObject({ state: 'done', rec: { by: 'หัวหน้า', po: 'PO-T-01' } });
+      TK.undo(e, k, 'หัวหน้า', 8, null);
+      expect(e.headDone).toEqual({});              // ยกเลิกแล้วถามใหม่ได้
+    });
+
+    it('อ่านใบสั่งเฉพาะตอนมีงานสั่งของค้าง · งานครั้งเดียวนับใบสั่งตั้งแต่วันที่เพิ่มงาน', () => {
+      const d = data();
+      expect(TK.buyFrom(d, at('2026-12-24'))).toBe('2026-12-01');
+      ['box', 'bag', 'sup'].forEach((i) => TK.mark(d, '2026-12|' + i, 'หัวหน้า', 1));
+      expect(TK.buyFrom(d, at('2026-12-24'))).toBe('');
+      expect(TK.buyFrom(d, at('2026-12-27'))).toBe('2026-12-27');
+      expect(TK.buyFrom({}, at('2026-11-20'))).toBe('');
+      const k = TK.addOnce(d, 'สั่งกล่องพิเศษ', '2026-12-26', at('2026-12-20'));
+      expect(Object.keys(hints(d, '2026-12-24', po(1, '2026-12-19', ['S1'])))).toEqual([]);
+      expect(Object.keys(hints(d, '2026-12-24', po(2, '2026-12-21', ['S1'])))).toEqual([k]);
+    });
+  });
+
+  it('หน้าในแอป: ติ๊กสลิปหลังดึงของล่าสุดได้แล้วเท่านั้น · ใบสั่งถามก่อน ไม่ติ๊กเอง · โหลดตัวคิดน้ำมันกับคลังครบ', () => {
+    const PAGE = read('team/index.html');
+    expect(PAGE).toMatch(/function tkAuto\(\) \{\s*if \(!TK \|\| !isHead\(\) \|\| !db\) return;\s*if \(fuel && Date\.now\(\) - pulledAt < 120000\)/);
+    for (const x of ['data-tk="po-yes"', 'data-tk="po-no"', 'TK.undo(d, key, meName(), Date.now(), fuel);', "r.auto ? 'แอปติ๊กให้'"]) expect(PAGE).toContain(x);
+    for (const x of ['fuel/fuel.js', 'fuel/fuel-db.js', 'store/store-db.js']) expect(PAGE).toContain('<script src="' + x + '"></script>');
   });
 });
 

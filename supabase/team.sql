@@ -3094,6 +3094,10 @@ end $$;
 --   • สำรองไป Drive ทุกคืน (team_backup) ได้ตัวหนังสือทุกรายการ — รูป / ลายเซ็นไม่อยู่ในไฟล์ (เพิ่มทีหลังใน team_v15_pickup_backup)
 --   • แต้มลงข้อมูล (team_v18_pickup_pts): acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้เอง ตอนบันทึก · ไม่ผูกชื่อ = ว่าง)
 --     แอปให้แต้มคันละ auto.pick (ค่าเริ่ม 5) เมื่อ up_ok = รูป + ลายเซ็นขึ้นครบ · นับรวมเพดานเดือน · หัวหน้ายกเลิกรายคันได้ (skill/pts.js)
+--   • แก้รายการหลังบันทึก (team_v23_pickup_fix · pickup_fix): เลขออเดอร์ ประเภท / แอป กล่อง ทะเบียน ผู้รับ กล่องมีปัญหา
+--     คนบันทึกแก้ของตัวเองได้ภายใน 24 ชม. · หัวหน้า / หัวหน้ากะแก้ได้ทุกคัน · ต้องใส่เหตุผล · รูป ลายเซ็น เวลา แก้ไม่ได้
+--     ทุกครั้งเก็บใน fixes [{at, by, why, old, new}] (เฉพาะช่องที่เปลี่ยน · ไม่เกิน 20 ครั้ง) · แต้มไม่เปลี่ยน
+--     รายการที่อ่านได้มี mine = บัญชีนี้เป็นคนบันทึก (แอปใช้โชว์ปุ่ม ✏️ · ฐานตรวจสิทธิ์เองอีกที) — ไม่อยู่ในไฟล์สำรอง
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.pickup_rec (
   id       uuid primary key,                                            -- มือถือสร้างเอง ส่งซ้ำได้ไม่เบิ้ล
@@ -3117,6 +3121,13 @@ create table if not exists public.pickup_rec (
 );
 -- ชื่อในตารางกะของคนบันทึก (team_members.emp ตอนบันทึก) — ใช้ให้แต้มลงข้อมูล · ไม่เปลี่ยนตามทีหลัง (team_v18_pickup_pts)
 alter table public.pickup_rec add column if not exists acc text check (length(acc) <= 80);
+-- ประวัติการแก้ (team_v23_pickup_fix) [{at, by, why, old:{ช่อง: ค่าเดิม}, new:{ช่อง: ค่าใหม่}}] เก่าก่อน · เขียนได้ทาง pickup_fix เท่านั้น
+alter table public.pickup_rec add column if not exists fixes jsonb not null default '[]'::jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'pickup_rec_fixes_ok' and conrelid = 'public.pickup_rec'::regclass) then
+    alter table public.pickup_rec add constraint pickup_rec_fixes_ok check (jsonb_typeof(fixes) = 'array' and jsonb_array_length(fixes) <= 20);
+  end if;
+end $$;
 create index if not exists pickup_rec_at on public.pickup_rec (at desc);
 create index if not exists pickup_rec_keep on public.pickup_rec (at) where gone_at is null;   -- pickup_due
 
@@ -3155,8 +3166,9 @@ begin
   return coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' else 'พนักงาน' end);
 end $$;
 
+-- ส่งให้แอป: ไม่มี uid · mine = บัญชีนี้เป็นคนบันทึก (team_v23_pickup_fix)
 create or replace function public.pickup_out(r public.pickup_rec) returns jsonb
-language sql stable set search_path = public as $$ select to_jsonb(r) - 'uid' $$;
+language sql stable set search_path = public as $$ select (to_jsonb(r) - 'uid') || jsonb_build_object('mine', coalesce(r.uid = auth.uid(), false)) $$;
 
 -- บันทึกส่งมอบ 1 คัน · p = {id, kind, app, orders[], boxes, plate, link, plate_ok, bad, bad_note, receiver, files[], dev_at}
 -- ส่ง id เดิมซ้ำ (เน็ตหลุดตอนรอคำตอบ) = ได้รายการเดิมคืน ไม่เบิ้ล · ผู้ส่งมอบ = ชื่อบัญชี · เวลา = เซิร์ฟเวอร์
@@ -3242,7 +3254,7 @@ end $$;
 create or replace function public.pickup_list(p_before timestamptz, p_limit integer) returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when public.team_role() is null then '[]'::jsonb else coalesce((
-    select jsonb_agg(to_jsonb(r) - 'uid' order by r.at desc) from (
+    select jsonb_agg(public.pickup_out(r) order by r.at desc) from (
       select * from public.pickup_rec where p_before is null or at < p_before
       order by at desc limit least(greatest(coalesce(p_limit, 300), 1), 500)) r), '[]'::jsonb) end
 $$;
@@ -3305,6 +3317,94 @@ begin
   return public.pickup_out(r);
 end $$;
 
+-- แก้รายการหลังบันทึก (team_v23_pickup_fix) · p = {id, base, why, kind?, app?, orders?, boxes?, plate?, receiver?, bad?, bad_note?}
+-- ช่องที่ไม่ส่ง = คงเดิม · กฎค่าเดียวกับ pickup_save · base = จำนวนครั้งที่แก้ตอนเปิดดู (มีคนแก้ไปก่อน = ไม่ทับ)
+-- พนักงาน: รายการของตัวเอง ภายใน 24 ชม. · หัวหน้า / หัวหน้ากะ: ทุกคัน · รูป ลายเซ็น เวลา ผู้ส่งมอบ แก้ไม่ได้
+create or replace function public.pickup_fix(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  m public.team_members; r public.pickup_rec; v_id uuid; v_why text; v_n integer;
+  v_kind text; v_app text; v_ord text[] := '{}'; v_o text; v_box integer; v_plate text; v_bad boolean; v_note text; v_rcv text;
+  v_old jsonb := '{}'; v_new jsonb := '{}';
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found or m.role not in ('head', 'lead', 'staff') then raise exception 'ไม่มีสิทธิ์แก้รายการส่งมอบ' using errcode = 'P0001'; end if;
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'รหัสรายการไม่ถูกต้อง' using errcode = 'P0001';
+  end if;
+  v_id := (p ->> 'id')::uuid;
+  select * into r from public.pickup_rec where id = v_id for update;
+  if not found then raise exception 'ไม่พบรายการส่งมอบนี้' using errcode = 'P0001'; end if;
+  if m.role = 'staff' and (r.uid is distinct from auth.uid() or r.at < now() - interval '24 hours') then
+    raise exception 'แก้ได้เฉพาะรายการของตัวเอง ภายใน 24 ชม. — ให้หัวหน้าแก้ให้' using errcode = 'P0001';
+  end if;
+  v_n := jsonb_array_length(r.fixes);
+  if coalesce(jsonb_typeof(p -> 'base'), '') <> 'number' or (p ->> 'base')::numeric <> v_n then
+    raise exception 'มีคนแก้รายการนี้ไปก่อนแล้ว — ปิดแล้วเปิดใหม่' using errcode = 'P0001';
+  end if;
+  v_why := regexp_replace(btrim(coalesce(p ->> 'why', '')), '\s+', ' ', 'g');
+  if v_why = '' then raise exception 'ใส่เหตุผลที่แก้' using errcode = 'P0001'; end if;
+  if char_length(v_why) > 100 then raise exception 'เหตุผลยาวเกิน 100 ตัว' using errcode = 'P0001'; end if;
+  if v_n >= 20 then raise exception 'แก้รายการนี้ครบ 20 ครั้งแล้ว' using errcode = 'P0001'; end if;
+
+  -- ค่าใหม่ (กฎเดียวกับ pickup_save · ไม่ส่ง = ค่าเดิม)
+  v_kind := coalesce(p ->> 'kind', r.kind);
+  if v_kind not in ('app', 'self') then raise exception 'เลือกประเภท: แอปขนส่ง หรือ ลูกค้ารับเอง' using errcode = 'P0001'; end if;
+  v_app := case when v_kind = 'app' then regexp_replace(btrim(coalesce(p ->> 'app', r.app)), '\s+', ' ', 'g') else '' end;
+  if v_kind = 'app' and v_app = '' then raise exception 'เลือกแอปขนส่ง' using errcode = 'P0001'; end if;
+  if char_length(v_app) > 40 then raise exception 'ชื่อแอปยาวเกิน 40 ตัว' using errcode = 'P0001'; end if;
+  if p ? 'orders' then
+    for v_o in select upper(regexp_replace(x, '\s', '', 'g'))
+        from jsonb_array_elements_text(case when jsonb_typeof(p -> 'orders') = 'array' then p -> 'orders' else '[]'::jsonb end) x loop
+      continue when coalesce(v_o, '') = '' or v_o = any (v_ord);
+      if v_o !~ '^[A-Z0-9][A-Z0-9_./#-]{2,39}$' then
+        raise exception 'เลขออเดอร์ "%" ไม่ถูกต้อง', left(v_o, 40) using errcode = 'P0001';
+      end if;
+      v_ord := v_ord || v_o;
+    end loop;
+    if cardinality(v_ord) = 0 then raise exception 'ใส่เลขออเดอร์อย่างน้อย 1 เลข' using errcode = 'P0001'; end if;
+    if cardinality(v_ord) > 30 then raise exception 'ใส่เลขออเดอร์ได้ไม่เกิน 30 เลขต่อคัน' using errcode = 'P0001'; end if;
+  else
+    v_ord := r.orders;
+  end if;
+  if p ? 'boxes' then
+    if coalesce(jsonb_typeof(p -> 'boxes'), '') <> 'number' or (p ->> 'boxes')::numeric <> trunc((p ->> 'boxes')::numeric)
+       or (p ->> 'boxes')::numeric not between 1 and 999 then
+      raise exception 'จำนวนกล่องต้องเป็น 1–999' using errcode = 'P0001';
+    end if;
+    v_box := (p ->> 'boxes')::integer;
+  else
+    v_box := r.boxes;
+  end if;
+  v_plate := case when p ? 'plate' then regexp_replace(btrim(coalesce(p ->> 'plate', '')), '\s+', ' ', 'g') else r.plate end;
+  if char_length(v_plate) > 20 then raise exception 'ทะเบียนยาวเกิน 20 ตัว' using errcode = 'P0001'; end if;
+  v_bad := case when p ? 'bad' then coalesce(p -> 'bad' = 'true'::jsonb, false) else r.bad end;
+  v_note := case when not v_bad then '' when p ? 'bad_note' then btrim(coalesce(p ->> 'bad_note', '')) else r.bad_note end;
+  if char_length(v_note) > 200 then raise exception 'หมายเหตุกล่องยาวเกิน 200 ตัว' using errcode = 'P0001'; end if;
+  v_rcv := case when p ? 'receiver' then regexp_replace(btrim(coalesce(p ->> 'receiver', '')), '\s+', ' ', 'g') else r.receiver end;
+  if v_rcv = '' then raise exception 'ใส่ชื่อผู้รับ' using errcode = 'P0001'; end if;
+  if char_length(v_rcv) > 60 then raise exception 'ชื่อผู้รับยาวเกิน 60 ตัว' using errcode = 'P0001'; end if;
+
+  -- เก็บเฉพาะช่องที่เปลี่ยน
+  if v_kind <> r.kind then v_old := v_old || jsonb_build_object('kind', r.kind); v_new := v_new || jsonb_build_object('kind', v_kind); end if;
+  if v_app <> r.app then v_old := v_old || jsonb_build_object('app', r.app); v_new := v_new || jsonb_build_object('app', v_app); end if;
+  if v_ord <> r.orders then v_old := v_old || jsonb_build_object('orders', to_jsonb(r.orders)); v_new := v_new || jsonb_build_object('orders', to_jsonb(v_ord)); end if;
+  if v_box <> r.boxes then v_old := v_old || jsonb_build_object('boxes', r.boxes); v_new := v_new || jsonb_build_object('boxes', v_box); end if;
+  if v_plate <> r.plate then v_old := v_old || jsonb_build_object('plate', r.plate); v_new := v_new || jsonb_build_object('plate', v_plate); end if;
+  if v_bad <> r.bad then v_old := v_old || jsonb_build_object('bad', r.bad); v_new := v_new || jsonb_build_object('bad', v_bad); end if;
+  if v_note <> r.bad_note then v_old := v_old || jsonb_build_object('bad_note', r.bad_note); v_new := v_new || jsonb_build_object('bad_note', v_note); end if;
+  if v_rcv <> r.receiver then v_old := v_old || jsonb_build_object('receiver', r.receiver); v_new := v_new || jsonb_build_object('receiver', v_rcv); end if;
+  if v_new = '{}'::jsonb then raise exception 'ไม่มีอะไรเปลี่ยน' using errcode = 'P0001'; end if;
+
+  update public.pickup_rec set kind = v_kind, app = v_app, orders = v_ord, boxes = v_box, plate = v_plate, bad = v_bad, bad_note = v_note, receiver = v_rcv,
+    fixes = fixes || jsonb_build_array(jsonb_build_object('at', now(), 'by',
+      coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' else 'พนักงาน' end),
+      'why', v_why, 'old', v_old, 'new', v_new))
+    where id = v_id returning * into r;
+  return public.pickup_out(r);
+end $$;
+
 -- ── สำรอง ──────────────────────────────────────────────────────────────────────────
 -- ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): pickup/rec/ปปปป-ดด ตามเดือนไทยของเวลาบันทึก · ตัวหนังสือเท่านั้น ไม่มี uid
 -- ตารางว่าง = ไม่มีก้อน · ใช้ภายใน (team_backup ของสคริปต์ Drive) · ยังไม่มีปุ่มกู้ — ต้องกู้ = ยกแถวจากไฟล์ด้วย SQL
@@ -3319,10 +3419,10 @@ $$;
 
 revoke execute on function public.pickup_files_ok(text[]), public.pickup_path_id(text), public.pickup_who(), public.pickup_out(public.pickup_rec),
   public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text), public.pickup_can_delete(text),
-  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_rows()
+  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_rows(), public.pickup_fix(jsonb)
   from public, anon, authenticated;
 grant execute on function public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text),
-  public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid)
+  public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_fix(jsonb)
   to authenticated;
 
 -- ── Storage: bucket ส่วนตัว + สิทธิ์ไฟล์ (ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้) ──

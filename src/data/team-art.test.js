@@ -36,7 +36,7 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(244);
+    expect(A.NAMES).toHaveLength(276);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -362,6 +362,52 @@ describe('ปีใหม่ (SEASON) — 25 ธ.ค. – 5 ม.ค. ใช้�
     const im = { tagName: 'IMG', getAttribute: () => 'art/mascot-hello.webp', src: 'art/mascot-hello.webp', onerror: null };
     expect(A.seasonImgs({ querySelectorAll: () => [im] }, new Date(2027, 3, 13))).toBe(1);
     expect(im.src).toBe('art/mascot-hello-songkran.webp');
+  });
+  it('น้องกล่องของฉัน: ทักทาย = avatar เอง · ฉลอง / นอน = av-xx-<ท่า> มีไฟล์ครบ 16 แบบ · ไม่เลือก / ค่าแปลก = น้องกล่องเดิม', () => {
+    for (let i = 1; i <= 16; i++) {
+      const a = 'av-' + String(i).padStart(2, '0');
+      expect(A.mine(a, 'hello')).toBe(a);
+      for (const p of ['hello', 'party', 'sleep']) expect(has(A.mine(a, p)), `ไม่มี ${A.mine(a, p)}.webp`).toBe(true);
+    }
+    for (const bad of ['', undefined, null, 'av-17', 'av-00', 'av-1', '../x', 4]) {
+      expect(['hello', 'party', 'sleep'].map((p) => A.mine(bad, p))).toEqual(['mascot-hello', 'mood-party', 'mood-sleep']);
+    }
+    expect(A.mine('av-04', 'dance')).toBe('');
+    expect(A.mineImg('av-04', 'party')).toContain('art/av-04-party.webp');
+    expect(A.mineImg('av-04', 'party')).toContain('https://x.test/team/art/mood-party.webp');   // โหลดไม่ขึ้น = รูปเดิม
+    expect(A.mineImg('', 'sleep')).toBe(A.img('mood-sleep', ''));                                                          // ยังไม่เลือก = เหมือนก่อนหน้านี้ทุกตัวอักษร
+  });
+  it('mascot(): รูปทักทายเปลี่ยนตาม avatar แม้ช่วงเทศกาล · เลิกเลือกกลับเป็นรูปเดือน / เทศกาล · รูปไม่ขึ้นกลับน้องกล่องเดิม · ซ้ำไม่แตะ', () => {
+    const mk = (at) => {
+      const im = {
+        tagName: 'IMG', attrs: { ...at }, onerror: 'inline', classList: { remove() {} }, querySelectorAll: () => [],
+        getAttribute(k) { return k in im.attrs ? im.attrs[k] : null; }, hasAttribute: (k) => k in im.attrs, setAttribute(k, v) { im.attrs[k] = v; },
+        get src() { return im.attrs.src; }, set src(v) { im.attrs.src = v; }, cloneNode: () => mk(im.attrs),
+      };
+      return im;
+    };
+    const box = { im: null, put(n) { n.parentNode = box; box.im = n; return n; }, replaceChild(n, o) { expect(o).toBe(box.im); box.put(n); } };
+    const first = box.put(mk({ src: 'art/mascot-hello.webp', 'data-month': '' }));
+    const ny = day(12, 28);
+    expect(A.mascot(first, '', ny)).toBe(first);                    // ยังไม่เลือก = ไม่แตะ
+    const mine = A.mascot(first, 'av-04', ny);
+    expect(box.im).toBe(mine);
+    expect(mine.src).toBe('https://x.test/team/art/av-04.webp');
+    expect(A.mascot(mine, 'av-04', ny)).toBe(mine);                 // วาดหน้าใหม่ทุกนาที ไม่กะพริบ
+    const back = A.mascot(mine, '', ny);
+    expect(back.src).toBe('https://x.test/team/art/mascot-hello-ny.webp');
+    const bad = A.mascot(back, 'av-16', day(6, 1));
+    bad.onerror();
+    expect(bad.src).toBe('https://x.test/team/art/mascot-hello-m06.webp');
+    expect(bad.onerror).toBe('inline');
+    expect(A.mascot(null, 'av-01')).toBe(null);
+  });
+  it('หน้าวันนี้ใช้น้องกล่องของฉันครบ 3 ท่า · เลือกรูปใหม่แล้ววาดหน้าใหม่ทันที', () => {
+    const h = read('team/index.html');
+    expect(h).toContain("TeamArt.mascot(document.querySelector('.td-mascot'), myAv())");
+    expect(h.match(/TeamArt\.mineImg\(myAv\(\), 'party'\)/g)).toHaveLength(2);
+    expect(h).toContain("TeamArt.mineImg(myAv(), 'sleep')");
+    expect(h).not.toMatch(/TeamArt\.img\('mood-(party|sleep)'/);
   });
   it('url(): ช่วงปีใหม่ให้รูปปีใหม่ · นอกช่วง / รูปที่ไม่อยู่ในรายการ = รูปเดิม', () => {
     expect(A.url('line-week', day(12, 28))).toBe('https://x.test/team/art/line-week-ny.webp');

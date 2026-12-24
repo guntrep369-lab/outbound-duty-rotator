@@ -218,6 +218,45 @@ async function story(side) {
   await step('A ถามรูปครบ ของคนอื่น', () => api.upDone(ID1));
   await step('A คันที่ได้แต้ม (หัวหน้าไม่ผูกชื่อ)', () => api.ptsRows());
 
+  // ✏️ แก้หลังบันทึก (pickup_fix)
+  const fx = (o = {}) => ({ id: ID1, base: 0, why: 'พิมพ์ผิด', ...o });
+  await login('c');
+  await step('C ดูอย่างเดียว แก้', () => api.fix(fx({ boxes: 4 })));
+  await login('x');
+  await step('X นอกทีม แก้', () => api.fix(fx({ boxes: 4 })));
+  await login('s2');
+  await step('S2 แก้รายการคนอื่น', () => api.fix(fx({ boxes: 4 })));
+  await login('s1');
+  await step('S1 แก้ ไม่ใช่ object', () => api.fix([1]));
+  await step('S1 แก้ id ผิด', () => api.fix(fx({ id: 'abc' })));
+  await step('S1 แก้ รายการไม่มีจริง', () => api.fix(fx({ id: ID3 })));
+  await step('S1 แก้ ไม่ส่ง base', () => api.fix({ id: ID1, why: 'x', boxes: 4 }));
+  await step('S1 แก้ base ผิด', () => api.fix(fx({ base: 1, boxes: 4 })));
+  await step('S1 แก้ ไม่ใส่เหตุผล', () => api.fix(fx({ why: '   ', boxes: 4 })));
+  await step('S1 แก้ เหตุผลยาว', () => api.fix(fx({ why: 'ก'.repeat(101), boxes: 4 })));
+  await step('S1 แก้ ไม่มีอะไรเปลี่ยน', () => api.fix(fx({ boxes: 3, orders: ['cr-90001', 'CR-90002'], plate: ' 1กก 1234 ' })));
+  await step('S1 แก้ เลขออเดอร์ผิด', () => api.fix(fx({ orders: ['ออเดอร์ไทย'] })));
+  await step('S1 แก้ ไม่มีเลขออเดอร์', () => api.fix(fx({ orders: [] })));
+  await step('S1 แก้ กล่อง 0', () => api.fix(fx({ boxes: 0 })));
+  await step('S1 แก้ ประเภทแปลก', () => api.fix(fx({ kind: 'bike' })));
+  await step('S1 แก้ แอปว่าง', () => api.fix(fx({ app: '  ' })));
+  await step('S1 แก้ ผู้รับว่าง', () => api.fix(fx({ receiver: ' ' })));
+  await step('S1 แก้ ทะเบียนยาว', () => api.fix(fx({ plate: '1'.repeat(21) })));
+  await step('S1 แก้เลขออเดอร์ + กล่อง', () => api.fix(fx({ why: '  พิมพ์   เลขผิด ', orders: ['cr-90003', 'CR-90002', null], boxes: 4 })));
+  await step('S1 แก้ซ้ำด้วย base เดิม', () => api.fix(fx({ boxes: 5 })));
+  await step('S1 เปลี่ยนเป็นลูกค้ารับเอง + กล่องมีปัญหา', () => api.fix(fx({ base: 1, kind: 'self', bad: true, bad_note: ' บุบ ', receiver: 'ลูกค้า สมมติ' })));
+  await login('b');
+  await step('B หัวหน้ากะ แก้ของพนักงาน', () => api.fix(fx({ base: 2, kind: 'app', app: 'Grab', bad: false })));
+  await age(ID1, 2);
+  await login('s1');
+  await step('S1 แก้หลัง 24 ชม.', () => api.fix(fx({ base: 3, boxes: 6 })));
+  await step('S1 อ่าน ของตัวเอง', async () => (await api.list()).map((r) => [r.id, r.mine, r.fixes.length]));
+  await login('a');
+  await step('A หัวหน้าแก้หลัง 24 ชม.', () => api.fix(fx({ base: 3, plate: '1กข 9999' })));
+  for (let i = 0; i < 20; i++) await api.fix({ id: ID2, base: i, why: 'ลองนับ', boxes: i % 2 ? 1 : 2 });
+  await step('A แก้ครบ 20 ครั้ง', () => api.fix({ id: ID2, base: 20, why: 'ลองนับ', boxes: 7 }));
+  await step('A อ่าน ของใคร', async () => (await api.list()).map((r) => [r.id, r.mine, r.fixes.length]));
+
   await step('A ครบปีหรือยัง (ยัง)', () => api.due());
   await step('A ลบรูปก่อนครบปี', () => api.remove([ID1 + '/car.jpg']));
   await step('A บอกลบแล้ว ก่อนครบปี', () => api.gone(ID1));
@@ -305,6 +344,33 @@ describe('ส่งมอบด่วน — โหมดซ้อมกับ S
     expect(bk.every((c) => /^pickup\/rec\/\d{4}-\d\d$/.test(c.k) && c.rev === 0 && c.by === '')).toBe(true);
     expect(JSON.stringify(bk)).not.toContain('"uid"');
     expect(get('X นอกทีม ไฟล์สำรอง')).toEqual([]);
+    // ✏️ แก้หลังบันทึก
+    for (const k of ['C ดูอย่างเดียว แก้', 'X นอกทีม แก้']) expect(get(k), k).toBe('ERR ไม่มีสิทธิ์แก้รายการส่งมอบ');
+    for (const k of ['S2 แก้รายการคนอื่น', 'S1 แก้หลัง 24 ชม.']) expect(get(k), k).toBe('ERR แก้ได้เฉพาะรายการของตัวเอง ภายใน 24 ชม. — ให้หัวหน้าแก้ให้');
+    for (const k of ['S1 แก้ ไม่ส่ง base', 'S1 แก้ base ผิด', 'S1 แก้ซ้ำด้วย base เดิม']) expect(get(k), k).toBe('ERR มีคนแก้รายการนี้ไปก่อนแล้ว — ปิดแล้วเปิดใหม่');
+    expect(get('S1 แก้ ไม่ใส่เหตุผล')).toBe('ERR ใส่เหตุผลที่แก้');
+    expect(get('S1 แก้ เหตุผลยาว')).toBe('ERR เหตุผลยาวเกิน 100 ตัว');
+    expect(get('S1 แก้ ไม่มีอะไรเปลี่ยน')).toBe('ERR ไม่มีอะไรเปลี่ยน');
+    expect(get('S1 แก้ เลขออเดอร์ผิด')).toBe('ERR เลขออเดอร์ "ออเดอร์ไทย" ไม่ถูกต้อง');
+    expect(get('S1 แก้ ไม่มีเลขออเดอร์')).toBe('ERR ใส่เลขออเดอร์อย่างน้อย 1 เลข');
+    expect(get('S1 แก้ แอปว่าง')).toBe('ERR เลือกแอปขนส่ง');
+    expect(get('S1 แก้ ผู้รับว่าง')).toBe('ERR ใส่ชื่อผู้รับ');
+    const f1 = get('S1 แก้เลขออเดอร์ + กล่อง');
+    expect(f1).toMatchObject({ id: ID1, orders: ['CR-90003', 'CR-90002'], boxes: 4, mine: true, by: 'เอ', acc: EA, up_ok: true });
+    expect(f1.fixes).toEqual([{ at: 'T', by: 'เอ', why: 'พิมพ์ เลขผิด', old: { orders: ['CR-90001', 'CR-90002'], boxes: 3 }, new: { orders: ['CR-90003', 'CR-90002'], boxes: 4 } }]);
+    const f2 = get('S1 เปลี่ยนเป็นลูกค้ารับเอง + กล่องมีปัญหา');
+    expect(f2).toMatchObject({ kind: 'self', app: '', bad: true, bad_note: 'บุบ', receiver: 'ลูกค้า สมมติ' });
+    expect(f2.fixes[1]).toMatchObject({ old: { kind: 'app', app: 'Lalamove', bad: false, bad_note: '', receiver: 'สมมติ ใจดี' },
+      new: { kind: 'self', app: '', bad: true, bad_note: 'บุบ', receiver: 'ลูกค้า สมมติ' } });
+    const f3 = get('B หัวหน้ากะ แก้ของพนักงาน');
+    expect(f3).toMatchObject({ kind: 'app', app: 'Grab', bad: false, bad_note: '', mine: false, by: 'เอ' });   // ผู้ส่งมอบยังเป็นคนเดิม
+    expect(f3.fixes[2]).toMatchObject({ by: 'หัวหน้ากะ ข', old: { kind: 'self', app: '', bad: true, bad_note: 'บุบ' }, new: { kind: 'app', app: 'Grab', bad: false, bad_note: '' } });
+    expect(get('S1 อ่าน ของตัวเอง')).toEqual([[ID2, false, 0], [ID1, true, 3]]);
+    expect(get('A หัวหน้าแก้หลัง 24 ชม.')).toMatchObject({ plate: '1กข 9999', mine: false });
+    expect(get('A แก้ครบ 20 ครั้ง')).toBe('ERR แก้รายการนี้ครบ 20 ครั้งแล้ว');
+    expect(get('A อ่าน ของใคร')).toEqual([[ID2, true, 20], [ID1, false, 4]]);
+    expect(bk.flatMap((c) => c.v.map((r) => r.fixes.length)).sort()).toEqual([20, 4]);    // ประวัติอยู่ในไฟล์สำรอง
+    expect(JSON.stringify(bk)).not.toContain('"mine"');
   }, 60000);
 
   it('ปุ่ม ⬇ ในแอปทีมได้ก้อนตรงกับที่สคริปต์ Drive ได้ (pickup_rows) ทุกตัวอักษร · คนละเดือนไทย = คนละก้อน', async () => {

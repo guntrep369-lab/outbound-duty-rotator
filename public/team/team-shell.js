@@ -230,6 +230,7 @@
         '<img src="' + esc(src) + '" alt="" width="64" height="64" decoding="async"></button>';
     }
     return '<div class="tsh-av-h"><b id="tsh-av-t">เลือกรูปของฉัน</b><button type="button" class="tsh-av-x" data-av-x aria-label="ปิด">✕</button></div>' +
+      '<p class="tsh-av-s">น้องกล่องในหน้าวันนี้จะเปลี่ยนตามรูปที่เลือก</p>' +
       '<div class="tsh-av-g" role="radiogroup" aria-labelledby="tsh-av-t">' + AVATARS.map(function (a) { return cell(a.id, a.name, base + 'art/' + a.id + '.webp'); }).join('') + '</div>' +
       '<button type="button" class="tsh-av-0" data-av="">' + (cur ? 'กลับเป็นน้องกล่องเดิม' : 'ใช้น้องกล่องเดิม') + '</button>' +
       '<p class="tsh-av-m" role="status"></p>';
@@ -505,6 +506,7 @@
     '.tsh-av{width:min(94vw,372px);max-height:90vh;margin:auto;padding:12px 14px 14px;border:0;border-radius:18px;background:var(--wms-surface,#fff);color:var(--wms-text,#0F172A);font-family:var(--wms-font);box-shadow:0 20px 60px rgba(15,23,42,.35)}' +
     '.tsh-av::backdrop{background:rgba(15,23,42,.55)}' +
     '.tsh-av-h{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:6px}' +
+    '.tsh-av-s{margin:-2px 0 8px;font-size:13px;color:var(--wms-muted,#64748B)}' +
     '.tsh-av-x{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--wms-muted,#64748B);font-size:16px;cursor:pointer}' +
     '.tsh-av-g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}' +
     '.tsh-av-c{display:flex;align-items:center;justify-content:center;aspect-ratio:1;padding:4px;border:2px solid transparent;border-radius:14px;background:var(--wms-surface2,#F1F5F9);cursor:pointer}' +
