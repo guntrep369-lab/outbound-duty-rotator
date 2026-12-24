@@ -481,8 +481,29 @@ async function stockStory(dbOf, shopOf) {
   return out;
 }
 
+/** ไฟล์สำรองคำขอแลกของ (exportRows) — เทียบรูปก้อน + ทุกคำขอ (เวลาเทียบแค่ว่าเป็นเวลา · id เทียบแค่ลำดับ) */
+async function exportView(dbOf, shopOf) {
+  const out = [];
+  const step = async (label, fn) => { try { out.push([label, await fn()]); } catch (x) { out.push([label, 'ERR ' + x.message]); } };
+  const setOn = (label, on) => step(label, async () => {
+    const c = (await dbOf(HEAD).kvGet(['skill/cfg']))[0];
+    return (await dbOf(HEAD).kvSave([{ k: 'skill/cfg', v: { ...c.v, auto: { ...c.v.auto, on } }, base: c.rev }])).conflict ? 'conflict' : 'ok';
+  });
+  await setOn('เปิดร้าน', true);
+  await step('ต้นขอน้ำ 2 (รอหัวหน้า)', async () => (await shopOf(TON).ask('water', 2)).st);
+  await setOn('ปิดร้าน', false);
+  await step('ต้นขอไฟล์สำรอง', () => shopOf(TON).exportRows());
+  await step('หัวหน้ากะขอไฟล์สำรอง', () => shopOf(LEAD).exportRows());
+  await step('หัวหน้าขอไฟล์สำรอง', async () => (await shopOf(HEAD).exportRows()).map((c) => [
+    c.k, c.rev, c.by, !isNaN(Date.parse(c.at)), c.at === c.v[c.v.length - 1].at,
+    c.v.map((q, i) => i === 0 || q.id > c.v[i - 1].id),
+    c.v.map((q) => [Object.keys(q).sort().join(','), q.emp, q.rw, q.name, q.cost, q.baht, q.qty, q.st, q.dec_by, q.note, q.dec_at !== null, !isNaN(Date.parse(q.at))]),
+  ]));
+  return out;
+}
+
 describe('ฐานข้อมูล — โหมดซ้อมกับ SQL ได้ผลเท่ากัน', () => {
-  let memStamp, pgStamp, memShop, pgShop, memStock, pgStock;
+  let memStamp, pgStamp, memShop, pgShop, memStock, pgStock, memExp, pgExp;
   beforeAll(async () => {
     const m = await memDbs();
     memStamp = await stampStory(m.as);
@@ -492,6 +513,8 @@ describe('ฐานข้อมูล — โหมดซ้อมกับ SQL 
     pgShop = await shopStory(pgDb, (uid) => S.open(pgDb(uid)));
     memStock = await stockStory(m2.as, (uid) => S.demo(m2.as(uid), m2.ls));
     pgStock = await stockStory(pgDb, (uid) => S.open(pgDb(uid)));
+    memExp = await exportView(m2.as, (uid) => S.demo(m2.as(uid), m2.ls));
+    pgExp = await exportView(pgDb, (uid) => S.open(pgDb(uid)));
   }, 60000);
 
   it('ใส่ acc / sat ให้สมุดกะ: ตรงกันทุกขั้น', () => { expect(memStamp).toEqual(pgStamp); });
@@ -555,6 +578,22 @@ describe('ฐานข้อมูล — โหมดซ้อมกับ SQL 
     expect(o['สมุดแต้ม: จำนวนชิ้น']).toEqual([[B, 'กล่องข้าว ×2', -10, 60, 2], [B, 'กล่องข้าว ×5', -25, 150, 5]]);
     expect(o['ไม่มีของนับจำนวนแล้ว']).toEqual({});
   });
+  it('ไฟล์สำรองคำขอแลกของ (team_v22_redeem_backup): ตรงกันทุกขั้น', () => { expect(memExp).toEqual(pgExp); });
+  it('ไฟล์สำรองคำขอแลกของ: หัวหน้าเท่านั้น · ก้อน redeem/เดือนไทย · ทุกสถานะรวมที่ยังรอ · ไม่มี user_id', () => {
+    const o = Object.fromEntries(pgExp), ym = S.bkk(Date.now()).slice(0, 7);
+    expect([o['เปิดร้าน'], o['ต้นขอน้ำ 2 (รอหัวหน้า)'], o['ปิดร้าน']]).toEqual(['ok', 'wait', 'ok']);
+    expect(o['ต้นขอไฟล์สำรอง']).toBe('ERR เฉพาะหัวหน้า');
+    expect(o['หัวหน้ากะขอไฟล์สำรอง']).toBe('ERR เฉพาะหัวหน้า');
+    const ch = o['หัวหน้าขอไฟล์สำรอง'];
+    expect(ch.map((c) => c.slice(0, 5))).toEqual([['redeem/' + ym, 0, '', true, true]]);
+    expect(ch[0][5].every(Boolean)).toBe(true);
+    const qs = ch[0][6];
+    expect(new Set(qs.map((q) => q[0]))).toEqual(new Set(['at,baht,cost,dec_at,dec_by,emp,id,name,note,qty,rw,st']));
+    expect(new Set(qs.map((q) => q[7]))).toEqual(new Set(['wait', 'given', 'no', 'cancel']));
+    expect(qs.filter((q) => q[7] === 'wait').map((q) => q.slice(1, 8))).toEqual([[A, 'water', 'น้ำ 1 ขวด ×2', 20, 20, 2, 'wait']]);
+    expect(qs.filter((q) => q[7] === 'wait').every((q) => q[10] === false)).toBe(true);
+    expect(qs.find((q) => q[3] === 'กล่องข้าว ×5').slice(1, 8)).toEqual([B, 'box', 'กล่องข้าว ×5', 25, 150, 5, 'given']);
+  });
 });
 
 describe('สิทธิ์ตาราง team_redeem (SQL)', () => {
@@ -573,7 +612,7 @@ describe('สิทธิ์ตาราง team_redeem (SQL)', () => {
     expect((await pg.q('select distinct emp from public.team_redeem order by 1')).map((r) => r.emp)).toEqual([A, B].sort());
     await pg.as('anon');
     expect(await pg.err('select * from public.team_redeem')).toMatch(/permission denied/);
-    for (const f of ["team_redeem_ask('water')", "team_redeem_ask('water', 2)", 'team_redeem_cancel(1)', 'team_redeem_decide(1, true)', "team_redeem_list('')", 'team_shop_left()']) {
+    for (const f of ["team_redeem_ask('water')", "team_redeem_ask('water', 2)", 'team_redeem_cancel(1)', 'team_redeem_decide(1, true)', "team_redeem_list('')", 'team_shop_left()', 'team_redeem_export()']) {
       expect(await pg.err('select public.' + f), f).toMatch(/permission denied/);
     }
     await pg.as(TON);
@@ -607,5 +646,35 @@ describe('สิทธิ์ตาราง team_redeem (SQL)', () => {
       { user_id: MALI, kind: 'shop', title: 'คำขอแลกของไม่ผ่าน', body: 'น้ำ 1 ขวด ×2 · แต้มที่จองคืนแล้ว — แตะเพื่อดู', url: 'skill/shop.html#orders', tag: 'shopd|' + q2.id },
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/มะลิ|ทองดี|ของหมด/);
+  });
+  it('สำรองไป Drive ทุกคืน (team_backup) มีคำขอแลกของทุกรายการ รวมที่ยังรอ · คนละเดือนไทย = คนละก้อน · เท่ากับปุ่ม ⬇ ของหัวหน้า · ไม่มี user_id', async () => {
+    await pg.as('owner');
+    await pg.q("insert into public.team_redeem (user_id, emp, rw, name, cost, baht, st, at, dec_at, dec_by) values ($1, $2, 'water', 'น้ำ 1 ขวด', 10, 10, 'given', now() - interval '40 days', now() - interval '39 days', 'หัวหน้า')", [TON, A]);
+    const CODE = 'Abcd2345Efgh6789Jkmn2345Pqrs6789';
+    await pg.as(HEAD);
+    await pg.q('select public.team_set_share($1, $2)', ['backup', CODE]);
+    const exp = (await pg.q('select public.team_redeem_export() r'))[0].r;
+    await pg.as('anon');
+    const bk = (await pg.q('select public.team_backup($1) r', [CODE]))[0].r;
+    const ks = bk.rows.map((r) => r.k);
+    expect(ks).toEqual([...ks].sort());
+    const mine = bk.rows.filter((r) => r.k.startsWith('redeem/'));
+    expect(mine).toEqual(exp);
+    await pg.as('owner');
+    const months = (await pg.q("select distinct to_char(team_private.bkk(at), 'YYYY-MM') m from public.team_redeem order by 1")).map((r) => r.m);
+    expect(months.length).toBe(2);
+    expect(mine.map((r) => r.k)).toEqual(months.map((m) => 'redeem/' + m));
+    const all = mine.flatMap((r) => r.v);
+    const n = (await pg.q('select count(*)::int n, count(*) filter (where st = $1)::int w from public.team_redeem', ['wait']))[0];
+    expect(all).toHaveLength(n.n);
+    expect(all.filter((q) => q.st === 'wait')).toHaveLength(n.w);
+    expect(n.w).toBeGreaterThan(0);
+    expect(JSON.stringify(mine)).not.toContain('user_id');
+    for (const who of [TON, HEAD, 'anon']) {
+      await pg.as(who);
+      expect(await pg.err('select team_private.redeem_rows()'), who).toMatch(/permission denied/);
+    }
+    await pg.as(TON);
+    expect(await pg.err('select public.team_redeem_export()')).toMatch(/เฉพาะหัวหน้า/);
   });
 });

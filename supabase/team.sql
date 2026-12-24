@@ -573,6 +573,7 @@ end $$;
 --  สำรองไป Google Drive ทุกคืน (apps-script/team-backup.gs ในบัญชี Google ของหัวหน้า)
 --  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
 --  + ก้อนของลงเวลาเติมน้ำมัน (fuel_rows) + ก้อนของส่งมอบด่วน (pickup_rows · ตัวหนังสือเท่านั้น ไม่มีรูป / ลายเซ็น)
+--  + ก้อนคำขอแลกของ (team_private.redeem_rows · ทุกสถานะ รวมที่ยังรอหัวหน้า · team_v22_redeem_backup)
 --  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
 --  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
@@ -592,7 +593,9 @@ begin
     union all
     select value from jsonb_array_elements(public.fuel_rows())
     union all
-    select value from jsonb_array_elements(public.pickup_rows())) s;
+    select value from jsonb_array_elements(public.pickup_rows())
+    union all
+    select value from jsonb_array_elements(team_private.redeem_rows())) s;
   update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
   return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
 end $$;
@@ -2179,12 +2182,37 @@ begin
     where (q.st = 'wait' or q.at >= s) and (q.user_id = auth.uid() or r = 'head')), '[]'::jsonb);
 end $$;
 
+-- ── สำรองคำขอแลกของ (team_v22_redeem_backup) ──
+--   ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): redeem/ปปปป-ดด ตามเดือนไทยของเวลาขอ · ทุกสถานะ (รอหัวหน้า / ให้แล้ว / ไม่อนุมัติ / ยกเลิก)
+--   ไม่มี user_id (ชื่อคนขอ = emp ชื่อในตารางกะ) · ตารางว่าง = ไม่มีก้อน · ชุดเดียวกับ shop-db.js exportRows (โหมดซ้อม)
+--   ใช้ใน team_backup (สคริปต์ Drive ทุกคืน) + team_redeem_export (ปุ่ม ⬇ ของหัวหน้า) · ยังไม่มีปุ่มกู้ — กู้ = ยกแถวจากไฟล์ด้วย SQL
+--   (หา user_id จาก team_members.emp) · ของที่ให้แล้วอยู่ในสมุดแต้ม skill/log ด้วยอยู่แล้ว
+create or replace function team_private.redeem_rows() returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce(jsonb_agg(z.r order by z.r ->> 'k' collate "C"), '[]'::jsonb) from (
+    select jsonb_build_object('k', 'redeem/' || to_char(team_private.bkk(x.at), 'YYYY-MM'),
+      'v', jsonb_agg(to_jsonb(x) - 'user_id' order by x.at, x.id), 'rev', 0, 'at', max(x.at), 'by', '') r
+      from public.team_redeem x group by to_char(team_private.bkk(x.at), 'YYYY-MM')
+  ) z
+$$;
+
+-- หัวหน้า: คำขอแลกของทั้งหมดเป็นก้อนสำหรับไฟล์สำรอง (ปุ่ม ⬇ ดาวน์โหลด ในแอปทีม)
+create or replace function public.team_redeem_export() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.team_need_head();
+  return team_private.redeem_rows();
+end $$;
+
 revoke all on function team_private.kv_stamp() from public;
 revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer),
   public.team_redeem_ask(text, integer), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
   public.team_redeem_list(text) from public, anon;
 revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer) from authenticated;
 revoke all on function team_private.shop_n(jsonb), team_private.shop_have(jsonb), team_private.shop_wait(text), team_private.shop_left(jsonb) from public;
+revoke all on function team_private.redeem_rows() from public;
+revoke execute on function public.team_redeem_export() from public, anon;
+grant execute on function public.team_redeem_export() to authenticated;
 revoke execute on function public.team_shop_left() from public, anon;
 grant execute on function public.team_shop_left() to authenticated;
 grant execute on function public.team_redeem_ask(text, integer), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),

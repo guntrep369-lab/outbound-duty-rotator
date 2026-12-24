@@ -2568,11 +2568,15 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
           // ส่งมอบด่วนก็อยู่คนละตาราง (pickup_rec) — ตัวหนังสือเท่านั้น ไม่มีรูป / ลายเซ็น · ยังไม่มีปุ่มกู้
           var pk = [];
           if (window.PickupDB) { try { pk = await PickupDB.open(db).exportRows(); } catch (e) { pk = null; } }
-          if (!rows.length && !(st && st.length) && !(fu && fu.length) && !(pk && pk.length)) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
-          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows.concat(st || [], fu || [], pk || []), 'browser')));
+          // คำขอแลกของ (team_redeem) — ทุกสถานะ รวมที่ยังรอหัวหน้า · ยังไม่มีปุ่มกู้
+          var rd = [];
+          if (window.TeamShop) { try { rd = await TeamShop.open(db).exportRows(); } catch (e) { rd = null; } }
+          if (!rows.length && !(st && st.length) && !(fu && fu.length) && !(pk && pk.length) && !(rd && rd.length)) return say('bk-msg', 'แอปทีมยังไม่มีข้อมูล — ยกข้อมูลก่อน');
+          download('outbound-team-' + fileStamp(new Date()) + '.json', JSON.stringify(TS.backupFile(rows.concat(st || [], fu || [], pk || [], rd || []), 'browser')));
           return say('bk-msg', '✓ ดาวน์โหลดแล้ว ' + rows.length + ' ก้อน' + (st && st.length ? ' + คลังของใช้ ' + st.length + ' ก้อน' : st === null ? ' (คลังของใช้ดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
             (fu && fu.length ? ' + เติมน้ำมัน ' + fu.length + ' ก้อน' : fu === null ? ' (เติมน้ำมันดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
             (pk && pk.length ? ' + ส่งมอบด่วน ' + pk.reduce(function (n, c) { return n + c.v.length; }, 0) + ' รายการ' : pk === null ? ' (ส่งมอบด่วนดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
+            (rd && rd.length ? ' + คำขอแลกของ ' + rd.reduce(function (n, c) { return n + c.v.length; }, 0) + ' รายการ' : rd === null ? ' (คำขอแลกของดึงไม่ได้ — ไม่อยู่ในไฟล์นี้)' : '') +
             ' · กู้ตารางกะได้ด้วยปุ่ม "เลือกไฟล์…" ในส่วนยกข้อมูล · กู้คลังที่หน้าคลังของใช้ · กู้เติมน้ำมันที่หน้าเติมน้ำมัน', true);
         }
         if (act === 'off') {

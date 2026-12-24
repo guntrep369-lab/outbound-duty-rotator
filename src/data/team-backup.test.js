@@ -353,7 +353,8 @@ describe('หน้าแอปทีม — ส่วนสำรอง / ป�
 
   it('⬇ ดาวน์โหลดใช้ TeamSync.backupFile · เลือกไฟล์สำรอง = กู้ (ถามก่อนพร้อมเวลาสำรอง) · รหัสไม่ค้างบนจอเมื่อออกจากแท็บ / ออกจากระบบ', () => {
     // ไฟล์เดียวรวมก้อน team_kv + ก้อนคลังของใช้ (store_*) + ก้อนเติมน้ำมัน (fuel_*) + ก้อนส่งมอบด่วน (pickup_rec) — แบบเดียวกับ team_backup ที่สคริปต์ Drive ใช้
-    expect(PAGE).toMatch(/TS\.backupFile\(rows\.concat\(st \|\| \[\], fu \|\| \[\], pk \|\| \[\]\), 'browser'\)/);
+    expect(PAGE).toMatch(/TS\.backupFile\(rows\.concat\(st \|\| \[\], fu \|\| \[\], pk \|\| \[\], rd \|\| \[\]\), 'browser'\)/);
+    expect(PAGE).toContain('rd = await TeamShop.open(db).exportRows();');   // คำขอแลกของ (team_redeem) อยู่ในไฟล์เดียวกัน
     expect(PAGE).toContain('fu = await FuelDB.open(db).exportRows();');
     expect(PAGE).toContain('pk = await PickupDB.open(db).exportRows();');
     expect(PAGE).toContain("' + ส่งมอบด่วน ' + pk.reduce(function (n, c) { return n + c.v.length; }, 0) + ' รายการ'");   // นับเป็นรายการ ไม่ใช่ก้อนเดือน
