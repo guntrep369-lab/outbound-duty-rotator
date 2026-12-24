@@ -30,6 +30,7 @@
 (function (G) {
   'use strict';
 
+  var IMG_RE = /^[A-Za-z][A-Za-z0-9]{0,11}\/[a-z0-9]{6,16}\.jpg$/;   // รูปสินค้า = ชื่อไฟล์ใน bucket 'shop' (supabase/team.sql shop_add)
   var START = '2026-12';          // เดือนแรกของสมุดแต้ม — โหลดก้อนตั้งแต่เดือนนี้
   var CFG = 'skill/cfg';
   var LOG = 'skill/log/';
@@ -130,8 +131,14 @@
       return (rs[x.id] = true);
     }).map(function (x) {
       var dd = d.rewards.filter(function (y) { return y.id === x.id; })[0] || {};
-      return { id: x.id, name: txt(x.name, 40), cost: x.cost, on: x.on !== false,
+      var o = { id: x.id, name: txt(x.name, 40), cost: x.cost, on: x.on !== false,
         baht: int(x.baht, 0, 99999, typeof dd.baht === 'number' ? dd.baht : 0), lim: int(x.lim, 0, 99, typeof dd.lim === 'number' ? dd.lim : 0) };
+      // ร้านแบบช้อปปี้ (team_v21_shop): รูป (ที่เก็บ 'shop') · รายละเอียด · จำนวนของ stock ณ เวลา sat (ไม่มี = ไม่นับ)
+      if (typeof x.img === 'string' && IMG_RE.test(x.img) && x.img.split('/')[0] === x.id) o.img = x.img;
+      if (txt(x.desc, 200)) o.desc = txt(x.desc, 200);
+      var sk = int(x.stock, 0, 9999, null);
+      if (sk !== null) { o.stock = sk; o.sat = int(x.sat, 0, 4102444800000, 0); }
+      return o;
     });
     out.bonus = (Array.isArray(r.bonus) ? r.bonus : d.bonus).filter(function (x) { return isObj(x) && txt(x.name, 40) && int(x.pts, 1, 200, 0); })
       .map(function (x) { return { name: txt(x.name, 40), pts: x.pts }; }).slice(0, 12);
@@ -256,9 +263,12 @@
     return [{ t: 'bonus', p: p, why: w, pts: pts }];
   }
   /** แลกของนี้ไปแล้วกี่ครั้งเดือนนี้ (สมุดแต้ม ไม่นับที่ยกเลิก) + คำขอที่ยังรอหัวหน้า (waits = จำนวนรอของ p ชิ้นนี้) */
+  /** แลกเดือน mon ไปกี่ชิ้น (n = จำนวนชิ้น ไม่มี = 1) + waits = ชิ้นในคำขอที่รออยู่ */
   function usedOf(st, p, rid, mon, waits) {
-    return st.list.filter(function (e) { return e.t === 'redeem' && e.p === p && e.s === rid && e.d.slice(0, 7) === mon; }).length + (waits || 0);
+    return st.list.reduce(function (n, e) { return e.t === 'redeem' && e.p === p && e.s === rid && e.d.slice(0, 7) === mon ? n + nOf(e) : n; }, 0) + (waits || 0);
   }
+  /** จำนวนชิ้นของรายการแลก (team_private.shop_n) */
+  function nOf(e) { return int(e && e.n, 1, 5, 1); }
   /** หัวหน้ากดแลกให้ตรง ๆ — ใช้ได้ (ไม่นับที่จองไว้) ต้องพอ · ของที่จำกัดต่อเดือนต้องยังไม่ครบ · waits = คำขอของชิ้นนี้ที่รออยู่ */
   function checkRedeem(cfg, st, p, rid, waits) {
     var x = person(st, p), r = cfg.rewards.filter(function (y) { return y.id === rid && y.on; })[0];
@@ -412,7 +422,7 @@
   }
   G.TeamSkill = {
     START: START, CFG: CFG, LOG: LOG, MAX: MAX, GOOD: GOOD, LEVELS: LEVELS, TYPES: TYPES, DEFAULTS: DEFAULTS,
-    cfgOf: cfgOf, autoOf: autoOf, usedOf: usedOf, checkNopt: checkNopt, onSkills: onSkills, skillOf: skillOf, listOf: listOf, build: build, short: short, months: months, ymd: ymd,
+    cfgOf: cfgOf, autoOf: autoOf, usedOf: usedOf, nOf: nOf, IMG_RE: IMG_RE, checkNopt: checkNopt, onSkills: onSkills, skillOf: skillOf, listOf: listOf, build: build, short: short, months: months, ymd: ymd,
     checkStamp: checkStamp, checkBase: checkBase, checkBonus: checkBonus, checkRedeem: checkRedeem, checkVoid: checkVoid,
     coverage: coverage, nextOf: nextOf, nextReward: nextReward, store: store,
   };

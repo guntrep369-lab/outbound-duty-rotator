@@ -1928,6 +1928,9 @@ grant execute on function public.team_remind_get(), public.team_remind_set(jsonb
 --   • ตรวจที่ฐาน: ร้านเปิดอยู่ (skill/cfg auto.on) · ของมีจริง · รอได้ไม่เกิน 3 คำขอ · ของจำกัดต่อเดือน (lim) ไม่เกิน
 --     แต้มพอไหมคิดในแอป (ต้องรู้สมุดกะ + เวลากะ) — หัวหน้าเห็นแต้มที่ใช้ได้ก่อนกดให้ของ
 --   • คำขอใหม่ → เด้งเตือนมือถือหัวหน้า (คิวเดียวกับเตือนปิดกะ kind 'shop' · ข้อความไม่มีชื่อคน)
+--   • แบบช้อปปี้ (team_v21_shop): เลือกจำนวน 1–5 ชิ้นต่อคำขอ (qty · cost / baht = ยอดรวม · lim นับเป็นชิ้น)
+--     ของที่หัวหน้าใส่จำนวน (rewards[].stock ณ เวลา sat) แลกได้ไม่เกินที่เหลือ · รูปสินค้าใน bucket ส่วนตัว 'shop' (หัวหน้าส่ง)
+--     หัวหน้าให้ของ / ไม่อนุมัติ → เด้งบอกคนขอ (ข้อความมีแค่ชื่อของ)
 -- ════════════════════════════════════════════════════════════════════════════
 
 -- ── ใส่ acc / sat ให้รายการใหม่ในสมุดกะ (roster/shiftLog/<เดือน>) ──────────────────
@@ -1982,6 +1985,8 @@ create table if not exists public.team_redeem (
 );
 create index if not exists team_redeem_user on public.team_redeem (user_id, at desc);
 create index if not exists team_redeem_wait on public.team_redeem (at) where st = 'wait';
+-- จำนวนชิ้นต่อคำขอ (team_v21_shop · แลกเลย + เลือกจำนวน) — cost / baht เป็นยอดรวม · name ต่อท้าย ×จำนวน เมื่อเกิน 1
+alter table public.team_redeem add column if not exists qty smallint not null default 1 check (qty between 1 and 5);
 alter table public.team_redeem enable row level security;
 revoke all on public.team_redeem from anon, authenticated;
 grant select on public.team_redeem to authenticated;
@@ -2006,13 +2011,66 @@ language sql immutable set search_path = public as $$
     and (j #>> '{}')::numeric between lo and hi then (j #>> '{}')::integer end
 $$;
 
--- น้องขอแลกของ 1 ชิ้น (ของตัวเอง) → คำขอรอหัวหน้า · เด้งเตือนหัวหน้า
-create or replace function public.team_redeem_ask(p_rw text) returns jsonb
+-- ── ร้านแบบช้อปปี้ (team_v21_shop) — จำนวนของในร้าน ──
+--   ของใน skill/cfg.rewards มี stock = ของที่มีจริง ณ เวลา sat (ms · หัวหน้าตั้ง / เติม) · ไม่มี stock = ไม่นับจำนวน
+--   มีของตอนนี้ (have) = stock − ชิ้นที่ให้ไปหลัง sat (สมุดแต้ม redeem ไม่ยกเลิก · n = จำนวนชิ้น ไม่มี = 1)
+--   แลกได้อีก = have − ชิ้นในคำขอที่รอหัวหน้า (ของทุกคน) · ชุดเดียวกับ shop-db.js (โหมดซ้อม) และ pts.js (หน้าร้าน)
+create or replace function team_private.shop_n(e jsonb) returns integer
+language sql immutable set search_path = '' as $$ select coalesce(public.team_redeem_int(e -> 'n', 1, 5), 1) $$;
+
+create or replace function team_private.shop_have(r jsonb) returns integer
+language plpgsql stable set search_path = public as $$
+declare v_stock integer := public.team_redeem_int(r -> 'stock', 0, 9999); v_sat numeric := 0; v_from text;
+begin
+  if v_stock is null then return null; end if;
+  if jsonb_typeof(r -> 'sat') = 'number' and (r ->> 'sat')::numeric between 0 and 4102444800000 then v_sat := (r ->> 'sat')::numeric; end if;
+  -- ก้อนสมุดแต้มตั้งแต่เดือนของวันก่อน sat (เวลาไทย) — กันนาฬิกาเครื่องคลาดเล็กน้อย
+  v_from := 'skill/log/' || to_char(team_private.bkk(to_timestamp(v_sat / 1000) - interval '1 day'), 'YYYY-MM');
+  return v_stock - coalesce((select sum(team_private.shop_n(e.value)) from public.team_kv kv,
+      jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
+    where kv.k like 'skill/log/%' and kv.k >= v_from and jsonb_typeof(e.value) = 'object' and e.value ->> 't' = 'redeem'
+      and e.value ->> 's' = r ->> 'id' and not (e.value ? 'void')
+      and jsonb_typeof(e.value -> 'at') = 'number' and (e.value ->> 'at')::numeric >= v_sat), 0)::integer;
+end $$;
+
+create or replace function team_private.shop_wait(p_rw text) returns integer
+language sql stable set search_path = public as $$
+  select coalesce(sum(qty), 0)::integer from public.team_redeem where rw = p_rw and st = 'wait'
+$$;
+
+create or replace function team_private.shop_left(r jsonb) returns integer
+language sql stable set search_path = public as $$
+  select team_private.shop_have(r) - team_private.shop_wait(r ->> 'id')
+$$;
+
+-- จำนวนของในร้าน (คนในทีมทุกคน) → {id: {have, wait}} เฉพาะของที่นับจำนวน
+create or replace function public.team_shop_left() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare c jsonb; o jsonb := '{}'::jsonb; r jsonb; h integer;
+begin
+  if public.team_role() is null then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
+  select v into c from public.team_kv where k = 'skill/cfg';
+  if c is null or jsonb_typeof(c -> 'rewards') is distinct from 'array' then return o; end if;
+  for r in select x from jsonb_array_elements(c -> 'rewards') x where jsonb_typeof(x) = 'object' loop
+    if coalesce(r ->> 'id', '') !~ '^[A-Za-z][A-Za-z0-9]{0,11}$' or o ? (r ->> 'id') then continue; end if;
+    h := team_private.shop_have(r);
+    if h is null then continue; end if;
+    o := o || jsonb_build_object(r ->> 'id', jsonb_build_object('have', h, 'wait', team_private.shop_wait(r ->> 'id')));
+  end loop;
+  return o;
+end $$;
+
+-- น้องขอแลกของ p_qty ชิ้น (1–5 · ของตัวเอง) → คำขอรอหัวหน้า · เด้งเตือนหัวหน้า
+--   ของที่หัวหน้าใส่จำนวน (stock) — แลกได้ไม่เกินที่เหลือ (team_private.shop_left) · จำกัดต่อเดือน (lim) นับเป็นชิ้น
+drop function if exists public.team_redeem_ask(text);
+create or replace function public.team_redeem_ask(p_rw text, p_qty integer default 1) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   m public.team_members; c jsonb; r jsonb; q public.team_redeem; u record;
-  v_cost integer; v_baht integer; v_lim integer; v_ym text := to_char(team_private.bkk(now()), 'YYYY-MM');
+  v_cost integer; v_baht integer; v_lim integer; v_ym text := to_char(team_private.bkk(now()), 'YYYY-MM'); v_used integer; v_left integer;
+  v_name text;
 begin
+  if p_qty is null or p_qty not between 1 and 5 then raise exception 'จำนวนต้องเป็น 1–5 ชิ้น' using errcode = 'P0001'; end if;
   select * into m from public.team_members where user_id = auth.uid() and active;
   if not found then raise exception 'ไม่ได้อยู่ในทีม' using errcode = 'P0001'; end if;
   if m.role = 'viewer' then raise exception 'บัญชีดูอย่างเดียวแลกของไม่ได้' using errcode = 'P0001'; end if;
@@ -2030,22 +2088,37 @@ begin
   if r is null or v_cost is null or coalesce(trim(r ->> 'name'), '') = '' or coalesce(p_rw, '') !~ '^[A-Za-z][A-Za-z0-9]{0,11}$' then
     raise exception 'ไม่พบของรางวัลนี้' using errcode = 'P0001';
   end if;
-  v_baht := coalesce(public.team_redeem_int(r -> 'baht', 0, 99999), 0);
+  if v_cost * p_qty > 9999 then raise exception 'แต้มรวมเกิน 9,999 — ลดจำนวนลง' using errcode = 'P0001'; end if;
+  v_baht := least(coalesce(public.team_redeem_int(r -> 'baht', 0, 99999), 0) * p_qty, 99999);
   v_lim := coalesce(public.team_redeem_int(r -> 'lim', 0, 99), 0);
+  v_name := left(trim(r ->> 'name'), 40);
   -- กดซ้ำเร็ว ๆ สองครั้ง ไม่ให้เกินเงื่อนไข — คนเดียวกันทำทีละคำขอ
   perform pg_advisory_xact_lock(hashtext('team_redeem'), hashtext(m.user_id::text));
   if (select count(*) from public.team_redeem where user_id = m.user_id and st = 'wait') >= 3 then
     raise exception 'มีคำขอรอหัวหน้าอยู่ 3 รายการแล้ว — รอหัวหน้าให้ของก่อน' using errcode = 'P0001';
   end if;
-  if v_lim > 0 and (
-      (select count(*) from public.team_kv kv, jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
+  if v_lim > 0 then
+    v_used := (select coalesce(sum(team_private.shop_n(e.value)), 0) from public.team_kv kv, jsonb_each(case when jsonb_typeof(kv.v) = 'object' then kv.v else '{}'::jsonb end) e
         where kv.k = 'skill/log/' || v_ym and jsonb_typeof(e.value) = 'object' and e.value ->> 't' = 'redeem'
           and e.value ->> 'p' = m.emp and e.value ->> 's' = p_rw and not (e.value ? 'void'))
-      + (select count(*) from public.team_redeem where user_id = m.user_id and rw = p_rw and st = 'wait')) >= v_lim then
-    raise exception 'เดือนนี้แลก% ครบ % ครั้งแล้ว', left(trim(r ->> 'name'), 40), v_lim using errcode = 'P0001';
+      + (select coalesce(sum(qty), 0) from public.team_redeem where user_id = m.user_id and rw = p_rw and st = 'wait');
+    if v_used >= v_lim then
+      raise exception 'เดือนนี้แลก% ครบ % ชิ้นแล้ว', v_name, v_lim using errcode = 'P0001';
+    end if;
+    if v_used + p_qty > v_lim then
+      raise exception 'เดือนนี้แลก%ได้อีก % ชิ้น', v_name, v_lim - v_used using errcode = 'P0001';
+    end if;
   end if;
-  insert into public.team_redeem (user_id, emp, rw, name, cost, baht)
-  values (m.user_id, m.emp, p_rw, left(trim(r ->> 'name'), 40), v_cost, v_baht) returning * into q;
+  -- ของมีจำนวน: สองคนกดพร้อมกัน ไม่ให้เกินที่เหลือ — ของชิ้นเดียวกันทำทีละคำขอ
+  if public.team_redeem_int(r -> 'stock', 0, 9999) is not null then
+    perform pg_advisory_xact_lock(hashtext('team_redeem_rw'), hashtext(p_rw));
+    v_left := team_private.shop_left(r);
+    if v_left <= 0 then raise exception '%หมดแล้ว — รอหัวหน้าเติมของ', v_name using errcode = 'P0001'; end if;
+    if p_qty > v_left then raise exception '%เหลือแค่ % ชิ้น', v_name, v_left using errcode = 'P0001'; end if;
+  end if;
+  insert into public.team_redeem (user_id, emp, rw, name, cost, baht, qty)
+  values (m.user_id, m.emp, p_rw, case when p_qty > 1 then left(v_name, 36) || ' ×' || p_qty else v_name end, v_cost * p_qty, v_baht, p_qty)
+  returning * into q;
   for u in select user_id from public.team_members where active and role = 'head' loop
     perform team_private.notify(u.user_id, 'shop', 'มีคำขอแลกของ', q.name || ' · ' || q.cost || ' แต้ม — แตะเพื่อดูคำขอ', 'skill/#reward', 'shop|' || q.id);
   end loop;
@@ -2081,7 +2154,7 @@ begin
     nrev := nextval('public.team_rev');
     insert into public.team_kv (k, v, rev, at, by)
     values (v_k, jsonb_build_object('q' || q.id, jsonb_build_object('d', to_char(d, 'YYYY-MM-DD'), 'at', (extract(epoch from now()) * 1000)::bigint,
-      'p', q.emp, 't', 'redeem', 's', q.rw, 'why', q.name, 'pts', -q.cost, 'baht', q.baht, 'rq', q.id, 'by', who)), nrev, now(), who)
+      'p', q.emp, 't', 'redeem', 's', q.rw, 'why', q.name, 'pts', -q.cost, 'baht', q.baht, 'rq', q.id, 'by', who, 'n', q.qty)), nrev, now(), who)
     on conflict (k) do update set v = (case when jsonb_typeof(public.team_kv.v) = 'object' then public.team_kv.v else '{}'::jsonb end) || excluded.v,
       rev = excluded.rev, at = excluded.at, by = excluded.by;
     insert into public.team_kv_log (k, rev, uid, by) values (v_k, nrev, auth.uid(), who);
@@ -2089,6 +2162,9 @@ begin
   update public.team_redeem set st = case when p_ok then 'given' else 'no' end, dec_at = now(), dec_by = who,
     note = left(trim(coalesce(p_note, '')), 120)
   where id = p_id returning * into q;
+  -- บอกคนขอ (team_v21_shop · ข้อความมีแค่ชื่อของ ไม่มีชื่อคน / หมายเหตุหัวหน้า)
+  perform team_private.notify(q.user_id, 'shop', case when p_ok then '🎁 ได้ของแล้ว' else 'คำขอแลกของไม่ผ่าน' end,
+    q.name || case when p_ok then ' · หัก ' || q.cost || ' แต้ม' else ' · แต้มที่จองคืนแล้ว' end || ' — แตะเพื่อดู', 'skill/shop.html#orders', 'shopd|' || q.id);
   return public.team_redeem_out(q);
 end $$;
 
@@ -2105,10 +2181,13 @@ end $$;
 
 revoke all on function team_private.kv_stamp() from public;
 revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer),
-  public.team_redeem_ask(text), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
+  public.team_redeem_ask(text, integer), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
   public.team_redeem_list(text) from public, anon;
 revoke execute on function public.team_redeem_out(public.team_redeem), public.team_redeem_int(jsonb, integer, integer) from authenticated;
-grant execute on function public.team_redeem_ask(text), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
+revoke all on function team_private.shop_n(jsonb), team_private.shop_have(jsonb), team_private.shop_wait(text), team_private.shop_left(jsonb) from public;
+revoke execute on function public.team_shop_left() from public, anon;
+grant execute on function public.team_shop_left() to authenticated;
+grant execute on function public.team_redeem_ask(text, integer), public.team_redeem_cancel(bigint), public.team_redeem_decide(bigint, boolean, text),
   public.team_redeem_list(text) to authenticated;
 
 -- หัวหน้าเห็นคำขอใหม่ทันที · น้องเห็นหัวหน้าให้ของ — Realtime ตามสิทธิ์อ่านด้านบน
@@ -2118,6 +2197,25 @@ begin
      not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'team_redeem') then
     alter publication supabase_realtime add table public.team_redeem;
   end if;
+end $$;
+
+-- รูปสินค้าในร้าน (team_v21_shop) — bucket ส่วนตัว 'shop' · ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้
+--   ชื่อไฟล์ = <id ของ>/<สุ่ม>.jpg · อ่าน (signed URL) = คนในทีม · ส่งขึ้น / ลบ = หัวหน้า · ไม่มีสิทธิ์แก้ / ทับไฟล์
+do $$
+begin
+  if to_regclass('storage.objects') is null or to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('shop', 'shop', false, 524288, array['image/jpeg'])
+    on conflict (id) do nothing;
+  execute 'drop policy if exists shop_read on storage.objects';
+  execute $q$create policy shop_read on storage.objects for select to authenticated
+    using (bucket_id = 'shop' and (select public.team_role()) is not null)$q$;
+  execute 'drop policy if exists shop_add on storage.objects';
+  execute $q$create policy shop_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'shop' and (select public.team_role()) = 'head' and name ~ '^[A-Za-z][A-Za-z0-9]{0,11}/[a-z0-9]{6,16}\.jpg$')$q$;
+  execute 'drop policy if exists shop_drop on storage.objects';
+  execute $q$create policy shop_drop on storage.objects for delete to authenticated
+    using (bucket_id = 'shop' and (select public.team_role()) = 'head')$q$;
 end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════

@@ -366,7 +366,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
 
   <div class="h3" data-sec>ของรางวัล<button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ ของรางวัล" onclick="phTg(this)"></button></div>
   <div class="wrap" style="max-height:none"><table class="t set-t rw pcard"><thead><tr><th>ของ</th><th class="num">ใช้แต้ม</th><th class="num" title="ราคาจริง — นับงบเดือน">บาท</th><th class="num" title="แลกได้กี่ครั้งต่อคนต่อเดือน · 0 = ไม่จำกัด">จำกัด/เดือน</th><th class="ctr">ใช้อยู่</th></tr></thead><tbody id="s-rewards"></tbody></table></div>
-  <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-reward">＋ เพิ่มของรางวัล</button></div>
+  <div class="bar" style="margin-top:8px"><button type="button" class="btn" id="s-add-reward">＋ เพิ่มของรางวัล</button><button type="button" class="btn" onclick="location.href='shop.html'+location.search+'#manage'">🛒 รูป · จำนวนของ · รายละเอียด</button></div>
 
   <div class="h3" data-sec>แต้มลงข้อมูล + ร้านแลกแต้ม <span class="muted" style="font-weight:400;font-size:12.5px">แต้มคิดจากสมุดกะ — ได้เฉพาะที่กดจากบัญชีของตัวเอง · ลงช้าได้ 0 · น้องขอแลกของเองในแอป หัวหน้ากดให้ของ</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ แต้มลงข้อมูล + ร้านแลกแต้ม" onclick="phTg(this)"></button></div>
   <div class="form box" id="s-auto"></div>
@@ -793,7 +793,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     };
   }
   /** คำขอที่รอหัวหน้าของคนนี้ ของชิ้นนี้ (นับรวมกับที่จำกัดต่อเดือน) */
-  function waitsOf(p, rid) { return REQS.filter(function (q) { return q.st === 'wait' && q.emp === p && q.rw === rid; }).length; }
+  function waitsOf(p, rid) { return REQS.reduce(function (n, q) { return q.st === 'wait' && q.emp === p && q.rw === rid ? n + (q.qty || 1) : n; }, 0); }
   function openRedeem(p) {
     var r = rowOf(p), list = D.cfg.rewards.filter(function (x) { return x.on; });
     openDlg('แลกของ · ' + r.short + ' (ใช้ได้ ' + r.use + ' แต้ม' + (r.hold ? ' · จอง ' + r.hold : '') + ')',

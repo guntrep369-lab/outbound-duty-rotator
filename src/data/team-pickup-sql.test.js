@@ -68,7 +68,7 @@ describe('ตาราง + bucket', () => {
     const b = (await q('owner', "select * from storage.buckets where id = 'pickup'")).rows;
     expect(b).toHaveLength(1);
     expect(b[0]).toMatchObject({ public: false, file_size_limit: 1048576, allowed_mime_types: ['image/jpeg', 'image/png'] });
-    const pol = (await q('owner', "select polname, polcmd from pg_policy where polrelid = 'storage.objects'::regclass order by polname")).rows;
+    const pol = (await q('owner', "select polname, polcmd from pg_policy where polrelid = 'storage.objects'::regclass and polname like 'pickup%' order by polname")).rows;
     expect(pol).toEqual([{ polname: 'pickup_add', polcmd: 'a' }, { polname: 'pickup_drop', polcmd: 'd' }, { polname: 'pickup_read', polcmd: 'r' }]);
   });
 
