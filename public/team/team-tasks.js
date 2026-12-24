@@ -7,6 +7,13 @@
  *              รอบ = เดือนของกำหนด "2026-12" (งานรายเดือน — ขึ้นเดือนใหม่ได้ช่องใหม่ จึงเริ่มใหม่เอง)
  *                  = วันที่ "2026-12-12" (วันโปร / วันเริ่มคาบ / งานทุก N วัน / งานครั้งเดียว — วันกำหนดของรอบนั้น)
  *              ขึ้นต้นด้วยปี-เดือน → team-sync เก็บเป็นก้อนรายเดือน roster/headDone/2026-12
+ *              auto: 'spot' = แอปติ๊กให้ · po: 'PO-2612-03' = ยืนยันจากใบสั่งใบนั้น
+ *              no: true = ยังไม่เสร็จ แอปห้ามติ๊กรอบนี้ให้อีก (nopo = id ใบสั่งที่ตอบว่าไม่ใช่) — นับเป็นยังไม่ติ๊ก
+ *
+ * ติ๊กให้เอง (แอปรู้อยู่แล้วว่าทำเสร็จ):
+ *   คาบ        มีคาบนั้นในตารางกะแล้ว = เสร็จ (คิดสด ไม่เก็บ — ลบคาบออก งานกลับมาเอง)
+ *   เทียบสลิป   รอบเติมน้ำมันที่ปิดใกล้กำหนดที่สุด เทียบครบ 3 วัน (วันที่ไม่ตรงต้องแก้เวลาแล้ว) = ติ๊กให้ (spotTicks)
+ *   สั่งของ     เจอใบสั่งในคลังของใช้ที่ของตรงชนิด = ถามก่อน "ใช่งานนี้ไหม" ไม่ติ๊กเอง (poHints)
  *
  * กติกากำหนด (rule):
  *   month   วันที่ day ทุก every เดือน นับจากเดือน start (every 3 = ทุกไตรมาส · 12 = ปีละครั้ง) · วันที่เกินเดือน = วันสุดท้าย
@@ -38,6 +45,8 @@
   var PLAN_AHEAD = 150, PLAN_MAX = 400;   // กำหนดที่ส่งให้ตัวเตือนล่วงหน้า (วัน / รอบ) — ไม่ได้เปิดแอปนาน ๆ ก็ยังเตือน
   var PER_DAYS = 28;
   var ONCE_KEEP = 400;        // งานครั้งเดียวที่ติ๊กแล้ว เก็บไว้ย้อนดูกี่วัน
+  var SPOT_N = 3;             // เทียบสลิปครบกี่วันถือว่าเสร็จ (ตรงกับที่หน้าเติมน้ำมันสุ่มให้)
+  var PO_BEFORE = 14;         // ใบสั่งที่ออกก่อนกำหนดไม่เกินกี่วัน นับเป็นของรอบนั้น
 
   /** หน้าในแอปทีมที่ผูกกับงานได้ — ลิงก์อื่นต้องเป็น http(s) เท่านั้น */
   var LINKS = [
@@ -236,8 +245,16 @@
   }
   function recOf(data, key) {
     var r = asObj(data.headDone)[key];
-    return r && typeof r === 'object' ? { by: typeof r.by === 'string' ? r.by : '', at: r.at || null, skip: !!r.skip } : null;
+    if (!r || typeof r !== 'object' || r.no) return null;
+    var o = { by: typeof r.by === 'string' ? r.by : '', at: r.at || null, skip: !!r.skip };
+    if (r.auto) o.auto = String(r.auto);
+    if (r.po) o.po = str(r.po, 40);
+    return o;
   }
+  /** บันทึกดิบของรอบนั้น รวมที่ตอบว่ายังไม่เสร็จ (no) */
+  function rawOf(data, key) { var r = asObj(data.headDone)[key]; return r && typeof r === 'object' ? r : null; }
+  /** งานคาบที่มีคาบนั้นในตารางกะแล้ว = เสร็จเอง (ยกเว้นหัวหน้าบอกว่ายังไม่เสร็จ) */
+  function periodRec(data, t, o) { return t.rule === 'period' && !o.unset && !rawOf(data, o.key) ? { by: '', at: null, skip: false, auto: 'period' } : null; }
 
   /** ทุกรอบของทุกงานที่ใช้อยู่ ที่กำหนดตกใน [from, to] เรียงตามกำหนด แล้วตามลำดับงาน · all = งานครั้งเดียวย้อนไม่จำกัด (ไม่มีรอบใหม่มาแทน หลุดแล้วหายเงียบ) */
   function scan(data, today, from, to, all) {
@@ -246,7 +263,7 @@
     list(data).forEach(function (t, i) {
       if (!t.on) return;
       occ(data, t, all && t.rule === 'once' ? '' : from, to).forEach(function (o) {
-        var rec = recOf(data, o.key);
+        var rec = recOf(data, o.key) || periodRec(data, t, o);
         o.task = t; o.order = i; o.rec = rec; o.days = diff(today, o.due);
         o.state = stateOf(o.due, today, t.warn, rec);
         rows.push(o);
@@ -315,6 +332,113 @@
     return data;
   }
   function unmark(data, key) { if (data && data.headDone && typeof data.headDone === 'object') delete data.headDone[key]; return data; }
+  /** ยังไม่เสร็จ — แอปห้ามติ๊กรอบนี้ให้อีก (หัวหน้าติ๊กเองได้ตามปกติ) */
+  function deny(data, key, by, at) { mark(data, key, by, at); data.headDone[key].no = true; return data; }
+  /**
+   * ยกเลิกติ๊ก / ข้าม · รอบที่แอปติ๊กให้ (หรือจะติ๊กให้ทันทีเพราะหลักฐานยังอยู่) จดว่ายังไม่เสร็จแทนการลบ ไม่งั้นเด้งกลับมาเอง
+   * @param {object} fuel  ของหน้าเติมน้ำมันที่โหลดอยู่ (ไม่มี = null)
+   */
+  function undo(data, key, by, at, fuel) {
+    var r = rawOf(data, key), id = String(key).slice(String(key).indexOf('|') + 1), t = list(data).filter(function (x) { return x.id === id; })[0];
+    var due = String(key).slice(0, 10), ym = due.slice(0, 7), set = false;
+    if (t && t.rule === 'period') set = periodStarts(data, due).some(function (p) { return p.set && p.start === due; });
+    else if (t && isSpot(t)) set = occ(data, t, ym + '-01', ym + '-31').some(function (o) { return o.key === key && spotOk(o.due, fuel); });
+    return (r && r.auto) || set ? deny(data, key, by, at) : unmark(data, key);
+  }
+
+  /* ── ติ๊กให้เอง: เทียบสลิปเติมน้ำมัน ── */
+  function isSpot(t) { return t.rule === 'month' && /เทียบสลิป/.test(t.name); }
+  /** รอบเติมน้ำมันของกำหนดนี้ (ปิดใกล้กำหนดที่สุด) เทียบครบหรือยัง — ไม่ตรงสลิปนับเมื่อแก้เวลาแล้ว */
+  function spotOk(due, fuel) {
+    var F = G.TeamFuel;
+    if (!F || !fuel || !Array.isArray(fuel.recs)) return false;
+    var c = F.cycleOf(due, fuel.cfg), p = F.cycleStep(c, -1, fuel.cfg);
+    if (diff(p.end, due) <= diff(due, c.end)) c = p;
+    return F.countedIn(fuel.recs, c).filter(function (r) {
+      var fl = Array.isArray(r.flags) ? r.flags : [];
+      return r.spot === 'ok' || (r.spot === 'diff' && (fl.indexOf('edited') >= 0 || (fl.indexOf('boss') >= 0 && r.ed_at !== r.at)));
+    }).length >= SPOT_N;
+  }
+  /** ติ๊กงานเทียบสลิปที่ครบแล้ว (แก้ data ตรง ๆ) → ชื่องานที่เพิ่งติ๊กให้ · เทียบก่อนกำหนดได้ล่วงหน้า 1 รอบ */
+  function spotTicks(data, fuel, now) {
+    var today = ymd(now), out = [];
+    list(data).forEach(function (t) {
+      if (!t.on || !isSpot(t)) return;
+      occ(data, t, addD(today, -LOOKBACK), addD(today, 31)).forEach(function (o) {
+        if (rawOf(data, o.key) || !spotOk(o.due, fuel)) return;
+        mark(data, o.key, '', (now || new Date()).getTime());
+        data.headDone[o.key].auto = 'spot';
+        out.push(t.name);
+      });
+    });
+    return out;
+  }
+
+  /* ── สั่งของ: เจอใบสั่งในคลังของใช้แล้วถาม ── */
+  var KINDS = ['bag', 'box', 'gear'];
+  /** ชนิดของที่งานนี้ต้องสั่ง — ไม่ใช่งานสั่งของในคลัง (เช่น สั่งข้าว) = [] */
+  function buyKinds(t) {
+    var n = t.name.replace(/ถุงมือ/g, 'อุปกรณ์'), out = [];
+    if (t.rule === 'period' || !(/สั่ง|ซื้อ/.test(n) || t.link === 'store/#order')) return out;
+    if (/ถุง|ซอง/.test(n)) out.push('bag');
+    if (/กล่อง|box/i.test(n)) out.push('box');
+    if (/อุปกรณ์|ของใช้|วัสดุ|เทป|ฟิล์ม|สติกเกอร์/.test(n)) out.push('gear');
+    return out.length || t.link !== 'store/#order' ? out : KINDS.slice();
+  }
+  function itemKind(i) {
+    var n = String(i.name || ''), s = String(i.cat || '') + ' ' + n;
+    if (/ถุงมือ|เทป|tape|ฟิล์ม|film|bubble|สติกเกอร์|label|สายรัด/i.test(n)) return 'gear';
+    return /ถุง|ซอง/.test(s) ? 'bag' : /กล่อง|บรรจุภัณฑ์|box/i.test(s) ? 'box' : 'gear';
+  }
+  /** รอบของงานสั่งของแถว ๆ วันนี้ (รวมที่ติ๊กแล้ว) + from = เริ่มนับใบสั่งวันไหน */
+  function buyRounds(data, now) {
+    var today = ymd(now);
+    return scan(data, today, addD(today, -LOOKBACK), addD(today, PO_BEFORE), true).filter(function (o) {
+      if (!buyKinds(o.task).length) return false;
+      var t = o.task;
+      o.from = t.rule === 'once' ? t.since : addD(o.due, -(t.rule === 'days' ? Math.min(PO_BEFORE, t.every - 1) : PO_BEFORE));
+      if (o.from < t.since) o.from = t.since;
+      return o.from <= today;
+    });
+  }
+  /** ต้องอ่านใบสั่งตั้งแต่วันไหน ('' = ไม่มีงานสั่งของที่ค้าง ไม่ต้องอ่าน) */
+  function buyFrom(data, now) {
+    return buyRounds(asObj(data), now).filter(function (o) { return !o.rec; }).map(function (o) { return o.from; }).sort()[0] || '';
+  }
+  /**
+   * ใบสั่งที่น่าจะเป็นของงานที่ยังไม่ติ๊ก → {key: [{id, no, day, text}]} ใบใหม่ก่อน
+   * ใบหนึ่งเป็นของรอบเดียวในงานเดียวกัน (รอบล่าสุดที่เริ่มนับแล้ว) · ใบที่ยกเลิก / เคยตอบว่าไม่ใช่ ไม่เอา
+   * @param {{items, po}} store  จาก StoreDB.load
+   */
+  function poHints(data, store, now) {
+    data = asObj(data);
+    var out = {}, item = {}, today = ymd(now), rounds = buyRounds(data, now);
+    (store && Array.isArray(store.items) ? store.items : []).forEach(function (i) { item[i.id] = i; });
+    (store && Array.isArray(store.po) ? store.po : []).forEach(function (p) {
+      if (!p || p.status === 'cancel' || !isDate(p.day) || p.day > today) return;
+      var mine = {};
+      rounds.forEach(function (o) { if (o.from <= p.day && (!mine[o.task.id] || mine[o.task.id].from <= o.from)) mine[o.task.id] = o; });
+      Object.keys(mine).forEach(function (id) {
+        var o = mine[id], k = buyKinds(o.task), raw = rawOf(data, o.key), no = raw && Array.isArray(raw.nopo) ? raw.nopo : [];
+        if (o.rec || no.indexOf(p.id) >= 0) return;
+        var L = (Array.isArray(p.lines) ? p.lines : []).filter(function (x) { return item[x.item] && k.indexOf(itemKind(item[x.item])) >= 0; });
+        if (!L.length) return;
+        (out[o.key] = out[o.key] || []).push({ id: p.id, no: str(p.no, 40), day: p.day,
+          text: L.slice(0, 2).map(function (x) { return item[x.item].name + ' ×' + Number(x.qty || 0).toLocaleString('th-TH'); }).join(' · ') + (L.length > 2 ? ' · อีก ' + (L.length - 2) + ' อย่าง' : '') });
+      });
+    });
+    Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id; }); });
+    return out;
+  }
+  /** ใช่ — ติ๊กชื่อหัวหน้า พร้อมเลขใบสั่ง */
+  function markPo(data, key, po, by, at) { mark(data, key, by, at); if (po && po.no) data.headDone[key].po = str(po.no, 40); return data; }
+  /** ไม่ใช่ — งานยังค้าง ใบนี้ไม่ถามอีก (ใบใหม่ยังถาม) */
+  function denyPo(data, key, id, by, at) {
+    var r = rawOf(data, key), old = r && r.no && Array.isArray(r.nopo) ? r.nopo : [];
+    deny(data, key, by, at);
+    data.headDone[key].nopo = old.concat(old.indexOf(id) < 0 ? [id] : []);
+    return data;
+  }
 
   /** งานใหม่ในหน้าแก้รายการ — เริ่มนับวันนี้ (รอบที่กำหนดก่อนวันนี้ไม่ขึ้นเป็นเลยกำหนด) */
   function blank(now, i) {
@@ -369,7 +493,7 @@
 
   /**
    * ไฟล์ปฏิทินของงานที่ใช้อยู่ — นัด 09:00–09:15 เตือนก่อน 1 วัน + ตอนถึงเวลา
-   * งานรายเดือน / ทุก N วัน = นัดซ้ำไม่มีวันจบ · วันโปร / คาบ = นัดทีละรอบล่วงหน้า 1 ปี (ปีหน้ากดลงใหม่) · งานครั้งเดียวที่ยังไม่ติ๊ก = นัดเดียว
+   * งานรายเดือน / ทุก N วัน = นัดซ้ำไม่มีวันจบ · วันโปร / คาบที่ยังไม่ได้ตั้ง = นัดทีละรอบล่วงหน้า 1 ปี (ปีหน้ากดลงใหม่) · งานครั้งเดียวที่ยังไม่ติ๊ก = นัดเดียว
    * UID คงที่ต่อรอบ — นำเข้าซ้ำ ปฏิทินอัปเดตนัดเดิม ไม่เบิ้ล
    * @param {string} url  ลิงก์แท็บงานหัวหน้าในแอปทีม (ใส่ในรายละเอียดนัด)
    */
@@ -405,7 +529,7 @@
       } else {
         var one = t.rule === 'once';   // UID ไม่มีวันที่ — เลื่อนวันแล้วลงใหม่ นัดเดิมย้ายตาม
         occ(data, t, today, addD(today, 365)).forEach(function (o) {
-          if (!(one && recOf(data, o.key))) ev(t, uidOf(one ? t.id : t.id + '-' + o.anchor), o.due, title + (o.label ? ' · ' + o.label : ''));
+          if (!(one ? recOf(data, o.key) : periodRec(data, t, o))) ev(t, uidOf(one ? t.id : t.id + '-' + o.anchor), o.due, title + (o.label ? ' · ' + o.label : ''));
         });
       }
     });
@@ -417,6 +541,7 @@
     DEFAULTS: DEFAULTS, LINKS: LINKS, RULES: RULES, EVERY_M: EVERY_M, SINCE: SINCE, WARN: WARN, LOOKBACK: LOOKBACK,
     norm: norm, list: list, custom: custom, ruleText: ruleText, okLink: okLink, occ: occ, scan: scan,
     build: build, pending: pending, next: next, plan: plan, mark: mark, unmark: unmark, blank: blank, ics: ics,
+    undo: undo, spotTicks: spotTicks, buyFrom: buyFrom, poHints: poHints, markPo: markPo, denyPo: denyPo, buyKinds: buyKinds, itemKind: itemKind,
     regular: regular, addOnce: addOnce, setOnce: setOnce, delOnce: delOnce,
     proLabel: proLabel, periodStarts: periodStarts, dText: dText, monthText: monthText, ymAdd: ymAdd, addD: addD, diff: diff,
   };

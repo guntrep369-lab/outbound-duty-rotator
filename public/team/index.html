@@ -406,6 +406,9 @@ html.tm-dark .hw-now{color:#0B1220}
 .tk-one input[type=text]{flex:1}
 .tk-one input:focus{outline:2px solid var(--wms-primary);border-color:transparent}
 .tk-row.ed{display:block}
+.tk-po{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:5px 0 0 30px;font-size:12.5px;color:var(--wms-text)}
+.tk-po .btn{padding:3px 10px;font-size:12.5px}
+.tk-pol{font-size:12px;font-weight:600;color:var(--wms-primary);text-decoration:none;white-space:nowrap}
 .tk-row.ed .tk-one{margin:0}
 .tk-help{margin-top:12px;font-size:12px;color:var(--wms-muted);line-height:1.7}
 .tk-help summary{cursor:pointer;width:max-content;font-weight:600;color:var(--wms-muted)}
@@ -436,7 +439,8 @@ html.tm-dark .hw-now{color:#0B1220}
   .tk-due{display:none}
   .tk-ph{display:block;font-size:12px;font-weight:700;margin-top:3px;padding-left:30px}
   .tk-ph.late{color:#DC2626} .tk-ph.today,.tk-ph.soon{color:#B45309} .tk-ph.done{color:#047857;font-weight:600} .tk-ph.later,.tk-ph.skip,.tk-ph.nodata{color:var(--wms-muted);font-weight:600}
-  .tk-sub,.tk-ph,.tk-how{padding-left:0;margin-left:0}
+  .tk-sub,.tk-ph,.tk-how,.tk-po{padding-left:0;margin-left:0}
+  .tk-row .tk-po .btn{min-height:40px;padding:4px 16px;font-size:14px}
   .tk-tn .tk-ico:not(:has(.ta-task)){display:none}
   .tk-side{min-width:0;align-self:center}
   .tk-gh{padding:8px 10px 6px}
@@ -892,6 +896,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <p class="tm-msg" id="tk-msg" role="status"></p>
       <details class="tk-help" id="tk-help"><summary>วิธีใช้ · เตือน · ลงปฏิทิน</summary>
         <p>ทำเสร็จแล้วกดวงกลมหน้างาน — จำชื่อคนติ๊ก + เวลา · กดวงกลมเขียวอีกที = ยกเลิก · ข้าม = รอบนี้ไม่ต้องทำ<br>แดง = เลยกำหนด (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · อำพัน = วันนี้ / ใกล้ถึง · แถบบนสุดคือวันที่ 1–สิ้นเดือน กดไอคอนงานเพื่อไปที่แถวนั้น · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง</p>
+        <p>แอปติ๊กให้: ตั้งคาบนั้นในตารางกะแล้ว · เทียบสลิปครบ 3 วันแล้ว (วันที่ไม่ตรงต้องแก้เวลาก่อน) · ถ้ายังไม่เสร็จ กดวงกลมเขียวเพื่อเอากลับ<br>งานสั่งกล่อง / ถุง / อุปกรณ์: เจอใบสั่งในคลังของใช้จะถามว่าใช่งานนี้ไหม ไม่ติ๊กเอง</p>
         <p>งานครั้งเดียว: พิมพ์ชื่อ เลือกวัน กดเพิ่ม · ยังไม่ติ๊กก็ตามไปเรื่อย ๆ ติ๊กแล้วขึ้นเดือนใหม่หายเอง · "แก้" ท้ายแถว = เปลี่ยนชื่อ เลื่อนวัน หรือลบ · งานที่ทำซ้ำทุกเดือนอยู่ใน ✏ แก้รายการ</p>
         <p>🔔 เตือนเข้ามือถือ: เด้งวันละครั้งตามเวลาที่ตั้ง เฉพาะวันที่มีงานถึงกำหนดพรุ่งนี้ / วันนี้ / เลยกำหนด · เลยกำหนดเตือนทุกวันจนกว่าจะติ๊กหรือข้าม · ได้เฉพาะหัวหน้า ในเครื่องที่เปิดรับเตือนไว้</p>
         <p>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
@@ -1289,7 +1294,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     document.title = h[1] + ' — Outbound Team';
     hwMode(); shell();
     if (t === 'home') renderHome();
-    if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); tkRemind(); }
+    if (t === 'tasks') { tkEdit = false; tkMonth = ''; say('tk-msg', ''); renderTasks(); tkRemind(); fuelLoad(); }
     await Promise.all([loadLists(), loadMeta(), isHead() && t !== 'team' ? loadShares() : null, t === 'home' || t === 'tasks' || t === 'team' ? homeSync() : null]);
   }
   async function loadLists() {
@@ -1365,7 +1370,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function waitCtx(t, d) {
     var c = { t: t, head: isHead(), requests: isHead() ? lists.requests : [], tasks: [], reqs: [], fuel: null, store: null };
     if (isHead() && TK) c.tasks = TK.pending(localAll(), new Date()).rows.map(function (o) {
-      return { key: o.key, ic: window.TeamArt && TeamArt.taskArt ? TeamArt.taskArt(o.task) : '', name: o.task.name + (o.label ? ' · ' + o.label : ''), state: o.state, when: o.state === 'late' ? stText(o) : (o.state === 'today' ? 'ครบกำหนดวันนี้' : stText(o) + ' (' + TK.dText(o.due) + ')') };
+      return { key: o.key, ic: window.TeamArt && TeamArt.taskArt ? TeamArt.taskArt(o.task) : '', name: o.task.name + (o.label ? ' · ' + o.label : ''), state: o.state, when: o.state === 'late' ? stText(o) : (o.state === 'today' ? 'ครบกำหนดวันนี้' : stText(o) + ' (' + TK.dText(o.due) + ')'), po: poText(o.key) };
     });
     if (fuel && fuel.people.some(function (p) { return p.active; })) {
       var F = TeamFuel, x = fuelToday(d), D = x.D, nk = function (e) { return F.nick(d || {}, e); };
@@ -1964,6 +1969,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var F = TeamFuel, t = F.today(), c = F.cycleStep(F.cycleOf(t, fuel && fuel.cfg), -1, fuel && fuel.cfg);
       var r = await fuelApi.load(c.start, t), old = fuel ? JSON.stringify(fuel) : '';
       fuel = r;
+      tkAuto();
       try { localStorage.setItem(FUEL_ME, JSON.stringify({ listed: !!(r.me.fuel && r.me.fuel.active), boss: !!r.me.boss, wait: r.me.boss ? r.recs.filter(function (x) { return x.review === 'wait'; }).length : 0, at: Date.now() })); } catch (e) {}
       if (JSON.stringify(r) !== old && tab === 'home') renderHome(); else shell();
     } catch (e) { /* ยังไม่ได้ลงตารางเติมน้ำมัน / เน็ตหลุด — ไม่ขึ้นการ์ด */ }
@@ -2057,6 +2063,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     homeBusy = true;
     try { await teamSync().sync(); } catch (e) {} finally { homeBusy = false; }
     if ($('v-app').hidden) return;
+    tkAuto();
     if (tab === 'home') renderHome();
     else if (tab === 'tasks' && !tkTyping()) renderTasks();
     else if (tab === 'team' && !teamTyping()) renderTeam();
@@ -2095,7 +2102,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /** ลิงก์หน้าในแอป (shiftlog/#rep) ต่อ ?team=demo ก่อน # · ลิงก์ข้างนอกใช้ตามนั้น (ผ่าน TK.okLink แล้ว) */
   function linkHref(l) { if (/^https?:/.test(l)) return l; var i = l.indexOf('#'); return i < 0 ? l + Q : l.slice(0, i) + Q + l.slice(i); }
   function linkLabel(l) { var x = TK.LINKS.filter(function (k) { return k[0] === l; })[0]; return x ? x[1] : l.replace(/^https?:\/\//, '').slice(0, 40); }
-  function whoText(r) { if (!r) return ''; var t = r.at ? when(new Date(r.at).toISOString()) : ''; return esc(r.by || '?') + (t ? ' · ' + esc(t) : ''); }
+  function whoText(r) { if (!r) return ''; var t = r.at ? when(new Date(r.at).toISOString()) : ''; return (r.auto ? 'แอปติ๊กให้' : esc(r.by || '?')) + (t ? ' · ' + esc(t) : ''); }
   /** กำลังพิมพ์ในหน้าแก้รายการ / แก้งานครั้งเดียวในแถวอยู่ — ดึงของใหม่มาแล้วอย่าวาดทับช่องที่พิมพ์อยู่ */
   function tkTyping() { return tkEdit ? $('tk-editor').contains(document.activeElement) : !!$('tk-tb').querySelector('form'); }
 
@@ -2162,7 +2169,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   function taskRow(o) {
     var t = o.task, nm = '<b>' + esc(t.name) + '</b>', href = t.link ? linkHref(t.link) : '', who = whoText(o.rec), st = stText(o);
-    var sub = esc(o.hint || TK.ruleText(t)) + (o.carry ? ' · <span class="tm-warn">ค้างจากเดือนก่อน</span>' : '');
+    var sub = esc(o.hint || TK.ruleText(t)) + (o.carry ? ' · <span class="tm-warn">ค้างจากเดือนก่อน</span>' : '') +
+      (o.rec && o.rec.auto === 'spot' ? ' · เทียบครบ 3 วันแล้ว' : o.rec && o.rec.po ? ' · ใบสั่ง ' + esc(o.rec.po) : '');
     var ck = o.nodata ? '<span></span>'
       : o.rec ? '<button type="button" class="tk-ck ' + (o.rec.skip ? 'sk' : 'on') + '" data-tk="undo" aria-pressed="true" title="' + (o.rec.skip ? 'ข้ามไว้' : 'ทำแล้ว') +
           ' — กดเพื่อยกเลิก" aria-label="ยกเลิก' + (o.rec.skip ? 'ข้าม' : 'ติ๊ก') + ' ' + esc(t.name) + '">' + (o.rec.skip ? '–' : TK_CK) + '</button>'
@@ -2176,19 +2184,67 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       '<div class="tk-body"><div class="tk-tn">' + (t.icon ? '<span class="tk-ico">' + tkIco(t) + '</span>' : '') + (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
         (t.how ? '<button type="button" class="tk-i" data-tk="how" aria-expanded="false" aria-label="วิธีทำ">i</button>' : '') + '</div>' +
         '<small class="tk-sub">' + sub + '</small>' +
-        '<small class="tk-ph ' + o.state + '">' + esc(st) + (who ? ' · ' + who : '') + '</small>' +
+        '<small class="tk-ph ' + o.state + '">' + esc(st) + (who ? ' · ' + who : '') + '</small>' + poRow(o) +
         (t.how ? '<div class="tk-how" hidden>' + esc(t.how) + (href ? ' · <a href="' + esc(href) + '">ไปหน้า ' + esc(linkLabel(t.link)) + '</a>' : '') + '</div>' : '') + '</div>' +
       '<div class="tk-due ' + o.state + '"><b>' + esc(st) + '</b>' + (who ? '<small>' + who + '</small>' : '') + '</div>' +
       '<div class="tk-side">' + side + '</div></div>';
   }
+  /* ── ติ๊กให้เอง / เจอใบสั่ง (ตัวคิดใน team-tasks.js) ──
+     คาบตารางกะ: คิดสดใน TK.build ไม่ต้องทำอะไรที่นี่
+     เทียบสลิป: ติ๊กหลังดึงของล่าสุดจากแอปทีมได้แล้วเท่านั้น — ข้อมูลในเครื่องเก่า จะไปทับที่ติ๊ก / ยกเลิกไว้จากอีกเครื่อง
+     สั่งของ: อ่านใบสั่งเฉพาะตอนมีงานสั่งของค้างอยู่ ไม่เกิน 5 นาทีครั้ง */
+  var tkPo = {}, tkPoAt = 0, tkPoStore = null;
+  function tkAuto() {
+    if (!TK || !isHead() || !db) return;
+    if (fuel && Date.now() - pulledAt < 120000) {
+      var d = localAll(), done = Array.isArray(d.employees) ? TK.spotTicks(d, fuel, new Date()) : [];
+      if (done.length && saveAll(d)) {
+        if (tab === 'tasks' && !tkTyping()) { renderTasks(); say('tk-msg', '✓ ' + done[0] + ' — ครบแล้ว ติ๊กให้แล้ว', true); }
+        else if (tab === 'home') renderHome();
+      }
+    }
+    tkPoLoad();
+  }
+  async function tkPoLoad() {
+    if (!window.StoreDB) return;
+    var from = TK.buyFrom(localAll(), new Date());
+    if (!from) { tkPo = {}; tkPoStore = null; return; }
+    if (Date.now() - tkPoAt < 300000) return poFind();
+    tkPoAt = Date.now();
+    try { var r = await StoreDB.open(db).load(from, StoreDB.today()); tkPoStore = { items: r.items, po: r.po }; poFind(); } catch (e) { /* เน็ตหลุด — ไม่ถาม */ }
+  }
+  function poFind() {
+    var old = JSON.stringify(tkPo);
+    tkPo = tkPoStore ? TK.poHints(localAll(), tkPoStore, new Date()) : {};
+    if (JSON.stringify(tkPo) === old) return;
+    if (tab === 'tasks') { if (!tkTyping()) renderTasks(); } else if (tab === 'home') renderHome();
+  }
+  /** ใบสั่งที่น่าจะเป็นของงานนี้ (ใบแรก) — ใช่ = ติ๊กพร้อมเลขใบ · ไม่ใช่ = ไม่ถามใบนี้อีก */
+  function poRow(o) {
+    var p = !o.rec && o.key && tkPo[o.key] ? tkPo[o.key][0] : null;
+    return p ? '<div class="tk-po"><span>🛒 มีใบสั่ง ' + esc(TK.dText(p.day)) + ' — ' + esc(p.text) + '</span><span><button type="button" class="btn" data-tk="po-yes" aria-label="ใช่ ใบสั่งนี้ของงาน ' + esc(o.task.name) + '">✓ ใช่งานนี้</button> ' +
+      '<button type="button" class="btn" data-tk="po-no" aria-label="ไม่ใช่ใบสั่งของงาน ' + esc(o.task.name) + '">ไม่ใช่</button></span></div>' : '';
+  }
+  function poText(key) { var p = tkPo[key] && tkPo[key][0]; return p ? 'มีใบสั่ง ' + TK.dText(p.day).replace(/^\S+ /, '') : ''; }
+  function poAnswer(key, yes) {
+    var p = tkPo[key] && tkPo[key][0], d = localAll();
+    if (!p) return renderTasks();
+    if (yes) TK.markPo(d, key, p, meName(), Date.now()); else TK.denyPo(d, key, p.id, meName(), Date.now());
+    if (!saveAll(d)) return;
+    tkPo = TK.poHints(d, tkPoStore, new Date());
+    if (yes) tkFlash = key;
+    renderTasks();
+  }
+
   /** ติ๊ก / ข้าม / ยกเลิก ของรอบนั้น (key = "2026-12|ship") — เก็บลงเครื่องแล้วส่งขึ้นแอปทีม */
   function tickTask(key, act) {
     if (!key || !TK) return;
     var d = localAll();
     if (act === 'undo') {
       var r = (d.headDone || {})[key];
-      if (r && !confirm('ยกเลิก' + (r.skip ? 'ข้าม' : 'ติ๊ก') + 'รอบนี้? (' + (r.by || '?') + ')')) return;
-      TK.unmark(d, key);
+      if (!confirm(!r || r.auto ? 'งานนี้ยังไม่เสร็จ?\n\nจะย้ายกลับไป "ต้องทำ" และแอปไม่ติ๊กรอบนี้ให้อีก' : 'ยกเลิก' + (r.skip ? 'ข้าม' : 'ติ๊ก') + 'รอบนี้? (' + (r.by || '?') + ')')) return;
+      TK.undo(d, key, meName(), Date.now(), fuel);
+      tkPo = tkPoStore ? TK.poHints(d, tkPoStore, new Date()) : {};
     } else TK.mark(d, key, meName(), Date.now(), act === 'skip');
     saveAll(d);
     if (tab === 'tasks') renderTasks(); else renderHome();
@@ -2205,6 +2261,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (act === 'one') return oneEdit(row, key);
     if (act === 'one-x') return renderTasks();
     if (act === 'one-del') return oneDel(key);
+    if (act === 'po-yes' || act === 'po-no') return poAnswer(key, act === 'po-yes');
     tkTick(b, key, act);
   });
   /* งานครั้งเดียว: เพิ่มจากแถวเหนือรายการ · กด "แก้" ท้ายแถว = ฟอร์มเดียวกันในแถวนั้น (key = "2026-12-25|<id>") */
@@ -2417,7 +2474,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       p.rows.slice(0, max).map(function (o) {
         return '<div class="tk-home-r" data-key="' + esc(o.key) + '">' +
           '<button type="button" class="tk-ck" data-tk="done" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว ' + esc(o.task.name) + '">' + TK_CK + '</button>' +
-          '<span class="tk-tn">' + (o.task.icon ? tkIco(o.task) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + '</span>' +
+          '<span class="tk-tn">' + (o.task.icon ? tkIco(o.task) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + (poText(o.key) ? ' <a class="tk-pol" href="#tasks">🛒 ' + esc(poText(o.key)) + '</a>' : '') + '</span>' +
           '<span class="tk-hd ' + o.state + '">' + esc(stText(o)) + '<small>' + esc(TK.dText(o.due)) + '</small></span></div>';
       }).join('') +
       (p.rows.length > max ? '<div class="tk-home-more"><a href="#tasks">อีก ' + (p.rows.length - max) + ' งาน →</a></div>' : '');
