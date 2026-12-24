@@ -18,6 +18,9 @@
  *   clean(p, now) → แถวที่ผ่านกฎ          กฎชุดเดียวกับ pickup_save ใน SQL (โหมดซ้อมใช้) · ผิด = throw ข้อความไทย
  *   statement(d) typeText(r) whenText(d) dayKey(d) match(r, q) chipOf(r, chip, now)
  *   syncOne(item, api, box) syncAll(items, api, box) purge(api)   ส่งของที่ค้างในเครื่อง · ลบรูปอายุครบ 1 ปี
+ *   monthKey(d) monthText(ym, full) addMonth(ym, k) monthRange(ym) daysIn(ym)   เดือนตามเวลาของเครื่อง ('2026-12')
+ *   monthSum(recs, ym) → {n, orders, boxes, bad, wait, types, hours, days, peak, people, …}   📊 สรุปเดือน (หัวหน้า)
+ *   monthSheets(s, p) → {list, sum}         ตาราง Excel: ทุกคันของเดือน + สรุป (p = เดือนก่อน เทียบ · ไม่มีก็ได้)
  */
 (function (G) {
   'use strict';
@@ -222,6 +225,82 @@
   }
   function expired(r, now) { return Date.parse(r.at) < (now || Date.now()) - KEEP_MS; }
 
+  /* ── 📊 สรุปเดือน — เดือนตามเวลาของเครื่อง (ไทย) · นับเฉพาะรายการที่ขึ้นระบบแล้ว ── */
+  var MONTHS_F = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  function ymParts(ym) { var p = str(ym).split('-'); return [+p[0], +p[1]]; }
+  function monthKey(d) { d = d instanceof Date ? d : new Date(d); return isNaN(d) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+  /** 'ธ.ค. 2569' · full = 'ธันวาคม 2569' */
+  function monthText(ym, full) { var p = ymParts(ym); return p[1] >= 1 && p[1] <= 12 ? (full ? MONTHS_F : MONTHS)[p[1] - 1] + ' ' + (p[0] + 543) : str(ym); }
+  function addMonth(ym, k) { var p = ymParts(ym); return monthKey(new Date(p[0], p[1] - 1 + k, 1)); }
+  /** [ms ต้นเดือน, ms ต้นเดือนถัดไป) */
+  function monthRange(ym) { var p = ymParts(ym); return [new Date(p[0], p[1] - 1, 1).getTime(), new Date(p[0], p[1], 1).getTime()]; }
+  function daysIn(ym) { var p = ymParts(ym); return new Date(p[0], p[1], 0).getDate(); }
+  function atOf(r) { return Date.parse(r.at || r.dev_at); }
+  function topOf(arr) { var t = { i: -1, n: 0 }; arr.forEach(function (v, i) { if (v > t.n) t = { i: i, n: v }; }); return t; }
+  /**
+   * สรุปทั้งเดือน — ออเดอร์นับไม่ซ้ำ (lines = นับทุกบรรทัด · dup = เลขที่ส่งมอบซ้ำ) · types มากสุดก่อน
+   * hours[0..23] · days[0..วันสุดท้าย-1] = คัน · span = ชั่วโมงที่ควรโชว์ในกราฟ (อย่างน้อย 8–20)
+   * peak = ชั่วโมงที่รถมามากสุด {h, n} · dpeak = วันที่ {d, n} · people = คนบันทึก มากสุดก่อน
+   */
+  function monthSum(recs, ym) {
+    var rows = (recs || []).filter(function (r) { return r && r.id && isFinite(atOf(r)) && monthKey(new Date(atOf(r))) === ym; })
+      .sort(function (a, b) { return atOf(a) - atOf(b); });
+    var ord = {}, lines = 0, boxes = 0, bad = [], wait = 0, ty = {}, hours = [], days = [], who = {}, i;
+    for (i = 0; i < 24; i++) hours.push(0);
+    for (i = 0; i < daysIn(ym); i++) days.push(0);
+    rows.forEach(function (r) {
+      var t = new Date(atOf(r)), k = typeText(r), os = r.orders || [], b = Number(r.boxes) || 0;
+      os.forEach(function (o) { lines++; ord[normOrder(o)] = 1; });
+      boxes += b;
+      if (r.bad) bad.push(r);
+      if (!r.up_ok && !r.gone_at) wait++;
+      var x = ty[k] || (ty[k] = { label: k, self: r.kind === 'self', n: 0, orders: 0, boxes: 0, pct: 0 });
+      x.n++; x.orders += os.length; x.boxes += b;
+      hours[t.getHours()]++; days[t.getDate() - 1]++;
+      var w = squash(r.by) || '—'; who[w] = (who[w] || 0) + 1;
+    });
+    var n = rows.length, uniq = Object.keys(ord).length;
+    var types = Object.keys(ty).map(function (k) { return ty[k]; })
+      .sort(function (a, b) { return b.n - a.n || (a.self ? 1 : 0) - (b.self ? 1 : 0) || (a.label < b.label ? -1 : 1); });
+    types.forEach(function (t) { t.pct = n ? Math.round(t.n / n * 100) : 0; });
+    var self = types.filter(function (t) { return t.self; }).reduce(function (a, t) { return a + t.n; }, 0);
+    var used = hours.map(function (v, h) { return v ? h : -1; }).filter(function (h) { return h >= 0; });
+    var ph = topOf(hours), pd = topOf(days), active = days.filter(function (v) { return v > 0; }).length;
+    return {
+      ym: ym, n: n, orders: uniq, lines: lines, dup: lines - uniq, boxes: boxes, perCar: n ? Math.round(boxes / n * 10) / 10 : 0,
+      bad: bad.length, badRows: bad, wait: wait, types: types, app: n - self, self: self,
+      hours: hours, span: [Math.min(8, used.length ? used[0] : 8), Math.max(20, used.length ? used[used.length - 1] : 20)],
+      days: days, peak: { h: ph.i, n: ph.n }, dpeak: { d: pd.i + 1, n: pd.n }, active: active, perDay: active ? Math.round(n / active * 10) / 10 : 0,
+      people: Object.keys(who).map(function (k) { return { name: k, n: who[k] }; }).sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); }),
+      rows: rows,
+    };
+  }
+  function hourText(h) { return pad(h) + ':00–' + pad(h) + ':59'; }
+  function hm(r) { var t = new Date(atOf(r)); return pad(t.getHours()) + ':' + pad(t.getMinutes()); }
+  /** ตาราง Excel — list = ทุกคันของเดือน (เก่าก่อน) · sum = ตัวเลขสรุป + แยกประเภท / ชั่วโมง / วัน / คนบันทึก · p = เดือนก่อน (ไม่มีก็ได้) */
+  function monthSheets(s, p) {
+    var list = [['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น']]
+      .concat(s.rows.map(function (r) {
+        return [dayKey(new Date(atOf(r))), hm(r), (r.orders || []).join(', '), (r.orders || []).length, r.kind === 'self' ? 'ลูกค้ารับเอง' : 'แอปขนส่ง', r.kind === 'self' ? '' : str(r.app),
+          Number(r.boxes) || 0, str(r.plate), str(r.receiver), str(r.by), r.bad ? 'มีปัญหา' : '', r.bad ? str(r.bad_note) : '',
+          r.gone_at ? 'ลบรูปแล้ว (ครบ 1 ปี)' : r.up_ok ? 'ครบ' : 'ยังไม่ครบ'];
+      }));
+    var kpi = [['รถ (คัน)', 'n'], ['ออเดอร์ (ไม่นับซ้ำ)', 'orders'], ['กล่อง', 'boxes'], ['กล่องมีปัญหา (คัน)', 'bad'], ['รูปยังไม่ครบ (คัน)', 'wait'],
+      ['ไรเดอร์แอปขนส่ง (คัน)', 'app'], ['ลูกค้ารับเอง (คัน)', 'self'], ['วันที่มีรถมา', 'active'], ['เฉลี่ยต่อวันที่มีรถมา (คัน)', 'perDay'], ['เฉลี่ยกล่องต่อคัน', 'perCar']];
+    var sum = [['ส่งมอบด่วน · สรุป' + monthText(s.ym, true)], [], p ? ['', monthText(s.ym), monthText(p.ym)] : ['', monthText(s.ym)]]
+      .concat(kpi.map(function (k) { return p ? [k[0], s[k[1]], p[k[1]]] : [k[0], s[k[1]]]; }));
+    if (s.dup) sum.push(['เลขออเดอร์ที่ส่งมอบซ้ำ', s.dup]);
+    sum.push([], ['ใครมารับ', 'คัน', '%', 'ออเดอร์', 'กล่อง']);
+    s.types.forEach(function (t) { sum.push([t.label, t.n, t.pct, t.orders, t.boxes]); });
+    sum.push([], ['ช่วงเวลา', 'คัน']);
+    for (var h = s.span[0]; h <= s.span[1]; h++) sum.push([hourText(h), s.hours[h]]);
+    sum.push([], ['วันที่', 'คัน']);
+    s.days.forEach(function (v, i) { sum.push([s.ym + '-' + pad(i + 1), v]); });
+    sum.push([], ['ผู้ส่งมอบ', 'คัน']);
+    s.people.forEach(function (x) { sum.push([x.name, x.n]); });
+    return { list: list, sum: sum };
+  }
+
   /* ── ส่งของที่ค้างในเครื่องขึ้น (เน็ตอ่อน) ──
    * item = {id, uid, mode, p, blobs:{ไฟล์: Blob}, done:[ไฟล์ที่ขึ้นแล้ว], saved, rec, err, tries}
    * api = PickupDB (save upload upDone) · box = ที่เก็บในเครื่อง (outPut outDel)
@@ -279,5 +358,6 @@
     fitSize: fitSize, nextQuality: nextQuality, stampLines: stampLines, whenText: whenText, dayKey: dayKey,
     linkOk: linkOk, appName: appName, receiverOf: receiverOf, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
     match: match, chipOf: chipOf, expired: expired, syncOne: syncOne, syncAll: syncAll, purge: purge, fail: fail,
+    monthKey: monthKey, monthText: monthText, addMonth: addMonth, monthRange: monthRange, daysIn: daysIn, monthSum: monthSum, monthSheets: monthSheets, hourText: hourText,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

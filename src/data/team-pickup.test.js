@@ -208,7 +208,7 @@ describe('หน้าส่งมอบด่วน (team/pickup/index.html)', 
   it('โหลดสคริปต์ตามลำดับ · ประตูแอปทีม data-page="pickup" · โหมดมืด · ไอคอนแอปทีม', () => {
     const src = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
     expect(src).toEqual(['../team-shell.js', '../team-config.js', '../team-db.js', '../team-gate.js', '../team-art.js', '../team-tasks.js', '../team-ui.js',
-      'pickup.js', 'pickup-db.js', 'pickup-box.js', 'pickup-draw.js']);
+      '../team-chart.js', 'pickup.js', 'pickup-db.js', 'pickup-box.js', 'pickup-draw.js']);
     expect(html).toContain('<script src="../team-gate.js" data-page="pickup"></script>');
     expect(html).toContain('<link rel="stylesheet" href="../team-dark.css">');
     expect(html).toContain('<div class="pk-main" role="main" data-main>');
@@ -314,5 +314,113 @@ describe('รูปยังไม่ครบ — ตัวกรองที�
   });
   it('waitRows / ptsRows / exportRows มีทั้งโหมดซ้อมและของจริง', () => {
     for (const api of [D.mem({}, null, null), D.supa({})]) for (const k of ['waitRows', 'ptsRows', 'exportRows']) expect(typeof api[k], k).toBe('function');
+  });
+});
+
+describe('📊 สรุปเดือน (monthSum / monthSheets / monthRows)', () => {
+  const at = (d, h, m = 5) => new Date(2026, 11, d, h, m).toISOString();     // เวลาของเครื่อง — ผ่านทุกเขตเวลา
+  const rec = (id, d, h, o = {}) => ({ id, at: at(d, h), kind: 'app', app: 'Grab', orders: ['CR-9' + id.padStart(4, '0')], boxes: 2, plate: '1กข 1000',
+    receiver: 'ไรเดอร์', by: 'บอล', bad: false, bad_note: '', up_ok: true, gone_at: null, ...o });
+  const rows = [
+    rec('1', 1, 10),
+    rec('2', 1, 14, { app: 'Lalamove', boxes: 3, by: 'มด' }),
+    rec('3', 3, 14, { kind: 'self', app: '', orders: ['CR-90001', 'CR-90009'], boxes: 1 }),   // CR-90001 ส่งซ้ำ
+    rec('4', 9, 14, { bad: true, bad_note: 'กล่องบุบ', up_ok: false, by: 'มด' }),
+    rec('5', 9, 16, { app: 'LINE MAN', boxes: 4 }),
+    rec('6', 2, 14, { at: new Date(2026, 10, 30, 23, 59).toISOString() }),                // เดือนก่อน — ไม่นับ
+    rec('7', 2, 14, { at: new Date(2027, 0, 1, 0, 0).toISOString() }),                    // เดือนถัดไป — ไม่นับ
+    { at: at(5, 9) },                                                                        // ไม่มี id — ไม่นับ
+  ];
+  it('เดือน: monthKey · ชื่อไทย พ.ศ. · ข้ามปี · วันในเดือน', () => {
+    expect(P.monthKey(new Date(2026, 11, 31, 23, 59))).toBe('2026-12');
+    expect([P.monthText('2026-12'), P.monthText('2027-01', true)]).toEqual(['ธ.ค. 2569', 'มกราคม 2570']);
+    expect([P.addMonth('2026-12', 1), P.addMonth('2026-01', -1), P.addMonth('2026-03', -1)]).toEqual(['2027-01', '2025-12', '2026-02']);
+    expect([P.daysIn('2026-02'), P.daysIn('2028-02'), P.daysIn('2026-12')]).toEqual([28, 29, 31]);
+    const [a, b] = P.monthRange('2026-12');
+    expect([new Date(a).getDate(), new Date(b).getMonth()]).toEqual([1, 0]);
+    expect(P.hourText(9)).toBe('09:00–09:59');
+  });
+  it('นับคัน ออเดอร์ (ไม่ซ้ำ) กล่อง กล่องมีปัญหา รูปไม่ครบ · เฉพาะเดือนนั้น', () => {
+    const s = P.monthSum(rows, '2026-12');
+    expect([s.n, s.orders, s.lines, s.dup, s.boxes, s.bad, s.wait]).toEqual([5, 5, 6, 1, 12, 1, 1]);
+    expect([s.app, s.self, s.perCar]).toEqual([4, 1, 2.4]);
+    expect(s.rows.map((r) => r.id)).toEqual(['1', '2', '3', '4', '5']);
+    expect(s.badRows.map((r) => r.id)).toEqual(['4']);
+  });
+  it('แยกประเภท มากสุดก่อน (เสมอกัน = แอปก่อนลูกค้ารับเอง) · % ของคัน', () => {
+    const s = P.monthSum(rows, '2026-12');
+    expect(s.types.map((t) => [t.label, t.n, t.pct, t.orders, t.boxes])).toEqual([
+      ['Grab', 2, 40, 2, 4], ['LINE MAN', 1, 20, 1, 4], ['Lalamove', 1, 20, 1, 3], ['ลูกค้ารับเอง', 1, 20, 2, 1]]);
+    expect(s.types[3].self).toBe(true);
+  });
+  it('ชั่วโมงที่รถมาบ่อยสุด · รายวัน · วันที่มีรถ · คนบันทึก', () => {
+    const s = P.monthSum(rows, '2026-12');
+    expect(s.peak).toEqual({ h: 14, n: 3 });
+    expect([s.hours[10], s.hours[16], s.hours.length]).toEqual([1, 1, 24]);
+    expect([s.days.length, s.days[0], s.days[2], s.days[8]]).toEqual([31, 2, 1, 2]);
+    expect(s.dpeak).toEqual({ d: 1, n: 2 });
+    expect([s.active, s.perDay]).toEqual([3, 1.7]);
+    expect(s.span).toEqual([8, 20]);
+    expect(s.people).toEqual([{ name: 'บอล', n: 3 }, { name: 'มด', n: 2 }]);
+    expect(P.monthSum([rec('8', 4, 6), rec('9', 4, 22)], '2026-12').span).toEqual([6, 22]);   // รถมานอกเวลา — ขยายกราฟ
+  });
+  it('เดือนว่าง — ไม่พัง', () => {
+    const s = P.monthSum([], '2026-02');
+    expect([s.n, s.orders, s.perDay, s.perCar, s.days.length, s.peak.n, s.types.length]).toEqual([0, 0, 0, 0, 28, 0, 0]);
+    expect(P.monthSum(null, '2026-02').n).toBe(0);
+  });
+  it('Excel: ทุกคัน (เก่าก่อน) + สรุปเทียบเดือนก่อน', () => {
+    const s = P.monthSum(rows, '2026-12'), p = P.monthSum([rec('a', 5, 9, { at: new Date(2026, 10, 5, 9).toISOString() })], '2026-11');
+    const x = P.monthSheets(s, p);
+    expect(x.list[0]).toEqual(['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น']);
+    expect(x.list).toHaveLength(6);
+    expect(x.list[3]).toEqual(['2026-12-03', '14:05', 'CR-90001, CR-90009', 2, 'ลูกค้ารับเอง', '', 1, '1กข 1000', 'ไรเดอร์', 'บอล', '', '', 'ครบ']);
+    expect(x.list[4].slice(10)).toEqual(['มีปัญหา', 'กล่องบุบ', 'ยังไม่ครบ']);
+    expect(x.sum[0]).toEqual(['ส่งมอบด่วน · สรุปธันวาคม 2569']);
+    expect(x.sum[2]).toEqual(['', 'ธ.ค. 2569', 'พ.ย. 2569']);
+    expect(x.sum[3]).toEqual(['รถ (คัน)', 5, 1]);
+    expect(x.sum).toContainEqual(['เลขออเดอร์ที่ส่งมอบซ้ำ', 1]);
+    expect(x.sum).toContainEqual(['ลูกค้ารับเอง', 1, 20, 2, 1]);
+    expect(x.sum).toContainEqual(['14:00–14:59', 3]);
+    expect(x.sum).toContainEqual(['2026-12-09', 2]);
+    expect(x.sum).toContainEqual(['มด', 2]);
+    expect(P.monthSheets(s).sum[3]).toEqual(['รถ (คัน)', 5]);                                 // ไม่มีเดือนก่อน
+  });
+  it('monthRows: อ่านย้อนทีละ 500 จากต้นเดือนถัดไป จนเลยต้นเดือน · ไม่ซ้ำ', async () => {
+    const all = [];
+    for (let i = 0; i < 1300; i++) all.push({ id: 'r' + i, at: new Date(2027, 0, 20, 12, 0, 0, 0 - i * 3600000).toISOString() });   // ทุกชั่วโมงย้อนหลัง
+    all.sort((a, b) => (a.at < b.at ? 1 : -1));
+    const calls = [];
+    const api = { list: async (before, lim) => { calls.push(before); return all.filter((r) => !before || r.at < before).slice(0, lim); } };
+    const [a, b] = P.monthRange('2026-12'), D = globalThis.PickupDB;
+    const want = all.filter((r) => Date.parse(r.at) >= a && Date.parse(r.at) < b).length;
+    const got = await D.monthAll(api, '2026-12');
+    expect(want).toBe(744);
+    expect(got.length).toBe(want);
+    expect(new Set(got.map((r) => r.id)).size).toBe(want);
+    expect(calls[0]).toBe(new Date(b).toISOString());
+    await expect(D.monthAll(api, 'x')).rejects.toThrow('เดือนไม่ถูกต้อง');
+    for (const x of [D.mem({}, null, null), D.supa({})]) expect(typeof x.monthRows).toBe('function');
+    expect(calls.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('📊 สรุปเดือน — หน้าเว็บ', () => {
+  const html = read('team/pickup/index.html');
+  it('มีหน้า #sum ปุ่มซ่อนไว้ก่อน · เห็นเฉพาะหัวหน้า / หัวหน้ากะ', () => {
+    expect(html).toContain('<section id="v-sum" class="view" aria-label="สรุปเดือน">');
+    expect(html).toContain('<a class="btn sm pk-sum" id="l-sum" href="#sum" hidden>📊 สรุปเดือน</a>');
+    expect(html).toContain("function canSum() { return role === 'head' || role === 'lead'; }");
+    expect(html).toContain("$('l-sum').hidden = !canSum();");
+    expect(html).toContain("if (!canSum()) { location.replace('#'); return; }");
+    expect(html).toContain("['list', 'new', 'sign', 'done', 'sum']");
+  });
+  it('รูปส่ง LINE + Excel (ตัวสร้างไฟล์ตัวเดียวกับสมุดกะ)', () => {
+    expect(html).toContain('id="m-img"');
+    expect(html).toContain('id="m-xls"');
+    expect(html).toContain('PD.monthCard(MS.cur.s, MS.cur.p)');
+    const url = (h) => (h.match(/XLSX_URL\s*=\s*'([^']+)'/) || [])[1];
+    expect(url(html)).toBe(url(read('team/shiftlog/index.html')));
+    expect(read('team/pickup/pickup-draw.js')).toContain('monthCard: monthCard');
   });
 });

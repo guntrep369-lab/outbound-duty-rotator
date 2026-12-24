@@ -25,6 +25,7 @@
 <script src="../team-art.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
+<script src="../team-chart.js"></script>
 <script src="pickup.js"></script>
 <script src="pickup-db.js"></script>
 <script src="pickup-box.js"></script>
@@ -207,6 +208,29 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .scan .sbar{display:flex;gap:8px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0F172A;color:#fff;font-size:14px}
 .scan .sbar .btn{background:#1E293B;color:#fff;border-color:#334155}
 
+/* ── 📊 สรุปเดือน ── */
+.pk-sum{white-space:nowrap}
+.mbar{display:flex;align-items:center;gap:6px}
+.mbar b{min-width:86px;text-align:center;font-size:15px}
+.mbar .btn{min-width:40px;min-height:40px;font-size:17px}
+.ms-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.ms-k>div{background:var(--wms-surface);border:1px solid var(--wms-border);border-left:3px solid var(--wms-border2);border-radius:12px;padding:9px 12px;min-width:0}
+.ms-k small{display:block;font-size:12px;color:var(--wms-muted);font-weight:600}
+.ms-k b{display:block;font-size:24px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+.ms-k b i{font-style:normal;font-size:13px;font-weight:600;color:var(--wms-muted);margin-left:4px}
+.ms-k span{display:block;font-size:12px;color:var(--wms-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-k>div.bad{border-left-color:var(--bad);background:var(--bad-bg)}
+.ms-k>div.bad b{color:var(--bad)}
+.ms-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ms-g .card{margin:0;min-width:0}
+.ms-g .full{grid-column:1/-1}
+.ms-note{font-size:12.5px;color:var(--wms-muted);margin:-4px 0 6px}
+.ms-i{font-size:12.5px;color:var(--wms-muted);margin:10px 0 4px;line-height:1.6}
+.ms-i summary{cursor:pointer;font-weight:600;display:inline-flex;align-items:center;min-height:32px}
+.ms-acts{margin-top:12px}
+.nw{white-space:nowrap}
+@media(max-width:640px){.ms-k{grid-template-columns:1fr 1fr}.ms-g{grid-template-columns:1fr}.ms-k b{font-size:21px}.mbar b{min-width:72px}}
+
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:1200;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;display:none}
 .toast.on{display:block}
 .toast.bad{background:#9F1239}
@@ -249,6 +273,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
             รูปเก็บ 1 ปีแล้วลบเอง ตัวหนังสือเก็บต่อ · ทีม Outbound บันทึกเองทั้งหมด ทีมอื่นไม่ต้องทำอะไร</p>
         </div>
       </div>
+      <a class="btn sm pk-sum" id="l-sum" href="#sum" hidden>📊 สรุปเดือน</a>
       <span id="pk-state" class="pk-state" role="status"></span>
     </div>
   </div>
@@ -350,6 +375,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   <div class="btns"><a class="btn big" href="#" id="d-ok">เสร็จ — กลับรายการ</a></div>
 </section>
 
+<!-- ═══ 📊 สรุปเดือน (หัวหน้า / หัวหน้ากะ) ═══ -->
+<section id="v-sum" class="view" aria-label="สรุปเดือน">
+  <div class="f-head"><a class="btn sm" href="#">← รายการ</a><b>สรุปเดือน</b><span class="sp"></span>
+    <div class="mbar" role="group" aria-label="เลือกเดือน"><button type="button" class="btn sm" id="m-prev" aria-label="เดือนก่อน">‹</button><b id="m-name" aria-live="polite"></b><button type="button" class="btn sm" id="m-next" aria-label="เดือนถัดไป">›</button></div>
+  </div>
+  <div id="m-body"></div>
+  <div class="btns ms-acts" id="m-acts" hidden><button type="button" class="btn pri" id="m-img">📤 รูปส่ง LINE</button><button type="button" class="btn" id="m-xls">⬇ Excel</button></div>
+</section>
+
   </div>
 </div>
 </div>
@@ -416,7 +450,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 
   /* ════════ หน้า (ใช้ # ในที่อยู่ — ปุ่มย้อนกลับของมือถือพากลับขั้นก่อนได้) ════════ */
   function show(v) {
-    ['list', 'new', 'sign', 'done'].forEach(function (k) { $('v-' + k).classList.toggle('on', k === v); });
+    ['list', 'new', 'sign', 'done', 'sum'].forEach(function (k) { $('v-' + k).classList.toggle('on', k === v); });
     window.scrollTo(0, 0);
   }
   async function route() {
@@ -431,6 +465,10 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       show('sign'); renderSign(); return;
     }
     if (h === 'done') { if (!CUR) { location.replace('#'); return; } show('done'); return; }
+    if (h === 'sum') {
+      if (!canSum()) { location.replace('#'); return; }
+      show('sum'); renderSum(); return;
+    }
     if (h === 'wait') UI.chip = 'wait';      // จากหน้าวันนี้: "รูปยังไม่ครบ" — เปิดชิป ⏳ ยังไม่ขึ้นครบ ไว้ให้
     if (D && hasContent(D)) DRAFT0 = D;       // ออกจากฟอร์มกลางทาง — แถบ "มีงานค้าง" ชี้ร่างล่าสุด
     show('list'); renderList();
@@ -915,6 +953,142 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     } catch (er) { toast('⚠ ' + errText(er), true); b.disabled = false; b.textContent = '📤 รูปสรุปส่ง LINE'; }
   });
 
+  /* ════════ 📊 สรุปเดือน (หัวหน้า / หัวหน้ากะ) ════════
+     ตัวเลข = TeamPickup.monthSum ของทุกคันในเดือน (api.monthRows · จำไว้ 1 นาที) เทียบเดือนก่อน
+     รูปส่ง LINE = PickupDraw.monthCard · Excel = ทุกคัน + สรุป (TeamPickup.monthSheets) */
+  var MS = { ym: T.monthKey(new Date()), cache: {}, busy: 0, cur: null };
+  function canSum() { return role === 'head' || role === 'lead'; }
+  async function monthGet(ym, fresh) {
+    var c = MS.cache[ym];
+    if (c && !fresh && Date.now() - c.at < 60000) return c.rows;
+    var rows = await api.monthRows(ym);
+    MS.cache[ym] = { at: Date.now(), rows: rows };
+    return rows;
+  }
+  function msTile(label, v, unit, sub, cls) {
+    return '<div' + (cls ? ' class="' + cls + '"' : '') + '><small>' + esc(label) + '</small><b>' + esc(v) + (unit ? '<i>' + esc(unit) + '</i>' : '') + '</b><span>' + esc(sub || '') + '</span></div>';
+  }
+  function msCmp(s, p, k) {
+    if (!p.n && !s.n) return '';
+    var d = s[k] - p[k];
+    return d ? (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + ' จากเดือนก่อน' : 'เท่าเดือนก่อน';
+  }
+  async function renderSum(fresh) {
+    var my = ++MS.busy, ym = MS.ym, b = $('m-body');
+    $('m-name').textContent = T.monthText(ym);
+    $('m-next').disabled = ym >= T.monthKey(new Date());
+    if (!MS.cache[ym]) { b.innerHTML = '<div class="empty">กำลังโหลด…</div>'; $('m-acts').hidden = true; }
+    var x;
+    try {
+      var r = await Promise.all([monthGet(ym, fresh), monthGet(T.addMonth(ym, -1), fresh)]);
+      x = { s: T.monthSum(r[0], ym), p: T.monthSum(r[1], T.addMonth(ym, -1)) };
+    } catch (e) { if (my === MS.busy) { b.innerHTML = '<div class="empty">⚠ ' + esc(errText(e)) + '</div>'; $('m-acts').hidden = true; } return; }
+    if (my !== MS.busy || !$('v-sum').classList.contains('on')) return;      // กดเปลี่ยนเดือน / ออกจากหน้าระหว่างรอ
+    MS.cur = x;
+    var s = x.s, p = x.p, here = OUT.filter(function (i) { return T.monthKey(new Date(i.at || Date.now())) === ym; }).length;
+    var note = here ? '<p class="hint bad">⏳ ยังไม่ส่งขึ้นในเครื่องนี้ ' + here + ' คัน — ยังไม่นับ ส่งขึ้นแล้วกดเปิดหน้านี้ใหม่</p>' : '';
+    $('m-acts').hidden = !s.n;
+    if (!s.n) {
+      b.innerHTML = '<div class="empty"><img src="../art/mascot-empty.webp" alt="" onerror="this.remove()">เดือนนี้ยังไม่มีรถมารับ' + (p.n ? ' · เดือนก่อน ' + p.n + ' คัน' : '') + '</div>' + note;
+      return;
+    }
+    var bad = s.badRows;
+    b.innerHTML = note + '<div class="ms-k">' +
+      msTile('รถมารับ', s.n, 'คัน', msCmp(s, p, 'n') || 'แอป ' + s.app + ' · รับเอง ' + s.self) +
+      msTile('ออเดอร์', s.orders, '', s.dup ? 'ส่งมอบซ้ำ ' + s.dup + ' เลข' : msCmp(s, p, 'orders')) +
+      msTile('กล่อง', s.boxes, '', 'เฉลี่ย ' + s.perCar + ' กล่อง / คัน') +
+      msTile('กล่องมีปัญหา', s.bad, 'คัน', s.wait ? 'รูปยังไม่ครบ ' + s.wait + ' คัน' : 'รูปครบทุกคัน', s.bad ? 'bad' : '') + '</div>' +
+      '<div class="ms-g">' +
+        '<div class="card"><div class="lab">ใครมารับ<small>แอป ' + s.app + ' · ลูกค้ารับเอง ' + s.self + ' คัน</small></div><div id="ms-type"></div></div>' +
+        '<div class="card"><div class="lab">ช่วงเวลาที่รถมา<small>' + (s.peak.n ? 'บ่อยสุด ' + esc(T.hourText(s.peak.h)) + ' · ' + s.peak.n + ' คัน' : '') + '</small></div><div id="ms-hour"></div></div>' +
+        '<div class="card full"><div class="lab">รายวัน (คัน)<small>มีรถมา ' + s.active + ' วัน · เฉลี่ย ' + s.perDay + ' คัน / วัน' + (s.dpeak.n > 1 ? ' · มากสุดวันที่ ' + s.dpeak.d + ' (' + s.dpeak.n + ' คัน)' : '') + '</small></div><div id="ms-day"></div></div>' +
+        '<div class="card"><div class="lab">ใครบันทึก<small>คัน</small></div><div id="ms-who"></div></div>' +
+        '<div class="card"><div class="lab">⚠ กล่องมีปัญหา<small>' + s.bad + ' คัน</small></div>' +
+          (bad.length ? '<div class="wrap" style="margin-top:0"><table class="t"><thead><tr><th>เวลา</th><th>ออเดอร์</th><th>ประเภท</th><th>หมายเหตุ</th></tr></thead><tbody>' +
+            bad.map(function (r) { return '<tr><td class="nw">' + esc(when(r)) + '</td><td><b>' + (r.orders || []).map(function (o) { return '<span class="nw">' + esc(o) + '</span>'; }).join(', ') + '</b></td><td class="nw">' + esc(T.typeText(r)) + '</td><td>' + esc(r.bad_note || '—') + '</td></tr>'; }).join('') +
+            '</tbody></table></div>' : '<p class="muted" style="margin:0">ไม่มี — กล่องสภาพดีทุกคัน</p>') + '</div>' +
+      '</div>' +
+      '<details class="ms-i"><summary>ⓘ นับยังไง</summary>นับเฉพาะรายการที่ขึ้นระบบแล้ว (ที่ค้างในเครื่องยังไม่นับ) · เวลาเป็นเวลาเซิร์ฟเวอร์ตอนบันทึก · ' +
+        'ออเดอร์นับไม่ซ้ำ — เลขเดียวกันส่งมอบสองครั้งนับเป็น 1 (บอกไว้ที่ "ส่งมอบซ้ำ") · กล่องมีปัญหา = ติ๊ก ⚠ ตอนบันทึก · เทียบเดือนก่อน = ทั้งเดือนก่อน</details>';
+    var TC = window.TeamChart, hrs = [];
+    if (!TC) return;
+    for (var h = s.span[0]; h <= s.span[1]; h++) hrs.push(h);
+    function hb(el, items, unit) {
+      TC.mount($(el), 'hbars', { items: items, max: 8, label: '' }, {});
+      var o = $(el).querySelector('.tc-wrap'); if (o) o.setAttribute('aria-label', items.map(function (i) { return i.label + ' ' + i.n + ' ' + unit; }).join(' · '));
+    }
+    hb('ms-type', s.types.map(function (t) { return { id: t.label, label: t.label, n: t.n, pct: t.pct }; }), 'คัน');
+    hb('ms-who', s.people.map(function (w) { return { id: w.name, label: w.name, n: w.n }; }), 'คัน');
+    TC.mount($('ms-hour'), 'bars', { h: 180, data: hrs.map(function (h) { return { label: String(h), v: s.hours[h] }; }), label: 'รถมาแต่ละชั่วโมง',
+      tip: function (i) { return esc(T.hourText(hrs[i])) + ' · <b>' + s.hours[hrs[i]] + '</b> คัน'; } }, {});
+    TC.mount($('ms-day'), 'bars', { h: 170, data: s.days.map(function (v, i) { return { label: String(i + 1), v: v }; }), label: 'รถมาแต่ละวัน',
+      tip: function (i) { return (i + 1) + ' ' + esc(T.monthText(ym)) + ' · <b>' + s.days[i] + '</b> คัน'; } }, {});
+  }
+  $('m-prev').addEventListener('click', function () { MS.ym = T.addMonth(MS.ym, -1); renderSum(); });
+  $('m-next').addEventListener('click', function () { if (MS.ym < T.monthKey(new Date())) { MS.ym = T.addMonth(MS.ym, 1); renderSum(); } });
+
+  /** รูปในหน้าต่าง + แชร์เข้า LINE / คัดลอก / โหลด — แบบเดียวกับการ์ดส่งมอบ */
+  async function imgDlg(cv, name, title) {
+    var jpg = await PD.toBlob(cv, 'image/jpeg', 0.88), url = URL.createObjectURL(jpg), file = new File([jpg], name, { type: 'image/jpeg' }), can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { can = false; }
+    var copy = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) && !(can && matchMedia('(pointer:coarse)').matches);
+    $('dlg-t').textContent = title;
+    $('dlg-b').innerHTML = '<img class="cardimg" alt="' + esc(title) + '" src="' + url + '">';
+    $('dlg-f').innerHTML = (can ? '<button type="button" class="btn pri" data-im="share">📤 แชร์เข้า LINE</button>' : '') +
+      (copy ? '<button type="button" class="btn" data-im="copy">📋 คัดลอกรูป</button>' : '') + '<button type="button" class="btn' + (can ? '' : ' pri') + '" data-im="dl">⬇ โหลดรูป</button><button type="button" class="btn" data-close>ปิด</button>';
+    IMG = { cv: cv, file: file, url: url, name: name };
+    dlg.addEventListener('close', function () { URL.revokeObjectURL(url); if (IMG && IMG.url === url) IMG = null; }, { once: true });
+    if (!dlg.open) dlg.showModal();
+  }
+  var IMG = null;
+  $('dlg-f').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-im]'); if (!b || !IMG) return;
+    var k = b.getAttribute('data-im');
+    if (k === 'share') {
+      try { await navigator.share({ files: [IMG.file], title: IMG.name }); toast('✓ แชร์แล้ว'); }
+      catch (er) { if (er.name !== 'AbortError') toast('แชร์ไม่ได้ — กด ⬇ โหลดรูป แทน', true); }
+    } else if (k === 'copy') {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': await PD.toBlob(IMG.cv, 'image/png') })]); toast('✓ คัดลอกรูปแล้ว ไปกด Ctrl+V ในแชท LINE ได้เลย'); }
+      catch (er) { toast('เบราว์เซอร์นี้คัดลอกรูปไม่ได้ — กด ⬇ โหลดรูป แทน', true); }
+    } else {
+      var a = document.createElement('a'); a.href = IMG.url; a.download = IMG.name; document.body.appendChild(a); a.click(); a.remove();
+    }
+  });
+  $('m-img').addEventListener('click', async function () {
+    var b = this; if (!MS.cur || b.disabled) return;
+    b.disabled = true; var t0 = b.textContent; b.textContent = 'กำลังทำรูป…';
+    try { await imgDlg(await PD.monthCard(MS.cur.s, MS.cur.p), 'ส่งมอบด่วน ' + MS.cur.s.ym + '.jpg', 'รูปสรุป ' + T.monthText(MS.cur.s.ym)); }
+    catch (e) { toast('⚠ ทำรูปไม่ได้ — ' + errText(e), true); }
+    finally { b.disabled = false; b.textContent = t0; }
+  });
+
+  /* Excel — โหลดตัวสร้างไฟล์ตอนกดครั้งแรก (ตัวเดียวกับสมุดกะ) */
+  var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', xlsxP = null;
+  function xlsxLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxP) xlsxP = new Promise(function (ok, bad) {
+      var sc = document.createElement('script'); sc.src = XLSX_URL;
+      sc.onload = function () { ok(window.XLSX); };
+      sc.onerror = function () { xlsxP = null; bad(new Error('โหลดตัวสร้างไฟล์ Excel ไม่ได้ ลองใหม่อีกครั้ง')); };
+      document.head.appendChild(sc);
+    });
+    return xlsxP;
+  }
+  $('m-xls').addEventListener('click', async function () {
+    var b = this; if (!MS.cur || b.disabled) return;
+    b.disabled = true;
+    try {
+      var X = await xlsxLib(), sh = T.monthSheets(MS.cur.s, MS.cur.p.n ? MS.cur.p : null), wb = X.utils.book_new();
+      var w1 = X.utils.aoa_to_sheet(sh.sum); w1['!cols'] = [30, 14, 14, 10, 10].map(function (w) { return { wch: w }; });
+      var w2 = X.utils.aoa_to_sheet(sh.list); w2['!cols'] = [11, 7, 26, 8, 13, 11, 7, 12, 18, 14, 11, 24, 16].map(function (w) { return { wch: w }; });
+      X.utils.book_append_sheet(wb, w1, 'สรุป');
+      X.utils.book_append_sheet(wb, w2, 'ทุกคัน');
+      X.writeFile(wb, 'ส่งมอบด่วน ' + MS.cur.s.ym + '.xlsx');
+      toast('✓ โหลด Excel แล้ว');
+    } catch (e) { toast('⚠ ' + errText(e), true); }
+    finally { b.disabled = false; }
+  });
+
   /* ════════ ลบรูปอายุครบ 1 ปี (วันละครั้งต่อเครื่อง · ไม่มีใครลบก่อนครบปีได้ — RLS) ════════ */
   async function purgeOld() {
     var t = T.dayKey(new Date());
@@ -929,6 +1103,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   /* ── เริ่ม ── */
   G.ready.then(async function (x) {
     team = x.db; role = x.role; mode = team.mode;
+    $('l-sum').hidden = !canSum();
     try { var s = await team.session(); uid = s ? s.uid : ''; } catch (e) { uid = ''; }
     if (!uid) { try { uid = (JSON.parse(localStorage.getItem('wms:team:me') || 'null') || {}).uid || ''; } catch (e) {} }
     box = await PickupBox.open();

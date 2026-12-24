@@ -16,7 +16,8 @@
  *   exportRows() → [ก้อน]                       ตัวหนังสือทุกรายการสำหรับไฟล์สำรอง (ปุ่ม ⬇ ในแอปทีม) — รูปเดียวกับ pickup_rows ที่สคริปต์ Drive ได้
  *   ptsRows() → [{id, at, acc, ord}]           คันที่ได้แต้มลงข้อมูลได้ (รูปขึ้นครบ + มีชื่อในตารางกะ) 500 คันล่าสุด — skill/pts.js
  *   waitRows() → [{id, at, by, acc, ord}]      คันที่รูปยังขึ้นไม่ครบ (บันทึกเกิน 15 นาที · ยังส่งได้ = ไม่เกิน 30 วัน) เก่าก่อน — ก้อน "รอคุณ" หน้าวันนี้
- * PickupDB.ptsOf(rows) · PickupDB.waitOf(rows, now)   ตัวกรองเดียวกัน ใช้กับ list ที่อ่านมาแล้ว (หน้าแอปทีมอ่านครั้งเดียวใช้สองอย่าง)
+ *   monthRows(ym) → [rec]                       ทุกคันของเดือน ('2026-12' ตามเวลาของเครื่อง) — 📊 สรุปเดือน
+ * PickupDB.ptsOf(rows) · PickupDB.waitOf(rows, now) · PickupDB.monthAll(api, ym)   ตัวกรองเดียวกัน ใช้กับ list ที่อ่านมาแล้ว (หน้าแอปทีมอ่านครั้งเดียวใช้สองอย่าง)
  *   onChange(fn) → หยุดฟัง
  * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc}
  *   acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้ตอนบันทึก · บัญชีไม่ผูกชื่อ = null)
@@ -106,7 +107,26 @@
     }).map(function (r) { return { id: r.id, at: r.at, by: r.by || '', acc: r.acc || '', ord: (r.orders || [])[0] || '' }; })
       .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
   }
+  /** ทุกคันของเดือน — อ่านย้อนจากต้นเดือนถัดไปทีละ 500 จนเลยต้นเดือน (เดือนละ 10–20 คัน อ่านรอบเดียวจบ) */
+  async function monthAll(api, ym) {
+    var p = String(ym || '').split('-'), a = new Date(+p[0], +p[1] - 1, 1).getTime(), b = new Date(+p[0], +p[1], 1).getTime();
+    if (!isFinite(a) || !isFinite(b)) throw fail('เดือนไม่ถูกต้อง');
+    var before = new Date(b).toISOString(), out = [], seen = {};
+    for (var i = 0; i < 100; i++) {
+      var page = await api.list(before, 500) || [], past = false;
+      page.forEach(function (r) {
+        if (!r || !r.id || seen[r.id]) return;
+        seen[r.id] = 1;
+        var t = Date.parse(r.at);
+        if (t < a) past = true; else if (t < b) out.push(r);
+      });
+      if (past || page.length < 500) break;
+      before = page[page.length - 1].at;
+    }
+    return out;
+  }
   function withExport(api) {
+    api.monthRows = function (ym) { return monthAll(api, ym); };
     api.exportRows = function () { return exportAll(api); };
     api.ptsRows = function () { return ptsAll(api); };
     api.waitRows = async function () { return waitOf(await api.list(null, 500), Date.now()); };
@@ -273,5 +293,5 @@
     return supa(team);
   }
 
-  G.PickupDB = { open: open, mem: mem, supa: supa, chunks: chunks, ptsOf: ptsOf, waitOf: waitOf, WAIT_MIN: WAIT_MIN, UP_DAYS: UP_DAYS, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
+  G.PickupDB = { open: open, mem: mem, supa: supa, chunks: chunks, ptsOf: ptsOf, waitOf: waitOf, monthAll: monthAll, WAIT_MIN: WAIT_MIN, UP_DAYS: UP_DAYS, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
 })(typeof window !== 'undefined' ? window : globalThis);
