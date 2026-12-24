@@ -2559,11 +2559,12 @@ function closeForm(saved){
 }
 
 /* ติดเพราะ — ปุ่มกดจัดเป็นหมวด ไม่เลือกไว้ให้ก่อน สิ้นเดือนจะได้นับตามที่คนเลือกจริง */
+function pickImg(k,id){return window.TeamArt&&TeamArt.pickImg?TeamArt.pickImg(k,id):'';}   // รูปบนปุ่มเลือก (team-art.js) · ไม่มีรูป = ตัวหนังสืออย่างเดียว
 function renderReasons(){
   el('f-reasons').innerHTML=L.GROUPS.map(function(g){
     return '<div class="rg"><div class="rg-h">'+esc(g.label)+'</div><div class="rg-c">'+
       L.REASONS.filter(function(r){return r.group===g.id;}).map(function(r){
-        return '<label class="rc" data-g="'+g.id+'"><input type="radio" name="f-reason" value="'+r.id+'" onchange="reasonPicked()">'+esc(r.label)+'</label>';
+        return '<label class="rc" data-g="'+g.id+'"><input type="radio" name="f-reason" value="'+r.id+'" onchange="reasonPicked()">'+pickImg('rs',r.id)+esc(r.label)+'</label>';
       }).join('')+'</div></div>';
   }).join('');
 }
@@ -2932,8 +2933,8 @@ function errLinkOf(id){var lg=log();for(var k in lg){var x=lg[k];if(x&&x.kind===
 
 /* ฟอร์ม — ปุ่มกดเลือก ไม่เลือกไว้ให้ก่อน สิ้นเดือนจะนับตามที่คนเลือกจริง */
 var _errEdit=null,_errSrc='',_errDirty=false,_errThen=null;   // _errThen = ปิดฟอร์มแล้วทำอะไรต่อ (ปิดกะที่มี OT ด้วย)
-function errChips(box,list,g){
-  el(box).innerHTML=list.map(function(x){return '<label class="rc" data-g="'+(g||x.id)+'"><input type="radio" name="'+box+'" value="'+x.id+'">'+esc(x.label)+'</label>';}).join('');
+function errChips(box,list,g,art){
+  el(box).innerHTML=list.map(function(x){return '<label class="rc" data-g="'+(g||x.id)+'"><input type="radio" name="'+box+'" value="'+x.id+'">'+(art?pickImg(art,x.id):'')+esc(x.label)+'</label>';}).join('');
 }
 function errMark(){document.querySelectorAll('#err-sheet .rc').forEach(function(c){c.classList.toggle('on',c.querySelector('input').checked);});}
 function errVal(name){var r=document.querySelector('#err-sheet input[name="'+name+'"]:checked');return r?r.value:'';}
@@ -3014,8 +3015,8 @@ document.addEventListener('paste',function(ev){
   ev.preventDefault();var a=el('er-text');a.value=(a.value?a.value+'\n':'')+txt.trim();_errDirty=true;errPasteOrder();
 });
 errChips('er-found',L.ERR_FOUND);
-errChips('er-type',L.ERR_TYPES,'er');
-errChips('er-where',L.ERR_WHERE,'er');
+errChips('er-type',L.ERR_TYPES,'er','et');
+errChips('er-where',L.ERR_WHERE,'er','ew');
 errChips('er-cause',L.ERR_CAUSES,'er');
 
 /* แท็บ 🎯 ส่งผิด */

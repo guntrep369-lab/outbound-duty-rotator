@@ -309,6 +309,8 @@ button.sh-lk{cursor:pointer}
 .kpi-month-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)}
 .kpi-key{flex:1;display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-size:12px}
+.lv-t{position:relative}
+.lv-t .ta-pick{position:absolute;right:10px;top:10px;width:32px;height:32px;margin:0}
 .kpi-chip{border-radius:4px;padding:2px 8px;font-weight:700}
 .kpi-chip.pass{background:#dcfce7;color:#166534}
 .kpi-chip.fail{background:#fee2e2;color:#991b1b}
@@ -585,6 +587,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   #lv-stat-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
   #kpi-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
   .rs-main .kpi-stat-tile{min-width:0;padding:8px 8px 7px;gap:1px}
+  .lv-t .ta-pick{right:5px;top:22px;width:24px;height:24px}
   .rs-main .kpi-stat-val{font-size:20px}
   /* การลา — ชื่อ + เฉพาะช่องที่มีตัวเลข · รวมทั้งทีมอยู่บนกล่องตัวเลขแล้ว */
   .lv-tbl.pcard tr:not(.grp-hdr){display:flex;flex-wrap:wrap;gap:6px;padding:9px 2px}
@@ -2663,10 +2666,10 @@ function renderLeave(){
     if(pl.days)ps.push('สาย '+pl.days+' ครั้ง '+pl.total+' นาที');
     if(po.total)ps.push('OT '+hrs(po.total)+' ชม.');
     return {nick:p.nick||p.name,parts:ps,yr:yt>tot?yt:0,days:r.days.map(function(x){var dd=pd(x[0]);return {d:dd.getDate(),c:x[1],label:RP.LEAVE[x[1]].label+' '+dd.getDate()+' '+MON[dd.getMonth()]};})};})));
-  var tile=function(label,val,sub){return '<div class="kpi-stat-tile"><div class="kpi-stat-label">'+label+'</div><div class="kpi-stat-val">'+val+'</div><div class="kpi-stat-sub">'+sub+'</div></div>';};
+  var tile=function(label,val,sub,ic){return '<div class="kpi-stat-tile lv-t">'+(window.TeamArt&&TeamArt.pickImg?ic?TeamArt.pickImg('lv',ic):TeamArt.img('tab-leave','ta-pick'):'')+'<div class="kpi-stat-label">'+label+'</div><div class="kpi-stat-val">'+val+'</div><div class="kpi-stat-sub">'+sub+'</div></div>';};
   var tiles=tile('ลารวมเดือนนี้',all,'วัน · '+who+' คน');
-  K.forEach(function(k){tiles+=tile(RP.LEAVE[k].label,sum[k],'วัน · '+ppl[k]+' คน');});
-  tiles+=tile('ขาดงาน',sum.AB,'วัน · '+ppl.AB+' คน')+tile('มาสาย',sum.late,'ครั้ง · '+ppl.late+' คน')+tile('OT',hrs(sum.ot),'ชม. · '+ppl.ot+' คน');
+  K.forEach(function(k){tiles+=tile(RP.LEAVE[k].label,sum[k],'วัน · '+ppl[k]+' คน',k);});
+  tiles+=tile('ขาดงาน',sum.AB,'วัน · '+ppl.AB+' คน','AB')+tile('มาสาย',sum.late,'ครั้ง · '+ppl.late+' คน','late')+tile('OT',hrs(sum.ot),'ชม. · '+ppl.ot+' คน','ot');
   document.getElementById('lv-stat-row').innerHTML=tiles;
 }
 

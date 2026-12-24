@@ -13,6 +13,8 @@
  * TeamArt.tabIcons(doc, page)    รูปหน้าชื่อแท็บแทน emoji (TABS) — โหลดไฟล์นี้แล้วทำเอง
  * TeamArt.btnIcons(root)         รูปหน้าปุ่มแทน emoji (BTNS) — ปุ่มที่หน้าวาดใหม่ก็ได้รูปเอง
  * TeamArt.itemImg(name, kind)    รูปของในคลังของใช้ตามชนิด · skillArt(id) / rewardArt(id) แสตมป์ทักษะ / ของรางวัล
+ * TeamArt.pickImg(kind, id)     รูปบนปุ่มเลือก — kind: rs ติดเพราะ · et ผิดแบบไหน · ew เกิดตอน · lv ลา / ขาด / สาย / OT
+ * TeamArt.taskArt(t) / taskImg(t) รูปงานหัวหน้าแทน emoji (หัวหน้าเปลี่ยน emoji เอง = ใช้ของหัวหน้า)
  * TeamArt.season(t)              ช่วงเทศกาล 'ny' | 'cny' | 'songkran' | 'loy' ('' = วันปกติ) — url() / seasonImgs() ใช้รูปชุดนั้นเอง
  */
 (function (G) {
@@ -49,6 +51,22 @@
     'mood-offline', 'mood-error', 'mood-notfound', 'mood-party', 'mood-sleep', 'mood-search',
   ];
 
+  /* ปุ่มเลือกในสมุดกะ / หน้าวันนี้ + ช่องสรุปการลา — รูป = <ชนิด>-<รหัสตัวเลือก> (at_in → rs-at-in)
+     รหัสที่ไม่อยู่ในรายการ (อื่น ๆ / ไม่รู้ / ที่เพิ่มทีหลัง) = มีแต่ตัวหนังสือเหมือนเดิม */
+  var PICK = {
+    rs: ['out', 'reserved', 'damaged', 'nosku', 'convert', 'at_in', 'at_qa', 'at_acc', 'at_return', 'split', 'box', 'item', 'gift', 'nolabel', 'carrier'],
+    et: ['item', 'size', 'qty', 'label', 'pack'],
+    ew: ['pick', 'pack', 'label', 'load', 'data'],
+    lv: ['SL', 'PL', 'VL', 'AB', 'late', 'ot'],
+  };
+  function pickArt(kind, id) { return PICK[kind] && PICK[kind].indexOf(id) >= 0 ? kind + '-' + id.toLowerCase().replace(/_/g, '-') : ''; }
+  Object.keys(PICK).forEach(function (k) { PICK[k].forEach(function (id) { NAMES.push(pickArt(k, id)); }); });
+
+  /* งานหัวหน้า — id + emoji ที่ตั้งไว้แต่แรก (team-tasks.js DEFAULTS) · หัวหน้าเปลี่ยน emoji แล้ว = ใช้ emoji นั้น */
+  var TASKS = { ship: '📦', kpi: '📊', box: '📅', supply: '🧰', party: '🎉', period: '🔄', food: '🍱', brief: '📣', fuelspot: '🎲', fuelhr: '⛽' };
+  Object.keys(TASKS).forEach(function (id) { NAMES.push('tk-' + id); });
+  function taskArt(t) { return t && Object.prototype.hasOwnProperty.call(TASKS, t.id) && t.icon === TASKS[t.id] ? 'tk-' + t.id : ''; }
+
   /* เทศกาล: รูปในรายการนี้ใช้ชุดของเทศกาล (<ชื่อ>-<รหัส>) แทนเอง ไม่ต้องแก้หน้าไหน
      — url() ให้ที่อยู่รูปของเทศกาล · <img src=".../art/mascot-hello.webp"> ที่เขียนไว้ในหน้า seasonImgs() เปลี่ยนให้
      รูปเทศกาลโหลดไม่ขึ้น = กลับไปรูปเดิม · คลิปต้อนรับ intro-<รหัส> อยู่ที่ introClip() ในหน้าแรก */
@@ -79,7 +97,14 @@
     }
     return '';
   }
-  function seasonal(name, t) { var k = SEASON.indexOf(name) >= 0 ? season(t) : ''; return k ? name + '-' + k : name; }
+  /* ภาพประจำเดือน <ชื่อ>-m01 … -m12 (น้องกล่องแต่งตัวตามเดือน) — ช่วงเทศกาลใช้ชุดเทศกาลก่อน */
+  var MONTHLY = ['mascot-hello', 'line-month'];
+  function mon(t) { return 'm' + ('0' + ((t || new Date()).getMonth() + 1)).slice(-2); }
+  MONTHLY.forEach(function (n) { for (var i = 0; i < 12; i++) NAMES.push(n + '-' + mon(new Date(2027, i, 1))); });
+  function seasonal(name, t) {
+    var k = SEASON.indexOf(name) >= 0 ? season(t) || (MONTHLY.indexOf(name) >= 0 ? mon(t) : '') : '';
+    return k ? name + '-' + k : name;
+  }
 
   /* คลังของใช้ — รูปตามชนิดของ: อุปกรณ์ดูรหัสชนิด (store.js EQ_TYPES) ของใช้ดูคำในชื่อ / หมวด
      ของใหม่ที่ชื่อเข้าชนิดก็ได้รูปเอง · ไม่เข้าชนิดไหน (แท็บเล็ต วิทยุ รถเข็น ฯลฯ) = ไม่มีรูป */
@@ -140,7 +165,7 @@
   var LEAD = /^\s*[^\s\p{L}\p{N}]+\s*/u;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  /** t = วันที่ใช้ดูช่วงปีใหม่ (ไม่ส่ง = ตอนนี้) */
+  /** t = วันที่ใช้ดูเทศกาล / เดือน (ไม่ส่ง = ตอนนี้) */
   function url(name, t) { return BASE + seasonal(name, t) + '.webp'; }
 
   /** <img> รูปของในคลัง (ไม่มีรูป = '') · cls 'lg' = รูปใหญ่ในรายการเบิกบนมือถือ */
@@ -152,6 +177,15 @@
   function img(name, cls, fallback) {
     var err = fallback ? "this.onerror=null;this.src='" + esc(fallback) + "'" : 'this.remove()';
     return '<img' + (cls ? ' class="' + esc(cls) + '"' : '') + ' src="' + esc(url(name)) + '" alt="" decoding="async" onerror="' + err + '">';
+  }
+
+  /** <img> บนปุ่มเลือก (ไม่มีรูป = '') — ข้อความบนปุ่มยังอยู่ครบ รูปโหลดไม่ขึ้นก็แค่หายไป */
+  function pickImg(kind, id) { var a = pickArt(kind, id); return a ? img(a, 'ta-pick') : ''; }
+
+  /** ไอคอนงานหัวหน้า: รูป (โหลดไม่ขึ้น = กลับเป็น emoji เดิม) หรือ emoji ที่หัวหน้าตั้งเอง */
+  function taskImg(t) {
+    var a = taskArt(t);
+    return a ? '<img class="ta-task" src="' + esc(url(a)) + '" alt="" decoding="async" onerror="this.replaceWith(\'' + TASKS[t.id] + '\')">' : esc(t && t.icon);
   }
 
   /** html = ข้อความที่หน้าเตรียมเอง (escape แล้ว) — บรรทัดแรกตัวหนาถ้าใส่ <b> */
@@ -215,7 +249,10 @@
       // ของในคลัง: ลอยซ้ายของชื่อ (ชื่อ + บรรทัดรองอยู่ข้างรูป) · lg = รายการเบิกบนมือถือ
       '.ta-item{float:left;width:24px;height:24px;object-fit:contain;margin:-2px 7px -2px 0}' +
       '.ta-item.lg{float:none;width:40px;height:40px;margin:0;flex-shrink:0}' +
-      '@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item{display:none}}';
+      // ปุ่มเลือก: ลบขอบบนล่างออก ปุ่มสูงเท่าเดิม · งานหัวหน้า: ขนาดตามตัวหนังสือรอบ ๆ (emoji เดิม)
+      '.ta-pick{width:24px;height:24px;object-fit:contain;vertical-align:middle;flex-shrink:0;margin:-6px 6px -6px -6px}' +
+      '.ta-task{width:22px;height:22px;object-fit:contain;vertical-align:middle;flex-shrink:0}' +
+      '@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item,.ta-pick{display:none}}';
     doc.head.appendChild(css);
   }
 
@@ -288,19 +325,22 @@
     return n;
   }
 
-  /** <img> รูปเดิมที่เขียนไว้ในหน้า (เช่น art/mascot-hello.webp) → รูปของเทศกาลช่วงนั้น · รูปเทศกาลไม่ขึ้น = กลับรูปเดิม (onerror เดิมทำงานต่อถ้ารูปเดิมก็ไม่ขึ้น) */
+  /** <img data-month> = รูปนี้เปลี่ยนตามเดือนด้วย (รูปประจำตัวเล็ก ๆ ไม่ใส่ คงหน้าเดิม)
+   *  <img> รูปเดิมที่เขียนไว้ในหน้า (เช่น art/mascot-hello.webp) → รูปของเทศกาลช่วงนั้น · รูปเทศกาลไม่ขึ้น = กลับรูปเดิม (onerror เดิมทำงานต่อถ้ารูปเดิมก็ไม่ขึ้น) */
   function seasonImgs(root, t) {
     var k = season(t);
-    if (!k || !root || typeof root.querySelectorAll !== 'function') return 0;
+    if (!root || typeof root.querySelectorAll !== 'function') return 0;
     var n = 0, all = [].slice.call(root.querySelectorAll('img'));
     if (root.tagName === 'IMG') all.push(root);
     all.forEach(function (im) {
       var src = im.getAttribute('src') || '', m = src.match(SEASON_RE);
       if (!m || im.__taOrig) return;
+      var x = k || (MONTHLY.indexOf(m[1]) >= 0 && im.hasAttribute && im.hasAttribute('data-month') ? mon(t) : '');
+      if (!x) return;
       var old = im.onerror;
       im.__taOrig = src;
       im.onerror = function () { im.onerror = old; im.src = src; };
-      im.src = src.slice(0, -5) + '-' + k + '.webp';
+      im.src = src.slice(0, -5) + '-' + x + '.webp';
       n++;
     });
     return n;
@@ -324,5 +364,5 @@
   }
 
   G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons,
-    SEASON: SEASON, SEASONS: SEASONS, MOVING: MOVING, season: season, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
+    SEASON: SEASON, SEASONS: SEASONS, MOVING: MOVING, season: season, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, MONTHLY: MONTHLY, PICK: PICK, TASKS: TASKS, pickArt: pickArt, pickImg: pickImg, taskArt: taskArt, taskImg: taskImg, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
 })(typeof window !== 'undefined' ? window : globalThis);
