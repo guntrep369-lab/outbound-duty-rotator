@@ -18,6 +18,10 @@
  *   ptsRows() → [{id, at, acc, ord}]           คันที่ได้แต้มลงข้อมูลได้ (รูปขึ้นครบ + มีชื่อในตารางกะ) 500 คันล่าสุด — skill/pts.js
  *   waitRows() → [{id, at, by, acc, ord}]      คันที่รูปยังขึ้นไม่ครบ (บันทึกเกิน 15 นาที · ยังส่งได้ = ไม่เกิน 30 วัน) เก่าก่อน — ก้อน "รอคุณ" หน้าวันนี้
  *   monthRows(ym) → [rec]                       ทุกคันของเดือน ('2026-12' ตามเวลาของเครื่อง) — 📊 สรุปเดือน
+ *   🔗 ลิงก์หลักฐาน (หัวหน้า / หัวหน้ากะ) — pickup_link_* ใน supabase/team.sql:
+ *   linkMake(id, files, days) → {token, link}   ของจริงขอ signed URL ของทุกไฟล์ (อายุเท่าลิงก์ +1 ชม.) แล้วส่งให้ฐานเก็บ
+ *   links(id) → [link] ใหม่ก่อน · linkOff(linkId) → link · linkOpen(token) → {exp, made, rec, urls}  (คนนอก ไม่ต้องล็อกอิน)
+ *   link = {id, rec, days, exp, at, by, off_at, off_by, used_n, used_at}
  * PickupDB.ptsOf(rows) · PickupDB.waitOf(rows, now) · PickupDB.monthAll(api, ym)   ตัวกรองเดียวกัน ใช้กับ list ที่อ่านมาแล้ว (หน้าแอปทีมอ่านครั้งเดียวใช้สองอย่าง)
  *   onChange(fn) → หยุดฟัง
  * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc, fixes, mine}
@@ -171,6 +175,19 @@
         return (r.data || []).length;
       },
       gone: function (id) { return rpc('pickup_gone', { p_id: id }); },
+      linkMake: async function (id, list, days) {
+        // ขอลิงก์รูปไม่ได้ (ไม่มีสิทธิ์ / ไฟล์ยังไม่ขึ้น) = ส่งค่าว่าง ให้ฐานบอกเหตุผลจริง (สิทธิ์ / รูปยังไม่ครบ) ตามลำดับของมัน
+        var urls = {}, sec = Math.max(1, Number(days) || 0) * 86400 + 3600;
+        for (var i = 0; i < (list || []).length; i++) {
+          var u = '';
+          try { var r = await bucket().createSignedUrl(pathOf(id, list[i]), sec); u = r.error ? '' : r.data.signedUrl; } catch (e) { u = ''; }
+          urls[list[i]] = u;
+        }
+        return rpc('pickup_link_make', { p: { id: id, days: days, urls: urls } });
+      },
+      links: function (id) { return rpc('pickup_links', { p_id: id }); },
+      linkOff: function (lid) { return rpc('pickup_link_off', { p_link: lid }); },
+      linkOpen: function (token) { return rpc('pickup_link_open', { p_token: token }); },
       onChange: function (fn) { return team.onTables ? team.onTables(['pickup_rec'], fn) : function () {}; },
     });
   }
@@ -182,8 +199,11 @@
     opts = opts || {};
     var key = opts.key || KEY, clock = opts.now || function () { return new Date(); }, subs = [];
     function load() {
-      try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && Array.isArray(s.rec)) return s; } catch (e) {}
-      return { rec: [] };
+      try {
+        var s = JSON.parse((store && store.getItem(key)) || 'null');
+        if (s && Array.isArray(s.rec)) { if (!Array.isArray(s.link)) s.link = []; return s; }
+      } catch (e) {}
+      return { rec: [], link: [] };
     }
     var S = load();
     function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
@@ -211,6 +231,22 @@
         !r.gone_at && !older(r, 30 * 86400000));
     }
     async function canDelete(path) { var m = PATH_RE.exec(path), r = m && find(m[1]); return !!(r && await member() && older(r, P().KEEP_MS)); }
+    /* 🔗 ลิงก์หลักฐาน — กฎเดียวกับ pickup_link_* (โหมดซ้อมเก็บรหัสตรง ๆ · ไม่มีลิงก์รูปจริง: เปิดลิงก์ได้รูปจากเครื่องนี้) */
+    var LINK_BAD = 'ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound';
+    async function linker() {
+      var m = await member();
+      if (!m || ['head', 'lead'].indexOf(m.role) < 0) throw fail('ลิงก์หลักฐานใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ');
+      return m;
+    }
+    function linkOut(l) {
+      return { id: l.id, rec: l.rec, days: l.days, exp: l.exp, at: l.at, by: l.by, off_at: l.off_at, off_by: l.off_by, used_n: l.used_n, used_at: l.used_at };
+    }
+    function hex(n) {
+      var a = new Uint8Array(n), c = G.crypto;
+      if (c && c.getRandomValues) c.getRandomValues(a); else for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+      return Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    }
+    function uuid() { var h = hex(16); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32); }
 
     return withExport({
       mode: 'demo',
@@ -307,11 +343,63 @@
         r.gone_at = new Date(now()).toISOString(); keep(); fire();
         return out(r, me.user_id);
       },
+      linkMake: async function (id, list, days) {
+        var m = await linker();
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(id || ''))) throw fail('รหัสรายการไม่ถูกต้อง');
+        var r = find(id);
+        if (!r) throw fail('ไม่พบรายการส่งมอบนี้');
+        if (r.gone_at) throw fail('ลบรูปของคันนี้แล้ว (ครบ 1 ปี) — สร้างลิงก์ไม่ได้');
+        if (!r.up_ok) throw fail('รูปของคันนี้ยังขึ้นไม่ครบ — ให้เครื่องที่บันทึกเปิดหน้าส่งมอบด่วนก่อน');
+        if (typeof days !== 'number' || [3, 7, 30].indexOf(days) < 0) throw fail('เลือกอายุลิงก์: 3 / 7 / 30 วัน');
+        if (S.link.filter(function (l) { return l.rec === id; }).length >= 20) throw fail('คันนี้สร้างลิงก์ครบ 20 ลิงก์แล้ว');
+        var want = (list || []).map(String), uniq = want.filter(function (f, i) { return want.indexOf(f) === i; });
+        if (uniq.length !== r.files.length || r.files.some(function (f) { return uniq.indexOf(f) < 0; })) throw fail('ลิงก์รูปไม่ครบ — ลองใหม่อีกครั้ง');
+        var tok = hex(32), t = now();
+        var l = { id: uuid(), rec: id, tok: tok, days: days, exp: new Date(t + days * 86400000).toISOString(), at: new Date(t).toISOString(),
+          by: m.name || (m.role === 'head' ? 'หัวหน้า' : 'หัวหน้ากะ'), uid: m.user_id, off_at: null, off_by: '', used_n: 0, used_at: null };
+        S.link.push(l); keep();
+        return { token: tok, link: linkOut(l) };
+      },
+      links: async function (id) {
+        await linker();
+        if (store) S = load();                                 // จำนวนครั้งที่เปิดจากแท็บ proof.html
+        // ใหม่ก่อน · เวลาเท่ากัน = สร้างทีหลังก่อน
+        return S.link.map(function (l, i) { return { l: l, i: i }; }).filter(function (x) { return x.l.rec === id; })
+          .sort(function (a, b) { return a.l.at < b.l.at ? 1 : a.l.at > b.l.at ? -1 : b.i - a.i; }).map(function (x) { return linkOut(x.l); });
+      },
+      linkOff: async function (lid) {
+        var m = await linker();
+        var l = S.link.filter(function (x) { return x.id === lid; })[0];
+        if (!l) throw fail('ไม่พบลิงก์นี้');
+        if (!l.off_at) { l.off_at = new Date(now()).toISOString(); l.off_by = m.name || (m.role === 'head' ? 'หัวหน้า' : 'หัวหน้ากะ'); keep(); }
+        return linkOut(l);
+      },
+      linkOpen: async function (token) {
+        if (store) S = load();                                 // หน้า proof.html อีกแท็บ — อ่านของล่าสุดในเครื่อง
+        if (!/^[0-9a-f]{64}$/.test(String(token == null ? '' : token))) throw fail(LINK_BAD);
+        var l = S.link.filter(function (x) { return x.tok === token; })[0];
+        if (!l) throw fail(LINK_BAD);
+        if (l.off_at) throw fail('ลิงก์นี้ถูกยกเลิกแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+        if (Date.parse(l.exp) <= now()) throw fail('ลิงก์นี้หมดอายุแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+        var r = find(l.rec), urls = {};
+        l.used_n++; l.used_at = new Date(now()).toISOString(); keep();
+        if (!r.gone_at) {
+          for (var i = 0; i < r.files.length; i++) {
+            var b = files && await files.get(pathOf(r.id, r.files[i]));
+            urls[r.files[i]] = b && G.URL && G.URL.createObjectURL ? G.URL.createObjectURL(b) : '';
+          }
+        }
+        return { exp: l.exp, made: l.at, urls: urls, rec: { at: r.at, kind: r.kind, app: r.app, orders: r.orders.slice(), boxes: r.boxes, plate: r.plate,
+          bad: r.bad, bad_note: r.bad_note, receiver: r.receiver, files: r.files.slice(), gone: !!r.gone_at,
+          fixes: (r.fixes || []).map(function (f) { var o = clone(f); delete o.by; return o; }) } };
+      },
       onChange: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
       /** เทสต์ / ปุ่มล้างโหมดซ้อม */
-      reset: function () { S = { rec: [] }; keep(); },
+      reset: function () { S = { rec: [], link: [] }; keep(); },
       /** เทสต์: เลื่อนเวลารายการ (แทน update at ของ SQL) */
       _age: function (id, days) { var r = find(id); if (r) { r.at = new Date(now() - days * 86400000).toISOString(); keep(); } },
+      /** เทสต์: ลิงก์หมดอายุ (แทน update exp ของ SQL) */
+      _linkExp: function (lid) { var l = S.link.filter(function (x) { return x.id === lid; })[0]; if (l) { l.exp = new Date(now() - 1000).toISOString(); keep(); } },
       _uid: uidNow,
     });
   }

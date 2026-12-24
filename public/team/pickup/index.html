@@ -222,6 +222,36 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
 .fixh li span{display:block;color:var(--wms-muted)}
 .dlg-f .fx-hint{flex:1 1 100%;font-size:12.5px;color:var(--wms-muted);margin:0}
 
+/* ── 🔗 ลิงก์หลักฐาน ── */
+.lk{display:grid;gap:10px}
+.lk .hint:empty{display:none}
+.lk-top{display:flex;align-items:flex-start;gap:6px;font-size:13.5px;margin:0}
+.lk-top span{flex:1}
+.lk-i{font-size:12.5px;color:var(--wms-muted)}
+.lk-i summary{cursor:pointer;list-style:none;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700}
+.lk-i summary::-webkit-details-marker{display:none}
+.lk-i[open]{flex:1 1 100%}
+.lk-i ul{margin:4px 0 0;padding-left:18px;display:grid;gap:3px}
+.lk-new{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lk-new .lab{margin:0}
+.lk-new .chips .chip{min-height:40px;min-width:64px}
+.lk-got{border:1px solid var(--ok);background:var(--ok-bg);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.lk-got b{color:var(--ok);font-size:14px}
+.lk-got input{font:inherit;font-size:13px;width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--wms-border);border-radius:10px;background:var(--wms-surface);color:var(--wms-text)}
+.lk-got .row{display:flex;gap:8px;flex-wrap:wrap}
+.lk-got small{color:var(--wms-muted);font-size:12px}
+.lk-t{width:100%;border-collapse:collapse;font-size:13px}
+.lk-t th,.lk-t td{padding:6px 5px;border-bottom:1px solid var(--wms-border);text-align:left;vertical-align:middle}
+.lk-t th{color:var(--wms-muted);font-weight:600;font-size:12px;white-space:nowrap}
+.lk-t td small{display:block;color:var(--wms-muted);font-size:11.5px;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk>*{min-width:0}
+.lk-t td.n{text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
+.lk-t td.b{text-align:right;white-space:nowrap}
+.lk-t .btn{min-height:34px;padding:4px 10px;font-size:13px}
+.lk-t tr.dead td{color:var(--wms-muted)}
+.lk-st{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap;background:var(--head-bg);color:var(--wms-muted)}
+.lk-st.on{background:var(--ok-bg);color:var(--ok)}
+
 /* ── 📊 สรุปเดือน ── */
 .pk-sum{white-space:nowrap}
 .mbar{display:flex;align-items:center;gap:6px}
@@ -940,7 +970,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('dlg-b').innerHTML = body;
     var fixOk = T.canFix(r, role), late = !fixOk && role === 'staff' && r.mine && !r.local;
     $('dlg-f').innerHTML = (r.gone_at ? '' : '<button type="button" class="btn pri" data-card="' + esc(r.id) + '">📤 รูปสรุปส่ง LINE</button>') +
-      (fixOk ? '<button type="button" class="btn" data-fix="' + esc(r.id) + '">✏️ แก้ไข</button>' : '') + '<button type="button" class="btn" data-close>ปิด</button>' +
+      (fixOk ? '<button type="button" class="btn" data-fix="' + esc(r.id) + '">✏️ แก้ไข</button>' : '') +
+      (canSum() && !r.local && r.up_ok && !r.gone_at ? '<button type="button" class="btn" data-plink="' + esc(r.id) + '">🔗 ลิงก์หลักฐาน</button>' : '') +
+      '<button type="button" class="btn" data-close>ปิด</button>' +
       (late ? '<p class="fx-hint">แก้เองได้ภายใน 24 ชม. หลังบันทึก — เกินแล้วให้หัวหน้าแก้ให้</p>' : r.local ? '<p class="fx-hint">ส่งขึ้นระบบก่อน ถึงจะแก้ได้</p>' : '');
     if (!dlg.open) dlg.showModal();
     if (r.gone_at) return;
@@ -1052,7 +1084,120 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       b.disabled = false; b.textContent = 'บันทึกการแก้';
     }
   });
-  dlg.addEventListener('close', function () { FX = null; });
+  dlg.addEventListener('close', function () { FX = null; LK = null; });
+
+  /* ════════ 🔗 ลิงก์หลักฐาน (หัวหน้า / หัวหน้ากะ · api.linkMake / links / linkOff) ════════
+     ส่ง CS / ลูกค้าเปิดดูรูป + ลายเซ็นของคันนี้ที่ proof.html ไม่ต้องล็อกอิน · รหัสในลิงก์ได้ครั้งเดียวตอนสร้าง (ฐานเก็บแค่แฮช)
+     เครื่องนี้จำลิงก์ที่สร้างเองไว้ให้คัดลอกซ้ำได้ (ลบเองเมื่อหมดอายุ) · เครื่องอื่นเห็นรายการแต่ไม่มีปุ่มคัดลอก */
+  var LK = null;   // {r, days, list, err, got: {url, exp}}
+  function lkKey() { return mode === 'demo' ? 'wms:team:demo:plink' : 'wms:team:plink'; }
+  function lkMem() { try { var o = JSON.parse(localStorage.getItem(lkKey()) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function lkKeep(id, url, exp) {
+    var o = lkMem(), now = Date.now();
+    Object.keys(o).forEach(function (k) { if (!o[k] || !(Date.parse(o[k].exp) > now)) delete o[k]; });
+    if (id) o[id] = { url: url, exp: exp };
+    try { localStorage.setItem(lkKey(), JSON.stringify(o)); } catch (e) {}
+  }
+  function lkUrl(token) {
+    var u = new URL('proof.html', location.href);
+    u.search = mode === 'demo' ? '?team=demo' : ''; u.hash = 'k=' + token;
+    return u.href;
+  }
+  function lkText(r, url, exp) { return 'หลักฐานส่งมอบ ออเดอร์ ' + (r.orders || []).join(', ') + '\n' + url + '\n(เปิดได้ถึง ' + T.whenText(exp) + ')'; }
+  function lkLive(l) { return !l.off_at && Date.parse(l.exp) > Date.now(); }
+  function lkWhen(s) { return T.whenText(s).replace(/ \d\d (\d\d:\d\d)$/, ' $1'); }   // 24 ธ.ค. 22:16 (ตารางในมือถือไม่ตัดบรรทัด)
+  function lkOpen(r) {
+    LK = { r: r, days: 7, list: null, err: '', got: null };
+    $('dlg-t').textContent = '🔗 ลิงก์หลักฐาน · ' + (r.orders || []).join(', ');
+    $('dlg-f').innerHTML = '<button type="button" class="btn" id="lk-back">← กลับ</button><button type="button" class="btn" data-close>ปิด</button>';
+    lkDraw();
+    if (!dlg.open) dlg.showModal();
+    lkLoad();
+  }
+  async function lkLoad() {
+    var cur = LK;
+    try { var list = await api.links(cur.r.id); if (LK === cur) { cur.list = list; cur.err = ''; } }
+    catch (e) { if (LK === cur) cur.err = errText(e); }
+    if (LK === cur) lkDraw();
+  }
+  function lkDraw() {
+    var r = LK.r, mem = lkMem(), g = LK.got, h = '<div class="lk">' +
+      '<div class="lk-top"><span>ส่งให้ CS / ลูกค้าเปิดดู <b>รูป + ลายเซ็น</b> ของคันนี้ ไม่ต้องล็อกอิน</span>' +
+        '<details class="lk-i"><summary aria-label="รายละเอียดลิงก์หลักฐาน">ⓘ</summary><ul>' +
+        '<li>คนเปิดเห็น: เวลา ประเภท เลขออเดอร์ กล่อง ทะเบียน ผู้รับ สภาพกล่อง รูป ลายเซ็น ประวัติการแก้</li>' +
+        '<li>ไม่เห็นชื่อคนในทีม · ดูอย่างเดียว แก้อะไรไม่ได้</li>' +
+        '<li>ลิงก์หมดอายุเอง กดยกเลิกได้ทุกเมื่อ · ตารางด้านล่างบอกว่าเปิดไปกี่ครั้ง</li>' +
+        '<li>ใครมีลิงก์ก็เปิดได้ — ส่งในแชทกับคนที่ต้องใช้ อย่าโพสต์ที่สาธารณะ</li></ul></details></div>' +
+      '<div class="lk-new"><span class="lab">อายุลิงก์</span><div class="chips" id="lk-days" role="group" aria-label="อายุลิงก์">' +
+        [3, 7, 30].map(function (d) { return '<button type="button" class="chip' + (LK.days === d ? ' on' : '') + '" data-d="' + d + '" aria-pressed="' + (LK.days === d) + '">' + d + ' วัน</button>'; }).join('') +
+        '</div><button type="button" class="btn pri" id="lk-make">🔗 สร้างลิงก์</button></div>' +
+      '<p class="hint bad" id="lk-msg" role="alert"></p>';
+    if (g) {
+      h += '<div class="lk-got"><b>✓ ได้ลิงก์แล้ว — ส่งให้ CS / ลูกค้าได้เลย</b>' +
+        '<input id="lk-url" readonly value="' + esc(g.url) + '" aria-label="ลิงก์หลักฐาน">' +
+        '<div class="row"><button type="button" class="btn pri" data-lkcopy="' + esc(g.url) + '" data-exp="' + esc(g.exp) + '">📋 คัดลอก</button>' +
+        '<a class="btn" href="https://line.me/R/share?text=' + encodeURIComponent(lkText(r, g.url, g.exp)) + '" target="_blank" rel="noopener noreferrer">💬 ส่ง LINE</a>' +
+        (navigator.share ? '<button type="button" class="btn" data-lkshare="' + esc(g.url) + '" data-exp="' + esc(g.exp) + '">📤 แชร์</button>' : '') + '</div>' +
+        '<small>เปิดได้ถึง ' + esc(T.whenText(g.exp)) + ' · เครื่องนี้จำลิงก์ไว้ให้คัดลอกซ้ำได้</small></div>';
+    }
+    if (LK.err) h += '<p class="hint bad">⚠ ' + esc(LK.err) + '</p>';
+    else if (!LK.list) h += '<p class="muted">กำลังโหลดลิงก์…</p>';
+    else if (!LK.list.length) h += '<p class="muted">ยังไม่มีลิงก์ของคันนี้</p>';
+    else {
+      h += '<table class="lk-t"><thead><tr><th>สร้าง</th><th>ใช้ได้ถึง</th><th>เปิด</th><th></th></tr></thead><tbody>' + LK.list.map(function (l) {
+        var live = lkLive(l), m = mem[l.id];
+        return '<tr' + (live ? '' : ' class="dead"') + '><td>' + esc(lkWhen(l.at)) + '<small>' + esc(l.by) + '</small></td>' +
+          '<td>' + (l.off_at ? '<span class="lk-st">ยกเลิกแล้ว</span><small>' + esc(l.off_by) + '</small>' : live ? '<span class="lk-st on">' + esc(lkWhen(l.exp)) + '</span>' : '<span class="lk-st">หมดอายุ</span>') + '</td>' +
+          '<td class="n"' + (l.used_at ? ' title="เปิดล่าสุด ' + esc(T.whenText(l.used_at)) + '"' : '') + '>' + (l.used_n || 0) + '</td>' +
+          '<td class="b">' + (live && m ? '<button type="button" class="btn" data-lkcopy="' + esc(m.url) + '" data-exp="' + esc(l.exp) + '" aria-label="คัดลอกลิงก์">📋</button> ' : '') +
+          (live ? '<button type="button" class="btn" data-lkoff="' + esc(l.id) + '">ยกเลิก</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    $('dlg-b').innerHTML = h + '</div>';
+  }
+  async function lkCopy(r, url, exp) {
+    var t = lkText(r, url, exp);
+    try { await navigator.clipboard.writeText(t); toast('✓ คัดลอกแล้ว — วางในแชทได้เลย'); }
+    catch (e) { var i = $('lk-url'); if (i) { i.focus(); i.select(); } toast('เบราว์เซอร์นี้คัดลอกเองไม่ได้ — กดค้างที่ลิงก์แล้วคัดลอก', true); }
+  }
+  $('dlg-b').addEventListener('click', async function (e) {
+    if (!LK || !$('lk-days')) return;
+    var d = e.target.closest('#lk-days [data-d]'), mk = e.target.closest('#lk-make'), cp = e.target.closest('[data-lkcopy]'),
+      sh = e.target.closest('[data-lkshare]'), off = e.target.closest('[data-lkoff]');
+    if (d) { LK.days = Number(d.getAttribute('data-d')); [].forEach.call($('lk-days').children, function (c) { var on = c === d; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); return; }
+    if (cp) { lkCopy(LK.r, cp.getAttribute('data-lkcopy'), cp.getAttribute('data-exp')); return; }
+    if (sh) {
+      try { await navigator.share({ title: 'หลักฐานส่งมอบ', text: lkText(LK.r, sh.getAttribute('data-lkshare'), sh.getAttribute('data-exp')) }); }
+      catch (er) { if (er.name !== 'AbortError') toast('แชร์ไม่ได้ — กด 📋 คัดลอก แทน', true); }
+      return;
+    }
+    if (off) {
+      if (!confirm('ยกเลิกลิงก์นี้? คนที่มีลิงก์จะเปิดไม่ได้อีก')) return;
+      off.disabled = true;
+      var cur = LK;
+      try {
+        var l = await api.linkOff(off.getAttribute('data-lkoff'));
+        if (LK === cur) { cur.list = (cur.list || []).map(function (x) { return x.id === l.id ? l : x; }); if (cur.got && lkMem()[l.id] && lkMem()[l.id].url === cur.got.url) cur.got = null; lkDraw(); }
+        toast('✓ ยกเลิกลิงก์แล้ว');
+      } catch (er) { off.disabled = false; toast('⚠ ' + errText(er), true); }
+      return;
+    }
+    if (mk && !mk.disabled) {
+      var c = LK, msg = $('lk-msg');
+      mk.disabled = true; mk.textContent = 'กำลังสร้าง…'; msg.textContent = '';
+      try {
+        var res = await api.linkMake(c.r.id, c.r.files, c.days), url = lkUrl(res.token);
+        lkKeep(res.link.id, url, res.link.exp);
+        if (LK === c) { c.got = { url: url, exp: res.link.exp }; c.list = [res.link].concat(c.list || []); lkDraw(); }
+        toast('✓ สร้างลิงก์แล้ว');
+      } catch (er) { if (LK === c) { msg.textContent = '⚠ ' + errText(er); mk.disabled = false; mk.textContent = '🔗 สร้างลิงก์'; } }
+    }
+  });
+  $('dlg-f').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-plink]');
+    if (b) { var r0 = L.recs.filter(function (x) { return x.id === b.getAttribute('data-plink'); })[0]; if (r0) lkOpen(r0); return; }
+    if (e.target.closest('#lk-back')) { var id0 = LK && LK.r.id; LK = null; if (id0) openRec(id0); }
+  });
 
   /* ════════ 📊 สรุปเดือน (หัวหน้า / หัวหน้ากะ) ════════
      ตัวเลข = TeamPickup.monthSum ของทุกคันในเดือน (api.monthRows · จำไว้ 1 นาที) เทียบเดือนก่อน

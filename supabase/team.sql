@@ -3098,6 +3098,8 @@ end $$;
 --     คนบันทึกแก้ของตัวเองได้ภายใน 24 ชม. · หัวหน้า / หัวหน้ากะแก้ได้ทุกคัน · ต้องใส่เหตุผล · รูป ลายเซ็น เวลา แก้ไม่ได้
 --     ทุกครั้งเก็บใน fixes [{at, by, why, old, new}] (เฉพาะช่องที่เปลี่ยน · ไม่เกิน 20 ครั้ง) · แต้มไม่เปลี่ยน
 --     รายการที่อ่านได้มี mine = บัญชีนี้เป็นคนบันทึก (แอปใช้โชว์ปุ่ม ✏️ · ฐานตรวจสิทธิ์เองอีกที) — ไม่อยู่ในไฟล์สำรอง
+--   • 🔗 ลิงก์หลักฐานรายคัน (team_v24_pickup_link · pickup_link_*): หัวหน้า / หัวหน้ากะสร้างลิงก์ส่ง CS / ลูกค้า
+--     เปิดดูรูป + ลายเซ็นของคันเดียวที่ pickup/proof.html ไม่ต้องล็อกอิน · อายุ 3 / 7 / 30 วัน · ยกเลิกได้ · นับครั้งที่เปิด
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.pickup_rec (
   id       uuid primary key,                                            -- มือถือสร้างเอง ส่งซ้ำได้ไม่เบิ้ล
@@ -3405,6 +3407,133 @@ begin
   return public.pickup_out(r);
 end $$;
 
+-- ── 🔗 ลิงก์หลักฐานรายคัน (team_v24_pickup_link) ─────────────────────────────────────────
+-- หัวหน้า / หัวหน้ากะสร้างลิงก์ให้ CS / ลูกค้าเปิดดูรูป + ลายเซ็นของคันเดียว ไม่ต้องล็อกอิน (pickup/proof.html#k=รหัส)
+--   • รหัสสุ่ม 64 ตัว ฐานสร้างเอง ส่งกลับครั้งเดียว เก็บแค่แฮช · อายุ 3 / 7 / 30 วัน · ยกเลิกได้ · ไม่เกิน 20 ลิงก์ต่อคัน
+--   • รูปอยู่ใน bucket ส่วนตัว: แอปขอ signed URL อายุเท่าลิงก์ (+1 ชม.) แล้วส่งมาเก็บคู่ลิงก์ — ฐานตรวจว่าเป็นไฟล์ของคันนี้ครบทุกไฟล์
+--     หน้า proof.html แสดงเฉพาะรูปจากแอปทีมเอง (team-config) · ยกเลิกแล้วหน้าเว็บไม่ได้ลิงก์รูปอีก
+--   • คนเปิดเห็น: เวลา ประเภท เลขออเดอร์ กล่อง ทะเบียน ผู้รับ สภาพกล่อง รูป ลายเซ็น ประวัติการแก้ — ไม่มีชื่อคนในทีม
+--   • นับครั้งที่เปิด (used_n / used_at) ให้หัวหน้ารู้ว่าอีกฝั่งเปิดแล้ว · ไม่อยู่ในไฟล์สำรอง (ของชั่วคราว)
+--   • ตารางนี้ไม่มีใครอ่านตรง ๆ ได้ (RLS ไม่มี policy) — ผ่านฟังก์ชันด้านล่างเท่านั้น
+create table if not exists public.pickup_link (
+  id      uuid primary key default gen_random_uuid(),
+  rec     uuid not null references public.pickup_rec (id) on delete cascade,
+  hash    text not null unique,                                          -- team_hash(รหัสในลิงก์)
+  urls    jsonb not null check (jsonb_typeof(urls) = 'object'),          -- {ไฟล์: signed URL}
+  days    integer not null check (days in (3, 7, 30)),
+  exp     timestamptz not null,
+  at      timestamptz not null default now(),
+  by      text not null default '',
+  uid     uuid,
+  off_at  timestamptz,                                                   -- ยกเลิกแล้ว
+  off_by  text not null default '',
+  used_n  integer not null default 0,                                    -- เปิดดูกี่ครั้ง
+  used_at timestamptz
+);
+create index if not exists pickup_link_rec on public.pickup_link (rec, at desc);
+alter table public.pickup_link enable row level security;
+revoke all on public.pickup_link from anon, authenticated;
+
+-- ชื่อคนกด (หัวหน้า / หัวหน้ากะเท่านั้น)
+create or replace function public.pickup_link_who() returns text
+language plpgsql stable security definer set search_path = public as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = auth.uid() and active;
+  if not found or m.role not in ('head', 'lead') then
+    raise exception 'ลิงก์หลักฐานใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ' using errcode = 'P0001';
+  end if;
+  return coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' else 'หัวหน้ากะ' end);
+end $$;
+
+-- ส่งให้แอปหัวหน้า: ไม่มีแฮช / ลิงก์รูป / uid
+create or replace function public.pickup_link_out(l public.pickup_link) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object('id', l.id, 'rec', l.rec, 'days', l.days, 'exp', l.exp, 'at', l.at, 'by', l.by,
+    'off_at', l.off_at, 'off_by', l.off_by, 'used_n', l.used_n, 'used_at', l.used_at)
+$$;
+
+-- p = {id: รายการ, days: 3 | 7 | 30, urls: {ไฟล์: signed URL ของ pickup/<id>/<ไฟล์>}} → {token, link}
+create or replace function public.pickup_link_make(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_by text := public.pickup_link_who(); r public.pickup_rec; l public.pickup_link; v_days integer; v_tok text; v_f text; v_u text;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'รหัสรายการไม่ถูกต้อง' using errcode = 'P0001';
+  end if;
+  select * into r from public.pickup_rec where id = (p ->> 'id')::uuid;
+  if not found then raise exception 'ไม่พบรายการส่งมอบนี้' using errcode = 'P0001'; end if;
+  if r.gone_at is not null then raise exception 'ลบรูปของคันนี้แล้ว (ครบ 1 ปี) — สร้างลิงก์ไม่ได้' using errcode = 'P0001'; end if;
+  if not r.up_ok then raise exception 'รูปของคันนี้ยังขึ้นไม่ครบ — ให้เครื่องที่บันทึกเปิดหน้าส่งมอบด่วนก่อน' using errcode = 'P0001'; end if;
+  if coalesce(jsonb_typeof(p -> 'days'), '') <> 'number' or (p ->> 'days') not in ('3', '7', '30') then
+    raise exception 'เลือกอายุลิงก์: 3 / 7 / 30 วัน' using errcode = 'P0001';
+  end if;
+  v_days := (p ->> 'days')::integer;
+  if (select count(*) from public.pickup_link where rec = r.id) >= 20 then
+    raise exception 'คันนี้สร้างลิงก์ครบ 20 ลิงก์แล้ว' using errcode = 'P0001';
+  end if;
+  if coalesce(jsonb_typeof(p -> 'urls'), '') <> 'object' or (select count(*) from jsonb_object_keys(p -> 'urls')) <> cardinality(r.files) then
+    raise exception 'ลิงก์รูปไม่ครบ — ลองใหม่อีกครั้ง' using errcode = 'P0001';
+  end if;
+  foreach v_f in array r.files loop
+    v_u := case when jsonb_typeof(p -> 'urls' -> v_f) = 'string' then p -> 'urls' ->> v_f end;
+    if v_u is null or char_length(v_u) > 3000 or v_u !~ ('^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/sign/pickup/' || r.id::text || '/'
+        || replace(v_f, '.', '\.') || '\?token=[A-Za-z0-9._-]{20,}$') then
+      raise exception 'ลิงก์รูปไม่ครบ — ลองใหม่อีกครั้ง' using errcode = 'P0001';
+    end if;
+  end loop;
+  v_tok := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  insert into public.pickup_link (rec, hash, urls, days, exp, by, uid)
+    values (r.id, public.team_hash(v_tok), p -> 'urls', v_days, now() + make_interval(days => v_days), v_by, auth.uid())
+    returning * into l;
+  return jsonb_build_object('token', v_tok, 'link', public.pickup_link_out(l));
+end $$;
+
+-- ลิงก์ทั้งหมดของคันนี้ ใหม่ก่อน (รวมที่หมดอายุ / ยกเลิกแล้ว)
+create or replace function public.pickup_links(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.pickup_link_who();
+  return coalesce((select jsonb_agg(public.pickup_link_out(l) order by l.at desc, l.id)
+    from public.pickup_link l where l.rec = p_id), '[]'::jsonb);
+end $$;
+
+-- ยกเลิกลิงก์ (กดซ้ำได้ ได้ของเดิม)
+create or replace function public.pickup_link_off(p_link uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_by text := public.pickup_link_who(); l public.pickup_link;
+begin
+  update public.pickup_link set off_at = now(), off_by = v_by where id = p_link and off_at is null returning * into l;
+  if not found then
+    select * into l from public.pickup_link where id = p_link;
+    if not found then raise exception 'ไม่พบลิงก์นี้' using errcode = 'P0001'; end if;
+  end if;
+  return public.pickup_link_out(l);
+end $$;
+
+-- คนนอกเปิดลิงก์ (ไม่ต้องล็อกอิน) — ผิด / ยกเลิก / หมดอายุ = ข้อความไทย · ลบรูปแล้ว = ไม่มีลิงก์รูป (gone)
+create or replace function public.pickup_link_open(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare l public.pickup_link; r public.pickup_rec;
+begin
+  if coalesce(p_token, '') !~ '^[0-9a-f]{64}$' then
+    raise exception 'ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001';
+  end if;
+  select * into l from public.pickup_link where hash = public.team_hash(p_token) for update;
+  if not found then raise exception 'ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if l.off_at is not null then raise exception 'ลิงก์นี้ถูกยกเลิกแล้ว — ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if l.exp <= now() then raise exception 'ลิงก์นี้หมดอายุแล้ว — ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  select * into r from public.pickup_rec where id = l.rec;
+  update public.pickup_link set used_n = used_n + 1, used_at = now() where id = l.id;
+  return jsonb_build_object('exp', l.exp, 'made', l.at,
+    'rec', jsonb_build_object('at', r.at, 'kind', r.kind, 'app', r.app, 'orders', to_jsonb(r.orders), 'boxes', r.boxes, 'plate', r.plate,
+      'bad', r.bad, 'bad_note', r.bad_note, 'receiver', r.receiver, 'files', to_jsonb(r.files), 'gone', r.gone_at is not null,
+      'fixes', coalesce((select jsonb_agg(x.f - 'by' order by x.o) from jsonb_array_elements(r.fixes) with ordinality x(f, o)), '[]'::jsonb)),
+    'urls', case when r.gone_at is null then l.urls else '{}'::jsonb end);
+end $$;
+
 -- ── สำรอง ──────────────────────────────────────────────────────────────────────────
 -- ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): pickup/rec/ปปปป-ดด ตามเดือนไทยของเวลาบันทึก · ตัวหนังสือเท่านั้น ไม่มี uid
 -- ตารางว่าง = ไม่มีก้อน · ใช้ภายใน (team_backup ของสคริปต์ Drive) · ยังไม่มีปุ่มกู้ — ต้องกู้ = ยกแถวจากไฟล์ด้วย SQL
@@ -3419,11 +3548,15 @@ $$;
 
 revoke execute on function public.pickup_files_ok(text[]), public.pickup_path_id(text), public.pickup_who(), public.pickup_out(public.pickup_rec),
   public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text), public.pickup_can_delete(text),
-  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_rows(), public.pickup_fix(jsonb)
+  public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_rows(), public.pickup_fix(jsonb),
+  public.pickup_link_who(), public.pickup_link_out(public.pickup_link), public.pickup_link_make(jsonb), public.pickup_links(uuid),
+  public.pickup_link_off(uuid), public.pickup_link_open(text)
   from public, anon, authenticated;
 grant execute on function public.pickup_save(jsonb), public.pickup_list(timestamptz, integer), public.pickup_can_upload(text),
-  public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_fix(jsonb)
+  public.pickup_can_delete(text), public.pickup_up_done(uuid), public.pickup_due(), public.pickup_gone(uuid), public.pickup_fix(jsonb),
+  public.pickup_link_make(jsonb), public.pickup_links(uuid), public.pickup_link_off(uuid)
   to authenticated;
+grant execute on function public.pickup_link_open(text) to anon, authenticated;
 
 -- ── Storage: bucket ส่วนตัว + สิทธิ์ไฟล์ (ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้) ──
 -- อ่าน (signed URL / ดาวน์โหลด) = คนในทีม · ส่งขึ้น = pickup_can_upload · ลบ = pickup_can_delete · ไม่มีสิทธิ์แก้ / ทับไฟล์

@@ -490,3 +490,100 @@ describe('✏️ แก้หลังบันทึก — หน้าเว�
     expect(draw).toContain('P().statement(fx.length ? P().origOf(o) : o)');
   });
 });
+
+describe('🔗 ลิงก์หลักฐาน — หน้าส่งมอบด่วน (หัวหน้า / หัวหน้ากะ)', () => {
+  const html = read('team/pickup/index.html');
+  it('ปุ่มเฉพาะหัวหน้า / หัวหน้ากะ · คันที่ขึ้นระบบ รูปครบ ยังไม่ลบรูป · สร้างด้วยไฟล์ของคัน + อายุที่เลือก', () => {
+    expect(html).toContain("(canSum() && !r.local && r.up_ok && !r.gone_at ? '<button type=\"button\" class=\"btn\" data-plink=\"'");
+    expect(html).toContain('api.linkMake(c.r.id, c.r.files, c.days)');
+    expect(html).toContain('[3, 7, 30].map(function (d)');
+    expect(html).toContain("LK = { r: r, days: 7, list: null, err: '', got: null };");
+  });
+  it('ลิงก์ไปหน้า proof.html รหัสอยู่หลัง # (ไม่ส่งถึงเซิร์ฟเวอร์) · โหมดซ้อมพาไปหน้าซ้อม · เครื่องนี้จำลิงก์แยกโหมดซ้อม', () => {
+    expect(html).toContain("var u = new URL('proof.html', location.href);");
+    expect(html).toContain("u.search = mode === 'demo' ? '?team=demo' : ''; u.hash = 'k=' + token;");
+    expect(html).toContain("return mode === 'demo' ? 'wms:team:demo:plink' : 'wms:team:plink';");
+  });
+  it('ยกเลิกต้องกดยืนยัน · ตารางบอกเปิดกี่ครั้ง / ใช้ได้ถึง / ยกเลิกแล้ว / หมดอายุ', () => {
+    expect(html).toContain("if (!confirm('ยกเลิกลิงก์นี้? คนที่มีลิงก์จะเปิดไม่ได้อีก')) return;");
+    expect(html).toContain('api.linkOff(off.getAttribute(\'data-lkoff\'))');
+    for (const t of ['ยกเลิกแล้ว', 'หมดอายุ', '<th>เปิด</th>', 'ใครมีลิงก์ก็เปิดได้']) expect(html).toContain(t);
+  });
+});
+
+describe('🔗 ลิงก์หลักฐาน — หน้าคนนอก (pickup/proof.html)', () => {
+  const page = read('team/pickup/proof.html');
+  const code = page.match(/<script>\n([\s\S]*?)<\/script>/)[1];
+  const CFG = { url: 'https://abcdefghijklmnopqrst.supabase.co', anonKey: 'sb_publishable_test' };
+  const SIGN = CFG.url + '/storage/v1/object/sign/pickup/' + ID + '/';
+  const TOK = 'a'.repeat(64);
+  const view = (o = {}) => ({ exp: '2026-12-31T07:00:00Z', made: '2026-12-24T07:00:00Z',
+    urls: Object.fromEntries(['car.jpg', 'boxes.jpg', 'load.jpg', 'x1.jpg', 'sign.png'].map((f) => [f, SIGN + f + '?token=eyJhbGciOiJIUzI1NiJ9.e30.sig'])),
+    rec: { at: '2026-12-24T07:05:00Z', kind: 'app', app: 'Grab', orders: ['CR-90001', 'CR-90002'], boxes: 4, plate: '1กก 1234', bad: false, bad_note: '',
+      receiver: 'ไรเดอร์ Grab', files: ['car.jpg', 'boxes.jpg', 'load.jpg', 'x1.jpg', 'sign.png'], gone: false,
+      fixes: [{ at: '2026-12-24T09:00:00Z', why: 'นับกล่องผิด', old: { boxes: 3 }, new: { boxes: 4 } }] }, ...o });
+  /** รันสคริปต์ของหน้าด้วย DOM จำลอง · call = สิ่งที่ TeamShare.call คืน (Promise) */
+  async function run({ hash = '#k=' + TOK, search = '', call } = {}) {
+    const els = {}, el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, addEventListener() {} });
+    const doc = { getElementById: el, title: '' };
+    const calls = [];
+    const share = { ready: () => true, call: (k, t, o) => { calls.push([k, t, o]); return call ? call() : Promise.resolve(view()); } };
+    const win = { TeamPickup: P, TEAM_CONFIG: CFG, addEventListener() {} };
+    new Function('window', 'document', 'location', 'TeamShare', 'PickupDB', 'PickupBox', code)(win, doc, { hash, search }, share, null, null);
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    return { out: el('out').innerHTML, state: el('state'), print: el('print'), calls, doc };
+  }
+  it('เปิดด้วยรหัสหลัง # ผ่าน TeamShare (pickup_link_open) · แสดงค่าหลังแก้ + ข้อความที่ผู้รับเซ็นตอนส่งมอบจริง + ประวัติการแก้', async () => {
+    const r = await run();
+    expect(r.calls).toEqual([['pickup', TOK, { timeoutMs: 30000 }]]);
+    expect(r.out).toContain('ส่งมอบแล้ว');
+    expect(r.out).toContain('4 กล่อง');
+    expect(r.out).toContain('รับสินค้า 3 กล่อง ออเดอร์ CR-90001, CR-90002 สภาพเรียบร้อย ครบตามจำนวน');   // ตอนเซ็น = 3
+    expect(r.out).toContain('ข้อมูลถูกแก้หลังส่งมอบ 1 ครั้ง');
+    expect(r.out).toContain('กล่อง: 3 → 4');
+    expect(r.out).toContain('รูปเพิ่ม 1');
+    expect((r.out.match(/<img /g) || []).length).toBe(5);       // รูป 4 + ลายเซ็น
+    expect(r.print.hidden).toBe(false);
+    expect(r.doc.title).toContain('CR-90001');
+  });
+  it('รูปที่ไม่ได้มาจากแอปทีม (โดเมนอื่น / http / javascript:) ไม่แสดง', async () => {
+    const v = view();
+    v.urls['car.jpg'] = 'https://evil.example.com/storage/v1/object/sign/pickup/' + ID + '/car.jpg?token=x';
+    v.urls['boxes.jpg'] = 'javascript:alert(1)';
+    v.urls['sign.png'] = SIGN.replace('https:', 'http:') + 'sign.png?token=x';
+    const r = await run({ call: () => Promise.resolve(v) });
+    expect(r.out).not.toMatch(/evil\.example|javascript:|http:\/\//);
+    expect((r.out.match(/เปิดรูปนี้ไม่ได้/g) || []).length).toBe(2);
+    expect(r.out).toContain('เปิดรูปลายเซ็นไม่ได้');
+  });
+  it('ลบรูปแล้ว (ครบ 1 ปี) = ตัวหนังสืออย่างเดียว · ลิงก์หมดอายุ / ยกเลิก / ไม่มีรหัส = บอกให้ขอลิงก์ใหม่', async () => {
+    const g = await run({ call: () => Promise.resolve(view({ urls: {}, rec: { ...view().rec, gone: true, fixes: [] } })) });
+    expect(g.out).toContain('ลบรูปแล้ว');
+    expect(g.out).not.toContain('<img');
+    const exp = await run({ call: () => Promise.reject(new Error('ลิงก์นี้หมดอายุแล้ว — ขอลิงก์ใหม่จากทีม Outbound')) });
+    expect(exp.out).toContain('⏰');
+    expect(exp.out).toContain('<b>ลิงก์นี้หมดอายุแล้ว</b>');
+    expect(exp.out).toContain('ขอลิงก์ใหม่จากทีม Outbound');
+    const none = await run({ hash: '' });
+    expect(none.calls).toEqual([]);
+    expect(none.out).toContain('ลิงก์ไม่ครบ');
+  });
+  it('TeamShare.call(\'pickup\') เรียก pickup_link_open ด้วย publishable key + p_token', async () => {
+    const seen = [], old = globalThis.fetch;
+    globalThis.fetch = async (url, opt) => { seen.push([url, opt]); return { ok: true, status: 200, json: async () => view() }; };
+    try {
+      const w = { TEAM_CONFIG: CFG, location: { search: '' } };
+      new Function('window', 'globalThis', read('team/team-db.js'))(w, w);
+      new Function('window', read('team/team-share.js'))(w);
+      expect(await w.TeamShare.call('pickup', TOK)).toMatchObject({ rec: { boxes: 4 } });
+    } finally { globalThis.fetch = old; }
+    expect(seen[0][0]).toBe(CFG.url + '/rest/v1/rpc/pickup_link_open');
+    expect(JSON.parse(seen[0][1].body)).toEqual({ p_token: TOK });
+    expect(seen[0][1].headers.apikey).toBe(CFG.anonKey);
+  });
+  it('ไม่ให้เครื่องมือค้นหาเก็บ · ไม่ส่งที่อยู่หน้า (มีรหัส) ไปกับการโหลดรูป · ไม่มีชื่อคนในทีม', () => {
+    expect(page).toContain('<meta name="robots" content="noindex,nofollow">');
+    expect(page).toContain('<meta name="referrer" content="no-referrer">');
+    expect(code).not.toMatch(/\.by\b|\.acc\b|off_by/);
+  });
+});

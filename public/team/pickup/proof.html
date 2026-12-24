@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>หลักฐานส่งมอบสินค้า — ทีม Outbound</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<meta name="theme-color" content="#3C3489">
+<link rel="stylesheet" href="../../wms-theme.css">
+<!--
+  หลักฐานส่งมอบ 1 คัน สำหรับคนนอกทีม (CS / ลูกค้า) — เปิดจากลิงก์ที่หัวหน้า / หัวหน้ากะสร้างในหน้าส่งมอบด่วน (#k=รหัส)
+  ไม่ต้องล็อกอิน · ดูอย่างเดียว · ข้อมูลจาก pickup_link_open (supabase/team.sql team_v24_pickup_link)
+  เห็น: เวลา ประเภท เลขออเดอร์ กล่อง ทะเบียน ผู้รับ สภาพกล่อง รูป ลายเซ็น ประวัติการแก้ — ไม่มีชื่อคนในทีม
+  รูปเป็น signed URL ของ bucket ส่วนตัว — แสดงเฉพาะลิงก์ที่มาจากแอปทีมเอง (โดเมนใน team-config.js) อย่างอื่นไม่แสดง
+  โหมดซ้อม (?team=demo) = อ่านจากเครื่องนี้ (localStorage + รูปใน IndexedDB) เปิดได้เฉพาะเครื่องที่สร้างลิงก์
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ok:#047857;--ok-bg:#ECFDF5;--warn:#B45309;--warn-bg:#FFFBEB;--bad:#BE123C;--bad-bg:#FFF1F2;--ink2:#475569;--brand:#3C3489}
+body{background:var(--wms-bg);color:var(--wms-text);font-family:var(--wms-font);-webkit-text-size-adjust:100%}
+button,a.btn{font:inherit;touch-action:manipulation}
+.top{background:linear-gradient(135deg,#3C3489,#534AB7);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top))}
+.top-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.top img{width:42px;height:42px;flex:none;border-radius:10px}
+.top h1{font-size:17px;font-weight:700}
+.top p{font-size:12px;opacity:.85;margin-top:2px}
+.top .sp{flex:1}
+.ib{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;min-width:44px;min-height:44px;padding:0 14px;font-size:14px;font-weight:600;cursor:pointer}
+main{max-width:720px;margin:0 auto;padding:12px 12px calc(30px + env(safe-area-inset-bottom))}
+.state{font-size:13px;color:var(--wms-muted);margin:4px 2px 12px}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:10px}
+.hero{display:flex;align-items:center;gap:12px;border-left:4px solid var(--ok)}
+.hero .ic{width:44px;height:44px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:none}
+.hero b{display:block;font-size:18px}
+.hero span{font-size:13.5px;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:112px 1fr;gap:8px 12px;font-size:14.5px}
+.kv dt{color:var(--wms-muted);font-weight:600}
+.kv dd{font-weight:600;word-break:break-word}
+.ords{display:flex;flex-wrap:wrap;gap:6px}
+.ords span{background:#EEEDFE;color:var(--brand);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.good{color:var(--ok)}
+.badc{color:var(--bad)}
+.pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pic{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;min-width:0}
+.pic i{display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#0F172A;border:1px solid var(--wms-border)}
+.pic img{width:100%;height:100%;object-fit:contain;display:block}
+.pic small{font-size:12px;color:var(--wms-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pic.no i{display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:12px;font-style:normal;padding:6px;text-align:center}
+.hint{font-size:12.5px;color:var(--wms-muted);margin-top:8px;line-height:1.55}
+.say{background:var(--wms-bg);border:1px dashed var(--wms-border2);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6;margin-bottom:10px}
+.sig{display:block;width:100%;max-width:420px;height:150px;object-fit:contain;background:#fff;border:1px solid var(--wms-border);border-radius:10px}
+.fx{background:var(--warn-bg);border-color:#FCD34D}
+.fx h2{color:var(--warn)}
+.fx ol{padding-left:20px;display:grid;gap:8px;font-size:13.5px}
+.fx li span{display:block;color:var(--ink2)}
+.err{text-align:center;padding:28px 16px}
+.err .ic{font-size:40px;margin-bottom:8px}
+.err b{display:block;font-size:17px;margin-bottom:6px}
+.err p{font-size:13.5px;color:var(--ink2);line-height:1.6}
+.foot{font-size:12px;color:var(--wms-muted);text-align:center;line-height:1.7;margin-top:4px}
+@media (max-width:420px){.kv{grid-template-columns:96px 1fr;font-size:14px}}
+@media print{
+  .top{background:none;color:#000;border-bottom:2px solid #000;padding:6px 0}
+  .ib{display:none}
+  body{background:#fff}
+  .card{break-inside:avoid;border-color:#999}
+  .pic i{background:#fff}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <img src="../app-icon-192.png" alt="">
+  <div><h1>หลักฐานส่งมอบสินค้า</h1><p>ทีม Outbound · ดูอย่างเดียว</p></div>
+  <span class="sp"></span>
+  <button type="button" class="ib" id="print" aria-label="พิมพ์ หรือบันทึกเป็น PDF" title="พิมพ์ / บันทึก PDF" hidden>พิมพ์</button>
+</div></header>
+<main>
+  <p class="state" id="state" role="status">⏳ กำลังโหลด…</p>
+  <div id="out"></div>
+</main>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-share.js"></script>
+<script src="pickup.js"></script>
+<script src="pickup-db.js"></script>
+<script src="pickup-box.js"></script>
+<script>
+(function () {
+  'use strict';
+  var P = window.TeamPickup;
+  var DEMO = /[?&]team=demo\b/.test(location.search);
+  var NAMES = { 'car.jpg': 'รถ + ทะเบียน', 'boxes.jpg': 'กล่องทั้งหมด', 'load.jpg': 'กล่องบนรถ' };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /** 24 ธ.ค. 2569 14:05 น. (เวลาไทย) */
+  function when(s) {
+    var d = new Date(s);
+    if (isNaN(d)) return '';
+    try { return d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' น.'; }
+    catch (e) { return P.whenText(d); }
+  }
+  function token() { try { return new URLSearchParams(location.hash.slice(1)).get('k') || ''; } catch (e) { return ''; } }
+  /** รูปต้องมาจากแอปทีมเอง: signed URL ของ bucket pickup บนโปรเจกต์ใน team-config (โหมดซ้อม = รูปในเครื่องนี้) */
+  function okUrl(u) {
+    if (typeof u !== 'string' || !u) return false;
+    if (DEMO) return /^blob:/.test(u);
+    try {
+      var x = new URL(u), c = new URL((window.TEAM_CONFIG || {}).url || '');
+      return x.protocol === 'https:' && x.origin === c.origin && x.pathname.indexOf('/storage/v1/object/sign/pickup/') === 0;
+    } catch (e) { return false; }
+  }
+
+  function fail(msg) {
+    $('state').hidden = true;
+    var gone = /ยกเลิก|หมดอายุ/.test(msg);
+    $('out').innerHTML = '<div class="card err"><div class="ic">' + (gone ? '⏰' : '⛔') + '</div><b>' + esc(msg.split(' — ')[0]) + '</b>' +
+      '<p>' + esc(msg.split(' — ')[1] || 'ลองเปิดใหม่อีกครั้ง') + '<br>ติดต่อคนที่ส่งลิงก์นี้ให้คุณ</p></div>';
+  }
+
+  function render(v) {
+    var r = v.rec || {}, fx = r.fixes || [], o = fx.length ? P.origOf(r) : r, urls = v.urls || {};
+    var kv = [
+      ['ประเภท', r.kind === 'self' ? 'ลูกค้ามารับเอง' : 'ไรเดอร์ ' + (r.app || 'แอปขนส่ง')],
+      ['เลขออเดอร์', '<div class="ords">' + (r.orders || []).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>', true],
+      ['จำนวนกล่อง', r.boxes + ' กล่อง'],
+      ['ทะเบียนรถ', r.plate || '—'],
+      ['ผู้รับ', r.receiver],
+      ['สภาพกล่อง', r.bad ? '<span class="badc">⚠ มีปัญหา' + (r.bad_note ? ' — ' + esc(r.bad_note) : '') + '</span>' : '<span class="good">✓ เรียบร้อย ครบตามจำนวน</span>', true],
+    ];
+    var h = '<div class="card hero"><div class="ic">✓</div><div><b>ส่งมอบแล้ว</b><span>' + esc(when(r.at)) + '</span></div></div>' +
+      '<div class="card"><dl class="kv">' + kv.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + (x[2] ? x[1] : esc(x[1])) + '</dd>'; }).join('') + '</dl></div>';
+
+    var shots = (r.files || []).filter(function (f) { return f !== 'sign.png'; }), n = 0;
+    h += '<div class="card"><h2>📷 รูปตอนส่งมอบ</h2>';
+    if (r.gone) h += '<p class="hint">ลบรูปแล้ว — รูปเก็บไว้ 1 ปีหลังส่งมอบ · ข้อมูลด้านบนยังอยู่</p>';
+    else {
+      h += '<div class="pics">' + shots.map(function (f) {
+        var u = urls[f], name = NAMES[f] || ('รูปเพิ่ม ' + (++n));
+        return okUrl(u) ? '<a class="pic" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><i><img src="' + esc(u) + '" alt="' + esc(name) + '" loading="lazy"></i><small>' + esc(name) + '</small></a>'
+          : '<div class="pic no"><i>เปิดรูปนี้ไม่ได้</i><small>' + esc(name) + '</small></div>';
+      }).join('') + '</div><p class="hint">แตะรูปเพื่อดูขนาดเต็ม</p>';
+    }
+    h += '</div>';
+
+    h += '<div class="card"><h2>✍️ ผู้รับเซ็นรับรอง</h2><div class="say">' + esc(P.statement(o)) + '</div>';
+    if (!r.gone && okUrl(urls['sign.png'])) h += '<img class="sig" src="' + esc(urls['sign.png']) + '" alt="ลายเซ็นผู้รับ">';
+    else if (!r.gone) h += '<p class="hint">เปิดรูปลายเซ็นไม่ได้</p>';
+    h += '<p class="hint">เซ็นบนจอมือถือของทีม Outbound ตอนส่งมอบ · ' + esc(when(r.at)) + '</p></div>';
+
+    if (fx.length) {
+      h += '<div class="card fx"><h2>✏️ ข้อมูลถูกแก้หลังส่งมอบ ' + fx.length + ' ครั้ง</h2><ol>' + fx.map(function (f) {
+        return '<li><b>' + esc(when(f.at)) + '</b> — ' + esc(f.why) + P.fixLines(f).map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</li>';
+      }).join('') + '</ol><p class="hint">ข้อมูลด้านบนเป็นค่าหลังแก้ · ข้อความที่ผู้รับเซ็นเป็นของตอนส่งมอบจริง · รูปและลายเซ็นแก้ไม่ได้</p></div>';
+    }
+    h += '<p class="foot">ลิงก์นี้เปิดได้ถึง ' + esc(when(v.exp)) + '<br>ข้อมูลจากแอปทีม Outbound · ห้ามโพสต์ลิงก์นี้ในที่สาธารณะ</p>';
+    $('state').hidden = true;
+    $('out').innerHTML = h;
+    $('print').hidden = false;
+    document.title = 'หลักฐานส่งมอบ ' + (r.orders || [])[0] + ' — ทีม Outbound';
+  }
+
+  async function open() {
+    var k = token();
+    if (!k) return fail('ลิงก์ไม่ครบ — เปิดจากลิงก์ที่ได้รับอีกครั้ง (ลิงก์ต้องมี #k=…)');
+    try {
+      var v;
+      if (DEMO) v = await PickupDB.mem(null, localStorage, (await PickupBox.open()).files).linkOpen(k);
+      else if (!TeamShare.ready()) return fail('แอปทีมยังไม่พร้อม — ลองใหม่อีกครั้ง');
+      else v = await TeamShare.call('pickup', k, { timeoutMs: 30000 });
+      if (!v || !v.rec) throw new Error('แอปทีมตอบมาไม่ครบ — ลองใหม่อีกครั้ง');
+      render(v);
+    } catch (e) { fail((e && e.message) || String(e)); }
+  }
+  $('print').addEventListener('click', function () { window.print(); });
+  window.addEventListener('hashchange', open);
+  open();
+})();
+</script>
+</body>
+</html>

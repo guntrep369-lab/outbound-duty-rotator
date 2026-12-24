@@ -235,6 +235,91 @@ describe('✏️ แก้หลังบันทึก (pickup_fix · team_v23
   });
 });
 
+describe('🔗 ลิงก์หลักฐานรายคัน (pickup_link_* · team_v24_pickup_link)', () => {
+  const ID4 = 'dddddddd-4444-4444-8444-44444444444d';
+  const SIGN = 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/sign/pickup/';
+  const urls = (o = {}) => ({ ...Object.fromEntries(FILES.map((f) => [f, SIGN + ID4 + '/' + f + '?token=eyJhbGciOiJIUzI1NiJ9.e30.sig_' + f.length])), ...o });
+  const mk = (who, o = {}) => rpc(who, 'pickup_link_make', { id: ID4, days: 7, urls: urls(), ...o });
+  const mkErr = async (who, o) => { try { await mk(who, o); } catch (e) { return e.message; } return null; };
+  beforeAll(async () => {
+    await rpc(A, 'pickup_save', base({ id: ID4, orders: ['cr-77001'] }));
+    for (const f of FILES) expect(await up(A, ID4 + '/' + f)).toBe(null);
+    expect(await rpc(A, 'pickup_up_done', ID4)).toEqual({ ok: true, missing: [] });
+  });
+
+  it('ใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ · คนนอกเรียกได้แค่เปิดลิงก์ · ตารางลิงก์อ่าน / เขียนตรง ๆ ไม่ได้ (หัวหน้าก็ไม่ได้)', async () => {
+    for (const who of [A, VIEW, OUT]) expect(await mkErr(who), who).toBe('ลิงก์หลักฐานใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ');
+    for (const who of [A, VIEW]) expect(await fail(who, 'pickup_links', ID4), who).toBe('ลิงก์หลักฐานใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ');
+    for (const [fn, arg] of [['pickup_link_make', { id: ID4 }], ['pickup_links', ID4], ['pickup_link_off', ID4]]) {
+      expect(await fail('anon', fn, arg), fn).toMatch('permission denied');
+    }
+    for (const fn of ['pickup_link_who']) for (const who of [HEAD, 'anon']) expect(await fail(who, fn), who).toMatch('permission denied');
+    for (const who of [HEAD, LEAD, 'anon']) {
+      expect(await qerr(who, 'select * from public.pickup_link'), who).toMatch('permission denied');
+      expect(await qerr(who, "update public.pickup_link set exp = now() + interval '1 year'"), who).toMatch('permission denied');
+    }
+  });
+
+  it('ลิงก์รูปต้องเป็น signed URL ของไฟล์คันนี้ ครบทุกไฟล์ ไม่มีเกิน — ใส่ลิงก์ที่อื่นแทนรูปจริงไม่ได้', async () => {
+    const BAD = 'ลิงก์รูปไม่ครบ — ลองใหม่อีกครั้ง';
+    const other = SIGN.replace('abcdefghijklmnopqrst.supabase.co', 'evil.example.com');
+    const cases = {
+      'ไม่ส่ง urls': { urls: undefined },
+      'urls เป็น array': { urls: [] },
+      'ขาดลายเซ็น': { urls: Object.fromEntries(FILES.slice(0, 3).map((f) => [f, urls()[f]])) },
+      'มีไฟล์เกิน': { urls: urls({ 'x1.jpg': SIGN + ID4 + '/x1.jpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig' }) },
+      'ชื่อไฟล์ผิดที่': { urls: urls({ 'car.jpg': urls()['boxes.jpg'] }) },
+      'รูปของคันอื่น': { urls: urls({ 'car.jpg': SIGN + ID1 + '/car.jpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig' }) },
+      'โดเมนอื่น': { urls: urls({ 'car.jpg': other + ID4 + '/car.jpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig' }) },
+      'http ธรรมดา': { urls: urls({ 'car.jpg': urls()['car.jpg'].replace('https:', 'http:') }) },
+      'javascript:': { urls: urls({ 'car.jpg': 'javascript:alert(1)' }) },
+      'จุดในชื่อไฟล์เป็นตัวอื่น': { urls: urls({ 'car.jpg': SIGN + ID4 + '/carXjpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig' }) },
+      'รหัสมีเครื่องหมายแปลก': { urls: urls({ 'car.jpg': urls()['car.jpg'] + '"><img' }) },
+      'ไม่ใช่ข้อความ': { urls: urls({ 'car.jpg': 1 }) },
+      'ยาวเกิน': { urls: urls({ 'car.jpg': urls()['car.jpg'] + 'a'.repeat(3000) }) },
+    };
+    for (const [k, o] of Object.entries(cases)) expect(await mkErr(LEAD, o), k).toBe(BAD);
+    expect(await rpc(LEAD, 'pickup_links', ID4)).toEqual([]);                        // ไม่มีอะไรเข้า
+  });
+
+  it('สร้างแล้ว: รหัสกลับมาครั้งเดียว ฐานเก็บแค่แฮช · คนนอกเปิดได้ไม่ต้องล็อกอิน เห็นเฉพาะของคันนี้ ไม่มีชื่อคนในทีม · นับครั้งที่เปิด', async () => {
+    const r = await mk(LEAD);
+    expect(r.token).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.link).toMatchObject({ rec: ID4, days: 7, by: 'หัวหน้ากะ ข', off_at: null, used_n: 0, used_at: null });
+    expect(Object.keys(r.link).sort()).toEqual(['at', 'by', 'days', 'exp', 'id', 'off_at', 'off_by', 'rec', 'used_at', 'used_n']);
+    expect(Date.parse(r.link.exp) - Date.parse(r.link.at)).toBe(7 * 86400000);
+    const row = (await q('owner', 'select hash, urls, uid from public.pickup_link where id = $1', [r.link.id])).rows[0];
+    expect(row.hash).toBe((await q('owner', 'select public.team_hash($1) h', [r.token])).rows[0].h);
+    expect(row.hash).not.toBe(r.token);
+    expect(JSON.stringify(row)).not.toContain(r.token);
+    expect(row.uid).toBe(LEAD);
+    const v = await rpc('anon', 'pickup_link_open', r.token);
+    expect(v.urls).toEqual(urls());
+    expect(v.rec).toMatchObject({ kind: 'app', app: 'Lalamove', orders: ['CR-77001'], boxes: 3, plate: '1กก 1234', receiver: 'สมมติ ใจดี', files: FILES, gone: false, fixes: [] });
+    expect(Object.keys(v.rec).sort()).toEqual(['app', 'at', 'bad', 'bad_note', 'boxes', 'files', 'fixes', 'gone', 'kind', 'orders', 'plate', 'receiver']);
+    expect(JSON.stringify(v)).not.toMatch(/เอ"|หัวหน้า|"by"|"uid"|"acc"|"id"/);
+    await rpc('anon', 'pickup_link_open', r.token);
+    const l = (await rpc(HEAD, 'pickup_links', ID4))[0];
+    expect(l).toMatchObject({ id: r.link.id, used_n: 2 });
+    expect(l.used_at).not.toBe(null);
+    expect(JSON.stringify(await rpc(HEAD, 'pickup_links', ID4))).not.toMatch(/hash|token|supabase\.co|"uid"/);
+    expect(await fail('anon', 'pickup_link_open', r.token.toUpperCase())).toBe('ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound');
+    expect(await fail('anon', 'pickup_link_open', null)).toBe('ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound');
+  });
+
+  it('ยกเลิก / หมดอายุ = เปิดไม่ได้ · อายุ 30 วัน · คนในทีมเปิดลิงก์ได้เหมือนคนนอก', async () => {
+    const a = await mk(HEAD, { days: 30 }), b = await mk(HEAD, { days: 3 });
+    expect(Date.parse(a.link.exp) - Date.parse(a.link.at)).toBe(30 * 86400000);
+    expect(await rpc(A, 'pickup_link_open', a.token)).toMatchObject({ rec: { orders: ['CR-77001'] } });
+    const off = await rpc(HEAD, 'pickup_link_off', a.link.id);
+    expect(off).toMatchObject({ off_by: 'หัวหน้า ก' });
+    expect(await fail('anon', 'pickup_link_open', a.token)).toBe('ลิงก์นี้ถูกยกเลิกแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+    await q('owner', "update public.pickup_link set exp = now() - interval '1 second' where id = $1", [b.link.id]);
+    expect(await fail('anon', 'pickup_link_open', b.token)).toBe('ลิงก์นี้หมดอายุแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+    expect(await fail(HEAD, 'pickup_link_off', ID3)).toBe('ไม่พบลิงก์นี้');
+  });
+});
+
 describe('สำรองไป Drive ทุกคืน (team_backup)', () => {
   it('ได้ตัวหนังสือทุกรายการเป็นก้อน pickup/rec/ปปปป-ดด ตามเดือนไทย · ไม่มี uid · ไม่มีรูป · เรียก pickup_rows ตรง ๆ ไม่ได้', async () => {
     const CODE = 'Abcd2345Efgh6789Jkmn2345Pqrs6789';
@@ -253,6 +338,7 @@ describe('สำรองไป Drive ทุกคืน (team_backup)', () => {
     expect(JSON.stringify(mine)).not.toContain('"uid"');
     expect(JSON.stringify(mine)).not.toContain('"mine"');
     expect(recs.find((r) => r.id === ID2).fixes.length).toBeGreaterThan(0);   // ประวัติการแก้อยู่ในไฟล์สำรอง
+    expect(JSON.stringify(bk)).not.toMatch(/pickup_link|token=|"hash"/);         // ลิงก์หลักฐานไม่อยู่ในไฟล์สำรอง
     for (const who of [A, HEAD, 'anon']) expect(await fail(who, 'pickup_rows'), who).toMatch('permission denied');
   });
 });

@@ -51,6 +51,11 @@ async function pgSide() {
   async function as(uid) {
     await db.exec('reset role');
     if (!uid) return;
+    if (uid === 'anon') {   // คนนอกไม่ล็อกอิน (หน้า proof.html เรียกด้วย publishable key)
+      await db.query("select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '{\"role\":\"anon\"}', false)");
+      await db.query('set role anon');
+      return;
+    }
     await db.query('set role authenticated');
     await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)",
       [uid, JSON.stringify({ sub: uid, role: 'authenticated' })]);
@@ -76,7 +81,8 @@ async function pgSide() {
     },
     async createSignedUrl(path, sec) {
       await as(cur);
-      return (await seen(bucket, path)) ? { data: { signedUrl: 'https://signed.test/' + path + '?e=' + sec }, error: null }
+      // รูปแบบเดียวกับ supabase-js: <โปรเจกต์>.supabase.co/storage/v1/object/sign/<bucket>/<ไฟล์>?token=<JWT>
+      return (await seen(bucket, path)) ? { data: { signedUrl: 'https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/sign/' + bucket + '/' + path + '?token=fake.jwt.' + 'x'.repeat(20) + sec }, error: null }
         : { data: null, error: { message: 'Object not found', statusCode: '404' } };
     },
     async download(path) {
@@ -104,8 +110,9 @@ async function pgSide() {
   };
   return {
     api: PDB.open(team),
-    login: async (who) => { cur = PEOPLE[who][0]; },
+    login: async (who) => { cur = who === 'anon' ? 'anon' : PEOPLE[who][0]; },
     age: async (id, days) => { await as(null); await db.query(`update public.pickup_rec set at = now() - interval '${days} days' where id = $1`, [id]); },
+    linkExp: async (lid) => { await as(null); await db.query("update public.pickup_link set exp = now() - interval '1 second' where id = $1", [lid]); },
     sqlRows: async () => { await as(null); return (await db.query('select public.pickup_rows() r')).rows[0].r; },   // ที่สคริปต์ Drive ได้
   };
 }
@@ -124,12 +131,13 @@ async function demoSide() {
   }
   const box = globalThis.PickupBox.memBox();
   const api = PDB.open(team, null, box.files);
-  return { api, login: (who) => team.signIn(PEOPLE[who][1], 'pass123'), age: async (id, days) => api._age(id, days) };
+  return { api, login: (who) => (who === 'anon' ? team.signOut() : team.signIn(PEOPLE[who][1], 'pass123')), age: async (id, days) => api._age(id, days),
+    linkExp: async (lid) => api._linkExp(lid) };
 }
 
 /** เวลาเซิร์ฟเวอร์ / เวลาเครื่อง = มีค่าหรือไม่ (สองที่เวลาไม่ตรงกันอยู่แล้ว) · ลิงก์รูป = มีหรือไม่ */
 const norm = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v, (k, x) => {
-  if (k === 'at' || k === 'dev_at' || k === 'gone_at') return x ? 'T' : x;
+  if (k === 'at' || k === 'dev_at' || k === 'gone_at' || k === 'exp' || k === 'made' || k === 'used_at' || k === 'off_at') return x ? 'T' : x;
   return x;
 }));
 
@@ -138,7 +146,7 @@ const good = (o = {}) => ({ id: ID1, kind: 'app', app: ' Lalamove ', orders: ['c
   dev_at: new Date().toISOString(), ...o });
 
 async function story(side) {
-  const { api, login, age } = side;
+  const { api, login, age, linkExp } = side;
   const out = [];
   const step = async (label, fn) => {
     try { out.push([label, norm(await fn())]); } catch (e) { out.push([label, 'ERR ' + e.message]); }
@@ -257,6 +265,57 @@ async function story(side) {
   await step('A แก้ครบ 20 ครั้ง', () => api.fix({ id: ID2, base: 20, why: 'ลองนับ', boxes: 7 }));
   await step('A อ่าน ของใคร', async () => (await api.list()).map((r) => [r.id, r.mine, r.fixes.length]));
 
+  // 🔗 ลิงก์หลักฐาน (pickup_link_*) — รหัส / id ลิงก์สุ่ม: เก็บไว้ใน K แล้วโชว์ในผลเป็น 'K' / 'L'
+  const K = {};
+  const lk = (l) => (l && typeof l === 'object' ? { ...l, id: /^[0-9a-f-]{36}$/.test(l.id) ? 'L' : l.id } : l);
+  const mk = (label, key, id, files, days) => step(label, async () => {
+    const r = await api.linkMake(id, files, days);
+    if (key) K[key] = r;
+    return { token: /^[0-9a-f]{64}$/.test(r.token) ? 'K' : r.token, link: lk(r.link) };
+  });
+  const view = (label, key) => step(label, async () => {
+    const v = await api.linkOpen(typeof key === 'string' && K[key] ? K[key].token : key);
+    return { ...v, urls: Object.keys(v.urls).sort().map((f) => [f, typeof v.urls[f] === 'string' && v.urls[f].length > 0]) };
+  });
+  await login('s1');
+  await mk('S1 พนักงานสร้างลิงก์', null, ID1, FILES, 7);
+  await login('c');
+  await step('C ดูอย่างเดียว ดูลิงก์', () => api.links(ID1));
+  await login('x');
+  await mk('X นอกทีม สร้างลิงก์', null, ID1, FILES, 7);
+  await login('b');
+  await mk('B ลิงก์ id ผิด', null, 'abc', FILES, 7);
+  await mk('B ลิงก์ รายการไม่มีจริง', null, ID3, FILES, 7);
+  await mk('B ลิงก์ รูปยังไม่ครบ', null, ID2, [...FILES, 'x1.jpg'], 7);
+  await mk('B ลิงก์ อายุ 5 วัน', null, ID1, FILES, 5);
+  await mk('B ลิงก์ อายุเป็นข้อความ', null, ID1, FILES, '7');
+  await mk('B ลิงก์ ไฟล์ไม่ครบ', null, ID1, ['car.jpg', 'sign.png'], 7);
+  await mk('B สร้างลิงก์ 7 วัน', 'b7', ID1, FILES, 7);
+  await mk('B สร้างลิงก์ 3 วัน', 'b3', ID1, FILES, 3);
+  await step('B ดูลิงก์ของคัน (ใหม่ก่อน)', async () => (await api.links(ID1)).map(lk));
+  await step('B ดูลิงก์ คันที่ไม่มีลิงก์', () => api.links(ID2));
+  await login('anon');
+  await view('ไม่ล็อกอิน เปิดลิงก์ รหัสผิดรูป', 'abc');
+  await view('ไม่ล็อกอิน เปิดลิงก์ รหัสไม่มีจริง', '0'.repeat(64));
+  await view('ไม่ล็อกอิน เปิดลิงก์', 'b7');
+  await view('ไม่ล็อกอิน เปิดลิงก์อีกครั้ง', 'b7');
+  await login('b');
+  await step('B ดูลิงก์ หลังมีคนเปิด', async () => (await api.links(ID1)).map(lk));
+  await step('B ยกเลิกลิงก์ 3 วัน', async () => lk(await api.linkOff(K.b3.link.id)));
+  await step('B ยกเลิกซ้ำ', async () => lk(await api.linkOff(K.b3.link.id)));
+  await step('B ยกเลิก ลิงก์ไม่มีจริง', () => api.linkOff(ID3));
+  await login('s2');
+  await step('S2 พนักงานยกเลิกลิงก์', () => api.linkOff(K.b7.link.id));
+  await login('anon');
+  await view('ไม่ล็อกอิน เปิดลิงก์ที่ยกเลิก', 'b3');
+  await linkExp(K.b7.link.id);
+  await view('ไม่ล็อกอิน เปิดลิงก์หมดอายุ', 'b7');
+  await login('a');
+  await mk('A สร้างลิงก์ 30 วัน', 'a30', ID1, FILES, 30);
+  for (let i = 0; i < 17; i++) await api.linkMake(ID1, FILES, 3);
+  await mk('A สร้างลิงก์ที่ 21', null, ID1, FILES, 3);
+  await step('A นับลิงก์ของคัน', async () => (await api.links(ID1)).length);
+
   await step('A ครบปีหรือยัง (ยัง)', () => api.due());
   await step('A ลบรูปก่อนครบปี', () => api.remove([ID1 + '/car.jpg']));
   await step('A บอกลบแล้ว ก่อนครบปี', () => api.gone(ID1));
@@ -279,6 +338,10 @@ async function story(side) {
   await step('C ถามรูปครบ หลังลบ', () => api.upDone(ID1));
   await step('C โหลดรูปหลังลบ', () => api.blob(ID1, 'car.jpg'));
   await step('C บอกลบแล้ว รายการไม่มีจริง', () => api.gone(ID3));
+  await login('anon');
+  await view('ไม่ล็อกอิน เปิดลิงก์ หลังลบรูป', 'a30');
+  await login('a');
+  await mk('A สร้างลิงก์ หลังลบรูป', null, ID1, FILES, 7);
   await age(ID2, 400);
   await login('s2');
   await step('S2 ลบอัตโนมัติ (TeamPickup.purge)', () => P.purge(api));
@@ -371,6 +434,36 @@ describe('ส่งมอบด่วน — โหมดซ้อมกับ S
     expect(get('A อ่าน ของใคร')).toEqual([[ID2, true, 20], [ID1, false, 4]]);
     expect(bk.flatMap((c) => c.v.map((r) => r.fixes.length)).sort()).toEqual([20, 4]);    // ประวัติอยู่ในไฟล์สำรอง
     expect(JSON.stringify(bk)).not.toContain('"mine"');
+    // 🔗 ลิงก์หลักฐาน
+    for (const k of ['S1 พนักงานสร้างลิงก์', 'C ดูอย่างเดียว ดูลิงก์', 'X นอกทีม สร้างลิงก์', 'S2 พนักงานยกเลิกลิงก์'])
+      expect(get(k), k).toBe('ERR ลิงก์หลักฐานใช้ได้เฉพาะหัวหน้า / หัวหน้ากะ');
+    expect(get('B ลิงก์ id ผิด')).toBe('ERR รหัสรายการไม่ถูกต้อง');
+    expect(get('B ลิงก์ รายการไม่มีจริง')).toBe('ERR ไม่พบรายการส่งมอบนี้');
+    expect(get('B ลิงก์ รูปยังไม่ครบ')).toBe('ERR รูปของคันนี้ยังขึ้นไม่ครบ — ให้เครื่องที่บันทึกเปิดหน้าส่งมอบด่วนก่อน');
+    for (const k of ['B ลิงก์ อายุ 5 วัน', 'B ลิงก์ อายุเป็นข้อความ']) expect(get(k), k).toBe('ERR เลือกอายุลิงก์: 3 / 7 / 30 วัน');
+    expect(get('B ลิงก์ ไฟล์ไม่ครบ')).toBe('ERR ลิงก์รูปไม่ครบ — ลองใหม่อีกครั้ง');
+    expect(get('B สร้างลิงก์ 7 วัน')).toEqual({ token: 'K', link: { id: 'L', rec: ID1, days: 7, exp: 'T', at: 'T', by: 'หัวหน้ากะ ข',
+      off_at: null, off_by: '', used_n: 0, used_at: null } });
+    expect(get('B ดูลิงก์ของคัน (ใหม่ก่อน)').map((l) => l.days)).toEqual([3, 7]);
+    expect(get('B ดูลิงก์ คันที่ไม่มีลิงก์')).toEqual([]);
+    for (const k of ['ไม่ล็อกอิน เปิดลิงก์ รหัสผิดรูป', 'ไม่ล็อกอิน เปิดลิงก์ รหัสไม่มีจริง']) expect(get(k), k).toBe('ERR ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากทีม Outbound');
+    const v1 = get('ไม่ล็อกอิน เปิดลิงก์');
+    expect(v1).toMatchObject({ exp: 'T', made: 'T', rec: { at: 'T', kind: 'app', app: 'Grab', boxes: 4, plate: '1กข 9999', bad: false, receiver: 'ลูกค้า สมมติ', files: FILES, gone: false } });
+    expect(v1.urls).toEqual(FILES.slice().sort().map((f) => [f, true]));
+    expect(v1.rec.fixes.length).toBe(4);
+    expect(JSON.stringify(v1)).not.toMatch(/"by"|"uid"|"acc"|"mine"|"id"|เอ"|หัวหน้า/);   // ไม่มีชื่อคนในทีม ไม่มีรหัสภายใน
+    expect(get('B ดูลิงก์ หลังมีคนเปิด').map((l) => [l.days, l.used_n, l.used_at])).toEqual([[3, 0, null], [7, 2, 'T']]);
+    expect(get('B ยกเลิกลิงก์ 3 วัน')).toMatchObject({ days: 3, off_at: 'T', off_by: 'หัวหน้ากะ ข' });
+    expect(get('B ยกเลิกซ้ำ')).toEqual(get('B ยกเลิกลิงก์ 3 วัน'));
+    expect(get('B ยกเลิก ลิงก์ไม่มีจริง')).toBe('ERR ไม่พบลิงก์นี้');
+    expect(get('ไม่ล็อกอิน เปิดลิงก์ที่ยกเลิก')).toBe('ERR ลิงก์นี้ถูกยกเลิกแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+    expect(get('ไม่ล็อกอิน เปิดลิงก์หมดอายุ')).toBe('ERR ลิงก์นี้หมดอายุแล้ว — ขอลิงก์ใหม่จากทีม Outbound');
+    expect(get('A สร้างลิงก์ 30 วัน')).toMatchObject({ token: 'K', link: { days: 30, by: 'หัวหน้า ก' } });
+    expect(get('A สร้างลิงก์ที่ 21')).toBe('ERR คันนี้สร้างลิงก์ครบ 20 ลิงก์แล้ว');
+    expect(get('A นับลิงก์ของคัน')).toBe(20);
+    expect(get('ไม่ล็อกอิน เปิดลิงก์ หลังลบรูป')).toMatchObject({ rec: { gone: true }, urls: [] });
+    expect(get('A สร้างลิงก์ หลังลบรูป')).toBe('ERR ลบรูปของคันนี้แล้ว (ครบ 1 ปี) — สร้างลิงก์ไม่ได้');
+    expect(JSON.stringify(bk)).not.toContain('token');                                     // ลิงก์ไม่อยู่ในไฟล์สำรอง
   }, 60000);
 
   it('ปุ่ม ⬇ ในแอปทีมได้ก้อนตรงกับที่สคริปต์ Drive ได้ (pickup_rows) ทุกตัวอักษร · คนละเดือนไทย = คนละก้อน', async () => {
