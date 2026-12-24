@@ -107,9 +107,9 @@
         t: out.length ? names(out, 'หมด') : low.length ? names(low, 'ใกล้หมด') : no ? 'ของหมด ' + no + ' อย่าง' : 'ของใกล้หมด ' + nl + ' อย่าง',
         s: no && nl ? 'ใกล้หมดอีก ' + nl + ' อย่าง' : no ? 'ยังไม่มีของใกล้หมดเพิ่ม' : 'ต่ำกว่าจุดสั่งแล้ว', href: 'store/#order', btn: c.head ? 'สั่งของ' : 'ดู' });
       if (arr(S.po).length) many(S.po, function (p) {
-        return { k: 'po', ic: 'st-delivery', tone: 'warn', t: p.sup + ' ส่งช้า ' + p.days + ' วัน', s: p.what.join(' · '), href: 'store/#order', btn: 'รับของ' };
-      }, 'ใบสั่งส่งช้า', 'store/#order');
-      else if (S.nPo) add({ k: 'po', ic: 'st-delivery', tone: 'warn', t: 'ใบสั่งเลยกำหนดส่ง ' + S.nPo + ' ใบ', s: 'ของยังมาไม่ครบ', href: 'store/#order', btn: 'รับของ' });
+        return { k: 'po', ic: 'st-delivery', tone: 'warn', t: p.sup + ' ส่งช้า ' + p.days + ' วัน', s: p.what.join(' · '), href: 'store/#order/recv', btn: 'รับของ' };
+      }, 'ใบสั่งส่งช้า', 'store/#order/recv');
+      else if (S.nPo) add({ k: 'po', ic: 'st-delivery', tone: 'warn', t: 'ใบสั่งเลยกำหนดส่ง ' + S.nPo + ' ใบ', s: 'ของยังมาไม่ครบ', href: 'store/#order/recv', btn: 'รับของ' });
       var eq = arr(S.eq), ne = eq.length || S.nEq || 0;
       if (ne) add({ k: 'eq', ic: 'tab-tools', tone: 'warn', t: eq.length === 1 ? eq[0].name + ' ยังไม่คืน' : 'อุปกรณ์เลยกำหนดคืน ' + ne + ' ชิ้น',
         s: eq.length === 1 ? (eq[0].holder ? eq[0].holder + 'ยืม · ' : '') + 'ครบกำหนด ' + dm(eq[0].due) : eq.length ? eq.slice(0, 3).map(function (e) { return e.name; }).join(' · ') : 'ตามคนยืมให้คืน', href: 'store/#eq', btn: 'ดู' });

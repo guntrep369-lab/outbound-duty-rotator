@@ -8,7 +8,7 @@
  * หน้าไม่ต้องแก้การสลับแท็บ: กดช่องในแผ่น = กดแท็บตัวจริง · แท็บไหนเปิด / ซ่อน ดูจาก class active, hidden, display ของแท็บเอง
  *
  *   <nav class="mod-subnav"><button class="mod-tab" data-page="kpi" data-more>…
- *   TeamTabs.tools(box)   แผ่นรวมปุ่มใน box (ปุ่ม ⋯ ของหัวเพจ: ส่งออก / พิมพ์ / ลิงก์ …) — กดแล้วปิดแผ่นก่อน ค่อยกดปุ่มตัวจริง
+ *   TeamTabs.tools(box, title)   แผ่นรวมปุ่มใน box (ปุ่ม ⋯ ของหัวเพจ: ส่งออก / พิมพ์ / ลิงก์ …) — กดแล้วปิดแผ่นก่อน ค่อยกดปุ่มตัวจริง
  *   TeamTabs.plan(list)   list = [{id, more, off, on}] → {fold, more:[…], cur}
  */
 (function (G) {
@@ -99,9 +99,9 @@
   }
 
   /** ปุ่ม ⋯ ของหัวเพจ — box = กล่องที่ปุ่มตัวจริงอยู่ (ปุ่ม ⋯ เองกับช่องเลือกไฟล์ไม่นับ) */
-  function tools(box) {
+  function tools(box, title) {
     var list = [].filter.call(box.querySelectorAll('button,a'), function (b) { return !isOff(b) && !b.classList.contains('mt-dots'); });
-    var t = titleOf(box);
+    var t = title || titleOf(box);
     if (list.length) sheet(t || 'ตัวเลือก', list, 'mt-list');
   }
 
