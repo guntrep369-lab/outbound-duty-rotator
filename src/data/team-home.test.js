@@ -232,3 +232,29 @@ describe('หน้าวันนี้ (index.html) — พนักงาน�
     expect(ft.slice(0, ft.indexOf('</div>'))).not.toContain('⭐');
   });
 });
+
+describe('🚚 ส่งมอบด่วนที่รูปยังค้างในมือถือ', () => {
+  it('ขึ้นบนสุด สีเหลือง · กดแล้วไปหน้าส่งมอบ (แอปส่งเอง) · ร้านปิด = ไม่มีแต้ม · ไม่มีของค้าง = ไม่ขึ้น', () => {
+    const x = todoOf(base(), CHAI, at(8, 13, 30), { pick: { n: 2 } });
+    expect(x.rows[0]).toMatchObject({ k: 'pick', label: 'ส่งรูปส่งมอบด่วน 2 คัน', hint: 'รูปยังอยู่ในมือถือนี้ · กดแล้วแอปส่งเอง', pts: 0, done: false, due: true, href: 'pickup/' });
+    expect(x.left).toBe(4);
+    expect(todoOf(base(), CHAI, at(8, 13, 30), { pick: { n: 0 } }).rows.map((r) => r.k)).not.toContain('pick');
+    expect(todoOf(base(), CHAI, at(8, 13, 30), { pick: null }).rows.map((r) => r.k)).not.toContain('pick');
+  });
+  it('ร้านเปิด: คันละ +5 (ตามที่ตั้ง) · เต็มเพดานเดือน = ไม่โชว์แต้ม · วันหยุดก็ยังขึ้น', () => {
+    const cfg = K.cfgOf({ auto: { on: true, start: '2026-12-01' } });
+    expect(todoOf(base(), CHAI, at(8, 13), { A: cfg.auto, evs: [], pick: { n: 3 } }).rows[0].pts).toBe(15);
+    expect(todoOf(base(), CHAI, at(8, 13), { A: cfg.auto, evs: [], pick: { n: 3 }, full: true }).rows[0].pts).toBe(0);
+    const off = K.cfgOf({ auto: { on: true, start: '2026-12-01', pick: 0 } });
+    expect(todoOf(base(), CHAI, at(8, 13), { A: off.auto, evs: [], pick: { n: 1 } }).rows[0].pts).toBe(0);
+    expect(todoOf(base(), MANOP, at(8, 13), { pick: { n: 1 } }).rows.map((r) => r.k)).toEqual(['pick']);   // นพหยุดวันอังคาร
+  });
+  it('หน้าวันนี้: อ่านของค้างในเครื่อง (PickupBox) ส่งให้แถว · โหลดสคริปต์ก่อน pickup-db.js', () => {
+    const html = read('team/index.html');
+    expect(html.indexOf('<script src="pickup/pickup-box.js">')).toBeGreaterThan(0);
+    expect(html.indexOf('<script src="pickup/pickup-box.js">')).toBeLessThan(html.indexOf('<script src="pickup/pickup-db.js">'));
+    expect(html).toContain("pick: PK.mine.length ? { n: PK.mine.length } : null");
+    expect(html).toContain('return i.uid === uid && i.mode === db.mode;');
+    expect(html).toContain('storeSum(); loadPts(); rmLoad(); fuelLoad(); pkLoad();');
+  });
+});

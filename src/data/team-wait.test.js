@@ -103,3 +103,29 @@ describe('หน้าวันนี้ (index.html)', () => {
     expect(m).toContain('@media screen and (max-width:640px){');
   });
 });
+
+describe('🚚 รูปส่งมอบด่วนยังไม่ครบ', () => {
+  it('ค้างในเครื่องนี้ = กดส่ง · ของเครื่องอื่น = ชื่อ (ไม่ซ้ำ ไม่เกิน 3) + เก่าสุด → หน้าส่งมอบชิปยังไม่ขึ้นครบ', () => {
+    const wait = [{ nick: 'บอล', day: '2026-12-20' }, { nick: 'ปลา', day: '2026-12-21' }, { nick: 'บอล', day: '2026-12-22' }, { nick: 'ก้อง', day: '2026-12-22' }, { nick: 'มด', day: '2026-12-23' }];
+    const r = W.build({ t: day, pick: { mine: 2, wait } });
+    expect(see({ t: day, pick: { mine: 2, wait } })).toEqual([
+      ['pickme', 'ส่งรูปส่งมอบด่วน 2 คัน', 'รูปยังอยู่ในมือถือนี้ · เปิดแล้วแอปส่งเอง', 'ส่ง'],
+      ['pick', 'รูปส่งมอบด่วนยังไม่ครบ 5 คัน', 'บอล · ปลา · ก้อง +1 · เก่าสุด 20 ธ.ค. · ให้เจ้าของมือถือเปิดหน้าส่งมอบด่วน', 'ดู'],
+    ]);
+    expect(r.rows.map((x) => [x.href, x.ic, x.tone])).toEqual([['pickup/', 'ic-pickup', 'warn'], ['pickup/#wait', 'ic-pickup', 'warn']]);
+    expect(r.n).toBe(2);
+  });
+  it('ไม่มีของค้าง = ไม่ขึ้น · ไม่รู้ชื่อก็ยังบอกจำนวน', () => {
+    expect(W.build({ t: day, pick: { mine: 0, wait: [] } }).rows).toEqual([]);
+    expect(see({ t: day, pick: { mine: 0, wait: [{ nick: '', day: '2026-12-23' }] } })).toEqual([
+      ['pick', 'รูปส่งมอบด่วนยังไม่ครบ 1 คัน', 'เก่าสุด 23 ธ.ค. · ให้เจ้าของมือถือเปิดหน้าส่งมอบด่วน', 'ดู']]);
+  });
+  it('หน้าวันนี้: อ่านบนฐานเฉพาะหัวหน้า / หัวหน้ากะ · ไม่นับคันที่อยู่ในเครื่องนี้ · ใช้ก้อนอ่านเดียวกับแต้ม · คอมขึ้นเป็นช่อง', () => {
+    expect(html).toContain('if (myMember() && !isStaff()) { try { wait = PickupDB.waitOf(await pkList(), Date.now()); }');
+    expect(html).toContain('return PK.wait.filter(function (r) { return PK.mine.indexOf(r.id) < 0; })');
+    expect(html).toContain('if (PK.mine.length || pw.length) c.pick = { mine: PK.mine.length, wait: pw };');
+    expect(html).toContain('picks = PickupDB.ptsOf(await pkList());');
+    expect(html).not.toContain('PickupDB.open(db).ptsRows()');
+    expect(html).toContain("fuelTile(t) + storeTile() + pickTile() + '</div>'");
+  });
+});

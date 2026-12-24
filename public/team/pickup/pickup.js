@@ -8,6 +8,7 @@
  *   APPS SLOTS EXTRA_MAX FILES_REQ          ชิปแอป · ช่องรูปบังคับ 3 ช่อง · รูปเพิ่มได้กี่ใบ · ไฟล์บังคับ
  *   orderIds(text) → ['CR-1234', …]        เลขออเดอร์ทุกตัวในข้อความที่วางจาก LINE (รูปเดียวกับ ShiftLog.errOrderId)
  *   addOrders(list, text, paste) → {list, added, dup, bad, none}   พิมพ์ / สแกน / วาง
+ *   seenBefore(orders, recs, self) → [{o, id, at, type, by}]   เลขที่เคยส่งมอบไปแล้ว (ครั้งล่าสุด) — เตือนส่งซ้ำ / ส่งผิดคัน
  *   normOrder(s) validOrder(s)
  *   fitSize(w, h, max) → {w, h}            ย่อรูปให้ด้านยาวไม่เกิน max
  *   nextQuality(bytes, q) → q | null       ไฟล์ใหญ่เกินเป้า ลดคุณภาพลงอีกขั้น
@@ -68,6 +69,28 @@
       cur.push(o); added.push(o);
     });
     return { list: cur, added: added, dup: dup, bad: bad, none: !!paste && !got.length };
+  }
+  /**
+   * เลขออเดอร์ในฟอร์มที่เคยส่งมอบไปแล้ว — เทียบกับรายการที่โหลดไว้ (บนฐาน + ที่ค้างในเครื่อง)
+   * self = id ของฟอร์มนี้ (ไม่นับตัวเอง) · คืนครั้งล่าสุดของแต่ละเลข ตามลำดับในฟอร์ม
+   */
+  function seenBefore(orders, recs, self) {
+    var last = {};
+    (recs || []).forEach(function (r) {
+      if (!r || !r.id || r.id === self) return;
+      var t = Date.parse(r.at || r.dev_at) || 0;
+      (r.orders || []).forEach(function (o) {
+        var k = normOrder(o);
+        if (!last[k] || t > last[k].t) last[k] = { t: t, r: r };
+      });
+    });
+    var out = [];
+    (orders || []).forEach(function (o) {
+      var k = normOrder(o), x = last[k];
+      if (!x || out.some(function (y) { return y.o === k; })) return;
+      out.push({ o: k, id: x.r.id, at: x.r.at || x.r.dev_at || null, type: typeText(x.r), by: str(x.r.by) });
+    });
+    return out;
   }
 
   /* ── รูป ── */
@@ -252,7 +275,7 @@
 
   G.TeamPickup = {
     APPS: APPS, SLOTS: SLOTS, EXTRA_MAX: EXTRA_MAX, ORDER_MAX: ORDER_MAX, FILES_REQ: FILES_REQ, KEEP_MS: KEEP_MS, Q_STEPS: Q_STEPS, Q_MAX_BYTES: Q_MAX_BYTES,
-    orderIds: orderIds, addOrders: addOrders, normOrder: normOrder, validOrder: validOrder,
+    orderIds: orderIds, addOrders: addOrders, seenBefore: seenBefore, normOrder: normOrder, validOrder: validOrder,
     fitSize: fitSize, nextQuality: nextQuality, stampLines: stampLines, whenText: whenText, dayKey: dayKey,
     linkOk: linkOk, appName: appName, receiverOf: receiverOf, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
     match: match, chipOf: chipOf, expired: expired, syncOne: syncOne, syncAll: syncAll, purge: purge, fail: fail,

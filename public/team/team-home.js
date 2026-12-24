@@ -100,7 +100,8 @@
    * รายการต้องทำวันนี้ — {rows, left, earned, allDone}
    * @param o {R, emp, now, my: myDay(…), A: cfg.auto ถ้าเข้าร่วมร้านแลกแต้ม (ไม่งั้น null = ไม่โชว์แต้ม),
    *           evs: แต้มลงข้อมูลของฉัน (TeamPts.events กรองแล้ว), full: เต็มเพดานเดือนนี้,
-   *           fuel: {done, hint}|null (เป็นเวรเติมน้ำมันวันนี้), rm: ชวนเปิดรับเตือนปิดกะ}
+   *           fuel: {done, hint}|null (เป็นเวรเติมน้ำมันวันนี้), rm: ชวนเปิดรับเตือนปิดกะ,
+   *           pick: {n}|null (🚚 ส่งมอบด่วนที่รูปยังค้างในมือถือเครื่องนี้ — ขึ้นบนสุดจนส่งครบ)}
    * rows: [{k, ic, label, hint, pts (ยังได้), got (ได้แล้ว), late, done, due, href}] — ยังไม่เสร็จก่อน เสร็จแล้วจมลงล่าง
    *   แถว OT มี day (วันของ OT) · y = OT เมื่อวาน · sh = กะที่ OT นับ · none = โชว์ปุ่ม "ไม่มี" ในแถว (กดทีเดียวจบ)
    *   OT เมื่อวาน: เมื่อวานเข้ากะ ยังไม่ตอบ → ขึ้นบนสุด จนตอบ / เลยเวลาได้แต้ม (TeamPts.otDue · ร้านปิดขึ้นทั้งวัน)
@@ -116,6 +117,9 @@
       var a = log['otans-' + day + '-' + emp], h = Number(asObj(R.ot)[day + '|' + emp]) || 0;
       return { done: !!(a && a.kind === 'otans') || h > 0, h: a && typeof a.h === 'number' ? a.h : h };
     }
+    // 🚚 ส่งมอบด่วนที่รูปยังอยู่ในเครื่องนี้ — ส่งขึ้นครบถึงได้แต้ม และหลักฐานไม่หายถ้ามือถือหาย · เปิดหน้าส่งมอบแล้วแอปส่งเอง
+    if (o.pick && o.pick.n > 0) rows.push({ k: 'pick', ic: '📷', label: 'ส่งรูปส่งมอบด่วน ' + o.pick.n + ' คัน', hint: 'รูปยังอยู่ในมือถือนี้ · กดแล้วแอปส่งเอง',
+      pts: A && A.on && A.pick > 0 && !o.full ? A.pick * o.pick.n : 0, got: 0, late: false, done: false, due: true, href: 'pickup/' });
     // OT เมื่อวานที่ยังไม่ตอบ — ลืมกดวันเดียวยังตามกดได้แต้ม
     var y = addD(d, -1), ym = dayOf(R, emp, y).mine, yo = ym.length ? otOf(y) : null;
     if (yo && !yo.done) {
