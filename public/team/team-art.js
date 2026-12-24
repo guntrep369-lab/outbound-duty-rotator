@@ -15,6 +15,7 @@
  * TeamArt.itemImg(name, kind)    รูปของในคลังของใช้ตามชนิด · skillArt(id) / rewardArt(id) แสตมป์ทักษะ / ของรางวัล
  * TeamArt.pickImg(kind, id)     รูปบนปุ่มเลือก — kind: rs ติดเพราะ · et ผิดแบบไหน · ew เกิดตอน · lv ลา / ขาด / สาย / OT
  * TeamArt.taskArt(t) / taskImg(t) รูปงานหัวหน้าแทน emoji (หัวหน้าเปลี่ยน emoji เอง = ใช้ของหัวหน้า)
+ * TeamArt.mineImg(av, pose)      น้องกล่องของฉันตาม avatar ที่เลือก — pose: hello / party / sleep · mascot(im, av) = เปลี่ยนรูปทักทายที่อยู่ในหน้าแล้ว
  * TeamArt.season(t)              ช่วงเทศกาล 'ny' | 'cny' | 'songkran' | 'loy' ('' = วันปกติ) — url() / seasonImgs() ใช้รูปชุดนั้นเอง
  */
 (function (G) {
@@ -50,6 +51,13 @@
     // น้องกล่องบอกสถานะ
     'mood-offline', 'mood-error', 'mood-notfound', 'mood-party', 'mood-sleep', 'mood-search',
   ];
+
+  /* น้องกล่องของฉัน: avatar ที่เลือก (av-01 … av-16 · team-shell.js) แทนน้องกล่องสีม่วงในหน้าวันนี้
+     ทักทาย = รูป avatar เอง · ฉลอง / นอน = av-xx-party / av-xx-sleep · ยังไม่เลือก = ชุดเดิม (แต่งตัวตามเดือน / เทศกาล) */
+  var POSES = { hello: 'mascot-hello', party: 'mood-party', sleep: 'mood-sleep' };
+  function avOk(a) { return typeof a === 'string' && /^av-(0[1-9]|1[0-6])$/.test(a); }
+  function mine(avatar, pose) { return !avOk(avatar) ? POSES[pose] || '' : pose === 'hello' ? avatar : POSES[pose] ? avatar + '-' + pose : ''; }
+  for (var av = 1; av <= 16; av++) ['party', 'sleep'].forEach(function (p) { NAMES.push(mine('av-' + ('0' + av).slice(-2), p)); });
 
   /* ปุ่มเลือกในสมุดกะ / หน้าวันนี้ + ช่องสรุปการลา — รูป = <ชนิด>-<รหัสตัวเลือก> (at_in → rs-at-in)
      รหัสที่ไม่อยู่ในรายการ (อื่น ๆ / ไม่รู้ / ที่เพิ่มทีหลัง) = มีแต่ตัวหนังสือเหมือนเดิม */
@@ -177,6 +185,26 @@
   function img(name, cls, fallback) {
     var err = fallback ? "this.onerror=null;this.src='" + esc(fallback) + "'" : 'this.remove()';
     return '<img' + (cls ? ' class="' + esc(cls) + '"' : '') + ' src="' + esc(url(name)) + '" alt="" decoding="async" onerror="' + err + '">';
+  }
+
+  /** <img> น้องกล่องของฉันในท่านั้น — รูปของ avatar โหลดไม่ขึ้น = กลับเป็นน้องกล่องเดิม */
+  function mineImg(avatar, pose, cls) { return img(mine(avatar, pose), cls, avOk(avatar) ? url(POSES[pose]) : ''); }
+
+  /** รูปทักทายที่อยู่ในหน้าแล้ว → avatar ของฉัน ('' = น้องกล่องเดิมตามเดือน / เทศกาล)
+   *  เปลี่ยนเป็น <img> ตัวใหม่ (onerror ของหน้ากลับมาครบ) · เหมือนเดิมอยู่แล้วไม่แตะ · คืน <img> ที่อยู่ในหน้าตอนนี้ */
+  function mascot(im, avatar, t) {
+    var a = avOk(avatar) ? avatar : '';
+    if (!im || !im.parentNode || (im.getAttribute('data-av') || '') === a) return im;
+    var n = im.cloneNode(false);
+    n.classList.remove('img-gone');
+    n.setAttribute('data-av', a);
+    n.setAttribute('src', BASE + (a || POSES.hello) + '.webp');
+    if (a) {
+      var old = n.onerror;
+      n.onerror = function () { n.onerror = old; n.src = url(POSES.hello, t); };
+    } else seasonImgs(n, t);
+    im.parentNode.replaceChild(n, im);
+    return n;
   }
 
   /** <img> บนปุ่มเลือก (ไม่มีรูป = '') — ข้อความบนปุ่มยังอยู่ครบ รูปโหลดไม่ขึ้นก็แค่หายไป */
@@ -363,6 +391,6 @@
     else start();
   }
 
-  G.TeamArt = { NAMES: NAMES, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons,
+  G.TeamArt = { NAMES: NAMES, POSES: POSES, mine: mine, mineImg: mineImg, mascot: mascot, MEDALS: MEDALS, TABS: TABS, BTNS: BTNS, url: url, img: img, empty: empty, medal: medal, medalImg: medalImg, load: load, band: band, tabIcons: tabIcons, btnIcons: btnIcons,
     SEASON: SEASON, SEASONS: SEASONS, MOVING: MOVING, season: season, newYear: newYear, seasonal: seasonal, seasonImgs: seasonImgs, MONTHLY: MONTHLY, PICK: PICK, TASKS: TASKS, pickArt: pickArt, pickImg: pickImg, taskArt: taskArt, taskImg: taskImg, itemArt: itemArt, itemImg: itemImg, skillArt: skillArt, rewardArt: rewardArt };
 })(typeof window !== 'undefined' ? window : globalThis);

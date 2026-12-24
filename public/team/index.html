@@ -1029,10 +1029,13 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   };
   /** แท็บจาก # ในที่อยู่ — เมนูข้างเป็นลิงก์ #home #team #setup (#import = ปุ่มยกข้อมูลจากหน้าตารางกะ) */
   function tabFromHash() { var h = location.hash; return h === '#team' ? 'team' : h === '#tasks' ? 'tasks' : (h === '#setup' || h === '#import') ? 'setup' : 'home'; }
+  /** avatar ที่เลือกไว้ ('' = ยังไม่เลือก) — น้องกล่องในหน้าวันนี้เปลี่ยนตาม (TeamArt.mascot / mineImg) */
+  function myAv() { return (sess && sess.avatar) || ''; }
   /** เลือกรูปประจำตัว (หน้าต่างใน team-shell.js) — จำไว้กับบัญชี */
   async function setAvatar(id) {
     try { id = await db.setAvatar(id); } catch (e) { throw new Error(errText(e)); }
     if (sess) { if (id) sess.avatar = id; else delete sess.avatar; }
+    if (tab === 'home') renderHome(); else if (tab === 'tasks') renderTasks();
   }
   /** เมนูข้างแบบ WMS (team-shell.js) — วาดใหม่ทุกครั้งที่แท็บ / ชื่อ / คำขอเปลี่ยน */
   function shell() {
@@ -1320,6 +1323,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     hwMode();
     [].forEach.call(document.querySelectorAll('[data-go]'), function (a) { a.href = a.getAttribute('data-go') + '/' + Q + (a.getAttribute('data-h') || ''); });
     var now = new Date(), d = readKey(STORE_KEY), t = d && TD ? TD.build(d, now) : null, m = myMember(), staff = isStaff() && !!window.TeamHome;
+    if (window.TeamArt) TeamArt.mascot(document.querySelector('.td-mascot'), myAv());
     $('td-greet').textContent = staff ? 'สวัสดี ' + (myNick(d) || (m && m.name) || '') : (TD ? TD.greet(now) : 'สวัสดี') + (m && m.name ? ' ' + m.name : '');
     $('td-date').innerHTML = esc(TD ? TD.dateText(now) : '') + (t && t.holiday ? '<span class="td-hol">' + esc(t.holiday) + '</span>' : '') + (t && !headPh() ? tdNotes(t) : '');
     $('td-nts').innerHTML = t && headPh() ? tdNotes(t, true) : '';
@@ -1555,7 +1559,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       return '<a class="' + cls + '" href="' + esc(hmHref(r.href)) + '">' + inner + '</a>';
     }
     var rm = x.rows.filter(function (r) { return r.k === 'rm'; })[0], todo = '';
-    if (x.allDone) todo = '<div class="hm-ok">' + (window.TeamArt ? TeamArt.img('mood-party', '') : '') + '<span>✓ เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</span>' +
+    if (x.allDone) todo = '<div class="hm-ok">' + (window.TeamArt ? TeamArt.mineImg(myAv(), 'party') : '') + '<span>✓ เสร็จหมดแล้ว' + (A && x.earned > 0 ? ' · วันนี้ +' + x.earned + ' แต้ม' : '') + '</span>' +
       (qkOn() ? '<button type="button" class="hm-okb" data-qk-show aria-expanded="' + qkShow + '">' + (qkShow ? 'ซ่อน' : 'ดู / แก้') + '</button>' : '') + '</div>' +
       (rm ? '<div class="hm-card">' + rowHtml(rm) + '</div>' : '');
     if (x.allDone && qkShow) todo += '<div class="hm-card">' + x.rows.filter(function (r) { return r.done; }).map(rowHtml).join('') + '</div>';
@@ -1585,7 +1589,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         }).join('') + (my.orders ? '<div class="hm-sub">วันนี้ <b>' + n(my.orders.orders) + '</b> ออเดอร์</div>' : '')
         : my.leave ? '<div class="hm-me-t"><b>วันนี้คุณ' + esc(my.leave.label) + '</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div>'
         : my.noPeriod ? '<div class="hm-me-t"><b>ยังไม่มีตารางกะของวันนี้</b></div><div class="hm-sub">รอหัวหน้าตั้งคาบในตารางกะ</div>'
-        : '<div class="hm-off">' + (window.TeamArt ? TeamArt.img('mood-sleep', '') : '') + '<div><div class="hm-me-t"><b>วันนี้หยุด</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div></div></div>';
+        : '<div class="hm-off">' + (window.TeamArt ? TeamArt.mineImg(myAv(), 'sleep') : '') + '<div><div class="hm-me-t"><b>วันนี้หยุด</b></div><div class="hm-sub">' + nx.label + ': ' + nxText(nx) + '</div></div></div>';
       day = '<div class="hm-card"><div class="hm-h"><b>กะของฉัน</b></div><div class="hm-me">' + body + '</div>' +
         my.others.map(function (o) { return '<a class="hm-oth" href="roster/' + Q + '"><span>' + esc(o.name) + ' ' + esc(o.time) + '</span><span>' + o.n + ' คน ›</span></a>'; }).join('') + '</div>';
     }
@@ -2153,7 +2157,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function tkIco(t) { return window.TeamArt && TeamArt.taskImg ? TeamArt.taskImg(t) : esc(t.icon); }
   function allDone(d) {
     var nx = TK.next(d, new Date());
-    return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.img('mood-party') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
+    return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.mineImg(myAv(), 'party') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
       (nx ? 'งานถัดไป ' + esc(nx.task.name) + ' · ' + esc(TK.dText(nx.due)) : 'ไม่มีงานค้าง') + '</span></div></div>';
   }
   function taskRow(o) {
