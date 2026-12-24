@@ -132,7 +132,7 @@
     if (F && F.hr) add({ k: 'hr', ic: 'tab-print', t: 'ส่งใบเติมน้ำมันให้ HR ใน ' + F.hr, s: 'ส่งแล้วไม่ต้องทำอะไร แถวนี้หายเองเมื่อเลยกำหนด', href: 'fuel/#doc', btn: 'พิมพ์' });
 
     many(arr(c.tasks), function (o) {
-      return { k: 'task', ic: 'btn-pin', tone: o.state === 'late' ? 'bad' : '', t: o.name, s: 'งานหัวหน้า · ' + o.when, href: '#tasks', do: 'tick', key: o.key };
+      return { k: 'task', ic: o.ic || 'btn-pin', tone: o.state === 'late' ? 'bad' : '', t: o.name, s: 'งานหัวหน้า · ' + o.when, href: '#tasks', do: 'tick', key: o.key };
     }, 'งานหัวหน้า', '#tasks', 1);        // ติ๊กแล้วงานถัดไปขึ้นมาแทน — กะวันนี้จะได้ไม่ถูกดันลงไปไกล
     return { n: n, rows: rows, more: more };
   }
