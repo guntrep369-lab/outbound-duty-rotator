@@ -782,7 +782,7 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
   });
 
   it('ไม่ต่อ Firebase / ไม่มีกุญแจของใคร · ของตัวอย่างในโหมดซ้อมเป็นของสมมติ', () => {
-    for (const f of ['team/store/index.html', 'team/store/store.js', 'team/store/store-db.js']) {
+    for (const f of ['team/store/index.html', 'team/store/store.js', 'team/store/store-db.js', 'team/store/store-phone.js']) {
       const s = read(f);
       expect(s, f).not.toMatch(/firebase|apiKey|AIza[0-9A-Za-z_-]{10}|service_role/i);
       expect(s, f).not.toMatch(/[\u0E80-\u0EFF]/);   // ไม่มีตัวอักษรลาวปน

@@ -30,6 +30,7 @@
 <script src="../team-art.js"></script><!-- แถบหัวน้องกล่องบนรูปใบสั่งส่ง LINE -->
 <script src="store-db.js"></script>
 <script src="store.js"></script>
+<script src="store-phone.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -425,7 +426,106 @@ html.qk-on{overflow:hidden}
   .form{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
   .wrap{max-height:none}
   .t td,.t th{padding:6px 6px}
+  /* ตารางที่พับเป็นการ์ด (.pcard ใน team-ui.js) ในกรอบตารางของหน้านี้ */
+  .wrap>table.pcard>tbody>tr{padding:10px}
+  html table.pcard>tbody>tr>td.hide-sm{display:none}
 }
+/* ── รายการบนมือถือ (store-phone.js) — 1 อย่าง = 1 แถว ค้นหา + ตัวกรองแถวเดียว ปุ่มอื่นอยู่ใน ⋯ หัวเพจ · จอใหญ่ไม่เห็นอะไรในกลุ่มนี้ ── */
+.mt-dots,.ph-only,.ph-tools{display:none}
+.mt-dots[hidden],.ph-only[hidden]{display:none!important}
+.st-tools{display:contents}
+.mm-tap{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;-webkit-tap-highlight-color:transparent}
+button.mm-tap,label.mm-tap{cursor:pointer}
+.mm-tap:focus-visible{outline:2px solid var(--wms-primary);outline-offset:4px;border-radius:6px}
+.mm-tap input[type=checkbox]{width:22px;height:22px;flex-shrink:0;margin:0}
+.mm-ic{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border-radius:10px;background:var(--mute-bg);font-size:20px}
+.mm-nm i{font-style:normal;font-weight:400;color:var(--wms-muted)}
+.mm-nm .tag{padding:1px 8px;margin-right:2px}
+.mm-nm em{font-style:normal;font-weight:600;color:var(--info)}
+.mm-nm em.k-out{color:var(--warn)} .mm-nm em.k-in,.mm-nm em.k-ret{color:var(--ok)} .mm-nm em.k-undo{color:var(--mute)}
+.mm-warn{color:var(--warn);font-weight:600}
+.mm-qt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;font-size:12.5px;color:var(--wms-muted);font-variant-numeric:tabular-nums}
+.mm-qt b{font-size:18px;font-weight:700;color:var(--wms-text)}
+.mm-qt .neg b,.mm-qt .pos b{color:inherit}
+.mm-go{flex-shrink:0;color:var(--wms-faint);transition:transform .15s}
+.mm-tap[aria-expanded=true] .mm-go{transform:rotate(90deg)}
+.mm-it.gone .mm-nm b,.mm-it.gone .mm-qt b{text-decoration:line-through;color:var(--wms-faint)}
+.mm-det{flex:1 0 100%;padding:10px 0 2px;border-top:1px dashed var(--wms-border)}
+.mm-ln{list-style:none;margin:0;padding:0;font-size:14px}
+.mm-ln li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--wms-border)}
+.mm-ln li:last-child{border-bottom:0}
+.mm-ln small{display:block;line-height:1.6}
+.mm-ln b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mm-day{font-size:13px;font-weight:700;color:var(--wms-muted);margin:14px 2px 6px}
+.mm-day:first-child{margin-top:0}
+.ph-sum{flex:1;min-width:0} .ph-sum b{display:block;font-size:15px} .ph-sum small{font-size:12.5px;color:var(--wms-muted)}
+@media (max-width:600px){
+  .ph-only{display:block}
+  .chips.ph-only{display:flex;margin-bottom:10px}
+  /* แถวค้นหา: ช่องค้นหากว้างเท่าที่เหลือ + ช่องเลือก (หมวด / ประเภท / ช่วงวัน) */
+  .bar .srch{flex:1 1 0;width:auto;min-width:0;min-height:44px;border-radius:12px}
+  .bar select.ph-only{flex:none;width:122px;min-height:44px;border-radius:12px;text-overflow:ellipsis}
+  #p-stock>.bar>.sp,#p-eq>.bar>.sp,#p-log>.bar>.sp,#s-cats,#e-types,#l-chips,#s-btns,#e-btns,.st-tools{display:none}
+  #s-chips,#e-chips{flex:1 0 100%}
+  #s-chips .chip,#e-chips .chip,#o-ph .chip,#o-pochips .chip{min-height:38px;padding:4px 13px;font-size:13.5px}
+  .mm-list{border-radius:14px}
+  .mm-it{padding:7px 12px;min-height:58px}
+  .mm-it>.btn{min-width:56px;justify-content:center}
+  .mm-it>:is([data-undo],[data-link]){min-width:44px;min-height:44px;margin:0 -6px;padding:0;border-color:transparent;background:none;color:var(--wms-muted);font-size:20px}
+  .mm-it.off{opacity:.6}
+  .mm-det .acts{margin:0 0 10px} .mm-det .acts .btn{flex:1 1 auto;min-height:44px;justify-content:center}
+  .mm-det .kv{grid-template-columns:auto 1fr auto 1fr;gap:6px 10px}
+  .mm-det>div>.acts{order:-1;flex:1 0 100%;margin:0}
+  .mm-det .po-dacts .btn{flex:1 1 100%;min-height:44px;justify-content:center}
+  .mm-step.sm{gap:0;border:1px solid var(--wms-border2);border-radius:12px;overflow:hidden}
+  .mm-step.sm button{width:38px;height:44px;border:0;border-radius:0;font-size:20px;color:var(--wms-primary)}
+  .mm-step.sm input{width:54px;height:44px;border:0;border-radius:0;font-size:16px;padding:0;outline-offset:-2px}
+  /* นับ / ตรวจ: ชิปกรองไม่ต้องใช้ · ยอดรวมเต็มแถว ปุ่มเต็มแถวใต้ลงมา */
+  #p-stock:has(>#s-mode:not([hidden])) #s-chips,#p-eq:has(>#e-mode:not([hidden])) #e-chips{display:none}
+  :is(#s-body,#e-body) .sticky-foot>.muted{flex:1 0 100%} :is(#s-body,#e-body) .sticky-foot>.sp{display:none}
+  :is(#s-body,#e-body) .sticky-foot>.btn{flex:1;min-height:46px;justify-content:center} :is(#s-body,#e-body) .sticky-foot>.btn.pri{flex:2;font-size:15px}
+  .ph-foot{flex-wrap:nowrap;margin-top:8px} .ph-foot .btn{min-height:46px;padding:6px 18px;font-size:15px;border-radius:12px}
+  .ph-more{display:flex;width:100%;justify-content:center;margin-top:4px;min-height:44px;border-color:transparent;background:none;color:var(--wms-primary);font-size:14px;font-weight:600}
+  /* สั่งซื้อ: ชิปแถวเดียวแทนปุ่ม 4 ปุ่ม · ช่วงวันที่ใช้คิดอยู่ใน ⋯ · ดูทีละเรื่อง */
+  #o-mode,#p-order>.bar>.ib,#o-normal>.bar,#o-chips,#o-mk,#pr-mk,.o-pos>.h3,.o-pos>.bar{display:none}
+  #p-order>.bar:has(#o-nudge:empty){display:none}
+  #o-nudge,.pr-nudge{flex:1;min-height:40px;text-align:left}
+  #p-order[data-v=recv]>.bar{display:none}
+  #p-order.set #o-normal>.bar{display:flex}
+  #pr-days,.pr-rate.quiet{display:none} #pr-daysel{width:100%;min-height:44px;margin-bottom:8px;border-radius:12px}
+  #p-order[data-v=recv] #o-normal,#p-order:is([data-v=promo],[data-v=sup],[data-v=safe]) .o-pos{display:none}
+  #p-order[data-v=recv] .o-pos>.bar{display:flex}
+  /* ประวัติ: แถวสอง = ของใช้ | อุปกรณ์ + แบบรายการ · วันที่ขึ้นเมื่อเลือกวันเอง */
+  #l-side{order:3;flex:1 1 calc(100% - 130px)} #l-side button{flex:1;padding:7px 6px;min-height:44px} #l-kind{order:4}
+  #p-log>.bar>#l-q{order:1;flex:1 1 calc(100% - 130px)} #l-rng{order:2} #p-log>.bar>:is(#l-from,#l-to,.muted){order:5}
+  #p-log>.bar>#l-from,#p-log>.bar>#l-to{flex:1 1 0;min-width:0}
+  #p-log:not(.pick)>.bar>:is(#l-from,#l-to,.muted){display:none}
+}
+@media screen and (max-width:640px){   /* ตารางที่ต้องกรอกบนมือถือ = การ์ด (.pcard): นับ · ตรวจอุปกรณ์ · รับของตามใบ · วันโปร */
+  html .t input.cell,html .t select.cell{min-height:40px}
+  html .cnt-t>tbody>tr>td:nth-child(4)::before{content:'ในระบบ '}
+  html .cnt-t>tbody>tr{grid-template-columns:1fr 92px 64px;gap:0 10px}
+  html .cnt-t>tbody>tr>td:nth-child(1){grid-area:1/1} html .cnt-t>tbody>tr>td:nth-child(4){grid-area:2/1;text-align:left;font-size:12.5px;color:var(--wms-muted)}
+  html .cnt-t>tbody>tr>td:nth-child(5){grid-area:1/2/3/3} html .cnt-t>tbody>tr>td:nth-child(6){grid-area:1/3/3/4}
+  .cnt-t .nm{font-size:15px} .cnt-t .cell{min-height:44px!important;font-size:18px!important;font-weight:700!important;text-align:center!important}
+  html .chk-t>tbody>tr{grid-template-columns:auto 1fr;gap:6px 10px}
+  html .chk-t>tbody>tr>td:nth-child(2){font-size:14px} html .chk-t>tbody>tr>td:nth-child(5){grid-column:1/2} html .chk-t>tbody>tr>td:nth-child(6){grid-column:2/3}
+  .chk-t .seg button{min-height:44px} .chk-t .cell{min-height:44px!important}
+  html .rv-t>tbody>tr{grid-template-columns:repeat(3,auto) 1fr 110px}
+  html .rv-t>tbody>tr>td:first-child{grid-column:1/-1;font-size:15px;font-weight:600} html :is(.rv-t,.pr-t)>tbody>tr>td.num{text-align:left} html .rv-t>tbody>tr>td:last-child{grid-column:5}
+  html .rv-t .cell{min-height:44px;font-size:17px;font-weight:700}
+  html .pr-t>tbody>tr{grid-template-columns:repeat(3,1fr);gap:8px 10px;position:relative}
+  html .pr-t>tbody>tr>td:has(>.nm){grid-column:1/-1;grid-row:1;font-size:15px} html .pr-t>tbody>tr>.ctr{position:absolute;right:10px;top:10px} html .pr-t>tbody>tr:has(>.ctr)>td:has(>.nm){padding-right:34px}
+  html .po-t>tbody>tr{grid-template-columns:repeat(3,1fr);gap:8px 10px;position:relative;padding:10px}
+  html .po-t>tbody>tr>td:first-child{grid-column:1/-1;min-width:0!important} html .po-t>tbody>tr:has(.x)>td:first-child{padding-right:44px}
+  html .po-t>tbody>tr>td:last-child{position:absolute;right:6px;top:10px} html .po-t>tbody>tr>td.nil,html .po-t>tfoot{display:none}
+  html .po-t .x{width:40px;height:40px} html .po-t>tbody>tr>td.num{text-align:left} html .po-t .cell,html .po-t .cell.po-r{width:100%;min-height:44px}
+  .dlg-h .x{width:40px;height:40px;margin:-6px -8px -6px 0;font-size:18px} .po-d .inp,.po-d .x{min-height:40px} .po-d .x{width:36px} .po-in .inp,.po-in .seg button{min-height:42px}
+  .ib{position:relative} .ib::after{content:'';position:absolute;inset:-9px}
+  .pr-t input[type=checkbox]{width:22px;height:22px} html .pr-t>tbody>tr>td[data-l="สั่งภายใน"]{white-space:normal!important}
+  #mo-body .two>.box{min-width:0} #mo-body .two .t td:first-child{white-space:normal;overflow-wrap:anywhere}
+}
+@media (max-width:379px){ .mm-it:has(.mm-step.sm) :is(.ta-item,.mm-ic){display:none} }
 </style>
 <link rel="stylesheet" href="../team-dark.css">
 </head>
@@ -446,6 +546,7 @@ html.qk-on{overflow:hidden}
         </div>
       </div>
       <span id="st-state" class="st-state"></span>
+      <button type="button" class="mt-dots" id="st-dots" aria-haspopup="dialog" aria-label="ปุ่มอื่นของหน้านี้" hidden>⋯</button>
     </div>
     <nav class="mod-subnav" id="tabs">
       <button type="button" class="mod-tab active" data-page="stock">📦 สต๊อก</button>
@@ -463,9 +564,10 @@ html.qk-on{overflow:hidden}
 <section id="p-stock" class="page on">
   <div class="bar">
     <input id="s-q" class="srch" type="search" placeholder="ค้นหา ชื่อ / บาร์โค้ด / ที่เก็บ" aria-label="ค้นหาของ">
+    <select id="s-catsel" class="inp ph-only" aria-label="หมวด"></select>
     <div id="s-chips" class="chips"></div>
     <span class="sp"></span>
-    <span id="s-btns" class="chips"></span>
+    <span id="s-btns" class="chips" data-tools></span>
   </div>
   <div id="s-cats" class="chips" style="margin-bottom:10px"></div>
   <div id="s-mode" class="note" hidden></div>
@@ -518,9 +620,10 @@ html.qk-on{overflow:hidden}
 <section id="p-eq" class="page">
   <div class="bar">
     <input id="e-q" class="srch" type="search" placeholder="ค้นหา รหัส / ชื่อ / S/N / คนยืม" aria-label="ค้นหาอุปกรณ์">
+    <select id="e-typesel" class="inp ph-only" aria-label="ประเภท"></select>
     <div id="e-chips" class="chips"></div>
     <span class="sp"></span>
-    <span id="e-btns" class="chips"></span>
+    <span id="e-btns" class="chips" data-tools></span>
   </div>
   <div id="e-types" class="chips" style="margin-bottom:10px"></div>
   <div id="e-mode" class="note" hidden></div>
@@ -529,6 +632,8 @@ html.qk-on{overflow:hidden}
 
 <!-- ═══ สั่งซื้อ ═══ -->
 <section id="p-order" class="page">
+  <div id="o-ph" class="chips ph-only"></div>
+  <div id="o-tools" class="ph-tools" data-tools><button type="button" class="btn" data-pha="new" id="o-new2" hidden>＋ ใบสั่งใหม่</button><button type="button" class="btn" data-om="safe">🛡 จุดสั่ง</button><button type="button" class="btn" data-om="sup">🏅 คะแนนร้าน</button><button type="button" class="btn" data-pha="set">📅 ช่วงวันที่ใช้คิด</button><button type="button" class="btn" data-info="plan">💡 คิดยังไง</button></div>
   <div class="bar">
     <div class="seg" id="o-mode"><button type="button" data-om="plan" class="on">📦 ใช้ปกติ</button><button type="button" data-om="promo">🎉 วันโปร</button><button type="button" data-om="sup">🏅 คะแนนร้าน</button><button type="button" data-om="safe">🛡 จุดสั่ง</button></div>
     <button type="button" class="ib" data-info="plan" aria-label="คิดยังไง">i</button>
@@ -560,6 +665,7 @@ html.qk-on{overflow:hidden}
   <div id="o-plan"></div>
   </div>
   <div id="o-promo" hidden>
+    <select id="pr-daysel" class="inp ph-only" aria-label="วันโปร"></select>
     <div id="pr-days" class="chips pr-days"></div>
     <div id="pr-fc"></div>
     <div class="bar">
@@ -586,9 +692,11 @@ html.qk-on{overflow:hidden}
     </div>
     <div id="sp-body"></div>
   </div>
+  <div class="o-pos">
   <div class="h3">ใบสั่งซื้อ <span class="sp"></span><button type="button" class="btn" id="o-new" hidden>＋ ใบสั่งใหม่</button></div>
   <div class="bar"><div id="o-pochips" class="chips"></div></div>
   <div id="o-list"></div>
+  </div>
 </section>
 
 <!-- ═══ ประวัติ ═══ -->
@@ -599,8 +707,10 @@ html.qk-on{overflow:hidden}
     <span class="muted">ถึง</span>
     <input id="l-to" class="inp" type="date" aria-label="ถึงวันที่">
     <input id="l-q" class="srch" type="search" placeholder="ค้นหา ของ / คน / เอกสาร" aria-label="ค้นหาประวัติ">
+    <select id="l-rng" class="inp ph-only" aria-label="ช่วงวัน"><option value="7">7 วัน</option><option value="30">30 วัน</option><option value="m0">เดือนนี้</option><option value="m1">เดือนก่อน</option><option value="x">เลือกวันเอง</option></select>
+    <select id="l-kind" class="inp ph-only" aria-label="แบบรายการ"></select>
     <span class="sp"></span>
-    <button type="button" class="btn" id="l-csv">⬇ Excel</button>
+    <span class="st-tools" id="l-tools" data-tools><button type="button" class="btn" id="l-csv">⬇ Excel</button></span>
   </div>
   <div id="l-chips" class="chips" style="margin-bottom:10px"></div>
   <div id="l-body"></div>
@@ -613,8 +723,8 @@ html.qk-on{overflow:hidden}
     <b id="mo-label" style="font-size:15px;min-width:130px;text-align:center"></b>
     <button type="button" class="btn" id="mo-next" aria-label="เดือนถัดไป">›</button>
     <span class="sp"></span>
-    <button type="button" class="btn" id="mo-csv">⬇ Excel</button>
-    <button type="button" class="btn" id="mo-print">🖨 พิมพ์</button>
+    <span class="st-tools" id="mo-tools" data-tools><button type="button" class="btn" id="mo-csv">⬇ Excel</button>
+    <button type="button" class="btn" id="mo-print">🖨 พิมพ์</button></span>
   </div>
   <div id="mo-body"></div>
 </section>
@@ -674,12 +784,12 @@ html.qk-on{overflow:hidden}
   var UI = {
     tab: 'stock', s: { q: '', chip: 'all', cat: '', open: {} }, sMode: '', count: {}, cday: '', edit: null,
     e: { q: '', chip: 'all', type: '' }, eMode: '', check: {}, eedit: null,
-    o: { mode: 'plan', chip: 'need', days: 30, cover: 30, pick: {}, sug: {}, po: 'open', open: {} },
+    o: { mode: 'plan', view: 'need', chip: 'need', days: 30, cover: 30, pick: {}, sug: {}, po: 'open', open: {} },
     p: { day: '', chip: 'need', pick: {}, sug: {} },
     sp: { per: 90, open: {} },
     sf: { chip: 'fix', pick: {}, val: {}, open: {} },   // 🛡 จุดสั่งแนะนำ
     lb: { cat: '', pick: {}, q: null, paper: 'st' },    // 🏷 ป้าย QR
-    l: { side: 'items', kind: 'all', q: '', from: '', to: '' }, month: '',
+    l: { side: 'items', kind: 'all', q: '', from: '', to: '', rng: '30', max: 60 }, month: '',
   };
   var MV = { kind: 'out', lines: [] };
   function isHead() { return role === 'head'; }
@@ -950,6 +1060,7 @@ html.qk-on{overflow:hidden}
     var tab = ['stock', 'move', 'eq', 'order', 'log', 'month'].indexOf(p[0]) >= 0 ? p[0] : isStaff() ? 'move' : 'stock';
     if (isStaff() && STAFF_TABS.indexOf(tab) < 0) tab = 'move';
     if (tab === 'order') UI.o.mode = p[1] === 'promo' || p[1] === 'sup' || p[1] === 'safe' ? p[1] : 'plan';
+    if (tab === 'order' && p[1] === 'recv') UI.o.view = 'recv';   // #order/recv = มือถือเปิดที่รอรับเลย (คอมเห็นใบสั่งใต้ตารางอยู่แล้ว)
     show(tab, tab === 'eq' ? (p[1] || '').toUpperCase() : '');
     // #move/out/รหัส(/จำนวน) = ป้าย QR ที่ชั้น · #move/scan = ปุ่มเบิกของในหน้าวันนี้ — ทำครั้งเดียวแล้วเหลือ #move (รีเฟรช / กดย้อนกลับไม่ทำซ้ำ)
     if (tab === 'move' && p[1]) {
@@ -971,7 +1082,29 @@ html.qk-on{overflow:hidden}
     var t = UI.tab;
     if (t === 'stock') renderStock(); else if (t === 'move') renderMove(); else if (t === 'eq') renderEq();
     else if (t === 'order') renderOrder(); else if (t === 'log') renderLog(); else if (t === 'month') renderMonth();
+    dots();
   }
+  /* ── มือถือ: รายการแบบแถว (store-phone.js) + ปุ่ม ⋯ หัวเพจ = ปุ่มของแท็บที่เปิดอยู่ ── */
+  var PH = StorePhone({
+    esc: esc, f: f, tag: tag, pic: pic, item: item, eqOf: eqOf, today: today, hhmm: hhmm, isHead: isHead, canMove: canMove, quickAct: quickAct, poDActs: poDActs, ST_TAG: ST_TAG, EQ_TAG: EQ_TAG, PO_TAG: PO_TAG,
+    open: function (k, id) { return !!(k === 'po' ? UI.o : UI.s).open[id]; }, itemDetail: function (i, r) { return itemDetail(i, r, true); },
+  });
+  var TOOLS = { stock: 's-btns', eq: 'e-btns', order: 'o-tools', log: 'l-tools', month: 'mo-tools' };
+  function dots() {
+    var box = $(TOOLS[UI.tab]);
+    $('st-dots').hidden = !box || ![].some.call(box.querySelectorAll('button'), function (b) { return !b.hidden; });
+  }
+  $('st-dots').addEventListener('click', function () {
+    var b = document.querySelector('#tabs .mod-tab.active');
+    TeamTabs.tools($(TOOLS[UI.tab]), (b ? b.textContent : '').replace(/^[^\p{L}]+/u, '').trim());
+  });
+  /** ช่องเลือกแทนแถวชิปบนมือถือ — list = [[ค่า, ข้อความ]] · มีตัวเลือกเดียว = ไม่ต้องขึ้น */
+  function phSel(id, list, v) {
+    var el = $(id);
+    el.hidden = list.length < 2;
+    el.innerHTML = list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+  }
+  matchMedia('(max-width:600px)').addEventListener('change', function () { if (D && !dlg.open) render(); });   // หมุนจอ / ย่อหน้าต่าง — สลับแถวกับตาราง
 
   /* ════════ สต๊อก ════════ */
   function planRows() { return TS.plan(D.items, D.moves, D.po, { today: today(), from: RANGE.from, days: UI.o.days, cover: UI.o.cover }); }
@@ -999,14 +1132,18 @@ html.qk-on{overflow:hidden}
       if (UI.s.chip === 'out' && r.status !== 'out') return false;
       if (UI.s.chip === 'low' && r.status !== 'low') return false;
       if (UI.s.chip === 'order' && !TS.needsOrder(r)) return false;
+      if (UI.s.chip === 'come' && !r.onOrder) return false;
       if (q && (i.name + ' ' + i.barcode + ' ' + i.place + ' ' + i.cat + ' ' + i.size + ' ' + i.id).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
   function renderStock() {
-    var rows = planRows(), n = { all: rows.length, out: 0, low: 0, order: 0 };
-    rows.forEach(function (r) { if (r.status === 'out') n.out++; if (r.status === 'low') n.low++; if (TS.needsOrder(r)) n.order++; });
-    $('s-chips').innerHTML = [['all', 'ทั้งหมด', ''], ['out', 'หมด', 'bad'], ['low', 'ใกล้หมด', 'warn'], ['order', 'ควรสั่ง', 'warn']].map(function (c) {
+    var rows = planRows(), n = { all: rows.length, out: 0, low: 0, order: 0, come: 0 }, ph = isMob();
+    rows.forEach(function (r) { if (r.status === 'out') n.out++; if (r.status === 'low') n.low++; if (TS.needsOrder(r)) n.order++; if (r.onOrder) n.come++; });
+    // มือถือ: หมด / ใกล้หมดอยู่บนสุดของรายการแล้ว ไม่ต้องมีชิปแยก
+    if (ph ? UI.s.chip === 'out' || UI.s.chip === 'low' : UI.s.chip === 'come') UI.s.chip = 'all';
+    $('s-chips').innerHTML = (ph ? [['all', 'ทั้งหมด', ''], ['order', 'ควรสั่ง', 'warn'], ['come', 'กำลังมา', '']]
+      : [['all', 'ทั้งหมด', ''], ['out', 'หมด', 'bad'], ['low', 'ใกล้หมด', 'warn'], ['order', 'ควรสั่ง', 'warn']]).map(function (c) {
       return '<button type="button" class="chip ' + c[2] + (UI.s.chip === c[0] ? ' on' : '') + '" data-chip="' + c[0] + '">' + c[1] + '<b>' + n[c[0]] + '</b></button>';
     }).join('');
     var cats = {};
@@ -1015,6 +1152,7 @@ html.qk-on{overflow:hidden}
     $('s-cats').innerHTML = ck.length > 1 ? '<span class="muted" style="font-size:12px">หมวด</span>' + [''].concat(ck).map(function (c) {
       return '<button type="button" class="chip' + (UI.s.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (c ? esc(c) + '<b>' + cats[c] + '</b>' : 'ทุกหมวด') + '</button>';
     }).join('') : '';
+    phSel('s-catsel', [['', 'ทุกหมวด']].concat(ck.map(function (c) { return [c, c]; })), UI.s.cat);
     var b = '';
     if (!UI.sMode) {
       if (canEdit() && rows.length) b += '<button type="button" class="btn" data-s="count">🔢 นับสต๊อก</button>';
@@ -1023,15 +1161,17 @@ html.qk-on{overflow:hidden}
       b += '<button type="button" class="btn" data-s="csv">⬇ Excel</button>';
     }
     $('s-btns').innerHTML = b;
+    dots();
     $('s-mode').hidden = !UI.sMode;
     if (UI.sMode === 'count') return renderCount(rows);
     if (UI.sMode === 'edit') return renderEdit();
     if (!D.items.length) {
       $('s-body').innerHTML = '<div class="empty"><img src="../art/empty-shelf.webp" alt="" onerror="this.remove()">ยังไม่มีของในคลัง' +
-        (isHead() ? '<br>กด ✏ แก้รายการ แล้วพิมพ์ หรือวางรายการจาก Excel ได้เลย' + (G.demo() ? '<br><br><button type="button" class="btn" data-s="seed">ใส่ของตัวอย่าง (ข้อมูลสมมติ ลองระบบ)</button>' : '') : '<br>รอหัวหน้าใส่รายการของ') + '</div>';
+        (isHead() ? '<br>กด ' + (isMob() ? '⋯ มุมขวาบน › แก้รายการ' : '✏ แก้รายการ') + ' แล้วพิมพ์ หรือวางรายการจาก Excel ได้เลย' + (G.demo() ? '<br><br><button type="button" class="btn" data-s="seed">ใส่ของตัวอย่าง (ข้อมูลสมมติ ลองระบบ)</button>' : '') : '<br>รอหัวหน้าใส่รายการของ') + '</div>';
       return;
     }
     var list = stockFilter(rows);
+    if (ph) { $('s-body').innerHTML = PH.stock(list, D.po); return; }
     var h = '<div class="wrap"><table class="t"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="num">คงเหลือ</th><th class="num hide-sm">จุดสั่ง</th>' +
       '<th class="num hide-sm">ใช้/วัน</th><th class="num hide-sm">พอใช้</th><th class="hide-sm num">ค้างรับ</th><th>สถานะ</th><th></th></tr></thead><tbody>';
     if (!list.length) h += '<tr><td colspan="9" class="empty sm"><img src="../art/empty-shelf.webp" alt="" onerror="this.remove()">ไม่มีของที่ตรงกับที่เลือก</td></tr>';
@@ -1069,11 +1209,13 @@ html.qk-on{overflow:hidden}
     return '<span title="ในระบบ ' + f(r.book) + ' · นับล่าสุด ' + esc(TS.thDay(r.last, today())) + ' · คาดว่าใช้ไปแล้ว ' + f(TS.r2(r.book - r.qty)) + '">≈ ' + f(r.qty) + ' ' + u + '</span>' +
       '<span class="sub">ในระบบ ' + f(r.book) + '</span>';
   }
-  function itemDetail(i, r) {
+  /** ph = แถวบนมือถือ: เพิ่มช่องที่ตารางบนคอมมีเป็นคอลัมน์อยู่แล้ว (ที่เก็บ จุดสั่ง ค้างรับ) */
+  function itemDetail(i, r, ph) {
     var last = D.moves.filter(function (m) { return m.item === i.id; }).sort(function (a, b) { return b.day < a.day ? -1 : b.day > a.day ? 1 : b.id - a.id; }).slice(0, 6);
     return '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">' +
       '<div>' + sparkSvg(i.id) + '</div>' +
-      '<dl class="kv"><dt>รหัส</dt><dd>' + esc(i.id) + '</dd><dt>บาร์โค้ด</dt><dd>' + (esc(i.barcode) || '—') + '</dd><dt>ราคา / หน่วย</dt><dd>' + f(i.price) + ' ฿</dd>' +
+      '<dl class="kv">' + (ph ? '<dt>ที่เก็บ</dt><dd>' + (esc(i.place) || '—') + '</dd><dt>จุดสั่ง</dt><dd>' + (i.min_qty ? f(i.min_qty) + ' ' + esc(i.unit) : '—') + '</dd>' +
+        (r.onOrder ? '<dt>ค้างรับ</dt><dd>' + f(r.onOrder) + ' ' + esc(i.unit) + '</dd>' : '') : '') + '<dt>รหัส</dt><dd>' + esc(i.id) + '</dd><dt>บาร์โค้ด</dt><dd>' + (esc(i.barcode) || '—') + '</dd><dt>ราคา / หน่วย</dt><dd>' + f(i.price) + ' ฿</dd>' +
       '<dt>ใช้ / วัน</dt><dd>' + (r.per ? f(r.per) + ' ' + esc(i.unit) : '—') + (r.src === 'start' ? ' · ตั้งต้น' : '') + '</dd>' +
       (r.start ? '<dt>' + (r.start.on ? 'ยอดจริง' : 'ตั้งต้นเดิม') + '</dt><dd>' + (r.start.on ? (r.real ? f(r.real) + ' · ' : '') + 'มีแล้ว ' + r.start.n + ' จาก ' + r.start.need + ' วัน' : f(r.start.per) + ' · เลิกใช้แล้ว ยอดจริงครบ 4 สัปดาห์') + '</dd>' : '') +
       '<dt>รอของ</dt><dd>' + i.lead_days + ' วัน</dd><dt>สั่งภายใน</dt><dd>' + (r.by ? TS.thDay(r.by, today()) : '—') + '</dd>' + (i.note ? '<dt>หมายเหตุ</dt><dd>' + esc(i.note) + '</dd>' : '') + '</dl>' +
@@ -1190,13 +1332,13 @@ html.qk-on{overflow:hidden}
     if (!UI.cday) UI.cday = today();
     var cut = UI.cmode !== 'adj', C = TS.cutDays(D.moves), t = today();
     $('s-mode').hidden = false;
-    $('s-mode').innerHTML = cut
+    $('s-mode').innerHTML = isMob() ? (cut ? '<b>นับตัดเบิก</b> — ช่องว่าง = ไม่ได้นับ · ส่วนที่ขาด = ใช้ไป' : '<b>ปรับยอด</b> — แก้ยอดที่ลงผิดเท่านั้น ไม่นับเป็นใช้ไป') : cut
       ? '<img class="mode-art" src="../art/st-count.webp" alt="" onerror="this.remove()">🔢 <b>นับตัดเบิก</b> — ใส่จำนวนที่นับได้ ช่องว่าง = ไม่ได้นับ · <b>ส่วนที่ขาดจากในระบบ = ใช้ไป</b> (ลงเป็นเบิก ไม่ต้องลงเบิกเอง) · ยอดใช้ / บาทต่อออเดอร์คิดตามรอบนับ'
       : '✏ <b>ปรับยอด</b> — ใช้แก้ยอดที่ลงผิดเท่านั้น ส่วนต่างลงเป็น "ปรับ" <b>ไม่นับเป็นใช้ไป</b> · นับประจำสัปดาห์ใช้ 🔢 นับตัดเบิก';
     var list = stockFilter(rows);
     var h = '<div class="bar"><div class="seg" id="c-mode" role="group" aria-label="แบบการนับ"><button type="button" data-cm="cut" class="' + (cut ? 'on' : '') + '" aria-pressed="' + cut + '">🔢 นับตัดเบิก</button><button type="button" data-cm="adj" class="' + (cut ? '' : 'on') + '" aria-pressed="' + !cut + '">✏ ปรับยอด</button></div>' +
       '<label class="lbl" style="flex-direction:row;align-items:center;gap:6px">วันที่นับ<input id="c-day" class="inp" type="date" value="' + UI.cday + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label></div>' +
-      '<div class="wrap"><table class="t" id="c-grid"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="hide-sm">นับล่าสุด</th><th class="num">ในระบบ</th><th class="num" style="width:120px">นับได้</th><th class="num">' + (cut ? 'ใช้ไป' : 'ต่าง') + '</th></tr></thead><tbody>';
+      '<div class="wrap"><table class="t pcard cnt-t" id="c-grid"><thead><tr><th>ของ</th><th class="hide-sm">ที่เก็บ</th><th class="hide-sm">นับล่าสุด</th><th class="num">ในระบบ</th><th class="num" style="width:120px">นับได้</th><th class="num">' + (cut ? 'ใช้ไป' : 'ต่าง') + '</th></tr></thead><tbody>';
     list.forEach(function (r) {
       var i = r.item, v = UI.count[i.id], c = TS.parseNum(v), lc = C[i.id] && C[i.id][C[i.id].length - 1];
       h += '<tr><td><span class="nm">' + esc(i.name) + '</span></td><td class="hide-sm">' + esc(i.place) + '</td>' +
@@ -1412,7 +1554,7 @@ html.qk-on{overflow:hidden}
     if ((b = t.closest('[data-cm]'))) { UI.cmode = b.getAttribute('data-cm'); return renderStock(); }
     if (!(b = t.closest('[data-s]'))) return;
     var a = b.getAttribute('data-s');
-    if (a === 'count') { UI.sMode = 'count'; UI.count = {}; UI.cday = today(); UI.cmode = 'cut'; return renderStock(); }
+    if (a === 'count') { if (isMob()) UI.s.chip = 'all'; UI.sMode = 'count'; UI.count = {}; UI.cday = today(); UI.cmode = 'cut'; return renderStock(); }
     if (a === 'edit') { startEdit(); return renderStock(); }
     if (a === 'csv') return stockCsv();
     if (a === 'qr') return lbDlg();
@@ -1447,6 +1589,7 @@ html.qk-on{overflow:hidden}
   });
   $('p-stock').addEventListener('change', function (e) {
     var t = e.target;
+    if (t.id === 's-catsel') { UI.s.cat = t.value; return renderStock(); }
     if (t.matches('[data-act]')) { UI.edit[+t.getAttribute('data-act')].active = t.checked; renderEdit(); }
   });
   $('p-stock').addEventListener('keydown', function (e) {
@@ -2087,13 +2230,16 @@ html.qk-on{overflow:hidden}
       if (e.status === 'ok') n.ok++; if (e.status === 'use') n.use++; if (TS.eqLate(e, t)) n.late++;
       if (e.status === 'wait' || e.status === 'fix') n.fix++; if (e.status === 'bad' || e.status === 'lost') n.bad++; if (e.status === 'off') n.off++;
     });
-    $('e-chips').innerHTML = [['all', 'ทั้งหมด', ''], ['ok', 'พร้อมใช้', ''], ['use', 'ยืมอยู่', ''], ['late', 'เลยกำหนดคืน', 'bad'], ['fix', 'ซ่อม', 'warn'], ['bad', 'เสีย / หาย', 'bad'], ['off', 'ปลดระวาง', '']]
-      .filter(function (c) { return c[0] === 'all' || n[c[0]] || UI.e.chip === c[0]; }).map(function (c) {
+    var ph = isMob();   // มือถือ: ที่เลยกำหนดคืนอยู่บนสุดของรายการแล้ว ไม่มีชิปแยก — ชิปยืมอยู่ขึ้นสีแดงแทน
+    if (ph && UI.e.chip === 'late') UI.e.chip = 'use';
+    $('e-chips').innerHTML = [['all', 'ทั้งหมด', ''], ['ok', 'พร้อมใช้', ''], ['use', 'ยืมอยู่', ph && n.late ? 'bad' : ''], ['late', 'เลยกำหนดคืน', 'bad'], ['fix', 'ซ่อม', 'warn'], ['bad', 'เสีย / หาย', 'bad'], ['off', 'ปลดระวาง', '']]
+      .filter(function (c) { return !(ph && c[0] === 'late') && (c[0] === 'all' || n[c[0]] || UI.e.chip === c[0]); }).map(function (c) {
         return '<button type="button" class="chip ' + c[2] + (UI.e.chip === c[0] ? ' on' : '') + '" data-echip="' + c[0] + '">' + c[1] + '<b>' + n[c[0]] + '</b></button>';
       }).join('');
     var types = {};
     all.forEach(function (e) { if (e.status !== 'off') { types[e.type] = types[e.type] || { n: 0, ok: 0 }; types[e.type].n++; if (e.status === 'ok') types[e.type].ok++; } });
     var tk = Object.keys(types).sort();
+    phSel('e-typesel', [['', 'ทุกประเภท']].concat(tk.map(function (x) { return [x, typeName(x) + ' (ว่าง ' + types[x].ok + '/' + types[x].n + ')']; })), UI.e.type);
     $('e-types').innerHTML = tk.length > 1 ? '<span class="muted" style="font-size:12px">ประเภท (ว่าง / ทั้งหมด)</span>' + [''].concat(tk).map(function (x) {
       return '<button type="button" class="chip' + (UI.e.type === x ? ' on' : '') + '" data-etype="' + esc(x) + '" title="' + esc(x ? typeName(x) : '') + '">' + (x ? esc(x) + '<b>' + types[x].ok + '/' + types[x].n + '</b>' : 'ทุกประเภท') + '</button>';
     }).join('') : '';
@@ -2105,14 +2251,16 @@ html.qk-on{overflow:hidden}
       if (all.length) b += '<button type="button" class="btn" data-e="csv">⬇ Excel</button>';
     }
     $('e-btns').innerHTML = b;
+    dots();
     $('e-mode').hidden = !UI.eMode;
     if (UI.eMode === 'check') return renderCheck();
     if (UI.eMode === 'edit') return renderEqEdit();
     if (!all.length) {
-      $('e-body').innerHTML = '<div class="empty"><img src="../art/empty-tools.webp" alt="" onerror="this.remove()">ยังไม่มีอุปกรณ์' + (isHead() ? '<br>กด ✏ แก้รายการ แล้วพิมพ์ หรือวางรายการจาก Excel' : '') + '</div>';
+      $('e-body').innerHTML = '<div class="empty"><img src="../art/empty-tools.webp" alt="" onerror="this.remove()">ยังไม่มีอุปกรณ์' + (isHead() ? '<br>กด ' + (isMob() ? '⋯ มุมขวาบน › แก้รายการ' : '✏ แก้รายการ') + ' แล้วพิมพ์ หรือวางรายการจาก Excel' : '') + '</div>';
       return;
     }
     var list = eqFilter();
+    if (ph) { $('e-body').innerHTML = PH.equip(list); return; }
     var h = '<div class="wrap"><table class="t"><thead><tr><th>รหัส</th><th>ชื่อ · รุ่น</th><th class="hide-sm">S/N</th><th class="hide-sm">ที่เก็บ</th><th>สถานะ</th><th>คนยืม · คืน</th><th class="hide-sm">ตรวจล่าสุด</th><th></th><th></th></tr></thead><tbody>';
     if (!list.length) h += '<tr><td colspan="9" class="empty sm"><img src="../art/empty-tools.webp" alt="" onerror="this.remove()">ไม่มีอุปกรณ์ที่ตรงกับที่เลือก</td></tr>';
     list.forEach(function (e) {
@@ -2128,10 +2276,10 @@ html.qk-on{overflow:hidden}
     });
     $('e-body').innerHTML = h + '</tbody></table></div><div class="note">' + list.length + ' เครื่อง · กด i = บัตรอุปกรณ์ (QR · ประวัติ · ทุกปุ่ม) · สแกน QR ที่ติดเครื่องด้วยกล้องมือถือ = เปิดบัตรนี้ทันที</div>';
   }
-  function quickAct(e) {
+  function quickAct(e, pri) {
     if (!canEdit()) return '';
     var m = { ok: ['borrow', 'ยืม'], use: ['return', 'คืน'], wait: ['send', 'ส่งซ่อม'], fix: ['done', 'ซ่อมเสร็จ'] }[e.status];
-    return m ? '<button type="button" class="btn sm" data-act="' + m[0] + '" data-id="' + esc(e.id) + '">' + m[1] + '</button>' : '';
+    return m ? '<button type="button" class="btn ' + (pri ? 'pri' : 'sm') + '" data-act="' + m[0] + '" data-id="' + esc(e.id) + '">' + m[1] + '</button>' : '';
   }
   function qrUrl(id) { return location.origin + location.pathname + (G.demo() ? '?team=demo' : '') + '#eq/' + encodeURIComponent(id); }
   async function drawQr(el, text, size) {
@@ -2222,13 +2370,13 @@ html.qk-on{overflow:hidden}
     $('e-mode').innerHTML = '✅ <b>ตรวจรอบนี้</b> — กด ผ่าน / ไม่ผ่าน ทีละเครื่อง (ไม่ผ่านต้องบอกเหตุ = ส่งเข้าคิวรอซ่อม) · เครื่องที่ไม่ได้กด = ไม่ได้ตรวจรอบนี้';
     var h = '<div class="bar"><label class="lbl" style="flex-direction:row;align-items:center;gap:6px">วันที่ตรวจ<input id="k-day" class="inp" type="date" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
       '<button type="button" class="btn sm" data-e="allok">ผ่านทุกเครื่องที่ยังไม่กด</button></div>' +
-      '<div class="wrap"><table class="t"><thead><tr><th>รหัส</th><th>ชื่อ</th><th class="hide-sm">สถานะ</th><th class="hide-sm">ตรวจล่าสุด</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody>';
+      '<div class="wrap"><table class="t pcard chk-t"><thead><tr><th>รหัส</th><th>ชื่อ</th><th class="hide-sm">สถานะ</th><th class="hide-sm">ตรวจล่าสุด</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody>';
     list.forEach(function (e) {
       var c = UI.check[e.id] || {};
       h += '<tr><td class="nm">' + esc(e.id) + '</td><td>' + pic(e.name, e.type) + esc(e.name) + '</td><td class="hide-sm">' + tag(EQ_TAG[e.status], TS.EQ_ST[e.status]) + '</td>' +
         '<td class="hide-sm">' + (e.checked ? TS.thDay(e.checked, t) : '—') + '</td>' +
         '<td><span class="seg"><button type="button" data-ck="' + esc(e.id) + '" data-v="1" class="' + (c.ok === true ? 'on' : '') + '">ผ่าน</button><button type="button" data-ck="' + esc(e.id) + '" data-v="0" class="' + (c.ok === false ? 'on' : '') + '">ไม่ผ่าน</button></span></td>' +
-        '<td><input class="cell" data-cn="' + esc(e.id) + '" value="' + esc(c.note || '') + '" maxlength="120" placeholder="' + (c.ok === false ? 'เหตุที่ไม่ผ่าน *' : '') + '" aria-label="หมายเหตุ ' + esc(e.id) + '"></td></tr>';
+        '<td><input class="cell" data-cn="' + esc(e.id) + '" value="' + esc(c.note || '') + '" maxlength="120" placeholder="' + (c.ok === false ? 'เหตุที่ไม่ผ่าน *' : isMob() ? 'หมายเหตุ' : '') + '" aria-label="หมายเหตุ ' + esc(e.id) + '"></td></tr>';
     });
     var n = Object.keys(UI.check).filter(function (k) { return typeof UI.check[k].ok === 'boolean'; }).length;
     $('e-body').innerHTML = h + '</tbody></table></div><div class="foot sticky-foot"><span class="muted">กดแล้ว ' + n + ' / ' + list.length + ' เครื่อง</span><span class="sp"></span>' +
@@ -2309,6 +2457,7 @@ html.qk-on{overflow:hidden}
     download('คลังของใช้-อุปกรณ์-' + today() + '.csv', TS.csv(out));
   }
   $('e-q').addEventListener('input', function () { UI.e.q = this.value; renderEq(); });
+  $('e-typesel').addEventListener('change', function () { UI.e.type = this.value; renderEq(); });
   $('p-eq').addEventListener('click', function (e) {
     var t = e.target, b;
     if ((b = t.closest('[data-echip]'))) { UI.e.chip = b.getAttribute('data-echip'); return renderEq(); }
@@ -2380,10 +2529,32 @@ html.qk-on{overflow:hidden}
     var pm = UI.o.mode === 'promo', sm = UI.o.mode === 'sup', fm = UI.o.mode === 'safe';
     [].forEach.call($('o-mode').children, function (b) { var on = b.getAttribute('data-om') === UI.o.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('o-normal').hidden = pm || sm || fm; $('o-promo').hidden = !pm; $('o-sup').hidden = !sm; $('o-safe').hidden = !fm;
-    $('o-new').hidden = !isHead();
+    $('o-new').hidden = $('o-new2').hidden = !isHead();
+    $('p-order').setAttribute('data-v', UI.o.mode === 'plan' ? UI.o.view : UI.o.mode);
+    phChips();
     if (pm) { $('o-nudge').innerHTML = ''; renderPromo(); } else if (sm) { $('o-nudge').innerHTML = ''; renderSup(); } else if (fm) { $('o-nudge').innerHTML = ''; renderSafe(); } else { renderPlan(); renderNudge(); }
     renderPOs();
     prEnsure();
+  }
+  /** มือถือ: ชิปแถวเดียวแทนปุ่ม 4 ปุ่ม + ชิปของใบสั่ง — คะแนนร้าน / จุดสั่งอยู่ใน ⋯ (เปิดอยู่ถึงขึ้นเป็นชิป) */
+  function phChips() {
+    if (!isMob()) return;
+    var t = today(), wait = D.po.filter(function (p) { return p.status === 'open' || p.status === 'part'; }), v = UI.o.mode === 'plan' ? UI.o.view : UI.o.mode;
+    var C = [['need', 'ควรสั่ง', planRows().filter(TS.needsOrder).length, 'warn'], ['recv', 'รอรับ', wait.length, wait.some(function (p) { return TS.poLate(p, t); }) ? 'bad' : ''], ['promo', 'วันโปร']];
+    if (v === 'safe') C.push(['safe', 'จุดสั่ง']); if (v === 'sup') C.push(['sup', 'คะแนนร้าน']);
+    $('o-ph').innerHTML = C.map(function (c) {
+      return '<button type="button" class="chip ' + (c[3] || '') + (v === c[0] ? ' on' : '') + '" data-phv="' + c[0] + '" aria-pressed="' + (v === c[0]) + '">' + c[1] + (c[2] != null ? '<b>' + c[2] + '</b>' : '') + '</button>';
+    }).join('');
+  }
+  /** มือถือ: ของที่ควรสั่ง ติ๊ก + ปรับจำนวน + แถบสร้างใบติดล่าง */
+  function phPlan(rows, need) {
+    var all = UI.o.chip === 'all', list = all ? rows : need, n = 0, tot = 0, h;
+    rows.forEach(function (r) { if (!UI.o.pick[r.id]) return; n++;   // ทุกใบที่ติ๊ก รวมที่ติ๊กไว้ตอนดูทุกรายการ
+      tot += (TS.parseNum(UI.o.sug[r.id] != null ? UI.o.sug[r.id] : r.suggest) || 0) * r.item.price; });
+    h = list.length ? PH.plan(list, UI.o) : '<div class="empty"><img src="../art/' + (rows.length ? 'mascot-ok' : 'empty-shelf') + '.webp" alt="" onerror="this.remove()">' + (rows.length ? 'ยังไม่มีอะไรต้องสั่ง' : 'ยังไม่มีของในคลัง') + '</div>';
+    if (rows.length > need.length) h += '<button type="button" class="btn ph-more" data-ochip="' + (all ? 'need' : 'all') + '">' + (all ? 'ดูเฉพาะที่ควรสั่ง' : 'ดูทุกรายการ (' + rows.length + ')') + '</button>';
+    if (isHead() && list.length) h += PH.foot(n, tot, all ? 0 : list.length, 'mk');
+    $('o-plan').innerHTML = h;
   }
   function renderPlan() {
     var rows = planRows(), need = rows.filter(TS.needsOrder);
@@ -2394,6 +2565,7 @@ html.qk-on{overflow:hidden}
     var list = UI.o.chip === 'need' ? need : rows;
     $('o-mk').hidden = !isHead();
     $('o-new').hidden = !isHead();
+    if (isMob()) return phPlan(rows, need);
     var h;
     if (!list.length) h = '<div class="empty"><img src="../art/' + (rows.length ? 'mascot-ok' : 'empty-shelf') + '.webp" alt="" onerror="this.remove()">' + (rows.length ? 'ยังไม่มีอะไรต้องสั่ง' : 'ยังไม่มีของในคลัง') + '</div>';
     else {
@@ -2632,6 +2804,7 @@ html.qk-on{overflow:hidden}
         ' aria-label="' + esc(x.label + ' ' + inDays(x.date, t) + (f.n ? (n.length ? ' ต้องเตรียม ' + n.length + ' รายการ' : ' ของพอ') : ' ยังไม่มีออเดอร์คาด')) + '">' +
         (x.kind === 'double' ? '🎉 ' : '') + esc(x.label) + '<small>' + inDays(x.date, t) + '</small> ' + badge + '</button>';
     }).join('');
+    phSel('pr-daysel', C.days.map(function (x) { var n = C.need(x.date).length; return [x.date, (x.kind === 'double' ? '🎉 ' : '') + x.label + ' · ' + inDays(x.date, t) + (!C.fc(x.date).n ? ' · ยังไม่มีออเดอร์คาด' : n ? ' · ต้องเตรียม ' + n + ' รายการ' : ' · ของพอ')]; }), UI.p.day);
     var d = UI.p.day, x = C.days.filter(function (y) { return y.date === d; })[0];
     if (!x) { $('pr-fc').innerHTML = ''; $('pr-chips').innerHTML = ''; $('pr-body').innerHTML = '<div class="empty"><img src="../art/st-promo.webp" alt="" onerror="this.remove()">ไม่มีวันโปรใน 45 วันข้างหน้า</div>'; return; }
     var f = C.fc(d), R = C.R;
@@ -2652,7 +2825,7 @@ html.qk-on{overflow:hidden}
       (canEdit() ? '<input id="pr-n" class="inp num" type="number" inputmode="numeric" min="0" step="1" value="' + (f.src === 'set' ? f.n : '') + '" placeholder="' + (f.n ? f.n : 'ใส่ยอด') + '" aria-label="ออเดอร์คาดวัน ' + esc(x.label) + '">'
         : ' <b>' + (f.n ? TS.fmt(f.n) : '—') + '</b>') + '</label>' +
       '<span class="pr-src">' + src + (C.st.normal ? ' · วันธรรมดาเฉลี่ย ' + TS.fmt(C.st.normal) + '/วัน' : '') + '</span></div>' +
-      '<div class="note" style="margin-top:-4px">' + rateTxt + '</div>';
+      '<div class="note pr-rate' + (R.ok && C.P.src !== 'local' ? ' quiet' : '') + '" style="margin-top:-4px">' + rateTxt + '</div>';
 
     var rows = C.rows(d), cnt = { need: 0, all: rows.length, norate: 0 };
     rows.forEach(function (r) { if (r.status === 'short' || r.status === 'late') cnt.need++; if (r.status === 'norate') cnt.norate++; });
@@ -2672,7 +2845,7 @@ html.qk-on{overflow:hidden}
         : 'ของพอสำหรับ ' + esc(x.label) + ' แล้ว') + '</div>';
     } else {
       var head = isHead(), tot = 0, picks = 0;
-      h = '<div class="wrap"><table class="t" id="pr-grid"><thead><tr>' + (head ? '<th class="ctr"><input type="checkbox" data-ppickall aria-label="ติ๊กทุกแถวที่ต้องสั่ง"></th>' : '') +
+      h = '<div class="wrap"><table class="t pcard pr-t" id="pr-grid"><thead><tr>' + (head ? '<th class="ctr"><input type="checkbox" data-ppickall aria-label="ติ๊กทุกแถวที่ต้องสั่ง"></th>' : '') +
         '<th>ของ</th><th class="num" title="ช่องว่าง = แอปคิดจากที่เบิกจริง · 0 = ไม่เกี่ยวกับออเดอร์">ใช้/100 ออเดอร์</th><th class="num">วันโปรใช้</th><th class="num">เหลือก่อนโปร</th>' +
         '<th class="num">เหลือหลังโปร</th><th class="num">ควรสั่ง</th><th>สั่งภายใน</th><th class="num hide-sm">คงเหลือ</th><th class="num hide-sm">ใบสั่งที่ทัน</th><th class="num hide-sm">มูลค่า</th></tr></thead><tbody>';
       list.forEach(function (r) {
@@ -2683,21 +2856,22 @@ html.qk-on{overflow:hidden}
         var by = r.status === 'short' || r.status === 'late' ? (r.late ? '<span style="color:var(--bad);font-weight:600">ไม่ทัน (รอของ ' + i.lead_days + ' วัน)</span>' : TS.thDay(r.by, t)) : '';
         h += '<tr>' + (head ? '<td class="ctr"><input type="checkbox" data-ppick="' + esc(i.id) + '"' + (UI.p.pick[i.id] ? ' checked' : '') + ' aria-label="เลือก ' + esc(i.name) + '"></td>' : '') +
           '<td><span class="nm">' + esc(i.name) + '</span> ' + tag(tg[0], tg[1]) + '</td>' +
-          '<td class="num" style="width:104px">' + (head
+          '<td class="num" data-l="ใช้/100 ออเดอร์" style="width:104px">' + (head
             ? '<input class="cell num p100" inputmode="decimal" data-p100="' + esc(i.id) + '" value="' + (r.src === 'set' ? esc(i.per100) : '') + '" placeholder="' + (auto == null ? '?' : esc(TS.fmt(auto))) + '"' +
               ' title="' + (r.src === 'set' ? 'ตั้งเอง — ลบให้ว่างเพื่อให้แอปคิด' : auto == null ? 'ยังไม่รู้ — ใส่เอง' : R.by[i.id].start ? 'คิดจากใช้/วัน ตั้งต้น ÷ ออเดอร์เฉลี่ยต่อวัน — พิมพ์เพื่อตั้งเอง' : 'แอปคิดจากที่เบิกจริง — พิมพ์เพื่อตั้งเอง') + '" aria-label="ใช้ต่อ 100 ออเดอร์ ' + esc(i.name) + '">'
             : (r.rate == null ? '—' : TS.fmt(r.rate) + (r.src === 'auto' ? ' <small class="faint">แอปคิด</small>' : r.src === 'start' ? ' <small class="faint">จากยอดตั้งต้น</small>' : ''))) + '</td>' +
-          '<td class="num">' + (r.need == null ? '—' : TS.fmt(Math.ceil(r.need)) + u) + '</td>' +
-          '<td class="num' + (r.before != null && r.before < 0 ? ' neg' : '') + '" title="' + esc(why) + '">' + (r.before == null ? '—' : TS.fmt(Math.round(r.before))) + '</td>' +
-          '<td class="num' + (r.after != null && r.after < 0 ? ' neg' : '') + '">' + (r.after == null ? '—' : TS.fmt(Math.round(r.after))) + '</td>' +
-          '<td class="num" style="width:104px">' + (head ? '<input class="cell num" inputmode="decimal" data-psug="' + esc(i.id) + '" value="' + esc(sug) + '" aria-label="จำนวนสั่ง ' + esc(i.name) + '">' : (r.short ? TS.fmt(r.short) : '')) + '</td>' +
-          '<td style="white-space:nowrap">' + by + '</td>' +
+          '<td class="num" data-l="วันโปรใช้">' + (r.need == null ? '—' : TS.fmt(Math.ceil(r.need)) + u) + '</td>' +
+          '<td class="num' + (r.before != null && r.before < 0 ? ' neg' : '') + '" data-l="เหลือก่อนโปร" title="' + esc(why) + '">' + (r.before == null ? '—' : TS.fmt(Math.round(r.before))) + '</td>' +
+          '<td class="num' + (r.after != null && r.after < 0 ? ' neg' : '') + '" data-l="เหลือหลังโปร">' + (r.after == null ? '—' : TS.fmt(Math.round(r.after))) + '</td>' +
+          '<td class="num" data-l="ควรสั่ง" style="width:104px">' + (head ? '<input class="cell num" inputmode="decimal" data-psug="' + esc(i.id) + '" value="' + esc(sug) + '" aria-label="จำนวนสั่ง ' + esc(i.name) + '">' : (r.short ? TS.fmt(r.short) : '')) + '</td>' +
+          '<td data-l="สั่งภายใน" style="white-space:nowrap">' + (by || (isMob() ? '—' : '')) + '</td>' +
           '<td class="num hide-sm">' + TS.fmt(i.qty) + '</td>' +
           '<td class="num hide-sm">' + (r.incoming ? '+' + TS.fmt(r.incoming) : '') + '</td>' +
           '<td class="num hide-sm">' + (v ? TS.money(v) : '') + '</td></tr>';
       });
       h += '</tbody></table></div>';
-      if (head) h += '<div class="note">ติ๊กแล้ว ' + picks + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ควรสั่งรวมจุดสั่งไว้แล้ว (หลังโปรยังเหลือไม่ต่ำกว่าจุดสั่ง)</div>';
+      if (head && isMob()) h += PH.foot(picks, tot, C.need(d).length, 'prmk');
+      else if (head) h += '<div class="note">ติ๊กแล้ว ' + picks + ' รายการ · มูลค่าประมาณ ' + TS.money(tot) + ' ฿ · ควรสั่งรวมจุดสั่งไว้แล้ว (หลังโปรยังเหลือไม่ต่ำกว่าจุดสั่ง)</div>';
     }
     $('pr-body').innerHTML = h;
   }
@@ -2737,7 +2911,7 @@ html.qk-on{overflow:hidden}
             '<td class="num">' + f(b.got) + '</td><td class="' + (b.st === 'open' ? 'neg' : '') + '">' + esc(why) + '</td></tr>';
         }).join('') + '</tbody></table></td></tr>';
     });
-    $('sp-body').innerHTML = h + '</tbody></table></div><div class="note">' + TS.thDay(X.from, X.t) + ' – เมื่อวาน · กด i ดูงวดที่ไม่ครบ · คิดยังไง กด i ข้างบน</div>';
+    $('sp-body').innerHTML = h + '</tbody></table></div><div class="note">' + TS.thDay(X.from, X.t) + ' – เมื่อวาน · กด i ดูงวดที่ไม่ครบ · คิดยังไง ' + (isMob() ? 'อยู่ใน ⋯ มุมขวาบน' : 'กด i ข้างบน') + '</div>';
   }
   $('sp-xls').addEventListener('click', function () {
     var X = spData(), out = [['คะแนนร้าน ' + X.from + ' ถึง ' + TS.addDays(X.t, -1)], ['ร้าน', 'ใบ', 'งวด', 'ตรงวันครบ (งวด)', 'ตรงวันครบ %', 'ส่งครบ %', 'ช้าเฉลี่ย (วัน)', 'ค้างอยู่ (งวด)']];
@@ -2753,12 +2927,21 @@ html.qk-on{overflow:hidden}
     if ((p.status === 'open' || p.status === 'part') && TS.moveShort(p, t)) a += '<button type="button" class="btn sm" data-po="move" data-id="' + p.id + '">↪ ย้ายที่ขาดไปงวดหน้า</button>';
     return '<div class="po-dacts">' + a + '</div>';
   }
+  /** มือถือ: หน้าควรสั่ง = เฉพาะใบที่รอรับ (ต่อท้ายรายการ) · หน้ารอรับ = เลือกดูใบเก่าได้ด้วย */
+  function phPOs() {
+    var recv = UI.o.view === 'recv', k = recv ? UI.o.po : 'open', t = today();
+    var list = D.po.filter(function (p) { return k === 'all' || (k === 'open' ? p.status === 'open' || p.status === 'part' : p.status === k); });
+    list = k === 'open' ? PH.poSort(list, t) : list.sort(function (a, b) { return b.id - a.id; });
+    $('o-list').innerHTML = (recv ? '' : list.length ? '<div class="h3">รอรับของ</div>' : '') + (list.length ? PH.pos(list, D.moves)
+      : recv ? '<div class="empty"><img src="../art/empty-po.webp" alt="" onerror="this.remove()">' + (k === 'open' ? 'ไม่มีใบสั่งที่รอรับ' : 'ไม่มีใบสั่งซื้อ') + '</div>' : '');
+  }
   function renderPOs() {
     var cnt = { open: 0, done: 0, cancel: 0, all: D.po.length };
     D.po.forEach(function (p) { if (p.status === 'open' || p.status === 'part') cnt.open++; else cnt[p.status]++; });
     $('o-pochips').innerHTML = [['open', 'ค้างรับ'], ['done', 'ครบแล้ว'], ['cancel', 'ยกเลิก'], ['all', 'ทั้งหมด']].map(function (c) {
       return '<button type="button" class="chip' + (UI.o.po === c[0] ? ' on' : '') + '" data-pochip="' + c[0] + '">' + c[1] + '<b>' + cnt[c[0]] + '</b></button>';
     }).join('');
+    if (isMob()) return phPOs();
     var t = today(), list = D.po.filter(function (p) {
       return UI.o.po === 'all' || (UI.o.po === 'open' ? p.status === 'open' || p.status === 'part' : p.status === UI.o.po);
     }).sort(function (a, b) { return b.id - a.id; });
@@ -3015,7 +3198,7 @@ html.qk-on{overflow:hidden}
       '<label class="lbl">กำหนดของเข้า<input class="inp" type="date" name="due" value="' + (cur && cur.due && !ds.length ? cur.due : '') + '"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120" value="' + esc(cur ? cur.note : '') + '"></label></div>' +
       '<div class="po-mode" id="po-mode"></div><div class="po-dates" id="po-dates"></div>' +
-      '<div class="wrap free" style="margin-top:8px"><table class="t" id="po-grid"></table></div><div class="note" id="po-sum"></div><div class="po-warn" id="po-warn" role="status"></div><div class="err"></div>';
+      '<div class="wrap free" style="margin-top:8px"><table class="t pcard po-t" id="po-grid"></table></div><div class="note" id="po-sum"></div><div class="po-warn" id="po-warn" role="status"></div><div class="err"></div>';
     openDlg(cur ? 'แก้ใบสั่ง ' + cur.no : 'ใบสั่งซื้อใหม่', body, '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-po="save" data-id="' + (cur ? cur.id : '') + '">บันทึกใบสั่ง</button>', { wide: true });
     var B = $('dlg-b');
     B._lines = L; B._W = W;
@@ -3109,12 +3292,12 @@ html.qk-on{overflow:hidden}
     var rows = L.map(function (l, k) {
       var i = l.item ? item(l.item) : null, miss = l.q.trim() && !i, v = poVal(l), on = !!l.q.trim();
       var mid = wk ? W.dates.map(function (d, j) {
-        return '<td><input class="cell num po-r" inputmode="decimal" data-pl="' + k + '" data-pr="' + j + '" value="' + esc(l.r[j] || '') + '" aria-label="งวด ' + (j + 1) + ' ' + esc(l.q) + '"' + (on ? '' : ' disabled') + '></td>';
-      }).join('') : '<td class="num">' + (l.got ? f(l.got) : '') + '</td>';
+        return '<td data-l="งวด ' + (j + 1) + ' · ' + TS.thDay(W.dates[j], W.dates[j]) + '"><input class="cell num po-r" inputmode="decimal" data-pl="' + k + '" data-pr="' + j + '" value="' + esc(l.r[j] || '') + '" aria-label="งวด ' + (j + 1) + ' ' + esc(l.q) + '"' + (on ? '' : ' disabled') + '></td>';
+      }).join('') : '<td class="num' + (l.got ? '' : ' nil') + '" data-l="รับแล้ว">' + (l.got ? f(l.got) : '') + '</td>';
       return '<tr><td style="min-width:190px"><input class="cell' + (miss ? ' bad' : '') + '" data-ac="items" data-pl="' + k + '" data-pf="q" value="' + esc(l.q) + '" placeholder="พิมพ์ชื่อของ / บาร์โค้ด" autocomplete="off" aria-label="ของ"></td>' +
-        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="qty" value="' + esc(l.qty) + '" aria-label="' + (wk ? 'จำนวนรวม' : 'จำนวน') + '">' + (wk && l.got ? '<small class="po-got">รับแล้ว ' + f(l.got) + '</small>' : '') + '</td>' +
-        '<td><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' + mid +
-        '<td class="num" data-pv="' + k + '">' + (v ? TS.money(v) : '') + '</td>' +
+        '<td data-l="' + (wk ? 'รวม' : 'จำนวน') + '"><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="qty" value="' + esc(l.qty) + '" aria-label="' + (wk ? 'จำนวนรวม' : 'จำนวน') + '">' + (wk && l.got ? '<small class="po-got">รับแล้ว ' + f(l.got) + '</small>' : '') + '</td>' +
+        '<td data-l="ราคา/หน่วย"><input class="cell num" inputmode="decimal" data-pl="' + k + '" data-pf="price" value="' + esc(l.price) + '" placeholder="' + (i ? f(i.price) : '') + '" aria-label="ราคา"></td>' + mid +
+        '<td class="num" data-l="รวม ฿" data-pv="' + k + '">' + (v ? TS.money(v) : '') + '</td>' +
         '<td>' + (l.q.trim() && !l.got ? '<button type="button" class="x" data-pdel="' + k + '" aria-label="ลบแถว">✕</button>' : '') + '</td></tr>';
     }).join('');
     var foot = wk && W.dates.length ? '<tfoot><tr><td colspan="3" class="num note">มูลค่าต่องวด ฿</td>' + W.dates.map(function (d, j) { return '<td class="num" data-pt="' + j + '"></td>'; }).join('') + '<td></td><td></td></tr></tfoot>' : '';
@@ -3336,14 +3519,14 @@ html.qk-on{overflow:hidden}
     var rows = p.lines.map(function (l) {
       var i = item(l.item), left = Math.max(0, TS.r2(l.qty - l.got)), dn = TS.dueNow(l, t), q = l.plan && l.plan.length ? Math.min(left, dn.qty) : left;
       rq[l.item] = q ? String(q) : '';
-      var rd = !plan ? '' : '<td>' + (l.plan && l.plan.length && dn.due ? '<span class="po-rd' + (dn.late ? ' late' : '') + '">' + TS.dowTh(dn.due) + ' ' + TS.thDay(dn.due, t) + (dn.late ? ' (เลย)' : '') + '</span>' : '') + '</td>';
-      return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num">' + f(l.qty) + '</td><td class="num">' + f(l.got) + '</td><td class="num">' + f(left) + '</td>' + rd +
-        '<td style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + (q || '') + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
+      var rd = !plan ? '' : '<td data-l="ตามงวด">' + (l.plan && l.plan.length && dn.due ? '<span class="po-rd' + (dn.late ? ' late' : '') + '">' + TS.dowTh(dn.due) + ' ' + TS.thDay(dn.due, t) + (dn.late ? ' (เลย)' : '') + '</span>' : '') + '</td>';
+      return '<tr><td>' + esc(i ? i.name : l.item) + '</td><td class="num" data-l="สั่ง">' + f(l.qty) + '</td><td class="num" data-l="รับแล้ว">' + f(l.got) + '</td><td class="num" data-l="ค้าง">' + f(left) + '</td>' + rd +
+        '<td data-l="รับครั้งนี้" style="width:110px">' + (left ? '<input class="cell num" inputmode="decimal" data-rq="' + esc(l.item) + '" value="' + (q || '') + '" aria-label="รับครั้งนี้">' : '<span class="pos">ครบ</span>') + '</td></tr>';
     }).join('');
     var body = looseBox(p, t) + '<div class="form"><label class="lbl">วันที่รับ<input class="inp" type="date" name="day" value="' + t + '" min="' + TS.addDays(t, -62) + '" max="' + t + '"></label>' +
       '<label class="lbl">เลขใบส่งของ<input class="inp" name="doc" maxlength="40" placeholder="ว่าง = ใช้เลขใบสั่ง"></label>' +
       '<label class="lbl full">หมายเหตุ<input class="inp" name="note" maxlength="120"></label></div>' +
-      '<div class="wrap free" style="margin-top:10px"><table class="t"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th>' + (plan ? '<th>ตามงวด</th>' : '') + '<th class="num">รับครั้งนี้</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="wrap free" style="margin-top:10px"><table class="t pcard rv-t"><thead><tr><th>ของ</th><th class="num">สั่ง</th><th class="num">รับแล้ว</th><th class="num">ค้าง</th>' + (plan ? '<th>ตามงวด</th>' : '') + '<th class="num">รับครั้งนี้</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="note">' + (plan ? 'ใบแบ่งงวด: ใส่ให้ตามงวดที่ถึงแล้ว (ยังไม่ถึงก็งวดถัดไป) · ' : '') + 'ของมาไม่ครบ / มามากกว่างวด แก้ตัวเลข "รับครั้งนี้" ได้ · ที่เหลือรับทีหลังได้</div><div class="err"></div>';
     openDlg('รับของตามใบ ' + p.no + ' · ' + p.sup, body, '<button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" data-po="dorecv" data-id="' + p.id + '">รับเข้าสต๊อก</button>', { wide: true });
     $('dlg-b')._recv = rq;
@@ -3409,6 +3592,13 @@ html.qk-on{overflow:hidden}
     if ((b = t.closest('[data-sfchip]'))) { UI.sf.chip = b.getAttribute('data-sfchip'); return renderSafe(); }
     if ((b = t.closest('[data-sfopen]'))) { var fk = b.getAttribute('data-sfopen'); UI.sf.open[fk] = !UI.sf.open[fk]; return renderSafe(); }
     if ((b = t.closest('[data-om]'))) return setOMode(b.getAttribute('data-om'));
+    if ((b = t.closest('[data-phv]'))) { var pv = b.getAttribute('data-phv'); if (pv === 'need' || pv === 'recv') { UI.o.view = pv; pv = 'plan'; } setOMode(pv); return window.scrollTo(0, 0); }
+    if ((b = t.closest('[data-step]'))) {
+      var si = b.getAttribute('data-id'), sr = planRows().filter(function (r) { return r.id === si; })[0], sv = TS.stepQty(TS.parseNum(UI.o.sug[si] != null ? UI.o.sug[si] : sr ? sr.suggest : 0) || 0, +b.getAttribute('data-step'));
+      UI.o.sug[si] = String(sv); UI.o.pick[si] = sv > 0;   // ปรับจำนวน = จะสั่ง · ลดจนเป็น 0 = ไม่สั่ง
+      return renderPlan();
+    }
+    if ((b = t.closest('[data-pha]'))) return phAct(b.getAttribute('data-pha'));
     if ((b = t.closest('[data-prgo]'))) return setOMode('promo', b.getAttribute('data-prgo'));
     if ((b = t.closest('[data-prday]'))) { UI.p.day = b.getAttribute('data-prday'); UI.p.pick = {}; UI.p.sug = {}; return renderOrder(); }
     if ((b = t.closest('[data-prchip]'))) { UI.p.chip = b.getAttribute('data-prchip'); return renderOrder(); }
@@ -3423,6 +3613,7 @@ html.qk-on{overflow:hidden}
   });
   $('p-order').addEventListener('change', function (e) {
     var t = e.target;
+    if (t.id === 'pr-daysel') { UI.p.day = t.value; UI.p.pick = {}; UI.p.sug = {}; return renderOrder(); }
     if (t.matches('[data-pick]')) { UI.o.pick[t.getAttribute('data-pick')] = t.checked; renderOrder(); }
     if (t.matches('[data-sfpick]')) { UI.sf.pick[t.getAttribute('data-sfpick')] = t.checked; renderSafe(); }
     if (t.matches('[data-sfall]')) {
@@ -3431,7 +3622,7 @@ html.qk-on{overflow:hidden}
     }
     if (t.matches('[data-sfv]')) { UI.sf.val[t.getAttribute('data-sfv')] = t.value; UI.sf.pick[t.getAttribute('data-sfv')] = true; renderSafe(); }
     if (t.id === 'o-cover') { var c = TS.parseNum(t.value); UI.o.cover = c == null || c < 0 ? 30 : Math.min(180, c); UI.o.sug = {}; renderOrder(); }
-    if (t.matches('[data-sug]')) { UI.o.sug[t.getAttribute('data-sug')] = t.value; renderOrder(); }
+    if (t.matches('[data-sug]')) { UI.o.sug[t.getAttribute('data-sug')] = t.value; if (isMob()) UI.o.pick[t.getAttribute('data-sug')] = TS.parseNum(t.value) > 0; renderOrder(); }
     if (t.matches('[data-ppick]')) { UI.p.pick[t.getAttribute('data-ppick')] = t.checked; renderOrder(); }
     if (t.matches('[data-ppickall]')) {
       prCtx().need(UI.p.day).forEach(function (r) { UI.p.pick[r.id] = t.checked; });
@@ -3455,8 +3646,18 @@ html.qk-on{overflow:hidden}
     }
   });
   $('p-order').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pr-n') { e.preventDefault(); e.target.blur(); } });
+  /** ปุ่มที่มีเฉพาะบนมือถือ (แถบล่าง + ⋯) — ทำงานผ่านปุ่ม / ตัวแปรชุดเดียวกับจอใหญ่ */
+  function phAct(a) {
+    if (a === 'mk') return $('o-mk').click();
+    if (a === 'prmk') return $('pr-mk').click();
+    if (a === 'new') return $('o-new').click();
+    if (a === 'set') { if ($('p-order').getAttribute('data-v') !== 'need') { UI.o.view = 'need'; setOMode('plan'); } $('p-order').classList.toggle('set'); return $('o-normal').scrollIntoView({ block: 'center' }); }
+    if (a === 'mkall') { planRows().filter(TS.needsOrder).forEach(function (r) { if ((TS.parseNum(UI.o.sug[r.id] != null ? UI.o.sug[r.id] : r.suggest) || 0) > 0) UI.o.pick[r.id] = true; }); return renderOrder(); }
+    if (a === 'prmkall') { prCtx().need(UI.p.day).forEach(function (r) { UI.p.pick[r.id] = true; }); return renderOrder(); }
+  }
   function setOMode(m, day) {
     UI.o.mode = m === 'promo' || m === 'sup' || m === 'safe' ? m : 'plan';
+    $('p-order').classList.remove('set');
     if (day) { UI.p.day = day; UI.p.chip = 'need'; }
     $('o-planinfo').hidden = true; $('o-promoinfo').hidden = true; $('o-supinfo').hidden = true; $('o-safeinfo').hidden = true;
     var h = UI.o.mode === 'plan' ? '#order' : '#order/' + UI.o.mode;
@@ -3491,10 +3692,12 @@ html.qk-on{overflow:hidden}
     if (!UI.l.to) UI.l.to = today();
     $('l-from').value = UI.l.from; $('l-to').value = UI.l.to; $('l-to').max = today();
     [].forEach.call($('l-side').children, function (b) { b.classList.toggle('on', b.getAttribute('data-s') === UI.l.side); });
+    $('l-rng').value = UI.l.rng; $('p-log').classList.toggle('pick', UI.l.rng === 'x');
     var q = UI.l.q.trim().toLowerCase(), t = today();
     if (UI.l.side === 'eq') {
       var kinds = ['all', 'borrow', 'return', 'repair', 'fix', 'check', 'status', 'add', 'edit'];
       $('l-chips').innerHTML = kinds.map(function (k) { return '<button type="button" class="chip' + (UI.l.kind === k ? ' on' : '') + '" data-lk="' + k + '">' + (k === 'all' ? 'ทั้งหมด' : TS.EQ_KIND[k]) + '</button>'; }).join('');
+      phSel('l-kind', kinds.map(function (k) { return [k, k === 'all' ? 'ทุกแบบ' : TS.EQ_KIND[k]]; }), UI.l.kind);
       var el = D.elog.filter(function (l) {
         if (l.day < UI.l.from || l.day > UI.l.to) return false;
         if (UI.l.kind !== 'all' && l.kind !== UI.l.kind) return false;
@@ -3502,6 +3705,7 @@ html.qk-on{overflow:hidden}
         if (q && (l.equip + ' ' + (e ? e.name : '') + ' ' + l.who + ' ' + l.note + ' ' + l.by).toLowerCase().indexOf(q) < 0) return false;
         return true;
       }).sort(function (a, b) { return b.id - a.id; });
+      if (isMob()) { $('l-body').innerHTML = PH.elog(el.sort(function (a, b) { return b.day < a.day ? -1 : b.day > a.day ? 1 : b.id - a.id; }), UI.l.max, elogText); return; }
       $('l-body').innerHTML = !el.length ? '<div class="empty"><img src="../art/empty-log.webp" alt="">ไม่มีประวัติในช่วงนี้</div>' :
         '<div class="wrap"><table class="t"><thead><tr><th>วันที่</th><th class="hide-sm">เวลา</th><th>อุปกรณ์</th><th>รายการ</th><th>หลังทำ</th><th class="wrapc">รายละเอียด</th><th class="hide-sm">บันทึกโดย</th></tr></thead><tbody>' + el.map(function (l) {
           var e = eqOf(l.equip);
@@ -3513,6 +3717,7 @@ html.qk-on{overflow:hidden}
     }
     var KS = [['all', 'ทั้งหมด'], ['out', 'เบิก'], ['in', 'รับเข้า'], ['ret', 'คืน'], ['adj', 'นับ / ปรับ'], ['undo', 'กลับรายการ']];
     $('l-chips').innerHTML = KS.map(function (k) { return '<button type="button" class="chip' + (UI.l.kind === k[0] ? ' on' : '') + '" data-lk="' + k[0] + '">' + k[1] + '</button>'; }).join('');
+    phSel('l-kind', KS.map(function (k) { return k[0] === 'all' ? ['all', 'ทุกแบบ'] : k; }), UI.l.kind);
     var undone = TS.live(D.moves).undone, run = TS.running(D.open, D.moves);
     var ms = D.moves.filter(function (m) {
       if (m.day < UI.l.from || m.day > UI.l.to) return false;
@@ -3522,6 +3727,7 @@ html.qk-on{overflow:hidden}
       return true;
     }).sort(function (a, b) { return b.day < a.day ? -1 : b.day > a.day ? 1 : b.id - a.id; });
     UI.l.rows = ms;
+    if (isMob()) { $('l-body').innerHTML = PH.moves(ms, UI.l.max, { undone: undone, run: run, po: D.po }); return; }
     if (!ms.length) { $('l-body').innerHTML = '<div class="empty"><img src="../art/empty-log.webp" alt="">ไม่มีประวัติในช่วงนี้</div>'; return; }
     $('l-body').innerHTML = '<div class="wrap"><table class="t"><thead><tr>' + (isHead() ? '<th></th>' : '') + '<th>วันที่</th><th class="hide-sm">เวลา</th><th>รายการ</th><th>ของ</th><th class="num">จำนวน</th><th class="num hide-sm">คงเหลือ</th><th>คน / ร้าน</th><th class="hide-sm">เอกสาร</th><th class="hide-sm wrapc">หมายเหตุ</th><th class="hide-sm">บันทึกโดย</th></tr></thead><tbody>' + ms.map(function (m) {
       var i = item(m.item), gone = !!undone[m.id];
@@ -3590,18 +3796,29 @@ html.qk-on{overflow:hidden}
     var b;
     if ((b = e.target.closest('[data-lk]'))) { UI.l.kind = b.getAttribute('data-lk'); return renderLog(); }
     if ((b = e.target.closest('#l-side [data-s]'))) { UI.l.side = b.getAttribute('data-s'); UI.l.kind = 'all'; return renderLog(); }
+    if (e.target.closest('[data-pha="more"]')) { UI.l.max += 60; return renderLog(); }
     if ((b = e.target.closest('[data-undo]'))) return undo(b, +b.getAttribute('data-undo'));
     if ((b = e.target.closest('[data-link]'))) return linkForm(+b.getAttribute('data-link'));
   });
   $('p-log').addEventListener('change', function (e) {
-    var t = e.target; if (t.id !== 'l-from' && t.id !== 'l-to') return;
-    var fr = $('l-from').value, to = $('l-to').value;
+    var t = e.target, d0 = today(), ms;
+    if (t.id === 'l-kind') { UI.l.kind = t.value; UI.l.max = 60; return renderLog(); }
+    if (t.id === 'l-rng') {
+      UI.l.rng = t.value; UI.l.max = 60;
+      if (t.value === 'x') return renderLog();
+      ms = monthStart(d0, t.value === 'm1' ? 1 : 0);
+      return logRange(t.value === '7' ? TS.addDays(d0, -6) : t.value === '30' ? TS.addDays(d0, -30) : ms, t.value === 'm1' ? monthEnd(ms) : d0);
+    }
+    if (t.id !== 'l-from' && t.id !== 'l-to') return;
+    logRange($('l-from').value, $('l-to').value);
+  });
+  function logRange(fr, to) {
     if (!fr || !to) return;
     if (fr > to) { var x = fr; fr = to; to = x; }
     if (TS.dayDiff(fr, to) > 400) return toast('ดูได้ครั้งละไม่เกิน 400 วัน', true);
     UI.l.from = fr; UI.l.to = to;
     if (fr < RANGE.from) load(fr, RANGE.to); else renderLog();
-  });
+  }
 
   /* ════════ สรุปเดือน ════════ */
   function renderMonth() {

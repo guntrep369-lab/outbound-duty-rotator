@@ -887,7 +887,34 @@
     return { mode: mode, weeks: weeks, value: r2(T.value), orders: T.orders, miss: T.miss, per: T.orders > 0 ? r2(T.value / T.orders) : null };
   }
 
+  /* ── รายการบนมือถือ (store-phone.js) ── */
+  var URGENT = { out: 0, low: 1, order: 2, wait: 3, ok: 4 };
+  /** เรียงตามที่ต้องทำก่อน: หมด → ใกล้หมด → ควรสั่ง → กำลังมา → พอ · กลุ่มเดียวกันคงลำดับเดิม */
+  function urgent(rows) {
+    return (rows || []).map(function (r, k) { return { r: r, k: k }; }).sort(function (a, b) { return URGENT[a.r.status] - URGENT[b.r.status] || a.k - b.k; }).map(function (x) { return x.r; });
+  }
+  /** ของแต่ละอย่างจะเข้าวันไหน (งวด / ใบที่ใกล้ที่สุดที่ยังรับไม่ครบ) → {id: วัน} · ใบไม่ใส่วัน = '' */
+  function dueIn(po, today) {
+    var out = {};
+    (po || []).forEach(function (p) {
+      if (p.status !== 'open' && p.status !== 'part') return;
+      (p.lines || []).forEach(function (l) {
+        if (r2(l.qty - (l.got || 0)) <= 0) return;
+        var d = (l.plan && l.plan.length ? dueNow(l, today).due : p.due) || '';
+        if (!out[l.item] || (d && d < out[l.item])) out[l.item] = d;
+      });
+    });
+    return out;
+  }
+  /** ปุ่ม − / ＋ ของจำนวนสั่ง: จำนวนยิ่งมากก้าวยิ่งใหญ่ และลงตัวเสมอ (18 → 19 · 62 → 65 · 480 → 490 · 1,230 → 1,250) */
+  function stepQty(v, dir) {
+    v = Math.max(0, Number(v) || 0);
+    var x = dir < 0 ? v - 0.001 : v, s = x < 20 ? 1 : x < 100 ? 5 : x < 500 ? 10 : x < 2000 ? 50 : 100;
+    return dir < 0 ? Math.max(0, Math.ceil(r2(v / s)) * s - s) : Math.floor(r2(v / s)) * s + s;
+  }
+
   G.TeamStore = {
+    URGENT: URGENT, urgent: urgent, dueIn: dueIn, stepQty: stepQty,
     KIND: KIND, EQ_ST: EQ_ST, EQ_KIND: EQ_KIND, EQ_TYPES: EQ_TYPES,
     r2: r2, addDays: addDays, dayDiff: dayDiff, live: live, onOrder: onOrder, poOpenFor: poOpenFor, linkFor: linkFor, looseIn: looseIn, used: used, plan: plan, needsOrder: needsOrder, openAt: openAt, month: month, running: running,
     parseTSV: parseTSV, readRates: readRates, startOf: startOf, parseNum: parseNum, labelUrl: labelUrl, readLabel: readLabel, labelQty: labelQty, matchItem: matchItem, csv: csv, fmt: fmt, money: money, thDay: thDay, thMonth: thMonth,

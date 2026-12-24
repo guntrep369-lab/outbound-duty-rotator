@@ -98,6 +98,11 @@ describe('แผ่นอื่นๆ', () => {
     expect([...h.matchAll(/<i aria-hidden="true">([^<]*)<\/i><span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]])).toEqual([['⬇', 'ส่งออกไฟล์'], ['↻', 'โหลดใหม่'], ['&lt;', 'b&gt;']]);
     expect(p.dlg().className).toContain('mt-list');
   });
+  it('ปุ่ม ⋯: หน้าส่งชื่อแผ่นมาเองได้ (คลังของใช้ใช้ปุ่มเดียวทุกแท็บ)', () => {
+    const p = load(STORE);
+    p.win.TeamTabs.tools({ querySelectorAll: () => [p.mkEl('button', { text: '⬇ Excel' })], closest: () => null }, 'สั่งซื้อ');
+    expect(p.dlg().innerHTML).toContain('สั่งซื้อ');
+  });
 });
 
 describe('จอใหญ่ / พิมพ์ เหมือนเดิม', () => {
