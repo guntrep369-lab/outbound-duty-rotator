@@ -211,6 +211,90 @@ describe('ที่ต้องรีบทำ (หน้าวันนี้ /
   });
 });
 
+describe('งานครั้งเดียว', () => {
+  const NOW = at('2026-12-24');
+  /** งานประจำงานเดียว (ติ๊กแล้ว) + งานครั้งเดียวที่ส่งมา */
+  const base = () => ({ headTasks: [{ id: 'ship', name: 'สรุปยอด', rule: 'month', day: 3 }], headDone: { '2026-12|ship': { by: 'เอ', at: 1 } } });
+  const keys = (rows) => rows.map((o) => o.key);
+
+  it('เพิ่ม: ชื่อ + วัน ต่อท้ายรายการเดิม · ขึ้นในเดือนของกำหนดเดือนเดียว ครั้งเดียว · ป้ายเหลือง / แดงเหมือนงานอื่น', () => {
+    const d = base(), k = TK.addOnce(d, '  ส่งเอกสารให้ HR ', '2026-12-25', NOW);
+    expect(k).toMatch(/^2026-12-25\|o[a-z0-9]+$/);
+    expect(d.headTasks).toHaveLength(2);
+    expect(d.headTasks[1]).toMatchObject({ name: 'ส่งเอกสารให้ HR', rule: 'once', date: '2026-12-25', on: true, icon: '📌' });
+    expect(TK.ruleText(d.headTasks[1])).toBe('ครั้งเดียว');
+    const row = (day) => TK.build(d, at(day)).rows.find((o) => o.key === k);
+    expect([row('2026-12-20').state, row('2026-12-24').state, row('2026-12-25').state, row('2026-12-27').state]).toEqual(['later', 'soon', 'today', 'late']);
+    for (const ym of ['2026-11', '2027-01', '2027-12']) expect(keys(TK.build(d, NOW, ym).rows)).not.toContain(k);
+    expect(keys(TK.pending(d, NOW).rows)).toEqual([k]);
+    expect(TK.next(d, at('2026-12-10')).key).toBe(k);
+  });
+
+  it('ชื่อว่าง / วันไม่มีจริง ไม่เพิ่ม และไม่แตะข้อมูล · ยังไม่เคยแก้รายการ = งานประจำค่าเริ่มต้นอยู่ครบ · เพิ่มพร้อมกันไม่ทับกัน', () => {
+    const d = base(), before = clone(d);
+    for (const [n, v] of [['', '2026-12-25'], ['   ', '2026-12-25'], ['ก', ''], ['ก', '2026-02-31'], ['ก', 'พรุ่งนี้'], ['ก', undefined]]) expect(TK.addOnce(d, n, v, NOW)).toBe('');
+    expect(d).toEqual(before);
+    const e = {};
+    const a = TK.addOnce(e, 'ก', '2026-12-25', NOW), b = TK.addOnce(e, 'ข', '2026-12-25', NOW);
+    expect(a).not.toBe(b);
+    expect(TK.regular(TK.list(e)).map((t) => t.id)).toEqual(TK.DEFAULTS.map((t) => t.id));
+    expect(TK.list(e)).toHaveLength(TK.DEFAULTS.length + 2);
+    // วันเพี้ยนที่หลุดเข้ามาในข้อมูล = วันเริ่มใช้ (ฐานเตือนรับเฉพาะวันที่จริง)
+    expect(TK.norm({ id: 'x', rule: 'once', date: '2026-02-31', since: '2026-12-24' }).date).toBe('2026-12-24');
+  });
+
+  it('ไม่ติ๊กก็ตามไปเรื่อย ๆ แม้เกิน 92 วัน · ติ๊กแล้วอยู่เดือนของกำหนด ขึ้นเดือนใหม่หาย · ยกเลิกติ๊กได้', () => {
+    const d = base(), k = TK.addOnce(d, 'ก', '2026-12-25', NOW);
+    const late = TK.build(d, at('2027-06-10')).rows.find((o) => o.key === k);
+    expect(late).toMatchObject({ state: 'late', carry: true });
+    expect(keys(TK.pending(d, at('2027-06-10')).rows)).toContain(k);
+    TK.mark(d, k, 'เอ', 5);
+    expect(TK.build(d, at('2026-12-28')).rows.find((o) => o.key === k)).toMatchObject({ state: 'done', rec: { by: 'เอ', at: 5 } });
+    expect(keys(TK.build(d, at('2027-01-02')).rows)).not.toContain(k);
+    expect(keys(TK.pending(d, at('2027-01-02')).rows)).not.toContain(k);
+    expect(keys(TK.build(d, at('2027-01-02'), '2026-12').rows)).toContain(k);
+    TK.unmark(d, k);
+    expect(keys(TK.build(d, at('2027-01-02')).rows)).toContain(k);
+  });
+
+  it('แก้ชื่อ / เลื่อนวัน · ลบ — เฉพาะงานครั้งเดียว ไม่แตะงานประจำ', () => {
+    const d = base(), k = TK.addOnce(d, 'ก', '2026-12-25', NOW), id = k.slice(11);
+    expect(TK.setOnce(d, id, 'ข', '2027-01-08')).toBe('2027-01-08|' + id);
+    expect(TK.build(d, NOW, '2027-01').rows.find((o) => o.task.id === id)).toMatchObject({ due: '2027-01-08', task: { name: 'ข' } });
+    expect(TK.setOnce(d, id, '', '2027-01-08')).toBe('');
+    expect(TK.setOnce(d, id, 'ค', '')).toBe('');
+    expect(TK.setOnce(d, 'ship', 'ค', '2027-01-08')).toBe('');
+    expect(TK.delOnce(d, 'ship')).toBe(false);
+    expect(TK.list(d).find((t) => t.id === id).name).toBe('ข');
+    expect(TK.delOnce(d, id)).toBe(true);
+    expect(d.headTasks.map((t) => t.id)).toEqual(['ship']);
+  });
+
+  it('รายการไม่โตไม่จบ: ที่ติ๊กแล้วเกิน 400 วันเอาออกตอนเพิ่มงานใหม่ · ที่ยังไม่ติ๊กไม่เอาออก', () => {
+    const d = base(), a = TK.addOnce(d, 'ติ๊กแล้ว', '2026-12-25', NOW), b = TK.addOnce(d, 'ค้าง', '2026-12-25', at('2026-12-23'));
+    TK.mark(d, a, 'เอ', 1);
+    TK.addOnce(d, 'ใหม่', '2028-01-20', at('2028-01-15'));
+    expect(d.headTasks.map((t) => t.name)).toEqual(['สรุปยอด', 'ติ๊กแล้ว', 'ค้าง', 'ใหม่']);
+    TK.addOnce(d, 'ใหม่ 2', '2028-03-20', at('2028-03-01'));
+    expect(d.headTasks.map((t) => t.name)).toEqual(['สรุปยอด', 'ค้าง', 'ใหม่', 'ใหม่ 2']);
+    expect(b).toBeTruthy();
+  });
+
+  it('ลงปฏิทิน = นัดเดียว ไม่ซ้ำ · ติ๊กแล้ว / เลยแล้วไม่ลง · เลื่อนวันแล้วนัดเดิมย้ายตาม (UID เดิม)', () => {
+    const d = base(), k = TK.addOnce(d, 'ส่งเอกสาร', '2026-12-25', NOW), id = k.slice(11);
+    const ev = (day) => TK.ics(d, at(day), '').text.split('BEGIN:VEVENT').slice(1).filter((e) => e.includes('ส่งเอกสาร'));
+    expect(ev('2026-12-24')).toHaveLength(1);
+    expect(ev('2026-12-24')[0]).toContain('DTSTART;TZID=Asia/Bangkok:20261225T090000');
+    expect(ev('2026-12-24')[0]).toContain('UID:' + id + '@outbound-team');
+    expect(ev('2026-12-24')[0]).not.toContain('RRULE');
+    expect(ev('2026-12-26')).toHaveLength(0);
+    TK.setOnce(d, id, 'ส่งเอกสาร', '2026-12-28');
+    expect(ev('2026-12-26')[0]).toContain('UID:' + id + '@outbound-team');
+    TK.mark(d, '2026-12-28|' + id, 'เอ', 1);
+    expect(ev('2026-12-26')).toHaveLength(0);
+  });
+});
+
 describe('ลงปฏิทิน (.ics)', () => {
   const out = TK.ics(DATA, at('2026-12-10'), 'https://example.test/team/#tasks');
   const ev = out.text.split('BEGIN:VEVENT').slice(1).map((e) => e.replace(/\r\n /g, ''));
@@ -371,6 +455,18 @@ describe('หน้าในแอป', () => {
     expect(PAGE).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.tk-row\.flash,\.tk-row\.hl,\.tk-ck\.pop\{animation:none\}/);
     const dark = read('team/team-dark.css');
     for (const c of ['.tk-pin.late', '.tk-date.soon i', '.tk-alldone']) expect(dark).toContain('html.tm-dark ' + c);
+  });
+
+  it('งานครั้งเดียว: แถวเพิ่มอยู่เหนือรายการ · แก้ / ลบในแถว ไม่ปนตารางงานประจำ · คืนค่าเริ่มต้นไม่ลบงานครั้งเดียว', () => {
+    const i = (x) => PAGE.indexOf(x);
+    expect(i('<form class="tk-one" id="tk-one"')).toBeGreaterThan(i('id="tk-rail-w"'));
+    expect(i('<form class="tk-one" id="tk-one"')).toBeLessThan(i('id="tk-tb"'));
+    for (const a of ['data-tk="one"', 'data-tk="one-x"', 'data-tk="one-del"']) expect(PAGE).toContain(a);
+    expect(PAGE).toContain('var L = TK.regular(TK.list(d));');
+    expect(PAGE).toContain("TK.DEFAULTS.map(TK.norm).concat(TK.list(d).filter(function (t) { return t.rule === 'once'; }))");
+    expect(PAGE.match(/var RULE_LABEL = \{([^}]*)\}/)[1]).not.toContain('once');
+    // แก้ในแถวอยู่ ซิงก์รอบนาทีไม่วาดทับ
+    expect(PAGE).toContain("!!$('tk-tb').querySelector('form')");
   });
 
   it('ลิงก์ที่งานชี้ไปเปิดแท็บนั้นได้จริง (#month #req #rep ในสมุดกะ · #periods ในตารางกะ)', () => {

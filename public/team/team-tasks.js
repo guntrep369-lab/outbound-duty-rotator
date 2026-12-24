@@ -5,7 +5,7 @@
  *   headTasks  รายการงาน (รายการทั้งก้อน · ไม่มี = ใช้ DEFAULTS ที่หัวหน้าตกลงไว้)
  *   headDone   ติ๊กแล้ว {"<รอบ>|<id งาน>": {by, at, skip?}}
  *              รอบ = เดือนของกำหนด "2026-12" (งานรายเดือน — ขึ้นเดือนใหม่ได้ช่องใหม่ จึงเริ่มใหม่เอง)
- *                  = วันที่ "2026-12-12" (วันโปร / วันเริ่มคาบ / งานทุก N วัน — วันกำหนดของรอบนั้น)
+ *                  = วันที่ "2026-12-12" (วันโปร / วันเริ่มคาบ / งานทุก N วัน / งานครั้งเดียว — วันกำหนดของรอบนั้น)
  *              ขึ้นต้นด้วยปี-เดือน → team-sync เก็บเป็นก้อนรายเดือน roster/headDone/2026-12
  *
  * กติกากำหนด (rule):
@@ -14,6 +14,8 @@
  *   pro     ก่อนวันโปร before วัน · set double = วันเลขเบิ้ล 2.2–12.12 · all = ทุกวันโปรในตารางกะ (+15 25 28)
  *           ทั้งสองแบบรวมวันโปรที่เพิ่มเองในตารางกะ (extraPro)
  *   period  ก่อนคาบตารางกะใหม่เริ่ม before วัน (คาบจากตารางกะ · หลังคาบสุดท้ายคิดต่อทีละ 28 วัน)
+ *   once    ครั้งเดียว กำหนดวัน date — หัวหน้าพิมพ์เพิ่มจากหน้ารายการ (addOnce) ไม่อยู่ในตารางแก้รายการประจำ
+ *           ไม่ติ๊กก็ตามขึ้นไปเรื่อย ๆ (ไม่จำกัด LOOKBACK) · ติ๊กแล้วอยู่ในเดือนของกำหนด ขึ้นเดือนใหม่หายเอง
  * since = เริ่มนับวันไหน (รอบที่กำหนดก่อนนั้นไม่ขึ้น) · warn = เหลือกี่วันขึ้นเหลือง · on = ใช้อยู่
  *
  * สถานะ: late เลยกำหนด (แดง) · today วันนี้ · soon เหลือ ≤ warn วัน (เหลือง) · later ยังไม่ถึง · done ติ๊กแล้ว · skip ข้ามรอบนี้
@@ -28,13 +30,14 @@
   var MON_F = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var DAY_S = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
   var DAY_F = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-  var RULES = ['month', 'days', 'pro', 'period'];
+  var RULES = ['month', 'days', 'pro', 'period', 'once'];
   var EVERY_M = [1, 2, 3, 4, 6, 12];
   var SINCE = '2026-12-01';   // เดือนที่เริ่มใช้หน้านี้ — งานค่าเริ่มต้นนับตั้งแต่เดือนนี้
   var WARN = 3;
   var LOOKBACK = 92;          // งานเลยกำหนดที่ยังไม่ติ๊ก ย้อนตามได้ไม่เกินนี้ (วัน)
   var PLAN_AHEAD = 150, PLAN_MAX = 400;   // กำหนดที่ส่งให้ตัวเตือนล่วงหน้า (วัน / รอบ) — ไม่ได้เปิดแอปนาน ๆ ก็ยังเตือน
   var PER_DAYS = 28;
+  var ONCE_KEEP = 400;        // งานครั้งเดียวที่ติ๊กแล้ว เก็บไว้ย้อนดูกี่วัน
 
   /** หน้าในแอปทีมที่ผูกกับงานได้ — ลิงก์อื่นต้องเป็น http(s) เท่านั้น */
   var LINKS = [
@@ -87,6 +90,8 @@
   function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; return (y + Math.floor(m / 12)) + '-' + p2(((m % 12) + 12) % 12 + 1); }
   function ymDiff(a, b) { return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); }
   function isDate(s) { return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s); }
+  /** วันที่มีจริงในปฏิทิน (ไม่ใช่ 31 ก.พ.) — ฐานเตือนรับวันที่จริงเท่านั้น วันเพี้ยนรายการเดียวตีกลับทั้งชุด */
+  function realDate(s) { return isDate(s) && fd(pd(s)) === s; }
   function isMonth(s) { return typeof s === 'string' && /^\d{4}-\d\d$/.test(s); }
   function asObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   function str(v, n) { return typeof v === 'string' ? v.trim().slice(0, n) : ''; }
@@ -118,6 +123,8 @@
     } else if (r === 'pro') {
       o.before = int(t.before, 0, 60, 2);
       o.set = t.set === 'all' ? 'all' : 'double';
+    } else if (r === 'once') {
+      o.date = realDate(t.date) ? t.date : o.since;
     } else {
       o.before = int(t.before, 0, 60, 7);
     }
@@ -135,6 +142,8 @@
       return o;
     });
   }
+  /** งานประจำ (ตารางแก้รายการ) — ไม่รวมงานครั้งเดียว */
+  function regular(L) { return L.filter(function (t) { return t.rule !== 'once'; }); }
   function custom(data) { return Array.isArray(asObj(data).headTasks); }
 
   /** อธิบายกำหนดสั้น ๆ — "ทุกวันที่ 20" · "วันที่ 25 ทุก 3 เดือน (มี.ค. มิ.ย. ก.ย. ธ.ค.)" · "3 วันก่อนวันโปร (เลขเบิ้ล)" */
@@ -149,6 +158,7 @@
     }
     if (t.rule === 'days') return t.every === 7 ? 'ทุกวัน' + DAY_F[pd(t.start).getDay()] : 'ทุก ' + t.every + ' วัน';
     if (t.rule === 'pro') return (t.before ? t.before + ' วันก่อน' : '') + 'วันโปร' + (t.set === 'all' ? ' (ทุกวันโปร)' : ' (เลขเบิ้ล)');
+    if (t.rule === 'once') return 'ครั้งเดียว';
     return (t.before ? t.before + ' วันก่อน' : 'วันที่') + 'คาบตารางกะใหม่เริ่ม';
   }
 
@@ -184,10 +194,11 @@
 
   /**
    * รอบของงาน t ที่กำหนดตกในช่วง [from, to] → [{key, due, anchor, label, hint}]
-   * รอบที่กำหนดก่อน since ไม่เอา
+   * รอบที่กำหนดก่อน since ไม่เอา (งานครั้งเดียวขึ้นเสมอ)
    */
   function occ(data, t, from, to) {
     var out = [];
+    if (t.rule === 'once') return t.date >= from && t.date <= to ? [{ key: t.date + '|' + t.id, due: t.date, anchor: t.date, label: '', hint: '' }] : out;
     if (from < t.since) from = t.since;
     if (from > to) return out;
     if (t.rule === 'month') {
@@ -228,13 +239,13 @@
     return r && typeof r === 'object' ? { by: typeof r.by === 'string' ? r.by : '', at: r.at || null, skip: !!r.skip } : null;
   }
 
-  /** ทุกรอบของทุกงานที่ใช้อยู่ ที่กำหนดตกใน [from, to] เรียงตามกำหนด แล้วตามลำดับงาน */
-  function scan(data, today, from, to) {
+  /** ทุกรอบของทุกงานที่ใช้อยู่ ที่กำหนดตกใน [from, to] เรียงตามกำหนด แล้วตามลำดับงาน · all = งานครั้งเดียวย้อนไม่จำกัด (ไม่มีรอบใหม่มาแทน หลุดแล้วหายเงียบ) */
+  function scan(data, today, from, to, all) {
     data = asObj(data);
     var rows = [];
     list(data).forEach(function (t, i) {
       if (!t.on) return;
-      occ(data, t, from, to).forEach(function (o) {
+      occ(data, t, all && t.rule === 'once' ? '' : from, to).forEach(function (o) {
         var rec = recOf(data, o.key);
         o.task = t; o.order = i; o.rec = rec; o.days = diff(today, o.due);
         o.state = stateOf(o.due, today, t.warn, rec);
@@ -256,7 +267,7 @@
     var today = ymd(now), cur = today.slice(0, 7);
     ym = isMonth(ym) ? ym : cur;
     var mFrom = ym + '-01', mTo = ym + '-' + p2(lastDay(+ym.slice(0, 4), +ym.slice(5, 7))), current = ym === cur;
-    var rows = scan(data, today, current ? addD(today, -LOOKBACK) : mFrom, mTo).filter(function (o) {
+    var rows = scan(data, today, current ? addD(today, -LOOKBACK) : mFrom, mTo, current).filter(function (o) {
       if (o.due >= mFrom) return true;
       o.carry = true;
       return o.state === 'late';
@@ -274,7 +285,7 @@
   /** ที่ต้องรีบทำ (หน้าวันนี้ / เลขบนเมนู): เลยกำหนด · วันนี้ · ใกล้ถึง (เหลือ ≤ warn วัน ข้ามเดือนได้) */
   function pending(data, now) {
     var today = ymd(now);
-    var rows = scan(data, today, addD(today, -LOOKBACK), addD(today, 62)).filter(function (o) { return o.state === 'late' || o.state === 'today' || o.state === 'soon'; });
+    var rows = scan(data, today, addD(today, -LOOKBACK), addD(today, 62), true).filter(function (o) { return o.state === 'late' || o.state === 'today' || o.state === 'soon'; });
     return { rows: rows, late: rows.filter(function (o) { return o.state === 'late'; }).length,
       today: rows.filter(function (o) { return o.state === 'today'; }).length, soon: rows.filter(function (o) { return o.state === 'soon'; }).length };
   }
@@ -311,6 +322,34 @@
     return norm({ id: 'u' + (now || new Date()).getTime().toString(36) + (i || ''), icon: '📌', name: 'งานใหม่', rule: 'month', day: +today.slice(8, 10), since: today });
   }
 
+  /* ── งานครั้งเดียว ── */
+  function findOnce(L, id) { return L.filter(function (t) { return t.id === id && t.rule === 'once'; })[0] || null; }
+  /** เพิ่มงานครั้งเดียว → key ของงาน ('' = ชื่อว่าง / วันไม่ถูก ไม่เพิ่ม) · ที่ติ๊กแล้วเกิน ONCE_KEEP วันเอาออกจากรายการไปด้วย */
+  function addOnce(data, name, date, now) {
+    var nm = str(name, 80), today = ymd(now);
+    if (!nm || !realDate(date)) return '';
+    var L = list(data).filter(function (t) { return !(t.rule === 'once' && diff(t.date, today) > ONCE_KEEP && recOf(data, t.date + '|' + t.id)); });
+    var t = norm({ id: 'o' + (now || new Date()).getTime().toString(36), icon: '📌', name: nm, rule: 'once', date: date, since: today });
+    while (L.some(function (x) { return x.id === t.id; })) t.id += 'x';
+    L.push(t);
+    data.headTasks = L;
+    return t.date + '|' + t.id;
+  }
+  /** แก้ชื่อ / เลื่อนวัน → key ใหม่ ('' = ไม่แก้) */
+  function setOnce(data, id, name, date) {
+    var nm = str(name, 80), L = list(data), t = findOnce(L, id);
+    if (!t || !nm || !realDate(date)) return '';
+    t.name = nm; t.date = date;
+    data.headTasks = L;
+    return t.date + '|' + t.id;
+  }
+  function delOnce(data, id) {
+    var L = list(data);
+    if (!findOnce(L, id)) return false;
+    data.headTasks = L.filter(function (t) { return t.id !== id; });
+    return true;
+  }
+
   /* ── ลงปฏิทิน (.ics) — นำเข้า Google Calendar / ปฏิทินมือถือ ได้แจ้งเตือนจริง ── */
   function icsText(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
   /** บรรทัดยาวเกิน 75 ไบต์ตัดขึ้นบรรทัดใหม่ขึ้นต้นด้วยช่องว่าง (ภาษาไทย 3 ไบต์ต่อตัว ไม่ตัดกลางตัวอักษร) */
@@ -330,7 +369,7 @@
 
   /**
    * ไฟล์ปฏิทินของงานที่ใช้อยู่ — นัด 09:00–09:15 เตือนก่อน 1 วัน + ตอนถึงเวลา
-   * งานรายเดือน / ทุก N วัน = นัดซ้ำไม่มีวันจบ · วันโปร / คาบ = นัดทีละรอบล่วงหน้า 1 ปี (ปีหน้ากดลงใหม่)
+   * งานรายเดือน / ทุก N วัน = นัดซ้ำไม่มีวันจบ · วันโปร / คาบ = นัดทีละรอบล่วงหน้า 1 ปี (ปีหน้ากดลงใหม่) · งานครั้งเดียวที่ยังไม่ติ๊ก = นัดเดียว
    * UID คงที่ต่อรอบ — นำเข้าซ้ำ ปฏิทินอัปเดตนัดเดิม ไม่เบิ้ล
    * @param {string} url  ลิงก์แท็บงานหัวหน้าในแอปทีม (ใส่ในรายละเอียดนัด)
    */
@@ -364,7 +403,10 @@
             : 'BYMONTHDAY=' + [28, 29, 30, 31].filter(function (x) { return x <= t.day; }).join(',') + ';BYSETPOS=-1');
         ev(t, uidOf(t.id), first.due, title, rr);
       } else {
-        occ(data, t, today, addD(today, 365)).forEach(function (o) { ev(t, uidOf(t.id + '-' + o.anchor), o.due, title + (o.label ? ' · ' + o.label : '')); });
+        var one = t.rule === 'once';   // UID ไม่มีวันที่ — เลื่อนวันแล้วลงใหม่ นัดเดิมย้ายตาม
+        occ(data, t, today, addD(today, 365)).forEach(function (o) {
+          if (!(one && recOf(data, o.key))) ev(t, uidOf(one ? t.id : t.id + '-' + o.anchor), o.due, title + (o.label ? ' · ' + o.label : ''));
+        });
       }
     });
     L.push('END:VCALENDAR');
@@ -375,6 +417,7 @@
     DEFAULTS: DEFAULTS, LINKS: LINKS, RULES: RULES, EVERY_M: EVERY_M, SINCE: SINCE, WARN: WARN, LOOKBACK: LOOKBACK,
     norm: norm, list: list, custom: custom, ruleText: ruleText, okLink: okLink, occ: occ, scan: scan,
     build: build, pending: pending, next: next, plan: plan, mark: mark, unmark: unmark, blank: blank, ics: ics,
+    regular: regular, addOnce: addOnce, setOnce: setOnce, delOnce: delOnce,
     proLabel: proLabel, periodStarts: periodStarts, dText: dText, monthText: monthText, ymAdd: ymAdd, addD: addD, diff: diff,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

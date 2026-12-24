@@ -397,6 +397,13 @@ html.tm-dark .hw-now{color:#0B1220}
 .tk-rm select{border:1px solid var(--wms-border2);border-radius:8px;padding:4px 8px;font:inherit;font-weight:600;background:var(--wms-surface);color:var(--wms-text)}
 .tk-rm label{display:flex;gap:6px;align-items:center}
 .tk-rm a{font-weight:600}
+/* งานครั้งเดียว: พิมพ์ชื่อ + วัน แถวเดียวเหนือรายการ · ฟอร์มเดียวกันใช้แก้ในแถว */
+.tk-one{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.tk-one input{border:1px solid var(--wms-border2);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px;background:var(--wms-surface);color:var(--wms-text);min-width:0;box-sizing:border-box}
+.tk-one input[type=text]{flex:1}
+.tk-one input:focus{outline:2px solid var(--wms-primary);border-color:transparent}
+.tk-row.ed{display:block}
+.tk-row.ed .tk-one{margin:0}
 .tk-help{margin-top:12px;font-size:12px;color:var(--wms-muted);line-height:1.7}
 .tk-help summary{cursor:pointer;width:max-content;font-weight:600;color:var(--wms-muted)}
 .tk-help summary:hover{color:var(--wms-text)}
@@ -430,6 +437,12 @@ html.tm-dark .hw-now{color:#0B1220}
   .tk-tn .tk-ico{display:none}
   .tk-side{min-width:0;align-self:center}
   .tk-gh{padding:8px 10px 6px}
+  .tk-one{flex-wrap:wrap}
+  .tk-one input,.tk-one .btn,.tk-row.ed .btn{min-height:44px}
+  .tk-one input[type=text],.tk-row.ed .tk-one input{flex:1 0 100%}
+  .tk-one input[type=date]{flex:1}
+  .tk-one .btn.pri{min-width:88px}
+  .tk-row.ed .btn.pri{flex:1}
 }
 @media (min-width:641px){ .tk-ph{display:none} }
 
@@ -863,6 +876,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <div class="tk-rm" id="tk-rm" hidden><label for="tk-rm-at">🔔 เตือนเข้ามือถือ</label><select id="tk-rm-at"></select><span id="tk-rm-dev"></span></div>
       <div id="tk-view">
         <div class="tk-rail-w" id="tk-rail-w"><div class="tk-rail" id="tk-rail" role="group" aria-label="งานของเดือน ปักไว้วันครบกำหนด"></div></div>
+        <form class="tk-one" id="tk-one" autocomplete="off"><input type="text" id="tk-one-n" maxlength="80" required enterkeyhint="done" placeholder="＋ งานครั้งเดียว เช่น ส่งเอกสารให้ HR" aria-label="ชื่องานครั้งเดียว"><input type="date" id="tk-one-d" required aria-label="กำหนดวันไหน"><button type="submit" class="btn pri">เพิ่ม</button></form>
         <div class="tk-list" id="tk-tb"></div>
       </div>
       <div id="tk-editor" hidden>
@@ -873,6 +887,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       <p class="tm-msg" id="tk-msg" role="status"></p>
       <details class="tk-help" id="tk-help"><summary>วิธีใช้ · เตือน · ลงปฏิทิน</summary>
         <p>ทำเสร็จแล้วกดวงกลมหน้างาน — จำชื่อคนติ๊ก + เวลา · กดวงกลมเขียวอีกที = ยกเลิก · ข้าม = รอบนี้ไม่ต้องทำ<br>แดง = เลยกำหนด (ตามขึ้นเดือนถัดไปจนกว่าจะติ๊ก) · อำพัน = วันนี้ / ใกล้ถึง · แถบบนสุดคือวันที่ 1–สิ้นเดือน กดไอคอนงานเพื่อไปที่แถวนั้น · งานรายเดือนขึ้นเดือนใหม่เริ่มใหม่เอง</p>
+        <p>งานครั้งเดียว: พิมพ์ชื่อ เลือกวัน กดเพิ่ม · ยังไม่ติ๊กก็ตามไปเรื่อย ๆ ติ๊กแล้วขึ้นเดือนใหม่หายเอง · "แก้" ท้ายแถว = เปลี่ยนชื่อ เลื่อนวัน หรือลบ · งานที่ทำซ้ำทุกเดือนอยู่ใน ✏ แก้รายการ</p>
         <p>🔔 เตือนเข้ามือถือ: เด้งวันละครั้งตามเวลาที่ตั้ง เฉพาะวันที่มีงานถึงกำหนดพรุ่งนี้ / วันนี้ / เลยกำหนด · เลยกำหนดเตือนทุกวันจนกว่าจะติ๊กหรือข้าม · ได้เฉพาะหัวหน้า ในเครื่องที่เปิดรับเตือนไว้</p>
         <p>📅 ลงปฏิทิน: ได้ไฟล์ .ics → Google Calendar บนคอม → ⚙ การตั้งค่า → นำเข้าและส่งออก → เลือกไฟล์ → นำเข้า · มือถือเด้งเตือนก่อน 1 วัน + ตอน 9 โมง · แก้รายการแล้วกดลงใหม่ได้ (นัดเดิมอัปเดต ไม่เบิ้ล)</p>
       </details>
@@ -2005,8 +2020,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function linkHref(l) { if (/^https?:/.test(l)) return l; var i = l.indexOf('#'); return i < 0 ? l + Q : l.slice(0, i) + Q + l.slice(i); }
   function linkLabel(l) { var x = TK.LINKS.filter(function (k) { return k[0] === l; })[0]; return x ? x[1] : l.replace(/^https?:\/\//, '').slice(0, 40); }
   function whoText(r) { if (!r) return ''; var t = r.at ? when(new Date(r.at).toISOString()) : ''; return esc(r.by || '?') + (t ? ' · ' + esc(t) : ''); }
-  /** กำลังพิมพ์ในหน้าแก้รายการ — ดึงของใหม่มาแล้วอย่าวาดทับช่องที่พิมพ์อยู่ */
-  function tkTyping() { return tkEdit && $('tk-editor').contains(document.activeElement); }
+  /** กำลังพิมพ์ในหน้าแก้รายการ / แก้งานครั้งเดียวในแถวอยู่ — ดึงของใหม่มาแล้วอย่าวาดทับช่องที่พิมพ์อยู่ */
+  function tkTyping() { return tkEdit ? $('tk-editor').contains(document.activeElement) : !!$('tk-tb').querySelector('form'); }
 
   function renderTasks() {
     if (!TK) return;
@@ -2015,7 +2030,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('tk-month').textContent = TK.monthText(b.month);
     $('tk-now').hidden = b.current || tkEdit;
     $('tk-prev').hidden = $('tk-next').hidden = tkEdit;
-    $('tk-chips').innerHTML = tkEdit ? '<span class="tk-chip">' + TK.list(d).length + ' งาน' + (TK.custom(d) ? '' : ' · ค่าเริ่มต้น') + '</span>'
+    $('tk-chips').innerHTML = tkEdit ? '<span class="tk-chip">' + TK.regular(TK.list(d)).length + ' งาน' + (TK.custom(d) ? '' : ' · ค่าเริ่มต้น') + '</span>'
       : (c.late ? '<span class="tk-chip late">เลยกำหนด ' + c.late + '</span>' : '') +
         (c.today + c.soon ? '<span class="tk-chip soon">ใกล้ถึง ' + (c.today + c.soon) + '</span>' : '') +
         (c.total - c.nodata ? '<span class="tk-chip done">ทำแล้ว ' + (c.done + c.skip) + '/' + (c.total - c.nodata) + '</span>' : '');
@@ -2023,6 +2038,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('tk-edit').textContent = tkEdit ? '✓ เสร็จ' : '✏ แก้รายการ';
     $('tk-view').hidden = tkEdit; $('tk-editor').hidden = !tkEdit; $('tk-ics').hidden = tkEdit;
     if (tkEdit) { renderTaskEditor(d); return; }
+    var od = $('tk-one-d');
+    od.min = b.today;
+    if (!od.value || od.value < b.today) od.value = b.today;
     var rail = railHtml(d, b), html = '';
     $('tk-rail-w').hidden = !b.rows.length;   // เดือนที่ไม่มีงานเลย ไม่ต้องมีแถบเปล่า
     $('tk-rail').style.gridTemplateColumns = rail.cols;
@@ -2032,7 +2050,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var rows = b.rows.filter(function (o) { return g.has[o.state]; });
       if (rows.length) html += '<div class="tk-gh"><b>' + g.name + '</b><span>' + rows.length + ' งาน</span></div>' + rows.map(taskRow).join('');
     });
-    $('tk-tb').innerHTML = html || (window.TeamArt ? TeamArt.empty('empty-month', '<b>ไม่มีงานที่กำหนดในเดือนนี้</b>ดูเดือนอื่นด้วยลูกศร หรือกด ✏ แก้รายการ เพื่อเพิ่มงาน', 'tk-none')
+    $('tk-tb').innerHTML = html || (window.TeamArt ? TeamArt.empty('empty-month', '<b>ไม่มีงานที่กำหนดในเดือนนี้</b>ดูเดือนอื่นด้วยลูกศร หรือเพิ่มงานครั้งเดียวด้านบน', 'tk-none')
       : '<p class="tk-none">ไม่มีงานที่กำหนดในเดือนนี้</p>');
     // มือถือ: แถบเดือนเลื่อนข้างได้ — เปิดมาให้วันนี้อยู่กลางจอ
     var w = $('tk-rail-w'), nowEl = $('tk-rail').querySelector('.tk-rd.now');
@@ -2073,7 +2091,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       : '<button type="button" class="tk-ck" data-tk="done" aria-pressed="false" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว ' + esc(t.name) + '">' + TK_CK + '</button>';
     var p = o.due ? TK.dText(o.due).split(' ') : null;
     var side = o.nodata ? (href ? '<a class="btn" href="' + esc(href) + '">ไปตั้งคาบ</a>' : '')
-      : o.rec ? '' : '<button type="button" class="tk-skip" data-tk="skip" title="รอบนี้ไม่ต้องทำ">ข้าม</button>';
+      : o.rec ? '' : t.rule === 'once' ? '<button type="button" class="tk-skip" data-tk="one" title="แก้ชื่อ · เลื่อนวัน · ลบ" aria-label="แก้ ' + esc(t.name) + '">แก้</button>'
+      : '<button type="button" class="tk-skip" data-tk="skip" title="รอบนี้ไม่ต้องทำ">ข้าม</button>';
     return '<div class="tk-row ' + o.state + '" data-key="' + esc(o.key) + '">' + ck +
       '<div class="tk-date ' + o.state + '"' + (p ? ' title="' + esc(TK.dText(o.due)) + '"' : '') + '><i>' + (p ? esc(o.carry ? p[2] : p[0]) : '–') + '</i><b>' + (p ? esc(p[1]) : '?') + '</b></div>' +
       '<div class="tk-body"><div class="tk-tn">' + (t.icon ? '<span class="tk-ico">' + esc(t.icon) + '</span>' : '') + (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
@@ -2105,8 +2124,58 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       if (h) { h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden)); }
       return;
     }
+    if (act === 'one') return oneEdit(row, key);
+    if (act === 'one-x') return renderTasks();
+    if (act === 'one-del') return oneDel(key);
     tkTick(b, key, act);
   });
+  /* งานครั้งเดียว: เพิ่มจากแถวเหนือรายการ · กด "แก้" ท้ายแถว = ฟอร์มเดียวกันในแถวนั้น (key = "2026-12-25|<id>") */
+  $('tk-one').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var n = $('tk-one-n'), v = $('tk-one-d').value, d = localAll(), now = new Date();
+    if (!n.value.trim()) { say('tk-msg', ''); n.focus(); return; }
+    if (!v || v < TK.build({}, now).today) { say('tk-msg', v ? 'วันนั้นผ่านไปแล้ว — เลือกวันใหม่' : 'เลือกวันก่อน'); $('tk-one-d').focus(); return; }
+    var key = TK.addOnce(d, n.value, v, now);
+    if (!key || !saveAll(d)) return;
+    n.value = ''; $('tk-one-d').value = '';
+    if (window.matchMedia && matchMedia('(pointer:coarse)').matches) n.blur(); else n.focus();
+    oneShow(key, '✓ เพิ่มแล้ว · กำหนด ' + TK.dText(v));
+  });
+  /** ไปเดือนของงานนั้น (ที่เลยมาแล้วอยู่ในเดือนนี้) แล้วกะพริบให้เห็นแถว */
+  function oneShow(key, msg) {
+    var ym = key.slice(0, 7);
+    tkMonth = ym > TK.build({}, new Date()).month ? ym : '';
+    tkFlash = key;
+    renderTasks();
+    say('tk-msg', msg, true);
+    var r = tkRowOf(key);
+    if (r) r.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+  }
+  function oneOf(key) { return TK.list(localAll()).filter(function (t) { return t.rule === 'once' && t.date + '|' + t.id === key; })[0] || null; }
+  function oneEdit(row, key) {
+    var t = oneOf(key);
+    if (!t) return renderTasks();
+    if ($('tk-tb').querySelector('form')) { renderTasks(); row = tkRowOf(key); if (!row) return; }   // แก้ทีละแถว
+    row.classList.add('ed');
+    row.innerHTML = '<form class="tk-one" autocomplete="off"><input type="text" maxlength="80" required value="' + esc(t.name) + '" aria-label="ชื่องาน"><input type="date" required value="' + esc(t.date) + '" aria-label="กำหนดวันไหน">' +
+      '<button type="submit" class="btn pri">บันทึก</button><button type="button" class="btn" data-tk="one-x">ยกเลิก</button><button type="button" class="btn" data-tk="one-del">ลบ</button></form>';
+    row.querySelector('input').focus();
+  }
+  function oneDel(key) {
+    var t = oneOf(key), d = localAll();
+    if (!t) return renderTasks();
+    if (!confirm('ลบ "' + t.name + '"?')) return;
+    if (TK.delOnce(d, t.id) && saveAll(d)) { renderTasks(); say('tk-msg', '✓ ลบแล้ว', true); }
+  }
+  $('tk-tb').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var row = ev.target.closest('.tk-row'), f = ev.target.querySelectorAll('input'), t = row && oneOf(row.getAttribute('data-key')), d = localAll();
+    if (!t) return renderTasks();
+    var key = TK.setOnce(d, t.id, f[0].value, f[1].value);
+    if (!key) { say('tk-msg', f[0].value.trim() ? 'เลือกวันก่อน' : 'ใส่ชื่องานก่อน'); return; }
+    if (saveAll(d)) oneShow(key, '✓ บันทึกแล้ว · กำหนด ' + TK.dText(f[1].value));
+  });
+  $('tk-tb').addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ev.target.closest('form')) renderTasks(); });
   /** ติ๊กแล้ววงกลมเด้งเป็นสีเขียวก่อน แล้วค่อยย้ายแถวลงกลุ่มเรียบร้อย (กะพริบให้เห็นว่าไปอยู่ไหน) */
   function tkTick(b, key, act) {
     if (act !== 'done') { tickTask(key, act); return; }
@@ -2150,14 +2219,14 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     return num('before', t.before, 0, 60, 'ก่อนกี่วัน') + ' วันก่อนคาบเริ่ม';
   }
   function renderTaskEditor(d) {
-    var L = TK.list(d);
+    var L = TK.regular(TK.list(d));   // งานครั้งเดียวแก้ในรายการ ไม่อยู่ในตารางนี้
     $('tk-links').innerHTML = TK.LINKS.map(function (l) { return '<option value="' + esc(l[0]) + '">' + esc(l[1]) + '</option>'; }).join('');
     $('tk-etb').innerHTML = L.map(function (t, i) {
       return '<tr data-id="' + esc(t.id) + '"' + (t.on ? '' : ' class="off"') + '>' +
         '<td><input type="checkbox" data-f="on"' + (t.on ? ' checked' : '') + ' aria-label="ใช้งานนี้"></td>' +
         '<td><input type="text" class="tk-icon" data-f="icon" value="' + esc(t.icon) + '" maxlength="8" aria-label="ไอคอน"></td>' +
         '<td><input type="text" class="tk-nm" data-f="name" value="' + esc(t.name) + '" maxlength="80" aria-label="ชื่องาน"></td>' +
-        '<td data-l="รอบ"><select data-f="rule" aria-label="รอบ">' + TK.RULES.map(function (r) { return opt(r, RULE_LABEL[r], t.rule); }).join('') + '</select></td>' +
+        '<td data-l="รอบ"><select data-f="rule" aria-label="รอบ">' + Object.keys(RULE_LABEL).map(function (r) { return opt(r, RULE_LABEL[r], t.rule); }).join('') + '</select></td>' +
         '<td class="tk-when" data-l="กำหนด">' + whenCell(t) + '</td>' +
         '<td data-l="เหลืองก่อน (วัน)">' + num('warn', t.warn, 0, 60, 'เหลืองก่อนกี่วัน') + '</td>' +
         '<td class="tk-w" data-l="วิธีทำ"><input type="text" class="tk-hw" data-f="how" value="' + esc(t.how) + '" maxlength="400" aria-label="วิธีทำ"></td>' +
@@ -2172,7 +2241,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (fn(L) === false) return false;
     d.headTasks = L.map(TK.norm);
     if (!saveAll(d)) return false;
-    if (redraw) renderTasks(); else $('tk-chips').innerHTML = '<span class="tk-chip">' + L.length + ' งาน</span>';
+    if (redraw) renderTasks(); else $('tk-chips').innerHTML = '<span class="tk-chip">' + TK.regular(L).length + ' งาน</span>';
     return true;
   }
   $('tk-etb').addEventListener('change', function (ev) {
@@ -2204,8 +2273,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var i = L.findIndex(function (x) { return x.id === id; });
       if (i < 0) return false;
       if (act === 'del') { if (!confirm('ลบ "' + L[i].name + '"?\n\nติ๊กที่ทำไว้แล้วยังอยู่ในประวัติ')) return false; L.splice(i, 1); }
-      else if (act === 'up' && i > 0) { var x = L[i - 1]; L[i - 1] = L[i]; L[i] = x; }
-      else return false;
+      else {
+        for (var j = i - 1; j >= 0 && L[j].rule === 'once';) j--;   // ข้ามงานครั้งเดียวที่ไม่ได้อยู่ในตาราง
+        if (act !== 'up' || j < 0) return false;
+        var x = L[j]; L[j] = L[i]; L[i] = x;
+      }
     }, true);
   });
   $('tk-add').addEventListener('click', function () {
@@ -2214,9 +2286,9 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     if (nm) { nm.focus(); nm.select(); }
   });
   $('tk-reset').addEventListener('click', function () {
-    if (!confirm('คืนรายการงานเป็นค่าเริ่มต้น ' + TK.DEFAULTS.length + ' งาน?\n\nงานที่เพิ่ม / แก้เองจะหาย · ติ๊กที่ทำไว้ยังอยู่')) return;
+    if (!confirm('คืนรายการงานเป็นค่าเริ่มต้น ' + TK.DEFAULTS.length + ' งาน?\n\nงานประจำที่เพิ่ม / แก้เองจะหาย · งานครั้งเดียวและติ๊กที่ทำไว้ยังอยู่')) return;
     var d = localAll();
-    d.headTasks = TK.DEFAULTS.map(TK.norm);
+    d.headTasks = TK.DEFAULTS.map(TK.norm).concat(TK.list(d).filter(function (t) { return t.rule === 'once'; }));
     if (saveAll(d)) renderTasks();
   });
 

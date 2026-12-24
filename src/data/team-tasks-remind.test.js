@@ -99,6 +99,23 @@ describe('ตัวเตือนบน Postgres จริง', () => {
     await done(r.key, { by: 'a', at: 1, skip: true });
     expect(await tick(D(5), '09:00')).toBe(0);
   });
+  it('งานครั้งเดียวที่หัวหน้าพิมพ์เพิ่ม: เตือนล่วงหน้า 1 วัน → วันกำหนด → ติ๊กแล้วหยุด · เลื่อนวันแล้วเตือนตามวันใหม่', async () => {
+    const d = { headTasks: [] }, now = new Date(TODAY + 'T10:00:00');
+    let k = TK.addOnce(d, 'ส่งเอกสารให้ HR', D(1), now);
+    expect(TK.plan(d, now)).toEqual([{ key: k, due: D(1), title: 'ส่งเอกสารให้ HR' }]);
+    expect(await planSet(TK.plan(d, now))).toBe(1);
+    expect(await tick(TODAY, '09:00')).toBe(1);
+    expect((await out()).at(-1).body).toBe('พรุ่งนี้: ส่งเอกสารให้ HR');
+    k = TK.setOnce(d, k.slice(11), 'ส่งเอกสารให้ HR', D(3));
+    expect(await planSet(TK.plan(d, now))).toBe(1);
+    expect(await tick(D(1), '09:00')).toBe(0);
+    expect(await tick(D(3), '09:00')).toBe(1);
+    expect((await out()).at(-1).body).toBe('วันนี้: ส่งเอกสารให้ HR');
+    await done(k, { by: 'a', at: 1 });
+    expect(await tick(D(4), '09:00')).toBe(0);
+    TK.mark(d, k, 'a', 1);
+    expect(TK.plan(d, now)).toEqual([]);
+  });
   it('งานรายเดือน (key เป็นเดือน) ติ๊กแล้วหยุด · ไม่มีงานถึงกำหนด = ไม่เตือน', async () => {
     const key = TODAY.slice(0, 7) + '|ship';
     await planSet([{ key, due: TODAY, title: 'สรุปยอด' }, row(5, 'z')]);
