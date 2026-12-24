@@ -7,7 +7,8 @@
  * ไม่มีเช็คอิน — เข้างานใช้แอปของบริษัท · ตัวเตือนรู้ว่าใครอยู่กะไหนจากแผนกะที่เครื่องหัวหน้า / หัวหน้ากะส่งขึ้นไป
  *
  * ที่เก็บ open(teamDB) → ทุกคำสั่ง async · ผิดกฎ = throw Error ข้อความภาษาไทยพร้อมแสดง
- *   get() → {before_end, lead_after, at, by} | null (หัวหน้ายังไม่บันทึก = ยังไม่เตือน)   set({before_end, lead_after}) หัวหน้า
+ *   get() → {before_end, lead_after, ot_after, at, by} | null (หัวหน้ายังไม่บันทึก = ยังไม่เตือน)   set({before_end, lead_after, ot_after}) หัวหน้า
+ *   ot_after = หลังเลิกกะกี่นาที ถามทุกคนในกะที่ยังไม่ตอบว่า "วันนี้มี OT ไหม" (team_v20_ot_ask · 0 = ไม่ถาม)
  *   planSet([{day, shift, name, start_at, end_at, emps}]) → จำนวนแถว   หัวหน้า / หัวหน้ากะ (แอปส่งให้เอง — syncPlan)
  *   pushKey() pushSave({endpoint, p256dh, auth, label}) pushDelete(endpoint) pushStatus() → {ready, devices}
  *   pushTest() → true = เข้าคิวแล้ว · pushWho() → {user_id: จำนวนเครื่อง} (หัวหน้า)
@@ -18,7 +19,7 @@
  *   people(data, day, shift) → [{name, nick}] พนักงานที่มาทำงาน (ไม่นับ OS · คนลา / หยุดไม่อยู่)
  *   span(data, day, shift) → {id, name, start, end, start_at, end_at}   เวลาเป็นเวลาไทย (+07:00)
  *   plan(data, from, days) → แถวแผนกะ · syncPlan(api, data, role, store) ส่งแผนกะเมื่อเปลี่ยน
- *   when(span, cfg) → {end, late} เวลา 'HH:MM' ที่จะเตือน (null = ปิดเรื่องนั้น)
+ *   when(span, cfg) → {end, late, ot} เวลา 'HH:MM' ที่จะเตือน (null = ปิดเรื่องนั้น)
  *
  * โหลดเป็น classic script (ต่อจาก wms-shifts.js roster-people.js roster-calc.js) เปิดเป็น window.TeamRemind
  */
@@ -27,7 +28,7 @@
 
   var KEY = 'wms:team:demo:remind', PLAN_KEY = 'wms:team:planSent', TASK_KEY = 'wms:team:taskSent';
   var SHIFTS = ['morning', 'evening'];
-  var DEF = { before_end: 15, lead_after: 15 };
+  var DEF = { before_end: 15, lead_after: 15, ot_after: 5 };
 
   function fail(m) { var e = new Error(m); e.team = true; return e; }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
@@ -86,11 +87,13 @@
     }
     return rows;
   }
-  /** เวลาที่จะเตือนของกะนี้ — end = เตือนคนในกะ · late = เตือนหัวหน้ากะ ('HH:MM' | null ถ้าตั้ง 0) */
+  /** เวลาที่จะเตือนของกะนี้ — end = เตือนคนในกะ · late = เตือนหัวหน้ากะ · ot = ถามว่ามี OT ไหม ('HH:MM' | null ถ้าตั้ง 0) */
   function when(sp, cfg) {
     cfg = asObj(cfg);
-    var e = Date.parse(sp.end_at), be = num(cfg.before_end) ? cfg.before_end : DEF.before_end, la = num(cfg.lead_after) ? cfg.lead_after : DEF.lead_after;
-    return { end: be > 0 ? hm(new Date(e - be * 60000).toISOString()) : null, late: la > 0 ? hm(new Date(e + la * 60000).toISOString()) : null };
+    var e = Date.parse(sp.end_at), be = num(cfg.before_end) ? cfg.before_end : DEF.before_end, la = num(cfg.lead_after) ? cfg.lead_after : DEF.lead_after,
+      oa = num(cfg.ot_after) ? cfg.ot_after : DEF.ot_after;
+    return { end: be > 0 ? hm(new Date(e - be * 60000).toISOString()) : null, late: la > 0 ? hm(new Date(e + la * 60000).toISOString()) : null,
+      ot: oa > 0 ? hm(new Date(e + oa * 60000).toISOString()) : null };
   }
 
   /** หัวหน้า / หัวหน้ากะ: ส่งแผนกะ (เมื่อวาน..อีก 14 วัน) ขึ้นฐานเมื่อตารางกะเปลี่ยน หรือส่งครั้งล่าสุดนานเกิน 6 ชม. */
@@ -138,13 +141,20 @@
     }
     return {
       mode: 'demo',
-      get: async function () { await need(); return clone(S.cfg) || null; },
+      get: async function () {
+        await need();
+        var c = clone(S.cfg) || null;
+        if (c && !num(c.ot_after)) c.ot_after = DEF.ot_after;
+        return c;
+      },
       set: async function (p) {
         var who = await head();
         if (!isObj(p)) throw fail('ตั้งค่าไม่ถูกต้อง');
-        var c = clone(S.cfg) || { id: 1, before_end: DEF.before_end, lead_after: DEF.lead_after, at: '', by: '' };
+        var c = clone(S.cfg) || { id: 1, before_end: DEF.before_end, lead_after: DEF.lead_after, at: '', by: '', ot_after: DEF.ot_after };
+        if (!num(c.ot_after)) c.ot_after = DEF.ot_after;     // ตั้งค่าซ้อมที่บันทึกไว้ก่อนมีช่องนี้
         c.before_end = cfgInt(p, 'before_end', c.before_end, 0, 120, 'นาทีเตือนก่อนเลิกกะ');
         c.lead_after = cfgInt(p, 'lead_after', c.lead_after, 0, 240, 'นาทีเตือนหัวหน้ากะ');
+        c.ot_after = cfgInt(p, 'ot_after', c.ot_after, 0, 240, 'นาทีถาม OT หลังเลิกกะ');
         c.at = new Date().toISOString(); c.by = who;
         S.cfg = c; keep();
         return clone(c);

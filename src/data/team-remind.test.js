@@ -54,11 +54,11 @@ describe('ตัวคิดจากตารางกะ', () => {
     expect(rows.map((r) => r.emps.join(','))).toEqual(['สมชาย ใจดี,มะลิ ทองดี', 'ฝน ใจงาม,บอย', 'สมชาย ใจดี,มะลิ ทองดี', 'ฝน ใจงาม,บอย']);
   });
 
-  it('เวลาที่จะเตือน: ก่อนเลิก / หลังเลิก · 0 = ปิดเรื่องนั้น · ยังไม่ตั้ง = ค่าเริ่ม 15 / 15', () => {
+  it('เวลาที่จะเตือน: ก่อนเลิก / หลังเลิก / ถาม OT · 0 = ปิดเรื่องนั้น · ยังไม่ตั้ง = ค่าเริ่ม 15 / 15 / 5', () => {
     const sp = RM.span(roster(), '2026-12-18', 'morning');
-    expect(RM.when(sp, null)).toEqual({ end: '15:45', late: '16:15' });
-    expect(RM.when(sp, { before_end: 30, lead_after: 0 })).toEqual({ end: '15:30', late: null });
-    expect(RM.when(sp, { before_end: 0, lead_after: 60 })).toEqual({ end: null, late: '17:00' });
+    expect(RM.when(sp, null)).toEqual({ end: '15:45', late: '16:15', ot: '16:05' });
+    expect(RM.when(sp, { before_end: 30, lead_after: 0, ot_after: 0 })).toEqual({ end: '15:30', late: null, ot: null });
+    expect(RM.when(sp, { before_end: 0, lead_after: 60, ot_after: 30 })).toEqual({ end: null, late: '17:00', ot: '16:30' });
   });
 
   it('ส่งแผนกะ: เฉพาะหัวหน้า / หัวหน้ากะ · ไม่ส่งซ้ำถ้าไม่เปลี่ยน · โหมดซ้อมกับของจริงไม่ปนกัน', async () => {
@@ -149,9 +149,11 @@ async function story({ api, login }) {
   await login('a');
   await step('หัวหน้า ตั้งค่า ไม่ใช่ตัวเลข', () => api.set({ before_end: '15' }));
   await step('หัวหน้า ตั้งค่า เกินช่วง', () => api.set({ lead_after: 500 }));
+  await step('หัวหน้า ตั้งถาม OT เกินช่วง', () => api.set({ ot_after: 241 }));
   await step('หัวหน้า ตั้งค่า ไม่ใช่ก้อน', () => api.set([]));
   await step('หัวหน้า ตั้งค่า', () => api.set({ before_end: 9.5 }));
   await step('หัวหน้า ปิดเตือนหัวหน้ากะ (ค่าอื่นเดิม)', () => api.set({ lead_after: 0 }));
+  await step('หัวหน้า ถาม OT หลังเลิก 10 นาที', () => api.set({ ot_after: 10 }));
   await step('หัวหน้า ดูใครเปิด', () => api.pushWho().then((w) => Object.values(w)));
   await login('b');
   await step('หัวหน้ากะ ส่งแผนกะ ผิด', () => api.planSet([{ day: TODAY, shift: 'morning', start_at: 'x', end_at: 'y' }]));
@@ -191,12 +193,14 @@ describe('โหมดซ้อม = ของจริง (PGlite)', () => {
     expect(r['พนักงาน ดูใครเปิด']).toBe('ERR เฉพาะหัวหน้า');
     expect(r['หัวหน้า ตั้งค่า ไม่ใช่ตัวเลข']).toBe('ERR นาทีเตือนก่อนเลิกกะ ต้องเป็นตัวเลข');
     expect(r['หัวหน้า ตั้งค่า เกินช่วง']).toBe('ERR นาทีเตือนหัวหน้ากะ ต้องอยู่ระหว่าง 0 ถึง 240');
-    expect(r['หัวหน้า ตั้งค่า']).toMatchObject({ before_end: 10, lead_after: 15, by: 'หัวหน้า ก' });
-    expect(r['หัวหน้า ปิดเตือนหัวหน้ากะ (ค่าอื่นเดิม)']).toMatchObject({ before_end: 10, lead_after: 0 });
+    expect(r['หัวหน้า ตั้งถาม OT เกินช่วง']).toBe('ERR นาทีถาม OT หลังเลิกกะ ต้องอยู่ระหว่าง 0 ถึง 240');
+    expect(r['หัวหน้า ตั้งค่า']).toMatchObject({ before_end: 10, lead_after: 15, ot_after: 5, by: 'หัวหน้า ก' });
+    expect(r['หัวหน้า ปิดเตือนหัวหน้ากะ (ค่าอื่นเดิม)']).toMatchObject({ before_end: 10, lead_after: 0, ot_after: 5 });
+    expect(r['หัวหน้า ถาม OT หลังเลิก 10 นาที']).toMatchObject({ before_end: 10, lead_after: 0, ot_after: 10 });
     expect(r['หัวหน้า ดูใครเปิด']).toEqual([1]);
     for (const k of ['ผิด', 'กะแปลก', 'ไกลไป', 'เลิกก่อนเข้า']) expect(r['หัวหน้ากะ ส่งแผนกะ ' + k], k).toBe('ERR แผนกะไม่ถูกต้อง');
     expect(r['หัวหน้ากะ ส่งแผนกะ']).toBe(2);
-    expect(r['หัวหน้ากะ อ่านตั้งค่า']).toMatchObject({ before_end: 10, lead_after: 0 });
+    expect(r['หัวหน้ากะ อ่านตั้งค่า']).toMatchObject({ before_end: 10, lead_after: 0, ot_after: 10 });
     expect(r['พนักงาน เครื่องที่รับหลังปิด']).toBe(0);
   });
 });

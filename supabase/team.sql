@@ -1578,6 +1578,7 @@ end $$;
 --   • กุญแจส่ง (VAPID) ตัวส่งสร้างเองครั้งแรก เก็บใน team_private ซึ่งไม่มีใครอ่านผ่านเว็บได้
 --   • เติมน้ำมัน (team_v13_fuel_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ตั้งเวลาในหน้าเติมน้ำมัน (fuel_cfg.rm_*) ดู team_private.fuel_tick
 --   • งานหัวหน้า (team_v17_task_remind) ใช้คิว / ตัวส่งชุดนี้ด้วย — ดู team_private.task_tick ท้ายไฟล์
+--   • ถาม "วันนี้มี OT ไหม" หลังเลิกกะ (team_v20_ot_ask · ot_after) ใช้คิว / ตัวส่งชุดนี้ด้วย — ดู team_private.ot_tick ท้ายไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 create schema if not exists team_private;
 revoke all on schema team_private from public;
@@ -1601,6 +1602,8 @@ create table if not exists public.team_remind_cfg (
   at         timestamptz not null default now(),
   by         text not null default ''
 );
+-- ถามทุกคนในกะว่า "วันนี้มี OT ไหม" หลังเลิก (นาที · team_v20_ot_ask — ดู team_private.ot_tick ท้ายไฟล์)
+alter table public.team_remind_cfg add column if not exists ot_after integer not null default 5 check (ot_after between 0 and 240);
 
 -- แผนกะ: ใครเข้ากะไหน (name ในตารางกะ ไม่นับ OS · คนลาไม่อยู่) เวลาเข้า-ออกจริงของวันนั้น
 create table if not exists public.team_plan (
@@ -1631,7 +1634,7 @@ create index if not exists team_push_subs_user on public.team_push_subs (user_id
 create table if not exists public.team_push_outbox (
   id      bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task')),
+  kind    text not null check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot')),
   title   text not null,
   body    text not null,
   url     text not null default './',
@@ -1644,9 +1647,9 @@ create index if not exists team_push_outbox_unsent on public.team_push_outbox (i
 create index if not exists team_push_outbox_user on public.team_push_outbox (user_id, at);
 -- เรื่องเดียวกันเตือนคนเดียวกันครั้งเดียว (tag มีวัน + กะอยู่แล้ว)
 create unique index if not exists team_push_outbox_once on public.team_push_outbox (user_id, tag) where kind <> 'test';
--- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop' / 'task') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
+-- ฐานที่วางรุ่นก่อน (ยังไม่มี 'fuel' / 'shop' / 'task' / 'ot') — เปลี่ยนเงื่อนไขตรงนี้ · วางซ้ำได้ (ร้านแลกแต้ม team_v16 เปลี่ยนซ้ำอีกที)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
 
 alter table public.team_remind_cfg enable row level security;
 alter table public.team_plan enable row level security;
@@ -1777,6 +1780,12 @@ begin
   exception when others then
     raise warning 'task_tick: %', sqlerrm;
   end;
+  -- ถาม OT หลังเลิกกะ (team_v20 · ตั้งในหน้าเตือนปิดกะ) — แยกกันพังเหมือนกัน
+  begin
+    n := n + team_private.ot_tick(v_now);
+  exception when others then
+    raise warning 'ot_tick: %', sqlerrm;
+  end;
   if exists (select 1 from public.team_push_outbox where sent_at is null and tries < 3 and at > v_now - interval '1 day') then
     perform team_private.push_kick();
   end if;
@@ -1792,7 +1801,7 @@ begin
   return (select to_jsonb(c) from public.team_remind_cfg c where c.id = 1);
 end $$;
 
--- หัวหน้าตั้งค่า p = {before_end, lead_after} — ส่งเฉพาะช่องที่แก้
+-- หัวหน้าตั้งค่า p = {before_end, lead_after, ot_after} — ส่งเฉพาะช่องที่แก้
 create or replace function public.team_remind_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare who text := public.team_need_head(); c public.team_remind_cfg;
@@ -1802,7 +1811,8 @@ begin
   select * into c from public.team_remind_cfg where id = 1 for update;
   c.before_end := team_private.cfg_int(p, 'before_end', c.before_end, 0, 120, 'นาทีเตือนก่อนเลิกกะ');
   c.lead_after := team_private.cfg_int(p, 'lead_after', c.lead_after, 0, 240, 'นาทีเตือนหัวหน้ากะ');
-  update public.team_remind_cfg set before_end = c.before_end, lead_after = c.lead_after, at = now(), by = who
+  c.ot_after := team_private.cfg_int(p, 'ot_after', c.ot_after, 0, 240, 'นาทีถาม OT หลังเลิกกะ');
+  update public.team_remind_cfg set before_end = c.before_end, lead_after = c.lead_after, ot_after = c.ot_after, at = now(), by = who
   where id = 1 returning * into c;
   return to_jsonb(c);
 end $$;
@@ -1982,7 +1992,7 @@ create policy team_redeem_read on public.team_redeem for select to authenticated
 
 -- คิวเตือนมือถือรับเรื่อง 'shop' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
 
 create or replace function public.team_redeem_out(q public.team_redeem) returns jsonb
 language sql stable set search_path = public as $$
@@ -3247,7 +3257,7 @@ revoke all on public.team_task_cfg, public.team_task_due from anon, authenticate
 
 -- คิวเตือนมือถือรับเรื่อง 'task' ด้วย (ตารางสร้างไว้ในส่วนเตือนปิดกะ)
 alter table public.team_push_outbox drop constraint if exists team_push_outbox_kind_check;
-alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task'));
+alter table public.team_push_outbox add constraint team_push_outbox_kind_check check (kind in ('end', 'late', 'test', 'fuel', 'shop', 'task', 'ot'));
 
 /** เข้าคิวเตือนงานหัวหน้าของวันนี้ (คนละครั้งต่อวัน — tag มีวันที่) · team_private.tick เรียกทุก 5 นาที · คืนจำนวนข้อความ */
 create or replace function team_private.task_tick(p_now timestamptz) returns integer
@@ -3327,5 +3337,54 @@ end $$;
 revoke all on all functions in schema team_private from public;
 revoke execute on function public.team_task_get(), public.team_task_set(jsonb), public.team_task_plan_set(jsonb) from public, anon;
 grant execute on function public.team_task_get(), public.team_task_set(jsonb), public.team_task_plan_set(jsonb) to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  ถาม "วันนี้มี OT ไหม" หลังเลิกกะ (team_v20_ot_ask) — ตั้งในหน้า public/team/remind/ (หัวหน้า · ot_after นาที · 0 = ไม่ถาม)
+--   • น้องที่ไม่มี OT มักไม่เข้ามากด "ไม่มี" เลยไม่ได้แต้มตอบ OT (skill/pts.js) — มือถือเด้งถามหลังเลิกกะแทน
+--   • ถึงทุกคนในกะที่มีบัญชีผูกชื่อในตารางกะ + เปิดรับเตือนแล้ว · ข้ามคนที่ตอบแล้ว (สมุดกะ otans-<วัน>-<ชื่อ>)
+--     หรือมีชั่วโมง OT ในตารางกะแล้ว (ot "<วัน>|<ชื่อ>") · คนละครั้งต่อวัน · อยู่สองกะ = ถามหลังกะที่เลิกทีหลัง
+--   • แตะเตือน: พนักงาน → หน้าวันนี้ กางฟอร์ม OT (#ot · กด "ไม่มี" ทีเดียวจบ) · หัวหน้า / หัวหน้ากะ → สมุดกะ แผ่น OT
+--   • ข้อความไม่มีชื่อคน · หัวหน้ายังไม่บันทึกตั้งค่าเตือนปิดกะ = ไม่ถาม (เหมือนเรื่องอื่นในหน้านั้น)
+--   • ช่อง ot_after กับเรื่อง 'ot' ในคิว เพิ่มไว้ในส่วนเตือนปิดกะ (team_v11_remind) ด้านบน
+-- ════════════════════════════════════════════════════════════════════════════
+
+/** ตอบ OT ของวันนั้นแล้วไหม — แบบเดียวกับแถว OT ในหน้าวันนี้ (team-home.js otOf · team-quick.js) */
+create or replace function team_private.ot_answered(p_day date, p_emp text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.team_kv k
+      where k.k = 'roster/shiftLog/' || to_char(p_day, 'YYYY-MM') and jsonb_typeof(k.v) = 'object'
+        and k.v -> ('otans-' || to_char(p_day, 'YYYY-MM-DD') || '-' || p_emp) ->> 'kind' = 'otans')
+    or exists (select 1 from public.team_kv k
+      where k.k = 'roster/ot/' || to_char(p_day, 'YYYY-MM') and jsonb_typeof(k.v) = 'object'
+        and coalesce(k.v ->> (to_char(p_day, 'YYYY-MM-DD') || '|' || p_emp), '') ~ '^\s*[0-9]*\.?[0-9]+\s*$'
+        and (k.v ->> (to_char(p_day, 'YYYY-MM-DD') || '|' || p_emp))::numeric > 0)
+$$;
+
+/** เข้าคิวถาม OT ของกะที่เลิกไปแล้ว ot_after นาที (ช่วง 3 ชม. — ตัวจับเวลาหยุดนานก็ไม่ถามดึก) · team_private.tick เรียกทุก 5 นาที */
+create or replace function team_private.ot_tick(p_now timestamptz) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare t date := team_private.bkk(p_now); aft integer; r public.team_plan; u record; n integer := 0;
+begin
+  select c.ot_after into aft from public.team_remind_cfg c where c.id = 1;
+  if not found or coalesce(aft, 0) <= 0 then return 0; end if;
+  for r in select * from public.team_plan p
+            where p.day between t - 1 and t and cardinality(p.emps) > 0
+              and p_now >= p.end_at + make_interval(mins => aft) and p_now < p.end_at + make_interval(mins => aft) + interval '3 hours'
+            order by p.end_at loop
+    for u in select m.user_id, m.role, m.emp from public.team_members m
+              where m.active and m.emp = any (r.emps)
+                and not exists (select 1 from public.team_plan x where x.day = r.day and x.end_at > r.end_at and m.emp = any (x.emps)) loop
+      continue when team_private.ot_answered(r.day, u.emp);
+      if team_private.notify(u.user_id, 'ot', '⏱ วันนี้มี OT ไหม',
+          'เลิก' || r.name || ' ' || team_private.hm(r.end_at) || ' แล้ว · ไม่มีก็กด "ไม่มี" ทีเดียวจบ — แตะเพื่อตอบ',
+          case when u.role = 'staff' then './#ot' else 'shiftlog/#ot' end, 'ot|' || r.day) then
+        n := n + 1;
+      end if;
+    end loop;
+  end loop;
+  return n;
+end $$;
+
+revoke all on all functions in schema team_private from public;
 
 select 'Outbound Team พร้อมใช้ ✓' as result;

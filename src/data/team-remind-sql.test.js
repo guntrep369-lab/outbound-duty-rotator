@@ -1,5 +1,5 @@
 // เตือนปิดกะบนมือถือ (team_v11_remind) บน Postgres จริง (PGlite)
-// ตั้งค่า · แผนกะ · คิวเตือนตามเวลา · เครื่องที่รับเตือน · สิทธิ์
+// ตั้งค่า · แผนกะ · คิวเตือนตามเวลา · เครื่องที่รับเตือน · สิทธิ์ · ถาม OT หลังเลิกกะ (team_v20_ot_ask)
 import { describe, it, expect, beforeAll } from 'vitest';
 import { teamPg } from './team-pg.js';
 
@@ -66,7 +66,8 @@ describe('ตั้งค่า + แผนกะ + เครื่องที�
     expect(await t.err('select public.team_remind_set($1::jsonb)', [JSON.stringify({ before_end: 'สิบ' })])).toMatch(/นาทีเตือนก่อนเลิกกะ ต้องเป็นตัวเลข/);
     expect(await t.err('select public.team_remind_set($1::jsonb)', [JSON.stringify({ lead_after: 999 })])).toMatch(/นาทีเตือนหัวหน้ากะ ต้องอยู่ระหว่าง 0 ถึง 240/);
     expect(await t.err('select public.team_remind_set($1::jsonb)', ['[]'])).toMatch(/ตั้งค่าไม่ถูกต้อง/);
-    expect((await one('select public.team_remind_set($1::jsonb) c', [JSON.stringify({ before_end: 9.6 })])).c).toMatchObject({ before_end: 10, lead_after: 15, by: 'หัวหน้า' });
+    expect(await t.err('select public.team_remind_set($1::jsonb)', [JSON.stringify({ ot_after: -1 })])).toMatch(/นาทีถาม OT หลังเลิกกะ ต้องอยู่ระหว่าง 0 ถึง 240/);
+    expect((await one('select public.team_remind_set($1::jsonb) c', [JSON.stringify({ before_end: 9.6 })])).c).toMatchObject({ before_end: 10, lead_after: 15, ot_after: 5, by: 'หัวหน้า' });
     expect((await one('select public.team_remind_set($1::jsonb) c', [JSON.stringify({ before_end: 15 })])).c).toMatchObject({ before_end: 15, lead_after: 15 });
     await t.as(TON);
     expect((await one('select public.team_remind_get() c')).c).toMatchObject({ before_end: 15, lead_after: 15 });
@@ -118,6 +119,7 @@ describe('เตือนตามเวลา (team_private.tick)', () => {
 
   it('ใกล้เลิกกะยังไม่ปิด → ทุกคนในกะที่มีเครื่องรับ ครั้งเดียว · เลยเวลาเลิก → หัวหน้ากะในกะ', async () => {
     await t.as('owner');
+    await t.q('update public.team_remind_cfg set ot_after = 0');     // ถาม OT ทดสอบแยกด้านล่าง
     expect(await tick('15:44')).toBe(0);
     expect(await tick('15:45')).toBe(3);           // ต้น มะลิ ฝน (OS ไม่มีบัญชี)
     const e = await box('end');
@@ -154,5 +156,61 @@ describe('เตือนตามเวลา (team_private.tick)', () => {
     await t.q("insert into public.team_push_outbox (user_id, kind, title, body, at) values ($1, 'test', 'x', 'y', now() - interval '3 days')", [TON]);
     await tick('07:10', addDays(TODAY, 1));
     expect(await t.q('select id from public.team_push_outbox')).toEqual([]);
+  });
+});
+
+describe('ถาม "วันนี้มี OT ไหม" หลังเลิกกะ (team_private.ot_tick)', () => {
+  const D = addDays(TODAY, 1), M = D.slice(0, 7);   // ไกลกว่านี้ tick ล้างคิวที่เพิ่งเข้า (เก่ากว่า 2 วันของเวลาที่ส่งไป)
+  const tick = (hm) => one('select team_private.tick($1) n', [at(D, hm)]).then((r) => r.n);
+  const ot = () => t.q("select o.user_id, o.title, o.body, o.url, o.tag from public.team_push_outbox o where kind = 'ot' order by o.id");
+  const kv = (k, v) => t.q(`insert into public.team_kv (k, v, rev) values ($1, $2::jsonb, 1)
+    on conflict (k) do update set v = coalesce(public.team_kv.v, '{}'::jsonb) || excluded.v`, [k, JSON.stringify(v)]);
+
+  it('หัวหน้ายังไม่บันทึกตั้งค่า = ไม่ถาม · ตั้งแล้ว: เลิกกะไป 5 นาที ถามคนที่ยังไม่ตอบ ครั้งเดียว · อยู่สองกะถามหลังกะหลัง', async () => {
+    await t.as(LEAD);
+    await t.q('select public.team_plan_set($1::jsonb)', [JSON.stringify([
+      { day: D, shift: 'morning', name: 'กะเช้า', start_at: at(D, '07:00'), end_at: at(D, '16:00'), emps: ['สมชาย ใจดี', 'มะลิ ทองดี', 'ฝน ใจงาม', 'OS ไม่มีบัญชี'] },
+      { day: D, shift: 'evening', name: 'กะบ่าย', start_at: at(D, '14:00'), end_at: at(D, '23:00'), emps: ['สมชาย ใจดี', 'บอย'] }])]);
+    await t.as('owner');
+    await t.q('delete from public.team_push_outbox');
+    expect(await t.q('select 1 from public.team_remind_cfg')).toEqual([]);   // เทสต์ก่อนหน้าลบตั้งค่าไปแล้ว
+    await tick('16:05');
+    expect(await ot()).toEqual([]);
+    await t.as(HEAD);
+    expect((await one('select public.team_remind_set($1::jsonb) c', [JSON.stringify({})])).c).toMatchObject({ ot_after: 5 });
+    // มะลิตอบแล้ว ("ไม่มี" · สมุดกะ) · ต้นมีชั่วโมง OT ในตารางกะแล้ว
+    await t.as('owner');
+    await kv('roster/shiftLog/' + M, { ['otans-' + D + '-มะลิ ทองดี']: { kind: 'otans', date: D, name: 'มะลิ ทองดี', h: 0, by: 'มะลิ', at: 1 } });
+    await kv('roster/ot/' + M, { [D + '|สมชาย ใจดี']: 2 });
+    await tick('16:04');
+    expect(await ot()).toEqual([]);
+    await tick('16:05');
+    // ฝน (หัวหน้ากะ) → สมุดกะ แผ่น OT · ต้นอยู่กะบ่ายด้วย ยังไม่ถาม · มะลิตอบแล้ว · OS ไม่มีบัญชี
+    expect(await ot()).toEqual([{ user_id: LEAD, title: '⏱ วันนี้มี OT ไหม', body: 'เลิกกะเช้า 16:00 แล้ว · ไม่มีก็กด "ไม่มี" ทีเดียวจบ — แตะเพื่อตอบ',
+      url: 'shiftlog/#ot', tag: 'ot|' + D }]);
+    await tick('16:30');
+    expect((await ot()).length).toBe(1);          // ถามครั้งเดียว
+    await tick('23:04');
+    expect((await ot()).length).toBe(1);
+    await tick('23:05');
+    // กะบ่าย: บอย (พนักงาน → หน้าวันนี้ #ot) · ต้นมีชั่วโมง OT แล้ว ไม่ถาม
+    expect((await ot()).slice(1).map((x) => [x.user_id, x.url, x.body])).toEqual([[BOY, './#ot', 'เลิกกะบ่าย 23:00 แล้ว · ไม่มีก็กด "ไม่มี" ทีเดียวจบ — แตะเพื่อตอบ']]);
+  });
+
+  it('ชั่วโมง OT ว่าง / 0 = ยังไม่ตอบ · เลยช่วง 3 ชม. ไม่ถาม · ตั้ง 0 = ไม่ถาม · ข้อความไม่มีชื่อคน', async () => {
+    await t.as('owner');
+    await kv('roster/ot/' + M, { [D + '|สมชาย ใจดี']: 0 });
+    await t.q("delete from public.team_push_outbox where kind = 'ot'");
+    await t.q("select team_private.tick($1)", [addDays(D, 1) + 'T02:10:00+07:00']);   // กะบ่ายเลิก 23:00 + 5 นาที + 3 ชม. = 02:05
+    expect(await ot()).toEqual([]);
+    await tick('23:10');
+    expect((await ot()).map((x) => x.user_id).sort()).toEqual([TON, BOY].sort());
+    for (const x of await ot()) expect(x.title + x.body).not.toMatch(/สมชาย|บอย|ต้น|ฝน|มะลิ/);
+    await t.q("delete from public.team_push_outbox where kind = 'ot'");
+    await t.as(HEAD);
+    await t.q('select public.team_remind_set($1::jsonb)', [JSON.stringify({ ot_after: 0 })]);
+    await t.as('owner');
+    await tick('23:10');
+    expect(await ot()).toEqual([]);
   });
 });

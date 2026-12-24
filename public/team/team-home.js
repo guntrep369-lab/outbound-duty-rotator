@@ -150,7 +150,7 @@
       }
     }
     if (o.fuel) rows.push({ k: 'fuel', ic: '⛽', label: 'เติมน้ำมันรถบริษัท', hint: o.fuel.hint || '', pts: 0, got: 0, done: !!o.fuel.done, due: false, href: '#td-fuel' });
-    if (o.rm) rows.push({ k: 'rm', ic: '🔔', label: 'เปิดรับเตือนปิดกะ', hint: 'ครั้งเดียวต่อเครื่อง', pts: 0, got: 0, done: false, due: false, href: 'remind/' });
+    if (o.rm) rows.push({ k: 'rm', ic: '🔔', label: 'เปิดรับเตือนปิดกะ', hint: 'ครั้งเดียวต่อเครื่อง · ถาม OT ให้ด้วย', pts: 0, got: 0, done: false, due: false, href: 'remind/' });
     var open = rows.filter(function (r) { return !r.done; }), fin = rows.filter(function (r) { return r.done; });
     var earned = 0;
     (o.evs || []).forEach(function (s) { if (s.p === emp && s.d === d) earned += s.pts; });

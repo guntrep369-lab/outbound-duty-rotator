@@ -109,7 +109,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
         <div>
           <h2>เตือนปิดกะ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>เปิดรับเตือนครั้งเดียวต่อเครื่อง แล้วมือถือจะเด้งบอกแม้ไม่ได้เปิดแอป: ใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ (ถึงทุกคนในกะ) · เลยเวลาเลิกแล้วยังไม่ปิด (ถึงหัวหน้ากะ — กะที่ไม่มีหัวหน้ากะ ถึงหัวหน้า) · แต่ละเรื่องเตือนครั้งเดียวต่อกะ · ปิดกะแล้วไม่เตือน · ข้อความไม่มีชื่อคน · ระบบรู้ว่าใครอยู่กะไหนจากตารางกะ (เข้างานใช้แอปของบริษัทเหมือนเดิม) · คนเติมน้ำมันได้เตือนเมื่อยังไม่กดถึงปั๊ม / กลับคลังด้วย (หัวหน้าตั้งเวลาในหน้าเติมน้ำมัน › ตั้งค่า) · หัวหน้าได้เตือนงานหัวหน้าที่ถึงกำหนด (ตั้งเวลาในแท็บงานหัวหน้า)</p>
+          <p>เปิดรับเตือนครั้งเดียวต่อเครื่อง แล้วมือถือจะเด้งบอกแม้ไม่ได้เปิดแอป: ใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ (ถึงทุกคนในกะ) · เลยเวลาเลิกแล้วยังไม่ปิด (ถึงหัวหน้ากะ — กะที่ไม่มีหัวหน้ากะ ถึงหัวหน้า) · เลิกกะแล้วถามว่าวันนี้มี OT ไหม (ถึงคนในกะที่ยังไม่ได้ตอบ แตะแล้วกด "ไม่มี" ทีเดียวจบ) · แต่ละเรื่องเตือนครั้งเดียวต่อกะ · ปิดกะแล้วไม่เตือนปิดกะ · ข้อความไม่มีชื่อคน · ระบบรู้ว่าใครอยู่กะไหนจากตารางกะ (เข้างานใช้แอปของบริษัทเหมือนเดิม) · คนเติมน้ำมันได้เตือนเมื่อยังไม่กดถึงปั๊ม / กลับคลังด้วย (หัวหน้าตั้งเวลาในหน้าเติมน้ำมัน › ตั้งค่า) · หัวหน้าได้เตือนงานหัวหน้าที่ถึงกำหนด (ตั้งเวลาในแท็บงานหัวหน้า)</p>
         </div>
       </div>
       <span id="rm-state" class="rm-state" role="status"></span>
@@ -121,7 +121,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
     <div class="box" id="push"></div>
 
     <div id="when-wrap" hidden>
-      <div class="h3">จะเตือนตอนไหน <small>กะของคุณ วันนี้ – พรุ่งนี้ · ถ้ามีคนปิดกะแล้วจะไม่เตือน</small></div>
+      <div class="h3">จะเตือนตอนไหน <small>กะของคุณ วันนี้ – พรุ่งนี้ · ถ้ามีคนปิดกะ / ตอบ OT แล้วจะไม่เตือนเรื่องนั้น</small></div>
       <div class="box"><ul class="when" id="when"></ul></div>
     </div>
 
@@ -131,6 +131,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
         <div class="form">
           <label class="lbl">เตือนทุกคนในกะ ก่อนเลิกกี่นาที<input class="inp" id="s-before" type="number" min="0" max="120" step="1" inputmode="numeric"></label>
           <label class="lbl">เตือนหัวหน้ากะ หลังเลิกกี่นาที (ถ้ายังไม่ปิด)<input class="inp" id="s-lead" type="number" min="0" max="240" step="1" inputmode="numeric"></label>
+          <label class="lbl">ถามทุกคนว่ามี OT ไหม หลังเลิกกี่นาที (คนที่ยังไม่ตอบ)<input class="inp" id="s-ot" type="number" min="0" max="240" step="1" inputmode="numeric"></label>
         </div>
         <div class="foot">
           <button type="button" class="btn pri" id="s-save">บันทึกตั้งค่า</button>
@@ -209,6 +210,11 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
           if (now > Date.parse(sp.end_at) + 3 * 3600e3) return;
           var lab = dday(d) + (d === t ? ' (วันนี้)' : '') + ' · ' + sp.name + ' ' + sp.start + '–' + sp.end;
           if (w.end) list.push('<li><span class="t">' + esc(w.end) + '</span><span>ถ้ายังไม่มีใครปิดกะ เตือนทุกคนในกะ<br><span class="d">' + esc(lab) + '</span></span></li>');
+          // อยู่สองกะวันเดียวกัน — ถาม OT หลังกะที่เลิกทีหลัง (team_private.ot_tick)
+          var later = window.WmsShifts.order(R.shiftDefs, d).some(function (x) {
+            return x !== id && Date.parse(RM.span(R, d, x).end_at) > Date.parse(sp.end_at) && RM.people(R, d, x).some(function (p) { return p.name === emp; });
+          });
+          if (w.ot && !later) list.push('<li><span class="t">' + esc(w.ot) + '</span><span>ถามว่าวันนี้มี OT ไหม (ถ้ายังไม่ได้ตอบ)<br><span class="d">' + esc(lab) + '</span></span></li>');
           if (w.late && role === 'lead') list.push('<li><span class="t">' + esc(w.late) + '</span><span>ถ้ายังไม่ปิด เตือนหัวหน้ากะ (คุณ)<br><span class="d">' + esc(lab) + '</span></span></li>');
         });
       });
@@ -227,6 +233,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
       var c = CFG || RM.DEF;
       if (document.activeElement !== $('s-before')) $('s-before').value = c.before_end;
       if (document.activeElement !== $('s-lead')) $('s-lead').value = c.lead_after;
+      if (document.activeElement !== $('s-ot')) $('s-ot').value = c.ot_after == null ? RM.DEF.ot_after : c.ot_after;
       renderWho();
     }
   }
@@ -279,7 +286,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
   }
   function renderPush() {
     var el = $('push'), sup = RM.support(G.demo()), on = !!PUSH.dev, h;
-    var what = 'มือถือเด้งบอกแม้ไม่ได้เปิดแอป เมื่อใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ' + (isLead() ? ' · และเมื่อเลยเวลาเลิกแล้วยังไม่ปิด (หัวหน้ากะ)' : '') + ' · คนเติมน้ำมัน: ลืมกดถึงปั๊ม / กลับคลัง' + (isHead() ? ' · 📌 งานหัวหน้าที่ถึงกำหนด' : '');
+    var what = 'มือถือเด้งบอกแม้ไม่ได้เปิดแอป เมื่อใกล้เลิกกะแต่ยังไม่มีใครกด 🏁 ปิดกะ' + (isLead() ? ' · และเมื่อเลยเวลาเลิกแล้วยังไม่ปิด (หัวหน้ากะ)' : '') + ' · ⏱ เลิกกะแล้วถามว่าวันนี้มี OT ไหม (ถ้ายังไม่ได้ตอบ) · คนเติมน้ำมัน: ลืมกดถึงปั๊ม / กลับคลัง' + (isHead() ? ' · 📌 งานหัวหน้าที่ถึงกำหนด' : '');
     if (sup === 'ios-install') h = '<p>บน iPhone / iPad ต้องติดตั้งแอปลงหน้าจอโฮมก่อน (iOS 16.4 ขึ้นไป) แล้วเปิดจากไอคอน "Outbound" จึงเปิดรับเตือนได้ — กด "เมนู" → "ติดตั้งแอป"</p>';
     else if (sup === 'none') h = '<p>เบราว์เซอร์นี้รับเตือนไม่ได้ ลองเปิดใน Chrome</p>';
     else if (sup === 'denied') h = '<p>เครื่องนี้ปิดเตือนของแอปไว้ — แตะไอคอนข้างที่อยู่เว็บ → การแจ้งเตือน → อนุญาต แล้วกลับมาหน้านี้</p>';
@@ -310,7 +317,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 
   /* ── ตั้งค่า + ใครเปิดแล้ว (หัวหน้า) ── */
   $('s-save').addEventListener('click', function () {
-    var b = this, p = {}, f = [['s-before', 'before_end', 120], ['s-lead', 'lead_after', 240]];
+    var b = this, p = {}, f = [['s-before', 'before_end', 120], ['s-lead', 'lead_after', 240], ['s-ot', 'ot_after', 240]];
     $('s-err').textContent = '';
     for (var i = 0; i < f.length; i++) {
       var el = $(f[i][0]), v = el.value === '' ? NaN : Number(el.value);
