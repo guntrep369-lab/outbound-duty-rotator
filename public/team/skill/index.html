@@ -31,10 +31,12 @@
 <script src="../team-ui.js"></script>
 <script src="../team-tabs.js"></script><!-- แท็บบนมือถือ: 3 ตัวที่ใช้บ่อย + อื่นๆ · ปุ่ม ⋯ -->
 <script src="skill.js"></script>
+<script src="skill-phone.js"></script><!-- แถวรายการบนมือถือ (จอ ≤ 600px) -->
 <script src="pts.js"></script><!-- แต้มลงข้อมูล (คิดจากสมุดกะ) -->
 <script src="shop-db.js"></script><!-- คำขอแลกของจากร้านแลกแต้ม -->
 <script src="../pickup/pickup-db.js"></script><!-- 🚚 ส่งมอบด่วนคันที่ได้แต้ม (ptsRows) -->
 <!-- พาสปอร์ตทักษะ — น้องเรียนงาน หัวหน้าทดสอบผ่านให้แสตมป์ + แต้ม แลกน้ำ / ขนม / ข้าว · ข้อมูลอยู่ในก้อน skill/ ของ team_kv (skill.js) -->
+<link rel="stylesheet" href="../team-rows.css"><!-- แถว + แผ่นบนมือถือ -->
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -52,7 +54,6 @@ body{margin:0;font-family:var(--wms-font);color:var(--wms-text)}  /* ไม่�
 .sk-headrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sk-headrow .mod-title{flex:1;min-width:220px}
 .sk-tools{display:contents}
-.mt-dots{display:none}                /* ⋯ มีเฉพาะมือถือ — team-tabs.js เปิดให้ */
 .sk-state{font-size:12px;color:var(--wms-muted)}
 .sk-state.err{color:var(--wms-danger);font-weight:600}
 .sk-main{padding:14px 20px 40px}
@@ -237,6 +238,33 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   .set-t.bn>tbody>tr{grid-template-columns:minmax(0,1fr) 84px 44px}
   .set-t.bn .x{min-height:42px;width:100%}
 }
+/* มือถือ — 1 คน = 1 แถว แตะชื่อ = แผ่นของคนนั้น (skill-phone.js · แบบแถวอยู่ใน team-rows.css) */
+.lvb{display:flex;gap:4px;margin-top:6px} .lvb i{flex:1;max-width:26px;height:6px;border-radius:3px;background:var(--wms-border2)}
+.lvb.l1 .on,.lvb.l2 .on{background:var(--l3)} .lvb.l3 .on,.lvb.l4 .on{background:var(--wms-primary)}
+.lvt{flex-shrink:0;width:62px;font-size:12.5px;color:var(--wms-muted);text-align:right}
+.sk-full{min-width:72px;text-align:center;font-size:13.5px;font-weight:700;color:var(--ok)}
+.sk-list .mm-it{padding:6px 10px} .sk-list .mm-it>.btn{min-width:72px;padding:6px 8px} .sk-pic{width:34px;height:34px;object-fit:contain;flex-shrink:0}
+.sk-sum{margin:0 0 10px;font-size:13px;line-height:1.6;color:var(--wms-muted)} .sk-sum b{color:var(--wms-text);font-size:14.5px}
+.sk-few{align-items:center} .sk-few>.muted{flex-shrink:0;font-size:12.5px}
+.chip.c0{color:var(--bad);border-color:var(--bad)} .chip.c1{color:var(--warn);border-color:var(--warn)}
+@media screen and (max-width:600px){
+  .goal{gap:4px 8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+  .goal b{font-size:13.5px} .goal>span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .goal .gbar{order:9;flex:1 0 100%;height:6px}
+  #g-mode,#p-grid .lg,#g-note,#l-type,#l-csv,#p-log>.bar>.sp,#p-grid>.bar>.sp,#p-week>.note{display:none}
+  #p-grid>.bar{flex-wrap:nowrap;gap:8px} #g-shift{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} #g-shift::-webkit-scrollbar{display:none}
+  #g-shift .chip{flex-shrink:0;min-height:44px;padding:4px 11px;font-size:13px}
+  .bar select.inp{min-height:44px;border-radius:12px;font-size:14px;text-overflow:ellipsis} #g-skill{flex:none;width:112px}
+  #p-log>.bar{flex-wrap:nowrap} #p-log>.bar>select{flex:1 1 0;min-width:0;padding:7px 6px}
+  .banner{margin-bottom:8px}
+  .rq li{gap:8px} .rq-b{flex:1 0 100%} .rq-b .btn{flex:1;min-height:44px;justify-content:center;font-size:14px} .rq-b .btn.pri{flex:2}
+  .tri{table-layout:fixed} .tri td,.tri th{white-space:normal} .tri .faint{display:block;font-size:12px}
+  #r-note{margin-top:0} #r-month .h3{flex-wrap:wrap} #r-mon{min-height:40px!important;font-size:14px!important}
+  .ck{min-height:48px;font-size:15px} .ck input[type=checkbox]{width:22px;height:22px}
+  .lvpick{display:grid;gap:8px} .lvpick .cell{min-height:46px;font-size:15px}
+  .sheet .toast{bottom:calc(78px + env(safe-area-inset-bottom))!important;width:max-content}
+  details.dec summary{min-height:44px;display:flex;align-items:center}
+}
 </style>
 <link rel="stylesheet" href="../team-dark.css">
 </head>
@@ -259,6 +287,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       <button type="button" class="mt-dots" onclick="TeamTabs.tools(this.parentNode)" aria-haspopup="dialog" aria-label="ร้านแลกแต้ม / ลิงก์ให้น้อง / โหลดใหม่">⋯</button>
       <a class="btn" id="b-shop" href="shop.html" hidden>🛒 ร้านแลกแต้ม</a>
       <button type="button" class="btn" id="b-link" hidden>🔗 ลิงก์ให้น้อง</button>
+      <button type="button" class="btn ph-only" id="b-csv" hidden>⬇ Excel สมุดแต้ม</button>
       <button type="button" class="btn" id="b-reload" aria-label="โหลดใหม่">↻</button>
       </div>
     </div>
@@ -277,6 +306,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
 <section id="p-grid" class="page on">
   <div class="bar">
     <div class="chips" id="g-shift" role="group" aria-label="กรองตามกะ"></div>
+    <select class="inp ph-only" id="g-skill" aria-label="ดูทีละงาน"></select>
     <span class="sp"></span>
     <span class="lg"><i style="background:var(--l1)"></i>1 ดูงาน</span>
     <span class="lg"><i style="background:var(--l2)"></i>2 มีคนดู</span>
@@ -297,6 +327,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   <div class="bar">
     <select class="inp" id="l-month" aria-label="เดือน"></select>
     <select class="inp" id="l-person" aria-label="คน"></select>
+    <select class="inp ph-only" id="l-typesel" aria-label="ชนิดรายการ"></select>
     <div class="chips" id="l-type" role="group" aria-label="ชนิดรายการ"></div>
     <span class="sp"></span>
     <button type="button" class="btn" id="l-csv">⬇ Excel</button>
@@ -395,33 +426,49 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   var db = null, role = null, api = null, D = null, ST = null, R = null, DAYS = [], COV = [], loading = null, sync = null;
   var P = window.TeamPts, SHOP = null, REQS = [], W = null;     // ร้านแลกแต้ม: คำขอ · กระเป๋า (pts.js wallet)
   var PICK = null, PICKS = [];                                    // 🚚 ส่งมอบด่วนคันที่ได้แต้ม (pickup-db.js ptsRows)
-  var UI = { tab: 'grid', mode: 'stamp', shift: 'all', month: '', person: '', type: 'all', rmonth: '' };
+  var UI = { tab: 'grid', mode: 'stamp', shift: 'all', month: '', person: '', type: 'all', rmonth: '', sk: '', lmax: 60 };
   var EDIT = null;     // ตั้งค่าที่กำลังแก้ (ยังไม่บันทึก)
   function isHead() { return role === 'head'; }
+  function isMob() { return matchMedia('(max-width:600px)').matches; }
+  /* มือถือ: แถวรายการ (skill-phone.js) · SHEET = แผ่นของคนที่เปิดอยู่ — ทดสอบ / แต้มพิเศษ / แลกของเสร็จแล้วกลับมาแผ่นนี้ · SBASE = แผ่นอยู่ในโหมดตั้งระดับเริ่มต้น */
+  var SHEET = '', SBASE = false;
+  var PH = window.SkillPhone({ esc: esc, isHead: isHead, short: function (n) { return shortOf(n); }, day: dday, art: function (id) { return art(K_ART.sk(id), 'sk-pic'); } });
 
   /* ── แจ้งผล / ปุ่มกำลังทำ / หน้าต่าง ── */
   var toastT = 0;
   function toast(msg, bad) {
     var t = $('toast'); t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+    toastHome(dlg.open && dlg.classList.contains('sheet') ? dlg : document.body);     // แผ่นบนมือถืออยู่ทับทุกอย่าง — ข้อความต้องขึ้นในแผ่น
     clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3200);
   }
+  function toastHome(el) { var t = $('toast'); if (t.parentNode !== el) el.appendChild(t); }
   async function busy(btn, fn) {
     if (btn && btn.disabled) return;
     if (btn) btn.disabled = true;
     try { return await fn(); } finally { if (btn) btn.disabled = false; }
   }
   var dlg = $('dlg');
-  function openDlg(title, body, foot, wide) {
+  function openDlg(title, body, foot, wide, sheet) {
     $('dlg-t').textContent = title; $('dlg-b').innerHTML = body; $('dlg-f').innerHTML = foot || '';
-    dlg.classList.toggle('wide', !!wide);
+    $('dlg-b').onclick = $('dlg-f').onclick = null;     // ตัวฟังของหน้าต่างก่อนหน้า
+    dlg.classList.toggle('wide', !!wide); dlg.classList.toggle('sheet', !!sheet);
+    if (sheet) $('dlg-b').scrollTop = 0;
     if (!dlg.open) dlg.showModal();
     var f = $('dlg-b').querySelector('[autofocus]') || $('dlg-f').querySelector('.pri'); if (f) f.focus();
   }
   function closeDlg() { if (dlg.open) dlg.close(); }
   function dlgErr(msg) { var el = $('dlg-b').querySelector('.err'); if (el) el.textContent = msg ? '⚠ ' + msg : ''; else if (msg) toast('⚠ ' + msg, true); }
-  dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) closeDlg(); });
+  dlg.addEventListener('click', function (e) {
+    if (e.target === dlg || e.target.closest('[data-close]')) closeDlg();
+    else if (e.target.closest('[data-back]')) openPerson(SHEET);
+  });
+  /** ปุ่มซ้ายล่าง: เปิดมาจากแผ่นของคน (มือถือ) = กลับไปแผ่นนั้น */
+  function cancelBtn(t) { return SHEET ? '<button type="button" class="btn" data-back>‹ กลับ</button>' : '<button type="button" class="btn" data-close>' + t + '</button>'; }
   var back = null;     // ปิดหน้าต่างแล้วโฟกัสกลับปุ่มเดิม
-  dlg.addEventListener('close', function () { if (back && document.contains(back)) back.focus(); back = null; });
+  dlg.addEventListener('close', function () {
+    if (SHEET && back && !document.contains(back)) back = [].filter.call(document.querySelectorAll('[data-who]'), function (b) { return b.getAttribute('data-who') === SHEET; })[0] || null;     // แถวถูกวาดใหม่หลังบันทึก
+    SHEET = ''; SBASE = false; toastHome(document.body); if (back && document.contains(back)) back.focus(); back = null;
+  });
 
   /* ── ข้อมูล ── */
   function readRoster() { try { var d = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
@@ -480,6 +527,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     return busy(btn, async function () {
       try {
         await api.add(rows);
+        if (SHEET) { var sh = SHEET; await reload(true); if (dlg.open) openPerson(sh); return true; }
         closeDlg();
         await reload(true);
         return true;
@@ -504,6 +552,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!D) return;
     $('b-shop').hidden = !(D.cfg.auto.on && G.emp() && D.cfg.hide.indexOf(G.emp()) < 0);
     $('b-shop').href = 'shop.html' + G.q();
+    $('b-csv').hidden = !(isMob() && UI.tab === 'log');
     renderGoal();
     if (UI.tab === 'grid') renderGrid();
     else if (UI.tab === 'log') renderLog();
@@ -513,7 +562,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   }
   function renderGoal() {
     var g = ST.goal;
-    if (!g.n) { $('goal').innerHTML = ''; return; }
+    if (!g.n || (isMob() && UI.tab !== 'grid')) { $('goal').innerHTML = ''; return; }
     var pc = Math.min(100, Math.round(g.got / g.n * 100));
     $('goal').innerHTML = '<div class="goal' + (g.done ? ' done' : '') + '"><span>🎯 เป้าทีม ' + esc(mname(g.month)) + '</span><b>' + g.got + ' / ' + g.n + ' แสตมป์</b>' +
       '<span class="gbar" role="progressbar" aria-label="เป้าทีม" aria-valuemin="0" aria-valuemax="' + g.n + '" aria-valuenow="' + Math.min(g.got, g.n) + '"><i style="width:' + pc + '%"></i></span>' +
@@ -543,6 +592,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       return;
     }
     var show = rows.filter(function (r) { return UI.shift === 'all' || r.shift === UI.shift; });
+    if (isMob()) return phGrid(show, sk);
     var h = '<table class="t' + (isHead() ? ' can' : '') + '"><thead><tr><th class="stk">ชื่อ</th><th class="hide-sm">กะ</th>' +
       sk.map(function (s) { return '<th class="ctr">' + art(K_ART.sk(s.id), 'skh') + esc(s.name) + '</th>'; }).join('') + '<th class="num">แต้ม</th><th class="num" title="แสตมป์เดือนนี้">เดือนนี้</th></tr></thead><tbody>';
     h += show.map(function (r) {
@@ -561,12 +611,22 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       ? 'กดช่อง = ' + (UI.mode === 'base' ? 'ตั้งระดับเริ่มต้น (ไม่ได้แต้ม)' : 'ทดสอบขึ้นระดับถัดไป ตามเช็กลิสต์') + ' · กดชื่อ = ดูพาสปอร์ต ให้แต้มพิเศษ แลกของ · ลงผิดยกเลิกได้ที่สมุดแต้ม'
       : 'ดูอย่างเดียว — ให้แสตมป์ / แต้มได้เฉพาะหัวหน้า · กดชื่อเพื่อดูพาสปอร์ต';
   }
+  /** มือถือ: รายชื่อ + งานที่คนทำเป็นน้อย · เลือกงาน = ดูว่าใครทำงานนั้นเป็น ทดสอบจากแถวได้เลย */
+  function phGrid(show, sk) {
+    var pick = sk.filter(function (s) { return s.id === UI.sk; })[0] || null;
+    UI.mode = 'stamp';     // ตั้งระดับเริ่มต้นบนมือถืออยู่ในแผ่นของแต่ละคน
+    $('g-skill').innerHTML = '<option value="">ทุกงาน</option>' + sk.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s === pick ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+    $('g-banner').innerHTML = pick ? '' : PH.few(show, sk);
+    $('g-wrap').innerHTML = PH.people(show, { skills: sk, pick: pick });
+  }
+  $('g-skill').addEventListener('change', function () { UI.sk = this.value; renderGrid(); });
+  $('g-banner').addEventListener('click', function (e) { var b = e.target.closest('[data-few]'); if (b) { UI.sk = b.getAttribute('data-few'); renderGrid(); } });
   $('g-shift').addEventListener('click', function (e) { var b = e.target.closest('[data-sh]'); if (b) { UI.shift = b.getAttribute('data-sh'); renderGrid(); } });
   $('g-mode').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) { UI.mode = b.getAttribute('data-m'); renderGrid(); } });
   $('g-wrap').addEventListener('click', function (e) {
     var w = e.target.closest('[data-who]');
     if (w) { back = w; return openPerson(w.getAttribute('data-who')); }
-    var c = e.target.closest('.cell[data-s]');
+    var c = e.target.closest('[data-s]');
     if (!c || !isHead()) return;
     back = c;
     if (UI.mode === 'base') openBase(c.getAttribute('data-p'), c.getAttribute('data-s'));
@@ -580,7 +640,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!r || !sk) return;
     if (cur >= K.MAX) {
       return openDlg(r.short + ' · ' + sk.name, '<p>ได้ระดับ ' + K.MAX + ' แล้ว (' + K.LEVELS[K.MAX] + ') — เป็นพี่เลี้ยงสอนคนอื่นได้ พี่เลี้ยงได้ +' + D.cfg.pts.teach + ' ทุกครั้งที่น้องผ่าน</p>',
-        '<button type="button" class="btn" data-close>ปิด</button>');
+        '<button type="button" class="btn" data-close>ปิด</button>', false, isMob());
     }
     var nx = cur + 1, men = ST.people.filter(function (m) { return m.name !== p && m.lv[s] >= K.GOOD; })
       .sort(function (a, b) { return b.lv[s] - a.lv[s]; });
@@ -591,7 +651,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       '<select class="inp" id="ck-m"><option value="">ไม่มี / เรียนเอง</option>' + men.map(function (m) {
         return '<option value="' + esc(m.name) + '">' + esc(m.short) + ' (ระดับ ' + m.lv[s] + ')</option>';
       }).join('') + '</select></label><div class="err" role="alert"></div>',
-      '<button type="button" class="btn" data-close>ไม่ทำ</button><button type="button" class="btn pri" id="ck-ok">🎖 ผ่าน ให้แสตมป์</button>');
+      cancelBtn('ไม่ทำ') + '<button type="button" class="btn pri" id="ck-ok">🎖 ผ่าน ให้แสตมป์</button>', false, isMob());
     $('dlg-b').addEventListener('change', function () { dlgErr(''); });
     $('ck-ok').onclick = function () {
       var all = [].every.call($('dlg-b').querySelectorAll('[data-ck]'), function (x) { return x.checked; });
@@ -615,7 +675,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       '<p class="note" style="margin-top:0">ระดับที่ทำเป็นอยู่แล้วตอนเริ่มใช้ — ไม่ได้แต้ม ไม่นับเป้าทีม</p><div class="lvpick" role="group" aria-label="ระดับ">' +
       [0, 1, 2, 3, 4].map(function (v) { return '<button type="button" class="cell l' + v + '" data-v="' + v + '" aria-pressed="' + (v === cur) + '">' + v + ' ' + esc(K.LEVELS[v]) + '</button>'; }).join('') +
       '</div><div class="err" role="alert"></div>',
-      '<button type="button" class="btn" data-close>ไม่ทำ</button><button type="button" class="btn pri" id="bs-ok">บันทึก</button>');
+      cancelBtn('ไม่ทำ') + '<button type="button" class="btn pri" id="bs-ok">บันทึก</button>', false, isMob());
     $('dlg-b').querySelector('.lvpick').addEventListener('click', function (e) {
       var b = e.target.closest('[data-v]'); if (!b) return;
       pick = +b.getAttribute('data-v'); dlgErr('');
@@ -651,9 +711,20 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   }
   function shortOf(name) { var r = rowOf(name); return r ? r.short : K.short({ name: name }); }
   function ptsHtml(v) { return v > 0 ? '<span class="pos">+' + v + '</span>' : v < 0 ? '<span class="neg">' + v + '</span>' : '<span class="faint">0</span>'; }
+  function nextHtml(r, nx, rw) {
+    return (nx ? '<div class="nx">🎯 ถัดไป: <b>' + esc(nx.skill.name) + ' ระดับ ' + nx.next + '</b> (+' + nx.pts + ') · พี่เลี้ยง: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีระดับ 4') + '</div>' : '<div class="nx">🏅 ทำเองได้ทุกทักษะแล้ว — ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง</div>') +
+      '<div class="muted" style="font-size:12.5px">' + (rw ? (art(K_ART.rw(rw.id), 'rwi') || '🎁 ') + 'อีก ' + (rw.cost - r.use) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>';
+  }
+  function histHtml(mine) {
+    return (mine.length ? '<ul class="hist">' + mine.slice(0, 40).map(function (e) {
+        return '<li class="' + (e.void ? 'gone' : '') + '"><span class="d">' + esc(dshort(e.d)) + '</span><span class="what" style="flex:1">' + esc(desc(e)) +
+          (e.void ? ' <span class="faint">(ยกเลิก: ' + esc(e.void.why) + ')</span>' : '') + '</span>' + ptsHtml(e.pts) + '</li>';
+      }).join('') + '</ul>' : '<p class="muted">ยังไม่มี</p>');
+  }
   function openPerson(p) {
     var r = rowOf(p);
     if (!r) return;
+    if (isMob()) return phPerson(p, r);
     var nx = K.nextOf(D.cfg, ST, p), rw = K.nextReward(D.cfg, r.use);
     var mine = ST.all.filter(function (e) { return e.p === p; }).slice().reverse();
     var body = '<div class="pp-top"><div class="pp-pts"><b>' + r.pts + '</b><small>แต้มที่มี</small></div><div class="pp-pts"><b>' + r.stamps + '</b><small>แสตมป์ทั้งหมด</small></div>' +
@@ -664,13 +735,9 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         var v = r.lv[s.id];
         return '<div class="st">' + stamp(s, v) + esc(s.name) + '</div>';
       }).join('') + '</div>' +
-      (nx ? '<div class="nx">🎯 ถัดไป: <b>' + esc(nx.skill.name) + ' ระดับ ' + nx.next + '</b> (+' + nx.pts + ') · พี่เลี้ยง: ' + (nx.mentors.length ? esc(nx.mentors.join(', ')) : 'ยังไม่มีระดับ 4') + '</div>' : '<div class="nx">🏅 ทำเองได้ทุกทักษะแล้ว — ฝึกให้ถึงระดับ 4 แล้วเป็นพี่เลี้ยง</div>') +
-      '<div class="muted" style="font-size:12.5px">' + (rw ? (art(K_ART.rw(rw.id), 'rwi') || '🎁 ') + 'อีก ' + (rw.cost - r.use) + ' แต้ม แลก' + esc(rw.name) + 'ได้' : '🎁 แลกได้ทุกอย่างแล้ว') + '</div>' +
+      nextHtml(r, nx, rw) +
       (isHead() ? '<div class="acts"><button type="button" class="btn" data-act="bonus">＋ แต้มพิเศษ</button><button type="button" class="btn" data-act="redeem">🎁 แลกของ</button></div>' : '') +
-      '<div class="h3">ประวัติ</div>' + (mine.length ? '<ul class="hist">' + mine.slice(0, 40).map(function (e) {
-        return '<li class="' + (e.void ? 'gone' : '') + '"><span class="d">' + esc(dshort(e.d)) + '</span><span class="what" style="flex:1">' + esc(desc(e)) +
-          (e.void ? ' <span class="faint">(ยกเลิก: ' + esc(e.void.why) + ')</span>' : '') + '</span>' + ptsHtml(e.pts) + '</li>';
-      }).join('') + '</ul>' : '<p class="muted">ยังไม่มี</p>');
+      '<div class="h3">ประวัติ</div>' + histHtml(mine);
     openDlg('พาสปอร์ตของ ' + r.short, body, '<button type="button" class="btn" data-close>ปิด</button>', true);
     var acts = $('dlg-b').querySelector('.acts');
     if (acts) acts.addEventListener('click', function (e) {
@@ -678,15 +745,36 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
       if (b.getAttribute('data-act') === 'bonus') openBonus(p); else openRedeem(p);
     });
   }
+  /** มือถือ: แผ่นของคนหนึ่ง — ทุกงาน + ปุ่มทดสอบ · แต้มพิเศษ / แลกของอยู่ล่างจอ */
+  function phPerson(p, r) {
+    var list = K.onSkills(D.cfg), mine = ST.all.filter(function (e) { return e.p === p; }).slice().reverse();
+    SHEET = p;
+    openDlg(r.short,
+      '<p class="sk-sum"><b>ทำเองได้ ' + SkillPhone.goodOf(r, list) + ' จาก ' + list.length + ' งาน · ' + r.pts + ' แต้ม</b>' + (r.hold ? ' (จองรอให้ของ ' + r.hold + ')' : '') + '<br>' +
+        esc(r.name) + (r.shift ? ' · ' + esc(r.shift) : '') + ' · แสตมป์ ' + r.stamps + ' · ได้แต้มรวม ' + r.earned + (D.cfg.auto.on ? ' (จากลงข้อมูล ' + r.auto + ')' : '') + '</p>' +
+      (SBASE ? '<div class="banner">ใส่ระดับที่ทำเป็นอยู่แล้ว ใช้ตอนเริ่มครั้งแรก · <b>ไม่ได้แต้ม ไม่นับเป้าทีม</b></div>' : '') +
+      PH.skills(r, list, SBASE) +
+      (isHead() ? '<button type="button" class="btn mm-more" data-act="base">' + (SBASE ? 'กลับไปทดสอบ' : 'ตั้งระดับเริ่มต้น') + '</button>' : '') +
+      nextHtml(r, K.nextOf(D.cfg, ST, p), K.nextReward(D.cfg, r.use)) +
+      '<details class="dec"><summary>ประวัติ (' + mine.length + ')</summary>' + histHtml(mine) + '</details>',
+      isHead() ? '<button type="button" class="btn" data-act="bonus">＋ แต้มพิเศษ</button><button type="button" class="btn" data-act="redeem">🎁 แลกของ</button>' : '<button type="button" class="btn" data-close>ปิด</button>', false, true);
+    $('dlg-b').onclick = $('dlg-f').onclick = function (e) {
+      var s = e.target.closest('[data-s]'), a = e.target.closest('[data-act]'), k = a && a.getAttribute('data-act');
+      if (s) return SBASE ? openBase(p, s.getAttribute('data-s')) : openStamp(p, s.getAttribute('data-s'));
+      if (k === 'base') { SBASE = !SBASE; phPerson(p, r); }
+      else if (k === 'bonus') openBonus(p);
+      else if (k === 'redeem') openRedeem(p);
+    };
+  }
   function openBonus(p) {
     var r = rowOf(p);
     openDlg('แต้มพิเศษ · ' + r.short,
       '<div class="lbl">เลือกที่ใช้บ่อย</div><div class="acts" id="bn-pre">' + D.cfg.bonus.map(function (b, i) {
         return '<button type="button" class="chip" data-i="' + i + '">' + esc(b.name) + ' <b>+' + b.pts + '</b></button>';
       }).join('') + '</div>' +
-      '<div class="form"><label class="lbl full">เพราะอะไร<input class="inp" id="bn-why" maxlength="80" autocomplete="off" autofocus></label>' +
+      '<div class="form"><label class="lbl full">เพราะอะไร<input class="inp" id="bn-why" maxlength="80" autocomplete="off"' + (isMob() ? '' : ' autofocus') + '></label>' +     // มือถือ: เลือกจากปุ่มก่อน ไม่ให้แป้นพิมพ์บัง
       '<label class="lbl">แต้ม<input class="inp" id="bn-pts" type="number" min="1" max="200" step="1" inputmode="numeric"></label></div><div class="err" role="alert"></div>',
-      '<button type="button" class="btn" data-close>ไม่ทำ</button><button type="button" class="btn pri" id="bn-ok">ให้แต้ม</button>');
+      cancelBtn('ไม่ทำ') + '<button type="button" class="btn pri" id="bn-ok">ให้แต้ม</button>', false, isMob());
     $('bn-pre').addEventListener('click', function (e) {
       var b = e.target.closest('[data-i]'); if (!b) return;
       var x = D.cfg.bonus[+b.getAttribute('data-i')]; $('bn-why').value = x.name; $('bn-pts').value = x.pts; dlgErr('');
@@ -709,14 +797,14 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         return '<button type="button" class="btn' + (ok ? '' : ' ') + '" data-r="' + esc(x.id) + '" style="justify-content:space-between">' +
           '<span>' + (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + '</span><span>' + x.cost + ' แต้ม' + (ok ? '' : ' · <span class="neg">ขาด ' + (x.cost - r.use) + '</span>') + '</span></button>';
       }).join('') + '</div><div class="err" role="alert"></div>' : '<p class="muted">ยังไม่มีของรางวัล — เพิ่มที่แท็บตั้งค่า</p>',
-      '<button type="button" class="btn" data-close>ปิด</button>');
-    $('dlg-b').addEventListener('click', function (e) {
+      cancelBtn('ปิด'), false, isMob());
+    $('dlg-b').onclick = function (e) {     // ทับตัวเดิม — เปิดของอีกคนแล้วกดแลก ต้องไม่ถามของคนก่อนหน้าซ้ำ
       var b = e.target.closest('[data-r]'); if (!b) return;
       var rows;
       try { rows = K.checkRedeem(D.cfg, ST, p, b.getAttribute('data-r'), waitsOf(p, b.getAttribute('data-r'))); } catch (x) { return dlgErr(x.message); }
       if (!confirm('ให้ ' + r.short + ' แลก ' + rows[0].why + ' ใช้ ' + -rows[0].pts + ' แต้ม?\n\nเหลือ ' + (r.pts + rows[0].pts) + ' แต้ม')) return;
       save(b, rows).then(function (ok) { if (ok) toast('🎁 ' + r.short + ' แลก ' + rows[0].why + ' แล้ว'); });
-    });
+    };
   }
 
   /* ── สมุดแต้ม ── */
@@ -733,8 +821,10 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     }).join('');
     var types = [['all', 'ทั้งหมด']].concat(D.cfg.auto.on || W.ev.length ? [['auto', 'แต้มลงข้อมูล']] : [], Object.keys(K.TYPES).map(function (t) { return [t, K.TYPES[t]]; }));
     $('l-type').innerHTML = types.map(function (t) { return '<button type="button" class="chip' + (UI.type === t[0] ? ' on' : '') + '" data-t="' + t[0] + '" aria-pressed="' + (UI.type === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('');
+    $('l-typesel').innerHTML = types.map(function (t) { return '<option value="' + t[0] + '"' + (UI.type === t[0] ? ' selected' : '') + '>' + esc(t[0] === 'all' ? 'ทุกชนิด' : t[1]) + '</option>'; }).join('');
     var rows = logRows();
     if (!rows.length) { $('l-wrap').innerHTML = '<div class="empty"><img src="../art/empty-log.webp" alt="" onerror="this.classList.add(\'img-gone\')">ยังไม่มีรายการในช่วงนี้</div>'; return; }
+    if (isMob()) { $('l-wrap').innerHTML = PH.log(rows.map(phLogRow), UI.lmax); return; }
     $('l-wrap').innerHTML = '<table class="t"><thead><tr><th>วันที่</th><th>ชื่อ</th><th>รายการ</th><th class="num">แต้ม</th><th class="hide-sm">โดย</th><th></th></tr></thead><tbody>' +
       rows.map(function (e) {
         if (e.auto) return autoRow(e.auto);
@@ -742,9 +832,22 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
           '<td><span class="tag ' + e.t + '">' + esc(K.TYPES[e.t]) + '</span> <span class="what">' + esc(desc(e)) + '</span>' +
           (e.void ? '<span class="sub">ยกเลิก: ' + esc(e.void.why) + ' · ' + esc(e.void.by || '') + '</span>' : '') + '</td>' +
           '<td class="num">' + ptsHtml(e.pts) + '</td><td class="hide-sm muted">' + esc(e.by || '') + '</td>' +
-          '<td>' + (isHead() && !e.void && !(e.t === 'teach' && e.ref) && !(e.t === 'redeem' && e.rq) && e.t !== 'nopt' ? '<button type="button" class="btn sm danger" data-void="' + esc(e.id) + '">ยกเลิก</button>' : '') + '</td></tr>';
+          '<td>' + (canVoid(e) ? '<button type="button" class="btn sm danger" data-void="' + esc(e.id) + '">ยกเลิก</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
+  function canVoid(e) { return isHead() && !e.void && !(e.t === 'teach' && e.ref) && !(e.t === 'redeem' && e.rq) && e.t !== 'nopt'; }
+  /** รายการสมุดแต้ม → แถวบนมือถือ (skill-phone.js log) */
+  function phLogRow(e) {
+    var x = e.auto, ic = function (a, id, lab) { return '<button type="button" class="btn ic" ' + a + '="' + esc(id) + '" aria-label="' + lab + '">↶</button>'; }, note;
+    if (x) {
+      note = autoNote(x);
+      return { d: K.ymd(new Date(x.at)), who: shortOf(x.p), text: autoText(x.id), sub: [hhmm(x.at), note].filter(Boolean).join(' · '), pts: phPts(x.pts), gone: x.why === 'void',
+        act: !isHead() ? '' : x.why === 'void' ? '<button type="button" class="btn" data-unnopt="' + esc(x.nopt.id) + '">คืนแต้ม</button>' : x.pts > 0 ? ic('data-nopt', x.id, 'ยกเลิกแต้มนี้') : '' };
+    }
+    return { d: e.d, who: shortOf(e.p), text: (e.t === 'bonus' ? 'แต้มพิเศษ · ' : '') + desc(e), sub: [hhmm(e.at), e.void ? 'ยกเลิก: ' + e.void.why : ''].filter(Boolean).join(' · '), pts: phPts(e.pts), gone: !!e.void,
+      act: canVoid(e) ? ic('data-void', e.id, 'ยกเลิกรายการนี้') : '' };
+  }
+  function phPts(v) { return '<span class="' + (v > 0 ? 'pos' : v < 0 ? 'neg' : 'faint') + '"><b>' + (v > 0 ? '+' : '') + v + '</b></span>'; }
   /** แถวแต้มลงข้อมูล (คิดจากสมุดกะ — แก้ตัวเลขไม่ได้ · หัวหน้ายกเลิกช่องนั้นได้ = รายการ nopt ในสมุดแต้ม) */
   function autoNote(x) { return x.why === 'late' ? 'ลงช้า' : x.why === 'cap' ? (x.pts ? 'ชนเพดานเดือน' : 'เต็มเดือน') : x.why === 'void' ? 'ยกเลิก: ' + (x.nopt.why || '') : ''; }
   function autoRow(x) {
@@ -764,10 +867,13 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     }).map(function (x) { return { auto: x, at: x.at, d: x.d }; }) : [];
     return a.concat(b).sort(function (x, y) { return (y.at || 0) - (x.at || 0) || (y.d < x.d ? -1 : y.d > x.d ? 1 : 0); });
   }
-  $('l-month').addEventListener('change', function () { UI.month = this.value; renderLog(); });
-  $('l-person').addEventListener('change', function () { UI.person = this.value; renderLog(); });
+  $('l-month').addEventListener('change', function () { UI.month = this.value; UI.lmax = 60; renderLog(); });
+  $('l-person').addEventListener('change', function () { UI.person = this.value; UI.lmax = 60; renderLog(); });
+  $('l-typesel').addEventListener('change', function () { UI.type = this.value; UI.lmax = 60; renderLog(); });
+  $('b-csv').addEventListener('click', function () { $('l-csv').click(); });
   $('l-type').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) { UI.type = b.getAttribute('data-t'); renderLog(); } });
   $('l-wrap').addEventListener('click', function (e) {
+    if (e.target.closest('[data-more]')) { UI.lmax += 60; return renderLog(); }
     var n = e.target.closest('[data-nopt]'), u = e.target.closest('[data-unnopt]');
     if (n) { back = n; return openNopt(n.getAttribute('data-nopt')); }
     if (u) {
@@ -840,6 +946,11 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     $('r-note').innerHTML = list.length ? 'ของรางวัล: ' + list.map(function (x) { return (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + ' <b>' + x.cost + '</b>'; }).join(' · ') +
       (isHead() ? ' · กด <b>แลก</b> = ให้ของตรงนี้เลย แต้มหักทันที (ไม่ต้องรอคำขอ)' : ' · แลกได้ที่หัวหน้า') : 'ยังไม่มีของรางวัล' + (isHead() ? ' — เพิ่มที่แท็บตั้งค่า' : '');
     if (!rows.length) { $('r-wrap').innerHTML = '<div class="empty">ยังไม่มีรายชื่อพนักงาน</div>'; return; }
+    if (isMob()) {
+      $('r-note').innerHTML = list.length ? list.map(function (x) { return (art(K_ART.rw(x.id), 'rwi') || '🎁 ') + esc(x.name) + ' <b>' + x.cost + '</b> แต้ม'; }).join(' · ') : $('r-note').innerHTML;
+      $('r-wrap').innerHTML = PH.redeem(rows, list);
+      return;
+    }
     $('r-wrap').innerHTML = '<table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">ใช้ได้</th><th class="num hide-sm" title="รอหัวหน้าให้ของ">จอง</th><th class="num hide-sm">ได้รวม</th>' +
       list.map(function (x) { return '<th class="ctr">' + art(K_ART.rw(x.id), 'rwi') + esc(x.name) + '<span class="sub">' + x.cost + ' แต้ม' + (x.lim ? ' · เดือนละ ' + x.lim : '') + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) {
@@ -900,7 +1011,9 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     if (!UI.rmonth || ms.indexOf(UI.rmonth) < 0) UI.rmonth = ms[0];
     var m = P.monthBy(W.ev, UI.rmonth), team = A.team.on;
     var ppl = ST.people.slice().sort(function (a, b) { return a.short.localeCompare(b.short, 'th'); });
-    var tot = { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 }, pk = A.pick > 0;
+    var tot = { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 }, pk = A.pick > 0, head = monthHead(ms);
+    if (isMob()) return head + PH.month(ppl.map(function (r) { return { short: r.short, x: m[r.name] || {} }; }),
+      [['close', 'ปิดกะ'], ['orders', 'ออเดอร์'], ['ot', 'ตอบ OT'], ['pick', 'ส่งมอบ'], ['team', 'ทีม'], ['late', 'ลงช้า']], A.cap);
     var body = ppl.map(function (r) {
       var x = m[r.name] || { close: 0, orders: 0, ot: 0, pick: 0, team: 0, late: 0, pts: 0 };
       Object.keys(tot).forEach(function (k) { tot[k] += x[k]; });
@@ -908,13 +1021,16 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         (pk ? '<td class="num">' + (x.pick || '') + '</td>' : '') +
         (team ? '<td class="num">' + (x.team || '') + '</td>' : '') + '<td class="num muted">' + (x.late || '') + '</td><td class="num"><b>' + x.pts + '</b>' + (A.cap && x.pts >= A.cap ? ' <span class="faint">เต็ม</span>' : '') + '</td></tr>';
     }).join('');
-    return '<div class="h3">📋 แต้มลงข้อมูลรายคน <select class="inp" id="r-mon" aria-label="เดือน" style="min-height:30px;padding:2px 8px;font-size:13px">' +
-      ms.map(function (x) { return '<option value="' + x + '"' + (x === UI.rmonth ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select>' +
-      '<span class="muted" style="font-weight:400;font-size:12.5px">นับครั้งที่ได้แต้ม · เรียงตามชื่อ</span></div>' +
+    return head +
       '<div class="wrap" style="max-height:none"><table class="t"><thead><tr><th class="stk">ชื่อ</th><th class="num">🏁 ปิดกะ</th><th class="num">📦 ออเดอร์</th><th class="num">⏱ ตอบ OT</th>' +
       (pk ? '<th class="num">🚚 ส่งมอบ</th>' : '') + (team ? '<th class="num">🤝 ทีม</th>' : '') + '<th class="num">ลงช้า</th><th class="num">แต้ม' + (A.cap ? ' / ' + A.cap : '') + '</th></tr></thead><tbody>' + body + '</tbody>' +
       '<tfoot><tr><td class="stk">รวม</td><td class="num">' + tot.close + '</td><td class="num">' + tot.orders + '</td><td class="num">' + tot.ot + '</td>' + (pk ? '<td class="num">' + tot.pick + '</td>' : '') + (team ? '<td class="num">' + tot.team + '</td>' : '') +
       '<td class="num">' + tot.late + '</td><td class="num">' + tot.pts + '</td></tr></tfoot></table></div>';
+  }
+  function monthHead(ms) {
+    return '<div class="h3">📋 แต้มลงข้อมูลรายคน <select class="inp" id="r-mon" aria-label="เดือน" style="min-height:30px;padding:2px 8px;font-size:13px">' +
+      ms.map(function (x) { return '<option value="' + x + '"' + (x === UI.rmonth ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select>' +
+      '<span class="muted" style="font-weight:400;font-size:12.5px">นับครั้งที่ได้แต้ม · เรียงตามชื่อ</span></div>';
   }
   $('r-month').addEventListener('change', function (e) { if (e.target.id === 'r-mon') { UI.rmonth = e.target.value; $('r-month').innerHTML = monthHtml(); } });
   $('r-shop').addEventListener('click', function (e) {
@@ -942,6 +1058,8 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   $('r-wrap').addEventListener('click', function (e) {
     var w = e.target.closest('[data-who]');
     if (w) { back = w; return openPerson(w.getAttribute('data-who')); }
+    var g = e.target.closest('[data-rg]');
+    if (g) { back = g; return openRedeem(g.getAttribute('data-rg')); }
     var b = e.target.closest('[data-rp]'); if (!b) return;
     var p = b.getAttribute('data-rp'), r = rowOf(p), rid = b.getAttribute('data-rr'), rows;
     try { rows = K.checkRedeem(D.cfg, ST, p, rid, waitsOf(p, rid)); } catch (x) { return toast('⚠ ' + x.message, true); }
@@ -957,6 +1075,13 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
     var sk = K.onSkills(D.cfg);
     if (!COV.length) {
       $('w-wrap').innerHTML = '<div class="empty">' + (R ? 'ยังไม่มีคาบตารางกะของ 7 วันข้างหน้า — ตั้งในตารางกะ แท็บคาบเปลี่ยนกะ' : 'ยังไม่มีตารางกะในเครื่องนี้') + '</div>';
+      return;
+    }
+    if (isMob()) {
+      $('w-wrap').innerHTML = PH.week(COV, sk, function (c) {
+        var dy = DAYS.filter(function (d) { return d.date === c.date; })[0], sh = dy && dy.shifts.filter(function (s) { return s.id === c.id; })[0];
+        return { hol: dy && dy.holiday || '', leave: sh && sh.leave.length ? sh.leave.map(shortOf).join(', ') : '' };
+      });
       return;
     }
     var gaps = 0;
@@ -1144,6 +1269,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
   });
 
   $('b-reload').addEventListener('click', function () { reload(); if (sync) sync.poll(); });
+  matchMedia('(max-width:600px)').addEventListener('change', function () { if (D && !dlg.open) render(); });     // หมุนจอ / ย่อหน้าต่าง — สลับแถวกับตาราง
 
   /* ── เริ่ม ── */
   if (/^#(log|reward|week|setup)$/.test(location.hash)) UI.tab = location.hash.slice(1);
