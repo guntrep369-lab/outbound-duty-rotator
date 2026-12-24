@@ -6,6 +6,7 @@
  *   stamp(blob, lines) → Blob                 พิมพ์เลขออเดอร์ · วันเวลา · ชื่อคนถ่าย ลงแถบล่างของรูป แล้วบีบ JPEG ~150 KB (0.7 → 0.5)
  *   pad(canvas, onChange) → {clear, empty, blob}   ช่องเซ็นด้วยนิ้ว (เก็บเส้นแบบสัดส่วน หมุนจอ / ย่อจอแล้วไม่หาย)
  *   card(o) → canvas                          การ์ดสรุปส่ง LINE: รูป ออเดอร์ เวลา ประเภท ทะเบียน กล่อง ผู้รับ ลายเซ็น
+ *   monthCard(s, p) → canvas                  📊 รูปสรุปเดือนส่ง LINE (s = TeamPickup.monthSum · p = เดือนก่อน) กราฟจาก TeamChart
  *   fonts()                                   โหลดฟอนต์ไทยก่อนวาด (ไม่มีก็วาดด้วยฟอนต์เครื่อง)
  */
 (function (G) {
@@ -234,5 +235,77 @@
     return out;
   }
 
-  G.PickupDraw = { shrink: shrink, stamp: stamp, pad: pad, card: card, fonts: fonts, decode: decode, toBlob: toBlob, FONT: FONT };
+  /**
+   * 📊 รูปสรุปเดือนส่ง LINE — กว้าง 1080 วาดคูณ 2 (ตัวหนังสือคม) · ช่องตัวเลข 4 ช่อง · ใครมารับ · ช่วงเวลาที่รถมา · รายวัน · กล่องมีปัญหา
+   * กราฟ = TeamChart (SVG → รูป) ไม่มีก็ข้าม · หัว = แถบรูปประจำเดือน (TeamArt line-month) ไม่มี = หัวสีเข้ม
+   */
+  async function monthCard(s, p) {
+    await fonts();
+    var TP = P(), TC = G.TeamChart, TA = G.TeamArt, Wd = 1080, M = 32, S = 2, CW = Wd - M * 2, HW = (CW - 16) / 2, T = TC ? TC.theme(false) : null;
+    var hrs = [];
+    for (var h = s.span[0]; h <= s.span[1]; h++) hrs.push({ label: String(h), v: s.hours[h] });
+    var im = await Promise.all([
+      TC ? TC.image(TC.hbars({ w: HW, items: s.types.map(function (t) { return { id: t.label, label: t.label, n: t.n, pct: t.pct }; }), max: 6, label: '' }, T)) : null,
+      TC ? TC.image(TC.bars({ w: HW, h: 190, data: hrs, label: '' }, T)) : null,
+      TC ? TC.image(TC.bars({ w: CW, h: 180, data: s.days.map(function (v, i) { return { label: String(i + 1), v: v }; }), label: '' }, T)) : null,
+      TA && TA.load && TA.url ? TA.load(TA.url('line-month')) : null,
+    ]);
+    var bad = s.badRows.slice(0, 5), BH = im[3] ? 110 : 0;
+    var th = im[0] ? Math.min(240, im[0].height * HW / im[0].width) : 0, RH = Math.max(190, th);   // แถวกราฟคู่ = สูงตามกราฟที่สูงกว่า
+    var Hd = (BH ? BH + 24 : 96) + 96 + 22 + 18 + RH + 30 + 30 + 186 + (bad.length ? 30 + bad.length * 30 + (s.bad > bad.length ? 26 : 0) : 0) + 20 + 40;
+    var cv = canvas(Wd * S, Hd * S), c = cv.getContext('2d');
+    c.scale(S, S); c.fillStyle = '#fff'; c.fillRect(0, 0, Wd, Hd); c.textBaseline = 'middle';
+    function tx(t, x, y, px, w, col, al) { c.font = (w || 500) + ' ' + px + 'px ' + FONT; c.fillStyle = col || '#0F172A'; c.textAlign = al || 'left'; c.fillText(String(t), x, y); return c.measureText(String(t)).width; }
+    var title = 'ส่งมอบด่วน · สรุป' + TP.monthText(s.ym, true), sub = 'ทีม Outbound · วันที่มีรถมา ' + s.active + ' วัน · เฉลี่ย ' + s.perDay + ' คัน / วัน', y;
+    if (im[3]) {
+      var aw = TA.band(c, im[3], 0, 0, Wd, BH);
+      tx(title, Math.round(aw * 0.34), BH / 2 - 12, 26, 700, '#fff'); tx(sub, Math.round(aw * 0.34), BH / 2 + 18, 15, 500, 'rgba(255,255,255,.92)');
+      y = BH + 24;
+    } else {
+      c.fillStyle = '#0F172A'; c.fillRect(0, 0, Wd, 80);
+      tx(title, M, 30, 26, 700, '#fff'); tx(sub, M, 58, 15, 500, '#CBD5E1');
+      y = 96;
+    }
+    // ช่องตัวเลข 4 ช่อง — มุมขวาบน = เทียบเดือนก่อน
+    function cmp(k) {
+      if (!p || !(p.n || s.n)) return ['', ''];
+      var d = s[k] - p[k];
+      return d ? [(d > 0 ? '▲ ' : '▼ ') + Math.abs(d), '#64748B'] : ['เท่าเดือนก่อน', '#94A3B8'];
+    }
+    var tiles = [
+      ['รถ', s.n + ' คัน', 'แอป ' + s.app + ' · รับเอง ' + s.self, cmp('n')],
+      ['ออเดอร์', String(s.orders), s.dup ? 'ส่งซ้ำ ' + s.dup + ' เลข' : 'ไม่นับเลขซ้ำ', cmp('orders')],
+      ['กล่อง', String(s.boxes), 'เฉลี่ย ' + s.perCar + ' กล่อง / คัน', cmp('boxes')],
+      ['กล่องมีปัญหา', s.bad + ' คัน', s.wait ? 'รูปยังไม่ครบ ' + s.wait + ' คัน' : 'รูปครบทุกคัน', ['', '']],
+    ], tw = (CW - 36) / 4;
+    tiles.forEach(function (t, i) {
+      var x = M + i * (tw + 12), warn = i === 3 && s.bad > 0;
+      c.fillStyle = warn ? '#FFF1F2' : '#F8FAFC'; c.fillRect(x, y, tw, 84); c.fillStyle = warn ? '#E11D48' : '#E2E8F0'; c.fillRect(x, y, 3, 84);
+      tx(t[0], x + 14, y + 16, 13, 600, '#64748B'); tx(t[1], x + 14, y + 44, 26, 700, warn ? '#BE123C' : '#0F172A'); tx(t[2], x + 14, y + 70, 12, 500, '#64748B');
+      if (t[3][0]) tx(t[3][0], x + tw - 10, y + 16, 12, 700, t[3][1], 'right');
+    });
+    y += 96 + 22;
+    tx('ใครมารับ', M, y, 15, 700);
+    tx('ช่วงเวลาที่รถมา' + (s.peak.n ? ' · บ่อยสุด ' + TP.hourText(s.peak.h) + ' (' + s.peak.n + ' คัน)' : ''), M + HW + 16, y, 15, 700);
+    if (im[0]) c.drawImage(im[0], M, y + 18, HW, th);
+    if (im[1]) c.drawImage(im[1], M + HW + 16, y + 18, HW, 190);
+    if (!s.n) tx('เดือนนี้ยังไม่มีรถมารับ', M, y + 50, 14, 500, '#94A3B8');
+    y += 18 + RH + 30;
+    tx('รายวัน (คัน)' + (s.dpeak.n > 1 ? ' · มากสุดวันที่ ' + s.dpeak.d + ' (' + s.dpeak.n + ' คัน)' : ''), M, y, 15, 700);
+    if (im[2]) c.drawImage(im[2], M, y + 16, CW, 180);
+    y += 30 + 186;
+    if (bad.length) {
+      tx('⚠ กล่องมีปัญหา', M, y, 15, 700, '#BE123C'); y += 30;
+      bad.forEach(function (r) {
+        var line = TP.whenText(r.at || r.dev_at) + ' · ' + (r.orders || []).join(', ') + ' · ' + TP.typeText(r) + (r.bad_note ? ' · ' + r.bad_note : '');
+        c.font = '500 14px ' + FONT; tx(fit(c, line, CW - 10), M, y, 14, 500, '#334155'); y += 30;
+      });
+      if (s.bad > bad.length) { tx('และอีก ' + (s.bad - bad.length) + ' คัน — ดูใน Excel', M, y - 4, 13, 500, '#64748B'); y += 26; }
+    }
+    y += 20;
+    tx('Outbound Team · ส่งมอบด่วน · ออกรายงาน ' + TP.whenText(new Date()), M, y, 12, 500, '#94A3B8');
+    return cv;
+  }
+
+  G.PickupDraw = { shrink: shrink, stamp: stamp, pad: pad, card: card, monthCard: monthCard, fonts: fonts, decode: decode, toBlob: toBlob, FONT: FONT };
 })(window);
