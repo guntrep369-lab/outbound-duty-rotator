@@ -273,3 +273,52 @@ describe('วางแผน OS เสริมรู้จักโปรบร
     expect(html).toContain('<div class="ox-nt" id="ox-nt"></div>');
   });
 });
+
+describe('⚠ ตรวจตารางล่วงหน้า (checkAhead) — คนขาด · ทำติดกันเกิน 6 วัน · ยังไม่มีคาบ · ยังไม่ตั้งขั้นต่ำ', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  // คาบ 13 ธ.ค. – 9 ม.ค. กลุ่ม A กะเช้า · กะเช้าปกติมา 5 หยุดวันละ 1 คน = 4 พอดีขั้นต่ำ
+  const D = {
+    employees: [{ name: 'ก', group: 'A', dayOff: 1 }, { name: 'ข', group: 'A', dayOff: 2 },
+      { name: 'ค', group: 'B', dayOff: 0 }, { name: 'ง', nick: 'งู', group: 'A', dayOff: 3 }],
+    outsource: [{ name: 'โอ', group: 'A', dayOff: -1 }, { name: 'โบ', group: 'A', dayOff: 6 }],
+    periods: [{ id: 'p1', start: '2026-12-13', groupA: 'morning' }],
+    holidays: [{ date: '2026-12-31', name: 'วันสิ้นปี' }],
+    // ก ลาป่วยวันอังคาร (ข หยุดวันนั้น) → เหลือ 3 · ง มาทำวันหยุด 23 ธ.ค. → ทำติดกัน 17–29 ธ.ค.
+    // 29 ธ.ค. ก ลากิจ แต่ขอ OS เสริม 1 → ครบ
+    overrides: { '2026-12-22|ก': 'SL', '2026-12-23|ง': 'W', '2026-12-29|ก': 'PL' },
+    minStaff: { morning: 4 }, osExtra: { '2026-12-29|morning': { req: 1 } }, shiftDefs: [],
+  };
+  it('14 วันจาก 21 ธ.ค.: กะเช้าขาด 1 คนวันที่ 22 · ง ทำติดกัน 13 วัน · กะบ่ายยังไม่ตั้งขั้นต่ำ', () => {
+    expect(B.checkAhead(D, '2026-12-21', 14)).toEqual([
+      { k: 'short', d: '2026-12-22', sh: 'morning', n: 3, min: 4, miss: 1 },
+      { k: 'run', d: '2026-12-23', from: '2026-12-17', to: '2026-12-29', n: 13, name: 'ง', nick: 'งู', os: false },
+      { k: 'nomin', sh: 'evening' },
+    ]);
+  });
+  it('ทำติดกันจบก่อนช่วง / วันที่ 7 เลยช่วงไป = ไม่เตือน · OS ไม่มีวันหยุดประจำไม่ตรวจ', () => {
+    expect(B.checkAhead(D, '2027-01-01', 7).filter((x) => x.k === 'run')).toEqual([]);
+    expect(B.checkAhead(D, '2026-12-13', 7).filter((x) => x.k === 'run')).toEqual([]);
+    expect(B.checkAhead(D, '2026-12-13', 28).some((x) => x.name === 'โอ')).toBe(false);
+  });
+  it('ช่วงเลยคาบสุดท้าย = ยังไม่มีคาบตั้งแต่วันถัดไป · ไม่มีคาบเลย = ไม่มีรายการ', () => {
+    expect(B.checkAhead(D, '2026-12-28', 14).filter((x) => x.k === 'noper')).toEqual([{ k: 'noper', d: '2027-01-10' }]);
+    expect(B.checkAhead(D, '2027-02-01', 14).filter((x) => x.k === 'noper')).toEqual([{ k: 'noper', d: '2027-02-01' }]);
+    expect(B.checkAhead({ ...D, periods: [] }, '2026-12-21', 14)).toEqual([]);
+  });
+  it('ตั้งขั้นต่ำครบ + ไม่มีลา = ไม่มีอะไรต้องดู', () => {
+    const ok = { ...D, overrides: {}, osExtra: {}, minStaff: { morning: 4, evening: 0 } };
+    expect(B.checkAhead(ok, '2026-12-21', 14)).toEqual([]);
+  });
+  it('หน้าตารางกะ: ปุ่ม ⚠ ท้ายแถบมุมมอง นับใหม่ทุกครั้งที่วาด · แตะแถวไปช่องคนมา / ช่องของคน / การ์ดรายวัน', () => {
+    const html = read('team/roster/index.html');
+    expect(html).toContain('id="ck-btn" onclick="openCk()"');
+    expect(html).toContain('<div class="overlay" id="ck-modal">');
+    expect(html).toMatch(/aria-pressed',String\(day\)\);\s*ckBadge\(\);/);
+    expect(html).toContain('data-cd="\'+shift+\'|\'+d+\'"');
+    expect(html).toContain('data-cl="\'+shift+\'"');
+    expect(html).toContain('class="\'+cls+\'" data-n="\'+esc(x.name)+\'"');
+    expect(html).toContain("closeModal('ck-modal');gReturn();");
+  });
+});

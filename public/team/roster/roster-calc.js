@@ -212,6 +212,61 @@
     var base = hc.staff + hc.os;
     return { base: base, min: min, hol: hol, need: min === null || hol ? null : Math.max(0, min - base) };
   }
+
+  /**
+   * ⚠ ตรวจตารางล่วงหน้า — จุดที่หัวหน้าควรแก้ก่อนถึงวันจริง ช่วง from .. from + days − 1
+   * คืน [{k, ...}] เรียงตามชนิด (สำคัญก่อน) แล้วตามวัน:
+   *  short {d, sh, n, min, miss} กะคนไม่ถึงขั้นต่ำ — นับแบบแถว "คนมาทำงาน" (รวม OS เสริมที่ขอ / มาจริง) · วันหยุดพิเศษไม่เตือน
+   *  run   {d, from, to, n, name, nick, os} ทำงานติดกันเกิน 6 วัน (ไม่ได้หยุดเลย 7 วันขึ้นไป — กฎหมายแรงงานให้หยุด
+   *        อย่างน้อย 1 วันทุกสัปดาห์) · d = วันที่ 7 ที่ทำติดกัน (ไม่ก่อน from) · from..to = ช่วงที่ทำติดกันทั้งหมด
+   *        นับย้อนก่อน from / เลยช่วงไปข้างหน้าได้ เพื่อให้จำนวนวันจริง · OS ประจำที่ไม่มีวันหยุดประจำ (บริษัท OS จัดเอง) ไม่ตรวจ
+   *  noper {d} วันแรกในช่วงที่เลยคาบสุดท้ายไปแล้ว — ยังไม่ได้เพิ่มคาบถัดไป ตารางหลังวันนั้นว่าง
+   *  nomin {sh} ยังไม่ตั้งคนขั้นต่ำของกะนี้ — ระบบจึงเตือนคนไม่พอไม่ได้
+   */
+  var CK_ORDER = { short: 0, run: 1, noper: 2, nomin: 3 }, RUN_MAX = 6;
+  /** p ทำงานวัน d ไหม — null = ไม่รู้ (นอกคาบ / OS ไม่มีวันหยุดประจำ) นับเป็นช่วงขาดตอน */
+  function workOn(data, p, d, isOS) {
+    var pa = perAt(data, d);
+    if (!pa) return null;
+    var v = G.RosterPeople.at(p, d);
+    if (isOS && !(v.dayOff >= 0)) return null;
+    return cell(data, p, d, shiftOf(pa.p, v.group), pa.endS, pa.def, v.group, isOS).work;
+  }
+  function checkAhead(data, from, days) {
+    var out = [], to = addD(from, days - 1), ms = data.minStaff || {}, IDS = G.WmsShifts.IDS, sp = sorted(data.periods);
+    if (!sp.length) return out;
+    for (var d = from; d <= to; d = addD(d, 1)) {
+      if (isHol(data.holidays, d)) continue;
+      IDS.forEach(function (id) {
+        var min = typeof ms[id] === 'number' ? ms[id] : null, hc = min === null ? null : headcount(data, d, id);
+        if (hc && hc.total < min) out.push({ k: 'short', d: d, sh: id, n: hc.total, min: min, miss: min - hc.total });
+      });
+    }
+    var back = addD(from, -2 * RUN_MAX), ahead = addD(to, RUN_MAX);
+    [[data.employees, false], [data.outsource, true]].forEach(function (L) {
+      (L[0] || []).forEach(function (x) {
+        if (!x || typeof x.name !== 'string') return;
+        var n = 0, start = '', prev = '';
+        var done = function () {
+          var seventh = n > RUN_MAX ? addD(start, RUN_MAX) : '';
+          if (seventh && seventh <= to && prev >= from) {
+            out.push({ k: 'run', d: seventh < from ? from : seventh, from: start, to: prev, n: n, name: x.name, nick: x.nick || '', os: L[1] });
+          }
+          n = 0;
+        };
+        for (var c = back; c <= ahead; c = addD(c, 1)) {
+          if (workOn(data, x, c, L[1])) { if (!n) start = c; n++; prev = c; } else if (n) done();
+        }
+        if (n) done();
+      });
+    });
+    var lastEnd = perEnd(sp[sp.length - 1], sp);
+    if (lastEnd < to) out.push({ k: 'noper', d: lastEnd < from ? from : addD(lastEnd, 1) });
+    IDS.forEach(function (id) { if (typeof ms[id] !== 'number') out.push({ k: 'nomin', sh: id }); });
+    return out.sort(function (a, b) {
+      return CK_ORDER[a.k] - CK_ORDER[b.k] || (a.d || '').localeCompare(b.d || '') || IDS.indexOf(a.sh) - IDS.indexOf(b.sh) || 0;
+    });
+  }
   /**
    * แถวชีต HR ของวัน d — แยกกะ แถวละกะ ตามลำดับกะ (เช้า บ่าย) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
    * แผนก (B) = dept + ชื่อกะสั้น เช่น "Outbound เช้า" / "Outbound บ่าย" — ตรงกับตัวเลือกในชีต HR
@@ -323,6 +378,6 @@
     pd: pd, fd: fd, addD: addD, isPro: isPro, isHol: isHol, holName: holName, isXP: isXP,
     sorted: sorted, perEnd: perEnd, datesOf: datesOf, currentIdx: currentIdx,
     shiftOf: shiftOf, groupOf: groupOf, lastOf: lastOf, lastHrs: lastHrs, avOf: avOf, cell: cell, headcount: headcount,
-    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, periodNotes: periodNotes, oxNeed: oxNeed, proDay: proDay, hrWhy: hrWhy, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
+    perAt: perAt, shiftPeople: shiftPeople, dayBoard: dayBoard, periodNotes: periodNotes, oxNeed: oxNeed, checkAhead: checkAhead, proDay: proDay, hrWhy: hrWhy, hrDay: hrDay, hrCells: hrCells, hrTsv: hrTsv, osOt: osOt, osOtText: osOtText, otOf: otOf, oxEmpty: oxEmpty,
   };
 })();

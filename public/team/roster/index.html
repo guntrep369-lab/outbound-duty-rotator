@@ -190,6 +190,35 @@ html.tm-dark .k-event{color:#7DD3FC;background:#16304A;border-color:#1E5A85}
   .nt-row{grid-template-columns:70px auto 1fr 26px;gap:6px;padding:5px 8px;font-size:12px}
   .nt-h{padding:7px 8px}
 }
+/* ⚠ ตรวจตาราง 14 วันข้างหน้า — ปุ่มท้ายแถบมุมมองนับจุดที่ต้องดู · หน้าต่างรายการ แตะแถว = ไปที่ช่องนั้นแล้วกะพริบ */
+.ck-btn{order:2;margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border2);background:var(--surface);color:var(--txt2);border-radius:20px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ck-btn b{font-variant-numeric:tabular-nums}
+.ck-btn.bad{color:var(--hol);background:var(--hol-bg);border-color:var(--hol-border)}
+.ck-btn.warn{color:var(--pro);background:var(--pro-bg);border-color:var(--pro-border)}
+.ck-btn.ok{color:#15803d;background:#f0fdf4;border-color:#bbf7d0}
+html.tm-dark .ck-btn.ok{color:#86EFAC;background:#17372A;border-color:#1F7A4A}
+.rs-modebar .rchips{order:1}
+.ck-modal{width:520px}
+.ck-sub{font-size:12px;color:var(--txt3);margin:-8px 0 10px}
+.ck-list{max-height:60vh;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.ck-g{padding:5px 10px;font-size:11px;font-weight:700;color:var(--txt3);background:var(--bg);border-top:1px solid var(--border)}
+.ck-g:first-child{border-top:0}
+.ck-row{display:grid;grid-template-columns:20px 84px 1fr 12px;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-top:1px solid var(--border);background:var(--surface);color:var(--txt);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.ck-row:hover{background:var(--primary-l)}
+.ck-row small{display:block;font-size:11px;color:var(--txt3)}
+.ck-d{font-weight:600;color:var(--txt2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ck-go{color:var(--txt3)}
+.ck-empty{padding:18px 12px;text-align:center;font-size:13px;color:var(--txt2)}
+.ck-hint{font-size:11px;color:var(--txt3);margin-top:8px;line-height:1.5}
+.ck-hit{outline:3px solid #f59e0b!important;outline-offset:-3px;animation:ck-p .6s ease-in-out 3}
+@keyframes ck-p{50%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){.ck-hit{animation:none}}
+@media(max-width:640px){
+  .rs-modebar .seg{width:auto;flex:1}
+  .rs-modebar .rchips{order:3;flex-basis:100%}
+  .ck-btn{padding:8px 10px}
+  .ck-row{grid-template-columns:18px 66px 1fr 10px;gap:6px;padding:9px 8px}
+}
 .ox-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
 .ox-tools .btn-sec{font-size:12.5px;padding:6px 12px}
 .ox-msg{font-size:12px;color:var(--txt2);min-height:17px;margin-bottom:4px}
@@ -646,9 +675,9 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   .kp-i i{flex-shrink:0;font-style:normal;font-size:12px;font-weight:400;color:var(--wms-muted)}
   .kp-save{grid-column:1/-1;min-height:48px;border:0;border-radius:12px;background:var(--wms-primary);color:#fff;font:700 15px/1.2 var(--wms-font);cursor:pointer}
   /* หน้าต่างแก้ = แผ่นเลื่อนขึ้นจากล่าง */
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal){align-items:flex-end}
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal)>.modal{width:100%;max-width:100%;max-height:90vh;max-height:90dvh;padding:18px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;animation:mm-up .22s cubic-bezier(.2,.9,.3,1)}
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal) .modal-btns>*{flex:1;min-height:46px}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal){align-items:flex-end}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal)>.modal{width:100%;max-width:100%;max-height:90vh;max-height:90dvh;padding:18px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;animation:mm-up .22s cubic-bezier(.2,.9,.3,1)}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal) .modal-btns>*{flex:1;min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){.overlay>.modal{animation:none!important}}
 
@@ -711,6 +740,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <button type="button" id="mode-day" aria-pressed="false" onclick="setMode('day')" title="ดูทีละวัน — ใครมา ใครไม่มา คนพอไหม">📅 รายวัน</button>
     </div>
     <div class="rchips grid-only" id="range-chips" role="group" aria-label="ช่วงวันที่ดู"></div>
+    <button type="button" class="ck-btn" id="ck-btn" onclick="openCk()" aria-haspopup="dialog" hidden>⚠ ตรวจ</button>
   </div>
   <div class="period-bar grid-only">
     <div class="period-info">
@@ -1070,6 +1100,18 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <div class="modal-btns">
       <button type="button" class="btn-cancel" onclick="closeModal('ox-modal')">ยกเลิก</button>
       <button type="button" class="btn-ok" onclick="oxSave()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ck-modal">
+  <div class="modal ck-modal">
+    <div class="modal-title">⚠ ตรวจตาราง 14 วันข้างหน้า</div>
+    <div class="ck-sub" id="ck-sub"></div>
+    <div class="ck-list" id="ck-list"></div>
+    <div class="ck-hint">นับคนแบบแถว "คนมาทำงาน" (รวม OS เสริมที่ขอ) · ทำติดกันเกิน 6 วัน = ไม่ได้หยุดเลย 7 วันขึ้นไป · OS ประจำที่ไม่มีวันหยุดประจำไม่ตรวจ</div>
+    <div class="modal-btns">
+      <button type="button" class="btn-cancel" onclick="closeModal('ck-modal')">ปิด</button>
     </div>
   </div>
 </div>
@@ -1656,6 +1698,7 @@ function renderSchedule(){
   document.getElementById('page-schedule').classList.toggle('day-mode',day);
   document.getElementById('mode-grid').setAttribute('aria-pressed',String(!day));
   document.getElementById('mode-day').setAttribute('aria-pressed',String(day));
+  ckBadge();
   if(day){renderBoard();return;}
   var sp=sorted();
   if(!sp.length){
@@ -1869,11 +1912,11 @@ function buildSection(def,shift,g,dates,endS,group,osGroup){
   if(anyOt)h+='<tr class="osx-row osx-ot"><td colspan="'+NC+'" class="sc0" title="หัวหน้ากะกรอกในสมุดกะ (แถบ ⏱ OT)">'+(ph?'⏱ OT ชม.':'⏱ OT OS เสริม (ชม.)')+'</td>'+otr+'</tr>';
   // คนที่มาทำงานต่อวัน (W กับ 10-19 + OS) — วันหยุดพิเศษทุกคนหยุดอยู่แล้วจึงไม่เตือน
   var mn=typeof minStaff[shift]==='number'?minStaff[shift]:null;
-  var cr='<tr class="cnt-row"><td colspan="'+NC+'" class="sc0 ec" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">'+(ph?'คนมา':'คนมาทำงาน')+
+  var cr='<tr class="cnt-row"><td colspan="'+NC+'" class="sc0 ec" data-cl="'+shift+'" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">'+(ph?'คนมา':'คนมาทำงาน')+
     '<span class="cnt-min">'+(mn!==null?'ขั้นต่ำ '+mn+' ✎':'ตั้งขั้นต่ำ')+'</span></td>';
   for(var i=0;i<dates.length;i++){
     var d=dates[i],c=cnt[i],n=c.reg+c.osr+c.osx,hol=isHol(d),low=mn!==null&&!hol&&n<mn,wk=pd(d).getDay()===1;
-    cr+='<td class="'+(low?'cnt-low':hol?'cnt-hol':'cnt-ok')+(wk?' wk-s':'')+(d===td?' tdy':'')+'" title="'+thd(d)+' · พนักงาน '+c.reg+' · OS ประจำ '+c.osr+' · OS เสริม '+c.osx+(c.oxReq?' (ตามที่ขอ)':'')+(mn!==null?' · ขั้นต่ำ '+mn:'')+'">'+n+'</td>';
+    cr+='<td class="'+(low?'cnt-low':hol?'cnt-hol':'cnt-ok')+(wk?' wk-s':'')+(d===td?' tdy':'')+'" data-cd="'+shift+'|'+d+'" title="'+thd(d)+' · พนักงาน '+c.reg+' · OS ประจำ '+c.osr+' · OS เสริม '+c.osx+(c.oxReq?' (ตามที่ขอ)':'')+(mn!==null?' · ขั้นต่ำ '+mn:'')+'">'+n+'</td>';
   }
   cr+='</tr>';
   return '<tbody><tr><td colspan="'+cols+'" class="'+(shift==='morning'?'sh-morning':'sh-evening')+'"><span class="sh-t">'+title+'</span></td></tr>'+cr+h+'</tbody>';
@@ -1964,7 +2007,7 @@ function bdChip(d,x){
   var tag=lv?RP.LEAVE[x.v].short:x.v==='H'?'หยุด':x.v!=='W'?esc(x.v):'';
   var tt=x.name+(x.os?' · OS ประจำ':'')+' · '+(lv?RP.LEAVE[x.v].label:x.v==='H'?'หยุด':x.v==='W'?'ทำงาน':'เข้า '+x.v)+(x.edited&&!lv?' (แก้จากตาราง)':'')+
     (x.late>0?' · มาสาย '+x.late+' นาที':'')+(x.ot>0?' · OT '+x.ot+' ชม.':'')+' — แตะเพื่อแก้';
-  return '<button type="button" class="'+cls+'" onclick="cellMenu(event,'+jsAttr(d)+','+jsAttr(x.name)+','+jsAttr(x.av)+')" title="'+esc(tt)+'">'+esc(nm)+
+  return '<button type="button" class="'+cls+'" data-n="'+esc(x.name)+'" onclick="cellMenu(event,'+jsAttr(d)+','+jsAttr(x.name)+','+jsAttr(x.av)+')" title="'+esc(tt)+'">'+esc(nm)+
     (tag?'<span class="bd-tag">'+tag+'</span>':'')+(x.v==='W'&&x.av==='H'?'<span class="bd-tag">มาวันหยุด</span>':'')+
     (x.late>0?'<span class="bd-late">สาย '+x.late+'</span>':'')+(x.ot>0?'<span class="bd-ot">+'+x.ot+'</span>':'')+'</button>';
 }
@@ -2040,6 +2083,66 @@ function delEv(){
   if(i<0||!confirm('ลบ "'+events[i].name+'"?'))return;
   events.splice(i,1);changed();closeModal('ev-modal');renderSchedule();
 }
+/* ═══ ⚠ ตรวจตาราง 14 วันข้างหน้า (RosterCalc.checkAhead) — ปุ่มท้ายแถบมุมมองนับจุดที่ต้องดูทุกครั้งที่ตารางวาดใหม่
+   แตะแถวในหน้าต่าง = ไปวันนั้น (ตาราง: คาบ / สัปดาห์ที่มีวันนั้น · รายวัน: วันนั้น) แล้วกะพริบช่องที่ต้องแก้ ═══ */
+var CK_DAYS=14,_ck=[];
+var CK_G={short:'คนไม่ถึงขั้นต่ำ',run:'ทำงานติดกันเกิน 6 วัน',noper:'ยังไม่มีคาบ',nomin:'ยังไม่ตั้งคนขั้นต่ำ'};
+function ckRun(){return _ck=RC.checkAhead(_data(),today(),CK_DAYS);}
+function ckBadge(){
+  var b=document.getElementById('ck-btn');if(!b)return;
+  b.hidden=!periods.length;if(b.hidden)return;
+  var L=ckRun(),hard=L.filter(function(x){return x.k==='short'||x.k==='run';}).length;
+  b.className='ck-btn '+(hard?'bad':L.length?'warn':'ok');
+  b.innerHTML=L.length?'⚠ ต้องดู <b>'+L.length+'</b>':'✓ <span class="ph-hide">14 วัน</span>เรียบร้อย';
+  b.title='ตรวจตาราง 14 วันข้างหน้า — '+(L.length?'มี '+L.length+' จุดที่ต้องดู · แตะดูรายการ':'คนพอทุกกะ ไม่มีใครทำติดกันเกิน 6 วัน');
+}
+function ckRow(x,i){
+  var ic,dt=x.d?ntDate(x.d,x.d):'—',t,s;
+  if(x.k==='short'){ic='🔴';t=esc(SH.name(shiftDefs,x.d,x.sh))+' ขาด '+x.miss+' คน';s='มา '+x.n+' / ขั้นต่ำ '+x.min+' · ขอ OS เสริม หรือย้ายวันหยุด';}
+  else if(x.k==='run'){ic='🟠';t=esc(x.nick||x.name.split(' ')[0])+' ทำติดกัน '+x.n+' วัน';s=ntDate(x.from,x.to)+(x.os?' · OS ประจำ':'')+' — ให้หยุดสัก 1 วันในช่วงนี้';}
+  else if(x.k==='noper'){ic='🗓';t='ยังไม่มีคาบ ตารางว่างตั้งแต่วันนี้';s='เพิ่มคาบถัดไปที่แท็บ 🔄 คาบเปลี่ยนกะ';}
+  else{ic='⚙';t=esc(SH.name(shiftDefs,today(),x.sh))+' ยังไม่ตั้งคนขั้นต่ำ';s='ตั้งแล้วระบบจะเตือนวันที่คนไม่พอ';}
+  return '<button type="button" class="ck-row" onclick="ckGo('+i+')"><span aria-hidden="true">'+ic+'</span><span class="ck-d">'+dt+'</span>'+
+    '<span>'+t+'<small>'+s+'</small></span><span class="ck-go" aria-hidden="true">›</span></button>';
+}
+function openCk(){
+  closeInline();closeCell();
+  var L=ckRun(),t=today(),h='',last='';
+  document.getElementById('ck-sub').textContent=ntDate(t,addD(t,CK_DAYS-1))+(L.length?' · แตะแถว = ไปที่ช่องนั้น':'');
+  L.forEach(function(x,i){
+    if(x.k!==last){last=x.k;h+='<div class="ck-g">'+CK_G[x.k]+' · '+L.filter(function(y){return y.k===x.k;}).length+'</div>';}
+    h+=ckRow(x,i);
+  });
+  document.getElementById('ck-list').innerHTML=h||'<div class="ck-empty">✓ คนพอทุกกะ และไม่มีใครทำติดกันเกิน 6 วัน</div>';
+  document.getElementById('ck-modal').classList.add('open');
+}
+function cssQ(s){return window.CSS&&CSS.escape?CSS.escape(s):String(s).replace(/["\\]/g,'\\$&');}
+function ckGo(i){
+  var x=_ck[i];if(!x)return;
+  closeModal('ck-modal');
+  if(x.k==='noper'){showPage('periods',document.querySelector('.mod-tab[data-page="periods"]'));return;}
+  var d=x.d||today(),sel;
+  if(mode()==='day'){
+    bdSet(d);
+    sel=x.k==='run'?'.bd-chip[data-n="'+cssQ(x.name)+'"]':'.bd-card.'+(x.sh==='morning'?'bd-m':'bd-e')+(x.k==='nomin'?' .bd-cnt':'');
+  }else{
+    // คาบกับสัปดาห์ที่มีวันนั้น (ดูทั้งคาบอยู่ก็ดูทั้งคาบต่อ) แล้วเลื่อนให้วันนั้นอยู่ถัดจากคอลัมน์ชื่อ
+    var sp=sorted();for(var j=0;j<sp.length;j++)if(sp[j].start<=d&&d<=perEnd(sp[j],sp)&&j!==curPer){curPer=j;_rng=null;}
+    var wks=weeksOf(sp[curPer],sp),ri=rangeIdx(wks);
+    if(ri!=='all'&&!(wks[ri].from<=d&&d<=wks[ri].to))wks.forEach(function(w,k){if(w.from<=d&&d<=w.to)_rng=k;});
+    renderSchedule();
+    var sc=document.querySelector('#schedule-out .tbl-scroll');
+    if(sc){var l=addD(d,-1);if(!sc.querySelector('th.date-hdr[data-d="'+l+'"]'))l=d;goDay(sc,l);_schDay=l;}
+    sel=x.k==='run'?'td[data-d="'+d+'"][data-n="'+cssQ(x.name)+'"]':x.k==='short'?'td[data-cd="'+x.sh+'|'+d+'"]':'td[data-cl="'+x.sh+'"]';
+  }
+  ckHit(document.querySelector('#schedule-out '+sel));
+}
+function ckHit(el){
+  if(!el)return;
+  el.scrollIntoView({block:'center',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  el.classList.add('ck-hit');setTimeout(function(){el.classList.remove('ck-hit');},2200);
+}
+
 function renderBoard(){
   var d=_bDay||(_bDay=today()),t=today(),dd=pd(d),data=_data(),b=RC.dayBoard(data,d);
   var h='<div class="bd-nav"><button type="button" class="btn-nav" onclick="bdGo(-1)" aria-label="วันก่อนหน้า">‹</button>'+
@@ -2991,7 +3094,7 @@ document.addEventListener('keydown',function(e){
     if(document.getElementById('ipop').style.display==='block')saveInline();
     else if(document.getElementById('kpi-overlay').classList.contains('open'))saveKPIInp();
   }
-  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ev-modal');closeModal('hr-modal');closeModal('ox-modal');gReturn();}
+  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ev-modal');closeModal('hr-modal');closeModal('ox-modal');closeModal('ck-modal');gReturn();}
 });
 
 // ── เก็บบนแอปทีม (Supabase ของทีม) — ทุกเครื่องในทีมเห็นชุดเดียวกัน ──
