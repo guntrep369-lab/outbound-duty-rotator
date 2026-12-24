@@ -285,7 +285,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
   }
 
   it('มีคลิป + ภาพแรกครบ เช้า / เย็น / กลางคืน / ปีใหม่ · ไฟล์เล็กพอโหลดบนมือถือ', () => {
-    for (const n of ['morning', 'evening', 'night', 'ny', 'cny', 'songkran', 'loy']) {
+    for (const n of ['morning', 'evening', 'night', 'morning-2', 'evening-2', 'night-2', 'ny', 'cny', 'songkran', 'loy']) {
       expect(fs.existsSync(art(`intro-${n}.mp4`)), `ไม่มี intro-${n}.mp4`).toBe(true);
       expect(fs.existsSync(art(`intro-${n}.webp`)), `ไม่มี intro-${n}.webp`).toBe(true);
       expect(fs.statSync(art(`intro-${n}.mp4`)).size, `intro-${n}.mp4 ใหญ่เกิน`).toBeLessThan(900 * 1024);
@@ -294,8 +294,10 @@ describe('ต้อนรับครั้งแรกของวัน — �
 
   it('เลือกคลิปตามเวลา · 25 ธ.ค. – 5 ม.ค. ใช้ชุดปีใหม่', () => {
     const { introClip } = load();
-    expect(introClip(new Date(2026, 5, 10, 8))).toBe('intro-' + TD.scene(new Date(2026, 5, 10, 8)));
-    expect(introClip(new Date(2026, 5, 10, 22))).toBe('intro-' + TD.scene(new Date(2026, 5, 10, 22)));
+    // วันปกติสลับสองชุดวันเว้นวัน — ทั้งวันใช้ชุดเดียวกัน ข้ามเดือนก็ยังสลับ
+    const clip = (d, h) => introClip(new Date(2026, 5, d, h)), base = (d, h) => 'intro-' + TD.scene(new Date(2026, 5, d, h));
+    for (const h of [8, 18, 22]) for (const d of [10, 11, 30, 31]) expect(clip(d, h)).toBe(base(d, h) + (clip(d, 8).endsWith('-2') ? '-2' : ''));
+    expect([10, 11, 12, 30, 31].map((d) => clip(d, 8).endsWith('-2')).filter((x, i, a) => i && x === a[i - 1] && i !== 3)).toEqual([]);
     expect(introClip(new Date(2026, 11, 31, 21))).toBe('intro-ny');
     expect(introClip(new Date(2027, 0, 5, 9))).toBe('intro-ny');
     expect(introClip(new Date(2027, 0, 6, 9))).not.toBe('intro-ny');
@@ -306,7 +308,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
     const x = load();
     x.intro({ name: 'บอย' });
     expect(x.els.intro.hidden).toBe(false);
-    expect(x.els['intro-v'].innerHTML).toMatch(/<video muted playsinline autoplay[^>]*poster="art\/intro-\w+\.webp"[\s\S]*src="art\/intro-\w+\.mp4"/);
+    expect(x.els['intro-v'].innerHTML).toMatch(/<video muted playsinline autoplay[^>]*poster="art\/intro-[\w-]+\.webp"[\s\S]*src="art\/intro-[\w-]+\.mp4"/);
     expect(x.vid.muted).toBe(true);
     expect(x.els['intro-hi'].textContent).toMatch(/ บอย$/);
     expect(x.ls['wms:team:intro']).toBe(x.ymd(new Date()));
@@ -347,7 +349,7 @@ describe('ต้อนรับครั้งแรกของวัน — �
     for (const o of [{ reduce: true }, { saveData: true }]) {
       const x = load(o);
       x.intro(null);
-      expect(x.els['intro-v'].innerHTML).toMatch(/^<img src="art\/intro-\w+\.webp"/);
+      expect(x.els['intro-v'].innerHTML).toMatch(/^<img src="art\/intro-\w+\.webp"/);   // ภาพนิ่งใช้ชุดแรกเสมอ (ไม่มี -2)
       expect(x.els['intro-bar-w'].hidden).toBe(true);
       x.fire(1600); x.fire(450);
       expect(x.els.intro.hidden).toBe(true);

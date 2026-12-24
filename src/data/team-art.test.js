@@ -31,12 +31,12 @@ describe('team-art.js — ที่อยู่รูป + หน้าตาก
   it('ใส่ CSS กลาง (#ta-css) ครั้งเดียว · พิมพ์แล้วไม่มีรูป', () => {
     expect(added).toHaveLength(1);
     expect(added[0].id).toBe('ta-css');
-    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item{display:none}}');
+    expect(added[0].textContent).toContain('@media print{.ta-empty-art,.ta-medal,.ta-tab,.ta-btn,.ta-item,.ta-pick{display:none}}');
     expect(added[0].textContent).toContain('var(--wms-muted');   // โหมดมืดตามตัวแปรของหน้า
   });
 
   it('ทุกชื่อใน NAMES มีไฟล์ใน public/team/art/', () => {
-    expect(A.NAMES).toHaveLength(145);
+    expect(A.NAMES).toHaveLength(210);
     for (const n of A.NAMES) expect(has(n), `ไม่มีไฟล์ team/art/${n}.webp`).toBe(true);
   });
 
@@ -390,6 +390,81 @@ describe('ปีใหม่ (SEASON) — 25 ธ.ค. – 5 ม.ค. ใช้�
     const s = read('team/index.html');
     expect(s).toContain("src = window.TeamArt ? TeamArt.url('login-' + sc, t) : plain");
     expect(s).toContain("img.onerror = function () { if (img.getAttribute('src') !== plain) img.src = plain; else img.classList.add('img-gone'); };");
+  });
+});
+
+describe('ภาพประจำเดือน (mascot-hello / line-month)', () => {
+  const at = (y, m, d) => new Date(y, m - 1, d, 12);
+  it('วันปกติ = รูปของเดือนนั้น · ช่วงเทศกาลใช้ชุดเทศกาลก่อน · รูปอื่นในชุดเทศกาลไม่มีรายเดือน', () => {
+    expect(A.MONTHLY).toEqual(['mascot-hello', 'line-month']);
+    expect(A.seasonal('mascot-hello', at(2027, 6, 15))).toBe('mascot-hello-m06');
+    expect(A.url('line-month', at(2027, 12, 24))).toBe('https://x.test/team/art/line-month-m12.webp');
+    expect(A.seasonal('line-month', at(2027, 12, 25))).toBe('line-month-ny');
+    expect(A.seasonal('mascot-hello', at(2027, 1, 5))).toBe('mascot-hello-ny');
+    expect(A.seasonal('mascot-hello', at(2027, 1, 6))).toBe('mascot-hello-m01');
+    expect(A.seasonal('mascot-hello', at(2027, 4, 13))).toBe('mascot-hello-songkran');
+    expect(A.seasonal('line-week', at(2027, 6, 15))).toBe('line-week');
+    expect(A.seasonal('login-night', at(2027, 6, 15))).toBe('login-night');
+  });
+  it('ครบ 12 เดือนทั้งสองรูป อยู่ใน NAMES และมีไฟล์จริง · แถบหัวกว้างเท่ารูปเดิม ไฟล์เล็ก', () => {
+    for (const n of A.MONTHLY) for (let m = 1; m <= 12; m++) {
+      const f = `${n}-m${String(m).padStart(2, '0')}`;
+      expect(A.seasonal(n, at(2027, m, 20)), f).toBe(f);
+      expect(A.NAMES).toContain(f);
+      expect(has(f), `ไม่มี ${f}.webp`).toBe(true);
+    }
+  });
+  it('seasonImgs(): เปลี่ยนตามเดือนเฉพาะ <img data-month> · รูปประจำตัวเล็กคงหน้าเดิม · รูปไม่ขึ้นกลับรูปเดิม', () => {
+    const mk = (month) => ({ tagName: 'IMG', src: 'art/mascot-hello.webp', onerror: null, getAttribute: () => 'art/mascot-hello.webp', hasAttribute: (k) => month && k === 'data-month' });
+    const a = mk(true), b = mk(false);
+    expect(A.seasonImgs({ querySelectorAll: () => [a, b] }, at(2027, 7, 1))).toBe(1);
+    expect(a.src).toBe('art/mascot-hello-m07.webp');
+    expect(b.src).toBe('art/mascot-hello.webp');
+    a.onerror();
+    expect(a.src).toBe('art/mascot-hello.webp');
+    const c = mk(true);
+    A.seasonImgs({ querySelectorAll: () => [c] }, at(2027, 12, 31));
+    expect(c.src).toBe('art/mascot-hello-ny.webp');
+    expect(read('team/index.html')).toContain('<img class="td-mascot" data-month src="art/mascot-hello.webp"');
+  });
+});
+
+describe('รูปบนปุ่มเลือก (pickImg) + งานหัวหน้า (taskImg)', () => {
+  const lib = (f) => { const g = {}; g.window = g; g.globalThis = g; new Function('window', 'globalThis', read(f))(g, g); return g; };
+  it('ตัวเลือกในสมุดกะมีรูปครบทุกข้อ ยกเว้น อื่น ๆ / ไม่รู้', () => {
+    const L = Object.values(lib('team/shiftlog/shiftlog.js')).find((x) => x && x.REASONS);
+    const none = (k, list) => list.filter((x) => !A.pickArt(k, x.id)).map((x) => x.id);
+    expect(none('rs', L.REASONS)).toEqual(['other']);
+    expect(none('et', L.ERR_TYPES)).toEqual(['other']);
+    expect(none('ew', L.ERR_WHERE)).toEqual(['unknown']);
+    // ทุกรหัสในรายการรูปมีตัวเลือกจริง (ไม่มีรูปค้างของข้อที่เลิกใช้)
+    expect(A.PICK.rs.filter((id) => !L.REASONS.some((r) => r.id === id))).toEqual([]);
+    expect(A.PICK.et.filter((id) => !L.ERR_TYPES.some((r) => r.id === id))).toEqual([]);
+    expect(A.PICK.ew.filter((id) => !L.ERR_WHERE.some((r) => r.id === id))).toEqual([]);
+  });
+  it('pickImg(): <img> ลบตัวเองถ้าโหลดไม่ขึ้น · ชนิด / รหัสที่ไม่รู้จัก = ว่าง', () => {
+    expect(A.pickImg('rs', 'at_in')).toBe('<img class="ta-pick" src="https://x.test/team/art/rs-at-in.webp" alt="" decoding="async" onerror="this.remove()">');
+    expect(A.pickArt('lv', 'SL')).toBe('lv-sl');
+    expect(A.pickImg('rs', 'other')).toBe('');
+    expect(A.pickImg('zz', 'out')).toBe('');
+  });
+  it('งานหัวหน้าทุกงานตั้งต้นมีรูป · หัวหน้าเปลี่ยน emoji / งานที่เพิ่มเอง = ใช้ emoji ของหัวหน้า (escape แล้ว)', () => {
+    const TK = Object.values(lib('team/team-tasks.js')).find((x) => x && x.DEFAULTS);
+    expect(TK.DEFAULTS.map((t) => A.taskArt(t))).toEqual(TK.DEFAULTS.map((t) => 'tk-' + t.id));
+    expect(Object.keys(A.TASKS).sort()).toEqual(TK.DEFAULTS.map((t) => t.id).sort());
+    expect(A.taskImg({ id: 'ship', icon: '📦' })).toContain("onerror=\"this.replaceWith('📦')\"");
+    expect(A.taskImg({ id: 'ship', icon: '🚚' })).toBe('🚚');
+    expect(A.taskImg({ id: 'u1', icon: '<b>' })).toBe('&lt;b&gt;');
+    expect(A.taskImg({ id: 'constructor', icon: '' })).toBe('');
+  });
+  it('หน้าที่ใช้: สมุดกะ (ติดเพราะ / ผิดแบบไหน / เกิดตอน) · หน้าวันนี้ · ช่องสรุปการลา', () => {
+    const s = read('team/shiftlog/index.html'), r = read('team/roster/index.html'), h = read('team/index.html');
+    expect(s).toContain("pickImg('rs',r.id)+esc(r.label)");
+    expect(s).toContain("errChips('er-type',L.ERR_TYPES,'er','et');");
+    expect(s).toContain("errChips('er-where',L.ERR_WHERE,'er','ew');");
+    expect(r).toContain("TeamArt.pickImg('lv',ic)");
+    expect(h.split('tkIco(').length - 1).toBe(4);   // ฟังก์ชัน + แถบวัน + ตาราง + กล่องหน้าวันนี้
+    expect(h.indexOf('<script src="team-art.js">')).toBeLessThan(h.indexOf('<script src="team-quick.js">'));
   });
 });
 

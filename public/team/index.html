@@ -320,6 +320,8 @@ html.tm-dark .hw-now{color:#0B1220}
 .tk-rl.we{background:linear-gradient(var(--wms-surface2),transparent 70%)}
 .tk-rc{grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;gap:4px;padding:3px 4px 0;margin-right:6px;border-right:1px solid var(--wms-border);font-size:10px;color:#B91C1C;font-weight:700}
 .tk-pin{width:26px;height:26px;border-radius:50%;border:2px solid var(--wms-border2);background:var(--wms-surface);display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;cursor:pointer;padding:0;position:relative;transition:transform .12s}
+.tk-pin .ta-task{width:19px;height:19px}
+.tk-ico:has(.ta-task){background:none} .tk-ico .ta-task{width:24px;height:24px}
 .tk-pin:hover,.tk-pin:focus-visible{transform:scale(1.15);z-index:2}
 .tk-pin:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .tk-pin.late{border-color:#EF4444;background:#FEF2F2;box-shadow:0 0 0 3px rgba(239,68,68,.15)}
@@ -435,7 +437,7 @@ html.tm-dark .hw-now{color:#0B1220}
   .tk-ph{display:block;font-size:12px;font-weight:700;margin-top:3px;padding-left:30px}
   .tk-ph.late{color:#DC2626} .tk-ph.today,.tk-ph.soon{color:#B45309} .tk-ph.done{color:#047857;font-weight:600} .tk-ph.later,.tk-ph.skip,.tk-ph.nodata{color:var(--wms-muted);font-weight:600}
   .tk-sub,.tk-ph,.tk-how{padding-left:0;margin-left:0}
-  .tk-tn .tk-ico{display:none}
+  .tk-tn .tk-ico:not(:has(.ta-task)){display:none}
   .tk-side{min-width:0;align-self:center}
   .tk-gh{padding:8px 10px 6px}
   .tk-one{flex-wrap:wrap}
@@ -650,6 +652,7 @@ html.tm-dark .hw-now{color:#0B1220}
 .qk-q small{font-size:12px;font-weight:400;color:var(--wms-muted)}
 .qk-cs{display:flex;flex-wrap:wrap;gap:8px}
 .qk-c{min-height:44px;min-width:58px;padding:8px 14px;border:1px solid var(--wms-border2);border-radius:999px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:14.5px;cursor:pointer}
+.qk-c .ta-pick{width:28px;height:28px}
 .qk-c.on{border-color:var(--wms-primary);background:var(--wms-primary-light);color:var(--wms-primary);font-weight:700}
 .qk-i{display:block;width:100%;min-height:46px;box-sizing:border-box;padding:8px 12px;border:1px solid var(--wms-border2);border-radius:10px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:16px}
 .qk-i[type=time]{-webkit-appearance:none;appearance:none}
@@ -841,7 +844,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   <div class="tm-body">
     <div id="t-home">
       <div class="td-hello">
-        <img class="td-mascot" src="art/mascot-hello.webp" alt="" onerror="this.classList.add('img-gone')">
+        <img class="td-mascot" data-month src="art/mascot-hello.webp" alt="" onerror="this.classList.add('img-gone')">
         <div class="td-hi"><b id="td-greet">สวัสดี</b><span id="td-date"></span></div>
         <div class="td-r"><a class="td-star" id="td-star" hidden></a><button type="button" class="hw-re" id="td-re" aria-label="โหลดใหม่" title="โหลดใหม่">↻ <span id="td-re-t"></span></button><span class="td-sync" id="td-sync"></span></div>
       </div>
@@ -1056,14 +1059,20 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
      ?nointro ในที่อยู่ / แตะเตือนประกาศมา (#ann) = ไม่แสดง */
   var INTRO_KEY = 'wms:team:intro';
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
-  function introClip(t) { return 'intro-' + ((window.TeamArt && TeamArt.season && TeamArt.season(t)) || TeamToday.scene(t)); }
+  /** เทศกาล = คลิปเทศกาล · วันปกติ = คลิปตามเวลา สลับสองชุดวันเว้นวัน (intro-morning / intro-morning-2) */
+  function introClip(t) {
+    var k = window.TeamArt && TeamArt.season && TeamArt.season(t);
+    return 'intro-' + (k || TeamToday.scene(t) + (Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5 % 2 ? '-2' : ''));
+  }
   function introDue(t) { try { return localStorage.getItem(INTRO_KEY) !== ymd(t); } catch (e) { return false; } }
   function intro(m) {
     var t = new Date(), box = $('intro'), TDy = window.TeamToday;
     if (!box || !TDy || !box.hidden || !introDue(t) || /[?&]nointro\b/.test(location.search)) return;
     try { localStorage.setItem(INTRO_KEY, ymd(t)); } catch (e) {}
-    var clip = introClip(t), poster = 'art/' + clip + '.webp', v = $('intro-v'), bar = $('intro-bar'), timers = [], done = false;
+    var clip = introClip(t), v = $('intro-v'), bar = $('intro-bar'), timers = [], done = false;
     var still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
+    if (still) clip = clip.replace(/-2$/, '');   // ภาพนิ่งใช้ชุดแรก (ภาพแรกของชุดสองยังไม่มีน้องกล่อง)
+    var poster = 'art/' + clip + '.webp';
     $('intro-hi').textContent = TDy.greet(t) + (m && m.name ? ' ' + m.name : '');
     $('intro-date').textContent = TDy.dateText(t);
     box.style.setProperty('--intro-bg', 'url("' + poster + '")');
@@ -1352,7 +1361,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function waitCtx(t, d) {
     var c = { t: t, head: isHead(), requests: isHead() ? lists.requests : [], tasks: [], reqs: [], fuel: null, store: null };
     if (isHead() && TK) c.tasks = TK.pending(localAll(), new Date()).rows.map(function (o) {
-      return { key: o.key, name: o.task.name + (o.label ? ' · ' + o.label : ''), state: o.state, when: o.state === 'late' ? stText(o) : (o.state === 'today' ? 'ครบกำหนดวันนี้' : stText(o) + ' (' + TK.dText(o.due) + ')') };
+      return { key: o.key, ic: window.TeamArt && TeamArt.taskArt ? TeamArt.taskArt(o.task) : '', name: o.task.name + (o.label ? ' · ' + o.label : ''), state: o.state, when: o.state === 'late' ? stText(o) : (o.state === 'today' ? 'ครบกำหนดวันนี้' : stText(o) + ' (' + TK.dText(o.due) + ')') };
     });
     if (fuel && fuel.people.some(function (p) { return p.active; })) {
       var F = TeamFuel, x = fuelToday(d), D = x.D, nk = function (e) { return F.nick(d || {}, e); };
@@ -2138,8 +2147,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   function pinHtml(o) {
     var t = o.task.name + ' · ' + TK.dText(o.due) + ' · ' + stText(o);
-    return '<button type="button" class="tk-pin ' + o.state + '" data-pin="' + esc(o.key) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + esc(o.task.icon || '•') + '</button>';
+    return '<button type="button" class="tk-pin ' + o.state + '" data-pin="' + esc(o.key) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + (tkIco(o.task) || '•') + '</button>';
   }
+  /** ไอคอนงาน: รูปจาก team-art.js หรือ emoji ที่หัวหน้าตั้งเอง */
+  function tkIco(t) { return window.TeamArt && TeamArt.taskImg ? TeamArt.taskImg(t) : esc(t.icon); }
   function allDone(d) {
     var nx = TK.next(d, new Date());
     return '<div class="tk-alldone">' + (window.TeamArt ? TeamArt.img('mood-party') : '') + '<div><b>ครบทุกงานเดือนนี้แล้ว</b><span>' +
@@ -2158,7 +2169,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       : '<button type="button" class="tk-skip" data-tk="skip" title="รอบนี้ไม่ต้องทำ">ข้าม</button>';
     return '<div class="tk-row ' + o.state + '" data-key="' + esc(o.key) + '">' + ck +
       '<div class="tk-date ' + o.state + '"' + (p ? ' title="' + esc(TK.dText(o.due)) + '"' : '') + '><i>' + (p ? esc(o.carry ? p[2] : p[0]) : '–') + '</i><b>' + (p ? esc(p[1]) : '?') + '</b></div>' +
-      '<div class="tk-body"><div class="tk-tn">' + (t.icon ? '<span class="tk-ico">' + esc(t.icon) + '</span>' : '') + (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
+      '<div class="tk-body"><div class="tk-tn">' + (t.icon ? '<span class="tk-ico">' + tkIco(t) + '</span>' : '') + (href ? '<a href="' + esc(href) + '">' + nm + '</a>' : nm) +
         (t.how ? '<button type="button" class="tk-i" data-tk="how" aria-expanded="false" aria-label="วิธีทำ">i</button>' : '') + '</div>' +
         '<small class="tk-sub">' + sub + '</small>' +
         '<small class="tk-ph ' + o.state + '">' + esc(st) + (who ? ' · ' + who : '') + '</small>' +
@@ -2402,7 +2413,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       p.rows.slice(0, max).map(function (o) {
         return '<div class="tk-home-r" data-key="' + esc(o.key) + '">' +
           '<button type="button" class="tk-ck" data-tk="done" title="ทำแล้ว — ติ๊กชื่อคุณ" aria-label="ทำแล้ว ' + esc(o.task.name) + '">' + TK_CK + '</button>' +
-          '<span class="tk-tn">' + (o.task.icon ? esc(o.task.icon) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + '</span>' +
+          '<span class="tk-tn">' + (o.task.icon ? tkIco(o.task) + ' ' : '') + esc(o.task.name) + (o.label ? ' · ' + esc(o.label) : '') + '</span>' +
           '<span class="tk-hd ' + o.state + '">' + esc(stText(o)) + '<small>' + esc(TK.dText(o.due)) + '</small></span></div>';
       }).join('') +
       (p.rows.length > max ? '<div class="tk-home-more"><a href="#tasks">อีก ' + (p.rows.length - max) + ' งาน →</a></div>' : '');

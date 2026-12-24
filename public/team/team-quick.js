@@ -144,9 +144,11 @@
   var SAVE = { close: saveClose, ot: saveOt, orders: saveOrders, prob: saveProb };
 
   /* ── ฟอร์ม ── */
-  function chip(f, k, v, label) {
+  /** pic = <img> หน้าข้อความ (team-art.js) — ไม่มีก็ตัวหนังสืออย่างเดียว */
+  function pic(kind, id) { return G.TeamArt && G.TeamArt.pickImg ? G.TeamArt.pickImg(kind, id) : ''; }
+  function chip(f, k, v, label, im) {
     var on = f[k] === v;
-    return '<button type="button" class="qk-c' + (on ? ' on' : '') + '" data-qk-c="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + on + '">' + esc(label) + '</button>';
+    return '<button type="button" class="qk-c' + (on ? ' on' : '') + '" data-qk-c="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + on + '">' + (im || '') + esc(label) + '</button>';
   }
   function group(k, label, inner) { return '<div class="qk-q" id="qk-l-' + k + '">' + label + '</div><div class="qk-cs" role="group" aria-labelledby="qk-l-' + k + '">' + inner + '</div>'; }
   function input(f, k, label, attr) { return '<label class="qk-q" for="qk-' + k + '">' + label + '</label><input class="qk-i" id="qk-' + k + '" data-qk-i="' + k + '" value="' + esc(f[k]) + '" autocomplete="off" ' + attr + '>'; }
@@ -157,7 +159,7 @@
 
   function formClose(R, c, f, e) {
     var log = get(R, 'shiftLog'), end = WS().shift(R.shiftDefs, c.day, c.shift).end, x = osReq(R, c), had = L().errAnswer(log, c.day, c.shift) === 'yes';
-    var types = L().ERR_TYPES.map(function (t) { return chip(f, 'wtype', t.id, t.label); }).join('');
+    var types = L().ERR_TYPES.map(function (t) { return chip(f, 'wtype', t.id, t.label, pic('et', t.id)); }).join('');
     return input(f, 'time', 'เสร็จกี่โมง <small>เลิกตามกะ ' + esc(end) + '</small>', 'type="time"') +
       '<div id="qk-why-r"' + (late(R, c, str(f.time)) ? '' : ' hidden') + '><label class="qk-q" for="qk-why">เลิกช้าเพราะ</label><select class="qk-i" id="qk-why" data-qk-i="why"><option value="">—</option>' +
         L().DONE_REASONS.map(function (r) { return '<option value="' + r.id + '"' + (f.why === r.id ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('') + '</select></div>' +
@@ -184,8 +186,8 @@
     var all = f.all || (f.reason && WHY.indexOf(f.reason) < 0), by = function (id) { return L().REASONS.filter(function (r) { return r.id === id; })[0]; };
     var rest = L().REASONS.filter(function (r) { return WHY.indexOf(r.id) < 0; });
     return input(f, 'order', 'เลขออเดอร์', 'type="text" maxlength="40" placeholder="CR-" autocapitalize="characters"') +
-      group('reason', 'ติดเพราะอะไร', WHY.map(function (id) { return chip(f, 'reason', id, by(id).label); }).join('') +
-        (all ? rest.map(function (r) { return chip(f, 'reason', r.id, r.label); }).join('') : '<button type="button" class="qk-c" data-qk-more="all" aria-expanded="false">อื่น ๆ อีก</button>')) +
+      group('reason', 'ติดเพราะอะไร', WHY.map(function (id) { return chip(f, 'reason', id, by(id).label, pic('rs', id)); }).join('') +
+        (all ? rest.map(function (r) { return chip(f, 'reason', r.id, r.label, pic('rs', r.id)); }).join('') : '<button type="button" class="qk-c" data-qk-more="all" aria-expanded="false">อื่น ๆ อีก</button>')) +
       input(f, 'text', 'โน้ต <small>ไม่มีเว้นได้</small>', 'type="text" maxlength="300" placeholder="เช่น ขาด 1 ใบ"') + errLine(e) + go('บันทึก');
   }
   var FORM = { close: formClose, ot: formOt, orders: formOrders, prob: formProb };
