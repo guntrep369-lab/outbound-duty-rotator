@@ -218,9 +218,21 @@
       x.fillStyle = '#BE123C'; bl.forEach(function (l, k) { x.fillText(l, M + 24, y + 16 + k * 40); });
       y += bb + 20;
     }
-    // ข้อความรับรอง + ลายเซ็น
+    // แก้หลังบันทึก — บอกตรง ๆ ว่าแก้อะไร ใคร เมื่อไหร่ (ข้อความรับรองข้างล่างคงเป็นของตอนส่งมอบ)
+    var fx = o.fixes || [];
+    if (fx.length) {
+      var lf = fx[fx.length - 1];
+      x.font = '600 26px ' + FONT;
+      var fl = wrap(x, '✏️ แก้ไขหลังบันทึก ' + fx.length + ' ครั้ง · ล่าสุด ' + P().whenText(lf.at) + ' โดย ' + (lf.by || '') + ' — ' + (lf.why || ''), W - M * 2 - 48);
+      P().fixLines(lf).slice(0, 4).forEach(function (t) { wrap(x, '· ' + t, W - M * 2 - 48).forEach(function (l) { fl.push(l); }); });
+      var fb = fl.length * 38 + 28;
+      x.fillStyle = '#FFFBEB'; rr(x, M, y, W - M * 2, fb, 16); x.fill();
+      x.fillStyle = '#B45309'; fl.forEach(function (l, k) { x.fillText(l, M + 24, y + 16 + k * 38); });
+      y += fb + 20;
+    }
+    // ข้อความรับรอง + ลายเซ็น (แก้แล้ว = ข้อความตอนส่งมอบ ที่ผู้รับเซ็นจริง)
     x.fillStyle = '#334155'; x.font = '500 26px ' + FONT;
-    wrap(x, P().statement(o), W - M * 2).forEach(function (l) { x.fillText(l, M, y); y += 36; });
+    wrap(x, (fx.length ? 'ตอนส่งมอบ ผู้รับเซ็น: ' : '') + P().statement(fx.length ? P().origOf(o) : o), W - M * 2).forEach(function (l) { x.fillText(l, M, y); y += 36; });
     y += 10;
     var sh = 230;
     x.fillStyle = '#fff'; rr(x, M, y, W - M * 2, sh, 18); x.fill(); x.strokeStyle = '#CBD5E1'; x.stroke();

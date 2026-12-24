@@ -18,6 +18,8 @@
  *   clean(p, now) → แถวที่ผ่านกฎ          กฎชุดเดียวกับ pickup_save ใน SQL (โหมดซ้อมใช้) · ผิด = throw ข้อความไทย
  *   statement(d) typeText(r) whenText(d) dayKey(d) match(r, q) chipOf(r, chip, now)
  *   syncOne(item, api, box) syncAll(items, api, box) purge(api)   ส่งของที่ค้างในเครื่อง · ลบรูปอายุครบ 1 ปี
+ *   canFix(r, role, now) · fixDiff(r, p) → {set, old, new} · fixPayload(r, ฟอร์ม, เหตุผล) · fixLines(ครั้งที่แก้) → ['กล่อง: 3 → 4']   ✏️ แก้หลังบันทึก
+ *   origOf(r) → ค่าตอนส่งมอบ (ก่อนแก้ครั้งแรก) ใช้กับข้อความที่ผู้รับเซ็น
  *   monthKey(d) monthText(ym, full) addMonth(ym, k) monthRange(ym) daysIn(ym)   เดือนตามเวลาของเครื่อง ('2026-12')
  *   monthSum(recs, ym) → {n, orders, boxes, bad, wait, types, hours, days, peak, people, …}   📊 สรุปเดือน (หัวหน้า)
  *   monthSheets(s, p) → {list, sum}         ตาราง Excel: ทุกคันของเดือน + สรุป (p = เดือนก่อน เทียบ · ไม่มีก็ได้)
@@ -167,7 +169,93 @@
   }
   function typeText(r) { return r.kind === 'self' ? 'ลูกค้ารับเอง' : (r.app || 'แอปขนส่ง'); }
 
+  /* ── ✏️ แก้รายการหลังบันทึก — กฎชุดเดียวกับ pickup_fix (supabase/team.sql) ──
+   * คนบันทึกแก้ของตัวเองได้ภายใน 24 ชม. · หัวหน้า / หัวหน้ากะแก้ได้ทุกคัน · ต้องมีเหตุผล · ไม่เกิน 20 ครั้งต่อคัน */
+  var FIX_HOURS = 24, FIX_MAX = 20, WHY_MAX = 100;
+  var FIX_WHY = ['พิมพ์เลขออเดอร์ผิด', 'ลืมใส่เลขออเดอร์', 'นับกล่องผิด', 'เลือกแอปผิด', 'พิมพ์ทะเบียนผิด'];
+  function has(p, k) { return Object.prototype.hasOwnProperty.call(p, k) && p[k] !== undefined; }
+  /** ปุ่ม ✏️ โชว์ไหม (ฐานตรวจซ้ำเอง) · ยังไม่ส่งขึ้น = ยังแก้ไม่ได้ */
+  function canFix(r, role, now) {
+    if (!r || r.local || !r.id) return false;
+    if ((r.fixes || []).length >= FIX_MAX) return false;
+    if (role === 'head' || role === 'lead') return true;
+    if (role !== 'staff' || !r.mine) return false;
+    return Date.parse(r.at) >= (now instanceof Date ? +now : (now || Date.now())) - FIX_HOURS * 3600000;
+  }
+  /**
+   * ค่าใหม่ของรายการ r ตาม p (ช่องที่ไม่ส่ง = คงเดิม) → {set: ค่าใหม่ทุกช่อง, old, new: เฉพาะช่องที่เปลี่ยน}
+   * ผิดกฎ / ไม่มีอะไรเปลี่ยน = throw (ลำดับข้อความเดียวกับฐาน)
+   */
+  function fixDiff(r, p) {
+    var kind = has(p, 'kind') && p.kind !== null ? str(p.kind) : r.kind;
+    if (kind !== 'app' && kind !== 'self') throw fail('เลือกประเภท: แอปขนส่ง หรือ ลูกค้ารับเอง');
+    var app = kind === 'app' ? squash(has(p, 'app') && p.app !== null ? p.app : r.app) : '';
+    if (kind === 'app' && !app) throw fail('เลือกแอปขนส่ง');
+    if (len(app) > 40) throw fail('ชื่อแอปยาวเกิน 40 ตัว');
+    var orders = has(p, 'orders') ? cleanOrders(p.orders) : r.orders.slice();
+    if (has(p, 'boxes') && !boxesOk(p.boxes)) throw fail('จำนวนกล่องต้องเป็น 1–999');
+    var boxes = has(p, 'boxes') ? p.boxes : r.boxes;
+    var plate = has(p, 'plate') ? squash(p.plate) : r.plate;
+    if (len(plate) > 20) throw fail('ทะเบียนยาวเกิน 20 ตัว');
+    var bad = has(p, 'bad') ? p.bad === true : !!r.bad;
+    var note = !bad ? '' : has(p, 'bad_note') ? str(p.bad_note).trim() : r.bad_note;
+    if (len(note) > 200) throw fail('หมายเหตุกล่องยาวเกิน 200 ตัว');
+    var rcv = has(p, 'receiver') ? squash(p.receiver) : r.receiver;
+    if (!rcv) throw fail('ใส่ชื่อผู้รับ');
+    if (len(rcv) > 60) throw fail('ชื่อผู้รับยาวเกิน 60 ตัว');
+    var set = { kind: kind, app: app, orders: orders, boxes: boxes, plate: plate, bad: bad, bad_note: note, receiver: rcv }, o = {}, n = {};
+    Object.keys(set).forEach(function (k) {
+      if (JSON.stringify(set[k]) !== JSON.stringify(r[k])) { o[k] = r[k]; n[k] = set[k]; }
+    });
+    if (!Object.keys(n).length) throw fail('ไม่มีอะไรเปลี่ยน');
+    return { set: set, old: o, new: n };
+  }
+  /** ค่าในฟอร์มแก้ไข (แบบเดียวกับฟอร์มส่งมอบ: app / appOther / badNote) → p ส่งให้ pickup_fix */
+  function fixPayload(r, d, why) {
+    var kind = d.kind === 'self' ? 'self' : 'app', x = { kind: kind, app: d.app, appOther: d.appOther };
+    var rv = squash(d.receiver);
+    if (rv && rv === receiverOf(r, '')) rv = '';           // ชื่อที่แอปเติมให้ (ไรเดอร์ Grab) — เปลี่ยนประเภทแล้วเปลี่ยนตาม
+    return {
+      id: r.id, base: (r.fixes || []).length, why: squash(why), kind: kind, app: kind === 'app' ? appName(x) : '',
+      orders: (d.orders || []).slice(), boxes: Number(d.boxes), plate: squash(d.plate), bad: !!d.bad, bad_note: d.bad ? str(d.badNote).trim() : '',
+      receiver: receiverOf(x, rv),
+    };
+  }
+  /** ค่าตอนส่งมอบ (ก่อนแก้ครั้งแรก) — ข้อความที่ผู้รับเซ็นจริง · ไม่เคยแก้ = r เดิม */
+  function origOf(r) {
+    var o = Object.assign({}, r);
+    (r.fixes || []).slice().reverse().forEach(function (f) { Object.assign(o, (f && f.old) || {}); });
+    return o;
+  }
+  /** ประวัติการแก้ 1 ครั้ง → บรรทัดภาษาคน เช่น 'เลขออเดอร์: CR-1 → CR-2' */
+  function fixLines(f) {
+    var o = (f && f.old) || {}, n = (f && f.new) || {}, out = [];
+    var ty = function (x, k) { return k === 'self' ? 'ลูกค้ารับเอง' : (x || 'แอปขนส่ง'); };
+    // เปลี่ยนประเภท = app เปลี่ยนด้วยเสมอ (ลูกค้ารับเอง app ว่าง) · เปลี่ยนแค่ app = เป็นแอปขนส่งทั้งก่อนและหลัง
+    if ('kind' in n || 'app' in n) out.push('ประเภท: ' + ty(o.app, 'kind' in o ? o.kind : 'app') + ' → ' + ty(n.app, 'kind' in n ? n.kind : 'app'));
+    if ('orders' in n) out.push('เลขออเดอร์: ' + (o.orders || []).join(', ') + ' → ' + (n.orders || []).join(', '));
+    if ('boxes' in n) out.push('กล่อง: ' + o.boxes + ' → ' + n.boxes);
+    if ('plate' in n) out.push('ทะเบียน: ' + (o.plate || '—') + ' → ' + (n.plate || '—'));
+    if ('receiver' in n) out.push('ผู้รับ: ' + o.receiver + ' → ' + n.receiver);
+    if ('bad' in n) out.push(n.bad ? 'กล่องมีปัญหา: ไม่มี → มี' : 'กล่องมีปัญหา: มี → ไม่มี');
+    if ('bad_note' in n && n.bad_note) out.push('หมายเหตุกล่อง: ' + (o.bad_note || '—') + ' → ' + n.bad_note);
+    return out;
+  }
+
   /* ── กฎชุดเดียวกับ pickup_save (supabase/team.sql) — โหมดซ้อมใช้ ── */
+  function cleanOrders(list) {
+    var ord = [];
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      var o = normOrder(x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : x);
+      if (!o || ord.indexOf(o) >= 0) return;
+      if (!validOrder(o)) throw fail('เลขออเดอร์ "' + Array.from(o).slice(0, 40).join('') + '" ไม่ถูกต้อง');
+      ord.push(o);
+    });
+    if (!ord.length) throw fail('ใส่เลขออเดอร์อย่างน้อย 1 เลข');
+    if (ord.length > ORDER_MAX) throw fail('ใส่เลขออเดอร์ได้ไม่เกิน 30 เลขต่อคัน');
+    return ord;
+  }
+  function boxesOk(n) { return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 999; }
   function clean(p, now) {
     now = now instanceof Date ? now : new Date(now || Date.now());
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
@@ -177,16 +265,8 @@
     var app = kind === 'app' ? squash(p.app) : '';
     if (kind === 'app' && !app) throw fail('เลือกแอปขนส่ง');
     if (len(app) > 40) throw fail('ชื่อแอปยาวเกิน 40 ตัว');
-    var ord = [];
-    (Array.isArray(p.orders) ? p.orders : []).forEach(function (x) {
-      var o = normOrder(x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : x);
-      if (!o || ord.indexOf(o) >= 0) return;
-      if (!validOrder(o)) throw fail('เลขออเดอร์ "' + Array.from(o).slice(0, 40).join('') + '" ไม่ถูกต้อง');
-      ord.push(o);
-    });
-    if (!ord.length) throw fail('ใส่เลขออเดอร์อย่างน้อย 1 เลข');
-    if (ord.length > ORDER_MAX) throw fail('ใส่เลขออเดอร์ได้ไม่เกิน 30 เลขต่อคัน');
-    if (typeof p.boxes !== 'number' || !Number.isInteger(p.boxes) || p.boxes < 1 || p.boxes > 999) throw fail('จำนวนกล่องต้องเป็น 1–999');
+    var ord = cleanOrders(p.orders);
+    if (!boxesOk(p.boxes)) throw fail('จำนวนกล่องต้องเป็น 1–999');
     var plate = squash(p.plate);
     if (len(plate) > 20) throw fail('ทะเบียนยาวเกิน 20 ตัว');
     var link = str(p.link).trim();
@@ -275,15 +355,20 @@
       rows: rows,
     };
   }
+  /** '2 ครั้ง · ล่าสุด: พิมพ์เลขออเดอร์ผิด (เลขออเดอร์: CR-1 → CR-2)' · ไม่เคยแก้ = '' */
+  function fixText(r) {
+    var f = r.fixes || [], l = f[f.length - 1];
+    return l ? f.length + ' ครั้ง · ล่าสุด: ' + str(l.why) + (fixLines(l).length ? ' (' + fixLines(l).join(' · ') + ')' : '') : '';
+  }
   function hourText(h) { return pad(h) + ':00–' + pad(h) + ':59'; }
   function hm(r) { var t = new Date(atOf(r)); return pad(t.getHours()) + ':' + pad(t.getMinutes()); }
   /** ตาราง Excel — list = ทุกคันของเดือน (เก่าก่อน) · sum = ตัวเลขสรุป + แยกประเภท / ชั่วโมง / วัน / คนบันทึก · p = เดือนก่อน (ไม่มีก็ได้) */
   function monthSheets(s, p) {
-    var list = [['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น']]
+    var list = [['วันที่', 'เวลา', 'ออเดอร์', 'จำนวนออเดอร์', 'ประเภท', 'แอป', 'กล่อง', 'ทะเบียน', 'ผู้รับ', 'ผู้ส่งมอบ', 'กล่องมีปัญหา', 'หมายเหตุ', 'รูป + ลายเซ็น', 'แก้ไขหลังบันทึก']]
       .concat(s.rows.map(function (r) {
         return [dayKey(new Date(atOf(r))), hm(r), (r.orders || []).join(', '), (r.orders || []).length, r.kind === 'self' ? 'ลูกค้ารับเอง' : 'แอปขนส่ง', r.kind === 'self' ? '' : str(r.app),
           Number(r.boxes) || 0, str(r.plate), str(r.receiver), str(r.by), r.bad ? 'มีปัญหา' : '', r.bad ? str(r.bad_note) : '',
-          r.gone_at ? 'ลบรูปแล้ว (ครบ 1 ปี)' : r.up_ok ? 'ครบ' : 'ยังไม่ครบ'];
+          r.gone_at ? 'ลบรูปแล้ว (ครบ 1 ปี)' : r.up_ok ? 'ครบ' : 'ยังไม่ครบ', fixText(r)];
       }));
     var kpi = [['รถ (คัน)', 'n'], ['ออเดอร์ (ไม่นับซ้ำ)', 'orders'], ['กล่อง', 'boxes'], ['กล่องมีปัญหา (คัน)', 'bad'], ['รูปยังไม่ครบ (คัน)', 'wait'],
       ['ไรเดอร์แอปขนส่ง (คัน)', 'app'], ['ลูกค้ารับเอง (คัน)', 'self'], ['วันที่มีรถมา', 'active'], ['เฉลี่ยต่อวันที่มีรถมา (คัน)', 'perDay'], ['เฉลี่ยกล่องต่อคัน', 'perCar']];
@@ -358,6 +443,7 @@
     fitSize: fitSize, nextQuality: nextQuality, stampLines: stampLines, whenText: whenText, dayKey: dayKey,
     linkOk: linkOk, appName: appName, receiverOf: receiverOf, check: check, files: files, payload: payload, statement: statement, typeText: typeText, clean: clean,
     match: match, chipOf: chipOf, expired: expired, syncOne: syncOne, syncAll: syncAll, purge: purge, fail: fail,
+    FIX_HOURS: FIX_HOURS, FIX_MAX: FIX_MAX, WHY_MAX: WHY_MAX, FIX_WHY: FIX_WHY, canFix: canFix, fixDiff: fixDiff, fixPayload: fixPayload, fixLines: fixLines, origOf: origOf,
     monthKey: monthKey, monthText: monthText, addMonth: addMonth, monthRange: monthRange, daysIn: daysIn, monthSum: monthSum, monthSheets: monthSheets, hourText: hourText,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,6 +9,7 @@
  * ทุกคำสั่ง async · ผิดกฎ = throw Error ข้อความไทยพร้อมแสดง (e.team)
  *   list(before?, limit?) → [rec]                 ใหม่ก่อน · before = เก่ากว่าเวลานี้
  *   save(p) → rec                                  บันทึกส่งมอบ (ส่ง id เดิมซ้ำ = ได้ของเดิม)
+ *   fix(p) → rec                                   ✏️ แก้หลังบันทึก p = {id, base, why, ช่องที่แก้…} (TeamPickup.fixPayload)
  *   upload(id, ไฟล์, blob) → true                  ส่งรูป · มีไฟล์นี้แล้ว = ผ่าน (ส่งซ้ำได้)
  *   upDone(id) → {ok, missing}                     รูปขึ้นครบไหม
  *   url(id, ไฟล์) → ลิงก์ดูรูป (ของจริง = signed URL 1 ชม.) · blob(id, ไฟล์) → Blob
@@ -19,7 +20,8 @@
  *   monthRows(ym) → [rec]                       ทุกคันของเดือน ('2026-12' ตามเวลาของเครื่อง) — 📊 สรุปเดือน
  * PickupDB.ptsOf(rows) · PickupDB.waitOf(rows, now) · PickupDB.monthAll(api, ym)   ตัวกรองเดียวกัน ใช้กับ list ที่อ่านมาแล้ว (หน้าแอปทีมอ่านครั้งเดียวใช้สองอย่าง)
  *   onChange(fn) → หยุดฟัง
- * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc}
+ * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc, fixes, mine}
+ *   fixes = ประวัติการแก้ [{at, by, why, old, new}] · mine = บัญชีนี้เป็นคนบันทึก (ไม่อยู่ในไฟล์สำรอง)
  *   acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้ตอนบันทึก · บัญชีไม่ผูกชื่อ = null)
  *
  * โหลดเป็น classic script ต่อจาก pickup.js เปิดเป็น window.PickupDB
@@ -69,7 +71,7 @@
     var g = {};
     (recs || []).forEach(function (r) {
       if (!r || !r.id) return;
-      var o = clone(r); delete o.uid;
+      var o = clone(r); delete o.uid; delete o.mine;
       (g[monthOf(r.at)] = g[monthOf(r.at)] || []).push(o);
     });
     return Object.keys(g).sort().map(function (m) {
@@ -144,6 +146,7 @@
       mode: 'live',
       list: function (before, limit) { return rpc('pickup_list', { p_before: before || null, p_limit: limit || 300 }); },
       save: function (p) { return rpc('pickup_save', { p: p || {} }); },
+      fix: function (p) { return rpc('pickup_fix', { p: p || {} }); },
       upload: async function (id, name, blob) {
         var r = await bucket().upload(pathOf(id, name), blob, { contentType: typeOf(name), upsert: false, cacheControl: '31536000' });
         if (r.error && !dupErr(r.error)) throw fail(storageThai(r.error));
@@ -186,7 +189,12 @@
     function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
     function fire() { subs.slice().forEach(function (fn) { try { fn('pickup_rec'); } catch (e) {} }); }
     function now() { return +clock(); }
-    function out(r) { var o = clone(r); delete o.uid; return o; }
+    function out(r, uid) {
+      var o = clone(r);
+      if (!Array.isArray(o.fixes)) o.fixes = [];            // รายการซ้อมเก่าก่อนมีประวัติการแก้
+      o.mine = !!uid && r.uid === uid; delete o.uid;
+      return o;
+    }
     function find(id) { return S.rec.filter(function (r) { return r.id === id; })[0] || null; }
     async function member() { try { var m = (await team.me()).member; return m && m.active ? m : null; } catch (e) { return null; } }
     async function uidNow() { try { var s = await team.session(); return s ? s.uid : null; } catch (e) { return null; } }
@@ -207,22 +215,43 @@
     return withExport({
       mode: 'demo',
       list: async function (before, limit) {
-        if (!await member()) return [];
+        var m = await member();
+        if (!m) return [];
         var lim = Math.min(Math.max(limit || 300, 1), 500);
         return S.rec.filter(function (r) { return !before || r.at < new Date(before).toISOString(); })
-          .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, lim).map(out);
+          .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, lim).map(function (r) { return out(r, m.user_id); });
       },
       save: async function (p) {
         var m = await writer();
         if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(p.id || ''))) throw fail('รหัสรายการไม่ถูกต้อง');
         var had = find(p.id);
-        if (had) { if (had.uid !== m.user_id) throw fail('รหัสรายการซ้ำกับของคนอื่น'); return out(had); }
+        if (had) { if (had.uid !== m.user_id) throw fail('รหัสรายการซ้ำกับของคนอื่น'); return out(had, m.user_id); }
         var c = P().clean(p, new Date(now()));
         var r = Object.assign(c, { up_ok: false, at: new Date(now()).toISOString(), by: m.name || ({ head: 'หัวหน้า', lead: 'หัวหน้ากะ' }[m.role] || 'พนักงาน'),
-          uid: m.user_id, gone_at: null, acc: m.emp || null });
+          uid: m.user_id, gone_at: null, acc: m.emp || null, fixes: [] });
         S.rec.push(r); keep(); fire();
-        return out(r);
+        return out(r, m.user_id);
+      },
+      fix: async function (p) {
+        var m = await member();
+        if (!m || ['head', 'lead', 'staff'].indexOf(m.role) < 0) throw fail('ไม่มีสิทธิ์แก้รายการส่งมอบ');
+        if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(p.id || ''))) throw fail('รหัสรายการไม่ถูกต้อง');
+        var r = find(p.id);
+        if (!r) throw fail('ไม่พบรายการส่งมอบนี้');
+        if (m.role === 'staff' && (r.uid !== m.user_id || older(r, P().FIX_HOURS * 3600000))) throw fail('แก้ได้เฉพาะรายการของตัวเอง ภายใน 24 ชม. — ให้หัวหน้าแก้ให้');
+        var fx = Array.isArray(r.fixes) ? r.fixes : [];
+        if (typeof p.base !== 'number' || p.base !== fx.length) throw fail('มีคนแก้รายการนี้ไปก่อนแล้ว — ปิดแล้วเปิดใหม่');
+        var why = String(p.why == null ? '' : p.why).replace(/\s+/g, ' ').trim();
+        if (!why) throw fail('ใส่เหตุผลที่แก้');
+        if (Array.from(why).length > P().WHY_MAX) throw fail('เหตุผลยาวเกิน 100 ตัว');
+        if (fx.length >= P().FIX_MAX) throw fail('แก้รายการนี้ครบ 20 ครั้งแล้ว');
+        var d = P().fixDiff(r, p);
+        Object.assign(r, d.set);
+        r.fixes = fx.concat([{ at: new Date(now()).toISOString(), by: m.name || ({ head: 'หัวหน้า', lead: 'หัวหน้ากะ' }[m.role] || 'พนักงาน'), why: why, old: d.old, new: d.new }]);
+        keep(); fire();
+        return out(r, m.user_id);
       },
       upload: async function (id, name, blob) {
         var path = pathOf(id, name);
@@ -267,16 +296,16 @@
         return n;
       },
       gone: async function (id) {
-        await anyone();
+        var me = await anyone();
         var r = find(id);
         if (!r) throw fail('ไม่พบรายการส่งมอบนี้');
-        if (r.gone_at) return out(r);
+        if (r.gone_at) return out(r, me.user_id);
         if (!older(r, P().KEEP_MS)) throw fail('รายการนี้ยังไม่ครบ 1 ปี — ลบรูปไม่ได้');
         var left = 0;
         for (var i = 0; i < r.files.length; i++) if (await files.get(pathOf(id, r.files[i]))) left++;
         if (left) throw fail('ยังลบรูปไม่หมด (เหลือ ' + left + ' ไฟล์)');
         r.gone_at = new Date(now()).toISOString(); keep(); fire();
-        return out(r);
+        return out(r, me.user_id);
       },
       onChange: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
       /** เทสต์ / ปุ่มล้างโหมดซ้อม */
