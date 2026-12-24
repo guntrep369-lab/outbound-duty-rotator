@@ -3,7 +3,7 @@
  *
  * ทุกฟังก์ชันคิดอย่างเดียว ไม่บันทึกอะไร — ข้อมูลตารางกะชุดเดียวกับหน้าตารางกะ / สมุดกะ (wms:team:roster)
  *   myDay(R, emp, now)  วันของฉัน: กะไหน กับใคร ลาไหม · กะอื่นวันนี้ (บรรทัดเดียว) · ออเดอร์วันนี้
- *   todo(o)             รายการ "ต้องทำวันนี้" — ปิดกะ · ลง OT · ลงยอดออเดอร์ · เติมน้ำมัน · เปิดรับเตือน (+แต้มถ้าเปิดร้าน)
+ *   todo(o)             รายการ "ต้องทำวันนี้" — ปิดกะ · ลง OT (+ OT เมื่อวานที่ลืมตอบ) · ลงยอดออเดอร์ · เติมน้ำมัน · เปิดรับเตือน (+แต้มถ้าเปิดร้าน)
  *   next(R, emp, day, now)  พรุ่งนี้ (หรือวันนี้ ถ้าตอนนี้ยังเป็นกะของเมื่อวาน) เข้ากะไหน กับใคร
  *   week(R, emp, day)   สัปดาห์ของฉัน จ.–อา. — ชื่อกะสั้น / หยุด / ลา · วันโปร / วันหยุด / กิจกรรม
  *   streak(log, today) · milestone(n)  ข่าวดี "ทีมส่งถูกติดกัน N วัน" เฉพาะวันที่ครบ 7 / 14 / 30 / 60 …
@@ -85,13 +85,14 @@
       others: others, orders: t.orders.today, first: def.order[0], noPeriod: t.noPeriod, t: t };
   }
 
-  /** แต้มของช่องนี้ — ได้แล้ว (pts ของฉัน) / ยังได้ (ค่าตั้ง) / 0 */
-  function slotPts(o, id, k, due) {
+  /** แต้มของช่องนี้ — ได้แล้ว (pts ของฉัน) / ยังได้ (ค่าตั้ง) / 0 · day = วันของช่อง (ไม่ส่ง = วันทำงาน) */
+  function slotPts(o, id, k, due, day) {
     var A = o.A, P = G.TeamPts;
     if (!A || !P) return { got: 0, can: 0 };
     var ev = (o.evs || []).filter(function (s) { return s.id === id && s.p === o.emp; })[0];
     if (ev) return { got: ev.pts > 0 ? ev.pts : 0, can: 0, late: ev.why === 'late' };
-    var day = o.my.day, ok = A.on && A.start && day >= A.start && !o.full && o.now.getTime() <= due;
+    day = day || o.my.day;
+    var ok = A.on && A.start && day >= A.start && !o.full && o.now.getTime() <= due;
     return { got: 0, can: ok ? A[k] || 0 : 0 };
   }
 
@@ -101,12 +102,27 @@
    *           evs: แต้มลงข้อมูลของฉัน (TeamPts.events กรองแล้ว), full: เต็มเพดานเดือนนี้,
    *           fuel: {done, hint}|null (เป็นเวรเติมน้ำมันวันนี้), rm: ชวนเปิดรับเตือนปิดกะ}
    * rows: [{k, ic, label, hint, pts (ยังได้), got (ได้แล้ว), late, done, due, href}] — ยังไม่เสร็จก่อน เสร็จแล้วจมลงล่าง
+   *   แถว OT มี day (วันของ OT) · y = OT เมื่อวาน · sh = กะที่ OT นับ · none = โชว์ปุ่ม "ไม่มี" ในแถว (กดทีเดียวจบ)
+   *   OT เมื่อวาน: เมื่อวานเข้ากะ ยังไม่ตอบ → ขึ้นบนสุด จนตอบ / เลยเวลาได้แต้ม (TeamPts.otDue · ร้านปิดขึ้นทั้งวัน)
+   *   ปุ่ม "ไม่มี" ของวันนี้ขึ้นชั่วโมงสุดท้ายของกะ (ก่อนนั้นยังไม่รู้ว่าจะมี OT ไหม)
    * left = ยังไม่เสร็จ (ไม่นับชวนเปิดเตือน) · earned = แต้มลงข้อมูลที่ได้วันนี้
    * allDone = งานของวันเสร็จหมด (ชวนเปิดเตือนไม่นับ — เครื่องที่เปิดไม่ได้จะได้ไม่ค้างตลอด)
    */
   function todo(o) {
     var R = asObj(o.R), my = o.my, d = my.day, log = asObj(R.shiftLog), ms = o.now.getTime(), defs = R.shiftDefs;
     var A = o.A, P = G.TeamPts, rows = [], emp = o.emp;
+    var po0 = { A: A, evs: o.evs, emp: emp, my: my, now: o.now, full: o.full };
+    function otOf(day) {
+      var a = log['otans-' + day + '-' + emp], h = Number(asObj(R.ot)[day + '|' + emp]) || 0;
+      return { done: !!(a && a.kind === 'otans') || h > 0, h: a && typeof a.h === 'number' ? a.h : h };
+    }
+    // OT เมื่อวานที่ยังไม่ตอบ — ลืมกดวันเดียวยังตามกดได้แต้ม
+    var y = addD(d, -1), ym = dayOf(R, emp, y).mine, yo = ym.length ? otOf(y) : null;
+    if (yo && !yo.done) {
+      var ydue = P && A ? P.otDue(A, defs, y) : Infinity, py = slotPts(po0, 'ot|' + y + '|' + emp, 'ot', ydue, y);
+      if (ms <= ydue) rows.push({ k: 'ot', y: true, day: y, sh: ym[ym.length - 1].id, ic: '⏱', label: 'ลง OT เมื่อวาน', hint: dayShort(y) + ' · ยังไม่ได้ตอบ',
+        pts: py.can, got: 0, late: false, done: false, due: true, none: true, href: 'shiftlog/#ot' });
+    }
     my.shifts.forEach(function (s) {
       var e = log['done-' + d + '-' + s.id], done = !!(e && e.kind === 'done'), due = P && A ? P.closeDue(A, defs, d, s.id) : s.endMs;
       var pt = slotPts({ A: A, evs: o.evs, emp: emp, my: my, now: o.now, full: o.full }, 'close|' + d + '|' + s.id, 'close', due);
@@ -119,11 +135,10 @@
     });
     if (my.shifts.length) {
       var dd = P && A ? P.dayDue(A, defs, d) : 0, last = my.shifts[my.shifts.length - 1];
-      var oa = log['otans-' + d + '-' + emp], oh = Number(asObj(R.ot)[d + '|' + emp]) || 0, otDone = !!(oa && oa.kind === 'otans') || oh > 0;
-      var h = oa && typeof oa.h === 'number' ? oa.h : oh;
-      var po = slotPts({ A: A, evs: o.evs, emp: emp, my: my, now: o.now, full: o.full }, 'ot|' + d + '|' + emp, 'ot', dd);
-      rows.push({ k: 'ot', ic: '⏱', label: 'ลง OT วันนี้', hint: otDone ? 'ตอบแล้ว · ' + (h > 0 ? h + ' ชม.' : 'ไม่มี OT') : 'ไม่มีก็กด ไม่มี',
-        pts: otDone ? 0 : po.can, got: po.got, late: po.late, done: otDone, due: !otDone && ms >= last.endMs, href: 'shiftlog/#ot' });
+      var ot = otOf(d), otDone = ot.done, h = ot.h;
+      var po = slotPts(po0, 'ot|' + d + '|' + emp, 'ot', P && A ? P.otDue(A, defs, d) : 0);
+      rows.push({ k: 'ot', day: d, sh: last.id, ic: '⏱', label: 'ลง OT วันนี้', hint: otDone ? 'ตอบแล้ว · ' + (h > 0 ? h + ' ชม.' : 'ไม่มี OT') : 'ไม่มีก็กด ไม่มี',
+        pts: otDone ? 0 : po.can, got: po.got, late: po.late, done: otDone, due: !otDone && ms >= last.endMs, none: !otDone && ms >= last.endMs - NEAR, href: 'shiftlog/#ot' });
       // ยอดออเดอร์ — กะแรกของวันกรอก (หลังรอบ cutoff สุดท้าย) · คนอื่นลงแล้ว = เสร็จ ไม่มีแต้ม
       var fs = my.shifts.filter(function (s) { return s.id === my.first; })[0];
       if (fs) {

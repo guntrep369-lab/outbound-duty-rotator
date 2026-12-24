@@ -544,6 +544,13 @@ html.tm-dark .hw-now{color:#0B1220}
 .hm-row[aria-expanded] .hm-go{transition:transform .15s;transform:rotate(90deg)}
 .hm-row[aria-expanded=true] .hm-go{transform:rotate(-90deg)}
 .hm-ed{flex-shrink:0;font-size:13px;color:var(--wms-text);text-decoration:underline}
+/* แถว OT: ปุ่ม "ไม่มี" ในแถว กดทีเดียวบันทึกเลย · แตะชื่อแถว = กางฟอร์ม (มี OT ใส่ชั่วโมง) */
+.hm-rw{display:flex;align-items:center;border-top:1px solid var(--wms-border)}
+.hm-rw>.hm-row{flex:1;min-width:0;border-top:0}
+.hm-rw .hm-go{display:none}
+.hm-rw.due{background:#FFFBEB}
+.hm-no{flex-shrink:0;min-width:64px;min-height:44px;margin-right:12px;padding:6px 14px;border:1px solid var(--wms-border2);border-radius:999px;background:var(--wms-surface);color:var(--wms-text);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.hm-no:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .hm-card,.hm-ok{scroll-margin-top:68px}
 .qk{padding:2px 14px 14px}
 .qk-q{display:block;margin:12px 0 5px;font-size:13.5px;font-weight:600;color:var(--wms-text)}
@@ -604,7 +611,7 @@ html.tm-dark .qk-e{color:#FCA5A5}
 .td-hi .td-nt{max-width:100%}
 .hm-ppl{font-size:13px;line-height:1.6;padding:9px 14px;border-top:1px solid var(--wms-border)}
 .hm-ppl:first-child{border-top:0}
-html.tm-dark .hm-row.due{background:#332E29}
+html.tm-dark .hm-row.due,html.tm-dark .hm-rw.due{background:#332E29}
 html.tm-dark .hm-now{color:#0B1220}
 html.tm-dark .hm-row.due small,html.tm-dark .hm-d.leave b{color:#FBBF24}
 html.tm-dark .hm-ok,html.tm-dark .hm-good{background:#123329;border-color:#1F6F5C;color:#6EE7B7}
@@ -1411,11 +1418,14 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var inner = '<span class="hm-ic" aria-hidden="true">' + r.ic + '</span><span class="hm-t"><b>' + esc(r.label) + '</b>' + (r.hint ? '<small>' + esc(r.hint) + '</small>' : '') + '</span>' +
         pt + (r.done ? '' : '<span class="hm-go" aria-hidden="true">›</span>');
       var cls = 'hm-row' + (r.done ? ' done' : '') + (r.due ? ' due' : '');
-      // ปิดกะ / OT / ยอดออเดอร์ กางฟอร์มใต้แถว · ปิดกะแล้วแก้ในสมุดกะ
+      // ปิดกะ / OT / ยอดออเดอร์ กางฟอร์มใต้แถว · ปิดกะแล้วแก้ในสมุดกะ · OT มีปุ่ม "ไม่มี" ในแถว (r.none)
       if (qkOn() && (r.k === 'ot' || r.k === 'orders' || (r.k === 'close' && !r.done))) {
-        var key = r.k === 'close' ? 'close|' + r.sh : r.k, open = qk && qk.key === key;
-        return '<button type="button" class="' + cls + (open ? ' open' : '') + '" data-qk="' + key + '" aria-expanded="' + open + '"' + (open ? ' aria-controls="qk-box"' : '') + '>' +
-          (r.done ? inner + '<span class="hm-ed">แก้</span>' : inner) + '</button>' + (open ? qkBox(d) : '');
+        var key = qkKey(r), open = qk && qk.key === key;
+        var btn = '<button type="button" class="' + cls + (open ? ' open' : '') + '" data-qk="' + esc(key) + '" aria-expanded="' + open + '"' + (open ? ' aria-controls="qk-box"' : '') + '>' +
+          (r.done ? inner + '<span class="hm-ed">แก้</span>' : inner) + '</button>';
+        if (r.none && !open) return '<div class="hm-rw' + (r.due ? ' due' : '') + '">' + btn +
+          '<button type="button" class="hm-no" data-qk-none="' + esc(key) + '" aria-label="' + esc(r.label) + ' — ไม่มี OT">ไม่มี</button></div>';
+        return btn + (open ? qkBox(d) : '');
       }
       if (r.k === 'fuel') return r.done ? '<a class="' + cls + '" href="fuel/' + Q + '">' + inner + '</a>' : '<button type="button" class="' + cls + '" data-scroll="td-fuel">' + inner + '</button>';
       return '<a class="' + cls + '" href="' + esc(hmHref(r.href)) + '">' + inner + '</a>';
@@ -1483,7 +1493,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     return '<div class="hm">' + good + todo + hmStore() + day + wk + ft + fold + '</div>';
   }
   /* ── บันทึกในหน้านี้ (team-quick.js): แตะแถว = กางฟอร์มใต้แถว บันทึกแล้วหุบ ──
-     qk = ฟอร์มที่กางอยู่ {key: 'close|<กะ>' | 'ot' | 'orders' | 'prob', k, c: {day, shift}, f: ค่าในช่อง, e: ที่ผิด} · null = ไม่ได้กาง
+     qk = ฟอร์มที่กางอยู่ {key: 'close|<กะ>' | 'ot' | 'oty|<กะ>|<วัน>' (OT เมื่อวาน) | 'orders' | 'prob', k, c: {day, shift}, f: ค่าในช่อง, e: ที่ผิด} · null = ไม่ได้กาง
      ค่าในช่องอยู่ใน qk.f วาดหน้าใหม่ก็ไม่หาย · บันทึก = อ่านข้อมูลในเครื่องใหม่ก่อนเขียน แล้วส่งขึ้นแอปทีมทันที */
   var QK = window.TeamQuick, qk = null, qkDay = '', qkMy = null, qkShow = false, qkTimer = 0, qkRows = [], qkWant = '';
   /** ลิงก์จากสมุดกะ (#close = ปิดกะ · #ot = OT ของฉัน) — จำไว้ก่อน รู้ว่าใครล็อกอินแล้วค่อยกาง แล้วล้าง # (รีเฟรชไม่กางซ้ำ) */
@@ -1493,11 +1503,16 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   }
   qkHash();
   function qkGo() {
-    var w = qkWant, rs = qkRows.filter(function (r) { return r.k === w; }), r = rs.filter(function (y) { return !y.done; })[0] || (w === 'ot' ? rs[0] : null);
+    // #ot = OT วันนี้ก่อน · วันนี้หยุดค่อยเป็น OT เมื่อวานที่ค้าง
+    var w = qkWant, rs = qkRows.filter(function (r) { return r.k === w && !r.y; });
+    if (!rs.length) rs = qkRows.filter(function (r) { return r.k === w; });
+    var r = rs.filter(function (y) { return !y.done; })[0] || (w === 'ot' ? rs[0] : null);
     qkWant = '';
-    if (r) { if (r.done) qkShow = true; qkOpen(w === 'close' ? 'close|' + r.sh : w); }
+    if (r) { if (r.done) qkShow = true; qkOpen(qkKey(r)); }
     else qkSay(rs[0] ? rs[0].label + ' — ' + rs[0].hint : 'วันนี้ไม่มีกะของคุณในตารางกะ');
   }
+  /** แถว → รหัสฟอร์ม (data-qk) */
+  function qkKey(r) { return r.k === 'close' ? 'close|' + r.sh : r.k === 'ot' && r.y ? 'oty|' + r.sh + '|' + r.day : r.k; }
   function qkOn() { var m = myMember(); return !!(QK && isStaff() && m && m.emp); }
   function qkTyping() { var a = document.activeElement, b = $('qk-box'); return !!(qk && b && a && b.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)); }
   /** ขึ้นวันใหม่ / กะนั้นไม่ใช่ของฉันแล้ว — ฟอร์มที่กางค้างไว้เป็นของวันเก่า ปิดทิ้ง */
@@ -1518,14 +1533,18 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     return '<form class="qk" id="qk-box" novalidate>' + QK.form(qk.k, d, qkCtx(), qk.f, qk.e) + (link ? '<p class="qk-lk"><a href="' + esc(hmHref(link[0])) + '">' + link[1] + '</a></p>' : '') + '</form>';
   }
   function qkSay(t) { var x = $('qk-toast'); clearTimeout(qkTimer); x.textContent = t; if (t) qkTimer = setTimeout(function () { x.textContent = ''; }, 4000); }
+  /** ตั้งฟอร์มใหม่ของรหัสนี้ (ยังไม่วาด) — oty|<กะ>|<วัน> = OT ของเมื่อวาน */
+  function qkNew(key) {
+    var p = key.split('|'), s = qkMy.shifts, y = p[0] === 'oty';
+    qk = { key: key, k: y ? 'ot' : p[0], day: y ? p[2] : qkMy.day, shift: p[1] || (p[0] === 'orders' ? qkMy.first : s.length ? s[s.length - 1].id : ''), e: null };
+    qk.f = QK.init(qk.k, localAll(), qkCtx());
+  }
+  /** ปุ่ม "ไม่มี" ในแถว OT — บันทึกว่าไม่มี OT เลย ไม่ต้องกางฟอร์ม (กดผิด แตะแถวเดิมแก้ได้) */
+  function qkNone(key) { if (!qkMy) return; qkNew(key); qk.f.h = 0; qkSave(); }
   function qkOpen(key) {
     var was = qk && qk.key;
     qk = null;
-    if (was !== key && qkMy) {
-      var p = key.split('|'), s = qkMy.shifts;
-      qk = { key: key, k: p[0], day: qkMy.day, shift: p[1] || (p[0] === 'orders' ? qkMy.first : s.length ? s[s.length - 1].id : ''), e: null };
-      qk.f = QK.init(qk.k, localAll(), qkCtx());
-    }
+    if (was !== key && qkMy) qkNew(key);
     qkSay(''); renderHome(); qkFocus('[data-qk="' + key + '"]');
     // ช่องเดียว / พิมพ์ก่อนแน่ ๆ ให้พิมพ์ได้เลย · ปิดกะเวลาใส่ให้แล้ว ไม่เด้งแป้นพิมพ์
     if (qk && (qk.k === 'orders' || qk.k === 'prob')) qkFocus('.qk-i');
@@ -1556,7 +1575,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var key = qk.key;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     qk = null; renderHome();
-    qkSay(r.ok ? '✓ ' + r.msg : r.err);
+    qkSay(r.ok ? '✓ ' + r.msg + (key.indexOf('oty|') === 0 ? ' (เมื่อวาน)' : '') : r.err);
     qkFocus($('td-body').querySelector('[data-qk="' + key + '"],[data-qk-show]') ? '[data-qk="' + key + '"],[data-qk-show]' : '.hm-row');
     var top = $('td-body').querySelector('.hm-card,.hm-ok');   // ฟอร์มยาวเลื่อนลงมาแล้ว — พากลับไปเห็นงานที่เหลือ
     if (top && top.getBoundingClientRect().top < 60) top.scrollIntoView({ block: 'start' });
@@ -1566,6 +1585,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   $('td-body').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b || !qkOn()) return;
     var a = function (n) { return b.getAttribute(n); };
+    if (a('data-qk-none')) return qkNone(a('data-qk-none'));
     if (a('data-qk')) return qkOpen(a('data-qk'));
     if (b.hasAttribute('data-qk-show')) { qkShow = !qkShow; qk = null; renderHome(); qkFocus('[data-qk-show]'); return; }
     if (!qk) return;

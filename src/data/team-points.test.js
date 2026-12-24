@@ -61,6 +61,15 @@ describe('ช่องแต้ม · ตรงเวลา · เพดาน (
     const ev = P.events(log, cfg, {});
     expect(ev.map((s) => [s.k, s.p, s.pts, s.why])).toEqual([['ot', A, 1, ''], ['orders', A, 1, ''], ['orders', B, 0, 'late']]);
   });
+  it('ลืมตอบ OT: ตอบได้แต้มถึงสิ้นวันถัดไป (ตีสองของอีกวัน) · เลยนั้น = ลงช้า 0', () => {
+    const log = {
+      ...otans('2026-12-10', A, 0, ['2026-12-11', '20:00']),
+      ...otans('2026-12-10', B, 0, ['2026-12-12', '01:59']),
+      ...otans('2026-12-10', C, 0, ['2026-12-12', '02:01']),
+    };
+    expect(P.events(log, cfg, {}).map((s) => [s.p, s.pts, s.why])).toEqual([[A, 1, ''], [B, 1, ''], [C, 0, 'late']]);
+    expect(new Date(P.otDue(cfg.auto, null, '2026-12-10'))).toEqual(new Date(2026, 11, 12, 2, 0));
+  });
   it('เพดาน 30 ต่อเดือน: ชนเพดานได้บางส่วน แล้วเต็มเดือน · เดือนใหม่เริ่มใหม่', () => {
     const log = {};
     for (let i = 1; i <= 16; i++) Object.assign(log, done('2026-12-' + String(i).padStart(2, '0'), 'morning', A, ['2026-12-' + String(i).padStart(2, '0'), '16:30']));
@@ -249,6 +258,13 @@ describe('กระเป๋า ร้าน ประวัติ วันน�
     expect(t2.left.map((x) => x.label)).toEqual(['ปิดกะบ่าย', 'ลงออเดอร์', 'ตอบ OT']);
     expect(P.today(cfg, ev, {}, B, [], null, now).left).toEqual([]);
     expect(P.today(cfgOn({ cap: 3 }), ev, {}, A, ['morning'], null, now)).toMatchObject({ full: true, left: [] });
+  });
+  it('วันนี้: OT เมื่อวานที่ยังไม่ตอบ (prev = กะของฉันเมื่อวาน) ยังได้แต้ม · ตอบแล้ว / เมื่อวานหยุด / เลยเวลา = ไม่ชวน', () => {
+    const now = new Date(2026, 11, 10, 17, 0);
+    expect(P.today(cfg, [], {}, B, ['evening'], null, now, ['evening']).left[0]).toEqual({ k: 'ot', d: '2026-12-09', pts: 1, label: 'ตอบ OT เมื่อวาน' });
+    expect(P.today(cfg, [], otans('2026-12-09', B, 0, ['2026-12-10', '08:00']), B, ['evening'], null, now, ['evening']).left.map((x) => x.label)).toEqual(['ปิดกะบ่าย', 'ลงออเดอร์', 'ตอบ OT']);
+    expect(P.today(cfg, [], {}, B, ['evening'], null, now, []).left.some((x) => x.d)).toBe(false);
+    expect(P.today(cfg, [], {}, B, [], null, new Date(2026, 11, 11, 2, 30), ['evening']).left).toEqual([]);
   });
   it('งบเดือน: บาทของที่ให้แล้ว (รายการเก่าไม่มีบาทใช้ราคาปัจจุบัน) + ที่รออนุมัติ', () => {
     const b = P.budget(cfg, [...list, { id: 'q7', d: '2026-12-14', t: 'redeem', p: B, s: 'snack', why: 'ขนม 1 ห่อ', pts: -15 },

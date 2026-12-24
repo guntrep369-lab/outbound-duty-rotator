@@ -5,6 +5,7 @@
  *   🏁 ปิดกะ      done-<วัน>-<กะ>  {kind:'done'}    กะละ 1 ช่อง · ตรงเวลา = ไม่เกิน closeH ชม. หลังเลิกกะ   +close
  *   📦 ลงออเดอร์  orders-<วัน>     {kind:'orders'}  วันละ 1 ช่อง · ตรงเวลา = วันเดียวกัน                    +orders
  *   ⏱ ตอบ OT     otans-<วัน>-<ชื่อ> {kind:'otans'}  คนละ 1 ช่องต่อวัน · ตอบ "ไม่มี" ก็ได้ (ให้แต้มที่ตอบ ไม่ใช่ที่มี OT)  +ot
+ *                ตอบได้ถึง "วันเดียวกัน" ของวันถัดไป (24 ธ.ค. 2569: น้องไม่มี OT เลยลืมกด — ลืมวันเดียวยังตามกดพรุ่งนี้ได้)
  *   "วันเดียวกัน" = ถึงเที่ยงคืน หรือถึงเลิกกะสุดท้ายของวันนั้น + closeH ชม. (กะดึก) แล้วแต่อันไหนช้ากว่า
  *   🚚 ส่งมอบด่วน pick|<id รายการ>  (ตาราง pickup_rec — PickupDB.ptsRows)  คันละ 1 ช่อง · รูป + ลายเซ็นขึ้นครบ · ไม่มีลงช้า  +pick (0 = ไม่นับ)
  *     acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ตอนบันทึก) · วัน = วันที่บันทึก (เวลาเครื่องนี้)
@@ -50,6 +51,8 @@
     WS().order(defs, date).forEach(function (id) { last = Math.max(last, closeDue(A, defs, date, id)); });
     return Math.max(mid, last);
   }
+  /** ตอบ OT ของวัน date ได้แต้มถึงเมื่อไร — "วันเดียวกัน" ของวันถัดไป */
+  function otDue(A, defs, date) { return dayDue(A, defs, addDays(date, 1)); }
   /** วันทำงานของตอนนี้ — หลังเที่ยงคืนก่อนกะแรกเข้ายังเป็นของเมื่อวาน */
   function workDay(defs, now) {
     var c = WS() && WS().now ? WS().now(defs, now) : null;
@@ -67,7 +70,7 @@
     if (e.kind === 'orders' && typeof e.orders === 'number')
       return { id: 'orders|' + e.date, k: 'orders', d: e.date, p: acc, at: at, due: dayDue(A, defs, e.date) };
     if (e.kind === 'otans' && e.name === acc)
-      return { id: 'ot|' + e.date + '|' + acc, k: 'ot', d: e.date, p: acc, at: at, due: dayDue(A, defs, e.date) };
+      return { id: 'ot|' + e.date + '|' + acc, k: 'ot', d: e.date, p: acc, at: at, due: otDue(A, defs, e.date) };
     return null;
   }
   /** คันส่งมอบด่วน {id, at, acc, ord} (PickupDB.ptsRows) → ช่องแต้ม หรือ null · ไม่มีเวลาส่ง = ไม่มีลงช้า */
@@ -232,14 +235,17 @@
   }
 
   /**
-   * วันนี้ของคนนี้ — {date, got:[ช่องที่ได้แล้ววันนี้], left:[{k, pts, sh?, label}], month, cap, full}
+   * วันนี้ของคนนี้ — {date, got:[ช่องที่ได้แล้ววันนี้], left:[{k, pts, sh?, d?, label}], month, cap, full}
    * left = ยังทำได้วันนี้ (ยังไม่มีใครกด / ยังไม่ตอบ · ยังไม่เลยเวลา) · mine = กะของฉันวันนี้ [รหัสกะ] (ทำงาน)
+   * prev = กะของฉันเมื่อวาน [รหัสกะ] (ไม่ส่ง = ไม่ดู) — OT เมื่อวานที่ยังไม่ตอบ ยังตอบได้แต้ม (d = วันนั้น)
    */
-  function today(cfg, evs, log, p, mine, defs, now) {
-    var A = cfg.auto, d = workDay(defs, now), ym = d.slice(0, 7), t = now.getTime(), used = monthUsed(evs, p, ym);
+  function today(cfg, evs, log, p, mine, defs, now, prev) {
+    var A = cfg.auto, d = workDay(defs, now), ym = d.slice(0, 7), t = now.getTime(), used = monthUsed(evs, p, ym), y = addDays(d, -1);
     var out = { date: d, got: (evs || []).filter(function (s) { return s.p === p && s.d === d; }), left: [], month: used, cap: A.cap, full: A.cap > 0 && used >= A.cap };
     if (!A.on || !A.start || d < A.start || out.full) return out;
     log = isObj(log) ? log : {};
+    if ((prev || []).length && A.ot > 0 && y >= A.start && !log['otans-' + y + '-' + p] && t <= otDue(A, defs, y))
+      out.left.push({ k: 'ot', d: y, pts: A.ot, label: 'ตอบ OT เมื่อวาน' });
     (mine || []).forEach(function (id) {
       if (A.close > 0 && !log['done-' + d + '-' + id] && t <= closeDue(A, defs, d, id))
         out.left.push({ k: 'close', sh: id, pts: A.close, label: 'ปิด' + WS().name(defs, d, id) });
@@ -247,7 +253,7 @@
     if ((mine || []).length) {
       var due = dayDue(A, defs, d);
       if (A.orders > 0 && !log['orders-' + d] && t <= due) out.left.push({ k: 'orders', pts: A.orders, label: 'ลงออเดอร์' });
-      if (A.ot > 0 && !log['otans-' + d + '-' + p] && t <= due) out.left.push({ k: 'ot', pts: A.ot, label: 'ตอบ OT' });
+      if (A.ot > 0 && !log['otans-' + d + '-' + p] && t <= otDue(A, defs, d)) out.left.push({ k: 'ot', pts: A.ot, label: 'ตอบ OT' });
     }
     return out;
   }
@@ -296,12 +302,12 @@
       return memo[d] ? !!memo[d][id] : true;
     };
   }
-  /** กะของคนนี้ในวันทำงานของตอนนี้ [รหัสกะ] — ลาไม่นับ */
-  function mine(R, p, now) {
+  /** กะของคนนี้ในวันทำงานของตอนนี้ [รหัสกะ] — ลาไม่นับ · back = ย้อนกี่วัน (1 = เมื่อวาน) */
+  function mine(R, p, now, back) {
     var TD = G.TeamToday; R = rosterOf(R);
     if (!TD || !TD.build || !p) return [];
     try {
-      return TD.build(R, noon(workDay(R.shiftDefs, now))).shifts
+      return TD.build(R, noon(addDays(workDay(R.shiftDefs, now), -(back || 0)))).shifts
         .filter(function (s) { return s.people.some(function (x) { return x.name === p; }); }).map(function (s) { return s.id; });
     } catch (e) { return []; }
   }
@@ -323,7 +329,7 @@
 
   G.TeamPts = {
     KINDS: KINDS, ST_TEXT: ST_TEXT, wallet: wallet, mine: mine, workedOf: workedOf,
-    endAt: endAt, closeDue: closeDue, dayDue: dayDue, workDay: workDay, slotOf: slotOf, pickSlot: pickSlot, voidsOf: voidsOf,
+    endAt: endAt, closeDue: closeDue, dayDue: dayDue, otDue: otDue, workDay: workDay, slotOf: slotOf, pickSlot: pickSlot, voidsOf: voidsOf,
     events: events, rate: rate, trial: trial, autoSum: autoSum, holdSum: holdSum, monthUsed: monthUsed,
     shop: shop, history: history, today: today, budget: budget, monthBy: monthBy, addDays: addDays, ymd: ymd,
   };

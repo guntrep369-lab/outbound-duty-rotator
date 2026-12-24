@@ -142,11 +142,12 @@ describe('ออเดอร์ติดปัญหา', () => {
 });
 
 describe('แต้มกับรายการต้องทำ — บันทึกจากหน้านี้แล้วขึ้นเสร็จ ได้แต้มเหมือนเดิม', () => {
-  it('ปิดกะ 2 + OT 1 + ออเดอร์ 1', () => {
+  it('ปิดกะ 2 + OT 1 + ออเดอร์ 1 · OT เมื่อวานที่ลืมตอบ ตอบเช้านี้ยังได้ +1', () => {
     const R = roster(), cfg = K.cfgOf({ auto: { on: true, start: '2026-12-01' } }), now = ctx(16, 5).now;
+    Q.save('ot', R, ctx(9, 0, { day: '2026-12-22' }), { h: 0 });
     press('orders', R, ctx(15, 30), { n: '250' }); Q.save('ot', R, ctx(16), { h: 0 }); press('close', R, ctx(16, 5), { wrong: 'no' });
     const evs = P.events(R.shiftLog, cfg, { defs: LATE });
-    expect(evs.map((e) => [e.k, e.p, e.pts]).sort()).toEqual([['close', CHAI, 2], ['orders', CHAI, 1], ['ot', CHAI, 1]]);
+    expect(evs.map((e) => [e.k, e.d, e.pts]).sort()).toEqual([['close', D, 2], ['orders', D, 1], ['ot', '2026-12-22', 1], ['ot', D, 1]]);
     const x = H.todo({ R, emp: CHAI, now, my: H.myDay(R, CHAI, now), A: cfg.auto, evs });
     expect([x.allDone, x.left, x.earned]).toEqual([true, 0, 4]);
     expect(x.rows.find((r) => r.k === 'close').sh).toBe('morning');

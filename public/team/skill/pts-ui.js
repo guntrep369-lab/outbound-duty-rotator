@@ -54,7 +54,7 @@
     var P = G.TeamPts, cfg = o.cfg, A = cfg.auto, now = o.now || new Date(), base = o.base || '', q = o.q || '';
     var row = o.w.st.people.filter(function (r) { return r.name === o.emp; })[0];
     if (!row) return '';
-    var t = P.today(cfg, o.w.ev, o.R && o.R.shiftLog, o.emp, P.mine(o.R, o.emp, now), o.w.defs, now);
+    var t = P.today(cfg, o.w.ev, o.R && o.R.shiftLog, o.emp, P.mine(o.R, o.emp, now), o.w.defs, now, P.mine(o.R, o.emp, now, 1));
     var nx = nextItem(cfg, row.use), ok = cfg.rewards.filter(function (r) { return r.on && r.cost <= row.use; }).sort(function (a, b) { return b.cost - a.cost; })[0];
     var log = base + 'shiftlog/' + q;
     var got = t.got.map(function (s) {

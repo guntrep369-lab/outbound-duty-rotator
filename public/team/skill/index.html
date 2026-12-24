@@ -1005,7 +1005,7 @@ details.dec{margin:8px 0 12px} details.dec summary{cursor:pointer;font-size:13px
         ' <span class="muted" style="font-size:12.5px">ปิด = ไม่มีแต้มใหม่ · ร้านปิด · คำขอที่ค้างยังกดให้ของ / ไม่อนุมัติได้</span></label>' +
       '<label class="lbl">เริ่มนับตั้งแต่วันที่<input class="inp" type="date" data-f="au-start" value="' + esc(A.start) + '"></label>' +
       num('au-close', '🏁 ปิดกะตรงเวลา +', A.close, 0, 20) + num('au-closeH', 'ปิดกะภายใน (ชม. หลังเลิกกะ)', A.closeH, 0, 12) +
-      num('au-orders', '📦 ลงออเดอร์วันเดียวกัน +', A.orders, 0, 20) + num('au-ot', '⏱ ตอบ OT ของตัวเอง +', A.ot, 0, 20, 'มี / ไม่มี ได้เท่ากัน') +
+      num('au-orders', '📦 ลงออเดอร์วันเดียวกัน +', A.orders, 0, 20) + num('au-ot', '⏱ ตอบ OT ของตัวเอง +', A.ot, 0, 20, 'มี / ไม่มี ได้เท่ากัน · ตอบได้ถึงสิ้นวันพรุ่งนี้') +
       num('au-pick', '🚚 ส่งมอบด่วน คันละ +', A.pick, 0, 50, 'รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ') +
       num('au-cap', 'เพดานต่อคนต่อเดือน', A.cap, 0, 999, '0 = ไม่จำกัด') + num('au-budget', '💰 งบของรางวัลต่อเดือน (บาท)', A.budget, 0, 999999) +
       '<label class="ck full" style="border:0"><input type="checkbox" data-f="au-team"' + (A.team.on ? ' checked' : '') + '> 🤝 โบนัสทีมรายสัปดาห์ <span class="muted" style="font-size:12.5px">ทั้งทีมปิดกะ + ลงออเดอร์ตรงเวลาครบตามเกณฑ์ → ทุกคนที่มีส่วนได้เพิ่ม</span></label>' +

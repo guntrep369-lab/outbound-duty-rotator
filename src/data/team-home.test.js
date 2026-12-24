@@ -25,7 +25,8 @@ const base = () => ({
   ],
   outsource: [{ name: 'OS เอ', group: 'A' }],
   overrides: {},
-  shiftLog: {},
+  // OT ของเมื่อวาน (จ. 7) ตอบครบแล้ว — แถว "OT เมื่อวาน" ทดสอบแยกในหัวข้อของมัน (ไม่มี acc = ไม่มีแต้ม)
+  shiftLog: Object.fromEntries([CHAI, WIPA, MANOP, KONG].map((n) => [`otans-2026-12-07-${n}`, { kind: 'otans', date: '2026-12-07', name: n, h: 0, by: 'x', at: 1 }])),
   ot: {},
 });
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m);
@@ -114,6 +115,51 @@ describe('ต้องทำวันนี้', () => {
     expect(x.rows.find((r) => r.k === 'close')).toMatchObject({ pts: 0, hint: 'เลยเวลาเลิกแล้ว' });
     expect(todoOf(R, CHAI, at(8, 17), { A: cfg.auto, evs: [] }).rows[0].hint).toBe('เลยเวลาเลิกแล้ว · ได้แต้มถึง 18:00');
     expect(todoOf(R, MANOP, at(8, 10)).rows).toEqual([]);
+  });
+});
+
+describe('OT เมื่อวานที่ลืมตอบ · ปุ่ม "ไม่มี" ในแถว', () => {
+  const noY = () => { const R = base(); for (const k of Object.keys(R.shiftLog)) if (k.startsWith('otans-2026-12-07-')) delete R.shiftLog[k]; return R; };
+  it('เมื่อวานเข้ากะ ยังไม่ตอบ → ขึ้นบนสุด เหลือง มีปุ่มไม่มี · นับใน "เหลือ"', () => {
+    const x = todoOf(noY(), CHAI, at(8, 10));
+    expect(x.rows[0]).toMatchObject({ k: 'ot', y: true, day: '2026-12-07', sh: 'morning', label: 'ลง OT เมื่อวาน', hint: 'จ. 7 ธ.ค. · ยังไม่ได้ตอบ', due: true, none: true, done: false });
+    expect(x.rows.map((r) => r.k)).toEqual(['ot', 'close', 'ot', 'orders']);
+    expect(x.left).toBe(4);
+  });
+  it('ตอบแล้ว (ไม่มี / มีชั่วโมงในตารางกะ) = ไม่ขึ้น · เมื่อวานหยุด = ไม่ขึ้น · วันนี้หยุดแต่เมื่อวานเข้า = ขึ้น', () => {
+    const R = noY();
+    R.shiftLog[`otans-2026-12-07-${CHAI}`] = { kind: 'otans', date: '2026-12-07', name: CHAI, h: 0, by: 'ชาย', at: 1 };
+    R.ot[`2026-12-07|${WIPA}`] = 1.5;
+    expect(todoOf(R, CHAI, at(8, 10)).rows.some((r) => r.y)).toBe(false);
+    expect(todoOf(R, WIPA, at(8, 10)).rows.some((r) => r.y)).toBe(false);
+    expect(todoOf(R, MANOP, at(8, 10)).rows.map((r) => [r.k, r.y, r.day])).toEqual([['ot', true, '2026-12-07']]);   // อ. หยุด · จ. เข้ากะ
+    expect(todoOf(R, MANOP, at(9, 10)).rows.some((r) => r.y)).toBe(false);                                         // พ. ดู อ. ที่หยุด
+  });
+  it('ร้านเปิด: ได้ +1 จนตีสองคืนนี้ (สิ้นวันถัดไป) · เลยแล้วแถวหาย · ตอบเช้านี้ได้แต้มจริง', () => {
+    const R = noY(), cfg = K.cfgOf({ auto: { on: true, start: '2026-12-01' } });
+    expect(todoOf(R, CHAI, at(8, 10), { A: cfg.auto, evs: [] }).rows[0]).toMatchObject({ y: true, pts: 1 });
+    // ตี 1:59 ของวันที่ 9 ยังเป็นวันทำงานที่ 8 · OT ของวันที่ 7 ได้แต้มถึงตี 2 (กะบ่ายวันที่ 8 เลิก 24:00 + 2 ชม.)
+    expect(todoOf(R, CHAI, at(9, 1, 59), { A: cfg.auto, evs: [] }).rows[0]).toMatchObject({ y: true, day: '2026-12-07', pts: 1 });
+    expect(todoOf(R, CHAI, at(9, 2, 1), { A: cfg.auto, evs: [] }).rows.filter((r) => r.y)).toEqual([]);
+    expect(todoOf(R, CHAI, at(9, 2, 1)).rows.filter((r) => r.y).length).toBe(1);   // ร้านปิด = ขึ้นทั้งวันทำงาน (ข้อมูลยังมีประโยชน์)
+    const t0 = at(8, 9).getTime();
+    R.shiftLog[`otans-2026-12-07-${CHAI}`] = { kind: 'otans', date: '2026-12-07', name: CHAI, h: 0, by: 'ชาย', acc: CHAI, sat: t0, at: t0 };
+    expect(P.events(R.shiftLog, cfg, { defs: R.shiftDefs, list: [] }).map((s) => [s.id, s.pts, s.why])).toEqual([[`ot|2026-12-07|${CHAI}`, 1, '']]);
+  });
+  it('ปุ่ม "ไม่มี" ของวันนี้ขึ้นชั่วโมงสุดท้ายของกะ · ตอบแล้วหาย', () => {
+    const R = base();
+    expect(todoOf(R, CHAI, at(8, 13, 30)).rows.find((r) => r.k === 'ot')).toMatchObject({ day: '2026-12-08', none: false });
+    expect(todoOf(R, CHAI, at(8, 15, 10)).rows.find((r) => r.k === 'ot')).toMatchObject({ none: true, due: false });
+    R.shiftLog[`otans-2026-12-08-${CHAI}`] = { kind: 'otans', date: '2026-12-08', name: CHAI, h: 0, by: 'ชาย', at: 1 };
+    expect(todoOf(R, CHAI, at(8, 16, 30)).rows.find((r) => r.k === 'ot')).toMatchObject({ done: true, none: false });
+  });
+  it('หน้าวันนี้: แถว OT มีปุ่ม ไม่มี กดแล้วบันทึกเลย · OT เมื่อวานเปิดฟอร์มของวันนั้น', () => {
+    const html = read('team/index.html');
+    expect(html).toContain(`class="hm-no" data-qk-none="' + esc(key) + '"`);
+    expect(html).toContain("function qkNone(key) { if (!qkMy) return; qkNew(key); qk.f.h = 0; qkSave(); }");
+    expect(html).toContain("if (a('data-qk-none')) return qkNone(a('data-qk-none'));");
+    expect(html).toContain("r.k === 'ot' && r.y ? 'oty|' + r.sh + '|' + r.day");
+    expect(html).toContain("day: y ? p[2] : qkMy.day");
   });
 });
 
