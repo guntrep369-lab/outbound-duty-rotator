@@ -47,6 +47,9 @@
  * สามช่องหัวหน้าเขียน { kind: 'mrep', date: 'YYYY-MM-01', good, issue, plan, by, at } รหัส mrep-<เดือน>
  * ทั้งสองไม่ใช่งาน (อยู่ใน NOT_ROWS) · หน้า Logis ไม่เห็น (ส่งออกเฉพาะ order)
  *
+ * ส่งไม่ทันของวัน: { kind: 'miss', date, shift, n, by, at, editedBy?, editedAt? } รหัส miss-<วันที่> วันละหนึ่งรายการ
+ * n = ออเดอร์ที่ต้องออกวันนั้นแต่ยกไปวันถัดไป (0 = ไม่มี) · ถามตอนปิดกะสุดท้ายของวัน ใช้ใน ⚖️ ภาระงาน (workload.js)
+ *
  * 📣 ใบขอคน (request.js): ยอดออเดอร์ที่คาด { kind: 'fcast', date, orders, by, at } รหัส fcast-<วันที่> — ไม่ใช่งาน (NOT_ROWS)
  *
  * ตอบ OT ของตัวเองแล้ว: { kind: 'otans', date, name, h (0 = ไม่มี OT), by, at, acc?, sat?, editedAt? } รหัส otans-<วันที่>-<ชื่อ>
@@ -183,7 +186,7 @@
   }
 
   // ไม่ใช่งานที่ต้องตาม — ไม่ขึ้นในรายการค้าง รายวัน หรือสรุปเดือนของออเดอร์ติดปัญหา
-  var NOT_ROWS = { ack: 1, done: 1, orders: 1, err: 1, errq: 1, rnote: 1, mrep: 1, fcast: 1, otans: 1 };   // rnote / mrep = โน้ตของรายงานเดือน (report.js) · fcast = ยอดคาดของใบขอคน (request.js)
+  var NOT_ROWS = { ack: 1, done: 1, orders: 1, err: 1, errq: 1, rnote: 1, mrep: 1, fcast: 1, otans: 1, miss: 1 };   // rnote / mrep = โน้ตของรายงานเดือน (report.js) · fcast = ยอดคาดของใบขอคน (request.js)
   function rows(log) {
     var out = [];
     for (var id in log) {
@@ -753,6 +756,22 @@
   ];
   function pick(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function errLabel(list, id) { var x = pick(list, id); return x ? x.label : ''; }
+  /* ── ส่งไม่ทันของวัน ── */
+  function missId(date) { return 'miss-' + date; }
+  /** คำตอบของวัน — ยังไม่ตอบ = null (n = 0 คือตอบว่าไม่มี) */
+  function missOf(log, date) {
+    var e = log && log[missId(date)];
+    return e && e.kind === 'miss' && typeof e.n === 'number' && e.n >= 0 ? e : null;
+  }
+  /** กะนี้ต้องตอบไหม — กะที่เข้างานท้ายสุดของวัน (รู้ว่าทั้งวันส่งครบหรือเปล่า) */
+  function missAsk(defs, date, shift) { var o = W().order(use(defs), date); return o[o.length - 1] === shift; }
+  /** เขียนคำตอบ — คนแรกที่ตอบคงไว้ แก้ทีหลังจดว่าใครแก้ · เหมือนเดิมไม่แตะ */
+  function setMiss(log, date, shift, n, who, at) {
+    var e = missOf(log, date);
+    if (!e) log[missId(date)] = { kind: 'miss', date: date, shift: shift, n: n, by: who, at: at };
+    else if (e.n !== n) { e.n = n; e.editedAt = at; if (who) e.editedBy = who; }
+  }
+
   function errqId(date, shift) { return 'errq-' + date + '-' + shift; }
   function isErr(e) { return !!e && typeof e === 'object' && e.kind === 'err' && typeof e.date === 'string'; }
   /** กี่ออเดอร์ — ไม่ใส่ = 1 */
@@ -921,6 +940,7 @@
     ordersId: ordersId, ordersOf: ordersOf, ordersSlots: ordersSlots, otDays: otDays,
     ERR_FOUND: ERR_FOUND, ERR_TYPES: ERR_TYPES, ERR_WHERE: ERR_WHERE, ERR_CAUSES: ERR_CAUSES, errLabel: errLabel,
     ERR_WAIT: ERR_WAIT, ERR_NO_SHIFT: ERR_NO_SHIFT, errFound: errFound, errOrderId: errOrderId,
+    missId: missId, missOf: missOf, missAsk: missAsk, setMiss: setMiss,
     errqId: errqId, errN: errN, errSince: errSince, errList: errList, errOf: errOf, errAnswer: errAnswer, errMonth: errMonth, errTrend: errTrend,
   };
 })();

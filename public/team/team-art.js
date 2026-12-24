@@ -169,7 +169,7 @@
      รูปโหลดไม่ขึ้นก็คืน emoji เดิม หน้าตาเหมือนก่อนเปลี่ยน */
   var TABS = {
     roster:   { schedule: 'ic-roster', employees: 'tab-people', leave: 'tab-leave', periods: 'tab-cycle', shifts: 'tab-clock', holidays: 'tab-holiday', kpi: 'tab-kpi' },
-    shiftlog: { log: 'ic-shiftlog', day: 'tab-day', month: 'tab-chart', err: 'tab-target', rep: 'tab-report', req: 'tab-megaphone' },
+    shiftlog: { log: 'ic-shiftlog', day: 'tab-day', month: 'tab-chart', err: 'tab-target', rep: 'tab-report', req: 'tab-megaphone', load: 'tab-people' },
     store:    { stock: 'ic-store', move: 'tab-move', eq: 'tab-tools', order: 'tab-cart', log: 'tab-history', month: 'tab-chart' },
     skill:    { grid: 'tab-medal', log: 'tab-points', reward: 'tab-gift', week: 'tab-week', setup: 'ic-setup' },
     fuel:     { over: 'tab-fuel', list: 'tab-list', doc: 'tab-print', set: 'ic-setup', log: 'tab-history' },

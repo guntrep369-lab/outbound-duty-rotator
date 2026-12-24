@@ -619,6 +619,14 @@ numbers instead of a feeling. It uses only what the team already enters, so ther
 The maths is in [`request.js`](public/team/shiftlog/request.js) (`ShiftRequest`), tested in
 [`src/data/request.test.js`](src/data/request.test.js).
 
+**⚖️ ภาระงาน (workload sheet):** a seventh tab in สมุดกะ, shown to the head only (`#load`). One A4 page for the boss: orders per
+person against the time the last shift finished, people over / short per day, two similar days side by side, what the cut saved against
+OT, nights past midnight, orders not shipped and leavers, before / after the cut, and three options to tick. `workload.js`
+(`window.ShiftLoad`) does the numbers and the page text, `workload.css` the paper (always white). Days with no order count or an odd
+one are left out and listed. Wage rates, leavers and the before-cut figures stay on the device (`wms:team:reqrates`, `wms:team:load`);
+a figure still missing shows as รอตัวเลข on screen and is not printed. Closing the last shift of the day also asks how many orders did
+not ship (`miss-<date>` in the shift log), from both the shift-log sheet and the staff Today page.
+
 **📌 งานหัวหน้า (head's monthly checklist, `#tasks`):** a head-only page in the team app (sidebar
 งานหัวหน้า, or the "เมนู" sheet on a phone) for the jobs a head must not forget each month. Each job has a
 name, a due rule, an optional how-to line and an optional link. The list resets every month and remembers

@@ -202,7 +202,7 @@ describe('ไอคอนแท็บ (TABS) — รูปแทน emoji หน
         n++;
       }
     }
-    expect(n).toBe(29);
+    expect(n).toBe(30);
   });
 
   it('ทุกหน้าที่มีแท็บโหลด team-art.js', () => {

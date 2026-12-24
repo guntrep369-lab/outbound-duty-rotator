@@ -732,7 +732,7 @@ button.rc{font-family:inherit;cursor:pointer}
   #page-month .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
   #page-month .tile{min-width:0;padding:9px 12px}
   #page-month .tile-v{font-size:21px}
-  :is(#page-err,#page-month,#page-rep,#page-req) .card{margin-bottom:12px}
+  :is(#page-err,#page-month,#page-rep,#page-req,#page-load) .card{margin-bottom:12px}
   /* ส่งผิด */
   .ep-ts{display:flex;gap:8px}
   .ep-t{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--wms-border);border-radius:14px;background:var(--wms-surface)}
@@ -810,6 +810,7 @@ button.rc{font-family:inherit;cursor:pointer}
   #page-req .rq-tile{box-shadow:none;padding:6px 10px}
 }
 </style>
+<link rel="stylesheet" href="workload.css">
 <link rel="stylesheet" href="../team-dark.css">
 </head>
 <body data-wms-module="shiftlog">
@@ -837,6 +838,7 @@ button.rc{font-family:inherit;cursor:pointer}
       <button type="button" class="mod-tab" data-page="err" onclick="showPage('err',this)">🎯 ส่งผิด</button>
       <button type="button" data-more class="mod-tab" data-page="rep" onclick="showPage('rep',this)">📄 รายงาน</button>
       <button type="button" data-more class="mod-tab" data-page="req" onclick="showPage('req',this)">📣 ขอคน</button>
+      <button type="button" data-more class="mod-tab" data-page="load" onclick="showPage('load',this)" hidden>⚖️ ภาระงาน</button>
     </nav>
   </div>
 
@@ -1035,6 +1037,31 @@ button.rc{font-family:inherit;cursor:pointer}
   <section class="card" data-sec id="q-past-c">
     <div role="heading" aria-level="3" class="card-title">🗓 2 สัปดาห์ที่ผ่านมา <span class="hint" id="q-past-h"></span><button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ 2 สัปดาห์ที่ผ่านมา" onclick="phTg(this)"></button></div>
     <div class="tbl-x" id="q-past"></div>
+  </section>
+</div>
+
+<!-- ═══ ⚖️ ภาระงาน — กระดาษคุยกับเจ้านาย เห็นเฉพาะหัวหน้า ═══ -->
+<div id="page-load" class="page">
+  <div class="m-bar no-print">
+    <div class="fg"><label for="w-month">เดือน</label><button type="button" class="mm-ar ph-only" onclick="monthStep('w-month',-1)" aria-label="เดือนก่อน">‹</button><input id="w-month" type="month" onchange="renderLoad()"><button type="button" class="mm-ar ph-only" onclick="monthStep('w-month',1)" aria-label="เดือนถัดไป">›</button></div>
+    <span class="sp"></span>
+    <span class="pg-tools" data-tools><button type="button" class="btn-s" onclick="wlPrint()">🖨 พิมพ์ A4</button>
+    <button type="button" class="dn-i" id="w-i" aria-expanded="false" aria-controls="w-note" title="คิดยังไง" aria-label="คิดยังไง" onclick="wlHelp()">ⓘ</button>
+    <button type="button" class="mt-dots" aria-label="เครื่องมือ" aria-haspopup="dialog" onclick="TeamTabs.tools(this.parentNode)">⋯</button></span>
+  </div>
+  <div class="dn-plan-note no-print" id="w-note" hidden>กระดาษนี้ไว้คุยกับเจ้านายว่าคนพอดีกับงานไหม เห็นเฉพาะบัญชีหัวหน้า · <b>ออเดอร์ต่อคน</b> = ออเดอร์ของวัน ÷ คนทำงานทุกกะของวันนั้น ·
+    <b>วันเบา / วันหนัก</b> ระบบหาให้จากวันที่เลิกทันกับวันที่เลิกช้า แก้เองได้ · <b>คน-วัน</b> = คนหนึ่งคนทำหนึ่งวัน · คนไม่ต่ำกว่าคนขั้นต่ำที่ตั้งไว้ในตารางกะ ·
+    วันที่ไม่มียอดออเดอร์ หรือยอดน่าจะพิมพ์ผิด ไม่เอามาคิด · <b>ส่งไม่ทัน</b> มาจากคำถามตอนปิดกะสุดท้ายของวัน ·
+    ช่องที่ยังรอตัวเลขขึ้นสีเหลืองบนจอ แต่ไม่พิมพ์ออกมา · ค่าแรงและตัวเลขที่พิมพ์ในกล่องนี้จำไว้ในเครื่องนี้ ไม่ขึ้นแอปทีม</div>
+  <div class="rp-gaps no-print" id="w-gaps"></div>
+  <section class="card no-print" data-sec id="w-set-c">
+    <div role="heading" aria-level="3" class="card-title">✏️ ตัวเลขที่ต้องใส่เอง <span class="hint">จำไว้ในเครื่องนี้</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ ตัวเลขที่ต้องใส่เอง" onclick="phTg(this)"></button></div>
+    <div class="wl-in" id="w-set"></div>
+  </section>
+  <div class="wl-sheet" id="w-sheet"></div>
+  <section class="card no-print" data-sec id="w-day-c">
+    <div role="heading" aria-level="3" class="card-title">🗓 รายวัน <span class="hint">แก้ออเดอร์ / ส่งไม่ทันในช่องได้</span><button type="button" class="ph-tg ph-only" aria-expanded="false" aria-label="เปิด / พับ รายวัน" onclick="phTg(this)"></button></div>
+    <div class="tbl-x" id="w-days"></div>
   </section>
 </div>
 
@@ -1289,6 +1316,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="../team-chart.js"></script>
 <script src="report.js"></script>
 <script src="request.js"></script>
+<script src="workload.js"></script>
 <script src="shiftlog-phone.js"></script><!-- แท็บส่งผิดเป็นแถวบนมือถือ -->
 <script>
 var L=window.ShiftLog;
@@ -2079,6 +2107,12 @@ function csFill(){
       '<input type="number" id="cs-pc" inputmode="numeric" min="0" placeholder="ชิ้น" aria-label="ชิ้น" value="'+(pre?nv(pre.pieces):'')+'">'+
       (!o&&pre?'<span class="hint">จากออเดอร์ที่ดึงไว้</span>':'')));
   }
+  // ส่งไม่ทันของวัน — กะสุดท้ายตอบ รู้ว่าทั้งวันออกครบไหม
+  if(L.missAsk(defs(),d,s)){
+    var mi=L.missOf(log(),d),mv=mi?(mi.n?'yes':'no'):'';
+    rows.push(csRow('ส่งไม่ทัน<span class="hint">ต้องออกวันนี้ แต่ยกไปพรุ่งนี้</span>',csSeg('cs-miss',mv,'วันนี้มีส่งไม่ทันไหม')+
+      '<label class="cs-n" id="cs-miss-n"'+(mv==='yes'?'':' hidden')+'><input type="number" id="cs-missn" inputmode="numeric" min="1" max="99999" aria-label="ส่งไม่ทันกี่ออเดอร์" value="'+(mi&&mi.n?mi.n:'')+'"> ออเดอร์</label>'));
+  }
   // หยิบผิด / แพ็คผิดที่จับได้ในกะ — ไม่เลือกไว้ให้ก่อน ต้องกดตอบ
   var ea=L.errAnswer(log(),d,s);
   rows.push(ea==='yes'?csRow('หยิบผิด / แพ็คผิด','<span>🎯 จับได้ '+L.errOf(log(),d,s,'before').length+' รายการ</span><span class="hint">กด ＋ หยิบผิด ด้านบนเพื่อเพิ่ม</span>'):
@@ -2118,6 +2152,10 @@ function csSave(){
   var ordOn=!!el('cs-ord'),on=v('cs-ord'),pc=v('cs-pc');
   if(ordOn&&!/^\d{1,6}$/.test(on)){fieldErr('#cs-ord','ใส่ยอดออเดอร์ของวันนี้');return;}
   if(ordOn&&pc&&!/^\d{1,7}$/.test(pc)){fieldErr('#cs-pc','ใส่จำนวนชิ้นเป็นตัวเลข');return;}
+  // ปิดกะไปแล้วกลับมาแก้เวลา — ยังไม่ได้ตอบส่งไม่ทันก็บันทึกได้
+  var ms=csHas('cs-miss')?csPick('cs-miss'):'',msn=v('cs-missn');
+  if(csHas('cs-miss')&&!ms&&!L.doneOf(log(),d,s)){fieldErr('#cs-miss-g','กด ไม่มี หรือ มี');return;}
+  if(ms==='yes'&&!(/^\d{1,5}$/.test(msn)&&+msn>0)){fieldErr('#cs-missn','ใส่ว่ากี่ออเดอร์');return;}
   var er=csHas('cs-err')?csPick('cs-err'):'';
   if(csHas('cs-err')&&!er){fieldErr('#cs-err-g','กด ไม่มี หรือ มี');return;}
   var ox=csHas('cs-ox')?csPick('cs-ox'):'',oxn=v('cs-oxn');
@@ -2139,6 +2177,8 @@ function csSave(){
       o.orders=+on;if(pc)o.pieces=+pc;else delete o.pieces;o.editedAt=at;o.editedBy=who;
     }
   }
+  // ⏳ ส่งไม่ทันของวัน
+  if(ms)L.setMiss(log(),d,s,ms==='yes'?+msn:0,who,at);
   // 🎯 ไม่มีหยิบผิด (กด มี → เปิดฟอร์มส่งผิดหลังบันทึก)
   if(er==='no'&&!log()[L.errqId(d,s)])log()[L.errqId(d,s)]={kind:'errq',date:d,shift:s,ans:'none',by:who,at:at};
   // 👥 OS เสริมมาจริง — ไม่ได้ขอและไม่มีมา ไม่ต้องเขียน
@@ -2163,6 +2203,7 @@ el('cs-sheet').addEventListener('change',function(ev){
   if(i.type==='radio'){
     document.querySelectorAll('#cs-sheet input[name="'+i.name+'"]').forEach(function(r){r.closest('.rc').classList.toggle('on',r.checked);});
     if(i.name==='cs-ox'){el('cs-ox-n').hidden=i.value!=='yes';if(i.value==='yes')el('cs-oxn').focus();}
+    if(i.name==='cs-miss'){el('cs-miss-n').hidden=i.value!=='yes';if(i.value==='yes')el('cs-missn').focus();}
   }
   if(i.id==='cs-time')csWhyShow();
 });
@@ -2490,7 +2531,7 @@ function renderDay(){
 function dayStep(n){var inp=el('day');inp.value=addD(inp.value||nowShift().date,n);renderDay();}
 function dayToday(){el('day').value='';renderDay();}
 
-function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();if(curPage==='req')renderReq();}
+function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();if(curPage==='req')renderReq();if(curPage==='load')renderLoad();}
 
 /* งานค้างทั้งหมดเป็นข้อความ ไว้วางในกลุ่ม LINE ตอนส่งกะ หรือส่งให้ทีม Logis */
 function openText(){
@@ -3572,7 +3613,7 @@ function renderReq(){
     m.past.map(function(d){
       var odd=ps.odd.indexOf(d.date)>=0,miss=d.orders===null&&d.people>0;
       return '<tr><td class="nw">'+esc(shortDay(d.date))+'</td>'+
-        '<td><input class="rq-in'+(odd||miss?' rq-odd':'')+'" type="number" inputmode="numeric" min="0" step="1" data-q="ord" data-d="'+esc(d.date)+'" value="'+(d.orders===null?'':d.orders)+'" placeholder="'+(miss?'ยังไม่กรอก':'—')+'" aria-label="ออเดอร์ '+esc(d.date)+'"'+(odd?' title="ยอดน้อยผิดปกติ — พิมพ์ผิดหรือเปล่า"':'')+'></td>'+
+        '<td><input class="rq-in'+(odd||miss?' rq-odd':'')+'" type="number" inputmode="numeric" min="0" step="1" data-q="ord" data-d="'+esc(d.date)+'" value="'+(d.orders===null?'':d.orders)+'" placeholder="'+(miss?'ยังไม่กรอก':'—')+'" aria-label="ออเดอร์ '+esc(d.date)+'"'+(odd?' title="ยอดผิดปกติ — พิมพ์ผิดหรือเปล่า"':'')+'></td>'+
         '<td class="n">'+(d.people||'—')+'</td><td class="n">'+(d.extra||'—')+'</td><td class="n">'+(d.ot||'—')+'</td>'+
         I.map(function(id){var s=d.shifts.filter(function(x){return x.id===id;})[0];
           if(!s)return '<td class="n dn-miss">—</td>';
@@ -3697,9 +3738,111 @@ async function rqImage(){
   },'image/png');
 }
 
+/* ══ ⚖️ ภาระงาน — กระดาษ A4 คุยกับเจ้านาย (ตัวเลขกับข้อความจาก workload.js) ══
+   เห็นเฉพาะหัวหน้า · ค่าแรงใช้ช่องเดียวกับ 📣 ขอคน · ที่เหลือที่หัวหน้าพิมพ์เก็บในเครื่องนี้ (wms:team:load) ไม่ส่งขึ้นแอปทีม
+   ออเดอร์ / ส่งไม่ทันที่แก้ในตารางรายวันเป็นรายการในสมุดกะ ไปกับแอปทีม */
+var WL=window.ShiftLoad,WL_KEY='wms:team:load',_wl={next:null,seen:false};
+function wlHead(){return !!(window.TeamGate&&TeamGate.role&&TeamGate.role()==='head');}
+function wlTab(){
+  var b=document.querySelector('.mod-tab[data-page="load"]');if(b)b.hidden=!wlHead();
+  if(wlHead()&&location.hash==='#load'&&curPage!=='load')showPage('load');
+}
+function wlSet(){try{return obj(JSON.parse(localStorage.getItem(WL_KEY)||'null'));}catch(e){return {};}}
+function wlPut(k,v){var s=wlSet();if(v===null||v==='')delete s[k];else s[k]=v;try{localStorage.setItem(WL_KEY,JSON.stringify(s));}catch(e){}}
+/* แถวของทุกเดือนที่คร่อมช่วง from..to */
+function wlRows(from,to){
+  var out=[],ym=from.slice(0,7);
+  while(ym<=to.slice(0,7)){out=out.concat(doneData(ym).rows);ym=RQ.addDays(ym+'-28',7).slice(0,7);}
+  return out;
+}
+function wlModel(ym){
+  var today=nowShift().date,s=wlSet(),rt=rqRates(),ms=obj(data.minStaff),A=RQ.addDays;
+  var floor=WmsShifts.IDS.reduce(function(n,id){return n+(typeof ms[id]==='number'?ms[id]:0);},0);
+  var cut=/^\d{4}-\d{2}-\d{2}$/.test(s.cut||'')&&s.cut<today?s.cut:'';
+  return WL.model(doneData(ym).rows,{from:ym+'-01',to:ym+'-31',today:today,
+    last:function(d){var o=WmsShifts.order(defs(),d);return o[o.length-1];},
+    miss:function(d){var e=L.missOf(log(),d);return e?e.n:null;},
+    floor:floor,lo:s.lo,hi:s.hi,osRate:rt.os,otRate:rt.ot,left:typeof s.left==='number'?s.left:null,
+    pair:s.pair&&s.pair.ym===ym?[s.pair.few,s.pair.many]:null,
+    around:cut?WL.around(wlRows(A(cut,-WL.WEEKS),A(cut,WL.WEEKS-1)),cut,today,{people:s.bp,orders:s.bo}):null});
+}
+function wlHelp(){var n=el('w-note'),b=el('w-i');n.hidden=!n.hidden;b.setAttribute('aria-expanded',String(!n.hidden));}
+function wlPrint(){renderLoad();setTimeout(function(){window.print();},50);}
+function renderLoad(){
+  if(!WL||!wlHead()||!el('w-sheet'))return;
+  var a=document.activeElement;if(a&&/^(INPUT|SELECT)$/.test(a.tagName)&&a.dataset.w&&el('page-load').contains(a))return;   // กำลังพิมพ์อยู่ — ไม่วาดทับ
+  var mi=el('w-month'),cur=nowShift().date.slice(0,7);
+  if(!mi.value){mi.value=cur;if(!wlModel(cur).ready&&wlModel(L.prevMonth(cur)).ready)mi.value=L.prevMonth(cur);}   // ต้นเดือนข้อมูลยังไม่พอ — เปิดเดือนก่อนให้
+  var ym=mi.value,m=wlModel(ym),s=wlSet(),rt=rqRates(),used=m.days,skip=m.none.concat(m.odd).map(function(d){return d.date;}).sort();
+  // ที่ต้องแก้ก่อนเอาไปโชว์
+  var g=[];
+  if(m.none.length)g.push('<b>ยังไม่มียอดออเดอร์</b> '+esc(WL.dList(m.none.map(function(d){return d.date;}))));
+  if(m.odd.length)g.push('<b>ยอดแปลก (พิมพ์ผิด?)</b> '+m.odd.map(function(d){return esc(WL.dText(d.date))+' = '+n0(d.orders);}).join(', '));
+  if(m.nobody.length)g.push('<b>ไม่มีคนในตารางกะ</b> '+esc(WL.dList(m.nobody.map(function(d){return d.date;})))+' (เพิ่มคาบในหน้าตารางกะ)');
+  if(m.heavy.noOt.length)g.push('<b>เลิกช้าแต่ไม่ได้ลง OT</b> '+esc(WL.dList(m.heavy.noOt))+' (ลงที่ ⏱ OT ในแท็บต่องาน)');
+  el('w-gaps').innerHTML=g.length?g.join(' · ')+' — ใส่ออเดอร์ได้ในตารางรายวันด้านล่าง':'';
+  // ช่องที่หัวหน้าใส่เอง
+  var ar=m.around,f=function(k,l,v,ph,more){return '<label>'+l+'<input data-w="'+k+'" value="'+(v===undefined||v===null||v===0&&k!=='left'?'':esc(v))+'" placeholder="'+esc(ph||'')+'" '+(more||'type="number" inputmode="numeric" min="0"')+'></label>';};
+  var day=function(k,l,v){return '<label>'+l+'<select data-w="'+k+'">'+used.filter(function(d){return d.over!==null;}).map(function(d){return '<option value="'+d.date+'"'+(d.date===v?' selected':'')+'>'+esc(WL.dText(d.date))+' · '+n0(d.orders)+' · '+d.people+' คน</option>';}).join('')+'</select></label>';};
+  el('w-set').innerHTML=f('os','ค่า OS (บาท/คน/วัน)',rt.os,'บาท')+f('ot','ค่า OT (บาท/ชม.)',rt.ot,'บาท')+f('left','ลาออก / ย้าย ตั้งแต่ลดคน',s.left,'คน')+
+    f('cut','วันที่เริ่มลดคน',s.cut,'','type="date" max="'+nowShift().date+'"')+
+    (ar?f('bp','ก่อนลดคน: คน/วัน',s.bp,ar.a.people===null?'ใส่เอง':'ระบบนับ '+ar.a.people,'type="number" inputmode="decimal" min="0" step="any"')+f('bo','ก่อนลดคน: ออเดอร์/วัน',s.bo,ar.a.orders===null?'ใส่เอง':'ระบบนับ '+n0(ar.a.orders)):'')+
+    f('lo','วันเบา: ต่ำกว่า (ออเดอร์/คน)',s.lo,'ระบบให้ '+m.lo)+f('hi','วันหนัก: เกิน (ออเดอร์/คน)',s.hi,'ระบบให้ '+m.hi)+
+    (m.pair?day('few','เทียบวัน: คนน้อย',m.pair.few.date)+day('many','เทียบกับ: คนมากกว่า',m.pair.many.date):'');
+  // กระดาษ
+  var all=m.all.length?m.all:null;
+  el('w-sheet').innerHTML=WL.sheet(m,{title:MON_F[+ym.slice(5)-1]+' '+(+ym.slice(0,4)+543),span:used.length?spanText(used[0].date,used[used.length-1].date):'',
+    made:'ทำเมื่อ '+L.dayText(nowShift().date),skip:skip.length?'ไม่รวม '+WL.dList(skip)+' ที่ยอดยังไม่ครบ':''});
+  // รายวัน
+  el('w-days').innerHTML=all?'<table class="mtbl rq-t wl-t"><thead><tr><th>วัน</th><th>ออเดอร์</th><th>คน</th><th>ออเดอร์ / คน</th><th>'+esc(m.name)+'เลิก</th><th>OT (ชม.)</th><th>ส่งไม่ทัน</th><th>คนเกิน / ขาด</th></tr></thead><tbody>'+
+    all.map(function(d){
+      var w=d.why==='none'||d.why==='odd';
+      return '<tr><td class="nw">'+esc(shortDay(d.date))+'</td>'+
+        '<td><input class="rq-in'+(w?' rq-odd':'')+'" type="number" inputmode="numeric" min="0" step="1" data-w="ord" data-d="'+d.date+'" value="'+(d.orders===null?'':d.orders)+'" placeholder="'+(w?'ยังไม่กรอก':'—')+'" aria-label="ออเดอร์ '+d.date+'"></td>'+
+        '<td class="n">'+(d.people||'—')+'</td><td class="n">'+(d.load===null?'—':Math.round(d.load))+'</td>'+
+        '<td class="n'+(d.over>0?' dn-over':d.over===null?' dn-miss':'')+'">'+(d.time?esc(d.time)+(d.over>0?' <small>'+rqDur(d.over)+'</small>':''):'ไม่ได้กด')+'</td>'+
+        '<td class="n'+(m.heavy.noOt.indexOf(d.date)>=0?' dn-miss':'')+'">'+(d.ot||'—')+'</td>'+
+        '<td><input class="rq-in" type="number" inputmode="numeric" min="0" step="1" data-w="miss" data-d="'+d.date+'" value="'+(d.miss===null?'':d.miss)+'" placeholder="ยังไม่ตอบ" aria-label="ส่งไม่ทัน '+d.date+'"></td>'+
+        '<td class="n">'+(d.why?'—':d.gap>0?'<b class="wl-up">ขาด '+d.gap+'</b>':d.gap<0?'<b class="wl-dn">เกิน '+(-d.gap)+'</b>':'พอดี')+'</td></tr>';
+    }).join('')+'</tbody></table>':'<div class="empty">เดือนนี้ยังไม่มีข้อมูล</div>';
+  if(!_wl.seen&&(m.none.length||m.odd.length)){_wl.seen=true;phOpen('w-day-c');}   // มีวันที่ต้องแก้ — มือถือกางตารางไว้ให้เลย
+  if(_wl.next){var q=el('page-load').querySelector('input[data-w="'+_wl.next.w+'"]'+(_wl.next.d?'[data-d="'+_wl.next.d+'"]':''));_wl.next=null;if(q){q.focus();q.select();}}
+}
+/* ส่งไม่ทันย้อนหลัง — ว่าง = ลบคำตอบ */
+function wlMiss(d,v){
+  if(v===null){if(!L.missOf(log(),d))return false;delete log()[L.missId(d)];changed();return true;}
+  var o=WmsShifts.order(defs(),d);L.setMiss(log(),d,o[o.length-1],v,author(),Date.now());changed();return true;
+}
+// Enter ในตารางรายวัน = บันทึกแล้วลงไปวันถัดไป
+el('page-load').addEventListener('keydown',function(ev){
+  var i=ev.target;if(ev.key!=='Enter'||i.tagName!=='INPUT')return;
+  var w=i.dataset.w,all=[].slice.call(el('page-load').querySelectorAll('input[data-w="'+w+'"]')),k=all.indexOf(i);
+  if(i.dataset.d&&all[k+1])_wl.next={w:w,d:all[k+1].dataset.d};
+  i.blur();
+});
+el('page-load').addEventListener('change',function(ev){
+  var i=ev.target,w=i.dataset&&i.dataset.w;if(!w)return;
+  var t=String(i.value||'').trim(),n=t===''?null:+t,sel='[data-w="'+w+'"]'+(i.dataset.d?'[data-d="'+i.dataset.d+'"]':'');
+  i.blur();
+  var no=function(msg){_wl.next=null;renderLoad();fieldErr('#page-load '+sel,msg);};
+  if(w==='cut'){wlPut('cut',t);renderLoad();return;}
+  if(w==='few'||w==='many'){var p=wlModel(el('w-month').value).pair||{},o={ym:el('w-month').value,few:p.few&&p.few.date,many:p.many&&p.many.date};o[w]=t;wlPut('pair',o);renderLoad();return;}
+  if(n!==null&&!(n>=0&&n<1e6)){no('ใส่เป็นตัวเลข');return;}
+  if(w==='ord'||w==='miss'){
+    if(n!==null&&n%1){no('ใส่เป็นจำนวนเต็ม');return;}
+    if(w==='ord')rqOrders(i.dataset.d,n);else wlMiss(i.dataset.d,n);
+    renderLoad();return;
+  }
+  if(w==='os'||w==='ot'){rqRateSave(w,n||0);renderLoad();return;}
+  var s=wlSet();
+  if((w==='lo'&&n&&s.hi&&n>=s.hi)||(w==='hi'&&n&&n<=(s.lo||wlModel(el('w-month').value).lo))){no('วันหนักต้องมากกว่าวันเบา');return;}
+  wlPut(w,w==='left'?n:n||null);renderLoad();
+});
+
 // ── แท็บ ──
 var curPage='log';
 function showPage(id,btn){
+  if(id==='load'&&!wlHead())return;   // เห็นเฉพาะหัวหน้า
   curPage=id;
   // จำแท็บไว้ในที่อยู่เว็บ — รีเฟรชหรือส่งลิงก์ต่อแล้วเปิดแท็บเดิม (ต่องาน = ไม่มี #)
   try{var _h=id==='log'?'':'#'+id;if(location.hash!==_h)history.replaceState(null,'',location.pathname+location.search+_h);}catch(e){}
@@ -3775,6 +3918,7 @@ if(location.hash==='#err')showPage('err');
 if(location.hash==='#ot'){history.replaceState(null,'',location.pathname+location.search);otOpen();}
 // ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep) · 📊 สรุปเดือน (#month) · 📣 ขอคน (#req) — งานหัวหน้าลิงก์มาที่นี่
 if(/^#(day|month|rep|req)$/.test(location.hash))showPage(location.hash.slice(1));
+if(window.TeamGate&&TeamGate.ready)TeamGate.ready.then(wlTab);   // ⚖️ ภาระงาน (#load) — รู้ว่าเป็นหัวหน้าก่อนค่อยโชว์
 // กรอกอะไรในฟอร์มแล้ว ปิดต้องถามก่อน · Esc ปิดฟอร์ม
 el('sheet').addEventListener('input',function(){_dirty=true;});
 el('sheet').addEventListener('change',function(){_dirty=true;});

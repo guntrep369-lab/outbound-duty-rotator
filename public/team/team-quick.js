@@ -59,9 +59,10 @@
     var log = get(R, 'shiftLog');
     if (k === 'close') {
       // OS เสริม: ขอไว้ต้องตอบเอง · ไม่ได้ขอตั้งไว้ว่าไม่มี (เหมือนแผ่นปิดกะในสมุดกะ)
-      var x = osReq(R, c);
+      var x = osReq(R, c), ms = L().missOf(log, c.day);
       return { time: hhmm(c.now), why: '', wrong: L().errAnswer(log, c.day, c.shift) === 'none' ? 'no' : '', wtype: '', word: '',
-        os: x.got !== null ? (x.got > 0 ? 'yes' : 'no') : x.req > 0 ? '' : 'no', osn: x.got || x.req || '', note: '' };
+        os: x.got !== null ? (x.got > 0 ? 'yes' : 'no') : x.req > 0 ? '' : 'no', osn: x.got || x.req || '',
+        miss: ms ? (ms.n ? 'yes' : 'no') : '', missn: ms && ms.n || '', note: '' };
     }
     if (k === 'orders') { var o = L().ordersOf(log, c.day); return { n: o ? o.orders : '', edit: !!o }; }
     if (k === 'ot') return { more: false, h: '' };
@@ -77,6 +78,10 @@
     if (!/^\d{1,2}:\d{2}$/.test(time)) return bad('time', 'ใส่เวลาที่งานเสร็จ เช่น 16:05');
     if (asked && f.wrong !== 'no' && f.wrong !== 'yes') return bad('wrong', 'หยิบผิด / แพ็คผิด — กด ไม่มี หรือ มี');
     if (asked && f.wrong === 'yes' && !L().ERR_TYPES.some(function (t) { return t.id === f.wtype; })) return bad('wtype', 'เลือกว่าผิดแบบไหน');
+    // ส่งไม่ทัน — ถามเฉพาะกะสุดท้ายของวัน
+    var last = L().missAsk(R.shiftDefs, c.day, c.shift), mn = str(f.missn);
+    if (last && f.miss !== 'no' && f.miss !== 'yes') return bad('miss', 'ส่งไม่ทัน — กด ไม่มี หรือ มี');
+    if (last && f.miss === 'yes' && !(/^\d{1,5}$/.test(mn) && +mn > 0)) return bad('missn', 'ใส่ว่าส่งไม่ทันกี่ออเดอร์');
     if (f.os !== 'no' && f.os !== 'yes') return bad('os', 'OS เสริม — กด ไม่มี หรือ มี');
     if (f.os === 'yes' && !(/^\d{1,2}$/.test(osn) && +osn > 0)) return bad('osn', 'ใส่ว่า OS เสริมมากี่คน');
 
@@ -92,6 +97,7 @@
       if (od) e.order = od;
       log['err-' + L().newId(c.now)] = e;
     }
+    if (last) L().setMiss(log, c.day, c.shift, f.miss === 'yes' ? +mn : 0, c.who, at);
     // OS เสริมมาจริง — ไม่ได้ขอและไม่มีมา ไม่ต้องเขียน
     var X = map(R, 'osExtra'), k = c.day + '|' + c.shift, x = Object.assign({}, X[k] || {}), n = f.os === 'yes' ? +osn : 0;
     if (x.got !== n && !(n === 0 && !(x.req > 0) && typeof x.got !== 'number')) { x.got = n; x.gotAt = at; x.gotBy = c.who; X[k] = x; }
@@ -166,6 +172,8 @@
       (had ? '<div class="qk-q">🎯 หยิบผิด / แพ็คผิด จดไว้แล้ว ' + L().errOf(log, c.day, c.shift, 'before').length + ' รายการ</div>'
         : group('wrong', 'จับได้ว่าหยิบผิด / แพ็คผิดไหม', yn(f, 'wrong')) +
           (f.wrong === 'yes' ? input(f, 'word', 'เลขออเดอร์ <small>ไม่รู้เว้นได้</small>', 'type="text" maxlength="40" placeholder="CR-"') + group('wtype', 'ผิดแบบไหน', types) : '')) +
+      (L().missAsk(R.shiftDefs, c.day, c.shift) ? group('miss', 'วันนี้มีส่งไม่ทันไหม <small>ต้องออกวันนี้ แต่ยกไปพรุ่งนี้</small>', yn(f, 'miss')) +
+        (f.miss === 'yes' ? input(f, 'missn', 'กี่ออเดอร์', 'type="number" inputmode="numeric" min="1" max="99999"') : '') : '') +
       group('os', 'OS เสริมมาไหม' + (x.req > 0 ? ' <small>ขอไว้ ' + x.req + ' คน</small>' : ''), yn(f, 'os')) +
       (f.os === 'yes' ? input(f, 'osn', 'มากี่คน', 'type="number" inputmode="numeric" min="1" max="99"') : '') +
       input(f, 'note', 'ฝากกะถัดไป <small>ไม่มีเว้นได้</small>', 'type="text" maxlength="300"') +

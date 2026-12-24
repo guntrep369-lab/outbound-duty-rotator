@@ -61,10 +61,10 @@
     return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
 
-  /** ยอดที่น่าจะพิมพ์ผิด — ต่ำกว่า 1 ใน 5 ของค่ากลาง (เช่นใส่ 1 แทน 2,100) · ต้องมีอย่างน้อย 3 วันให้เทียบ */
+  /** ยอดที่น่าจะพิมพ์ผิด — ต่ำกว่า 1 ใน 5 ของค่ากลาง (เช่นใส่ 1 แทน 2,100) หรือเกิน 5 เท่า (พิมพ์เลขเกินหนึ่งตัว) · ต้องมีอย่างน้อย 3 วันให้เทียบ */
   function oddDates(days) {
     var w = days.filter(function (d) { return d.orders > 0; }), med = median(w.map(function (d) { return d.orders; }));
-    return w.length >= 3 ? w.filter(function (d) { return d.orders < med / 5; }).map(function (d) { return d.date; }) : [];
+    return w.length >= 3 ? w.filter(function (d) { return d.orders < med / 5 || d.orders > med * 5; }).map(function (d) { return d.date; }) : [];
   }
 
   /**
