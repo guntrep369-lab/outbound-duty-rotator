@@ -9,6 +9,8 @@
  *     cancel(id)           ยกเลิกคำขอของตัวเองที่ยังรอ
  *     decide(id, ok, note) หัวหน้า: ให้ของแล้ว (ลงรายการ redeem ในสมุดแต้ม) / ไม่อนุมัติ
  *     left()               จำนวนของในร้าน {id: {have, wait}} เฉพาะของที่หัวหน้าใส่จำนวน — แลกได้อีก = have − wait
+ *     exportRows()         หัวหน้า: คำขอทุกสถานะเป็นก้อน redeem/ปปปป-ดด (เดือนไทยของเวลาขอ) ไว้ใส่ไฟล์สำรอง (ปุ่ม ⬇ ในแอปทีม)
+ *                          ไม่มี user_id — รูปเดียวกับ team_private.redeem_rows ที่สคริปต์ Drive ได้ทุกคืน
  *     img.put(rw, blob)    หัวหน้า: ส่งรูปสินค้า (JPEG ≤ 512 KB) → ชื่อไฟล์ 'rw/สุ่ม.jpg' ไว้ใส่ใน rewards[].img
  *     img.urls(paths)      {ชื่อไฟล์: ลิงก์รูป} (ของจริง = signed URL 7 วัน จำไว้ในเครื่อง · ซ้อม = data URL)
  *     img.del(path)        หัวหน้า: ลบรูปเก่า (ไม่พบ = ผ่าน)
@@ -49,6 +51,7 @@
       list: function (since) { return db.rpc('team_redeem_list', { p_since: since || '' }); },
       ask: function (rw, qty) { return db.rpc('team_redeem_ask', { p_rw: String(rw || ''), p_qty: qtyOf(qty) }); },
       left: function () { return db.rpc('team_shop_left', {}); },
+      exportRows: function () { return db.rpc('team_redeem_export', {}); },
       img: liveImg(db),
       cancel: function (id) { return db.rpc('team_redeem_cancel', { p_id: +id }); },
       decide: function (id, ok, note) { return db.rpc('team_redeem_decide', { p_id: +id, p_ok: !!ok, p_note: String(note || '') }); },
@@ -116,6 +119,20 @@
     if (from < '2026-12') { y = 2026; m = 12; }
     while ((y + '-' + p2(m)) <= to && out.length < 240) { out.push('skill/log/' + y + '-' + p2(m)); if (++m > 12) { m = 1; y++; } }
     return out;
+  }
+
+  /** คำขอ → ก้อนไฟล์สำรอง redeem/ปปปป-ดด · ในก้อนเรียงเวลาขอแล้ว id · ไม่มี user_id (= team_private.redeem_rows) */
+  function chunksOf(rows) {
+    var g = {};
+    (rows || []).forEach(function (q) {
+      if (!q || !q.id) return;
+      var o = clone(q), m = bkk(Date.parse(q.at)).slice(0, 7); delete o.user_id;
+      (g[m] = g[m] || []).push(o);
+    });
+    return Object.keys(g).sort().map(function (m) {
+      var v = g[m].sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at) || a.id - b.id; });
+      return { k: 'redeem/' + m, v: v, rev: 0, at: v[v.length - 1].at, by: '' };
+    });
   }
 
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ team_redeem_* ══ */
@@ -216,6 +233,11 @@
         }
         return out;
       },
+      exportRows: async function () {
+        var m = await who();
+        if (m.role !== 'head') throw fail('เฉพาะหัวหน้า');
+        return chunksOf(load().rows);
+      },
       img: {
         put: async function (rw, blob) {
           var m = await who();
@@ -246,5 +268,5 @@
 
   function open(db, opt) { return db && db.mode === 'live' ? live(db) : demo(db, opt && opt.store, opt && opt.now); }
 
-  G.TeamShop = { open: open, live: live, demo: demo, DEMO_KEY: DEMO_KEY, MAX_WAIT: MAX_WAIT, MAX_QTY: MAX_QTY, IMG_MAX: IMG_MAX, IMG_RE: IMG_RE, bkk: bkk, haveOf: haveOf };
+  G.TeamShop = { open: open, live: live, demo: demo, DEMO_KEY: DEMO_KEY, MAX_WAIT: MAX_WAIT, MAX_QTY: MAX_QTY, IMG_MAX: IMG_MAX, IMG_RE: IMG_RE, bkk: bkk, haveOf: haveOf, chunksOf: chunksOf };
 })(typeof window !== 'undefined' ? window : globalThis);
