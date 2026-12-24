@@ -124,6 +124,10 @@ table.t td.nw{white-space:nowrap}
 .ords:empty{display:none}
 .och{display:inline-flex;align-items:center;gap:2px;background:var(--wms-primary-light);color:var(--wms-primary-dark);border-radius:999px;padding:2px 2px 2px 12px;font-weight:700;font-size:15px}
 .och button{font:inherit;border:0;background:none;color:inherit;font-size:16px;width:34px;height:34px;border-radius:50%;cursor:pointer}
+.och.dup{background:var(--warn-bg);color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.seen{border:1px solid var(--warn);background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13.5px;line-height:1.5}
+.seen b{display:block;font-size:14px}
+.seen small{display:block;font-size:12px;opacity:.9}
 .ordin{display:flex;gap:6px}
 .ordin .inp{flex:1;min-width:0}
 .stepper{display:flex;align-items:stretch;gap:8px;max-width:300px}
@@ -288,6 +292,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       <button type="button" class="btn" id="f-scan">📷 สแกน</button>
     </div>
     <div id="f-ord-msg" class="hint" aria-live="polite"></div>
+    <div id="f-seen" class="seen" hidden></div>
   </div>
 
   <div class="card">
@@ -426,6 +431,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
       show('sign'); renderSign(); return;
     }
     if (h === 'done') { if (!CUR) { location.replace('#'); return; } show('done'); return; }
+    if (h === 'wait') UI.chip = 'wait';      // จากหน้าวันนี้: "รูปยังไม่ครบ" — เปิดชิป ⏳ ยังไม่ขึ้นครบ ไว้ให้
     if (D && hasContent(D)) DRAFT0 = D;       // ออกจากฟอร์มกลางทาง — แถบ "มีงานค้าง" ชี้ร่างล่าสุด
     show('list'); renderList();
   }
@@ -526,6 +532,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     }
     await readOut();
     if ($('v-list').classList.contains('on')) renderList();
+    if ($('v-new').classList.contains('on') && D) { renderOrders(); renderMiss(); }   // รายการมาทีหลัง — เตือนเลขซ้ำให้ทัน
   }
   async function loadMore() {
     var last = L.recs[L.recs.length - 1]; if (!last) return;
@@ -568,10 +575,23 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
     $('f-bad').checked = !!D.bad; $('f-badnote').hidden = !D.bad; $('f-badnote').value = D.badNote || '';
     renderShots(); renderMiss();
   }
+  /** เลขในฟอร์มที่เคยส่งมอบไปแล้ว (ชิปสีส้ม + กล่องเตือนใต้ช่อง) — ไม่ห้าม ส่งซ้ำจริงก็บันทึกต่อได้ */
+  var SEEN = [];
   function renderOrders() {
+    SEEN = D ? T.seenBefore(D.orders, allRows(), D.id) : [];
+    var dup = {};
+    SEEN.forEach(function (x) { dup[x.o] = x; });
     $('f-ords').innerHTML = (D.orders || []).map(function (o, i) {
-      return '<span class="och">' + esc(o) + '<button type="button" data-ord-x="' + i + '" aria-label="ลบ ' + esc(o) + '">✕</button></span>';
+      var x = dup[T.normOrder(o)];
+      return '<span class="och' + (x ? ' dup' : '') + '"' + (x ? ' title="เคยส่งมอบแล้ว ' + esc(when(x)) + '"' : '') + '>' + (x ? '⚠ ' : '') + esc(o) +
+        '<button type="button" data-ord-x="' + i + '" aria-label="ลบ ' + esc(o) + '">✕</button></span>';
     }).join('');
+    var f = $('f-seen');
+    f.hidden = !SEEN.length;
+    f.innerHTML = !SEEN.length ? '' : '<b>⚠ เคยส่งมอบไปแล้ว ' + SEEN.length + ' เลข</b>' + SEEN.slice(0, 3).map(function (x) {
+      return '<span>' + esc(x.o) + ' · ' + esc(when(x)) + ' · ' + esc(x.type) + (x.by ? ' · โดย ' + esc(x.by) : '') + '</span>';
+    }).join('<br>') + (SEEN.length > 3 ? '<br><span>และอีก ' + (SEEN.length - 3) + ' เลข</span>' : '') +
+      '<small>ส่งซ้ำจริง (ของตกค้าง / ส่งรอบสอง) บันทึกต่อได้ · ใส่ผิดกด ✕ ที่เลขนั้น</small>';
   }
   /** รูปประกอบ (art/) ในกรอบ cls · โหลดไม่ได้ = ใช้ e แทน (ว่าง = เอารูปออก) */
   function pic(name, e, cls) { return '<span class="' + cls + '" aria-hidden="true"><img src="../art/' + name + '.webp" alt="" data-e="' + e + '" onerror="this.replaceWith(this.dataset.e)"></span>'; }
@@ -595,7 +615,7 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function renderMiss() {
     var c = T.check(D), m = $('f-miss');
     m.className = 'miss' + (c.ok ? ' ok' : '');
-    m.textContent = c.ok ? '✓ ครบแล้ว' : 'ยังขาด: ' + c.miss.join(' · ');
+    m.textContent = (c.ok ? '✓ ครบแล้ว' : 'ยังขาด: ' + c.miss.join(' · ')) + (SEEN.length ? ' · ⚠ ' + SEEN.length + ' เลขเคยส่งแล้ว' : '');
     $('f-go').setAttribute('aria-disabled', String(!c.ok));
   }
   function changed() { keepDraft(); renderMiss(); }
@@ -616,12 +636,15 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
   function addOrd(text, paste) {
     var r = T.addOrders(D.orders, text, paste);
     D.orders = r.list; renderOrders(); changed();
+    r.seen = SEEN.filter(function (x) { return r.added.indexOf(x.o) >= 0; });
+    if (r.seen.length && navigator.vibrate) navigator.vibrate([90, 60, 90]);
     var parts = [];
     if (r.added.length) parts.push('✓ เพิ่ม ' + r.added.join(', '));
+    if (r.seen.length) parts.push('⚠ ' + r.seen.map(function (x) { return x.o; }).join(', ') + ' เคยส่งแล้ว');
     if (r.dup.length) parts.push('มีแล้ว ' + r.dup.join(', '));
     if (r.bad.length) parts.push('รูปแบบไม่ถูก: ' + r.bad.slice(0, 3).join(', '));
     if (r.none) parts.push('ไม่เจอเลขออเดอร์ในข้อความ — พิมพ์เองทีละเลข');
-    ordMsg(parts.join(' · '), r.bad.length || r.none ? 'bad' : r.added.length ? 'ok' : '');
+    ordMsg(parts.join(' · '), r.bad.length || r.none || r.seen.length ? 'bad' : r.added.length ? 'ok' : '');
     return r;
   }
   /** ข้อความยาว / หลายบรรทัด / มีเว้นวรรค = ข้อความแชท — หยิบเฉพาะเลขออเดอร์ */
@@ -725,9 +748,9 @@ dialog.dlg::backdrop{background:rgba(15,23,42,.5)}
                 SCAN.last = raw; SCAN.lastAt = now;
                 var r = addOrd(raw, false);
                 $('scan').classList.add('hit'); setTimeout(function () { $('scan').classList.remove('hit'); }, 300);
-                if (navigator.vibrate) navigator.vibrate(60);
+                if (navigator.vibrate && !r.seen.length) navigator.vibrate(60);
                 if (r.added.length) { SCAN.n += r.added.length; $('scan-n').textContent = SCAN.n + ' เลข'; }
-                $('scan-msg').textContent = r.added.length ? '✓ ' + r.added.join(', ') : r.dup.length ? 'มีแล้ว ' + r.dup[0] : '✗ อ่านได้ ' + raw.slice(0, 30) + ' — ไม่ใช่เลขออเดอร์';
+                $('scan-msg').textContent = r.seen.length ? '⚠ ' + r.seen[0].o + ' เคยส่งมอบแล้ว ' + when(r.seen[0]) : r.added.length ? '✓ ' + r.added.join(', ') : r.dup.length ? 'มีแล้ว ' + r.dup[0] : '✗ อ่านได้ ' + raw.slice(0, 30) + ' — ไม่ใช่เลขออเดอร์';
               }
             }
           }

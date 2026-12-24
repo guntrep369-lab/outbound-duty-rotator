@@ -174,7 +174,7 @@ describe('🚚 ส่งมอบด่วน — หน้าเว็บส่
     expect(sh).toContain('W = P.wallet(D, R, REQS, new Date(), null, PICKS);');
     expect(sh).toContain("pick ? pick.ptsRows().catch(function () { return PICKS; }) : [],");
     expect(hm.match(/TeamPts\.wallet\(PTS\.d, d, PTS\.reqs, now, null, PTS\.picks\)/g)).toHaveLength(2);
-    expect(hm).toContain('picks = await PickupDB.open(db).ptsRows();');
+    expect(hm).toContain('picks = PickupDB.ptsOf(await pkList());');   // หน้าวันนี้อ่านก้อนเดียว ใช้ทั้งแต้มและรูปค้าง
     expect(sk).toContain("num('au-pick', '🚚 ส่งมอบด่วน คันละ +', A.pick, 0, 50, 'รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ')");
     expect(sk).toContain("['pick', 0, 50]");
     expect(sk).toContain('/^au-(close|closeH|orders|ot|pick|cap|budget)$/');

@@ -970,6 +970,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="fuel/fuel.js"></script>
 <script src="fuel/fuel-db.js"></script>
 <script src="fuel/fuel-press.js"></script>
+<script src="pickup/pickup-box.js"></script><!-- ส่งมอบด่วนที่รูปยังค้างในเครื่องนี้ -->
 <script src="pickup/pickup-db.js"></script>
 <script src="announce/announce.js"></script>
 <script src="announce/announce-db.js"></script>
@@ -1319,7 +1320,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     fuelWire(); hmWire();
     renderHomeTasks(); renderData(); renderHomeShare(); shell();
-    storeSum(); loadPts(); rmLoad(); fuelLoad(); annLoad();
+    storeSum(); loadPts(); rmLoad(); fuelLoad(); annLoad(); pkLoad();
     if (headPh()) { storeNames(); reqLoad(); }
     if (qkWant && t && staff && qkOn()) qkGo();
   }
@@ -1350,6 +1351,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
           .map(function (r) { return { day: r.day, emp: r.emp, nick: nk(r.emp), why: TeamWait.flag(r, F.flagList(r)), arr_why: r.arr_why, ret_why: r.ret_why }; }),
       };
     }
+    var pw = pkWait(d);
+    if (PK.mine.length || pw.length) c.pick = { mine: PK.mine.length, wait: pw };
     var s = readSum();
     if (s) c.store = Object.assign({ nOut: s.out || 0, nLow: s.low || 0, nPo: s.po_late || 0, nEq: s.late || 0 }, hwStore && hwStore.sig === sumSig(s) ? hwStore.v : null);
     if (isHead() && hwReq) c.reqs = hwReq.list.map(function (q) {
@@ -1433,7 +1436,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var L = (await TeamShop.open(db).list(TeamFuel.today())).filter(function (q) { return q.st === 'wait'; }).reverse(), have = {}, old = JSON.stringify(hwReq);
       if (L.length) {
         var r = await TeamSkill.store(db, '').load(new Date()), picks = [];
-        if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) picks = await PickupDB.open(db).ptsRows();
+        if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) picks = PickupDB.ptsOf(await pkList());
         TeamPts.wallet(r, localAll(), L, new Date(), null, picks).st.people.forEach(function (p) { have[p.name] = p.pts; });
       }
       hwReq = { list: L, have: have };
@@ -1508,7 +1511,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var fx = fuelToday(d), rec = fx ? fx.recs.filter(function (r) { return r.emp === emp; })[0] : null;
       fuelRow = { done: !!(rec && rec.ret_at), hint: !rec ? 'เวรวันนี้ · กดในการ์ดด้านล่าง' : rec.ret_at ? 'ไป ' + rec.arr_at + ' · กลับ ' + rec.ret_at : 'ถึงปั๊ม ' + rec.arr_at + ' · ยังไม่กดกลับคลัง' };
     }
-    var x = H.todo({ R: d, emp: emp, now: now, my: my, A: A, evs: evs, full: full, fuel: fuelRow, rm: rmAsk });
+    var x = H.todo({ R: d, emp: emp, now: now, my: my, A: A, evs: evs, full: full, fuel: fuelRow, rm: rmAsk, pick: PK.mine.length ? { n: PK.mine.length } : null });
     qkGone(x.rows);
     function rowHtml(r) {
       var pt = r.done ? (r.got ? '<span class="hm-pt">+' + r.got + '</span>' : '') : r.pts ? '<span class="hm-pt">+' + r.pts + '</span>' : '';
@@ -1794,7 +1797,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
       var r = await TeamSkill.store(db, '').load(new Date()), reqs = [];
       if (r.cfg.auto.on && window.TeamShop) { try { reqs = await TeamShop.open(db).list(''); } catch (e) { /* ร้านยังไม่พร้อม — ไม่จอง */ } }
       var picks = PTS ? PTS.picks : [];     // 🚚 ส่งมอบด่วนคันที่ได้แต้ม — อ่านไม่ได้ ใช้ของเดิม
-      if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) { try { picks = await PickupDB.open(db).ptsRows(); } catch (e) { /* เก็บของเดิม */ } }
+      if (r.cfg.auto.on && r.cfg.auto.pick > 0 && window.PickupDB) { try { picks = PickupDB.ptsOf(await pkList()); } catch (e) { /* เก็บของเดิม */ } }
       var v = TeamSkill.build(r.cfg, r.list, []).pts(m.emp);
       var sig = JSON.stringify([v, r.cfgRev, r.list.length, reqs.map(function (q) { return q.id + q.st; }), picks.map(function (x) { return x.id; })]);
       PTS = { d: r, reqs: reqs, picks: picks }; myPts = v;
@@ -1836,7 +1839,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     return '<div class="td-tiles">' +
       '<a class="td-tile' + (lv.length ? ' warn' : '') + '" href="roster/' + Q + '"><div><small>ลา / ขาด วันนี้</small><b>' + lv.length + '</b>' +
         '<div class="td-sub">' + (who.length ? who.join(' · ') : 'มาครบตามตาราง') + '</div></div></a>' +
-      openTile(t) + ordersTile(t) + errTile(t.err) + fuelTile(t) + storeTile() + '</div>';
+      openTile(t) + ordersTile(t) + errTile(t.err) + fuelTile(t) + storeTile() + pickTile() + '</div>';
   }
   /** งานค้างในสมุดกะ */
   function openTile(t) {
@@ -1855,6 +1858,45 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   /** คลังของใช้ — ตัวเลขจากหน้าคลัง / store_summary (จำในเครื่อง wms:team:store:sum) · ยังไม่ใส่ของเลย = ไม่ขึ้นการ์ด */
   var STORE_SUM = 'wms:team:store:sum', storeAt = 0;
   function readSum() { try { var d = JSON.parse(localStorage.getItem(STORE_SUM) || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+  /* ── 🚚 ส่งมอบด่วนที่รูปยังไม่ขึ้น (รูปอยู่ในมือถือคนบันทึกเท่านั้น — ได้แต้มเมื่อขึ้นครบ) ──
+     PK.mine = id ที่ค้างในเครื่องนี้ (IndexedDB ของหน้าส่งมอบ — ทุกคนที่บันทึกได้)
+     PK.wait = บนฐาน (PickupDB.waitOf) — หัวหน้า / หัวหน้ากะเท่านั้น · อ่านไม่เกินนาทีละครั้ง ใช้ก้อนเดียวกับแต้มลงข้อมูล */
+  var PK = { mine: [], wait: [] }, pkAt = 0, pkBox = null, pkRows = null;
+  function pkList() {
+    if (!pkRows || Date.now() - pkRows.at > 50000) {
+      var p = PickupDB.open(db).list(null, 500).then(function (r) { return r || []; });
+      pkRows = { at: Date.now(), p: p };
+      p.catch(function () { pkRows = null; });
+    }
+    return pkRows.p;
+  }
+  async function pkLoad() {
+    if (!db || !window.PickupDB || Date.now() - pkAt < 60000) return;
+    pkAt = Date.now();
+    var old = JSON.stringify(PK), mine = PK.mine, wait = PK.wait, uid = sess && sess.uid;
+    try {
+      if (window.PickupBox && uid) {
+        if (!pkBox) pkBox = PickupBox.open();
+        mine = (await (await pkBox).outAll()).filter(function (i) { return i.uid === uid && i.mode === db.mode; }).map(function (i) { return i.id; });
+      }
+    } catch (e) { /* เก็บของเดิม */ }
+    if (myMember() && !isStaff()) { try { wait = PickupDB.waitOf(await pkList(), Date.now()); } catch (e) { /* เก็บของเดิม */ } }
+    PK = { mine: mine, wait: wait };
+    if (JSON.stringify(PK) !== old && tab === 'home') renderHome();
+  }
+  /** คันบนฐานที่รูปยังไม่ครบ ไม่นับที่ค้างในเครื่องนี้ (แถวนั้นกดส่งเองได้) → [{nick, day}] เก่าก่อน */
+  function pkWait(d) {
+    return PK.wait.filter(function (r) { return PK.mine.indexOf(r.id) < 0; })
+      .map(function (r) { return { nick: r.acc ? nameOf(d, r.acc) : r.by, day: ymd(new Date(r.at)) }; });
+  }
+  function pickTile() {
+    var w = pkWait(localAll()), n = PK.mine.length + w.length, who = [];
+    if (!n) return '';
+    w.forEach(function (r) { if (r.nick && who.indexOf(r.nick) < 0) who.push(r.nick); });
+    return '<a class="td-tile warn" href="pickup/' + Q + (PK.mine.length ? '' : '#wait') + '"><div><small>รูปส่งมอบด่วนยังไม่ครบ</small><b>' + n + '</b>' +
+      '<div class="td-sub">' + (PK.mine.length ? 'ในเครื่องนี้ ' + PK.mine.length + ' คัน — เปิดแล้วส่งเอง' + (w.length ? ' · ' : '') : '') +
+      (w.length ? esc(who.slice(0, 3).join(' · ')) + (who.length > 3 ? ' +' + (who.length - 3) : '') + ' · เก่าสุด ' + esc(TeamWait.dm(w[0].day)) : '') + '</div></div>' + img('ic-pickup') + '</a>';
+  }
   function storeTile() {
     if (isStaff()) return '';
     var s = readSum();

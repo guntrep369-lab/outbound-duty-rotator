@@ -9,6 +9,7 @@ import path from 'node:path';
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../../public', f), 'utf8');
 await import('../../public/team/pickup/pickup.js');
 await import('../../public/team/pickup/pickup-box.js');
+await import('../../public/team/pickup/pickup-db.js');
 const P = globalThis.TeamPickup;
 const win = {};
 new Function('window', read('wms-pick.js'))(win);
@@ -256,5 +257,62 @@ describe('เมนูแอปทีม', () => {
     expect(shell).toContain("var TABS = [item('home'), item('shiftlog')];");
     expect(shell.indexOf("{ id: 'shiftlog'")).toBeLessThan(shell.indexOf("{ id: 'pickup'"));
     expect(shell).toContain("var DAILY = ['pickup',");
+  });
+});
+
+describe('เตือนเลขออเดอร์ที่เคยส่งมอบแล้ว (seenBefore)', () => {
+  const recs = [
+    { id: 'r1', kind: 'app', app: 'Grab', orders: ['CR-90001', 'CR-90002'], at: '2026-12-20T03:00:00Z', by: 'มด' },
+    { id: 'r2', kind: 'self', app: '', orders: ['CR-90001'], at: '2026-12-22T09:30:00Z', by: 'บอล' },
+    { id: 'L1', kind: 'app', app: 'Lalamove', orders: ['cr-90003'], at: null, dev_at: '2026-12-23T01:00:00Z', by: 'ฉัน', local: true },
+    { id: ID, kind: 'app', app: 'Grab', orders: ['CR-90009'], at: '2026-12-23T02:00:00Z', by: 'ฉัน' },
+  ];
+  it('ครั้งล่าสุดของแต่ละเลข · ตามลำดับในฟอร์ม · ไม่สนตัวเล็กใหญ่ · ของที่ค้างในเครื่องก็นับ', () => {
+    expect(P.seenBefore(['CR-90003', 'cr-90001', 'CR-77777', 'CR-90002'], recs, 'new')).toEqual([
+      { o: 'CR-90003', id: 'L1', at: '2026-12-23T01:00:00Z', type: 'Lalamove', by: 'ฉัน' },
+      { o: 'CR-90001', id: 'r2', at: '2026-12-22T09:30:00Z', type: 'ลูกค้ารับเอง', by: 'บอล' },
+      { o: 'CR-90002', id: 'r1', at: '2026-12-20T03:00:00Z', type: 'Grab', by: 'มด' },
+    ]);
+  });
+  it('ไม่นับรายการของฟอร์มนี้เอง · ไม่มีรายการ / ไม่มีเลข = ว่าง', () => {
+    expect(P.seenBefore(['CR-90009'], recs, ID)).toEqual([]);
+    expect(P.seenBefore(['CR-90001'], [], 'x')).toEqual([]);
+    expect(P.seenBefore([], recs, 'x')).toEqual([]);
+    expect(P.seenBefore(undefined, undefined, 'x')).toEqual([]);
+  });
+  it('หน้าฟอร์ม: ชิปส้ม + กล่องเตือน (ไม่ห้ามบันทึก) · สั่นตอนสแกนเจอเลขซ้ำ · รายการมาทีหลังก็เตือนทัน', () => {
+    const html = read('team/pickup/index.html');
+    expect(html).toContain('<div id="f-seen" class="seen" hidden></div>');
+    expect(html).toContain('SEEN = D ? T.seenBefore(D.orders, allRows(), D.id) : [];');
+    expect(html).toContain("'<b>⚠ เคยส่งมอบไปแล้ว ' + SEEN.length + ' เลข</b>'");
+    expect(html).toContain('navigator.vibrate([90, 60, 90])');
+    expect(html).toContain("r.seen.length ? '⚠ ' + r.seen[0].o + ' เคยส่งมอบแล้ว '");
+    expect(html).toContain("if ($('v-new').classList.contains('on') && D) { renderOrders(); renderMiss(); }");
+    // เตือนอย่างเดียว — ปุ่มไปหน้าเซ็นยังขึ้นกับ check() เท่านั้น
+    expect(html).toContain("$('f-go').setAttribute('aria-disabled', String(!c.ok));");
+    expect(html).toContain("if (h === 'wait') UI.chip = 'wait';");
+  });
+});
+
+describe('รูปยังไม่ครบ — ตัวกรองที่หน้าวันนี้ใช้ (PickupDB.waitOf / ptsOf)', () => {
+  const D = globalThis.PickupDB, now = Date.parse('2026-12-24T10:00:00Z');
+  const r = (id, at, o = {}) => ({ id, at, by: 'acc-' + id, acc: '', orders: ['CR-' + id.replace(/\D/g, '').padStart(5, '1')], up_ok: false, gone_at: null, ...o });
+  it('รูปไม่ครบ เกิน 15 นาที ไม่เกิน 30 วัน · ยังไม่ลบรูป · เก่าก่อน', () => {
+    const rows = [
+      r('a1', '2026-12-24T09:50:00Z'),                          // 10 นาที — กำลังส่งอยู่
+      r('a2', '2026-12-24T09:40:00Z', { acc: 'นายบอล สมมติ' }),
+      r('a3', '2026-12-10T08:00:00Z'),
+      r('a4', '2026-11-20T08:00:00Z'),                          // เกิน 30 วัน — ฐานไม่รับรูปแล้ว
+      r('a5', '2026-12-20T08:00:00Z', { up_ok: true, acc: 'นายบอล สมมติ' }),
+      r('a6', '2026-12-20T08:00:00Z', { gone_at: '2026-12-21T00:00:00Z' }),
+    ];
+    expect(D.waitOf(rows, now).map((x) => x.id)).toEqual(['a3', 'a2']);
+    expect(D.waitOf(rows, now)[1]).toEqual({ id: 'a2', at: '2026-12-24T09:40:00Z', by: 'acc-a2', acc: 'นายบอล สมมติ', ord: 'CR-11112' });
+    expect(D.ptsOf(rows).map((x) => x.id)).toEqual(['a5']);
+    expect(D.waitOf(null, now)).toEqual([]);
+    expect([D.WAIT_MIN, D.UP_DAYS]).toEqual([15, 30]);
+  });
+  it('waitRows / ptsRows / exportRows มีทั้งโหมดซ้อมและของจริง', () => {
+    for (const api of [D.mem({}, null, null), D.supa({})]) for (const k of ['waitRows', 'ptsRows', 'exportRows']) expect(typeof api[k], k).toBe('function');
   });
 });

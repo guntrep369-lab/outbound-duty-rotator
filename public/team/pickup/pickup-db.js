@@ -15,6 +15,8 @@
  *   due() → [{id, files}] · remove([path]) → n · gone(id) → rec      ลบรูปอายุครบ 1 ปี
  *   exportRows() → [ก้อน]                       ตัวหนังสือทุกรายการสำหรับไฟล์สำรอง (ปุ่ม ⬇ ในแอปทีม) — รูปเดียวกับ pickup_rows ที่สคริปต์ Drive ได้
  *   ptsRows() → [{id, at, acc, ord}]           คันที่ได้แต้มลงข้อมูลได้ (รูปขึ้นครบ + มีชื่อในตารางกะ) 500 คันล่าสุด — skill/pts.js
+ *   waitRows() → [{id, at, by, acc, ord}]      คันที่รูปยังขึ้นไม่ครบ (บันทึกเกิน 15 นาที · ยังส่งได้ = ไม่เกิน 30 วัน) เก่าก่อน — ก้อน "รอคุณ" หน้าวันนี้
+ * PickupDB.ptsOf(rows) · PickupDB.waitOf(rows, now)   ตัวกรองเดียวกัน ใช้กับ list ที่อ่านมาแล้ว (หน้าแอปทีมอ่านครั้งเดียวใช้สองอย่าง)
  *   onChange(fn) → หยุดฟัง
  * rec = {id, kind, app, orders, boxes, plate, link, plate_ok, bad, bad_note, receiver, files, up_ok, dev_at, at, by, gone_at, acc}
  *   acc = ชื่อในตารางกะของบัญชีที่บันทึก (ฐานใส่ให้ตอนบันทึก · บัญชีไม่ผูกชื่อ = null)
@@ -86,13 +88,28 @@
     return chunks(all);
   }
   /** คันที่ให้แต้มได้ — รูป + ลายเซ็นขึ้นครบ (up_ok) และรู้ชื่อในตารางกะของคนบันทึก (acc) */
-  async function ptsAll(api) {
-    return (await api.list(null, 500) || []).filter(function (r) { return r && r.id && r.up_ok && typeof r.acc === 'string' && r.acc; })
+  function ptsOf(rows) {
+    return (rows || []).filter(function (r) { return r && r.id && r.up_ok && typeof r.acc === 'string' && r.acc; })
       .map(function (r) { return { id: r.id, at: r.at, acc: r.acc, ord: (r.orders || [])[0] || '' }; });
+  }
+  async function ptsAll(api) { return ptsOf(await api.list(null, 500)); }
+  /**
+   * คันที่รูปยังขึ้นไม่ครบ — รูปอยู่ในมือถือคนบันทึกเท่านั้น ต้องให้เครื่องนั้นเปิดหน้าส่งมอบด่วน
+   * ไม่นับ: เพิ่งบันทึกไม่ถึง 15 นาที (กำลังส่งอยู่) · เกิน 30 วัน (ฐานไม่รับรูปแล้ว ตามไปก็ส่งไม่ได้) · ลบรูปแล้ว
+   */
+  var WAIT_MIN = 15, UP_DAYS = 30;
+  function waitOf(rows, now) {
+    var ms = now instanceof Date ? now.getTime() : Number(now) || Date.now();
+    return (rows || []).filter(function (r) {
+      var t = r && Date.parse(r.at);
+      return r && r.id && !r.up_ok && !r.gone_at && isFinite(t) && t <= ms - WAIT_MIN * 60000 && t > ms - UP_DAYS * 86400000;
+    }).map(function (r) { return { id: r.id, at: r.at, by: r.by || '', acc: r.acc || '', ord: (r.orders || [])[0] || '' }; })
+      .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
   }
   function withExport(api) {
     api.exportRows = function () { return exportAll(api); };
     api.ptsRows = function () { return ptsAll(api); };
+    api.waitRows = async function () { return waitOf(await api.list(null, 500), Date.now()); };
     return api;
   }
 
@@ -256,5 +273,5 @@
     return supa(team);
   }
 
-  G.PickupDB = { open: open, mem: mem, supa: supa, chunks: chunks, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
+  G.PickupDB = { open: open, mem: mem, supa: supa, chunks: chunks, ptsOf: ptsOf, waitOf: waitOf, WAIT_MIN: WAIT_MIN, UP_DAYS: UP_DAYS, KEY: KEY, BUCKET: BUCKET, storageThai: storageThai };
 })(typeof window !== 'undefined' ? window : globalThis);
