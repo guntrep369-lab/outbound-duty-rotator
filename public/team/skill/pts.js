@@ -189,20 +189,28 @@
   function monthUsed(evs, p, ym) { var n = 0; (evs || []).forEach(function (s) { if (s.p === p && s.d.slice(0, 7) === ym) n += s.pts; }); return n; }
 
   /**
-   * ร้านของคนนี้ — {pts, hold, use, items:[{id, name, cost, baht, lim, used, state:'ok'|'short'|'limit', short}]}
-   * row = แถวคนนี้จาก TeamSkill.build(…, {auto, hold}) · used = แลกเดือนนี้แล้ว + รอหัวหน้า
+   * ร้านของคนนี้ — {pts, hold, use, wait, items:[{id, name, cost, baht, lim, used, wait, img, desc, left, sold, max, state, short}]}
+   * row = แถวคนนี้จาก TeamSkill.build(…, {auto, hold}) · used = ชิ้นที่แลกเดือนนี้แล้ว + รอหัวหน้า · wait = คำขอที่รออยู่ (รายการ)
+   * stock = TeamShop left() {id: {have, wait}} — left = แลกได้อีกกี่ชิ้น (null = ไม่นับจำนวน) · sold = ชิ้นที่ทีมแลกไปแล้วทั้งหมด
+   * max = เลือกได้สูงสุดกี่ชิ้นตอนนี้ (0–5) · state: 'ok' | 'short' แต้มไม่พอ | 'limit' ครบเดือน | 'out' ของหมด
    */
-  function shop(cfg, st, p, reqs, ym) {
+  function shop(cfg, st, p, reqs, ym, stock) {
     var row = st.people.filter(function (r) { return r.name === p; })[0];
     var pts = row ? row.pts : st.pts(p), hold = row ? row.hold : 0, use = pts - hold;
-    var waits = {};
-    (reqs || []).forEach(function (q) { if (q.st === 'wait' && q.emp === p) waits[q.rw] = (waits[q.rw] || 0) + 1; });
+    var waits = {}, nWait = 0, sold = {}, K = G.TeamSkill;
+    (reqs || []).forEach(function (q) { if (q.st === 'wait' && q.emp === p) { waits[q.rw] = (waits[q.rw] || 0) + (+q.qty || 1); nWait++; } });
+    (st.list || []).forEach(function (e) { if (e.t === 'redeem') sold[e.s] = (sold[e.s] || 0) + K.nOf(e); });
     var items = cfg.rewards.filter(function (r) { return r.on; }).map(function (r) {
-      var used = G.TeamSkill.usedOf(st, p, r.id, ym, waits[r.id]);
-      var state = r.lim && used >= r.lim ? 'limit' : use >= r.cost ? 'ok' : 'short';
-      return { id: r.id, name: r.name, cost: r.cost, baht: r.baht || 0, lim: r.lim || 0, used: used, wait: waits[r.id] || 0, state: state, short: Math.max(0, r.cost - use) };
+      var used = K.usedOf(st, p, r.id, ym, waits[r.id]);
+      var sk = stock && stock[r.id], left = typeof r.stock === 'number' ? Math.max(0, sk ? (+sk.have || 0) - (+sk.wait || 0) : r.stock) : null;
+      var max = Math.min(5, Math.floor(9999 / r.cost), Math.max(0, Math.floor(use / r.cost)));
+      if (left !== null) max = Math.min(max, left);
+      if (r.lim) max = Math.min(max, Math.max(0, r.lim - used));
+      var state = left === 0 ? 'out' : r.lim && used >= r.lim ? 'limit' : use >= r.cost ? 'ok' : 'short';
+      return { id: r.id, name: r.name, cost: r.cost, baht: r.baht || 0, lim: r.lim || 0, used: used, wait: waits[r.id] || 0,
+        img: r.img || '', desc: r.desc || '', left: left, sold: sold[r.id] || 0, max: state === 'ok' ? Math.max(1, max) : 0, state: state, short: Math.max(0, r.cost - use) };
     });
-    return { pts: pts, hold: hold, use: use, items: items };
+    return { pts: pts, hold: hold, use: use, wait: nWait, items: items };
   }
 
   /**
@@ -269,7 +277,8 @@
     (list || []).forEach(function (e) {
       if (!e || e.void || e.t !== 'redeem' || String(e.d).slice(0, 7) !== ym) return;
       var r = price[e.s] || {}, b = typeof e.baht === 'number' ? e.baht : r.baht || 0, it = out.items[e.s] = out.items[e.s] || { name: e.why || r.name || e.s, n: 0, baht: 0 };
-      out.used += b; out.n++; it.n++; it.baht += b;
+      var n = G.TeamSkill.nOf(e);
+      out.used += b; out.n += n; it.n += n; it.baht += b;
     });
     (reqs || []).forEach(function (q) { if (q && q.st === 'wait') out.wait += +q.baht || 0; });
     return out;

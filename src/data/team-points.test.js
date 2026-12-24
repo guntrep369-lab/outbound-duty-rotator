@@ -172,7 +172,7 @@ describe('🚚 ส่งมอบด่วน — หน้าเว็บส่
     expect(sk).toContain('W = P.wallet(D, R, REQS, new Date(), people(), PICKS);');
     expect(sk).toContain("PICK ? PICK.ptsRows().catch(function () { return PICKS; }) : []]);");
     expect(sh).toContain('W = P.wallet(D, R, REQS, new Date(), null, PICKS);');
-    expect(sh).toContain("pick ? pick.ptsRows().catch(function () { return PICKS; }) : []]);");
+    expect(sh).toContain("pick ? pick.ptsRows().catch(function () { return PICKS; }) : [],");
     expect(hm.match(/TeamPts\.wallet\(PTS\.d, d, PTS\.reqs, now, null, PTS\.picks\)/g)).toHaveLength(2);
     expect(hm).toContain('picks = await PickupDB.open(db).ptsRows();');
     expect(sk).toContain("num('au-pick', '🚚 ส่งมอบด่วน คันละ +', A.pick, 0, 50, 'รูป + ลายเซ็นขึ้นครบ · 0 = ไม่นับ')");
@@ -280,6 +280,45 @@ describe('กระเป๋า ร้าน ประวัติ วันน�
   });
 });
 
+describe('ร้านแบบช้อปปี้ (team_v21_shop) — ตั้งค่าสินค้า · หน้าร้าน', () => {
+  it('ตั้งค่าเก็บรูป / รายละเอียด / จำนวนของ · รูปต้องเป็นไฟล์ของสินค้านั้น · จำนวนเพี้ยน = ไม่นับ', () => {
+    const c = K.cfgOf({ rewards: [
+      { id: 'box', name: 'กล่องข้าว', cost: 5, img: 'box/abc123def0.jpg', desc: '  ข้าวกล่อง  ', stock: 3, sat: 1766000000000 },
+      { id: 'cup', name: 'แก้ว', cost: 3, img: 'box/abc123def0.jpg', stock: -1 },
+      { id: 'pen', name: 'ปากกา', cost: 2, img: '../x.jpg', desc: '', stock: 2 },
+    ] });
+    expect(c.rewards).toEqual([
+      { id: 'box', name: 'กล่องข้าว', cost: 5, on: true, baht: 0, lim: 0, img: 'box/abc123def0.jpg', desc: 'ข้าวกล่อง', stock: 3, sat: 1766000000000 },
+      { id: 'cup', name: 'แก้ว', cost: 3, on: true, baht: 0, lim: 0 },
+      { id: 'pen', name: 'ปากกา', cost: 2, on: true, baht: 0, lim: 0, stock: 2, sat: 0 },
+    ]);
+  });
+  it('หน้าร้าน: เหลือกี่ชิ้น (จองแล้วหัก) · หมด · แลกแล้วกี่ชิ้น · เลือกได้สูงสุด (5 / ของเหลือ / จำกัดเดือน / แต้ม) · จำกัดนับเป็นชิ้น', () => {
+    const cfg = cfgOn({}, { rewards: [
+      { id: 'box', name: 'กล่องข้าว', cost: 5, stock: 3 }, { id: 'cup', name: 'แก้ว', cost: 3, lim: 4 },
+      { id: 'pen', name: 'ปากกา', cost: 2, stock: 9 }, { id: 'bag', name: 'กระเป๋า', cost: 40 },
+    ] });
+    const list = [
+      { id: 'b1', d: '2026-12-02', at: 2, t: 'bonus', p: A, why: 'x', pts: 50 },
+      { id: 'q1', d: '2026-12-03', at: 3, t: 'redeem', p: A, s: 'cup', why: 'แก้ว ×2', pts: -6, n: 2 },
+      { id: 'q2', d: '2026-12-03', at: 4, t: 'redeem', p: B, s: 'box', why: 'กล่องข้าว', pts: -5 },
+    ];
+    const reqs = [{ id: 9, emp: A, rw: 'cup', name: 'แก้ว', cost: 3, qty: 1, st: 'wait', at: '2026-12-13T05:00:00Z' }];
+    const st = K.build(cfg, list, PEOPLE, '2026-12-13', { auto: {}, hold: P.holdSum(reqs) });
+    const sh = P.shop(cfg, st, A, reqs, '2026-12', { box: { have: 2, wait: 2 }, pen: { have: 9, wait: 1 } });
+    expect([sh.pts, sh.hold, sh.use, sh.wait]).toEqual([44, 3, 41, 1]);
+    expect(sh.items.map((i) => [i.id, i.state, i.left, i.sold, i.used, i.max])).toEqual([
+      ['box', 'out', 0, 1, 0, 0],
+      ['cup', 'ok', null, 2, 3, 1],
+      ['pen', 'ok', 8, 0, 0, 5],
+      ['bag', 'ok', null, 0, 0, 1],
+    ]);
+    expect(K.usedOf(st, A, 'cup', '2026-12', 1)).toBe(3);
+    expect(P.shop(cfg, st, A, reqs, '2026-12').items[0]).toMatchObject({ left: 3, state: 'ok', max: 3 });   // ยังไม่ได้จำนวนจากฐาน = ใช้ตัวเลขที่ตั้ง
+    expect(P.budget(cfg, list, reqs, '2026-12')).toMatchObject({ n: 3 });
+  });
+});
+
 /* ══ ฐานข้อมูล: โหมดซ้อม กับ SQL ══ */
 const U = (n) => '00000000-0000-0000-0000-0000000000' + String(n).padStart(2, '0');
 const HEAD = U(1), LEAD = U(2), TON = U(3), MALI = U(4), VIEW = U(5);
@@ -350,7 +389,7 @@ async function shopStory(dbOf, shopOf) {
   const out = [], ym = S.bkk(Date.now()).slice(0, 7);
   const step = async (label, fn) => { try { out.push([label, await fn()]); } catch (x) { out.push([label, 'ERR ' + x.message]); } };
   const ids = {};
-  const row = (q) => [q.emp, q.rw, q.name, q.cost, q.baht, q.st, q.mine, q.dec_by, q.note];
+  const row = (q) => [q.emp, q.rw, q.name, q.cost, q.baht, q.st, q.mine, q.dec_by, q.note, q.qty];
   const ask = (uid, rw, tag) => step(tag || 'ขอ ' + rw, async () => { const q = await shopOf(uid).ask(rw); ids[tag || rw] = q.id; return row(q); });
   const cfgSave = (v) => step('หัวหน้าตั้งค่า', async () => { const c = (await dbOf(HEAD).kvGet(['skill/cfg']))[0]; return (await dbOf(HEAD).kvSave([{ k: 'skill/cfg', v, base: c ? c.rev : 0 }])).conflict ? 'conflict' : 'ok'; });
   const RW = [{ id: 'water', name: 'น้ำ 1 ขวด', cost: 10, baht: 10 }, { id: 'meal', name: 'เลี้ยงข้าว 1 มื้อ', cost: 60, baht: 60, lim: 1 }, { id: 'old', name: 'ของเลิก', cost: 5, on: false }];
@@ -381,7 +420,7 @@ async function shopStory(dbOf, shopOf) {
   await step('หัวหน้ายกเลิกคำขอที่ไม่ใช่ของตัวเอง', () => shopOf(HEAD).cancel(ids.mw));
   await step('สมุดแต้มเดือนนี้', async () => {
     const r = (await dbOf(HEAD).kvGet(['skill/log/' + ym]))[0];
-    return Object.keys(r.v).map((id) => { const e = r.v[id]; return [id === 'q' + ids.m1, e.d === S.bkk(Date.now()), e.p, e.t, e.s, e.why, e.pts, e.baht, e.rq === ids.m1, e.by, e.at > 1e12]; });
+    return Object.keys(r.v).map((id) => { const e = r.v[id]; return [id === 'q' + ids.m1, e.d === S.bkk(Date.now()), e.p, e.t, e.s, e.why, e.pts, e.baht, e.rq === ids.m1, e.by, e.at > 1e12, e.n]; });
   });
   await ask(TON, 'meal', 'ข้าวหลังได้ของแล้ว');
   await step('แต้มของต้นจากสมุด', async () => { const d = await K.store(dbOf(HEAD), 'หัวหน้า').load(new Date()); return K.build(d.cfg, d.list, PEOPLE, S.bkk(Date.now())).pts(A); });
@@ -394,8 +433,56 @@ async function shopStory(dbOf, shopOf) {
   return out;
 }
 
+/** ร้านแบบช้อปปี้ (team_v21_shop): เลือกจำนวน · ของมีจำนวน หมดแล้วแลกไม่ได้ · จำกัดต่อเดือนนับเป็นชิ้น · เติมของ — ต่อจาก shopStory */
+async function stockStory(dbOf, shopOf) {
+  const out = [], ids = {}, ym = S.bkk(Date.now()).slice(0, 7);
+  const step = async (label, fn) => { try { out.push([label, await fn()]); } catch (x) { out.push([label, 'ERR ' + x.message]); } };
+  const row = (q) => [q.emp, q.rw, q.name, q.cost, q.baht, q.qty, q.st];
+  const ask = (uid, rw, qty, tag) => step(tag, async () => { const q = await shopOf(uid).ask(rw, qty); ids[tag] = q.id; return row(q); });
+  const left = (tag) => step(tag, () => shopOf(TON).left());
+  const setCfg = (tag, fn) => step(tag, async () => { const c = (await dbOf(HEAD).kvGet(['skill/cfg']))[0]; return (await dbOf(HEAD).kvSave([{ k: 'skill/cfg', v: fn(c.v), base: c.rev }])).conflict ? 'conflict' : 'ok'; });
+  const RW = [{ id: 'water', name: 'น้ำ 1 ขวด', cost: 10, baht: 10 }, { id: 'meal', name: 'เลี้ยงข้าว 1 มื้อ', cost: 60, baht: 60, lim: 1 }, { id: 'old', name: 'ของเลิก', cost: 5, on: false }];
+  const RW2 = [...RW, { id: 'box', name: 'กล่องข้าว', cost: 5, baht: 30, stock: 3, sat: 0, desc: 'ข้าวกล่องร้านหน้าคลัง' },
+    { id: 'cup', name: 'แก้วน้ำ', cost: 3, lim: 2 }, { id: 'tv', name: 'ทีวี', cost: 3000 }];
+
+  await setCfg('เปิดร้าน + ของใหม่', (v) => ({ ...v, auto: { ...v.auto, on: true }, rewards: RW2 }));
+  await left('เริ่ม: นับเฉพาะของที่มีจำนวน');
+  await ask(MALI, 'box', 2, 'มะลิขอกล่องข้าว 2');
+  await left('จองไว้ 2');
+  await ask(TON, 'box', 2, 'ต้นขอ 2 แต่เหลือ 1');
+  await ask(TON, 'box', 1, 'ต้นขอ 1');
+  await ask(TON, 'box', 1, 'หมดแล้ว');
+  await ask(TON, 'box', 6, 'ขอ 6 ชิ้น');
+  await ask(TON, 'box', 0, 'ขอ 0 ชิ้น');
+  await ask(TON, 'cup', 3, 'แก้วเดือนละ 2 ขอ 3');
+  await ask(TON, 'cup', 2, 'แก้ว 2');
+  await ask(TON, 'cup', 1, 'แก้วครบเดือน');
+  await ask(TON, 'tv', 4, 'แต้มรวมเกิน');
+  await step('หัวหน้าให้กล่องข้าวมะลิ', async () => (await shopOf(HEAD).decide(ids['มะลิขอกล่องข้าว 2'], true)).st);
+  await left('ให้ไป 2 · ต้นจอง 1');
+  await step('ต้นยกเลิก', async () => (await shopOf(TON).cancel(ids['ต้นขอ 1'])).st);
+  await left('ยกเลิกแล้วของคืน');
+  const tick = () => new Promise((ok) => setTimeout(ok, 5));   // โหมดซ้อมเร็วจนเวลาชนกันในมิลลิวินาทีเดียว — เว้นให้ชัดว่าก่อน / หลังนับ
+  await tick();
+  await setCfg('หัวหน้านับของใหม่ = 5', (v) => ({ ...v, rewards: v.rewards.map((r) => (r.id === 'box' ? { ...r, stock: 5, sat: Date.now() } : r)) }));
+  await tick();
+  await left('หลังนับใหม่ ของที่ให้ก่อนหน้าไม่นับซ้ำ');
+  await ask(MALI, 'box', 5, 'มะลิเหมา 5');
+  await step('หัวหน้าให้ 5', async () => (await shopOf(HEAD).decide(ids['มะลิเหมา 5'], true)).st);
+  await left('ให้หมดแล้ว');
+  await ask(TON, 'box', 1, 'หมดหลังให้');
+  await step('สมุดแต้ม: จำนวนชิ้น', async () => {
+    const r = (await dbOf(HEAD).kvGet(['skill/log/' + ym]))[0];
+    return Object.values(r.v).filter((e) => e.s === 'box').map((e) => [e.p, e.why, e.pts, e.baht, e.n]);
+  });
+  await step('ปิดคำขอที่ค้าง', async () => (await shopOf(HEAD).decide(ids['แก้ว 2'], false, 'x')).st);
+  await setCfg('คืนตั้งค่าเดิม', (v) => ({ ...v, auto: { ...v.auto, on: false }, rewards: RW }));
+  await left('ไม่มีของนับจำนวนแล้ว');
+  return out;
+}
+
 describe('ฐานข้อมูล — โหมดซ้อมกับ SQL ได้ผลเท่ากัน', () => {
-  let memStamp, pgStamp, memShop, pgShop;
+  let memStamp, pgStamp, memShop, pgShop, memStock, pgStock;
   beforeAll(async () => {
     const m = await memDbs();
     memStamp = await stampStory(m.as);
@@ -403,6 +490,8 @@ describe('ฐานข้อมูล — โหมดซ้อมกับ SQL 
     const m2 = await memDbs();
     memShop = await shopStory(m2.as, (uid) => S.demo(m2.as(uid), m2.ls));
     pgShop = await shopStory(pgDb, (uid) => S.open(pgDb(uid)));
+    memStock = await stockStory(m2.as, (uid) => S.demo(m2.as(uid), m2.ls));
+    pgStock = await stockStory(pgDb, (uid) => S.open(pgDb(uid)));
   }, 60000);
 
   it('ใส่ acc / sat ให้สมุดกะ: ตรงกันทุกขั้น', () => { expect(memStamp).toEqual(pgStamp); });
@@ -423,8 +512,8 @@ describe('ฐานข้อมูล — โหมดซ้อมกับ SQL 
     expect(o['บัญชีดูอย่างเดียว']).toMatch(/ดูอย่างเดียว/);
     expect(o['ของที่ปิดไว้']).toMatch(/ไม่พบของรางวัลนี้/);
     expect(o['ไม่มีของนี้']).toMatch(/ไม่พบของรางวัลนี้/);
-    expect(o.w1).toEqual([A, 'water', 'น้ำ 1 ขวด', 10, 10, 'wait', true, '', '']);
-    expect(o['ข้าวครั้งที่สองในเดือน']).toMatch(/เดือนนี้แลกเลี้ยงข้าว 1 มื้อ ครบ 1 ครั้งแล้ว/);
+    expect(o.w1).toEqual([A, 'water', 'น้ำ 1 ขวด', 10, 10, 'wait', true, '', '', 1]);
+    expect(o['ข้าวครั้งที่สองในเดือน']).toMatch(/เดือนนี้แลกเลี้ยงข้าว 1 มื้อ ครบ 1 ชิ้นแล้ว/);
     expect(o['รอเกิน 3']).toMatch(/รอหัวหน้าอยู่ 3 รายการ/);
     expect(o['ต้นเห็นของตัวเอง']).toEqual([['water', 'wait', true], ['meal', 'wait', true], ['water', 'wait', true]]);
     expect(o['มะลิเห็นของตัวเอง']).toEqual([[B, 'water', true]]);
@@ -433,13 +522,38 @@ describe('ฐานข้อมูล — โหมดซ้อมกับ SQL 
     expect(o['หัวหน้ากะกดให้ของ']).toMatch(/เฉพาะหัวหน้า/);
     expect(o['มะลิยกเลิกคำขอของต้น']).toMatch(/เฉพาะคำขอของคุณ/);
     expect(o['ต้นยกเลิก w2'].slice(5, 8)).toEqual(['cancel', true, 'ต้น']);
-    expect(o['หัวหน้าให้ข้าว'].slice(5)).toEqual(['given', false, 'หัวหน้า', 'เที่ยงพรุ่งนี้']);
+    expect(o['หัวหน้าให้ข้าว'].slice(5)).toEqual(['given', false, 'หัวหน้า', 'เที่ยงพรุ่งนี้', 1]);
     expect(o['หัวหน้ากดให้ข้าวซ้ำ']).toMatch(/ให้ของไปแล้ว/);
-    expect(o['หัวหน้าไม่อนุมัติน้ำ'].slice(5)).toEqual(['no', false, 'หัวหน้า', 'ของหมด']);
-    expect(o['สมุดแต้มเดือนนี้']).toEqual([[true, true, A, 'redeem', 'meal', 'เลี้ยงข้าว 1 มื้อ', -60, 60, true, 'หัวหน้า', true]]);
-    expect(o['ข้าวหลังได้ของแล้ว']).toMatch(/ครบ 1 ครั้งแล้ว/);
+    expect(o['หัวหน้าไม่อนุมัติน้ำ'].slice(5)).toEqual(['no', false, 'หัวหน้า', 'ของหมด', 1]);
+    expect(o['สมุดแต้มเดือนนี้']).toEqual([[true, true, A, 'redeem', 'meal', 'เลี้ยงข้าว 1 มื้อ', -60, 60, true, 'หัวหน้า', true, 1]]);
+    expect(o['ข้าวหลังได้ของแล้ว']).toMatch(/ครบ 1 ชิ้นแล้ว/);
     expect(o['แต้มของต้นจากสมุด']).toBe(-60);
     expect(o['ปิดร้าน → ขอไม่ได้ แต่หัวหน้ายังตัดสินคำขอที่ค้าง']).toEqual([expect.stringMatching(/ยังปิดอยู่/), 'no']);
+  });
+  it('ร้านแบบช้อปปี้ (จำนวน · ของหมด · เติมของ): ตรงกันทุกขั้น', () => { expect(memStock).toEqual(pgStock); });
+  it('ร้านแบบช้อปปี้: กฎที่ฐานตรวจ', () => {
+    const o = Object.fromEntries(pgStock);
+    expect(o['เปิดร้าน + ของใหม่']).toBe('ok');
+    expect(o['เริ่ม: นับเฉพาะของที่มีจำนวน']).toEqual({ box: { have: 3, wait: 0 } });
+    expect(o['มะลิขอกล่องข้าว 2']).toEqual([B, 'box', 'กล่องข้าว ×2', 10, 60, 2, 'wait']);
+    expect(o['จองไว้ 2']).toEqual({ box: { have: 3, wait: 2 } });
+    expect(o['ต้นขอ 2 แต่เหลือ 1']).toBe('ERR กล่องข้าวเหลือแค่ 1 ชิ้น');
+    expect(o['ต้นขอ 1']).toEqual([A, 'box', 'กล่องข้าว', 5, 30, 1, 'wait']);
+    expect(o['หมดแล้ว']).toBe('ERR กล่องข้าวหมดแล้ว — รอหัวหน้าเติมของ');
+    expect(o['ขอ 6 ชิ้น']).toBe('ERR จำนวนต้องเป็น 1–5 ชิ้น');
+    expect(o['ขอ 0 ชิ้น']).toBe('ERR จำนวนต้องเป็น 1–5 ชิ้น');
+    expect(o['แก้วเดือนละ 2 ขอ 3']).toBe('ERR เดือนนี้แลกแก้วน้ำได้อีก 2 ชิ้น');
+    expect(o['แก้ว 2']).toEqual([A, 'cup', 'แก้วน้ำ ×2', 6, 0, 2, 'wait']);
+    expect(o['แก้วครบเดือน']).toBe('ERR เดือนนี้แลกแก้วน้ำ ครบ 2 ชิ้นแล้ว');
+    expect(o['แต้มรวมเกิน']).toBe('ERR แต้มรวมเกิน 9,999 — ลดจำนวนลง');
+    expect(o['ให้ไป 2 · ต้นจอง 1']).toEqual({ box: { have: 1, wait: 1 } });
+    expect(o['ยกเลิกแล้วของคืน']).toEqual({ box: { have: 1, wait: 0 } });
+    expect(o['หลังนับใหม่ ของที่ให้ก่อนหน้าไม่นับซ้ำ']).toEqual({ box: { have: 5, wait: 0 } });
+    expect(o['มะลิเหมา 5'].slice(2, 6)).toEqual(['กล่องข้าว ×5', 25, 150, 5]);
+    expect(o['ให้หมดแล้ว']).toEqual({ box: { have: 0, wait: 0 } });
+    expect(o['หมดหลังให้']).toMatch(/หมดแล้ว/);
+    expect(o['สมุดแต้ม: จำนวนชิ้น']).toEqual([[B, 'กล่องข้าว ×2', -10, 60, 2], [B, 'กล่องข้าว ×5', -25, 150, 5]]);
+    expect(o['ไม่มีของนับจำนวนแล้ว']).toEqual({});
   });
 });
 
@@ -459,7 +573,7 @@ describe('สิทธิ์ตาราง team_redeem (SQL)', () => {
     expect((await pg.q('select distinct emp from public.team_redeem order by 1')).map((r) => r.emp)).toEqual([A, B].sort());
     await pg.as('anon');
     expect(await pg.err('select * from public.team_redeem')).toMatch(/permission denied/);
-    for (const f of ["team_redeem_ask('water')", 'team_redeem_cancel(1)', 'team_redeem_decide(1, true)', "team_redeem_list('')"]) {
+    for (const f of ["team_redeem_ask('water')", "team_redeem_ask('water', 2)", 'team_redeem_cancel(1)', 'team_redeem_decide(1, true)', "team_redeem_list('')", 'team_shop_left()']) {
       expect(await pg.err('select public.' + f), f).toMatch(/permission denied/);
     }
     await pg.as(TON);
@@ -476,5 +590,22 @@ describe('สิทธิ์ตาราง team_redeem (SQL)', () => {
     const rows = await pg.q('select user_id, kind, title, body, url, tag from public.team_push_outbox where tag = $1', ['shop|' + q.id]);
     expect(rows).toEqual([{ user_id: HEAD, kind: 'shop', title: 'มีคำขอแลกของ', body: 'น้ำ 1 ขวด · 10 แต้ม — แตะเพื่อดูคำขอ', url: 'skill/#reward', tag: 'shop|' + q.id }]);
     expect(JSON.stringify(rows)).not.toMatch(/มะลิ|ทองดี/);
+  });
+  it('หัวหน้าให้ของ / ไม่อนุมัติ → เด้งบอกคนขอ (ข้อความมีแค่ชื่อของ ไม่มีชื่อคน / หมายเหตุ) · หัวหน้าไม่ได้เตือนตัวเอง', async () => {
+    await pg.as('owner');
+    await pg.q("insert into public.team_push_subs (user_id, endpoint, p256dh, auth) values ($1, 'https://push.test/m1', $2, 'aaaaaaaaaaaaaaaa')", [MALI, 'C'.repeat(80)]);
+    await pg.as(MALI);
+    const q = (await pg.q("select public.team_redeem_list('') r"))[0].r.find((x) => x.st === 'wait');
+    const q2 = (await pg.q("select public.team_redeem_ask('water', 2) r"))[0].r;
+    await pg.as(HEAD);
+    await pg.q('select public.team_redeem_decide($1, true, $2)', [q.id, 'มะลิมารับที่โต๊ะ']);
+    await pg.q('select public.team_redeem_decide($1, false, $2)', [q2.id, 'ของหมด']);
+    await pg.as('owner');
+    const rows = await pg.q("select user_id, kind, title, body, url, tag from public.team_push_outbox where tag like 'shopd|%' order by id");
+    expect(rows).toEqual([
+      { user_id: MALI, kind: 'shop', title: '🎁 ได้ของแล้ว', body: 'น้ำ 1 ขวด · หัก 10 แต้ม — แตะเพื่อดู', url: 'skill/shop.html#orders', tag: 'shopd|' + q.id },
+      { user_id: MALI, kind: 'shop', title: 'คำขอแลกของไม่ผ่าน', body: 'น้ำ 1 ขวด ×2 · แต้มที่จองคืนแล้ว — แตะเพื่อดู', url: 'skill/shop.html#orders', tag: 'shopd|' + q2.id },
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/มะลิ|ทองดี|ของหมด/);
   });
 });
