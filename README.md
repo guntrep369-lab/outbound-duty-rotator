@@ -648,9 +648,15 @@ who ticked each job and when.
   field when it changes. Links must be a team page from the list (`shiftlog/#month`, `#rep`, `#err`,
   `#req`, `roster/#periods`, …) or a plain `https://` address; anything else is refused with a message.
   "คืนค่าเริ่มต้น" brings back the 8 jobs.
+- **งานครั้งเดียว (one-off jobs):** the line above the list takes a name and a date and adds a job that
+  happens once (rule `once` with `date`; `TeamTasks.addOnce` / `setOnce` / `delOnce`). It sits in the same
+  `headTasks` list, so sync, the วันนี้ box, the calendar file and the phone reminder all pick it up. "แก้" at
+  the end of its row renames it, moves the date or deletes it. Left unticked it stays in ต้องทำ with no time
+  limit (the phone reminder stops after 92 days); once ticked it shows in its own month only and is dropped
+  from the list 400 days later. One-off jobs are not in the ✏️ แก้รายการ table, and "คืนค่าเริ่มต้น" keeps them.
 - **Data:** the list is `headTasks` (a whole-list bucket `roster/headTasks`; missing = the defaults) and
   the ticks are `headDone` (monthly buckets `roster/headDone/<YYYY-MM>`). A tick's key is
-  `<YYYY-MM>|<id>` for monthly jobs and `<promo day / period start / round date>|<id>` for the other rules,
+  `<YYYY-MM>|<id>` for monthly jobs and `<promo day / period start / round or one-off date>|<id>` for the other rules,
   with `{by, at, skip?}`.
 - **Elsewhere in the app:** the วันนี้ page shows a "งานหัวหน้า" box (up to 6 jobs that are late, due or
   near, each with its own ✓). The sidebar item and the "เมนู" button show how many are late or due today
