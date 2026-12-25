@@ -58,7 +58,7 @@ body{margin:0}
     <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย">
       <button type="button" class="mod-tab" data-page="scan">ตรวจ</button>
       <button type="button" class="mod-tab" data-page="all">ภาพรวม</button>
-      <button type="button" class="mod-tab" data-page="file">โหลดไฟล์</button>
+      <button type="button" class="mod-tab" data-page="file">โหลดไฟล์<span class="sc-nb" id="f-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
       <button type="button" class="mod-tab" data-page="set" data-more>ตั้งค่า</button>
     </nav>
@@ -104,8 +104,10 @@ body{margin:0}
 
 <!-- ═══ โหลดไฟล์ ═══ -->
 <section id="v-file" class="sc-page" aria-label="โหลดไฟล์" hidden>
-  <label class="sc-dz" id="f-drop"><b>ลากไฟล์มาวาง กดเลือก หรือกด Ctrl+V</b><span>แบบฟอร์มของเรา หรือตารางที่โลจิสใช้อยู่ก็ได้ ดูก่อนแล้วค่อยยืนยัน</span><input type="file" id="f-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์ออเดอร์"></label>
-  <div class="sc-row"><a class="btn sm" href="template.xlsx" download="แบบฟอร์ม-ยิงตรวจสินค้า.xlsx">แบบฟอร์มเปล่า</a><button type="button" class="btn sm" id="f-demo" data-act="fdemo" hidden>ลองไฟล์ตัวอย่าง</button></div>
+  <div class="pan" id="f-box"></div>
+  <label class="sc-dz" id="f-drop"><b>ลากไฟล์มาวาง กดเลือก หรือกด Ctrl+V</b><span>tem เดิมของ 3PL หรือแบบฟอร์มของเรา ข้อมูลไม่ครบจะบอกและแก้ได้ก่อนยืนยัน</span><input type="file" id="f-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์ออเดอร์"></label>
+  <div class="sc-row"><a class="btn sm" href="template.xlsx" download="แบบฟอร์ม-ยิงตรวจสินค้า.xlsx">แบบฟอร์มเปล่า</a><button type="button" class="btn sm" id="f-demo" data-act="fdemo" hidden>ลองไฟล์ตัวอย่าง</button><button type="button" class="btn sm" id="f-tem" data-act="ftem" hidden>ลอง tem ที่ข้อมูลไม่ครบ</button></div>
+  <div id="f-gate"></div>
   <div id="f-out" aria-live="polite"></div>
   <div class="pan" id="f-last"></div>
 </section>
@@ -124,6 +126,7 @@ body{margin:0}
     <div class="pan" id="s-me"></div>
     <div class="pan" id="s-cam"></div>
     <div class="pan" id="s-head" hidden><h3>ของทั้งทีม</h3><form class="pad" id="s-form"></form></div>
+    <div class="pan" id="s-link" hidden></div>
     <div class="pan" id="s-maps" hidden></div>
   </div>
 </section>
@@ -137,6 +140,7 @@ body{margin:0}
 
 <script src="scan-core.js"></script>
 <script src="scan-read.js"></script>
+<script src="scan-file.js"></script>
 <script src="scan-db.js"></script>
 <script src="scan-sync.js"></script>
 <script src="scan-key.js"></script>

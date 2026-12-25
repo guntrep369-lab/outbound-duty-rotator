@@ -5,7 +5,7 @@ import { teamPg, SQL } from './team-pg.js';
 
 const U = (n) => '00000000-0000-4000-8000-00000000000' + n;
 const HEAD = U(1), LEAD = U(2), STAFF = U(3), VIEW = U(4), OUT = U(5), OFF = U(6);
-const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'];
+const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox'];
 const uuid = () => globalThis.crypto.randomUUID();
 let pg;
 const call = async (who, sql, args = []) => { await pg.as(who); return (await pg.q('select ' + sql + ' r', args.map((a) => (a !== null && typeof a === 'object' ? JSON.stringify(a) : a))))[0].r; };
@@ -28,7 +28,8 @@ describe('สิทธิ์', () => {
   it('ทุกตารางเปิด RLS · คนไม่ล็อกอินอ่านไม่ได้ · คนนอกทีม / ถูกปิดบัญชีได้ 0 แถว · คนในทีมเขียนตรงไม่ได้', async () => {
     await load(STAFF, [lab('K100')]); await sync(STAFF, [ev('unknown', '', { s: '885001', x: { type: 'item' } })]);
     await pg.as('owner');
-    expect((await pg.q("select count(*)::int n from pg_class where relrowsecurity and relnamespace = 'public'::regnamespace and relname like 'scan\\_%' and relkind = 'r'"))[0].n).toBe(TABLES.length);
+    expect((await pg.q("select count(*)::int n from pg_class where relrowsecurity and relnamespace = 'public'::regnamespace and relname like 'scan\\_%' and relkind = 'r'"))[0].n).toBe(TABLES.length + LOCKED.length);
+    for (const t of LOCKED) for (const who of ['anon', OUT, VIEW, STAFF, HEAD]) { await pg.as(who); expect(await pg.err('select * from public.' + t), t).toMatch(/permission denied/); expect(await pg.err('delete from public.' + t), t).toMatch(/permission denied/); }
     for (const t of TABLES) {
       await pg.as('anon'); expect(await pg.err('select * from public.' + t), t).toMatch(/permission denied/);
       for (const who of [OUT, OFF]) { await pg.as(who); expect((await pg.q('select * from public.' + t)).length, t).toBe(0); }
@@ -108,4 +109,44 @@ describe('ข้อมูล', () => {
     expect((await pg.q('select count(*)::int n from public.scan_label'))[0].n).toBe(n);
     expect((await pg.q('select conf from public.scan_state'))[0].conf).toEqual({ trucks: { KEX: '13:00' }, cartons: ['S', 'M'], keep: 60 });
   }, 60000);
+});
+
+describe('🔗 ลิงก์ให้ 3PL อัปไฟล์เอง (team_v26_scan_send)', () => {
+  const K = 'k'.repeat(12) + 'abcdef0123456789', put = (o) => ({ id: uuid(), who: 'สมมติ', name: 'tem.xlsx', labels: [lab('V001')], names: { BED5: 'ที่นอน 5 ฟุต' }, warn: [], ...o });
+  const link = (who, k) => (k === undefined ? call(who, 'public.scan_link_set()') : call(who, 'public.scan_link_set($1)', [k])), send = (p, k = K, who = 'anon') => call(who, 'public.scan_send($1, $2)', [k, p === undefined ? null : p]);
+  const inbox = async (who = STAFF) => (await sync(who, [])).inbox;
+  it('ยังไม่เปิดลิงก์ = ส่งไม่ได้ · เปิด ปิด เปลี่ยนได้เฉพาะหัวหน้า · ฐานเก็บแค่ค่าแฮช', async () => {
+    expect(await fail('anon', 'public.scan_send($1)', [K])).toMatch(/ลิงก์นี้ปิดแล้ว/); expect(await link(HEAD)).toEqual({});
+    for (const w of [LEAD, STAFF, VIEW, OUT, OFF]) expect(await fail(w, 'public.scan_link_set($1)', [K]), w).toMatch(/^42501/);
+    expect(await fail('anon', 'public.scan_link_set($1)', [K])).toMatch(/permission denied/); expect(await fail('anon', 'public.scan_inbox_get($1)', [uuid()])).toMatch(/permission denied/);
+    expect(await fail(HEAD, "public.scan_link_set('สั้น')")).toMatch(/สั้นไป/); expect(await link(HEAD, K)).toMatchObject({ by: 'head', used: null });
+    await pg.as('owner'); expect(JSON.stringify(await pg.q('select * from public.scan_link'))).not.toContain(K);
+    expect(await fail('anon', 'public.scan_send($1)', [K + 'x'])).toMatch(/ลิงก์ไม่ถูกต้อง/); expect(await fail('anon', 'public.scan_send(null)')).toMatch(/ลิงก์ไม่ถูกต้อง/);
+  });
+  it('เปิดหน้าเห็นแค่ชื่อสินค้ากับไฟล์ที่ส่ง · ส่งแล้วไม่แตะใบ ทีมเห็นในกล่อง · ช่องที่ไม่รู้จัก (ข้อมูลลูกค้า) ไม่ถูกเก็บ', async () => {
+    const v = await send(); expect(Object.keys(v).sort()).toEqual(['names', 'sent']); expect(v.names.BED5).toBe('ที่นอน 5 ฟุต'); expect(v.sent).toEqual([]);
+    const p = put({ labels: [lab('V001', { customer: 'คุณลับ', phone: '0800000000', day: '<b>x</b>', to: '2026-12-30' })], secret: 'คุณลับ', warn: ['เลขงานข้าม'] }), r = await send(p);
+    expect(r.sent).toHaveLength(1); expect(r.sent[0]).toMatchObject({ id: p.id, who: 'สมมติ', n: 1, took: null }); expect(await row('V001')).toBe(undefined);
+    await pg.as('owner'); expect(JSON.stringify(await pg.q('select * from public.scan_inbox'))).not.toMatch(/ลับ|0800000000|<b>/);
+    expect(await inbox()).toEqual([expect.objectContaining({ id: p.id, n: 1, old: false })]);
+    const b = await call(STAFF, 'public.scan_inbox_get($1)', [p.id]); expect(b).toMatchObject({ who: 'สมมติ', warn: ['เลขงานข้าม'], names: { BED5: 'ที่นอน 5 ฟุต' } }); expect(b.labels).toEqual([{ id: 'V001', code: 'V001', so: 'SO-V001', car: 'KEX', items: [{ s: 'BED5', q: 1 }], to: '2026-12-30' }]);
+    expect((await send(p)).sent).toHaveLength(1);                                                                            // กดส่งซ้ำ ไม่เบิ้ล
+    await load(STAFF, b.labels, { id: p.id }); expect(await inbox()).toEqual([]); expect((await send()).sent[0].took).not.toBe(null); expect((await row('V001')).st).toBe('wait');
+  });
+  it('ไฟล์ที่ยังไม่รับไม่หายเงียบ แม้รับไฟล์ที่ส่งทีหลังไปแล้ว · ลบทิ้งได้เฉพาะหัวหน้า / หัวหน้ากะ', async () => {
+    const a = put(), b = put({ labels: [lab('V002')] }); await send(a); await send(b); expect((await inbox()).map((x) => [x.id, x.old])).toEqual([[a.id, false], [b.id, false]]);
+    await load(STAFF, b.labels, { id: b.id }); expect((await inbox()).map((x) => [x.id, x.old])).toEqual([[a.id, true]]);
+    expect(await fail(STAFF, 'public.scan_inbox_get($1, true)', [a.id])).toMatch(/^42501/); for (const w of [OUT, OFF]) expect(await fail(w, 'public.scan_inbox_get($1)', [a.id])).toMatch(/^42501/);
+    await call(LEAD, 'public.scan_inbox_get($1, true)', [a.id]); expect(await inbox()).toEqual([]); expect(await fail(STAFF, 'public.scan_inbox_get($1)', [a.id])).toMatch(/ถูกลบ/);
+  });
+  it('ข้อมูลไม่ครบส่งไม่ผ่านแม้ข้ามหน้าเว็บมา · ใหญ่เกิน / ถี่เกินไม่รับ · ปิดลิงก์แล้วใช้ไม่ได้ทันที', async () => {
+    for (const x of [[], [lab('V9', { items: [] })], [lab('V9', { items: [{ s: '', q: 1 }] })], [lab('V9', { items: [{ s: 'BED5', q: 0 }] })], [lab('')], [lab('V9', { car: ' ' })], 'มั่ว']) expect(await fail('anon', 'public.scan_send($1, $2)', [K, put({ labels: x })]), JSON.stringify(x)).toMatch(/^P0001/);
+    expect(await fail('anon', 'public.scan_send($1, $2)', [K, put({ id: 'x' })])).toMatch(/ข้อมูลไม่ครบ/); expect(await fail('anon', 'public.scan_send($1, $2)', [K, put({ x: 'ก'.repeat(2000001) })])).toMatch(/ใหญ่เกินไป/);
+    await pg.as('owner'); await pg.q("insert into public.scan_inbox (id, n, p, at) select gen_random_uuid(), 1, '{}', now() - interval '2 hours' from generate_series(1, 40)");
+    expect(await fail('anon', 'public.scan_send($1, $2)', [K, put()])).toMatch(/ครบ 40 ไฟล์/);
+    await pg.as('owner'); await pg.q("update public.scan_inbox set at = now() - interval '15 days' where p = '{}'"); await send(put()); await pg.as('owner'); expect((await pg.q("select count(*)::int n from public.scan_inbox where p = '{}'"))[0].n).toBe(0);
+    await pg.q("insert into public.scan_inbox (id, n, p, at) select gen_random_uuid(), 1, '{}', now() - interval '5 days' from generate_series(1, 130)"); const z = put(); await send(z); await pg.as('owner');   // เก็บไม่เกิน 100 ไฟล์ล่าสุด
+    expect((await pg.q('select count(*)::int n, bool_or(id = $1) me from public.scan_inbox', [z.id]))[0]).toEqual({ n: 100, me: true });
+    await link(HEAD, K + '2'); expect(await fail('anon', 'public.scan_send($1)', [K])).toMatch(/ลิงก์ไม่ถูกต้อง/); await link(HEAD, ''); expect(await fail('anon', 'public.scan_send($1)', [K + '2'])).toMatch(/ปิดแล้ว/);
+  });
 });

@@ -1,6 +1,7 @@
 /** public/team/scan/scan-read.js — ไฟล์ออเดอร์ → ใบ (ข้อมูลสมมติทั้งหมด) */
 import { describe, it, expect } from 'vitest';
 import '../../public/team/scan/scan-read.js';
+import '../../public/team/scan/scan-file.js';
 
 const R = globalThis.ScanRead, O = { today: '2026-12-25', cars: ['KEX'] };
 const H = R.HEAD;
@@ -49,9 +50,80 @@ describe('ตารางที่โลจิสใช้อยู่', () => {
   });
 });
 
+describe('tem เดิมของ 3PL', () => {
+  const T = ['Date', 'Sup', 'Order ID', 'Consign', 'Name', 'Item', 'Qty', null, 'Tracking'];
+  const t = (o) => { const r = { sup: 'KEX HRZ', so: 'XX-1', con: 'KEX9900000001', item: 'หมอน B (FRE9990000039)', qty: '1', trk: 'KEX9900000001', ...o }; return ['25 Dec 2026', r.sup, r.so, r.con, 'ลูกค้า สมมติ', r.item, r.qty, null, r.trk]; };
+  const go = (rows, o) => R.read([T, ...rows], { ...O, ...o });
+  const why = (r) => r.issues.filter((u) => !u.ok).map((u) => [u.key, u.why]);
+
+  it('รหัสท้ายชื่อ · หลายอย่างในช่องเดียวจับคู่ทีละบรรทัด · แถวคั่นว่าง · วันที่แบบ 25 Dec 2026 · ชื่อลูกค้า (Name) ไม่หลุด', () => {
+    const r = go([t({ item: 'ผ้าห่ม 5FT A Blanket (LNO9990000337)\nแถม - ชุดเครื่องนอน 3.5FT (2 pcs) B (FRE9990000191)\r\nหมอนข้าง C (X-Abc) (LNO9990000128)', qty: '1\n2\n1' }), [], [null, null], t({ so: 'XX-1', item: 'Mattress D (EMS9990000134)' }), t({ sup: 'Best Express Bulky', trk: '99000000000001' })]);
+    expect(r.issues).toEqual([]); expect(r.labels).toHaveLength(1);
+    expect(r.labels[0]).toMatchObject({ id: 'KEX9900000001', so: 'XX-1', day: '2026-12-25', items: [{ s: 'EMS9990000134', q: 1 }, { s: 'FRE9990000191', q: 2 }, { s: 'LNO9990000128', q: 1 }, { s: 'LNO9990000337', q: 1 }] });
+    expect(r.names).toMatchObject({ LNO9990000337: 'ผ้าห่ม A Blanket 5 ฟุต', FRE9990000191: 'แถม - ชุดเครื่องนอน (2 pcs) B 3.5 ฟุต', LNO9990000128: 'หมอนข้าง C (X-Abc)' });
+    expect(r.sum).toEqual({ KEX: { l: 1, q: 5, w: 0 }, Best: { l: 1, q: 1, w: 0 } }); expect(r.drop).toEqual(['Name']); expect(JSON.stringify(r)).not.toContain('สมมติ');
+  });
+  it('ไม่มีรหัส · จำนวน 0 / ว่าง / ไม่ครบทุกบรรทัด = ติดด่าน ใบนั้นไม่เข้า ไม่เดาให้', () => {
+    const r = go([t({ trk: 'K1', item: 'ถุงคลุม Queen' }), t({ trk: 'K2', qty: '0' }), t({ trk: 'K3', qty: '' }), t({ trk: 'K4', item: 'หมอน B (FRE9990000039)\nหมอน C (FRE9990000040)\nหมอน D', qty: '1\n2' }), t({ trk: 'K5' }), t({ trk: 'K6', qty: '1\n2' })]);
+    expect(r.labels.map((l) => l.id)).toEqual(['K5']);
+    expect(why(r)).toEqual([['2.0', 'ขาดรหัสสินค้า'], ['3.0', 'จำนวนไม่ถูกต้อง'], ['4.0', 'ไม่มีจำนวน'], ['5.0', 'ของ 3 อย่าง แต่มีจำนวน 2 ตัว'], ['5.1', 'ของ 3 อย่าง แต่มีจำนวน 2 ตัว'], ['5.2', 'ขาดรหัสสินค้า · ของ 3 อย่าง แต่มีจำนวน 2 ตัว'], ['7.0', 'ของ 1 อย่าง แต่มีจำนวน 2 ตัว']]);
+    expect(r.sum.KEX).toEqual({ l: 1, q: 1, w: 5 }); expect(r.issues[3].raw).toBe('1 / 2');
+  });
+  it('รหัสเดียวทั้งขายทั้งแถมในไฟล์เดียว ใช้ชื่อที่ไม่มีคำว่าแถม', () => { expect(go([t({ item: 'แถม - หมอน B (FRE9990000039)' }), t({ trk: 'K2' })]).names).toEqual({ FRE9990000039: 'หมอน B' }); });
+  it('บรรทัดกลางไม่มีจำนวนแต่เว้นไว้ = รู้ว่าบรรทัดไหนขาด', () => { expect(why(go([t({ item: 'หมอน B (FRE9990000039)\nหมอน C (FRE9990000040)\nหมอน D (FRE9990000041)', qty: '1\n\n2' })]))).toEqual([['2.1', 'จำนวนไม่ถูกต้อง']]); });
+  it('แก้แล้วเข้า: ใส่รหัส ใส่จำนวน ตัดบรรทัดออก · ใส่ค่ามั่วไม่ผ่าน', () => {
+    const rows = [t({ trk: 'K1', item: 'ถุงคลุม Queen' }), t({ trk: 'K2', qty: '0' }), t({ trk: 'K3', item: 'หมอน B (FRE9990000039)\nของที่ไม่มีจริง', qty: '1\n1' })];
+    const r = go(rows, { fix: { '2.0': { s: 'fre9990000099' }, '3.0': { q: '3' }, '4.1': { off: true } } });
+    expect(r.labels.map((l) => [l.id, l.items])).toEqual([['K1', [{ s: 'FRE9990000099', q: 1 }]], ['K2', [{ s: 'FRE9990000039', q: 3 }]], ['K3', [{ s: 'FRE9990000039', q: 1 }]]]);
+    expect(r.issues.every((u) => u.ok)).toBe(true); expect(r.names.FRE9990000099).toBe('ถุงคลุม Queen');
+    expect(go(rows, { fix: { '2.0': { s: 'ก' }, '3.0': { q: '0' }, '4.1': { s: '', q: 1 } } }).labels).toEqual([]);
+    expect(go([t({ trk: 'K9' })], { fix: { '2.0': { off: true } } }).labels).toHaveLength(1);                             // แถวที่ไม่ติดอะไร ตัดไม่ได้
+  });
+  it('ขาด Tracking / ขนส่ง · Tracking ซ้ำข้ามออเดอร์ — ใส่เองได้ · ใส่เลขที่ซ้ำอีกก็ยังไม่ผ่าน', () => {
+    const rows = [t({ trk: '' }), t({ trk: 'K002', sup: '' }), t({ trk: 'K003' }), t({ trk: 'K003', so: 'XX-9' })];
+    expect(why(go(rows))).toEqual([['2.t', 'ขาด Tracking'], ['3.c', 'ขาดขนส่ง'], ['5.t', 'Tracking ซ้ำกับออเดอร์ XX-1']]); expect(go(rows).labels).toEqual([]);
+    expect(go(rows, { fix: { '2.t': { t: ' k001 ' }, '3.c': { c: 'KEX' }, '5.t': { t: 'K004' } } }).labels.map((l) => l.id)).toEqual(['K001', 'K002', 'K003', 'K004']);
+    expect(go(rows, { fix: { '5.t': { t: 'K003' } } }).labels).toEqual([]);
+  });
+  it('รหัสพิมพ์ตกหรือเกิน 1 ตัว: หน้าตาไม่เหมือนทั้งไฟล์ = ให้ยืนยันก่อน · รหัสที่ระบบรู้จักแล้วไม่ถาม', () => {
+    const rows = [1, 2, 3, 4, 5].map((i) => t({ trk: 'K' + i, so: 'XX-' + i })).concat([t({ trk: 'K6', item: 'หมอน B (FRE999000003)' })]);
+    expect(why(go(rows))).toEqual([['7.0', 'รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก']]);
+    expect(go(rows, { fix: { '7.0': { s: 'FRE999000003' } } }).labels).toHaveLength(6); expect(go(rows, { known: { FRE999000003: 'หมอน' } }).issues).toEqual([]);
+  });
+  it('เลขงานวิ่งข้าม = เตือนว่าอาจตกไปทั้งงาน · ไฟล์เสริมที่เริ่มกลางทางไม่เตือนมั่ว', () => {
+    const c = (...n) => go(n.map((i) => t({ con: 'BI 251269000' + i, trk: 'K' + i, so: 'XX-' + i }))).warn;
+    expect(c(1, 2, 4, 5)).toEqual(['เลขงานข้าม อาจตกไป 1 งาน: BI 2512690003']); expect(c(2, 3, 4)).toEqual(['เลขงานข้าม อาจตกไป 1 งาน: BI 2512690001']); expect(c(7, 8, 9)).toEqual([]); expect(c(1, 9)).toEqual([]);
+  });
+  it('ของซ้ำในใบเดียว / จำนวนเยอะผิดปกติ / อ่านวันที่ไม่ออก = เตือน แต่ไม่ขวาง', () => {
+    const r = go([t({}), t({}), t({ trk: 'K2', qty: 30 })]); expect(r.labels[0].items).toEqual([{ s: 'FRE9990000039', q: 2 }]); expect(r.warn).toEqual(['ใบ KEX9900000001 มี หมอน B ซ้ำ นับรวมเป็น 2', 'ใบ K2 มี หมอน B ถึง 30 ชิ้น เช็กว่าถูกไหม']);
+    const x = t({}); x[0] = 'พรุ่งนี้'; expect(go([x]).warn).toEqual(['อ่านวันที่ไม่ออก 1 แถว ถือเป็นวันนี้']);
+  });
+  it('รหัสในชื่อ: ในวงเล็บ นอกวงเล็บ วงเล็บไม่ปิด ติดตัวไทย มีเว้นวรรค · ขนาดกับจำนวนในวงเล็บไม่ใช่รหัส', () => {
+    const c = (n) => R.codes(n).map((x) => x.c);
+    expect([c('A (LNO9990000001)'), c('A LNO9990000001'), c('A (lno9990000001'), c('หมอนLNO9990000001'), c('A (LNO 9990000001)'), c('A [ABC1]')]).toEqual([...Array(5).fill(['LNO9990000001']), ['ABC1']]);
+    expect(['A (3 pcs)', 'A (180x200)', 'A (180X200CM)', 'A (X-Abc)', 'A NM001', 'A (2026)', 'A (6FT)'].map(c)).toEqual(Array(7).fill([])); expect(c('A (LNO9990000001) + B (LNO9990000002)')).toHaveLength(2);
+    expect(why(go([t({ item: 'A (LNO9990000001) + B (LNO9990000002)' })]))[0][1]).toBe('มี 2 รหัสในบรรทัดเดียว');
+    expect(R.tidy('หมอนLNO9990000001 (', ['LNO9990000001'])).toBe('หมอน'); expect(R.tidy('ที่นอน A 6FT')).toBe('ที่นอน A 6 ฟุต'); expect(R.tidy('ผ้าปู 6x6.5 ฟุต')).toBe('ผ้าปู 6x6.5 ฟุต');
+    expect(go([t({ item: 'Abc 4\n(LNO9990000215)' })]).labels[0].items).toEqual([{ s: 'LNO9990000215', q: 1 }]);   // รหัสตกไปอีกบรรทัด
+  });
+  it('วันที่เดือนเป็นตัวหนังสือ', () => { expect(['25 Dec 2026', '25-Dec-26', '5 ม.ค. 2570', '5 มีนาคม 70', '1 พ.ย.', '32 Dec 2026', '5 xyz 2026'].map((d) => R.dayOf(d, '2026-12-25'))).toEqual(['2026-12-25', '2026-12-25', '2027-01-05', '2027-03-05', '2026-11-01', '', '']); });
+});
+
 it('ไฟล์ผิด / ว่าง บอกเป็นไทย', () => {
   expect(R.read([['ก', 'ข']], O).err).toMatch(/หัวตาราง/); expect(R.read([], O).err).toMatch(/หัวตาราง/); expect(R.read([H], O).err).toMatch(/ว่าง/);
 });
 it('วางจาก Excel: ช่องที่มีขึ้นบรรทัดใหม่ / เครื่องหมายคำพูด', () => {
   expect(R.paste('a\tb\r\n"x\ny"\t"พูดว่า ""ฮัลโหล"""\r\n\r\n')).toEqual([['a', 'b'], ['x\ny', 'พูดว่า "ฮัลโหล"']]);
+});
+
+describe('ด่านไฟล์: ชื่อคล้าย + ชื่อที่จำไว้', () => {
+  const F = globalThis.ScanFile, D = { A1: 'หมอนสุขภาพ Aaa Bbb Pillow', A2: 'แถม - หมอนสุขภาพ Aaa Bbb Pillow', B5: 'ผ้าห่ม Ccc Ddd 5 ฟุต', B6: 'ผ้าห่ม Ccc Ddd 6 ฟุต', C1: 'ท็อปเปอร์ Eee-Fff Ggg Topper' };
+  it('แนะนำเฉพาะที่คล้ายจริง · ไซซ์คนละขนาดไม่แนะนำ · ไม่รู้ไซซ์ แนะนำทุกไซซ์ให้คนเลือก', () => {
+    expect(F.near('หมอนสุขภาพ AAA Bbb Pillow', D)).toEqual(['A1', 'A2']); expect(F.near('ผ้าห่ม Ccc Ddd 6 ฟุต', D)).toEqual(['B6']); expect(F.near('ผ้าห่ม Ccc Ddd', D)).toEqual(['B5', 'B6']);
+    expect(F.near('EEE THE 5 HHH III TOPPER ท็อปเปอร์', D)).toEqual([]); expect(F.near('', D)).toEqual([]);
+  });
+  it('ไซซ์ที่หัวหน้าเคยใส่ ไม่ถูกชื่อสั้นในไฟล์วันถัดไปทับ · ชื่อใหม่จริง ๆ ใช้ของไฟล์', () => {
+    expect(F.better('ที่นอน E', 'ที่นอน E 6 ฟุต', '')).toBe('ที่นอน E 6 ฟุต'); expect(F.better('ที่นอน E รุ่นใหม่', 'ที่นอน E 6 ฟุต', '')).toBe('ที่นอน E รุ่นใหม่'); expect(F.better('ที่นอน E', 'ที่นอน E 6 ฟุต', 'ที่นอน E 5 ฟุต')).toBe('ที่นอน E 5 ฟุต'); expect(F.better('', 'ก', '')).toBe('ก');
+    expect(F.better('แถม - หมอน B', 'หมอน B 5 ฟุต', '')).toBe('หมอน B 5 ฟุต'); expect(F.better('หมอน B', 'แถม - หมอน B', '')).toBe('หมอน B'); expect(F.better('แถม - หมอน C', 'หมอน B', '')).toBe('แถม - หมอน C');
+  });
 });

@@ -53,6 +53,19 @@
     return rows;
   }
 
+  /** tem แบบที่ 3PL ใช้ (แต่งขึ้น): รหัสอยู่ท้ายชื่อ หลายอย่างในช่องเดียว + จุดพลาดที่เจอบ่อย — ไม่มีรหัส จำนวนไม่ครบ รหัสพิมพ์ตก Tracking หาย เลขงานข้าม */
+  function tem(today) {
+    const p = today.split('-'), M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), d = +p[2] + ' ' + M[+p[1] - 1] + ' ' + p[0], Z = '(' + B5 + ')';
+    const r = (sup, so, con, item, q, t) => [d, sup, so, con, 'ลูกค้าสมมติ', item, q, '', t], K = 'KEX HRZ', B = 'Best Express Bulky';
+    return [['Date', 'Sup', 'Order ID', 'Consign', 'Name', 'Item', 'Qty', '', 'Tracking'],
+      r(K, 'XX-90001', 'KEX9900000001', 'ที่นอน ตัวอย่าง A 5FT ' + Z, '1', 'KEX9900000001'), r(K, 'XX-90001', 'KEX9900000001', 'แถม - หมอน ตัวอย่าง B (' + PW + ')', '2', 'KEX9900000001'),
+      r(K, 'XX-90002', 'KEX9900000002', 'หมอน ตัวอย่าง B', '1', 'KEX9900000002'), r(K, 'XX-90003', 'KEX9900000003', 'ผ้านวม 6FT ตัวอย่าง C (' + D6 + ')\nหมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000003'),
+      r(K, 'XX-90004', 'KEX9900000004', 'ผ้านวม 5FT ตัวอย่าง C (' + D5 + ')', '0', 'KEX9900000004'), r(K, 'XX-90005', 'KEX9900000006', 'ที่นอน ตัวอย่าง A 6FT (' + B6.slice(0, -1) + ')', '1', 'KEX9900000006'),
+      r(K, 'XX-90006', 'KEX9900000007', 'ที่นอน ตัวอย่าง E (BED9990000101)', '1', 'KEX9900000007'), r(K, 'XX-90007', 'KEX9900000008', 'ที่นอน ตัวอย่าง E (BED9990000102)', '1', 'KEX9900000008'),
+      r(K, 'XX-90008', 'KEX9900000009', 'ผ้ารองกันเปื้อน 5FT ตัวอย่าง D (' + P5 + ')', '1', ''), [], [],
+      r(B, 'XX-90010', 'Best 9900000001', 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', 'Best 9900000002', 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002')];
+  }
+
   /** ปุ่มแทนการยิง เปลี่ยนตามว่าตอนนี้ทำอะไรอยู่ */
   function sims(db, st) {
     const u = C.cur(db, st), b = [], free = (id) => { const x = C.byId(db, id); return x && C.todo(x) && !x.open; };
@@ -73,7 +86,7 @@
   /** เน็ตหลุดจำลอง: ทุกคำสั่งไปไม่ถึงฐาน */
   function wire(api) {
     const o = Object.assign({}, api, { off: false });
-    ['sync', 'load', 'match', 'conf', 'story', 'find'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
+    ['sync', 'load', 'match', 'conf', 'story', 'find', 'link', 'inbox'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
     return o;
   }
 
@@ -105,5 +118,5 @@
   /** โฟลเดอร์จำลองในที่เก็บของเบราว์เซอร์ ไม่แตะไฟล์ในเครื่อง */
   const dir = async () => (await G.navigator.storage.getDirectory()).getDirectoryHandle('scan-demo', { create: true });
 
-  G.ScanDemo = { seed, sheet, sims, wire, scene, dir, PR };
+  G.ScanDemo = { seed, sheet, tem, sims, wire, scene, dir, PR };
 })(typeof window !== 'undefined' ? window : globalThis);

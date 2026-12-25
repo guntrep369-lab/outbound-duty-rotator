@@ -257,3 +257,20 @@ it('ยิงรัว 5 หมื่นครั้ง ยอดไม่เก
   }
   expect(fault).toBe('');
 }, 60000);
+
+describe('ชื่อเดียวกันแต่คนละรหัส (ไฟล์ 3PL ไม่บอกไซซ์)', () => {
+  const N = 'ที่นอน ตัวอย่าง E', mk = (p) => C.create({ products: p, labels: [{ id: 'K1', so: 'S1', car: 'KEX', items: [{ s: 'BED9990000084', q: 1 }] }] });
+  it('บอกว่าคนละรหัส โชว์เทียบกัน พร้อมเลขท้ายที่แยกออก', () => {
+    const db = mk({ BED9990000084: { n: N }, BED9990000085: { n: N }, PIL9990000001: { n: 'หมอน' } }), st = C.station('a', 'โต๊ะ 1');
+    expect([C.twin(db, 'BED9990000084'), C.twin(db, 'BED9990000085'), C.twin(db, 'PIL9990000001')]).toEqual(['084', '085', '']);
+    C.scan(db, st, 'K1', 1); const r = C.scan(db, st, 'BED9990000085', 2);
+    expect(r.view).toMatchObject({ k: 'bad', t: 'คนละรหัส', got: 'BED9990000085', want: 'BED9990000084' }); expect(st.lock.kind).toBe('item'); expect(r.loop).toBe(true);
+    C.scan(db, st, 'BED9990000085', 3); expect(C.scan(db, st, 'BED9990000084', 4).view.k).toBe('done');
+  });
+  it('ใส่ไซซ์แล้วเลิกโชว์เลขท้าย กลับไปเตือนผิดไซซ์ · เลขท้าย 3 ตัวซ้ำกัน ยาวขึ้นเอง', () => {
+    const db = mk({ BED9990000084: { n: N }, BED9990000085: { n: N } }), st = C.station('a', 'โต๊ะ 1');
+    C.addProduct(db, 'BED9990000084', { n: N + ' 5 ฟุต' }); C.addProduct(db, 'BED9990000085', { n: N + ' 6 ฟุต' }); expect(C.twin(db, 'BED9990000084')).toBe('');
+    C.scan(db, st, 'K1', 1); expect(C.scan(db, st, 'BED9990000085', 2).view.t).toBe('ผิดไซซ์');
+    expect(C.twin(mk({ AAA9990001084: { n: N }, AAA9990002084: { n: N } }), 'AAA9990001084')).toBe('1084');
+  });
+});

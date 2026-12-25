@@ -25,7 +25,7 @@ beforeAll(async () => {
 }, 60000);
 
 /** ตัดของที่ต่างกันได้โดยธรรมชาติ: เวลาของเซิร์ฟเวอร์ · รหัสเหตุการณ์ที่ฐานสร้างเอง */
-const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : (k === 'at' || k === 't') && typeof x === 'string' ? 'T' : x)));
+const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : ['at', 't', 'used', 'took'].includes(k) && typeof x === 'string' ? 'T' : x)));
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 async function both(f, note) {
   const run = async (api) => { try { return { ok: await f(api) }; } catch (e) { return { err: e.message, code: e.code }; } };
@@ -122,3 +122,22 @@ it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ �
   uid = HEAD; for (const id of ids) await both(async (a) => { const o = await a.story(id); o.ev = o.ev.filter((e) => !(e.x && e.x.src === 'file')).map((e) => [e.k, e.no, e.s, e.n, e.sn]); return o; });
   expect(Object.keys(seen).sort(), JSON.stringify(seen)).toEqual(['bad', 'cancel', 'done', 'held', 'live', 'nolabel', 'over', 'post', 'role', 'short', 'นับ']);
 }, 60000);
+
+describe('ลิงก์ให้ 3PL ส่งไฟล์ (โหมดซ้อมเหมือนฐานจริง)', () => {
+  const K = 'z'.repeat(30), send = (p, k = K) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_send($1, $2) r', [k, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.send(k, p)));
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } };
+  const strip = (r) => (r.sent || []).map((x) => [x.id, x.n, !!x.took]);
+  it('เปิดลิงก์ → ส่ง → เห็นในกล่อง → เปิดดู → รับ / ลบ → ปิดลิงก์', async () => {
+    expect((await send()).err).toMatch(/ปิดแล้ว/); expect(await as(LEAD, () => both((api) => api.link(K)))).toMatchObject({ code: '42501' }); expect((await both((api) => api.link('สั้น'))).err).toMatch(/สั้นไป/);
+    await both((api) => api.link(K)); expect((await send(null, 'ผิด')).err).toMatch(/ไม่ถูกต้อง/); expect((await send()).sent).toEqual([]);
+    const a = { id: C.uid(), who: ' ก ', name: 'tem.xlsx', labels: [L('v101', { bed5: 1, PIL: 2 }, { note: 'x', phone: '08', day: 'มั่ว' }), L('V102', { PIL: 1 }, { car: 'Best' })], names: { pil: ' หมอน B ' }, warn: ['ก', 'ข'] };
+    const b = { ...a, id: C.uid(), labels: [L('V103', { PIL: 1 })] };
+    expect(strip(await send(a))).toEqual([[a.id, 2, false]]); await new Promise((r) => setTimeout(r, 5)); await send(a); await send(b);
+    expect((await sync([])).inbox.map((x) => [x.id, x.old])).toEqual([[a.id, false], [b.id, false]]);
+    const g = await both((api) => api.inbox(b.id)); expect(g.labels).toHaveLength(1); expect((await both((api) => api.inbox(a.id))).labels[0]).not.toHaveProperty('phone');
+    await both((api) => api.load({ id: b.id, name: b.name, labels: g.labels, names: g.names }, 0)); expect((await sync([])).inbox.map((x) => [x.id, x.old])).toEqual([[a.id, true]]);
+    expect(await as(STAFF, () => both((api) => api.inbox(a.id, true)))).toMatchObject({ code: '42501' }); await as(LEAD, () => both((api) => api.inbox(a.id, true))); expect((await sync([])).inbox).toEqual([]); expect((await both((api) => api.inbox(a.id))).err).toMatch(/ถูกลบ/);
+    for (const p of [{ ...a, id: 'x' }, { ...a, id: C.uid(), labels: [] }, { ...a, id: C.uid(), labels: [L('V1', { PIL: 0 })] }, { ...a, id: C.uid(), labels: [L('V1', { PIL: 1 }, { car: '' })] }]) expect((await send(p)).err).toBeTruthy();
+    expect(Object.keys(await both((api) => api.link()))).toEqual(expect.arrayContaining(['at', 'by', 'used'])); expect(await both((api) => api.link(''))).toEqual({}); expect((await send()).err).toMatch(/ปิดแล้ว/);
+  });
+});

@@ -8,7 +8,7 @@
  * ScanBox.open(ชื่อ) → ที่เก็บในเครื่อง (IndexedDB · ใช้ไม่ได้ = จำในแรม)
  *   get(k) · set(k, v) · add(e) · all() · del([id]) · bad(e) · bads()
  * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}])}) → {db, st(), flush(), pull(), run(f), now(), stop()}
- *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, bars, rev, bad, msg}
+ *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), bars, rev, bad, msg}
  */
 (function (G) {
   'use strict';
@@ -60,7 +60,7 @@
   async function open(o) {
     const api = o.api, box = o.box, clock = o.now || Date.now, wait = o.timer || ((f, ms) => setTimeout(f, ms));
     const base = new Map(), bars = new Map();
-    let q = [], rev = 0, conf = {}, files = [], net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
+    let q = [], rev = 0, conf = {}, files = [], inbox = [], net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
     const db = C().create({ on: add });
 
     /* ── รวมของ ── */
@@ -91,6 +91,7 @@
         bars.forEach((b) => { if (b.sku) { C().prod(db, b.sku); db.bar.set(b.code, b.sku); mapped.push(b.code); } });
       }
       if (d.conf) { conf = d.conf; db.cartons = {}; (conf.cartons || ['S', 'M', 'L']).forEach((c) => { db.cartons['BOX-' + c] = c; }); }
+      if (d.inbox) inbox = d.inbox;
       if (d.full) files = d.files || []; else if (d.files && d.files.length) files = d.files.concat(files).slice(0, 5);
       if (d.now) { const k = Date.parse(d.now) - clock(); skew = Math.abs(k) > 3000 ? k : 0; }
       rev = d.rev;
@@ -160,7 +161,7 @@
     const off = api.onChange ? api.onChange(() => { clearTimeout(ptm); ptm = wait(flush, 180); }) : null;
     const poll = o.poll === 0 ? 0 : setInterval(flush, o.poll || 45000);
 
-    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, rev, bad: badN, bars: Array.from(bars.values()) }),
+    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, rev, bad: badN, bars: Array.from(bars.values()) }),
       stop: () => { dead = true; clearInterval(poll); clearTimeout(tm); clearTimeout(ptm); if (off) off(); } };
   }
 

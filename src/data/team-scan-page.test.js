@@ -19,7 +19,7 @@ describe('หน้าเว็บ', () => {
   });
   it('ทุกปุ่ม data-act มีคนรับ', () => {
     const used = new Set([...(html + all).matchAll(/data-act="([a-z]+)"/g)].map((m) => m[1]).concat([...head.matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])).concat([...read('scan-view.js').matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])));
-    const has = (k) => new RegExp('\\b' + k + ': (async )?\\(|\\b' + k + ': (ask|go|lead)').test(app + head);
+    const has = (k) => new RegExp('\\b' + k + ': (async )?\\(|\\b' + k + ': (ask|go|lead|openBox)').test(app + head);
     expect(used.size).toBeGreaterThan(25); expect([...used].filter((k) => !has(k))).toEqual([]);
   });
   it('ทุกคลาส sc- ที่วาด มีใน scan.css', () => {
@@ -50,4 +50,20 @@ describe('ไฟล์สาธารณะ', () => {
   it('ไม่ใช้คำสั่งที่ Android Chrome เก่าใน PDA ไม่รู้จัก (?. กับ ??)', () => { JS.forEach((f) => expect(read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/)); });
   it('ไม่มีตัวเลขแยกรายคน', () => { expect(all.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); });
   it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(html).toContain('href="template.xlsx"'); });
+});
+
+describe('หน้าให้ 3PL ส่งไฟล์ (send.html)', () => {
+  const s = read('send.html'), js = s.slice(s.lastIndexOf('<script>'));
+  it('ทุก id และทุกคลาสที่ใช้มีจริง · สคริปต์ที่โหลดมีไฟล์จริง', () => {
+    const ids = new Set([...s.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])); expect([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]).filter((i) => !ids.has(i))).toEqual([]);
+    const cls = [...s.matchAll(/class="([^"'<>+]*)/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => /^sc-[\w-]*\w$/.test(c)); expect(cls.length).toBeGreaterThan(8); expect(cls.filter((c) => !css.includes('.' + c))).toEqual([]);
+    [...s.matchAll(/<script src="([^"]+)"/g)].forEach((m) => expect(fs.existsSync(path.join(dir, m[1])), m[1]).toBe(true));
+  });
+  it('ไม่ให้ค้นเจอ ไม่ส่งลิงก์ต่อไปเว็บอื่น รหัสอยู่หลัง # · ไม่โหลดตัวล็อกอินหรือเมนูทีม · ไม่มีกุญแจ', () => {
+    expect(s).toContain('name="robots" content="noindex,nofollow"'); expect(s).toContain('name="referrer" content="no-referrer"'); expect(js).toContain('location.hash'); expect(js).not.toMatch(/location\.search\)\.get/);
+    expect(s).not.toMatch(/team-(gate|db|shell|ui|tabs)\.js|service_role|sb_secret|eyJ|supabase\.co/); expect(js).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m); expect(js).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/);
+  });
+  it('ปุ่มส่งปิดไว้จนครบทุกจุด · เลขงานข้ามต้องติ๊กเช็กก่อน · บรรทัดที่ตัดออกบอกคลัง', () => {
+    expect(js).toContain("ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim()"); expect(js).toContain('gate.left().length) return; busy = true'); expect(js).toContain("'ตัดบรรทัดออก: แถว '");
+  });
 });

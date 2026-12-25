@@ -154,6 +154,17 @@ html.tm-dark .sc-gl svg{background:#E2E8F0;border-radius:10px}
 .sc-fd p{max-height:180px;overflow:auto;font-size:13px;margin:6px 0}
 .sc-fd.bad{background:var(--badb);border-color:transparent}.sc-fd.bad b{color:var(--bad)}.sc-fd.warn{background:var(--wrnb);border-color:transparent}.sc-fd.warn b{color:var(--wrn)}.sc-fd.ok{background:var(--okb);border-color:transparent}.sc-fd.ok b{color:var(--ok)}
 .sc-warn{margin:0;padding:4px 14px;font-size:14px;color:var(--wrn);font-weight:600}
+.sc-page>div:empty{display:none}
+/* ด่านไฟล์: สรุปต่อขนส่ง · จุดที่ต้องแก้ · ชื่อซ้ำหลายรหัส */
+.sc-sum{display:flex;flex-wrap:wrap;gap:6px 26px;padding:10px 14px;font-size:14px}.sc-sum div{display:flex;gap:4px 9px;align-items:baseline;flex-wrap:wrap}.sc-sum em{font-style:normal;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}.sc-sum .dim{color:var(--wms-muted)}.sc-sum .bad{font-weight:700}
+.sc-gh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:8px 14px;border-top:1px solid var(--wms-border);font-size:14px}.sc-gh b{font-size:17px}.sc-gh.bad{background:var(--badb)}.sc-gh.ok{background:var(--okb)}.sc-gh span{color:var(--wms-text)}.sc-gh .btn{margin-left:auto}
+.sc-gr{display:grid;grid-template-columns:60px 176px minmax(0,1fr) minmax(0,300px) 84px 88px;gap:4px 12px;align-items:start;padding:7px 14px;border-top:1px solid var(--wms-border);font-size:14px}
+.sc-gr .ln{color:var(--wms-muted);font-variant-numeric:tabular-nums}.sc-gr small{display:block;color:var(--wms-muted);font-size:13px}.sc-gr .why{color:var(--bad);font-weight:600}.sc-gr.dn .why{color:var(--ok)}.sc-gr.off .nm,.sc-gr.off .lb{text-decoration:line-through;opacity:.6}.sc-gr.off .why{text-decoration:none;display:inline-block}
+.sc-gr .inp{min-height:36px;font-size:15px;padding:5px 9px}.sc-gr .ac{text-align:right}.sc-gr .qt{font-variant-numeric:tabular-nums}
+.sc-hint{display:grid;gap:4px;margin-top:5px}.sc-hint button{font:inherit;text-align:left;border:1px solid var(--wms-border2);background:var(--wms-surface);color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer;min-height:34px}.sc-hint button:hover{border-color:var(--wms-primary)}.sc-hint b{font-size:13px}.sc-hint button:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
+.sc-same{border-top:1px solid var(--wms-border);font-size:14px}.sc-same summary{padding:9px 14px;cursor:pointer}.sc-same summary small{display:block;color:var(--wms-muted);font-size:13px;padding-left:16px}
+.sc-sn{padding:8px 14px;border-top:1px solid var(--wms-border);display:grid;gap:5px}.sc-sn div{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sc-sn .sc-code{min-width:132px}.sc-sn .inp{width:170px;min-height:34px;font-size:14px;padding:4px 9px}
+.sc-nb{display:inline-block;min-width:20px;border-radius:999px;background:var(--bad-s);color:#fff;font-size:12px;font-weight:700;line-height:20px;padding:0 6px;margin-left:6px;text-align:center}
 .sc-verd{border:1px solid var(--wms-border2);border-radius:14px;padding:16px 20px;font-size:24px;font-weight:700;background:var(--wms-surface);overflow-wrap:anywhere}
 .sc-verd small{display:block;font-size:15px;font-weight:400;margin-top:2px}.sc-verd.ok{background:var(--okb);border-color:transparent}.sc-verd.bad{background:var(--badb);border-color:transparent}
 .sc-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px}
@@ -177,6 +188,11 @@ html.tm-dark .sc-gl svg{background:#E2E8F0;border-radius:10px}
 .sc-clip{margin-bottom:12px}.sc-clip video{width:100%;aspect-ratio:16/9;background:#1E293B;border-radius:10px;display:block}
 .sc-clip .mk{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.sc-clip .mk button{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--wms-border2);background:var(--wms-surface);color:inherit;border-radius:8px;min-height:34px;padding:0 9px;cursor:pointer}
 .sc-clip time{font-variant-numeric:tabular-nums;color:var(--wms-muted);margin-right:6px;font-weight:400}.sc-clip .mk .bad{border-color:var(--bad);color:var(--bad);background:var(--badb)}.sc-clip .mk .ok{border-color:var(--ok);color:var(--ok);background:var(--okb)}
+/* หน้าให้ 3PL ส่งไฟล์ (send.html) */
+.sc-out{display:flex;align-items:center;gap:12px;background:#0F172A;color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}.sc-out img{border-radius:10px}.sc-out h1{font-size:18px;margin:0}.sc-out p{font-size:13px;margin:2px 0 0;opacity:.85}
+.sc-outm{max-width:1120px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom));display:grid;gap:12px}.sc-outm>div:empty{display:none}.sc-outm #x-all{display:grid;gap:12px}.sc-outm #x-all>div:empty{display:none}
+.sc-who{margin:0;max-width:320px}.sc-sendb{position:sticky;bottom:0;z-index:5;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:10px 14px}.sc-sendb .sc-row{margin:0}
+.sc-help{border:1px solid var(--wms-border);border-radius:12px}.sc-help ul{margin:0;padding:0 14px 4px 34px;line-height:1.7}.sc-help p{margin:0;padding:6px 14px 12px}
 .sc-toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:1200;max-width:92vw;padding:10px 18px;border-radius:12px;background:#0F172A;color:#fff;font-weight:600;opacity:0;visibility:hidden;transition:opacity .15s,transform .15s}
 .sc-toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.sc-toast.bad{background:var(--bad-s);color:#fff}
 
@@ -221,5 +237,7 @@ html.sc-wide [data-team-bar]{display:none}
   .sc-lane{grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}.sc-cells{grid-column:1/-1}
   .sc-t .w,.sc-t .so{display:none}.sc-t th,.sc-t td{padding:7px 8px}.sc-t td small{display:block}#v-test .sc-t td{white-space:nowrap}
   .sc-bar .inp{max-width:none;flex-basis:100%}
+  .sc-gr{grid-template-columns:minmax(0,1fr) 84px;gap:6px 10px;padding:10px 12px}.sc-gr .ln{display:none}.sc-gr .nm{grid-column:1/-1;grid-row:1}.sc-gr .lb{grid-column:1;grid-row:2}.sc-gr .ac{grid-column:2;grid-row:2}.sc-gr .sk{grid-column:1;grid-row:3}.sc-gr .qt{grid-column:2;grid-row:3}.sc-gr .inp{min-height:44px;font-size:16px}
+  .sc-hint button{min-height:44px}.sc-sn .chip{min-height:40px;min-width:44px}.sc-gh .btn{margin-left:0}
 }
 @media print{.no-print,.sc-verd,.sc-strip,.sc-mini,#sc-toast,.sc-sim{display:none!important}.sc-sheet{grid-template-columns:repeat(3,1fr)}.sc-bc{break-inside:avoid}.pan{border:0}}

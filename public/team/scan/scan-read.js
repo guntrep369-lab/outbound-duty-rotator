@@ -1,12 +1,14 @@
 /**
- * @file scan-read.js — อ่านไฟล์ออเดอร์ (แบบฟอร์มของเรา หรือตารางที่โลจิสใช้อยู่) → ใบที่ต้องตรวจ
+ * @file scan-read.js — อ่านไฟล์ออเดอร์ (แบบฟอร์มของเรา · ตารางโลจิส · tem เดิมของ 3PL) → ใบที่ต้องตรวจ + จุดที่ต้องแก้
  *
- * ScanRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', cars: ['KEX']})
- *   → {labels, names, bad, warn, other, rows, drop, days}  หรือ {err}
+ * ScanRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', cars: ['KEX'], fix: {จุด: {s, q, t, c, off}}, known: {รหัส: ชื่อ}})
+ *   → {labels, names, issues, bad, warn, other, sum, rows, drop, days}  หรือ {err}
  *   labels = [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note}] — รูปเดียวกับที่ scan_load รับ
- *   bad  = [ข้อความ] แถวที่ข้อมูลไม่ครบ — ใบที่มีแถวเสียแม้แถวเดียวไม่เอาเข้าทั้งใบ (ไม่งั้นของขาดแล้วจอบอกว่าครบ)
- *   other = {ขนส่งอื่น: จำนวนแถว} ยังไม่เปิดใช้ ไม่เก็บ · drop = หัวคอลัมน์ที่ไม่เอาเข้า
+ *   issues = [{key, line, need: {s|q|t|c}, why, s, q, t, c, so, car, name, raw, two, on, ok}] ทุกจุดที่ติด (ทุกขนส่ง) · ok = แก้แล้ว (มาจาก fix)
+ *     ใบที่ยังมีจุดติดแม้จุดเดียวไม่เอาเข้าทั้งใบ (ไม่งั้นของขาดแล้วจอบอกว่าครบ) · bad = ข้อความของจุดที่ยังติด เฉพาะขนส่งที่เปิดใช้
+ *   other = {ขนส่งอื่น: จำนวนแถว} ยังไม่เปิดใช้ ไม่เก็บ · sum = {ขนส่ง: {l: ใบ, q: ชิ้น, w: ใบที่ยังติด}} · drop = หัวคอลัมน์ที่ไม่เอาเข้า
  *
+ * tem เดิม: รหัสอยู่ในวงเล็บท้ายชื่อ (คอลัมน์ Item) · ของหลายอย่างอยู่ช่องเดียวกันคนละบรรทัด จำนวนก็คนละบรรทัด · คอลัมน์ Name คือชื่อลูกค้า
  * ชื่อ เบอร์ ที่อยู่ลูกค้า ตัดทิ้งตรงนี้ ในเบราว์เซอร์ ก่อนส่งไปไหนทั้งนั้น: หยิบเฉพาะคอลัมน์ใน COL และลบเบอร์โทรที่ปนในหมายเหตุ
  */
 (function (G) {
@@ -15,11 +17,13 @@
   /* หัวตารางที่รู้จัก (ตัดช่องว่าง จุด ขีด แล้วเทียบ) — ตรงทั้งคำก่อน ค่อยหาที่มีคำนั้นอยู่ข้างใน · เรียงตามที่ต้องจับก่อน */
   const COL = {
     trk: ['tracking', 'trackingno', 'trackingnumber', 'เลขพัสดุ', 'เลขแทรคกิ้ง', 'แทรค'], to: ['เลื่อนไปวันที่', 'เลื่อนไป'], day: ['วันที่ส่ง', 'วันที่', 'date', 'orderdate'],
-    car: ['ขนส่ง', 'supขนส่ง', 'sup', 'courier'], so: ['เลขออเดอร์', 'orderid', 'orderno', 'เลขorder', 'order', 'ออเดอร์'], sku: ['รหัสสินค้า', 'sku', 'รหัสsku'],
-    qty: ['จำนวน', 'qty', 'sumof', 'จน'], name: ['ชื่อสินค้า', 'แบรนด์'], size: ['ขนาด', 'size', 'ไซซ์', 'ไซส์'], st: ['สถานะ', 'status'],
-    box: ['กล่องที่'], type: ['ประเภท'], truck: ['ชื่อรถ', 'consign'], note: ['หมายเหตุ', 'note', 'remark'],
+    car: ['ขนส่ง', 'supขนส่ง', 'sup', 'courier'], so: ['เลขออเดอร์', 'orderid', 'orderno', 'เลขorder', 'order', 'ออเดอร์'], sku: ['รหัสสินค้า', 'sku', 'รหัสsku', 'skuid', 'productcode', 'itemcode'],
+    qty: ['จำนวน', 'qty', 'sumof', 'จน'], name: ['ชื่อสินค้า', 'แบรนด์', 'item', 'items', 'รายการสินค้า', 'รายการ', 'สินค้า', 'productname', 'product'], size: ['ขนาด', 'size', 'ไซซ์', 'ไซส์'], st: ['สถานะ', 'status'],
+    box: ['กล่องที่'], type: ['ประเภท'], truck: ['ชื่อรถ'], con: ['consign', 'consignno'], note: ['หมายเหตุ', 'note', 'remark'],
   };
   const HEAD = ['วันที่ส่ง', 'ขนส่ง', 'เลขออเดอร์', 'Tracking', 'รหัสสินค้า', 'จำนวน', 'ชื่อสินค้า', 'สถานะ', 'เลื่อนไปวันที่', 'กล่องที่', 'ประเภท', 'ชื่อรถ', 'หมายเหตุ'];
+  /* คำสั้น / คำกว้าง ต้องตรงทั้งหัว (ไม่งั้น 'เลขรายการ' กลายเป็นชื่อสินค้า) */
+  const WHOLE = ['item', 'items', 'รายการ', 'สินค้า', 'product'];
   const PEOPLE = /ลูกค้า|ผู้รับ|โทร|เบอร์|ที่อยู่|customer|phone|tel|address|email|อีเมล|ไลน์|line/i;
 
   const S = (v) => String(v === null || v === undefined ? '' : v).trim();
@@ -28,13 +32,16 @@
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (y, m, d) => { const x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? y + '-' + pad(m) + '-' + pad(d) : ''; };
 
-  /** วันที่จาก Excel (เลขลำดับวัน / Date) หรือข้อความ 27/12/2026 · 27/12/2569 · 27/12 · 2026-12-27 → 'YYYY-MM-DD' ('' = อ่านไม่ออก) */
+  const MON = [/^(jan|ม\.?ค|มกรา)/i, /^(feb|ก\.?พ|กุมภา)/i, /^(mar|มี\.?ค|มีนา)/i, /^(apr|เม\.?ย|เมษา)/i, /^(may|พ\.?ค|พฤษภา)/i, /^(jun|มิ\.?ย|มิถุนา)/i, /^(jul|ก\.?ค|กรกฎา)/i, /^(aug|ส\.?ค|สิงหา)/i, /^(sep|ก\.?ย|กันยา)/i, /^(oct|ต\.?ค|ตุลา)/i, /^(nov|พ\.?ย|พฤศจิกา)/i, /^(dec|ธ\.?ค|ธันวา)/i];
+  /** วันที่จาก Excel (เลขลำดับวัน / Date) หรือข้อความ 27/12/2026 · 27/12/2569 · 27/12 · 2026-12-27 · 25 Dec 2026 · 25 ธ.ค. 69 → 'YYYY-MM-DD' ('' = อ่านไม่ออก) */
   function dayOf(v, today) {
     if (v === '' || v === null || v === undefined) return '';
     if (v instanceof Date) return isNaN(v) ? '' : iso(v.getFullYear(), v.getMonth() + 1, v.getDate());
     if (typeof v === 'number') { if (v < 40000 || v > 80000) return ''; const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5); return d.toISOString().slice(0, 10); }
     const s = S(v), year = (y) => (y > 2400 ? y - 543 : y < 60 ? 2000 + y : y < 100 ? 1957 + y : y);
     let m = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/.exec(s); if (m) return iso(year(+m[1]), +m[2], +m[3]);
+    m = /^(\d{1,2})[\s\-\/.]*([A-Za-z\u0E01-\u0E4E][A-Za-z.\u0E01-\u0E4E]*)[\s\-\/.,]*(\d{2,4})?/.exec(s);
+    if (m) { const k = MON.findIndex((x) => x.test(m[2])); return k < 0 ? '' : iso(m[3] ? year(+m[3]) : +today.slice(0, 4), k + 1, +m[1]); }
     m = /^(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{2,4}))?/.exec(s); if (!m) return '';
     return iso(m[3] ? year(+m[3]) : +today.slice(0, 4), +m[2], +m[1]);
   }
@@ -51,7 +58,7 @@
       Object.keys(COL).forEach((k) => { const j = COL[k].map((a) => H.findIndex((h, i) => !used.has(i) && h === a)).find((i) => i >= 0); if (j !== undefined) { col[k] = j; used.add(j); } });
       Object.keys(COL).forEach((k) => {
         if (col[k] !== undefined) return;
-        const j = COL[k].map((a) => H.findIndex((h, i) => !used.has(i) && a.length > 3 && h.includes(a) && !PEOPLE.test(h))).find((i) => i >= 0);
+        const j = COL[k].map((a) => H.findIndex((h, i) => !used.has(i) && a.length > 3 && !WHOLE.includes(a) && h.includes(a) && !PEOPLE.test(h))).find((i) => i >= 0);
         if (j !== undefined) { col[k] = j; used.add(j); }
       });
       if (col.so === undefined || (col.sku === undefined && col.name === undefined)) continue;
@@ -60,51 +67,134 @@
     return null;
   }
 
-  function read(mx, o) {
-    const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []);
-    if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย ขนส่ง เลขออเดอร์ Tracking รหัสสินค้า จำนวน' };
-    if (h.col.trk === undefined && h.col.car === undefined) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
-    const g = (r, k) => (h.col[k] === undefined ? '' : r[h.col[k]]), m = new Map(), broken = new Set(), names = {}, other = {}, bad = [], warn = [], days = {};
-    let rows = 0, last = {};
+  const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
+  const isCode = (c) => c.length >= 4 && /\d/.test(c) && !/^\d+(\.\d+)?(X\d+(\.\d+)?)+(CM|MM|FT)?$/.test(c) && !/^\d{1,7}$/.test(c) && !/^\d+(PCS|PC|FT|CM|MM|KG|G|IN)$/.test(c);
+  /** รหัสสินค้าที่ปนอยู่ในชื่อ → [{c: รหัส, x: ข้อความที่ต้องตัดออก}] · แบบ LNO9990000215 อยู่ตรงไหนก็ได้ · แบบอื่นต้องอยู่ในวงเล็บ */
+  function codes(name) {
+    const out = [], add = (c, x) => { c = c.replace(/\s+/g, '').toUpperCase(); if (!out.some((o) => o.c === c)) out.push({ c, x }); };
+    name.replace(/(^|[^A-Za-z0-9])([A-Za-z]{2,5}\s?\d{7,12})(?![A-Za-z0-9])/g, (m, a, c) => { add(c, c); return m; });
+    if (!out.length) name.replace(/\[\s*([A-Za-z0-9][A-Za-z0-9_-]{3,})\s*\]|\(\s*([A-Za-z0-9][A-Za-z0-9_-]{3,})\s*\)/g, (m, a, b) => { if (a || isCode(b.toUpperCase())) add(a || b, m); return m; });
+    return out;
+  }
+  /** ชื่อสะอาด: ตัดรหัสออก เว้นวรรคเดียว ขนาดกลางชื่อ (5FT) ไปไว้ท้ายเป็น '5 ฟุต' — จอยิงใช้ขนาดท้ายชื่อวาดรูปไซซ์และเตือนผิดไซซ์ */
+  function tidy(name, cut, size) {
+    let n = S(name); (cut || []).forEach((x) => { n = n.replace(x, ' '); });
+    n = n.replace(/[(\[]\s*[)\]]/g, ' ').replace(/[(\[]\s*$/, '').replace(/\s+/g, ' ').trim();
+    size = S(size); if (/^\d+(\.\d+)?$/.test(size) && +size <= 12) size += ' ฟุต';
+    if (size && n && !hasSize(n) && !n.toLowerCase().includes(size.toLowerCase())) n += ' ' + size;
+    const m = n.match(/(^|[\s(])\d+(\.\d+)?\s*(ฟุต|ft\.?|นิ้ว)(?=[\s)]|$)/ig);
+    if (m && m.length === 1) { const z = /(\d+(?:\.\d+)?)\s*(ฟุต|ft|นิ้ว)/i.exec(m[0]); n = n.replace(m[0], ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + z[1] + ' ' + (/ft/i.test(z[2]) ? 'ฟุต' : z[2]); }
+    return n.slice(0, 160);
+  }
+  const shape = (s) => s.replace(/[A-Z]/g, 'A').replace(/\d/g, '9');
+  const lines = (v) => S(v).split(/\r\n|\r|\n/).map((x) => x.trim());
+  /** '1 ชิ้น' → 1 · อ่านไม่ได้ / 0 / มีเศษ = 0 */
+  function num(v) { const n = +S(v).replace(/[๐-๙]/g, (c) => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/,/g, '').replace(/\s*(ชิ้น|pcs?\.?|ea)$/i, '') || 0; return n > 0 && n < 1000 && n % 1 === 0 ? n : 0; }
 
+  /** ของในแถว: ช่องเดียวมีได้หลายบรรทัด → [{n: ชื่อ, s: รหัส, q, why, need, raw, two}] · จำนวนบรรทัดไม่เท่ากับของ = ไม่เดา ให้คนใส่ */
+  function split(g, r) {
+    const A = lines(g(r, 'sku')).filter(Boolean), Q = lines(g(r, 'qty')), F = Q.filter(Boolean), raw = F.join(' / ');
+    let N = lines(g(r, 'name')).filter(Boolean);
+    if (A.length <= 1 && (A.length || !N.length)) N = [N.join(' ')];
+    else if (!A.length) {                                                     // บรรทัดที่มีแต่รหัส = รหัสของบรรทัดบน
+      N = N.reduce((a, x) => { const c = codes(x); if (a.length && c.length === 1 && !tidy(x, [c[0].x]) && !codes(a[a.length - 1]).length) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, []);
+    }
+    const n = Math.max(A.length, A.length > 1 ? 0 : N.length, 1), pos = Q.length === n ? Q : F.length === n ? F : null, size = n === 1 ? g(r, 'size') : '';
+    return Array.from({ length: n }, (_, i) => {
+      const name = A.length > 1 && N.length !== n ? '' : N[i] || '', c = A.length ? [] : codes(name), s = A.length ? U(A[i]) : c.length === 1 ? c[0].c : '', q = pos ? num(pos[i]) : 0, why = [], need = {};
+      if (!s) { need.s = 1; why.push(c.length > 1 ? 'มี ' + c.length + ' รหัสในบรรทัดเดียว' : 'ขาดรหัสสินค้า'); }
+      if (!q) { need.q = 1; why.push(!F.length ? 'ไม่มีจำนวน' : pos ? 'จำนวนไม่ถูกต้อง' : 'ของ ' + n + ' อย่าง แต่มีจำนวน ' + F.length + ' ตัว'); }
+      return { n: tidy(name, c.map((x) => x.x), size), s, q, why, need, raw: need.q ? raw : '', two: c.length > 1 ? c.map((x) => x.c) : null };
+    });
+  }
+  /** เลขงานวิ่งต่อกัน (…0001, 0002) แล้วมีเลขหาย = อาจตกไปทั้งงาน → [เลขที่หาย] */
+  function gaps(list) {
+    const m = {}, out = [];
+    list.forEach((v) => { const x = /^(.*?)(\d{4})$/.exec(S(v)); if (x) (m[x[1]] = m[x[1]] || new Set()).add(+x[2]); });
+    Object.keys(m).forEach((k) => {
+      const a = Array.from(m[k]).sort((x, y) => x - y), lo = a[0] <= 5 ? 1 : a[0], hi = a[a.length - 1], miss = []; if (a.length < 3 || hi - lo + 1 > a.length * 1.5) return;
+      for (let i = lo; i <= hi; i++) if (!m[k].has(i)) miss.push(k + String(i).padStart(4, '0')); out.push.apply(out, miss);
+    });
+    return out;
+  }
+
+  function read(mx, o) {
+    const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []), fix = o.fix || {}, known = o.known || {};
+    if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย ขนส่ง เลขออเดอร์ Tracking รหัสสินค้า (หรือ Item) จำนวน' };
+    if (h.col.trk === undefined && h.col.car === undefined) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
+    const g = (r, k) => (h.col[k] === undefined ? '' : r[h.col[k]]), m = new Map(), broken = new Set(), names = {}, other = {}, issues = [], warn = [], days = {}, R = [], sum = {}, lost = [];
+
+    /* ── รอบแรก: แต่ละแถวมีอะไร ── */
     mx.slice(h.at + 1).forEach((r, i) => {
-      const line = h.at + 2 + i;
       if (!r || !['so', 'trk', 'sku', 'name'].some((k) => S(g(r, k)))) return;
-      rows++;
-      let sku = U(g(r, 'sku')), name = S(g(r, 'name')).replace(/\s+/g, ' ');
-      if (!sku) { const b = /\[\s*([A-Z0-9][A-Z0-9_-]{3,})\s*\]/i.exec(name) || /\(\s*([A-Z0-9][A-Z0-9_-]*\d[A-Z0-9_-]{2,})\s*\)/i.exec(name); if (b) { sku = b[1].toUpperCase(); name = name.replace(b[0], ' ').replace(/\s+/g, ' ').trim(); } }
-      let size = S(g(r, 'size')); if (/^\d+(\.\d+)?$/.test(size) && +size <= 12) size += ' ฟุต';
-      if (size && name && !hasSize(name) && !name.toLowerCase().includes(size.toLowerCase())) name += ' ' + size;
-      const so = U(g(r, 'so')), rawTrk = g(r, 'trk'), trk = U(rawTrk).replace(/\s+/g, ''), q = +S(g(r, 'qty')).replace(/,/g, '').replace(/\s*ชิ้น$/, ''), st = S(g(r, 'st'));
-      const car = h.col.car === undefined ? cars[0] : carOf(g(r, 'car'));
-      if (car && !cars.includes(car)) { other[car] = (other[car] || 0) + 1; return; }
-      const lost = (typeof rawTrk === 'number' && rawTrk > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk);
-      const miss = !car ? 'ขาดขนส่ง' : !trk ? 'ขาด Tracking' : lost ? 'Tracking เพี้ยน (Excel ตัดเลขท้าย) ให้ตั้งช่องเป็นข้อความ' : !sku ? 'ขาดรหัสสินค้า' : !(q > 0 && q < 1000 && q % 1 === 0) ? 'จำนวนไม่ถูกต้อง' : '';
-      if (miss) { bad.push('แถว ' + line + ' ' + miss + (trk && !lost ? ' ใบ ' + trk : so ? ' ออเดอร์ ' + so : '')); if (trk && !lost) broken.add(trk); return; }
-      const day = dayOf(g(r, 'day'), today) || today;
-      let u = m.get(trk);
-      if (!u) { u = { id: trk, code: trk, so, car, lab: '', truck: '', day, items: [], multi: false, st: 'wait', to: '', note: '', n: 0, off: 0 }; m.set(trk, u); }
-      else if (so && u.so && u.so !== so) { bad.push('แถว ' + line + ' Tracking ซ้ำกับออเดอร์ ' + u.so + ' ใบ ' + trk); broken.add(trk); return; }
-      const it = u.items.find((x) => x.s === sku); if (it) it.q += q; else u.items.push({ s: sku, q });
-      if (name) names[sku] = name; else if (!names[sku]) names[sku] = '';
-      const note = noPhone(g(r, 'note')); if (note && !u.note.includes(note)) u.note = (u.note ? u.note + ' / ' : '') + note;
-      u.n++; if (day > u.day) u.day = day;
-      if (/ยกเลิก|cancel/i.test(st)) { u.st = 'cancel'; u.off++; } else if (/เลื่อน|postpone/i.test(st)) { if (u.st !== 'cancel') u.st = 'post'; u.to = dayOf(g(r, 'to'), today) || u.to; u.off++; }
+      const line = h.at + 2 + i, raw = g(r, 'trk'), trk = U(raw).replace(/\s+/g, ''), cell = g(r, 'day'), day = dayOf(cell, today);
+      if (S(cell) && !day) lost.push(line);
+      R.push({ line, so: U(g(r, 'so')), trk, car: h.col.car === undefined ? cars[0] : carOf(g(r, 'car')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), note: noPhone(g(r, 'note')), con: S(g(r, 'con')),
+        lost: (typeof raw === 'number' && raw > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk), items: split(g, r) });
+    });
+    if (!R.length) return { err: 'ชีตนี้ยังว่างอยู่' };
+
+    /* ── รหัสหน้าตาไม่เหมือนตัวอื่นทั้งไฟล์ = น่าจะพิมพ์ตกหรือเกิน ── */
+    const cnt = {}; let all = 0; R.forEach((r) => r.items.forEach((x) => { if (x.s) { all++; cnt[shape(x.s)] = (cnt[shape(x.s)] || 0) + 1; } }));
+    const std = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], strict = all >= 5 && cnt[std] >= all * 0.8;
+
+    /* ── รอบสอง: เอาที่คนแก้มาใส่ แล้วรวมเป็นใบ ── */
+    const ask = (r, key, need, why, x) => {
+      const f = fix[key] || {}, u = Object.assign({ key, line: r.line, need, why, s: '', q: 0, t: r.lost ? '' : r.trk, c: r.car, so: r.so, car: r.car, name: '', raw: '', two: null, off: !!f.off }, x);
+      if (f.s && need.s) u.s = U(f.s); if (f.q && need.q) u.q = num(f.q); if (f.t && need.t) u.t = U(f.t).replace(/\s+/g, ''); if (f.c && need.c) u.c = f.c;
+      u.ok = u.off || Object.keys(need).every((k) => (k === 's' ? f.s && /^[A-Z0-9][A-Z0-9._\/-]{2,59}$/.test(u.s) : k === 'q' ? u.q : k === 't' ? f.t && u.t.length >= 3 && u.t.length <= 60 : CARS.includes(u.c)));
+      issues.push(u); return u;
+    };
+    const tally = (car) => sum[car] || (sum[car] = { l: 0, q: 0, w: 0 });
+    R.forEach((r) => {
+      let car = r.car, trk = r.trk, stop = false;
+      if (!car) { const u = ask(r, r.line + '.c', { c: 1 }, 'ขาดขนส่ง'); if (u.off) return; if (u.ok) car = u.c; else stop = true; }
+      const first = (r.items.find((x) => x.n) || {}).n || '';
+      if (!trk || r.lost) { const u = ask(r, r.line + '.t', { t: 1 }, trk ? 'Tracking เพี้ยน (Excel ตัดเลขท้าย)' : 'ขาด Tracking', { car, name: first }); if (u.off) return; if (u.ok) trk = u.t; else { stop = true; trk = ''; } }
+      let L = trk && m.get(trk);
+      if (L && r.so && L.so && L.so !== r.so) {
+        const u = ask(r, r.line + '.t', { t: 1 }, 'Tracking ซ้ำกับออเดอร์ ' + L.so, { car, name: first }); if (u.off) return;
+        if (u.ok && u.t !== trk) { trk = u.t; L = m.get(trk); if (L && L.so !== r.so) { u.ok = false; broken.add(trk); stop = true; } } else { u.ok = false; broken.add(trk); stop = true; }
+      }
+      const got = [];
+      r.items.forEach((x, i) => {
+        const need = Object.assign({}, x.need), why = x.why.slice();
+        if (x.s && strict && shape(x.s) !== std && !known[x.s]) { need.s = 1; why.push('รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก'); }
+        let s = x.s, q = x.q;
+        if (why.length) { const u = ask(r, r.line + '.' + i, need, why.join(' · '), { car, t: trk, s, q, name: x.n, raw: x.raw, two: x.two }); if (u.off) return; if (!u.ok) { stop = true; return; } s = u.s; q = u.q; }
+        if (x.n) { if (!names[s] || (/^แถม/.test(names[s]) && !/^แถม/.test(x.n))) names[s] = x.n; } else if (!names[s]) names[s] = '';
+        got.push({ s, q });
+      });
+      if (trk && stop) broken.add(trk);
+      if (car && !cars.includes(car)) other[car] = (other[car] || 0) + 1;
+      if (!trk) { if (car) tally(car).w++; return; }
+      if (!L) { L = { id: trk, code: trk, so: r.so, car, lab: '', truck: '', day: r.day, items: [], multi: false, st: 'wait', to: '', note: '', n: 0, off: 0, line: r.line }; m.set(trk, L); }
+      got.forEach((x) => { const it = L.items.find((y) => y.s === x.s); if (it) { it.q += x.q; warn.push('ใบ ' + trk + ' มี ' + (names[x.s] || x.s) + ' ซ้ำ นับรวมเป็น ' + it.q); } else L.items.push(x); });
+      if (r.note && !L.note.includes(r.note)) L.note = (L.note ? L.note + ' / ' : '') + r.note;
+      L.n++; if (r.day > L.day) L.day = r.day;
+      if (/ยกเลิก|cancel/i.test(r.st)) { L.st = 'cancel'; L.off++; } else if (/เลื่อน|postpone/i.test(r.st)) { if (L.st !== 'cancel') L.st = 'post'; L.to = r.to || L.to; L.off++; }
     });
 
     const labels = [];
     m.forEach((u) => {
-      if (broken.has(u.id)) return;
+      const on = cars.includes(u.car), t = tally(u.car);
+      if (broken.has(u.id)) { t.w++; return; }
+      if (!u.items.length) return;                                            // ตัดออกหมดทุกบรรทัด
       if (u.off && u.off < u.n) warn.push('ใบ ' + u.id + ' แจ้ง' + (u.st === 'cancel' ? 'ยกเลิก' : 'เลื่อน') + 'ไม่ครบทุกแถว ถือว่าทั้งใบ');
       u.items.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
       u.note = u.note.slice(0, 200); if (u.st !== 'post') u.to = '';
-      delete u.n; delete u.off;
-      if (u.items.length > 60 || u.items.some((x) => x.q > 999)) { bad.push('ใบ ' + u.id + ' ของเยอะผิดปกติ'); return; }
-      days[u.day] = (days[u.day] || 0) + 1;
-      labels.push(u);
+      if (u.items.length > 60 || u.items.some((x) => x.q > 999)) { issues.push({ key: u.line + '.x', line: u.line, need: {}, why: 'ของเยอะผิดปกติ', t: u.id, c: u.car, car: u.car, so: u.so, name: '', raw: '', two: null, s: '', q: 0, ok: false, off: false }); t.w++; return; }
+      u.items.forEach((x) => { if (x.q >= 20) warn.push('ใบ ' + u.id + ' มี ' + (names[x.s] || x.s) + ' ถึง ' + x.q + ' ชิ้น เช็กว่าถูกไหม'); });
+      t.l++; t.q += u.items.reduce((a, x) => a + x.q, 0);
+      delete u.n; delete u.off; delete u.line;
+      if (!on) return;
+      days[u.day] = (days[u.day] || 0) + 1; labels.push(u);
     });
-    if (!rows) return { err: 'ชีตนี้ยังว่างอยู่' };
-    return { labels, names, bad, warn, other, rows, drop: h.drop, days };
+    issues.forEach((u) => { u.on = !u.car || cars.includes(u.car); });
+    const miss = gaps(R.map((r) => r.con)); if (miss.length) warn.unshift('เลขงานข้าม อาจตกไป ' + miss.length + ' งาน: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ' …' : ''));
+    if (lost.length) warn.unshift('อ่านวันที่ไม่ออก ' + lost.length + ' แถว ถือเป็นวันนี้');
+    const text = (u) => 'แถว ' + u.line + ' ' + u.why + (u.t ? ' ใบ ' + u.t : u.so ? ' ออเดอร์ ' + u.so : '');
+    return { labels, names, issues, bad: issues.filter((u) => u.on && !u.ok).map(text), warn, other, sum, rows: R.length, drop: h.drop, days };
   }
 
   /** ข้อความที่ก๊อปจาก Excel / Google Sheet (คั่นด้วย tab) → ตาราง · รองรับช่องที่มีขึ้นบรรทัดใหม่ในเครื่องหมายคำพูด */
@@ -122,5 +212,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { read, head, paste, dayOf, carOf, noPhone, HEAD, PEOPLE };
+  G.ScanRead = { read, head, paste, dayOf, carOf, noPhone, codes, tidy, hasSize, HEAD, PEOPLE, CARS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,9 +43,11 @@
   const LABEL = '<svg viewBox="0 0 300 200" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><rect x="4" y="4" width="292" height="192" rx="12"/><path d="M4 58h292"/><path d="M24 32h110M230 32h46" stroke-width="9" stroke-linecap="round"/>' +
     [28, 38, 54, 62, 76, 88, 96, 112, 122, 138, 146, 160, 174, 182, 198, 208, 222, 232, 246, 258, 268].map((x, i) => '<path d="M' + x + ' 80v72" stroke-width="' + (i % 3 ? 4 : 8) + '"/>').join('') + '<path d="M70 174h160" stroke-width="8" stroke-linecap="round"/></svg>';
 
-  const nm = (db, sku) => C.prod(db, sku).n;
-  const name2 = (db, sku) => { const p = C.prod(db, sku); return '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : ''); };
-  const two = (db, sku) => { const p = C.prod(db, sku); return esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : ''); };
+  /* ชื่อซ้ำหลายรหัส (ไฟล์ไม่บอกไซซ์) ต่อเลขท้ายรหัสให้แยกออก */
+  const tail = (db, sku) => { const z = C.twin(db, sku); return z ? '…' + z : ''; };
+  const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : ''); };
+  const name2 = (db, sku) => { const p = C.prod(db, sku); return '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (tail(db, sku) ? ' <i class="sc-code">' + esc(tail(db, sku)) + '</i>' : ''); };
+  const two = (db, sku) => { const p = C.prod(db, sku); return esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (tail(db, sku) ? '<br><b class="sc-code">' + esc(tail(db, sku)) + '</b>' : ''); };
   const cut = (n) => (n > 6);
 
   function items(db, u, last, pop) {

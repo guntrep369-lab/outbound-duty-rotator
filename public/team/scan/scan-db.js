@@ -10,7 +10,9 @@
  *   load(p, rev) → {sum} (p.dry = ดูก่อน) หรือ delta + {sum}
  *   match(บาร์โค้ด, รหัส | '', rev) · conf(p, rev) → delta
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
- * delta = {rev, full, now, conf, labels, items: [{s, n}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}]}
+ *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
+ * ScanDB.outside(รหัสในลิงก์) → {send(ก้อน | ไม่ส่ง) → {names, sent}} สำหรับหน้า send.html ที่ไม่ล็อกอิน
+ * delta = {rev, full, now, conf, labels, items: [{s, n}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}]}
  */
 (function (G) {
   'use strict';
@@ -35,6 +37,8 @@
       conf: (p, rev) => rpc('scan_conf', { p, p_rev: rev || 0 }),
       story: (id) => rpc('scan_story', { p_id: id }),
       find: (q) => rpc('scan_find', { p_q: q }),
+      link: (k) => rpc('scan_link_set', k === undefined ? {} : { p_token: k }),
+      inbox: (id, drop) => rpc('scan_inbox_get', { p_id: id, p_drop: !!drop }),
       onChange: (fn) => (team.onTables ? team.onTables(['scan_state'], fn) : function () {}),
     };
   }
@@ -42,7 +46,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], prune: '' });
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, prune: '' });
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -65,13 +69,18 @@
 
     /** แถวที่ส่งให้หน้าเว็บ: ตัดช่องว่างออกแบบเดียวกับ jsonb_strip_nulls */
     function row(u) { const o = {}; Object.keys(u).forEach((k) => { if (u[k] !== null && u[k] !== undefined && !['up_at', 'chg_no', 'who'].includes(k)) o[k] = u[k]; }); return clone(o); }
+    /** ไฟล์จาก 3PL ที่ยังไม่รับทุกไฟล์ เรียงตามที่ส่ง · old = ส่งก่อนอันที่รับล่าสุด (ไม่ซ่อน เพราะอาจมีใบที่ยังไม่เข้า) */
+    function waiting(now) {
+      const X = S.X || [], took = (b) => S.F.some((f) => f.id === b.id), last = X.filter(took).map((b) => b.at).sort().pop() || '';
+      return X.filter((b) => Date.parse(b.at) > now - 3 * 864e5 && !took(b)).slice(0, 20).map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, old: b.at < last }));
+    }
     function delta(rev) {
       const v = rev > S.rev || !(rev > 0) ? 0 : rev, now = clock(), d = C().dayOf(now), back = C().dayOf(now - 14 * 864e5), pick = (o) => Object.keys(o).sort(rank).map((k) => o[k]).filter((x) => x.rev > v);
       return { rev: S.rev, full: v === 0, conf: clone(S.conf), now: iso(now),
         labels: pick(S.L).filter((l) => v || l.pull || l.chg || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back && d)).map(row),
         items: pick(S.I).map((x) => ({ s: x.sku, n: x.name })),
         bars: pick(S.B).filter((b) => v || b.sku || !b.skip).map((b) => { const o = row(b); delete o.rev; return o; }),
-        files: S.F.filter((f) => !v || f.rev > v).slice(-5).reverse().map((f) => ({ at: f.at, by: f.by, name: f.name })) };
+        files: S.F.filter((f) => !v || f.rev > v).slice(-5).reverse().map((f) => ({ at: f.at, by: f.by, name: f.name })), inbox: waiting(now) };
     }
     function bar(code, o, rev) {
       const b = S.B[code];
@@ -227,6 +236,34 @@
         await member(); read(); const s = C().up(q); if (s.length < 4) return [];
         return Object.keys(S.L).map((k) => S.L[k]).filter((l) => l.code.includes(s) || l.so.includes(s)).sort((a, b) => rank(b.up_at, a.up_at) || rank(a.id, b.id)).slice(0, 20).map((l) => Object.assign(row(l), { who: l.who }));
       },
+      link: async function (k) {
+        const m = await me(true); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501'); read();
+        if (k !== undefined && k !== null) { k = String(k).trim(); if (k && (k.length < 24 || k.length > 200)) throw fail('รหัสลิงก์สั้นไป'); S.K = k ? { k, at: iso(clock()), by: m.name, used: null } : null; keep(); }
+        return S.K ? { at: S.K.at, by: S.K.by, used: S.K.used } : {};
+      },
+      inbox: async function (id, drop) {
+        await me(!!drop); read(); const b = (S.X || []).find((x) => x.id === id);
+        if (drop) { S.X = (S.X || []).filter((x) => x.id !== id); S.rev++; keep(); fire(); return {}; }
+        if (!b) throw fail('ไฟล์นี้ถูกลบไปแล้ว'); return Object.assign(clone(b.p), { id: b.id, at: b.at, who: b.who, name: b.name });
+      },
+      /** คนนอกที่มีลิงก์ (ไม่เช็กสมาชิก เช็กรหัส) */
+      send: async function (k, p) {
+        read(); const now = clock(), cut = (v, n) => (v === undefined || v === null ? undefined : String(v).slice(0, n)), date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : undefined); S.X = S.X || [];
+        if (!S.K) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.K.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound');
+        if (p) {
+          if (!UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ'); if (!Array.isArray(p.labels) || !p.labels.length || p.labels.length > 3000) throw fail('ไฟล์ต้องมี 1–3000 ใบ');
+          if (!S.X.some((b) => b.id === p.id)) {
+            if (S.X.filter((b) => Date.parse(b.at) > now - 864e5).length >= 40) throw fail('วันนี้ส่งครบ 40 ไฟล์แล้ว โทรหาทีม Outbound');
+            const L = p.labels.map((x) => { const id = C().up(x.id), car = String(x.car || '').trim(), items = tidy(x.items); if (!id || id.length > 60 || !car || car.length > 40 || !items) throw fail('ยังมีใบที่ข้อมูลไม่ครบ'); return clone({ id, code: C().up(x.code || x.id).slice(0, 60), so: cut(x.so, 60), car, lab: cut(x.lab, 40), truck: cut(x.truck, 60), day: date(x.day), items, st: cut(x.st, 10), to: date(x.to), note: cut(x.note, 200) }); });
+            const names = {}; Object.keys(p.names || {}).forEach((s) => { if (s.trim()) names[C().up(s).slice(0, 60)] = String(p.names[s] || '').trim().slice(0, 160); });
+            S.rev++; S.X.push({ id: p.id, at: iso(now), who: String(p.who || '').trim().slice(0, 40), name: String(p.name || '').slice(0, 120), n: L.length, p: { labels: L, names, warn: (p.warn || []).slice(0, 20).map((w) => String(w).slice(0, 200)) } });
+            S.X = S.X.filter((b) => Date.parse(b.at) > now - 14 * 864e5).slice(-100);
+          }
+          S.K.used = iso(now); keep(); fire();
+        }
+        const names = {}; Object.keys(S.I).forEach((s) => { if (S.I[s].name) names[s] = S.I[s].name; });
+        return { names, sent: S.X.slice(-8).reverse().map((b) => { const f = S.F.find((x) => x.id === b.id); return { id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, took: f ? f.at : null }; }) };
+      },
       onChange: function (fn) {
         subs.push(fn);
         const h = (e) => { if (e.key === KEY) fn('scan_state'); };
@@ -238,8 +275,22 @@
     return api;
   }
 
+  /* ══ คนนอกที่มีลิงก์ (send.html) — ไม่มีบัญชี เรียกฟังก์ชันเดียวตรง ๆ ด้วยรหัสในลิงก์ ══ */
+  function outside(token, cfg, demo) {
+    if (demo) { const m = mem(null, G.localStorage, { seed: demo }); return { mode: 'demo', send: (p) => m.send(token, p) }; }
+    return { mode: 'live', send: async function (p) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctrl ? setTimeout(() => ctrl.abort(), 45000) : 0; let r, b = null;
+      try {
+        r = await G.fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/rpc/scan_send', { method: 'POST', headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(p ? { p_token: token, p } : { p_token: token }), signal: ctrl ? ctrl.signal : undefined });
+        try { b = await r.json(); } catch (e) { b = null; }
+      } catch (e) { throw fail(e && e.name === 'AbortError' ? 'เน็ตช้าเกินไป กดส่งอีกครั้งได้ ไม่ซ้ำ' : 'ต่อเน็ตไม่ได้ กดส่งอีกครั้งได้ ไม่ซ้ำ', ''); } finally { clearTimeout(tm); }
+      if (!r.ok) throw fail(b && b.code === 'P0001' && b.message ? b.message : /^PGRST20/.test((b && b.code) || '') ? 'หน้านี้ยังไม่เปิดใช้ ติดต่อทีม Outbound' : 'ระบบไม่ตอบ ลองใหม่อีกครั้ง', (b && b.code) || 'P0001');
+      return b;
+    } };
+  }
+
   function open(team, store, opts) {
     return team.mode === 'live' ? supa(team) : mem(team, store !== undefined ? store : G.localStorage, opts);
   }
-  G.ScanDB = { open, supa, mem, KEY };
+  G.ScanDB = { open, supa, mem, outside, KEY };
 })(typeof window !== 'undefined' ? window : globalThis);

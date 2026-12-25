@@ -46,7 +46,7 @@
   /* ══ ข้อมูลในเครื่อง ══ */
   function create(o) {
     o = o || {};
-    const db = { L: [], P: {}, bar: new Map(), ev: [], cartons: {}, on: o.on || null };
+    const db = { L: [], P: {}, N: new Map(), bar: new Map(), ev: [], cartons: {}, on: o.on || null };
     Object.keys(o.products || {}).forEach((k) => addProduct(db, k, o.products[k]));
     (o.cartons || []).forEach((c) => { db.cartons['BOX-' + up(c)] = up(c); });
     db.L = (o.labels || []).map(mk); index(db);
@@ -65,6 +65,7 @@
     sku = up(sku);
     const q = db.P[sku] = Object.assign({ n: sku, bars: [] }, db.P[sku], p);
     if (!q.n) q.n = sku;
+    if (q.at !== q.n) { const N = db.N, old = N.get(q.at); if (old) old.delete(sku); if (!N.has(q.n)) N.set(q.n, new Set()); N.get(q.n).add(sku); q.at = q.n; }
     Object.assign(q, parts(q.n));
     q.bars.forEach((b) => db.bar.set(up(b), sku));
     db.bar.set(sku, sku);
@@ -85,6 +86,12 @@
   const cur = (db, st) => byId(db, st.cur);
   const sibs = (db, u) => (u.so ? (db.code.get(up(u.so)) || []).filter((x) => x.so === u.so && x !== u) : []);
   const prod = (db, sku) => db.P[sku] || (addProduct(db, sku, {}), db.P[sku]);
+  /** ชื่อเดียวกันแต่คนละรหัส (ไฟล์ไม่บอกไซซ์) → เลขท้ายที่แยกกันได้ เช่น '084' · ชื่อไม่ซ้ำใคร = '' */
+  function twin(db, sku) {
+    const N = db.N.get(prod(db, sku).n); if (!N || N.size < 2) return '';
+    for (let k = 3; k < sku.length; k++) { const z = sku.slice(-k); if (Array.from(N).every((x) => x === sku || !x.endsWith(z))) return z; }
+    return sku;
+  }
   const dead = (u) => u.st === 'cancel' || u.st === 'post';
   const todo = (u) => u.st === 'wait' || u.st === 'hold';
   const free = (u, st) => todo(u) && (!u.open || u.open === st.id);
@@ -206,6 +213,8 @@
     const pool = u ? u.items.slice().sort((a, b) => (rem(u, b.s) > 0) - (rem(u, a.s) > 0)) : wall();
     const w = p.size ? pool.find((i) => { const q = prod(db, i.s); return q.base === p.base && q.size && q.size !== p.size; }) : null;
     if (w) return setLock(db, st, t, 'size', r, { k: 'bad', t: 'ผิดไซซ์', s: '', got: r.key, want: w.s }, 'ผิดไซซ์ ต้อง ' + sizeSay(prod(db, w.s)), Object.assign(o, { x: { want: w.s } }));
+    const z = twin(db, r.key) && pool.find((i) => prod(db, i.s).n === p.n);
+    if (z) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'คนละรหัส', s: 'ชื่อเหมือนกัน ดูเลขท้ายรหัส', got: r.key, want: z.s }, 'คนละรหัส เอาออก', Object.assign(o, { x: { want: z.s } }));
     const m = u && u.items.find((i) => rem(u, i.s) > 0);
     return setLock(db, st, t, 'item', r, { k: 'bad', t: u ? 'ไม่ใช่ของใบนี้' : 'ไม่มีช่องไหนต้องใช้ตัวนี้', s: 'เอาชิ้นนี้ออก', got: r.key }, 'ผิด เอาออก', Object.assign(o, m ? { x: { want: m.s } } : {}));
   }
@@ -459,6 +468,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, base, idle, fits,
+  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, base, idle, fits,
     findAll, codesIn, change, lanes, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

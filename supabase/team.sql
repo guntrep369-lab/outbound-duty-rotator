@@ -4014,6 +4014,7 @@ end $$;
 --     การบวก rev ล็อกแถวนี้ไว้จนจบคำสั่ง = ทุกเครื่องเข้าคิวทีละคำสั่ง ไม่มีใครข้าม rev ของใคร
 --   • อ่านได้ทุกสิทธิ์ในทีม · ยิง / โหลดไฟล์: หัวหน้า หัวหน้ากะ พนักงาน · ยกเลิก / เลื่อน / คืนใบ / ตรวจใหม่ / จับคู่บาร์โค้ด:
 --     หัวหน้า หัวหน้ากะ · ตั้งค่า: หัวหน้า
+--   • 3PL อัปไฟล์เองผ่านลิงก์ได้ (team_v26_scan_send · หน้า scan/send.html) เข้า scan_inbox รอทีมเรากดรับ ไม่แตะใบเอง
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -4096,6 +4097,28 @@ create table if not exists public.scan_bar (
 );
 create index if not exists scan_bar_sku on public.scan_bar (sku);
 
+-- ลิงก์ให้ 3PL อัปไฟล์เอง (team_v26_scan_send) — แถวเดียว เก็บแค่ค่าแฮชของรหัสในลิงก์ · ไม่มีแถว = ปิดอยู่
+create table if not exists public.scan_link (
+  id      boolean primary key default true check (id),
+  hash    text not null,
+  at      timestamptz not null default now(),
+  by      text not null default '',
+  used_at timestamptz
+);
+-- ไฟล์ที่ 3PL ส่งเข้ามา รอทีมเรากดรับ — ยังไม่แตะใบใด ๆ · กดรับ = scan_load ด้วย id เดียวกัน (มีใน scan_file = รับแล้ว)
+create table if not exists public.scan_inbox (
+  id   uuid primary key,
+  at   timestamptz not null default now(),
+  who  text not null default '' check (length(who) <= 40),            -- ชื่อคนส่งที่พิมพ์เอง
+  name text not null default '' check (length(name) <= 120),
+  n    integer not null,                                              -- กี่ใบ
+  p    jsonb not null                                                 -- {labels, names, warn} คัดเฉพาะช่องที่รู้จัก ไม่มีข้อมูลลูกค้า
+);
+create index if not exists scan_inbox_at on public.scan_inbox (at desc);
+alter table public.scan_link enable row level security;
+alter table public.scan_inbox enable row level security;
+revoke all on public.scan_link, public.scan_inbox from anon, authenticated;
+
 create table if not exists public.scan_file (
   id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
   at   timestamptz not null default now(),
@@ -4162,7 +4185,10 @@ begin
     'bars', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(b) - 'rev') order by b.code collate "C") from public.scan_bar b
       where b.rev > v and (v > 0 or b.sku is not null or not b.skip)), '[]'::jsonb),
     'files', coalesce((select jsonb_agg(jsonb_build_object('at', f.at, 'by', f.by, 'name', f.name) order by f.at desc) from
-      (select * from public.scan_file where v = 0 or rev > v order by at desc limit 5) f), '[]'::jsonb));
+      (select * from public.scan_file where v = 0 or rev > v order by at desc limit 5) f), '[]'::jsonb),
+    'inbox', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'at', i.at, 'who', i.who, 'name', i.name, 'n', i.n,      -- ที่ยังไม่รับทุกไฟล์ เรียงตามที่ส่ง · old = ส่งก่อนอันที่รับล่าสุด
+        'old', coalesce(i.at < (select max(c.at) from public.scan_inbox c join public.scan_file f on f.id = c.id), false)) order by i.at) from
+      (select * from public.scan_inbox b where b.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = b.id) order by b.at limit 20) i), '[]'::jsonb));
 end $$;
 
 -- ส่งเหตุการณ์ที่ค้าง + รับของที่เปลี่ยน ในคำสั่งเดียว
@@ -4473,6 +4499,75 @@ language sql stable security invoker set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no') order by l.up_at desc, l.id), '[]'::jsonb) from (
     select * from public.scan_label where length(btrim(p_q)) >= 4 and (strpos(code, upper(btrim(p_q))) > 0 or strpos(so, upper(btrim(p_q))) > 0) order by up_at desc, id limit 20) l
 $$;
+
+-- ── ลิงก์ให้ 3PL อัปไฟล์เอง (team_v26_scan_send) ───────────────────────────────
+--   ทีมเราไม่ต้องรอใคร: ไม่มีลิงก์ / 3PL ไม่ส่ง ก็โหลดไฟล์เองได้เหมือนเดิม
+-- หัวหน้าเปิด / เปลี่ยน / ปิดลิงก์ · p_token ไม่ส่ง = ดูสถานะ · '' = ปิด · รหัสใหม่ = ลิงก์เดิมใช้ไม่ได้ทันที
+create or replace function public.scan_link_set(p_token text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(true); k text := btrim(p_token);
+begin
+  if m.role <> 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = '42501'; end if;
+  if k = '' then delete from public.scan_link where id;
+  elsif k is not null then
+    if length(k) not between 24 and 200 then raise exception 'รหัสลิงก์สั้นไป' using errcode = 'P0001'; end if;
+    insert into public.scan_link (hash, by) values (public.team_hash(k), m.name)
+      on conflict (id) do update set hash = excluded.hash, by = excluded.by, at = now(), used_at = null;
+  end if;
+  return coalesce((select jsonb_build_object('at', l.at, 'by', l.by, 'used', l.used_at) from public.scan_link l where l.id), '{}'::jsonb);
+end $$;
+
+-- ทีมเราเปิดดูไฟล์ที่ส่งมา (→ {id, at, who, name, labels, names, warn}) · p_drop = ไม่เอา ลบทิ้ง (หัวหน้า / หัวหน้ากะ)
+create or replace function public.scan_inbox_get(p_id uuid, p_drop boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(coalesce(p_drop, false)); b public.scan_inbox;
+begin
+  if p_drop then
+    delete from public.scan_inbox where id = p_id; update public.scan_state set rev = rev + 1 where id; return '{}'::jsonb;
+  end if;
+  select * into b from public.scan_inbox where id = p_id;
+  if not found then raise exception 'ไฟล์นี้ถูกลบไปแล้ว' using errcode = 'P0001'; end if;
+  return b.p || jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name);
+end $$;
+
+-- คนนอกที่มีลิงก์ · p ว่าง = เปิดหน้า · p = {id, who, name, labels, names, warn} = ส่งไฟล์ (ส่งซ้ำ id เดิมได้ผลเดิม)
+--   → {names: {รหัส: ชื่อสินค้า} ไว้แนะนำรหัส, sent: [{id, at, who, name, n, took}]} · ไม่มีข้อมูลใบ / สต๊อก / คนในทีม ให้ดู
+create or replace function public.scan_send(p_token text, p jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare h text; v_labels jsonb; v_id uuid;
+begin
+  select hash into h from public.scan_link where id;
+  if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if p is not null then
+    if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+    if jsonb_typeof(p -> 'labels') is distinct from 'array' or jsonb_array_length(p -> 'labels') not between 1 and 3000 then raise exception 'ไฟล์ต้องมี 1–3000 ใบ' using errcode = 'P0001'; end if;
+    if length(p::text) > 1000000 then raise exception 'ไฟล์ใหญ่เกินไป' using errcode = 'P0001'; end if;
+    v_id := (p ->> 'id')::uuid;
+    if not exists (select 1 from public.scan_inbox where id = v_id) then
+      if (select count(*) from public.scan_inbox where at > now() - interval '1 day') >= 40 then raise exception 'วันนี้ส่งครบ 40 ไฟล์แล้ว โทรหาทีม Outbound' using errcode = 'P0001'; end if;
+      if exists (select 1 from jsonb_array_elements(p -> 'labels') x where team_private.scan_items(x -> 'items') is null or length(btrim(coalesce(x ->> 'id', ''))) not between 1 and 60
+          or length(btrim(coalesce(x ->> 'car', ''))) not between 1 and 40) then raise exception 'ยังมีใบที่ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+      select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', upper(btrim(x.v ->> 'id')), 'code', upper(left(btrim(coalesce(x.v ->> 'code', x.v ->> 'id')), 60)), 'so', left(x.v ->> 'so', 60), 'car', btrim(x.v ->> 'car'),
+          'lab', left(x.v ->> 'lab', 40), 'truck', left(x.v ->> 'truck', 60), 'day', substring(x.v ->> 'day' from '^\d{4}-\d{2}-\d{2}$'), 'items', team_private.scan_items(x.v -> 'items'), 'st', left(x.v ->> 'st', 10), 'to', substring(x.v ->> 'to' from '^\d{4}-\d{2}-\d{2}$'),
+          'note', left(x.v ->> 'note', 200))) order by x.n) into v_labels from jsonb_array_elements(p -> 'labels') with ordinality x(v, n);
+      update public.scan_state set rev = rev + 1 where id;                    -- ทุกเครื่องในทีมเห็นทันที
+      insert into public.scan_inbox (id, who, name, n, p) values (v_id, left(btrim(coalesce(p ->> 'who', '')), 40), left(coalesce(p ->> 'name', ''), 120), jsonb_array_length(v_labels),
+        jsonb_build_object('labels', v_labels,
+          'names', coalesce((select jsonb_object_agg(upper(left(btrim(n.k), 60)), left(btrim(coalesce(n.v, '')), 160)) from jsonb_each_text(case when jsonb_typeof(p -> 'names') = 'object' then p -> 'names' else '{}'::jsonb end) n(k, v) where btrim(n.k) <> ''), '{}'::jsonb),
+          'warn', coalesce((select jsonb_agg(left(w.v, 200)) from (select a.v from jsonb_array_elements_text(case when jsonb_typeof(p -> 'warn') = 'array' then p -> 'warn' else '[]'::jsonb end) a(v) limit 20) w), '[]'::jsonb)))
+        on conflict (id) do nothing;
+      delete from public.scan_inbox where at < now() - interval '14 days' or id not in (select i.id from public.scan_inbox i order by i.at desc limit 100);   -- ลิงก์หลุดก็กินที่ไม่เกินราว 100 MB
+    end if;
+    update public.scan_link set used_at = now() where id;
+  end if;
+  return jsonb_build_object('names', coalesce((select jsonb_object_agg(i.sku, i.name) from public.scan_item i where i.name <> ''), '{}'::jsonb),
+    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name, 'n', b.n, 'took', b.took) order by b.at desc) from
+      (select i.*, (select f.at from public.scan_file f where f.id = i.id) took from public.scan_inbox i order by i.at desc limit 8) b), '[]'::jsonb));
+end $$;
+revoke execute on function public.scan_link_set(text), public.scan_inbox_get(uuid, boolean), public.scan_send(text, jsonb) from public, anon, authenticated;
+grant execute on function public.scan_link_set(text), public.scan_inbox_get(uuid, boolean) to authenticated;
+grant execute on function public.scan_send(text, jsonb) to anon, authenticated;
 
 revoke all on all functions in schema team_private from public;
 revoke execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),
