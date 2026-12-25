@@ -161,7 +161,8 @@
       const s = V.status(u), did = ' data-id="' + esc(id) + '"', known = !!loc;
       A.dlg(code(u.code) + ' ' + tag(s[0], s[1]), vid + '<p>' + esc([u.car, u.truck, u.so, u.lab].filter(Boolean).join(' ')) + ' · ' + names(u.items) + (u.carton ? ' · กล่อง ' + esc(u.carton) : '') + (u.note ? '<br>' + esc(u.note) : '') + '</p>' + (off ? '<p class="sc-warn">เน็ตหลุด เห็นเฉพาะที่เครื่องนี้ทำ</p>' : '') +
         (line.length ? '<ul class="sc-tl">' + line.map((e) => { const x = e.x || {}; return '<li class="' + (e.no ? 'no' : '') + '"><time>' + (C.dayOf(e.t) === A.today() ? '' : C.dm(C.dayOf(e.t)) + ' ') + C.hm(e.t) + '</time><span class="sn">' + esc(e.sn || (x.src === 'file' ? 'จากไฟล์' : '')) + '</span><span class="' + (C.BAD.includes(e.k) ? 'bad' : e.k === 'done' && !e.no ? 'ok' : '') + '">' + what(e) + (e.n > 1 ? ' ' + e.n + ' ชิ้น' : '') + (x.want ? ' ต้อง ' + esc(V.nm(db(), x.want)) : '') + (x.c ? ' ' + esc(x.c) : '') + (x.why ? ' ' + esc(x.why) : '') + (x.to ? ' ไป ' + C.dm(x.to) : '') + (x.typed ? ' (พิมพ์เลข)' : '') + (e.no ? ' ไม่นับ: ' + (V.NO[e.no] || e.no) : '') + '</span></li>'; }).join('') + '</ul>' : off ? '' : '<p class="muted">ยังไม่มีการยิง</p>') +
-        (A.lead && known ? '<div class="sc-row">' + (C.dead(u) ? btn('restore', 'กลับมาส่ง', did) : btn('cancel', 'ยกเลิก', did) + btn('post', 'เลื่อนส่ง', did)) + (C.dead(u) || (!u.at && !C.have(u)) ? '' : btn('reset', 'ให้ตรวจใหม่', did)) + '</div>' : ''), true);
+        (A.lead && known ? '<div class="sc-row">' + (C.dead(u) ? btn('restore', 'กลับมาส่ง', did) : btn('cancel', 'ยกเลิก', did) + btn('post', 'เลื่อนส่ง', did)) + (C.dead(u) || (!u.at && !C.have(u)) ? '' : btn('reset', 'ให้ตรวจใหม่', did)) + '</div>' : '') +
+        (A.lead && (u.so || u.code) ? '<div class="sc-row"><a class="btn sm" href="../shiftlog/' + (A.demo ? '?team=demo' : '') + '#err=' + encodeURIComponent(u.so || u.code) + '">ลูกค้าได้ของผิด จดลงสมุดกะ</a></div>' : ''), true);
       /* คลิปสดบางเบราว์เซอร์ไม่มีความยาวในไฟล์ ต้องวิ่งไปท้ายก่อน 1 ครั้งถึงเลื่อนได้ */
       $('sc-dlg').querySelectorAll('video').forEach((v) => v.addEventListener('loadedmetadata', () => { if (isFinite(v.duration)) return; const f = () => { if (isFinite(v.duration)) { v.removeEventListener('durationchange', f); v.currentTime = 0; } }; v.addEventListener('durationchange', f); v.currentTime = 1e7; }, { once: true }));
     }
@@ -205,7 +206,10 @@
     /** กำลังไล่หาใบอยู่ (เปิดจากช่องหาใบ) — ยิงใบถัดไปได้เลย ไม่ต้องปิดก่อน */
     function look(code) { if (!looking) return false; $('a-q').value = code; looking = false; find().then(() => { if (!looking) A.close(); }); return true; }
 
-    return { match, story, closed, submit, look,
+    /** เปิดมาจากแท็บส่งผิดในสมุดกะ (#find=เลขออเดอร์) */
+    const seek = (code) => { $('a-q').value = code; looking = false; find().then(() => { if (!looking) $('a-find').scrollIntoView({ block: 'start' }); }); };      // หลายกล่อง = พาไปที่รายการ
+
+    return { match, story, closed, submit, look, seek,
       act: (k, b) => { if (ACT[k]) ACT[k](b); },
       paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = $('f-van').hidden = !A.demo; } else if (v === 'set') { setup(); if (link) drawLink(); else drawLink(true); } } };
   }

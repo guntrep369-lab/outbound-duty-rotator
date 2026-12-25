@@ -521,6 +521,16 @@ button.rc{font-family:inherit;cursor:pointer}
 .rc.on[data-g=before]{background:#f0fdf4;color:#15803d;border-color:#4ade80}
 .er-src{font-size:12px;color:var(--txt2);margin:-4px 0 12px}
 .er-gap{margin-bottom:10px}
+/* 📦 หลักฐานจากยิงตรวจสินค้า ในฟอร์มส่งผิด */
+.se{border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 11px;margin:-2px 0 12px;font-size:13px;line-height:1.55;color:var(--txt2)}
+.se b{color:var(--txt)}
+.se-r{border-top:1px solid var(--border);margin-top:7px;padding-top:7px;overflow-wrap:anywhere}
+.se-a{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px}
+.se-a a{color:var(--primary)}
+.se-t{color:var(--txt3);white-space:nowrap}
+.se-l{font-size:13.5px;line-height:1.7;margin:0 0 6px;color:var(--txt2)}
+.se-l b{color:var(--txt)}
+@media(max-width:600px){.se .btn-s{min-height:44px;font-size:14px;white-space:normal}.se-a a{padding:10px 0}}
 .er-slots{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}
 .er-slot{display:inline-flex;align-items:center;gap:4px;border:1px solid #f59e0b;background:#fff;border-radius:20px;padding:2px 3px 2px 10px;font-size:12.5px;color:#92400e;white-space:nowrap}
 .er-slot button{border:none;background:var(--wms-success);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
@@ -929,6 +939,10 @@ button.rc{font-family:inherit;cursor:pointer}
       <div><div class="er-sub">กะ</div><div id="e-shift"></div></div>
     </div>
   </section>
+  <section class="card" id="e-scan-c" hidden>
+    <div role="heading" aria-level="3" class="card-title">📦 เครื่องยิงตรวจจับได้ <span class="hint">นับแยก ไม่รวมในความแม่นยำ</span></div>
+    <div id="e-scan"></div>
+  </section>
   <section class="card" data-sec>
     <div role="heading" aria-level="3" class="card-title">📈 ย้อนหลัง 6 เดือน<button type="button" class="ph-tg ph-only no-print" aria-expanded="false" aria-label="เปิด / พับ ย้อนหลัง 6 เดือน" onclick="phTg(this)"></button></div>
     <div class="tbl-x ph-off"><table class="mtbl" id="e-trend"></table></div>
@@ -1157,6 +1171,7 @@ button.rc{font-family:inherit;cursor:pointer}
         <div class="fg"><label for="er-n">กี่ออเดอร์</label><input id="er-n" type="text" inputmode="numeric" autocomplete="off"></div>
         <div class="fg"><label for="er-sku">SKU</label><input id="er-sku" type="text" autocomplete="off"></div>
       </div>
+      <div class="se" id="er-scan" role="status" hidden></div>
       <div class="fg"><label for="er-text">เกิดอะไร <span class="hint">ถ้ามี</span></label><textarea id="er-text" rows="2" placeholder="เช่น ลูกค้าสั่ง 5FT ได้ 6FT · วางข้อความ LINE จาก Logis ได้ เลขออเดอร์เติมให้เอง"></textarea></div>
       <div class="fg"><label for="er-fix">แก้ / กันไม่ให้เกิดอีก <span class="hint">ถ้ามี</span></label><textarea id="er-fix" rows="2" placeholder="เช่น แยกโล 5FT กับ 6FT ติดป้ายสี"></textarea></div>
       <div class="f-row">
@@ -1317,6 +1332,7 @@ button.rc{font-family:inherit;cursor:pointer}
 <script src="report.js"></script>
 <script src="request.js"></script>
 <script src="workload.js"></script>
+<script src="../team-scan.js"></script><!-- ยอดกับหลักฐานจาก 📦 ยิงตรวจสินค้า -->
 <script src="shiftlog-phone.js"></script><!-- แท็บส่งผิดเป็นแถวบนมือถือ -->
 <script>
 var L=window.ShiftLog;
@@ -1635,16 +1651,45 @@ function renderOrd(){
     var r=s.rec,at=dnAttr(s),num=function(f,v){return '<input type="number" inputmode="numeric" min="0" data-f="'+f+'"'+at+
       ' value="'+(typeof v==='number'?v:'')+'" aria-label="'+(f==='orders'?'ออเดอร์':'ชิ้น')+' '+esc(s.date)+'">';};
     var ins='<label class="oxr-in">ออเดอร์ '+num('orders',r&&r.orders)+'</label><label class="oxr-in">ชิ้น '+num('pieces',r&&r.pieces)+'</label>';
-    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+'</div>';
+    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+tsBtn(s)+'</div>';
     if(!r){
       var late=L.overMin(hhmm(new Date()),WmsShifts.shift(defs(),s.date,s.shift))>0,o=dayOrders(s.date);
       return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">📦 <b>ออเดอร์วันนี้</b> · กรอกหลังจัดงานรอบ cutoff สุดท้าย'+(late?' · <b>ยังไม่กรอก</b>':'')+'</span>'+ins+
-        (o?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+o.orders+','+o.pieces+')" title="ยอดจากออเดอร์ที่เครื่องนี้ดึงไว้วันนี้">ใช้ยอดที่ดึงไว้ '+o.orders+'</button>':'')+'</div>';
+        (o?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+o.orders+','+o.pieces+')" title="ยอดจากออเดอร์ที่เครื่องนี้ดึงไว้วันนี้">ใช้ยอดที่ดึงไว้ '+o.orders+'</button>':'')+tsBtn(s)+'</div>';
     }
+    var t=tsDay(s.date);
     return '<div class="oxr ok"><span class="oxr-t">✓ <b>ออเดอร์วันนี้</b></span>'+ins+
+      (t&&t.so!==r.orders?'<span class="oxr-by" title="'+TS_TIP+'">📦 ยิงตรวจมี '+t.so+'</span>':'')+
       '<span class="oxr-by">'+esc(r.editedBy||r.by||'')+' '+hm(r.editedAt||r.at)+'</span></div>';
   });
   ssMark();
+}
+/* 📦 ยิงตรวจสินค้า (../team-scan.js) — อ่านอย่างเดียว ไม่มีข้อมูล / เน็ตหลุด = ไม่ขึ้นอะไร กรอกเองได้เหมือนเดิม
+   ยอดออเดอร์ของวัน (กดใช้เอง ไม่ลงแทน) · ที่เครื่องยิงจับได้วันนี้ · หลักฐานรายออเดอร์ในฟอร์มส่งผิด */
+var TS=window.TeamScan||null,_tsApi=null,_ts=null,_tsSig='';
+var TS_TIP='ออเดอร์ที่มีใบในหน้ายิงตรวจ ไม่นับที่ยกเลิก / เลื่อน — งานที่ไม่ได้ผ่านยิงตรวจไม่อยู่ในเลขนี้';
+function tsDay(d){return TS&&_ts?TS.of(_ts,d):null;}
+function tsHits(d){return TS&&_ts?TS.hits(_ts,d):null;}
+function tsBtn(s){
+  var t=tsDay(s.date);
+  return t?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+t.so+','+t.qty+')" title="'+TS_TIP+'">📦 ใช้ยอดยิงตรวจ '+t.so+'</button>':'';
+}
+/* ที่เครื่องยิงจับได้วันนี้ หักที่จดไว้แล้ว — สองกะเวลาทับกัน แยกกะจากเวลาไม่ได้ จึงบอกทั้งวัน */
+function tsLeft(d){
+  var h=tsHits(d);if(!h||!h.n)return null;
+  var had=L.errList(log(),d.slice(0,7),defs()).filter(function(e){return e.date===d&&L.errFound(e)==='before';}).reduce(function(s,e){return s+L.errN(e);},0);
+  return {n:h.n,type:h.type,text:h.text,had:had,left:Math.max(0,h.n-had)};
+}
+function tsLeftText(h){return '📦 วันนี้เครื่องยิงจับได้ '+h.n+' กล่อง ('+h.text+')'+(h.had?' · จดไว้แล้ว '+h.had:'');}
+function tsLoad(){
+  if(!_tsApi)return;
+  var to=nowShift().date,a=new Date(to+'T12:00:00');a.setDate(a.getDate()-2);
+  _tsApi.day(fd(a),to).then(function(r){
+    var sig=JSON.stringify([r.days,r.bad]);if(sig===_tsSig)return;
+    _tsSig=sig;_ts=r;renderOrd();renderDone();
+    if(_cs&&!el('cs-sheet').hidden&&!_csDirty)csFill();
+    if(!el('err-sheet').hidden)errScanDraw();
+  },function(){});
 }
 function ordWho(){var who=author();if(!who){who=prompt('ชื่อคนกรอก (กะเช้า)');if(who===null||!who.trim())return '';who=who.trim();}return who;}
 function ordFill(d,sh,n,pc){var who=ordWho();if(!who)return;log()[L.ordersId(d)]=withAcc({kind:'orders',date:d,shift:sh,orders:n,pieces:pc,by:who,at:Date.now()},who);changed();}
@@ -2066,7 +2111,7 @@ function renderClose(){
     (my?'<a class="cb-go" href="'+esc(homeUrl('#close'))+'">🏁 ไปปิดกะ ›</a>':'<button type="button" class="cb-go" onclick="csOpen('+k+')">🏁 ปิดกะ</button>');
 }
 function csOpen(d,sh){
-  _cs={date:d,shift:sh};csFill();
+  _cs={date:d,shift:sh};csFill();tsLoad();
   el('cs-sheet').hidden=false;document.body.classList.add('sheet-open');
   setTimeout(function(){el('cs-title').focus();},30);   // ไม่โฟกัสช่องกรอก — มือถือจะเด้งแป้นพิมพ์บังแผ่น
 }
@@ -2100,23 +2145,27 @@ function csFill(){
   rows.push('<div class="cs-r" id="cs-why-r" hidden><div class="cs-l"><label for="cs-why">เลิกช้าเพราะ</label></div><div class="cs-c"><select id="cs-why">'+reasonOpts(rec&&rec.reason||'')+'</select></div></div>');
   // ออเดอร์ของวัน — กะแรกของวันกรอก (จัดงานรอบ cutoff สุดท้าย) · ยังไม่มีใช้ยอดที่เครื่องนี้ดึงไว้วันนี้
   // พนักงานลงยอดแยกในหน้าวันนี้ (หลัง cutoff) — ยังไม่มียอดไม่ถามตรงนี้ จะได้แก้เวลาได้โดยไม่ติดช่องออเดอร์
+  var td=tsDay(d),th=tsLeft(d);
   if(WmsShifts.order(defs(),d)[0]===s&&(!soloDay()||L.ordersOf(log(),d))){
     var o=L.ordersOf(log(),d),pre=o||dayOrders(d),nv=function(v){return typeof v==='number'?v:'';};
     rows.push(csRow('<label for="cs-ord">ออเดอร์วันนี้</label>',
       '<input type="number" id="cs-ord" inputmode="numeric" min="0" placeholder="ออเดอร์" value="'+(pre?nv(pre.orders):'')+'">'+
       '<input type="number" id="cs-pc" inputmode="numeric" min="0" placeholder="ชิ้น" aria-label="ชิ้น" value="'+(pre?nv(pre.pieces):'')+'">'+
-      (!o&&pre?'<span class="hint">จากออเดอร์ที่ดึงไว้</span>':'')));
+      (!o&&pre?'<span class="hint">จากออเดอร์ที่ดึงไว้</span>':'')+
+      (td&&!(pre&&pre.orders===td.so)?'<button type="button" class="btn-s" onclick="csOrd('+td.so+','+td.qty+')" title="'+TS_TIP+'">📦 ใช้ยอดยิงตรวจ '+td.so+'</button>':'')));
   }
   // ส่งไม่ทันของวัน — กะสุดท้ายตอบ รู้ว่าทั้งวันออกครบไหม
   if(L.missAsk(defs(),d,s)){
     var mi=L.missOf(log(),d),mv=mi?(mi.n?'yes':'no'):'';
     rows.push(csRow('ส่งไม่ทัน<span class="hint">ต้องออกวันนี้ แต่ยกไปพรุ่งนี้</span>',csSeg('cs-miss',mv,'วันนี้มีส่งไม่ทันไหม')+
-      '<label class="cs-n" id="cs-miss-n"'+(mv==='yes'?'':' hidden')+'><input type="number" id="cs-missn" inputmode="numeric" min="1" max="99999" aria-label="ส่งไม่ทันกี่ออเดอร์" value="'+(mi&&mi.n?mi.n:'')+'"> ออเดอร์</label>'));
+      '<label class="cs-n" id="cs-miss-n"'+(mv==='yes'?'':' hidden')+'><input type="number" id="cs-missn" inputmode="numeric" min="1" max="99999" aria-label="ส่งไม่ทันกี่ออเดอร์" value="'+(mi&&mi.n?mi.n:'')+'"> ออเดอร์</label>'+
+      (td?'<span class="hint">📦 '+(td.left?'ยังยิงตรวจไม่ครบ '+td.left+' ออเดอร์':'ยิงตรวจครบทุกออเดอร์')+'</span>':'')));
   }
   // หยิบผิด / แพ็คผิดที่จับได้ในกะ — ไม่เลือกไว้ให้ก่อน ต้องกดตอบ
   var ea=L.errAnswer(log(),d,s);
   rows.push(ea==='yes'?csRow('หยิบผิด / แพ็คผิด','<span>🎯 จับได้ '+L.errOf(log(),d,s,'before').length+' รายการ</span><span class="hint">กด ＋ หยิบผิด ด้านบนเพื่อเพิ่ม</span>'):
-    csRow('หยิบผิด / แพ็คผิด<span class="hint">ที่จับได้ก่อนส่ง</span>',csSeg('cs-err',ea==='none'?'no':'','หยิบผิด / แพ็คผิดที่จับได้')));
+    csRow('หยิบผิด / แพ็คผิด<span class="hint">ที่จับได้ก่อนส่ง</span>',csSeg('cs-err',ea==='none'?'no':'','หยิบผิด / แพ็คผิดที่จับได้')+
+      (th?'<span class="hint">'+tsLeftText(th)+'</span>':'')));
   if(Array.isArray(data.employees)){
     // OS เสริม — ขอไว้ต้องตอบ · ไม่ได้ขอตั้งไว้ว่าไม่มี
     var x=oxMap()[d+'|'+s]||{},req=typeof x.req==='number'?x.req:0,got=typeof x.got==='number'?x.got:null,ov=got!==null?(got>0?'yes':'no'):(req>0?'':'no');
@@ -2134,6 +2183,7 @@ function csFill(){
   el('cs-open').textContent=n?'งานค้าง '+n+' รายการส่งต่อให้เอง ไม่ต้องพิมพ์ซ้ำ':'';
   csWhyShow();_csDirty=false;
 }
+function csOrd(n,pc){el('cs-ord').value=n;el('cs-pc').value=pc;_csDirty=true;fieldErrOff();}
 function csWhyShow(){
   var t=el('cs-time').value,sh=WmsShifts.shift(defs(),_cs.date,_cs.shift);
   el('cs-why-r').hidden=!(/^\d{1,2}:\d{2}$/.test(t)&&L.overMin(t,sh)>0);
@@ -2531,7 +2581,7 @@ function renderDay(){
 function dayStep(n){var inp=el('day');inp.value=addD(inp.value||nowShift().date,n);renderDay();}
 function dayToday(){el('day').value='';renderDay();}
 
-function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();if(curPage==='req')renderReq();if(curPage==='load')renderLoad();}
+function render(){renderOpen();renderDay();if(curPage==='month')renderMonth();if(curPage==='err')renderErr();if(curPage==='rep')renderRep();if(curPage==='req')renderReq();if(curPage==='load')renderLoad();errGo();}
 
 /* งานค้างทั้งหมดเป็นข้อความ ไว้วางในกลุ่ม LINE ตอนส่งกะ หรือส่งให้ทีม Logis */
 function openText(){
@@ -2994,6 +3044,62 @@ function errFill(e){
   var src=_errSrc&&log()[_errSrc];
   el('er-src').hidden=!_errSrc;
   el('er-src').textContent=_errSrc?'🔗 จากออเดอร์ติดปัญหา '+(src&&src.order?src.order:'(ลบไปแล้ว)'):'';
+  errScan(true);
+}
+/* 📦 ใส่เลขออเดอร์แล้วขึ้นเองว่ายิงตรวจครบไหม เมื่อไร โต๊ะไหน วิดีโอไฟล์ไหน — เก็บก้อนเล็กติดรายการไว้ด้วย (ยิงตรวจเก็บแค่ 90 วัน) */
+var _errPf=null,_errPq='',_errPs='',_errPt=0;   // หลักฐาน · เลขที่ถามไป · 'wait' | 'none' | 'off' | '' · ตัวหน่วงตอนพิมพ์
+function errScan(now){
+  clearTimeout(_errPt);
+  var q=el('er-order').value.trim().toUpperCase();
+  if(q===_errPq&&!now)return;
+  _errPq=q;_errPf=null;_errPs=_tsApi&&q.length>=4?'wait':'';errScanDraw();
+  if(!_errPs)return;
+  _errPt=setTimeout(function(){
+    _tsApi.look(q).then(function(p){if(_errPq!==q)return;_errPf=p;_errPs=p?'':'none';errScanDraw();},
+      function(){if(_errPq!==q)return;_errPs='off';errScanDraw();});
+  },now?0:450);
+}
+/* วันกับกะของใบนั้น — ตรวจช้ากว่าวันส่ง ใช้วันที่ตรวจ · เวลาที่สองกะทำงานพร้อมกัน ไม่เดากะ */
+function errScanDay(p){
+  var t=p.at?new Date(p.at):null,w=t?L.shiftAt(t,defs()).date:'',d=w>p.day?w:p.day,m=t?t.getHours()*60+t.getMinutes():-1;
+  var on=t&&fd(t)===d?L.shiftsOn(d,defs()).filter(function(s){var v=function(x){return +x.slice(0,2)*60+ +x.slice(3);};return m>=v(s.start)&&m<v(s.end);}):[];
+  return {date:d,shift:on.length===1?on[0].id:''};
+}
+function errScanUse(){
+  if(!_errPf)return;
+  var w=errScanDay(_errPf);el('er-date').value=w.date;errShiftSel(w.shift);_errDirty=true;fieldErrOff();errScanDraw();
+}
+function errScanTake(){
+  var h=tsLeft(el('er-date').value);if(!h||!h.left)return;
+  errSet('er-type',h.type);errMark();el('er-n').value=h.left;
+  if(!el('er-text').value.trim())el('er-text').value='เครื่องยิงตรวจจับได้ '+h.text;
+  _errDirty=true;fieldErrOff();errScanDraw();
+}
+function errScanDraw(){
+  var b=el('er-scan'),e=_errEdit&&log()[_errEdit],p=_errPf,h='';
+  var tag=function(o){var w=TS.say(o);return '<span class="fchip '+(w[0]==='ok'?'before':'after')+'">'+esc(w[1])+'</span>';};
+  if(!TS)h='';
+  else if(p){
+    var w=errScanDay(p),q=TeamGate.q(),same=el('er-date').value===w.date&&(!w.shift||el('er-shift').value===w.shift);
+    h='📦 <b>ยิงตรวจ</b> '+tag(p)+' ส่ง '+esc(shortDay(p.day))+(p.bad?' · เครื่องจับผิดได้ '+p.bad+' ครั้ง แก้ก่อนปิดกล่อง':'')+(p.hand?' · <b>นับเอง ไม่ได้ยิง '+p.hand+' ชิ้น</b>':'')+
+      p.rows.slice(0,6).map(function(r){
+        var st={cancel:'ยกเลิก',post:'เลื่อนส่ง',hold:'พักไว้ ยังไม่ครบ',wait:'ยังไม่ได้ยิงครบ'}[r.st]||'';
+        return '<div class="se-r"><b class="mono">'+esc(r.code)+'</b> '+esc([r.lab,r.car,r.truck].filter(Boolean).join(' '))+' · '+(st||(r.at?'ยิงครบ '+esc(shortDay(fd(new Date(r.at))))+' '+hm(r.at):'ยิงครบ')+(r.sn?' '+esc(r.sn):''))+
+          '<br>'+r.items.map(function(i){return '<span class="mono">'+esc(i.s)+'</span> × '+(+i.q);}).join(' · ')+
+          (r.clip?'<br>🎥 วิดีโออยู่ที่คอม '+esc(r.clip.sn)+' <span class="mono">'+esc((r.clip.d?r.clip.d+' / ':'')+r.clip.f)+'</span>':'')+'</div>';}).join('')+
+      (p.rows.length>6?'<div class="se-r">อีก '+(p.rows.length-6)+' ใบ</div>':'')+
+      '<div class="se-a">'+(same?'':'<button type="button" class="btn-s" onclick="errScanUse()">ใส่วันที่ '+esc(shortDay(w.date))+(w.shift?' '+esc(L.shiftName(w,defs())):'')+'</button>')+
+        '<a href="../scan/'+esc(q)+'#find='+encodeURIComponent(_errPq)+'">ดูประวัติทีละขั้น ›</a></div>';
+  }
+  else if(_errPs==='wait')h='📦 กำลังดูในยิงตรวจ…';
+  else if(e&&e.scan&&(e.order||'').toUpperCase()===_errPq)h='📦 <b>ยิงตรวจ</b> '+tag(e.scan)+(e.scan.at?' '+esc(shortDay(fd(new Date(e.scan.at))))+' '+hm(e.scan.at):'')+(e.scan.hand?' · นับเอง '+(+e.scan.hand)+' ชิ้น':'')+' <span class="hint">จดไว้ตอนบันทึก</span>';
+  else if(_errPs==='none')h='📦 ไม่มีเลขนี้ในยิงตรวจ <span class="hint">ส่งก่อนเริ่มใช้ เกิน 90 วัน หรือไม่ได้ผ่านยิงตรวจ</span>';
+  else if(!_errPq&&!_errEdit&&errVal('er-found')==='before'){
+    var t=tsLeft(el('er-date').value);
+    if(t)h=tsLeftText(t)+(t.left&&t.type&&!(errVal('er-type')===t.type&&el('er-n').value===String(t.left))?'<div class="se-a"><button type="button" class="btn-s" onclick="errScanTake()">ใส่ '+t.left+' กล่องนี้ให้</button></div>':'');
+  }
+  if(b._h!==h){b._h=h;b.innerHTML=h;}   // เหมือนเดิมไม่วาดทับ — กดปุ่มตอนช่องเลขออเดอร์เพิ่งหลุดโฟกัส ปุ่มต้องยังอยู่
+  b.hidden=!h;
 }
 function errShow(){
   el('err-sheet').hidden=false;document.body.classList.add('sheet-open');_errDirty=false;
@@ -3037,6 +3143,9 @@ function errSave(){
   [['where','er-where'],['cause','er-cause']].forEach(function(p){var v=errVal(p[1]);if(v)rec[p[0]]=v;else delete rec[p[0]];});
   [['order','er-order'],['sku','er-sku'],['text','er-text'],['fix','er-fix']].forEach(function(p){var v=el(p[1]).value.trim();if(v)rec[p[0]]=v;else delete rec[p[0]];});
   if(_errSrc)rec.src=_errSrc;
+  var od=(rec.order||'').toUpperCase();
+  if(_errPf&&od===_errPq){rec.scan=TS.keep(_errPf);rec.scan.o=od;}
+  else if(rec.scan&&rec.scan.o!==od)delete rec.scan;
   if(e){rec.editedAt=Date.now();if(who)rec.editedBy=who;}
   else log()['err-'+L.newId(new Date())]=rec;
   errClose(true);changed();
@@ -3045,9 +3154,17 @@ function errDel(){
   if(!_errEdit||!mayDelete(log()[_errEdit])||!confirm('ลบรายการส่งผิดนี้?'))return;
   delete log()[_errEdit];errClose(true);changed();
 }
-el('err-sheet').addEventListener('change',function(ev){errMark();_errDirty=true;if(ev.target.id==='er-date')errShiftSel();});
-el('err-sheet').addEventListener('input',function(){_errDirty=true;});
-function errPasteOrder(){var id=L.errOrderId(el('er-text').value);if(id&&!el('er-order').value.trim())el('er-order').value=id;}
+el('err-sheet').addEventListener('change',function(ev){errMark();_errDirty=true;if(ev.target.id==='er-date')errShiftSel();if(ev.target.id!=='er-text')errScanDraw();});
+el('err-sheet').addEventListener('input',function(ev){_errDirty=true;if(ev.target.id==='er-order')errScan();});
+function errPasteOrder(){var id=L.errOrderId(el('er-text').value);if(id&&!el('er-order').value.trim()){el('er-order').value=id;errScan();}}
+/* มาจากประวัติใบในหน้ายิงตรวจ (#err=เลขออเดอร์) — จดไว้แล้วเปิดของเดิม ไม่จดซ้ำ · ข้อมูลยังไม่มา รอก่อน */
+var _errGo='';
+function errGo(){
+  if(!_errGo||!otReady()||!el('err-sheet').hidden)return;
+  var o=_errGo;_errGo='';
+  var had=L.errList(log(),'',defs()).filter(function(e){return (e.order||'').toUpperCase()===o.toUpperCase()&&erFound(e)==='after';})[0];
+  if(had)errEdit(had.id);else errNew('','',{found:'after',noShift:true,order:o});
+}
 el('er-text').addEventListener('paste',function(){setTimeout(errPasteOrder,0);});
 el('er-text').addEventListener('change',errPasteOrder);
 document.addEventListener('paste',function(ev){
@@ -3103,7 +3220,7 @@ function erPhone(ym,s){
     (list.length?SPH.list(list.map(function(e){
       var f=erFound(e),p=shortDay(e.date).split(' ');
       return {id:e.id,dow:p[0],d:p[1],type:erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),order:e.order||'',linked:!!e.src,n:L.errN(e),text:flat(e.text),found:f,foundT:f==='after'?'ถึงลูกค้า':'จับได้ก่อน',
-        sub:[e.shift?L.shiftName(e,defs()):L.ERR_NO_SHIFT,erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,'')].filter(Boolean)};})):
+        sub:[e.shift?L.shiftName(e,defs()):L.ERR_NO_SHIFT,erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,''),e.scan&&TS?'📦 '+TS.say(e.scan)[1]:''].filter(Boolean)};})):
       '<div class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':s.orders?artEmpty('err-clean','<b>เดือนนี้ยังไม่มีส่งผิด</b>ไม่มีหลุดถึงลูกค้า และไม่มีที่จับได้ก่อนส่ง'):'เดือนนี้ยังไม่มีรายการ')+'</div>');
   el('e-ph-tr').innerHTML=SPH.trend(L.errTrend(log(),ym,6,defs(),errOpt()).reverse().map(function(x){
     return {name:monS(x.ym),star:x.partial,wait:x.settling&&x.accuracy!==null,acc:accText(x.accuracy),orders:x.orders?x.orders.toLocaleString():0,escaped:x.escaped,
@@ -3145,12 +3262,13 @@ function renderErr(){
       '<td class="nw"><span class="fchip '+f+'">'+esc(L.errLabel(L.ERR_FOUND,f))+'</span></td>'+
       '<td class="nw">'+esc(erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'))+'</td><td class="nw">'+esc(erLabel(L.ERR_WHERE,e.where,'—'))+'</td>'+
       '<td class="nw">'+esc(erLabel(L.ERR_CAUSES,e.cause,'—'))+'</td>'+
-      '<td class="nw">'+esc(e.order||'')+(e.src?' <span title="มาจากออเดอร์ติดปัญหา">🔗</span>':'')+'</td><td class="n">'+L.errN(e)+'</td>'+
+      '<td class="nw">'+esc(e.order||'')+(e.src?' <span title="มาจากออเดอร์ติดปัญหา">🔗</span>':'')+(e.scan&&TS?'<div class="hint">📦 '+esc(TS.say(e.scan)[1])+'</div>':'')+'</td><td class="n">'+L.errN(e)+'</td>'+
       '<td class="nw mono">'+esc(e.sku||'')+'</td><td class="txt">'+esc(e.text||'')+'</td><td class="txt">'+esc(e.fix||'')+'</td>'+
       '<td class="nw er-by">'+esc(e.by||'')+'</td><td class="no-print"><button type="button" class="btn-s" onclick="errEdit('+jsAttr(e.id)+')" aria-label="แก้">✎</button></td></tr>';
   }).join(''):'<tr><td colspan="13" class="empty">'+(s.list.length?'ไม่มีรายการแบบนี้':s.orders?artEmpty('err-clean','<b>เดือนนี้ยังไม่มีส่งผิด</b>ไม่มีหลุดถึงลูกค้า และไม่มีที่จับได้ก่อนส่ง'):'เดือนนี้ยังไม่มีรายการ')+'</td></tr>';
   el('e-type').innerHTML=erBars(s.byType);el('e-cause').innerHTML=erBars(s.byCause);
   el('e-where').innerHTML=erBars(s.byWhere);el('e-shift').innerHTML=erBars(s.byShift);
+  tsMonth(ym,s);
   var t=L.errTrend(log(),ym,6,defs(),errOpt());
   el('e-trend').innerHTML='<thead><tr><th>เดือน</th><th>ออเดอร์</th><th>หลุดถึงลูกค้า</th><th>ความแม่นยำ</th><th>ผิด 1 ใน</th><th>จับได้ก่อนส่ง</th><th>ด่านตรวจ</th><th>ตอบครบ</th></tr></thead><tbody>'+
     t.map(function(x){
@@ -3160,21 +3278,42 @@ function renderErr(){
         '<td class="n">'+x.caught+'</td><td class="n">'+(x.catchRate===null?'—':x.catchRate+'%')+'</td><td class="n">'+(x.slots?x.answered+'/'+x.slots:'—')+'</td></tr>';
     }).join('')+'</tbody>';
 }
+/* 📦 ที่เครื่องยิงจับได้ทั้งเดือน + คู่ที่หยิบสลับบ่อย (ไว้แก้ที่ป้าย / ที่วาง) — มาช้ากว่าหน้า วาดทีหลัง */
+var _tsM=null;
+function tsMonth(ym,s){
+  var c=el('e-scan-c');
+  if(!_tsM||_tsM.ym!==ym)c.hidden=true;
+  if(!_tsApi)return;
+  var last=ymDay(ym,lastDay(ym)),to=nowShift().date;to=to<last?to:last;
+  if(to<ym+'-01')return;
+  _tsApi.day(ym+'-01',to).then(function(r){
+    if(el('e-month').value!==ym)return;
+    _tsM={ym:ym};
+    var so=0,done=0,h=TS.hits(r)||{n:0,over:0,dead:0,text:''},ps=TS.pairs(r).slice(0,5),nn=function(v){return '<b>'+v.toLocaleString()+'</b>';};
+    r.days.forEach(function(x){so+=x.so;done+=x.done;});
+    c.hidden=!so&&!h.n;if(c.hidden)return;
+    var af=s.list.filter(function(e){return erFound(e)==='after'&&e.scan;}),ok=af.filter(function(e){return e.scan.s==='all';}).length;
+    el('e-scan').innerHTML='<p class="se-l">หยิบผิด '+nn(h.n)+' กล่อง'+(h.text?' ('+esc(h.text)+')':'')+' · ยิงเกิน '+nn(h.over)+' กล่อง · หยุดใบยกเลิก / เลื่อนไว้ได้ '+nn(h.dead)+' ใบ · ยิงครบ '+nn(done)+' จาก '+nn(so)+' ออเดอร์</p>'+
+      (af.length?'<p class="se-l">หลุดถึงลูกค้าที่มีเลขในยิงตรวจ '+nn(af.length)+' เรื่อง: ยิงครบแล้วยังหลุด '+nn(ok)+' · ไม่ได้ยิงให้ครบ '+nn(af.length-ok)+'</p>':'')+
+      (ps.length?'<div class="er-sub">คู่ที่หยิบสลับบ่อย</div>'+ps.map(function(p){
+        return '<div class="bar-row"><span class="bar-l">'+esc(p.a)+' ↔ '+esc(p.b)+'</span><span class="bar-t"><span class="bar-f" style="width:'+Math.round(p.n/ps[0].n*100)+'%"></span></span><span class="bar-n">'+p.n+'</span></div>';}).join(''):'');
+  },function(){});
+}
 function errXlsx(){
   var ym=el('e-month').value,s=errData(ym);
   if(!s.list.length&&!s.orders){erMsg('เดือนนี้ยังไม่มีข้อมูล');return;}
   erMsg('⏳ กำลังสร้างไฟล์…');
   xlsxLib().then(function(X){
-    var aoa=[['วันที่','กะ','เจอ','ผิดแบบไหน','เกิดตอน','เพราะ','Order ID','กี่ออเดอร์','SKU','เกิดอะไร','แก้ / กันยังไง','คนบันทึก']].concat(s.list.map(function(e){
+    var aoa=[['วันที่','กะ','เจอ','ผิดแบบไหน','เกิดตอน','เพราะ','Order ID','กี่ออเดอร์','SKU','เกิดอะไร','แก้ / กันยังไง','คนบันทึก','ยิงตรวจ']].concat(s.list.map(function(e){
       return [e.date,e.shift?L.shiftName(e,defs()):L.ERR_NO_SHIFT,L.errLabel(L.ERR_FOUND,erFound(e)),erLabel(L.ERR_TYPES,e.type,'อื่น ๆ'),erLabel(L.ERR_WHERE,e.where,''),erLabel(L.ERR_CAUSES,e.cause,''),
-        e.order||'',L.errN(e),e.sku||'',e.text||'',e.fix||'',e.by||''];}));
+        e.order||'',L.errN(e),e.sku||'',e.text||'',e.fix||'',e.by||'',e.scan&&TS?TS.say(e.scan)[1]:''];}));
     aoa=aoa.concat([[],['สรุป '+monS(ym)],['ออเดอร์ (กะเช้ากรอก)',s.orders],['วันที่กรอกออเดอร์',s.orderDays],['หลุดถึงลูกค้า (ออเดอร์)',s.escaped],
       ['จับได้ก่อนส่ง (ออเดอร์)',s.caught],['ความแม่นยำ (%)',s.accuracy===null?'':s.accuracy],['ผิด 1 ในกี่ออเดอร์',s.oneIn||''],
       ['ด่านตรวจจับได้ (%)',s.catchRate===null?'':s.catchRate],['ตอบครบ (กะ)',s.answered+'/'+s.slots]]);
     if(s.settling&&s.accuracy!==null)aoa.push(['⏳ ยังรอเรื่องลูกค้าได้ของผิดจาก Logis ถึง '+L.dayText(s.waitUntil)+' — ตัวเลขยังขยับได้']);
     if(s.partial)aoa.push(['* ยังไม่ครบ: ยังไม่ตอบ '+s.unanswered.length+' กะ · ไม่ได้กรอกออเดอร์ '+s.noOrders.length+' วัน · หลุดที่ยังไม่นับ '+s.uncounted+' ออเดอร์']);
     aoa.push([],['ความแม่นยำ = (ออเดอร์ − หลุดถึงลูกค้า) ÷ ออเดอร์ นับเฉพาะวันที่กรอกออเดอร์ · ด่านตรวจ = ที่ผิดทั้งหมด จับได้ก่อนส่งกี่ %']);
-    var ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[11,12,13,22,14,26,14,9,14,30,30,12].map(function(w){return {wch:w};});
+    var ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[11,12,13,22,14,26,14,9,14,30,30,12,18].map(function(w){return {wch:w};});
     var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'ส่งผิด '+ym);
     var pa=[['ผิดเพราะอะไรบ่อยสุด · '+monS(ym)]];
     [['ผิดแบบไหน',s.byType],['เพราะ',s.byCause],['เกิดตอน',s.byWhere],['กะ',s.byShift]].forEach(function(g){
@@ -3914,6 +4053,14 @@ renderReasons();resetForm();fillSups();render();
 if(location.hash==='#add'){history.replaceState(null,'',location.pathname+location.search);openForm('order');}
 // ช่องความแม่นยำในหน้าวันนี้ (shiftlog/#err) — เปิดแท็บ 🎯 ส่งผิด
 if(location.hash==='#err')showPage('err');
+if(/^#err=/.test(location.hash)){try{_errGo=decodeURIComponent(location.hash.slice(5)).trim().slice(0,60);}catch(e){}showPage('err');}
+if(window.TeamGate&&TeamGate.ready&&TS)TeamGate.ready.then(function(x){
+  _tsApi=TS.open(x&&x.db);tsLoad();
+  if(curPage==='err')renderErr();
+  if(!el('err-sheet').hidden)errScan(true);
+});
+setInterval(function(){if(!document.hidden)tsLoad();},300000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)tsLoad();});
 // ปุ่ม "⏱ ลง OT" ในการ์ดของฉันหน้าวันนี้ (shiftlog/#ot) — เปิดแผ่น OT (ยังไม่มีตารางกะในเครื่อง เปิดเมื่อโหลดเสร็จ) แล้วล้าง #
 if(location.hash==='#ot'){history.replaceState(null,'',location.pathname+location.search);otOpen();}
 // ลิงก์ตรงไปแท็บ 📄 รายงาน (shiftlog/#rep) · 📊 สรุปเดือน (#month) · 📣 ขอคน (#req) — งานหัวหน้าลิงก์มาที่นี่

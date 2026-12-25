@@ -233,8 +233,9 @@
     $('sc-stn').hidden = !A.can; $('sc-load').hidden = true;
     reader = A.can ? G.ScanKey.listen({ trap: $('sc-trap'), on: onCode, live: () => true, grab: () => A.view === 'scan' || A.view === 'test', space: () => { if (A.view !== 'scan' || !A.st.lock) return false; A.scan('CMD-GO'); return true; } }) : null;
     if (A.can) claim();
-    A.go(at || here(), true);
-    G.addEventListener('hashchange', () => A.go(G.location.hash.slice(1) || 'scan'));
+    const route = (h, keep) => { const m = /^find=(.+)$/.exec(h); if (!m) return A.go(h || here(), keep); A.go('all', keep); try { head.seek(decodeURIComponent(m[1])); } catch (e) { /* ลิงก์เพี้ยน */ } };
+    route(at, true);
+    G.addEventListener('hashchange', () => route(G.location.hash.slice(1) || 'scan'));
     D.addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 1500); gesture(); }, true); D.addEventListener('pointerup', letGo, true); D.addEventListener('pointercancel', letGo, true); D.addEventListener('keydown', gesture, true);
     D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (guard === null && Snd.ready()) awake(); } });
     G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); if (reader) setTimeout(reader.focus, 0); });

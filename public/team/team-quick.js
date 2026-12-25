@@ -9,7 +9,8 @@
  *   form(k, R, c, f, e)  HTML ในฟอร์ม · e = {err, at} ข้อความผิดกับช่องที่ผิด
  *   save(k, R, c, f)     ตรวจให้ครบก่อนแล้วค่อยเขียนลง R → {ok, msg} หรือ {err, at, gone, dup} (R ไม่ถูกแตะ)
  * k = 'close' | 'ot' | 'orders' | 'prob'
- * c = {day, shift: กะของฉันวันนั้น, who: ชื่อบัญชี, emp: ชื่อในตารางกะ, now: Date}
+ *   scan(ช่อง, R, c, f)  บรรทัดจาก 📦 ยิงตรวจ ('n' ยอดออเดอร์ · 'wrong' ที่เครื่องจับได้ · 'miss' ยังยิงไม่ครบ) — มาช้ากว่าฟอร์ม หน้าเติมในช่อง data-qk-s เอง
+ * c = {day, shift: กะของฉันวันนั้น, who: ชื่อบัญชี, emp: ชื่อในตารางกะ, now: Date, scan: {of, hit} จาก team-scan.js หรือว่าง}
  *
  * ต้องโหลด wms-shifts.js roster-people.js roster-calc.js shiftlog.js ก่อน · เปิดเป็น window.TeamQuick
  */
@@ -170,9 +171,9 @@
       '<div id="qk-why-r"' + (late(R, c, str(f.time)) ? '' : ' hidden') + '><label class="qk-q" for="qk-why">เลิกช้าเพราะ</label><select class="qk-i" id="qk-why" data-qk-i="why"><option value="">—</option>' +
         L().DONE_REASONS.map(function (r) { return '<option value="' + r.id + '"' + (f.why === r.id ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('') + '</select></div>' +
       (had ? '<div class="qk-q">🎯 หยิบผิด / แพ็คผิด จดไว้แล้ว ' + L().errOf(log, c.day, c.shift, 'before').length + ' รายการ</div>'
-        : group('wrong', 'จับได้ว่าหยิบผิด / แพ็คผิดไหม', yn(f, 'wrong')) +
+        : group('wrong', 'จับได้ว่าหยิบผิด / แพ็คผิดไหม', yn(f, 'wrong')) + slot('wrong', R, c, f) +
           (f.wrong === 'yes' ? input(f, 'word', 'เลขออเดอร์ <small>ไม่รู้เว้นได้</small>', 'type="text" maxlength="40" placeholder="CR-"') + group('wtype', 'ผิดแบบไหน', types) : '')) +
-      (L().missAsk(R.shiftDefs, c.day, c.shift) ? group('miss', 'วันนี้มีส่งไม่ทันไหม <small>ต้องออกวันนี้ แต่ยกไปพรุ่งนี้</small>', yn(f, 'miss')) +
+      (L().missAsk(R.shiftDefs, c.day, c.shift) ? group('miss', 'วันนี้มีส่งไม่ทันไหม <small>ต้องออกวันนี้ แต่ยกไปพรุ่งนี้</small>', yn(f, 'miss')) + slot('miss', R, c, f) +
         (f.miss === 'yes' ? input(f, 'missn', 'กี่ออเดอร์', 'type="number" inputmode="numeric" min="1" max="99999"') : '') : '') +
       group('os', 'OS เสริมมาไหม' + (x.req > 0 ? ' <small>ขอไว้ ' + x.req + ' คน</small>' : ''), yn(f, 'os')) +
       (f.os === 'yes' ? input(f, 'osn', 'มากี่คน', 'type="number" inputmode="numeric" min="1" max="99"') : '') +
@@ -188,7 +189,7 @@
       (f.more ? input(f, 'h', 'กี่ชั่วโมง', 'type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="เช่น 2.5"') + errLine(e) + go('บันทึก OT') : '');
   }
   function formOrders(R, c, f, e) {
-    return input(f, 'n', 'ออเดอร์วันนี้ทั้งหมด', 'type="number" inputmode="numeric" min="0" placeholder="เช่น 250"') + errLine(e) + go(f.edit ? 'แก้ยอด' : 'บันทึกยอด');
+    return input(f, 'n', 'ออเดอร์วันนี้ทั้งหมด', 'type="number" inputmode="numeric" min="0" placeholder="เช่น 250"') + slot('n', R, c, f) + errLine(e) + go(f.edit ? 'แก้ยอด' : 'บันทึกยอด');
   }
   function formProb(R, c, f, e) {
     var all = f.all || (f.reason && WHY.indexOf(f.reason) < 0), by = function (id) { return L().REASONS.filter(function (r) { return r.id === id; })[0]; };
@@ -198,10 +199,21 @@
         (all ? rest.map(function (r) { return chip(f, 'reason', r.id, r.label, pic('rs', r.id)); }).join('') : '<button type="button" class="qk-c" data-qk-more="all" aria-expanded="false">อื่น ๆ อีก</button>')) +
       input(f, 'text', 'โน้ต <small>ไม่มีเว้นได้</small>', 'type="text" maxlength="300" placeholder="เช่น ขาด 1 ใบ"') + errLine(e) + go('บันทึก');
   }
+  /** ตัวช่วยจากยิงตรวจ — คนกดเอง ไม่ลงยอดแทน · ไม่มีข้อมูล = ว่าง */
+  function scan(at, R, c, f) {
+    var s = c.scan || {}, o = s.of, h = s.hit;
+    if (at === 'n') return o ? chip(f, 'n', String(o.so), '📦 ใช้ยอดยิงตรวจ ' + num(o.so)) : '';
+    if (at === 'miss') return o ? '📦 ' + (o.left ? 'ยังยิงตรวจไม่ครบ ' + num(o.left) + ' ออเดอร์' : 'ยิงตรวจครบทุกออเดอร์') : '';
+    if (!h || !h.n) return '';
+    var had = L().errList(get(R, 'shiftLog'), c.day.slice(0, 7), R.shiftDefs).filter(function (e) { return e.date === c.day && L().errFound(e) === 'before'; })
+      .reduce(function (n, e) { return n + L().errN(e); }, 0);
+    return '📦 วันนี้เครื่องยิงจับได้ ' + num(h.n) + ' กล่อง (' + esc(h.text) + ')' + (had ? ' · จดไว้แล้ว ' + num(had) : '');
+  }
+  function slot(at, R, c, f) { return '<div class="qk-s" data-qk-s="' + at + '">' + scan(at, R, c, f) + '</div>'; }
   var FORM = { close: formClose, ot: formOt, orders: formOrders, prob: formProb };
 
   G.TeamQuick = {
-    OT: OT, WHY: WHY, groupShift: groupShift, late: late, init: init,
+    OT: OT, WHY: WHY, groupShift: groupShift, late: late, init: init, scan: scan,
     form: function (k, R, c, f, e) { return FORM[k](R, c, f, e || null); },
     save: function (k, R, c, f) { return SAVE[k](R, c, f); },
   };

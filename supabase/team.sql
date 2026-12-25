@@ -4015,6 +4015,7 @@ end $$;
 --   • อ่านได้ทุกสิทธิ์ในทีม · ยิง / โหลดไฟล์: หัวหน้า หัวหน้ากะ พนักงาน · ยกเลิก / เลื่อน / คืนใบ / ตรวจใหม่ / จับคู่บาร์โค้ด:
 --     หัวหน้า หัวหน้ากะ · ตั้งค่า: หัวหน้า
 --   • 3PL อัปไฟล์เองผ่านลิงก์ได้ (team_v26_scan_send · หน้า scan/send.html) เข้า scan_inbox รอทีมเรากดรับ ไม่แตะใบเอง
+--   • สมุดกะ / ส่งผิด / หน้าวันนี้ อ่านยอดรายวันกับที่เครื่องยิงจับได้ผ่าน scan_day (team_v27_scan_day · หน้า public/team/team-scan.js)
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -4499,6 +4500,37 @@ language sql stable security invoker set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no') order by l.up_at desc, l.id), '[]'::jsonb) from (
     select * from public.scan_label where length(btrim(p_q)) >= 4 and (strpos(code, upper(btrim(p_q))) > 0 or strpos(so, upper(btrim(p_q))) > 0) order by up_at desc, id limit 20) l
 $$;
+
+-- ── ให้สมุดกะ / ส่งผิด อ่าน (team_v27_scan_day) ─────────────────────────────────
+--   อ่านอย่างเดียว ไม่แตะใบ · ยังไม่วางส่วนนี้ หน้าอื่นแค่ไม่ขึ้นตัวเลขจากยิงตรวจ
+-- ยอดของแต่ละวัน + ของที่เครื่องยิงจับได้ ช่วง p_from … p_to (ไม่เกิน 62 วัน)
+-- days = [{d, so: ออเดอร์, done: ตรวจครบทุกกล่อง, qty: ชิ้น}] ไม่นับใบยกเลิก / เลื่อน · ใบที่ตรวจช้ากว่าวันส่ง นับวันที่ตรวจ (ถึงตี 5 = ของวันก่อน กะบ่ายเลิกเที่ยงคืน)
+-- bad  = [{t, k, l: ใบ, so, s: ที่ยิงได้, w: ที่ต้องเป็น, n: กี่ครั้ง}] ใบเดียวกันผิดแบบเดียวกันรวมเป็นแถวเดียว · names = {รหัส: ชื่อ} ของที่อยู่ใน bad · ไม่มีชื่อคน
+create index if not exists scan_ev_bad on public.scan_ev (t) where k in ('size', 'item', 'over', 'cancel', 'post', 'slotbad');
+create index if not exists scan_label_day on public.scan_label (day);
+create or replace function public.scan_day(p_from date, p_to date) returns jsonb
+language plpgsql stable security invoker set search_path = '' as $$
+declare v_days jsonb; v_bad jsonb;
+begin
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 62 then raise exception 'ช่วงวันไม่ถูก' using errcode = 'P0001'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('d', y.d, 'so', y.so, 'done', y.done, 'qty', y.qty) order by y.d), '[]'::jsonb) into v_days from (
+    select x.d, count(*) so, count(*) filter (where x.ok) done, sum(x.qty) qty from (
+      select max(greatest(l.day, case when l.st = 'done' then ((l.at at time zone 'UTC') + interval '2 hours')::date end)) d,
+          bool_and(l.st = 'done') ok, sum((select sum((i ->> 'q')::integer) from jsonb_array_elements(l.items) i)) qty
+        from public.scan_label l where l.day between p_from - 31 and p_to + 1 and l.st in ('wait', 'hold', 'done')
+        group by l.day, coalesce(nullif(l.so, ''), l.code)) x
+    where x.d between p_from and p_to group by x.d) y;
+  select coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(z)) order by z.t, z.l collate "C", z.k collate "C", z.s collate "C"), '[]'::jsonb) into v_bad from (
+    select min(e.t) t, e.k, e.label l, nullif(l.so, '') so, e.s, e.x ->> 'want' w, count(*) n
+      from public.scan_ev e left join public.scan_label l on l.id = e.label
+      where e.k in ('size', 'item', 'over', 'cancel', 'post', 'slotbad') and e.no is null
+        and e.t >= (p_from::timestamp - interval '7 hours') at time zone 'UTC' and e.t < (p_to::timestamp + interval '22 hours') at time zone 'UTC'
+      group by e.k, e.label, l.so, e.s, e.x ->> 'want' order by 1 limit 3000) z;
+  return jsonb_build_object('days', v_days, 'bad', v_bad, 'names', coalesce((select jsonb_object_agg(i.sku, i.name) from public.scan_item i
+    where i.sku in (select b ->> 's' from jsonb_array_elements(v_bad) b union select b ->> 'w' from jsonb_array_elements(v_bad) b)), '{}'::jsonb));
+end $$;
+revoke execute on function public.scan_day(date, date) from public, anon;
+grant execute on function public.scan_day(date, date) to authenticated;
 
 -- ── ลิงก์ให้ 3PL อัปไฟล์เอง (team_v26_scan_send) ───────────────────────────────
 --   ทีมเราไม่ต้องรอใคร: ไม่มีลิงก์ / 3PL ไม่ส่ง ก็โหลดไฟล์เองได้เหมือนเดิม

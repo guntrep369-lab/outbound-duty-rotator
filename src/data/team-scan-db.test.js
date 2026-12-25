@@ -116,6 +116,19 @@ describe('เรื่องเดียวกันสองทาง', () => {
     const old = r.labels.map(C.mk), b = await load(file([T('BED6', 1), T('FRE1', 3)], old)); expect(b.sum).toMatchObject({ add: [], can: ['XX-6#T2'], chg: [], late: [], same: 2 }); expect(lab(b, 'XX-6#T2').st).toBe('cancel');
     expect((await load(file([T('BED6', 2), T('FRE1', 3)], b.labels.map(C.mk)))).sum).toMatchObject({ add: [], back: ['XX-6#T2'], late: [] }); expect((await both((x) => x.conf({ trucks: { รถบริษัท: '09:30' } }, 0))).conf.trucks.รถบริษัท).toBe('09:30');
   });
+  it('ยอดรายวันให้สมุดกะ: นับเป็นออเดอร์ ไม่นับยกเลิก / เลื่อน · ตรวจช้ากว่าวันส่งนับวันที่ตรวจ · หลังเที่ยงคืนถึงตี 5 ยังเป็นวันก่อน · ผิดซ้ำใบเดิมรวมแถวเดียว', async () => {
+    const d = C.dayOf(Date.now()), day = (n) => C.dayOf(Date.now() + n * 864e5), at = (n, hm) => new Date(day(n) + 'T' + hm + ':00+07:00').toISOString();
+    await load([L('D01', { BED5: 1 }, { so: 'SO-D1', day: day(-3) }), L('D02', { PIL: 2 }, { so: 'SO-D1', day: day(-3) }), L('D03', { PIL: 1 }, { so: 'SO-D2', day: day(-3) }), L('D04', { PIL: 1 }, { so: 'SO-D3', day: day(-3), st: 'cancel' }), L('D05', { BED6: 1 }, { so: 'SO-D4', day: day(-3) }), L('D06', { PIL: 3 }, { so: '', day: day(-2) })]);
+    const run = (id, its, n, hm) => sync([ev('open', id, { t: at(n, hm) }), ...its.map(([s, q]) => ev('hand', id, { s, n: q, t: at(n, hm) })), ev('done', id, { t: at(n, hm) })]);
+    await run('D01', [['BED5', 1]], -3, '14:00'); await run('D02', [['PIL', 2]], -2, '00:40'); await run('D05', [['BED6', 1]], -2, '09:00');
+    await sync([ev('size', 'D01', { s: 'BED6', x: { want: 'BED5' }, t: at(-3, '13:58') }), ev('size', 'D01', { s: 'BED6', x: { want: 'BED5' }, t: at(-3, '13:59') }), ev('over', 'D02', { s: 'PIL', t: at(-2, '00:39') }), ev('item', null, { s: 'PIL', t: at(-2, '10:00') }), ev('item', 'ไม่มีใบ', { s: 'PIL', t: at(-2, '10:00') })]);
+    const r = await both((a) => a.day(day(-3), day(-3))), of = (x, n) => x.days.find((y) => y.d === day(n));
+    expect(of(r, -3)).toEqual({ d: day(-3), so: 2, done: 1, qty: 4 }); expect(r.names).toEqual({ BED5: 'ที่นอน A 5 ฟุต', BED6: 'ที่นอน A 6 ฟุต', PIL: 'หมอน B' });
+    expect(r.bad.map((b) => [b.k, b.l, b.so, b.s, b.w, b.n])).toEqual([['size', 'D01', 'SO-D1', 'BED6', 'BED5', 2], ['over', 'D02', 'SO-D1', 'PIL', undefined, 1]]);
+    const q = await both((a) => a.day(day(-2), day(-2))); expect(of(q, -2)).toEqual({ d: day(-2), so: 2, done: 1, qty: 4 }); expect(q.bad.map((b) => [b.k, b.l])).toEqual([['over', 'D02'], ['item', undefined]]);
+    for (const [a, b] of [[d, day(-1)], [day(-70), d], [null, d]]) expect((await both((x) => x.day(a, b))).code).toBe('P0001');
+    uid = OUT; try { const o = await real.day(day(-3), d); expect(o).toEqual({ days: [], bad: [], names: {} }); expect((await demo.day(day(-3), d).catch((e) => e)).code).toBe('42501'); } finally { uid = HEAD; }
+  });
   it('ตั้งค่า ประวัติ ค้นหา', async () => {
     expect((await both((a) => a.conf({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 }, 0))).conf).toEqual({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 });
     for (const bad of [{ trucks: { KEX: '25:00' } }, { cartons: ['ใหญ่'] }, { keep: 5 }, { trucks: { KEX: '' } }]) expect((await both((a) => a.conf(bad, 0))).code).toBe('P0001');
@@ -135,6 +148,7 @@ it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ �
     const list = Array.from({ length: 25 }, () => { const [st, sn] = pick(ST), k = pick(K); return ev(k, k === 'unknown' && R(2) ? null : pick(ids), { st, sn, s: pick(sku), n: ['ok', 'hand', 'newbox'].includes(k) ? 1 + R(2) : undefined, x: k === 'carton' ? { c: 'M' } : k === 'set-post' ? { to: '2026-12-01' } : k === 'hold' ? { why: 'ของหมด' } : undefined }); });
     const r = await sync(list); r.res.forEach((x) => { seen[x.no || 'นับ'] = (seen[x.no || 'นับ'] || 0) + 1; });
     for (const id of ids) { const l = lab(r, id); if (!l) continue; expect(l.items.every((x) => (l.got[x.s] || 0) <= x.q)).toBe(true); if (l.st === 'done') expect(C.left(l)).toBe(0); }
+    if (i % 8 === 0) await both((a) => a.day(C.dayOf(Date.now() - 5 * 864e5), C.dayOf(Date.now() + 864e5)));
   }
   uid = HEAD; for (const id of ids) await both(async (a) => { const o = await a.story(id); o.ev = o.ev.filter((e) => !(e.x && e.x.src === 'file')).map((e) => [e.k, e.no, e.s, e.n, e.sn]); return o; });
   expect(Object.keys(seen).sort(), JSON.stringify(seen)).toEqual(['bad', 'cancel', 'done', 'held', 'live', 'nolabel', 'over', 'post', 'role', 'short', 'นับ']);

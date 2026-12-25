@@ -663,6 +663,8 @@ html.tm-dark .hw-now{color:#0B1220}
 .qk-i.bad,.qk-cs.bad{outline:2px solid #DC2626;outline-offset:2px;border-radius:10px}
 .qk-c:focus-visible,.qk-i:focus-visible,.hm-row:focus-visible,.hm-okb:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .hm-row:focus-visible{outline-offset:-2px}
+.qk-s{margin:8px 0 0;font-size:13.5px;color:var(--wms-muted)}
+.qk-s:empty{display:none}
 .qk-e{margin:10px 0 0;font-size:13.5px;font-weight:600;color:#B91C1C}
 .qk-e:empty{display:none}
 .btn.qk-go{display:block;width:100%;min-height:48px;margin-top:14px;border-radius:12px;font-size:16px;font-weight:700}
@@ -980,6 +982,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 <script src="team-today.js"></script>
 <script src="team-home.js"></script>
 <script src="team-wait.js"></script><!-- ก้อน "รอคุณ" ของหัวหน้าบนมือถือ -->
+<script src="team-scan.js"></script>
 <script src="team-quick.js"></script>
 <script src="team-tasks.js"></script>
 <script src="team-tabs.js"></script><!-- ปุ่ม ⋯ บนมือถือ -->
@@ -1666,7 +1669,19 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var r = qk && (qk.k === 'close' || (qk.k === 'orders' && !qk.f.edit)) && rows.filter(function (y) { return y.done && qk.key === (y.k === 'close' ? 'close|' + y.sh : y.k); })[0];
     if (r) { qk = null; qkSay(r.label + ' — ' + r.hint); }
   }
-  function qkCtx() { var m = myMember(); return { day: qk.day, shift: qk.shift, who: meName(), emp: m.emp, now: new Date() }; }
+  function qkCtx() { var m = myMember(); return { day: qk.day, shift: qk.shift, who: meName(), emp: m.emp, now: new Date(), scan: qk.scan }; }
+  /** 📦 ยอดกับที่เครื่องยิงจับได้วันนั้น (team-scan.js) — มาทีหลังฟอร์ม เติมเฉพาะช่องของมัน ช่องที่กำลังพิมพ์ไม่หลุด · ไม่มี / เน็ตหลุด = ไม่ขึ้นอะไร */
+  var qkSc = { db: null, api: null };
+  function qkScan() {
+    if (!window.TeamScan || !db || !qk || (qk.k !== 'orders' && qk.k !== 'close')) return;
+    if (qkSc.db !== db) qkSc = { db: db, api: TeamScan.open(db) };
+    var me = qk;
+    if (qkSc.api) qkSc.api.day(me.day, me.day).then(function (r) {
+      if (qk !== me) return;
+      me.scan = { of: TeamScan.of(r, me.day), hit: TeamScan.hits(r, me.day) };
+      [].forEach.call($('td-body').querySelectorAll('[data-qk-s]'), function (x) { x.innerHTML = QK.scan(x.getAttribute('data-qk-s'), localAll(), qkCtx(), qk.f); });
+    }, function () {});
+  }
   function qkBox(d) {
     var link = qk.k === 'prob' ? ['shiftlog/#add', 'ใส่สินค้าทีละตัว ในสมุดกะ ›'] : qk.k === 'orders' ? null : ['shiftlog/#ot', 'OT ของ OS ลงในสมุดกะ ›'];
     return '<form class="qk" id="qk-box" novalidate>' + QK.form(qk.k, d, qkCtx(), qk.f, qk.e) + (link ? '<p class="qk-lk"><a href="' + esc(hmHref(link[0])) + '">' + link[1] + '</a></p>' : '') + '</form>';
@@ -1684,7 +1699,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var was = qk && qk.key;
     qk = null;
     if (was !== key && qkMy) qkNew(key);
-    qkSay(''); renderHome(); qkFocus('[data-qk="' + key + '"]');
+    qkSay(''); renderHome(); qkScan(); qkFocus('[data-qk="' + key + '"]');
     // ช่องเดียว / พิมพ์ก่อนแน่ ๆ ให้พิมพ์ได้เลย · ปิดกะเวลาใส่ให้แล้ว ไม่เด้งแป้นพิมพ์
     if (qk && (qk.k === 'orders' || qk.k === 'prob')) qkFocus('.qk-i');
     var box = $('qk-box');

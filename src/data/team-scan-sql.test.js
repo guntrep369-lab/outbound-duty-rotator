@@ -40,10 +40,10 @@ describe('สิทธิ์', () => {
     expect(await pg.err("update public.scan_label set st = 'done'")).toMatch(/permission denied/);
   });
   it('ฟังก์ชันทุกตัว: คนไม่ล็อกอินเรียกไม่ได้ · คนนอกทีมถูกปฏิเสธ · ตัวช่วยข้างในเรียกจากข้างนอกไม่ได้', async () => {
-    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"]];
+    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"], ["public.scan_day('2026-12-01', '2026-12-31')"]];
     for (const [f, a] of fns) {
       expect(await fail('anon', f, a), f).toMatch(/permission denied/);
-      for (const who of [OUT, OFF]) { let r; try { r = await call(who, f, a); } catch (e) { r = e.code; } if (/story|find/.test(f)) expect(JSON.stringify(r), f).toMatch(/42501|^null$|^\[\]$|^\{"ev":\[\],"label":null\}$/); else expect(r, f).toBe('42501'); }
+      for (const who of [OUT, OFF]) { let r; try { r = await call(who, f, a); } catch (e) { r = e.code; } if (/story|find|day/.test(f)) expect(JSON.stringify(r), f).toMatch(/42501|^null$|^\[\]$|^\{"ev":\[\],"label":null\}$|^\{"bad":\[\],"days":\[\],"names":\{\}\}$/); else expect(r, f).toBe('42501'); }
     }
     expect((await call(STAFF, "public.scan_find('K100')")).length).toBe(1);
     expect(await fail(HEAD, 'team_private.scan_delta(0)')).toMatch(/permission denied/);

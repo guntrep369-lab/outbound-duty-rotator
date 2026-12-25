@@ -10,6 +10,7 @@
  *   load(p, rev) → {sum} (p.dry = ดูก่อน) หรือ delta + {sum}
  *   match(บาร์โค้ด, รหัส | '', rev) · conf(p, rev) → delta
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
+ *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
  *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
  * ScanDB.outside(รหัสในลิงก์) → {send(ก้อน | ไม่ส่ง) → {names, sent}} สำหรับหน้า send.html ที่ไม่ล็อกอิน
  * delta = {rev, full, now, conf, labels, items: [{s, n}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}]}
@@ -37,6 +38,7 @@
       conf: (p, rev) => rpc('scan_conf', { p, p_rev: rev || 0 }),
       story: (id) => rpc('scan_story', { p_id: id }),
       find: (q) => rpc('scan_find', { p_q: q }),
+      day: (a, b) => rpc('scan_day', { p_from: a, p_to: b }),
       link: (k) => rpc('scan_link_set', k === undefined ? {} : { p_token: k }),
       inbox: (id, drop) => rpc('scan_inbox_get', { p_id: id, p_drop: !!drop }),
       onChange: (fn) => (team.onTables ? team.onTables(['scan_state'], fn) : function () {}),
@@ -235,6 +237,25 @@
       find: async function (q) {
         await member(); read(); const s = C().up(q); if (s.length < 4) return [];
         return Object.keys(S.L).map((k) => S.L[k]).filter((l) => l.code.includes(s) || l.so.includes(s)).sort((a, b) => rank(b.up_at, a.up_at) || rank(a.id, b.id)).slice(0, 20).map((l) => Object.assign(row(l), { who: l.who }));
+      },
+      day: async function (a, b) {
+        await member(); read(); const at = (d, h) => Date.parse(d + 'T00:00:00Z') + h * 36e5, span = (at(b, 0) - at(a, 0)) / 864e5;
+        if (!DAY.test(a) || !DAY.test(b) || !(span >= 0 && span <= 62)) throw fail('ช่วงวันไม่ถูก');
+        const so = {}, days = {}, bad = {}, names = {}, lo = C().dayOf(at(a, 0) - 31 * 864e5), hi = C().dayOf(at(b, 0) + 864e5), max = (x, y) => (x > y ? x : y);
+        Object.keys(S.L).map((k) => S.L[k]).filter((l) => l.day >= lo && l.day <= hi && l.st !== 'cancel' && l.st !== 'post').forEach((l) => {
+          const k = l.day + '|' + (l.so || l.code), x = so[k] = so[k] || { d: l.day, ok: true, qty: 0 };
+          if (l.st === 'done') x.d = max(x.d, C().dayOf(Date.parse(l.at) - 5 * 36e5)); else x.ok = false;
+          l.items.forEach((i) => { x.qty += i.q; });
+        });
+        Object.keys(so).map((k) => so[k]).filter((x) => x.d >= a && x.d <= b).forEach((x) => { const y = days[x.d] = days[x.d] || { d: x.d, so: 0, done: 0, qty: 0 }; y.so++; if (x.ok) y.done++; y.qty += x.qty; });
+        S.ev.forEach((e) => {
+          const t = Date.parse(e.t); if (!C().BAD.includes(e.k) || e.no || t < at(a, -7) || t >= at(b, 22)) return;
+          const o = { t: e.t, k: e.k, l: e.l || undefined, so: (e.l && S.L[e.l] && S.L[e.l].so) || undefined, s: e.s || undefined, w: (e.x && e.x.want) || undefined, n: 1 }, k = [o.k, o.l, o.s, o.w].join('|');
+          if (bad[k]) { bad[k].n++; if (o.t < bad[k].t) bad[k].t = o.t; } else bad[k] = o;
+        });
+        const B = Object.keys(bad).map((k) => bad[k]).sort((x, y) => rank(x.t, y.t) || rank(x.l || '~', y.l || '~') || rank(x.k, y.k) || rank(x.s || '~', y.s || '~')).slice(0, 3000);
+        B.forEach((o) => [o.s, o.w].forEach((s) => { if (s && S.I[s]) names[s] = S.I[s].name; }));
+        return clone({ days: Object.keys(days).sort().map((d) => days[d]), bad: B, names });
       },
       link: async function (k) {
         const m = await me(true); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501'); read();
