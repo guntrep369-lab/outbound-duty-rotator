@@ -101,7 +101,7 @@
       el.innerHTML = '<div class="pan"><h3>' + esc(name) + ' <span>' + r.rows + (box ? ' ใบ จาก ' + esc(box.who || '3PL') : ' แถว') + '</span></h3>' +
         '<div class="sc-sum">' + cars.map((c) => '<div' + (o.cars.includes(c) ? '' : ' class="dim"') + '><b>' + c + '</b><span><em>' + r.sum[c].l + '</em> ใบ <em>' + r.sum[c].q + '</em> ชิ้น</span>' + (r.sum[c].w ? '<span class="bad">ยังไม่ผ่าน ' + r.sum[c].w + ' ใบ</span>' : '') + (o.cars.includes(c) ? '' : '<small>ยังไม่เปิดใช้</small>') + '</div>').join('') + '</div>' +
         r.warn.slice(0, 8).map((w) => '<p class="sc-warn">' + esc(w) + '</p>').join('') + (r.warn.length > 8 ? '<p class="muted pad">และอีก ' + (r.warn.length - 8) + ' เรื่อง</p>' : '') +
-        (I.length ? '<div class="sc-gh ' + (n ? 'bad' : 'ok') + '"><b>' + (n ? 'ต้องแก้ ' + n + ' จุด' : off && off === I.length ? 'ขนส่งที่เปิดใช้ครบทุกใบ' : 'แก้ครบแล้ว') + '</b><span>' + (n ? 'ใบที่ยังไม่แก้จะไม่เข้าระบบ' : off ? 'ขนส่งอื่นติดอยู่ ' + off + ' จุด' : '') + '</span>' + (o.copy && left().length + off ? '<button type="button" class="btn sm" data-msg>คัดลอกส่งให้ 3PL แก้</button>' : '') + '</div><div>' + I.slice(0, 120).map(rowOf).join('') + '</div>' : '') +
+        (I.length ? '<div class="sc-gh ' + (n ? 'bad' : 'ok') + '"><b>' + (n ? 'ต้องแก้ ' + n + ' จุด' : off && off === I.length ? 'ขนส่งที่เปิดใช้ครบทุกใบ' : 'แก้ครบแล้ว') + '</b><span>' + (n ? 'ใบที่ยังไม่แก้จะไม่เข้าระบบ' : off ? 'ขนส่งอื่นติดอยู่ ' + off + ' จุด' : '') + '</span>' + (o.copy && left().length + off ? '<button type="button" class="btn sm" data-msg>คัดลอกส่งให้คนทำไฟล์แก้</button>' : '') + '</div><div>' + I.slice(0, 120).map(rowOf).join('') + '</div>' : '') +
         same() + '</div>';
     }
 

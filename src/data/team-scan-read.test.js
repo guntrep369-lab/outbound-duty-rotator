@@ -132,10 +132,63 @@ describe('Business Idea / รถบริษัท: ใช้เลขออเ�
     expect(why(go([B('', 'A111')]))).toEqual([['2.t', 'ขาดเลขออเดอร์']]); expect(go([B('', 'A111')], { fix: { '2.t': { t: 'xx-7' } } }).labels[0]).toMatchObject({ id: 'XX-7', so: 'XX-7' });
   });
   it('ออเดอร์เดียวแบ่งส่ง Business Idea + รถบริษัท + KEX ใบไม่ปนกัน · Tracking เดียวกันคนละขนส่งไม่รวมให้', () => {
-    const r = read([B('XX-1', 'A111'), B('XX-1', 'B111', { ขนส่ง: 'รถบริษัท' }), K('KEX1', 'C111', 1, { เลขออเดอร์: 'XX-1' })], { cars: R.CARS }); expect(ids(r).map((x) => [x[0], x[3]])).toEqual([['XX-1', 'A111'], ['XX-1#T', 'B111'], ['KEX1', 'C111']]); expect(why(r)).toEqual([]);
+    const r = read([B('XX-1', 'A111'), B('XX-1', 'B111', { ขนส่ง: 'รถบริษัท' }), K('KEX1', 'C111', 1, { เลขออเดอร์: 'XX-1' })], { cars: R.CARS }); expect(ids(r).map((x) => [x[0], x[3]])).toEqual([['XX-1', 'A111'], ['XX-1#T1', 'B111'], ['KEX1', 'C111']]); expect(why(r)).toEqual([]);
     const z = go([K('T1', 'A111', 1), K('T1', 'B111', 1, { ขนส่ง: 'Best' })]); expect(z.labels).toEqual([]); expect(why(z)).toEqual([['3.t', 'Tracking เดียวกันแต่คนละขนส่ง (KEX)']]);
   });
   it('ไฟล์แรกไม่แยกกล่อง ไฟล์หลังแยก: กล่อง 1 คือใบเดิม ไม่เหลือใบค้าง', () => { expect(go([B('XX-1', 'A111')]).labels[0].id).toBe(go([B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 2 })]).labels[0].id); });
+});
+
+describe('รถบริษัท: ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์ใบเดียว', () => {
+  const T = (so, sku, q, o) => K('', sku, q, { ขนส่ง: 'รถบริษัท', เลขออเดอร์: so, ชื่อรถ: 'รถ 1', ...o }), go = (rows, o) => read(rows, { cars: R.CARS, ...o }), show = (r) => r.labels.map((l) => [l.id, l.lab, l.items.map((x) => x.s + '×' + x.q).join('+'), l.multi]), why = (r) => r.issues.filter((u) => !u.ok).map((u) => [u.key, u.why]);
+  it('แบบฟอร์มของเรา: รหัส FRE / ชื่อขึ้นต้นแถม = ของแถม · คอลัมน์ประเภทบอกอย่างไรเชื่อตามนั้น · เลขบนใบ = เลขออเดอร์ทุกใบ', () => {
+    const r = go([T('XX-4', 'BED6', 2), T('XX-4', 'FRE1', 4, { ชื่อสินค้า: 'หมอน B' }), T('XX-4', 'PIL9', 1, { ชื่อสินค้า: 'แถม - หมอน' }), T('XX-5', 'FRE1', 1, { ประเภท: 'สินค้า', ชื่อสินค้า: 'หมอน B' }), T('XX-5', 'BED6', 1, { ประเภท: 'ของแถม' })]);
+    expect(show(r)).toEqual([['XX-4#T1', 'ที่นอน', 'BED6×1', false], ['XX-4#T2', 'ที่นอน', 'BED6×1', false], ['XX-4#TG', 'ของแถม', 'FRE1×4+PIL9×1', true], ['XX-5#T1', 'สินค้า', 'FRE1×1', false], ['XX-5#TG', 'ของแถม', 'BED6×1', true]]);
+    expect(r.labels.every((l) => l.code === l.so && l.truck === 'รถ 1' && l.car === 'รถบริษัท')).toBe(true); expect([r.sum.รถบริษัท, r.days]).toEqual([{ l: 5, q: 9, w: 0 }, { '2026-12-25': 5 }]); expect(r.warn).toEqual([]);
+    expect(Object.keys(r.labels[0].items[0])).toEqual(['s', 'q']);
+  });
+  it('รหัสเดียวกันทั้งขายทั้งแถม ไม่รวมกัน · คอลัมน์กล่องที่ไม่ใช้กับรถบริษัท · ไม่มีชื่อรถเตือนแต่ผ่าน', () => {
+    const r = go([T('XX-1', 'PIL1', 1, { กล่องที่: 2, ประเภท: 'สินค้า', ชื่อรถ: '' }), T('XX-1', 'PIL1', 2, { ประเภท: 'ของแถม', ชื่อรถ: '' })]);
+    expect(show(r).map((x) => x[2])).toEqual(['PIL1×1', 'PIL1×2']); expect(why(r)).toEqual([]); expect(r.warn).toEqual(['ยังไม่บอกชื่อรถ 1 ออเดอร์: XX-1']);
+  });
+  it('ชื่อรถในช่องขนส่งหรือช่องชื่อรถ = รถบริษัท · ขนส่งที่ไม่รู้จักไม่เดา บอกว่าไม่โหลด · ที่นอนเยอะผิดปกติไม่แตกใบ', () => {
+    expect(['รถ 6 ล้อ', 'รถบริษัท', 'Truck 2', 'Kerry', 'Flash Express', ''].map(R.carOf)).toEqual(['รถบริษัท', 'รถบริษัท', 'รถบริษัท', 'KEX', 'Flash Express', '']);
+    const r = go([K('F1', 'A111', 1, { ขนส่ง: 'Flash' }), T('XX-9', 'BED6', 41)]); expect(r.labels).toEqual([]); expect(r.warn).toEqual(['ไม่ใช่ขนส่งที่ตรวจที่หน้านี้ ไม่โหลด: Flash 1 แถว']); expect(why(r)).toEqual([['3.x', 'ของเยอะผิดปกติ']]);
+  });
+
+  const LH = ['ชื่อรถ', 'Date', 'Sup', 'Order ID', 'แบรนด์', 'ขนาด', 'จำนวน 1', 'ของแถม', 'จำนวน', 'ชื่อลูกค้า', 'Phone 1', 'Phone 2', 'ที่อยู่', 'เวลานัด', 'การเงิน', 'หมายเหตุ', 'Platform_Order'];
+  const lr = (o) => { const x = { car: 'คัน 9', so: 'AA-1', sup: 'Brand X', bed: 'Brand X Gen 4 (BED9990000022)', size: 'King', q: 1, gift: '-', gq: '', ...o }; return [x.car, 'Fri, Dec 25', x.sup, x.so, x.bed, x.size, x.q, x.gift, x.gq, 'สมมติ ใจดี', '081-2345678', '', '1 ถนนสมมติ', '13.00น', 'โอนปลายทาง', 'ฝากคนรถ', '99,']; };
+  const ls = (...rows) => R.read([LH, ...rows], { ...O, cars: R.CARS });
+  it('ชีตรถบริษัทของโลจิส: จำนวนสองช่องไม่สลับกัน ของแถมหลายบรรทัด · Sup เป็นยี่ห้อ ไม่ใช่ขนส่ง · ชื่อ เบอร์ ที่อยู่ เรื่องเงิน หมายเหตุคนรถไม่หลุดเข้ามา', () => {
+    const r = ls(lr({ q: 2, gift: 'แถม - หมอน (FRE9990000039)\nแถม - ผ้านวม (FRE9990000046)', gq: '4\n1' }), lr({ so: 'AA-2', bed: '', size: '', q: '', gift: 'แถม - หมอน (FRE9990000039)', gq: 1 }), lr({ so: 'AA-3', car: 'คัน 10' }));
+    expect(show(r)).toEqual([['AA-1#T1', 'ที่นอน', 'BED9990000022×1', false], ['AA-1#T2', 'ที่นอน', 'BED9990000022×1', false], ['AA-1#TG', 'ของแถม', 'FRE9990000039×4+FRE9990000046×1', true], ['AA-2#TG', 'ของแถม', 'FRE9990000039×1', true], ['AA-3#T1', 'ที่นอน', 'BED9990000022×1', false]]);
+    expect(r.labels.map((l) => l.truck)).toEqual(['คัน 9', 'คัน 9', 'คัน 9', 'คัน 9', 'คัน 10']); expect(r.labels[0].day).toBe('2026-12-25'); expect(r.names.BED9990000022).toBe('Brand X Gen 4 6 ฟุต');
+    const all = JSON.stringify([r.labels, r.names, r.warn, r.issues]); for (const x of ['สมมติ', '081', 'โอน', 'ฝากคนรถ', '99,']) expect(all).not.toContain(x);
+  });
+  it('ชีตที่ไม่มีรหัสในชื่อ บอกทุกจุด ไม่ปล่อยผ่านเงียบ ๆ · รับเองที่คลัง (JST) ไม่ใช่รถบริษัท · แถวไม่มีของข้ามแต่บอก', () => {
+    const r = ls(lr({ bed: 'Brand X Gen 4' }), lr({ so: 'AA-2', gift: 'หมอน', gq: 1 }), lr({ so: 'AA-3', sup: 'JST' }), lr({ so: 'AA-4', bed: '-', q: '' }));
+    expect(why(r).map((x) => x[1])).toEqual(['ขาดรหัสสินค้า', 'ขาดรหัสสินค้า']); expect(r.labels).toEqual([]); expect(r.warn.join()).toContain('JST 1 แถว'); expect(r.warn.join()).toContain('ไม่มีของในแถว 5');
+  });
+  it('วันที่แบบ Fri, Dec 25 ไม่บอกปี = ปีที่ใกล้วันนี้', () => { expect(['Fri, Dec 25', 'Mon, Jan 4', 'Fri, Dec 25 2026', '3/1', 'Foo, Bar 9'].map((d) => R.dayOf(d, '2026-12-28'))).toEqual(['2026-12-25', '2027-01-04', '2026-12-25', '2027-01-03', '']); });
+
+  describe('โหลดไฟล์รอบสอง (fit)', () => {
+    const old = (rows) => go(rows).labels.map((l) => ({ ...l, st: 'wait', got: {} })), ids = (l) => l.map((x) => [x.id, x.st, x.items.map((y) => y.s + '×' + y.q).join('+')]);
+    it('สลับแถว / เพิ่มชิ้น: ชิ้นเดิมได้เลขใบเดิม ชิ้นใหม่ได้เลขใหม่', () => {
+      const a = old([T('XX-1', 'BED5', 1), T('XX-1', 'BED6', 1)]);
+      const f = R.fit(go([T('XX-1', 'BED6', 2), T('XX-1', 'BED5', 1)]).labels, a), by = Object.fromEntries(f.map((x) => [x.id, x.items[0].s])); expect(by).toEqual({ 'XX-1#T1': 'BED5', 'XX-1#T2': 'BED6', 'XX-1#T3': 'BED6' });
+    });
+    it('ชิ้นที่หายจากออเดอร์ = ยกเลิกใบนั้น · ออเดอร์ที่ไม่อยู่ในไฟล์ไม่แตะ · เปลี่ยนรุ่นใช้เลขใบเดิม (ฐานจะบอกว่าของเปลี่ยน)', () => {
+      const a = old([T('XX-1', 'BED5', 2), T('XX-1', 'FRE1', 1), T('XX-2', 'BED5', 1)]);
+      expect(ids(R.fit(go([T('XX-1', 'BED5', 1)]).labels, a))).toEqual([['XX-1#T1', 'wait', 'BED5×1'], ['XX-1#T2', 'cancel', 'BED5×1'], ['XX-1#TG', 'cancel', 'FRE1×1']]);
+      expect(ids(R.fit(go([T('XX-2', 'BED6', 1)]).labels, a))).toEqual([['XX-2#T1', 'wait', 'BED6×1']]);
+    });
+    it('ใบเหมือนกันสองใบ ลดเหลือใบเดียว = เก็บใบที่ตรวจแล้ว ยกเลิกใบที่ยังไม่ตรวจ · ใบที่ยกเลิกไปแล้วไม่ยกเลิกซ้ำ', () => {
+      const a = old([T('XX-1', 'BED5', 2)]); a[1].st = 'done'; const f = R.fit(go([T('XX-1', 'BED5', 1)]).labels, a); expect(ids(f)).toEqual([['XX-1#T2', 'wait', 'BED5×1'], ['XX-1#T1', 'cancel', 'BED5×1']]);
+      a[0].st = 'cancel'; expect(ids(R.fit(go([T('XX-1', 'BED5', 1)]).labels, a))).toEqual([['XX-1#T2', 'wait', 'BED5×1']]);
+    });
+    it('ไฟล์จากลิงก์ 3PL (ฐานไม่เก็บช่องแบ่งกล่องไว้) ใบของแถมยังแบ่งกล่องได้ · ขนส่งอื่นไม่ถูกแตะ', () => {
+      const l = go([T('XX-1', 'FRE1', 1), K('K1', 'A111', 1)]).labels.map((x) => { const y = { ...x }; delete y.multi; return y; }), f = R.fit(l, []); expect(f.find((x) => x.id === 'XX-1#TG').multi).toBe(true); expect(f.find((x) => x.id === 'K1')).not.toHaveProperty('multi');
+    });
+  });
 });
 
 it('ไฟล์ผิด / ว่าง บอกเป็นไทย', () => {

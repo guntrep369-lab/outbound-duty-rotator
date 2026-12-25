@@ -22,10 +22,10 @@
 
     /* ══ ภาพรวม ══ */
     const kind = (u) => (u.pull ? 'pull' : C.dead(u) ? 'off' : u.st === 'wait' ? (u.open ? 'open' : '') : u.st);
-    function truck(t, left) {
+    function truck(car, t, left) {
       if (!t) return A.head ? '<button type="button" class="sc-lk" data-go="set">ตั้งเวลารถ</button>' : '';
       const p = t.split(':'), d = new Date(A.now()), m = +p[0] * 60 + +p[1] - d.getHours() * 60 - d.getMinutes(), h = Math.abs(m), s = (h >= 60 ? Math.floor(h / 60) + ' ชม. ' : '') + h % 60 + ' นาที';
-      return 'รถมา ' + esc(t) + (left ? m >= 0 ? ' <b>อีก ' + s + '</b>' : ' <b class="bad">เลยมา ' + s + '</b>' : '');
+      return A.when(car) + ' ' + esc(t) + (left ? m >= 0 ? ' <b>อีก ' + s + '</b>' : ' <b class="bad">เลยมา ' + s + '</b>' : '');
     }
     /** จะทันรถไหม: ความเร็วทั้งทีมชั่วโมงล่าสุด ทำเจ้าที่รถมาก่อนให้หมดก่อน */
     function sum() {
@@ -33,10 +33,12 @@
       const go = L.filter((l) => { const m = C.mins(T[l.car]); if (m === null || !l.left || m <= now) return false; cut[l.car] = m; return true; }), z = C.queue(go, p.each, p.st, now, cut), hm = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0');
       const verd = (l) => { const x = p.hour && z.rows.find((r) => r.car === l.car); return !x ? '' : x.ok ? '<i class="sc-tag ok">ทัน เสร็จราว ' + hm(x.at) + '</i>' : '<i class="sc-tag bad">ไม่ทัน ขาดราว ' + x.short + ' ใบ</i>'; };
       const say = !go.length ? '' : !p.hour ? 'ตรวจครบ 5 ใบในชั่วโมงนี้ก่อน ถึงจะบอกได้ว่าทันรถไหม' : 'ชั่วโมงล่าสุดทั้งทีมตรวจได้ราว <b>' + Math.round(p.hour) + ' ใบ</b> จาก ' + p.st + ' เครื่อง' + (z.need > p.st ? ' · <b class="bad">ถ้าจะให้ทันทุกคัน ต้องยิงพร้อมกัน ' + z.need + ' เครื่อง</b>' : L.some((l) => l.left && C.mins(T[l.car]) !== null && !cut[l.car]) ? '' : ' · <b class="ok">ทันทุกคัน</b>');
-      put('a-sum', L.map((l) => '<div class="sc-lane"><div class="nm"><b>' + l.car + '</b>' + verd(l) + '<span>' + truck(T[l.car], l.left) + '</span></div><div class="lf"><b>' + (l.total ? l.left ? l.left : 'ครบ' : '–') + '</b><span>' + (l.total ? (l.left ? 'เหลือ ' : '') + 'จาก ' + l.total : 'ยังไม่มีใบวันนี้') + '</span>' + (l.old ? '<span class="warn">ค้างวันก่อน ' + l.old + '</span>' : '') + '</div>' +
-        '<div class="sc-cells">' + l.all.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((u) => '<i class="' + kind(u) + '" data-story="' + esc(u.id) + '" title="' + no(u) + ' ' + V.status(u)[1] + '"></i>').join('') + '</div></div>').join('') +
+      put('a-sum', L.map((l) => '<div class="sc-lane"><div class="nm"><b>' + l.car + '</b>' + verd(l) + '<span>' + truck(l.car, T[l.car], l.left) + '</span></div><div class="lf"><b>' + (l.total ? l.left ? l.left : 'ครบ' : '–') + '</b><span>' + (l.total ? (l.left ? 'เหลือ ' : '') + 'จาก ' + l.total : 'ยังไม่มีใบวันนี้') + '</span>' + (l.old ? '<span class="warn">ค้างวันก่อน ' + l.old + '</span>' : '') + '</div>' +
+        '<div class="sc-cells">' + l.all.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((u) => '<i class="' + kind(u) + '" data-story="' + esc(u.id) + '" title="' + no(u) + ' ' + V.status(u)[1] + '"></i>').join('') + '</div>' + vans(l) + '</div>').join('') +
         (say ? '<p class="sc-say">' + say + '</p>' : '') + '<div class="sc-key"><span><i class="done"></i>ตรวจแล้ว</span><span><i class="open"></i>กำลังตรวจ</span><span><i></i>รอตรวจ</span><span><i class="hold"></i>พักไว้</span><span><i class="pull"></i>ต้องดึงออก</span><span><i class="off"></i>ยกเลิก / เลื่อน</span></div>');
     }
+    /** รถบริษัทออกทีละคัน: คันไหนครบแล้วไปได้เลย · กดดูใบของคันนั้น */
+    function vans(l) { const a = C.trucks(l); return a.length ? '<div class="sc-vans">' + a.map((t) => '<button type="button" class="chip" data-act="van" data-k="' + esc(t.truck) + '">' + esc(t.truck) + (t.left ? ' เหลือ <b>' + t.left + '</b>' : ' <b class="ok">ครบ</b>') + '</button>').join('') + '</div>' : ''; }
     function todo() {
       const c = C.chores(db(), A.today()), bars = A.y.st().bars.filter((b) => !b.sku && !b.skip), unk = bars.filter((b) => b.kind !== 'label'), nol = bars.filter((b) => b.kind === 'label'), ib = A.can ? A.y.st().inbox : [], n = ib.length + c.pull.length + c.chg.length + c.again.length + unk.length + nol.length + c.hold.length, id = (u) => ' data-id="' + esc(u.id) + '"';
       const lb = (u) => '<button type="button" class="sc-lk sc-code" data-story="' + esc(u.id) + '">' + no(u) + '</button>', short = (u) => u.items.filter((i) => C.rem(u, i.s)).map((i) => esc(V.nm(db(), i.s)) + ' ' + C.rem(u, i.s)).join(', ');
@@ -53,7 +55,8 @@
     const CHIPS = { left: ['เหลือ', (u, d) => C.todo(u) && u.day === d], open: ['กำลังตรวจ', (u) => u.st === 'wait' && !!u.open], hold: ['พักไว้', (u) => u.st === 'hold'], done: ['ตรวจแล้ววันนี้', (u, d) => u.st === 'done' && C.dayOf(u.at) === d], off: ['ยกเลิก / เลื่อน', (u) => C.dead(u)], old: ['ค้างวันก่อน', (u, d) => C.todo(u) && u.day < d], next: ['วันถัดไป', (u, d) => C.todo(u) && u.day > d] };
     function rows() {
       const d = A.today(), s = C.up(q);
-      if (s) return far || db().L.filter((u) => C.up(u.code).includes(s) || C.up(u.so).includes(s) || C.up(u.note).includes(s) || u.items.some((i) => i.s.includes(s) || C.up(V.nm(db(), i.s)).includes(s)));
+      if (s && db().L.some((u) => C.up(u.truck) === s)) return C.lanes(db(), ['รถบริษัท'], A.today())[0].all.filter((u) => C.up(u.truck) === s);      // รถ 1 ต้องไม่ปนรถ 10 และไม่ปนของเมื่อวาน
+      if (s) return far || db().L.filter((u) => C.up(u.code).includes(s) || C.up(u.so).includes(s) || C.up(u.note).includes(s) || C.up(u.truck).includes(s) || u.items.some((i) => i.s.includes(s) || C.up(V.nm(db(), i.s)).includes(s)));
       return db().L.filter((u) => (!car || u.car === car) && CHIPS[chip][1](u, d)).sort((a, b) => (chip === 'done' ? C.ms(b.at) - C.ms(a.at) : a.id < b.id ? -1 : 1));
     }
     function table() {
@@ -61,7 +64,7 @@
       const L = rows(), hit = L.slice(0, more);
       put('a-cars', has.length < 2 ? '' : [''].concat(has).map((c) => '<button type="button" class="chip' + (c === car && !q ? ' on' : '') + '" data-act="car" data-k="' + c + '" aria-pressed="' + (c === car && !q) + '">' + (c || 'ทุกขนส่ง') + '</button>').join(''));
       put('a-chips', Object.keys(CHIPS).map((k) => { const n = db().L.filter((u) => (!car || u.car === car) && CHIPS[k][1](u, d)).length; return n || k === 'left' || k === chip ? '<button type="button" class="chip' + (k === chip && !q ? ' on' : '') + '" data-act="chip" data-k="' + k + '" aria-pressed="' + (k === chip && !q) + '">' + CHIPS[k][0] + ' <b>' + n + '</b></button>' : ''; }).join(''));
-      put('a-rows', hit.map((u) => { const s = V.status(u); return '<tr data-story="' + esc(u.id) + '" tabindex="0"><td>' + code(u.code) + (u.lab ? ' ' + tag('', esc(u.lab)) : '') + '<small>' + esc(u.car + (u.so !== u.code ? ' ' + u.so : '')) + '</small></td><td class="w">' + esc(u.car) + '</td><td class="so">' + esc(u.so) + '</td><td>' + names(u.items) + '</td><td>' + tag(s[0], s[1]) + (u.pull ? ' ' + tag('bad', 'ดึงกล่อง') : '') + '</td><td class="num w">' + (u.at ? C.hm(u.at) : '') + '</td><td class="w">' + esc(u.st === 'done' ? u.sn : u.open ? u.open_by : '') + '</td><td class="w">' + esc(u.carton) + '</td><td class="w">' + esc(u.why || u.note) + '</td></tr>'; }).join('') || '<tr><td colspan="9" class="muted">' + (q ? 'ไม่พบ ' + esc(q) + (far ? ' ในประวัติทั้งหมด' : ' กด Enter เพื่อหาในประวัติทั้งหมด') : 'ไม่มีใบในกลุ่มนี้') + '</td></tr>');
+      put('a-rows', hit.map((u) => { const s = V.status(u); return '<tr data-story="' + esc(u.id) + '" tabindex="0"><td>' + code(u.code) + (u.lab ? ' ' + tag('', esc(u.lab)) : '') + '<small>' + esc((u.truck || u.car) + (u.so !== u.code ? ' ' + u.so : '')) + '</small></td><td class="w">' + esc(u.car + (u.truck ? ' ' + u.truck : '')) + '</td><td class="so">' + esc(u.so) + '</td><td>' + names(u.items) + '</td><td>' + tag(s[0], s[1]) + (u.pull ? ' ' + tag('bad', 'ดึงกล่อง') : '') + '</td><td class="num w">' + (u.at ? C.hm(u.at) : '') + '</td><td class="w">' + esc(u.st === 'done' ? u.sn : u.open ? u.open_by : '') + '</td><td class="w">' + esc(u.carton) + '</td><td class="w">' + esc(u.why || u.note) + '</td></tr>'; }).join('') || '<tr><td colspan="9" class="muted">' + (q ? 'ไม่พบ ' + esc(q) + (far ? ' ในประวัติทั้งหมด' : ' กด Enter เพื่อหาในประวัติทั้งหมด') : 'ไม่มีใบในกลุ่มนี้') + '</td></tr>');
       $('a-more').hidden = L.length <= more; $('a-more').textContent = 'แสดงอีก ' + Math.min(150, L.length - more) + ' ใบ'; $('a-n').textContent = L.length + ' ใบ';
     }
     /* ข้อความจากแชท → ใบที่ตรง + ปุ่มบอกจำนวนที่จะโดน */
@@ -80,11 +83,11 @@
     async function ask() {
       const r = gate.r(), me = ++turn, b = $('f-out').querySelector('[data-act=fgo]'); if (b) b.disabled = true;
       if (!r.labels.length) { file = { r, sum: null }; drawFile(); return; }
-      const w = gate.wait(), box = gate.box(), p = { id: box ? box.id : C.uid(), name: (gate.name() + (box ? ' (3PL)' : '')).slice(0, 90) + (w ? ' · ยังไม่โหลด ' + w + ' ใบ' : ''), labels: r.labels, names: gate.names() };
+      const w = gate.wait(), box = gate.box(), p = { id: box ? box.id : C.uid(), name: (gate.name() + (box ? ' (3PL)' : '')).slice(0, 90) + (w ? ' · ยังไม่โหลด ' + w + ' ใบ' : ''), labels: G.ScanRead.fit(r.labels, db().L), names: gate.names() };
       try { const z = await A.y.run((api, rev) => api.load(Object.assign({ dry: true }, p), rev)); if (me === turn) { file = { r, p, sum: z.sum }; drawFile(); } } catch (e) { if (me === turn) wrong(e); }
     }
     function drawFile() {
-      const f = file, r = f.r, s = f.sum || {}, k = (x) => (s[x] || []), today = A.today(), days = Object.keys(r.days).sort(), w = gate.wait();
+      const f = file, r = f.r, s = f.sum || {}, k = (x) => (s[x] || []).map(C.say), today = A.today(), days = Object.keys(r.days).sort(), w = gate.wait();
       const box = (key, t, c, note) => { const a = k(key); return a.length ? '<details class="sc-fd ' + c + '"><summary><b>' + a.length + '</b> ' + t + (note ? '<small>' + note + '</small>' : '') + '</summary><p class="sc-code">' + a.slice(0, 300).map(esc).join(' &nbsp; ') + (a.length > 300 ? ' …' : '') + '</p><button type="button" class="btn sm" data-act="fcopy" data-t="' + esc(a.join('\n')) + '">คัดลอกเลข</button></details>' : ''; };
       const n = ['add', 'can', 'post', 'back', 'chg', 'late'].reduce((a, x) => a + k(x).length, 0), N = r.labels.length;
       $('f-out').innerHTML = '<div class="pan"><h3>ถ้าโหลดตอนนี้ <span>' + (N ? N + ' ใบ ส่ง ' + days.map((d) => C.dm(d) + (d === today ? '' : ' <b class="warn">(ไม่ใช่วันนี้)</b>') + ' ' + r.days[d] + ' ใบ').join(', ') : 'ยังไม่มีใบที่ข้อมูลครบ') + '</span></h3>' + (f.sum ? '<div class="sc-fds">' +
@@ -130,7 +133,7 @@
         '<div class="sc-row"><span>เก็บที่ <b>' + (c.dir ? esc(c.dir) : 'ยังไม่ได้เลือก') + '</b></span>' + btn('dir', c.dir ? 'เปลี่ยน' : 'เลือกโฟลเดอร์', '', c.dir ? '' : 'pri') + '</div>' + (c.warn ? '<p class="bad">' + esc(c.warn) + '</p>' : '<p class="ok">พร้อมอัด</p>') +
         '<p class="muted">วันละ 100 ใบ ใช้ที่ราว ' + z.day.toFixed(1) + ' GB ครบ ' + c.conf.keep + ' วันต้องมีที่ว่าง ' + Math.ceil(z.all) + ' GB · ลบเฉพาะไฟล์วิดีโอที่หน้านี้สร้าง · ตั้งกล้องเหนือโต๊ะ ส่องลงกล่อง ไม่ต้องเห็นหน้าคน</p>') + '</div>');
       const maps = A.y.st().bars.filter((b) => b.sku); $('s-head').hidden = !A.head; $('s-maps').hidden = !A.lead;
-      if (A.head && !form) { form = true; $('s-form').innerHTML = A.CARS.map((x) => '<label class="sc-f">รถ ' + x + ' มากี่โมง<input class="inp" type="time" data-car="' + x + '" value="' + esc((conf.trucks || {})[x] || '') + '"></label>').join('') + '<label class="sc-f">ขนาดกล่อง<input class="inp" id="s-cart" value="' + esc((conf.cartons || ['S', 'M', 'L']).join(' ')) + '" autocomplete="off"></label><label class="sc-f">เก็บประวัติในระบบ<select class="inp" id="s-days">' + opt([30, 60, 90, 120, 180], conf.keep || 90, (x) => x + ' วัน') + '</select></label><div class="sc-row"><button class="btn pri">บันทึก</button></div>'; }
+      if (A.head && !form) { form = true; $('s-form').innerHTML = A.CARS.map((x) => '<label class="sc-f">' + (x === 'รถบริษัท' ? 'รถบริษัทออก' : 'รถ ' + x + ' มา') + 'กี่โมง<input class="inp" type="time" data-car="' + x + '" value="' + esc((conf.trucks || {})[x] || '') + '"></label>').join('') + '<label class="sc-f">ขนาดกล่อง<input class="inp" id="s-cart" value="' + esc((conf.cartons || ['S', 'M', 'L']).join(' ')) + '" autocomplete="off"></label><label class="sc-f">เก็บประวัติในระบบ<select class="inp" id="s-days">' + opt([30, 60, 90, 120, 180], conf.keep || 90, (x) => x + ' วัน') + '</select></label><div class="sc-row"><button class="btn pri">บันทึก</button></div>'; }
       put('s-maps', '<h3>บาร์โค้ดที่จับคู่แล้ว <b>' + maps.length + '</b></h3>' + (maps.map((b) => '<div class="sc-rw">' + code(b.code) + '<span class="tx">' + esc(V.nm(db(), b.sku)) + '</span><span class="r">' + btn('unmatch', 'เลิกจับคู่', ' data-code="' + esc(b.code) + '"') + '</span></div>').join('') || '<p class="muted pad">ยังไม่มี ปกติบาร์โค้ดบนสินค้า = รหัสสินค้า ไม่ต้องจับคู่</p>'));
     }
 
@@ -156,7 +159,7 @@
         '<div class="sc-strip"><span>วิดีโอ ' + mm(c.x.s) + ' นาที อยู่ที่คอม <b>' + esc(c.sn) + '</b><small class="sc-code">' + esc(c.x.d + ' / ' + c.x.f) + '</small></span></div>').join('');
       const line = []; ev.forEach((e) => { const l = line[line.length - 1]; if (e.k === 'clip' || e.k === 'close') return; if (e.k === 'ok' && !e.no && l && l.k === 'ok' && !l.no && l.s === e.s && l.st === e.st) { l.n = (l.n || 1) + (e.n || 1); return; } line.push(Object.assign({}, e)); });
       const s = V.status(u), did = ' data-id="' + esc(id) + '"', known = !!loc;
-      A.dlg(code(u.code) + ' ' + tag(s[0], s[1]), vid + '<p>' + esc([u.car, u.so, u.lab].filter(Boolean).join(' ')) + ' · ' + names(u.items) + (u.carton ? ' · กล่อง ' + esc(u.carton) : '') + (u.note ? '<br>' + esc(u.note) : '') + '</p>' + (off ? '<p class="sc-warn">เน็ตหลุด เห็นเฉพาะที่เครื่องนี้ทำ</p>' : '') +
+      A.dlg(code(u.code) + ' ' + tag(s[0], s[1]), vid + '<p>' + esc([u.car, u.truck, u.so, u.lab].filter(Boolean).join(' ')) + ' · ' + names(u.items) + (u.carton ? ' · กล่อง ' + esc(u.carton) : '') + (u.note ? '<br>' + esc(u.note) : '') + '</p>' + (off ? '<p class="sc-warn">เน็ตหลุด เห็นเฉพาะที่เครื่องนี้ทำ</p>' : '') +
         (line.length ? '<ul class="sc-tl">' + line.map((e) => { const x = e.x || {}; return '<li class="' + (e.no ? 'no' : '') + '"><time>' + (C.dayOf(e.t) === A.today() ? '' : C.dm(C.dayOf(e.t)) + ' ') + C.hm(e.t) + '</time><span class="sn">' + esc(e.sn || (x.src === 'file' ? 'จากไฟล์' : '')) + '</span><span class="' + (C.BAD.includes(e.k) ? 'bad' : e.k === 'done' && !e.no ? 'ok' : '') + '">' + what(e) + (e.n > 1 ? ' ' + e.n + ' ชิ้น' : '') + (x.want ? ' ต้อง ' + esc(V.nm(db(), x.want)) : '') + (x.c ? ' ' + esc(x.c) : '') + (x.why ? ' ' + esc(x.why) : '') + (x.to ? ' ไป ' + C.dm(x.to) : '') + (x.typed ? ' (พิมพ์เลข)' : '') + (e.no ? ' ไม่นับ: ' + (V.NO[e.no] || e.no) : '') + '</span></li>'; }).join('') + '</ul>' : off ? '' : '<p class="muted">ยังไม่มีการยิง</p>') +
         (A.lead && known ? '<div class="sc-row">' + (C.dead(u) ? btn('restore', 'กลับมาส่ง', did) : btn('cancel', 'ยกเลิก', did) + btn('post', 'เลื่อนส่ง', did)) + (C.dead(u) || (!u.at && !C.have(u)) ? '' : btn('reset', 'ให้ตรวจใหม่', did)) + '</div>' : ''), true);
       /* คลิปสดบางเบราว์เซอร์ไม่มีความยาวในไฟล์ ต้องวิ่งไปท้ายก่อน 1 ครั้งถึงเลื่อนได้ */
@@ -165,15 +168,16 @@
 
     const lead = (k) => (b) => A.sure(b, () => { A.emit(k, b.dataset.id); if ($('sc-dlg').open) story(b.dataset.id); });
     const ACT = {
+      van: (b) => { q = b.dataset.k; far = null; more = 150; $('a-q').value = q; table(); $('a-find').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
       chip: (b) => { chip = b.dataset.k; q = ''; far = null; more = 150; $('a-q').value = ''; table(); }, car: (b) => { car = b.dataset.k; q = ''; far = null; more = 150; $('a-q').value = ''; table(); }, more: () => { more += 150; table(); },
-      acopy: () => A.copy(rows().map((u) => [u.code + (u.lab ? ' ' + u.lab : ''), u.car, u.so, u.items.map((i) => i.s + '×' + i.q).join(' '), V.status(u)[1], u.at ? C.hm(u.at) : '', u.sn, u.carton, u.why || u.note].join('\t')).join('\n'), 'คัดลอกแล้ว วางใน Excel ได้เลย'),
+      acopy: () => A.copy(rows().map((u) => [u.code + (u.lab ? ' ' + u.lab : ''), u.car + (u.truck ? ' ' + u.truck : ''), u.so, u.items.map((i) => i.s + '×' + i.q).join(' '), V.status(u)[1], u.at ? C.hm(u.at) : '', u.sn, u.carton, u.why || u.note].join('\t')).join('\n'), 'คัดลอกแล้ว วางใน Excel ได้เลย'),
       pulled: (b) => { A.emit('pulled', b.dataset.id); A.toast('จดแล้ว'); }, reset: lead('reset'), keep: lead('keep'), cancel: lead('set-cancel'), restore: lead('restore'),
       post: (b) => { const id = b.dataset.id, u = C.byId(db(), id); A.dlg('เลื่อนส่ง ' + code(u ? u.code : id), '<form id="p-form" data-id="' + esc(id) + '"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="p-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้ · ถึงวันแล้วใบกลับมาตรวจได้เอง</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง</button></div></form>'); },
       match: (b) => match(b.dataset.code), skip: (b) => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เก็บแล้ว'), unmatch: (b) => A.sure(b, () => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เลิกจับคู่แล้ว')),
       domatch: async (b) => { b.disabled = true; if (await A.run((api, rev) => api.match(b.dataset.code, b.dataset.k, rev), 'จับคู่แล้ว ยิงใหม่ได้เลย')) A.close(); else b.disabled = false; },
       chat: (b) => { const k = b.dataset.k, L = C.codesIn($('a-chat').value); if (k === 'post') { const h = C.findAll(db(), L).hit.length; A.dlg('เลื่อนส่ง ' + h + ' ใบ', '<form id="c-form"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="c-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง ' + h + ' ใบ</button></div></form>'); return; } A.sure(b, () => { if (k === 'restore') C.findAll(db(), L).hit.filter(C.dead).forEach((u) => C.emit(db(), A.st, A.now(), 'restore', u.id)); else C.change(db(), A.st, L, k, '', A.now()); chatDone(); }); },
       seek: (b) => { const v = b.closest('.sc-clip').querySelector('video'); v.currentTime = +b.dataset.t; v.play().catch(() => {}); },
-      fgo: go, fno: () => { file = null; turn++; gate.clear(); $('f-out').innerHTML = ''; }, ftem: () => take(async () => [G.ScanDemo.tem(A.today())], 'tem-ตัวอย่าง.xlsx'), fbox: openBox, fdrop: (b) => A.sure(b, async () => { try { await A.api.inbox(b.dataset.id, true); await A.y.pull(); A.toast('ลบแล้ว'); } catch (e) { A.toast(e.message, true); } }), fcopy: (b) => A.copy(b.dataset.t),
+      fgo: go, fno: () => { file = null; turn++; gate.clear(); $('f-out').innerHTML = ''; }, ftem: () => take(async () => [G.ScanDemo.tem(A.today())], 'tem-ตัวอย่าง.xlsx'), fvan: () => take(async () => [G.ScanDemo.van(A.today())], 'รถบริษัท-ตัวอย่าง.xlsx'), fbox: openBox, fdrop: (b) => A.sure(b, async () => { try { await A.api.inbox(b.dataset.id, true); await A.y.pull(); A.toast('ลบแล้ว'); } catch (e) { A.toast(e.message, true); } }), fcopy: (b) => A.copy(b.dataset.t),
       lcopy: () => A.copy(url(mem().k), 'คัดลอกลิงก์แล้ว'), lnew: (b) => (link.at ? A.sure(b, () => setLink(secret())) : setLink(secret())), loff: (b) => A.sure(b, () => setLink('')), fdemo: () => take(async () => [G.ScanDemo.sheet(db().L, A.today(), C.dayOf(A.now() + 2 * 864e5))], 'ออเดอร์-รอบสอง.xlsx'),
       try: () => { G.ScanSnd.play('bad'); G.ScanSnd.say('ผิดไซซ์'); }, dir: () => A.cam.pick(), bads: async () => A.copy(JSON.stringify(await A.box.bads())),
     };
@@ -203,7 +207,7 @@
 
     return { match, story, closed, submit, look,
       act: (k, b) => { if (ACT[k]) ACT[k](b); },
-      paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = !A.demo; } else if (v === 'set') { setup(); if (link) drawLink(); else drawLink(true); } } };
+      paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = $('f-van').hidden = !A.demo; } else if (v === 'set') { setup(); if (link) drawLink(); else drawLink(true); } } };
   }
   G.ScanHead = { create };
 })(window);

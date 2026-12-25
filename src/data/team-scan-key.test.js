@@ -50,5 +50,16 @@ describe('จอที่วาด', () => {
   it('นับเองขึ้นหลังยิงไปแล้ว 1 ชิ้น', () => { const d = db(), s = C.station('a', 'โต๊ะ 1'); C.scan(d, s, 'T0001', 1e12); expect(V.stage(d, s, {})).not.toContain('นับเอง'); C.scan(d, s, 'PW', 1e12); expect(V.stage(d, s, {})).toContain('data-act="many" data-k="PW"'); });
   it('ปุ่มเอามาทำต่อ · จับคู่ได้เฉพาะหัวหน้า', () => { const d = db(), s = C.station('a', 'โต๊ะ 1'); C.scan(d, s, 'T0003', 1e12); expect(V.stage(d, s, { role: 'staff' })).toContain('data-act="take" data-id="T0003"'); C.scan(d, s, '88500001', 1e12); expect(V.stage(d, s, { role: 'staff' })).not.toContain('data-act="match"'); expect(V.stage(d, s, { role: 'lead' })).toContain('data-code="88500001"'); });
   it('ข้อความจากไฟล์ไม่กลายเป็นโค้ดหน้าเว็บ', () => { const d = db(), s = C.station('a', 'โต๊ะ 1'); C.scan(d, s, 'T0002', 1e12); const a = V.stage(d, s, {}); C.scan(d, s, 'BAD', 1e12); C.scan(d, s, 'T0001', 1e12); const all = a + V.stage(d, s, {}); expect(all).not.toContain('<img'); expect(all).not.toContain('<b>x</b>'); });
+  it('แยกช่อง: เลขช่องตัวใหญ่ ช่องที่ต้องวางขึ้นกรอบ · ผิดช่องเทียบสองเลข · แตะช่องที่มีใบได้ ช่องว่างแตะไม่ได้ · หมายเหตุในใบขึ้นให้เห็น', () => {
+    const d = db(), s = C.station('a', 'โต๊ะ 1'); C.mode(d, s, 'wall', 1e12); let h = V.stage(d, s, {}); expect(h.match(/sc-sl e/g)).toHaveLength(12); expect(h).not.toContain('data-act="slot"');
+    C.scan(d, s, 'T0001', 1e12); h = V.stage(d, s, {}); expect(h).toContain('<div class="sc-bign">1</div>'); expect(h).toContain('วางใบลงช่องนี้'); expect(h).toContain('&lt;b&gt;x&lt;/b&gt;'); expect(h.match(/data-act="slot"/g)).toHaveLength(1);
+    C.scan(d, s, 'PW', 1e12); h = V.stage(d, s, {}); expect(h).toContain('วางช่องนี้'); expect(h).toContain('sc-sl t"'); expect(h).toContain('ไม่วางแล้ว'); expect(h).not.toContain('พิมพ์เลขเอง'); expect(V.stage(d, s, {})).toBe(h);
+    C.scan(d, s, 'SLOT-05', 1e12); h = V.stage(d, s, {}); expect(h).toContain('หรือยิงป้ายช่อง 1'); expect(h.match(/sc-bign/g)).toHaveLength(2);
+  });
+  it('เลขเดียวหลายใบ: เห็นว่ามีใบอะไรบ้าง ใบเหมือนกันรวมเป็นปุ่มเดียว · แบ่งกล่องแล้วจอจบบอกของทีละกล่อง', () => {
+    const T = (id, it, o) => lab(id, it, { code: 'XX-1', so: 'XX-1', car: 'รถบริษัท', truck: 'รถ 1', lab: 'ที่นอน', ...o }), d = C.create({ products: P, labels: [T('XX-1#T1', { B5: 1 }), T('XX-1#T2', { B5: 1 }), T('XX-1#TG', { PW: 2 }, { lab: 'ของแถม', multi: true })] }), s = C.station('a', 'โต๊ะ 1');
+    C.scan(d, s, 'XX-1', 1e12); let h = V.stage(d, s, {}); expect(h.match(/data-act="pick"/g)).toHaveLength(2); expect(h).toContain('ที่นอน 2 ใบ'); expect(h).not.toContain('พักไว้');
+    C.scan(d, s, 'PW', 1e12); h = V.stage(d, s, {}); expect(h).toContain('กล่องใหม่'); expect(h).toContain('ที่นอน รอตรวจ ×2'); expect(h).toContain('<span class="sc-car">รถ 1</span>'); C.scan(d, s, 'CMD-BOX', 1e12); C.scan(d, s, 'PW', 1e12); h = V.stage(d, s, {}); expect(h).toContain('กล่อง 1/2'); expect(h).toContain('กล่อง 2/2'); expect(h).toContain('2 กล่อง เขียนเลขกล่องด้วย');
+  });
   it('ทุกเหตุการณ์มีชื่อไทย', () => { C.KINDS.concat(['items', 'late']).forEach((k) => expect(V.EV[k], k).toMatch(/[ก-๙]/)); });
 });

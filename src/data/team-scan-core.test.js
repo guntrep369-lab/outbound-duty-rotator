@@ -168,6 +168,24 @@ describe('เลขเดียวหลายกล่อง / หลายก�
     run(x, x.a, 'PIL', 'PIL', 'CMD-BOX', 'PIL', 'PIL', 'PIL'); expect(run(x, x.a, 'DUV').sound).toBe('done');
     expect(x.id('SO-6/G').boxes).toEqual([{ PIL: 3 }, { PIL: 3, DUV: 1 }]);
   });
+  /* ใบรถบริษัทจากตัวอ่านไฟล์: เลขบนใบ = เลขออเดอร์ทุกใบ */
+  const TR = (id, items, o) => ({ id, code: 'XX-6', so: 'XX-6', car: 'รถบริษัท', truck: 'รถ 1', lab: 'ที่นอน', items: i(items), ...o }), vans = () => mk([TR('XX-6#T1', { BED6: 1 }), TR('XX-6#T2', { BED5: 1 }), TR('XX-6#TG', { PIL: 4, DUV: 1 }, { lab: 'ของแถม', multi: true })]);
+  it('รถบริษัท: ยิงเลขออเดอร์แล้วยังไม่รู้ว่าใบไหน จอบอกให้ยิงของ · ของชิ้นแรกเลือกใบให้ · ของแถมแบ่งกล่องแล้วจบที่กองรถ', () => {
+    const x = vans(); let r = run(x, x.a, 'XX-6'); expect(r.view).toMatchObject({ k: 'open', t: 'ยิงของชิ้นแรก', pick: ['XX-6#T1', 'XX-6#T2', 'XX-6#TG'] });
+    r = run(x, x.a, 'BED5'); expect([r.sound, r.view.label, r.view.s]).toEqual(['done', 'XX-6#T2', '1 ชิ้น วางกอง รถ 1 · ออเดอร์นี้ยังเหลืออีก 2 ใบ']);
+    run(x, x.a, 'XX-6', 'PIL', 'PIL', 'PIL', 'PIL'); expect(x.a.cur).toBe('XX-6#TG'); expect(run(x, x.a, 'CMD-BOX').view.pick).toBeUndefined(); r = run(x, x.a, 'DUV'); expect(r.view.s).toBe('5 ชิ้น 2 กล่อง เขียนเลขกล่องด้วย วางกอง รถ 1 · ออเดอร์นี้ยังเหลืออีก 1 ใบ');
+    r = run(x, x.a, 'XX-6'); expect(r.view.t).toBe('ยิงของ 1 ชิ้น'); expect(run(x, x.a, 'BED6').sound).toBe('done'); expect(run(x, x.a, 'XX-6').view.t).toBe('ใบนี้ตรวจแล้ว');
+    expect(x.db.ev.some((e) => e.no)).toBe(false);
+  });
+  it('รถบริษัท: ของที่ไม่อยู่ในใบไหนของออเดอร์ = ผิด · ใบของชิ้นนั้นอยู่เครื่องอื่น = บอกว่าใครถือ ไม่ใช่บอกว่าผิด', () => {
+    const x = vans(); run(x, x.a, 'XX-6', 'BED5'); run(x, x.a, 'XX-6', 'PIL'); const r = run(x, x.b, 'XX-6'); expect(r.view.pick).toBeUndefined(); expect(x.b.cur).toBe('XX-6#T1');
+    expect(run(x, x.b, 'DUV').view).toMatchObject({ k: 'warn', t: 'โต๊ะ 1 ถือใบของชิ้นนี้อยู่', take: 'XX-6#TG' }); expect(run(x, x.b, 'PR5').view.t).toBe('ไม่ใช่ของใบนี้'); run(x, x.b, 'CMD-GO'); expect(run(x, x.b, 'BED6').sound).toBe('done');
+  });
+  it('รถบริษัท: แตะเลือกใบเองได้ · เลือกแล้วยิงของใบอื่นยังถือว่าผิด · ยังไม่รู้ใบ กล่องใหม่ยังไม่มีผล', () => {
+    const x = vans(); run(x, x.a, 'XX-6'); expect(run(x, x.a, 'CMD-BOX').view.t).toBe('ใบนี้มีกล่องเดียว'); C.pick(x.db, x.a, 'XX-6#TG', t); expect(x.a.view).toMatchObject({ k: 'open', t: 'ยิงของ 5 ชิ้น' }); expect(run(x, x.a, 'BED6').view.t).toBe('ไม่ใช่ของใบนี้');
+    run(x, x.a, 'CMD-GO'); const v = x.a.view; C.pick(x.db, x.a, 'XX-6#T1', t); expect(x.a.view).toBe(v); expect(x.a.cur).toBe('XX-6#TG');
+    expect(['XX-6#TG', 'XX-6#T2', 'XX-1#2', 'KEX1'].map(C.say)).toEqual(['XX-6 ของแถม', 'XX-6 ใบที่ 2', 'XX-1 กล่อง 2', 'KEX1']);
+  });
   it('ยกเลิกกล่องเดียว ไม่พากล่องอื่นไปด้วย', () => {
     const x = mk(); C.change(x.db, x.a, ['SO-5#1'], 'cancel', '', t); expect(x.id('SO-5#2').st).toBe('wait');
     expect(run(x, x.a, 'SO-5').sound).toBe('open'); expect(x.a.cur).toBe('SO-5#2');
@@ -209,7 +227,45 @@ describe('ข้อมูลกลางเปลี่ยนกลางคั�
   });
 });
 
-describe('แยกช่อง (รอบถัดไป)', () => {
+describe('แยกช่อง: สลับโหมด เปิดหน้าใหม่ ข้อมูลเปลี่ยน', () => {
+  const W = (x, ...c) => { C.mode(x.db, x.a, 'wall', t); return c.length ? run(x, x.a, ...c) : null; };
+  it('สลับไปแยกช่องตอนยิงค้าง = พักให้ · ยังไม่ได้ยิง = คืนใบ · จอแดงสลับไม่ได้', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL'); let r = C.mode(x.db, x.a, 'wall', t); expect([r.view.s, x.id('TEST0001001').st, x.a.cur]).toEqual(['พักใบเดิมไว้แล้ว', 'hold', null]);
+    C.mode(x.db, x.a, 'check', t); run(x, x.a, 'TEST0001005'); W(x); expect(x.id('TEST0001005').open).toBe(null); C.mode(x.db, x.a, 'check', t); run(x, x.a, 'TEST0001003'); r = C.mode(x.db, x.a, 'wall', t); expect([x.a.mode, r.sound]).toEqual(['check', 'bad']);
+  });
+  it('ใบที่พักไว้ลงช่องต่อได้ ของที่ยิงแล้วยังอยู่ · กลับไปโหมดตรวจ ใบในช่องยังเป็นของเรา ยิงซ้ำบอกว่าอยู่ช่องไหน ไม่นับว่าว่าง', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL'); expect(W(x, 'TEST0001001').view.s).toBe('2 ชิ้น'); expect(x.id('TEST0001001').got).toEqual({ PIL: 1 });
+    C.mode(x.db, x.a, 'check', t); expect(x.a.wall[0]).toBe('TEST0001001'); expect(run(x, x.a, 'TEST0001001').view.t).toBe('ใบนี้อยู่ช่อง 1'); run(x, x.a, 'PR5'); expect(x.a.view.t).toBe('ของช่อง 1'); expect(C.settle(x.db, x.a, t)).toBe(null);
+    C.mode(x.db, x.a, 'wall', t); run(x, x.a, 'PIL', 'SLOT-01', 'PR5', 'SLOT-01'); expect(run(x, x.a, 'TEST0001001').sound).toBe('done'); expect(x.db.ev.some((e) => e.no)).toBe(false);
+  });
+  it('รีเฟรช: ช่องกลับมาเหมือนเดิม · ไม่ดึงใบในช่องมาเป็นใบที่ถืออยู่ · ใบที่คนอื่นเอาไปแล้วไม่กลับมา · ของเปลี่ยนตอนปิดเครื่องยังเตือน', () => {
+    const x = mk(); W(x, 'TEST0001001', 'SO-6/G', 'PIL', 'SLOT-01'); const s = JSON.parse(JSON.stringify(C.shelf(x.a))); expect(s.map((k) => k && k.id)).toEqual(['TEST0001001', 'SO-6/G', null]);
+    const n = C.station('a', 'โต๊ะ 1'); n.mode = 'wall'; C.adopt(x.db, n, s); expect(n.wall.slice(0, 3)).toEqual(['TEST0001001', 'SO-6/G', null]); expect([n.cur, n.view.k]).toEqual([null, 'idle']); C.adopt(x.db, n, s); expect(n.wall.filter(Boolean)).toHaveLength(2);
+    const m = C.station('a', 'โต๊ะ 1'); expect(C.adopt(x.db, m, s)).toBe(null); expect(m.cur).toBe(null);
+    C.take(x.db, x.b, 'SO-6/G', t); x.id('TEST0001001').items = i({ PIL: 3 }); x.id('TEST0001001').got = {}; const z = C.station('a', 'โต๊ะ 1'); z.mode = 'wall'; C.adopt(x.db, z, s); expect(z.wall.filter(Boolean)).toEqual(['TEST0001001']);
+    expect(C.settle(x.db, z, t).view).toMatchObject({ t: 'ของในใบเพิ่งเปลี่ยน', s: 'เอาของออกจากช่อง 1 แล้วยิงใหม่ทั้งใบ', slot: 1 }); expect(C.settle(x.db, z, t)).toBe(null);
+  });
+  it('ใบอื่นถูกยกเลิกตอนถือของรอยืนยันช่องอยู่: เอาออกแล้วกลับมาชิ้นที่ค้าง ไม่ลืม', () => {
+    const x = mk(); W(x, 'TEST0001001', 'SO-6/G', 'DUV'); expect(x.a.pend.slot).toBe(2); C.change(x.db, x.b, ['TEST0001001'], 'cancel', '', t); let r = C.settle(x.db, x.a, t); expect(r.view).toMatchObject({ t: 'ช่อง 1 ใบนี้เพิ่งยกเลิก', s: 'เอาใบกับของออกจากช่อง' }); expect(x.a.wall[0]).toBe(null);
+    expect(run(x, x.a, 'SLOT-02').sound).toBe('bad'); r = run(x, x.a, 'CMD-GO'); expect(r.view).toMatchObject({ k: 'slot', slot: 2 }); expect(run(x, x.a, 'SLOT-02').view.k).toBe('put'); expect(x.id('SO-6/G').got).toEqual({ DUV: 1 });
+    run(x, x.a, 'PIL'); C.take(x.db, x.b, 'SO-6/G', t); r = C.settle(x.db, x.a, t); expect(r.view.t).toBe('ช่อง 2 PDA 2 เอาใบนี้ไปทำต่อแล้ว'); expect([x.a.pend, x.a.wall[1]]).toEqual([null, null]);
+  });
+  it('เอาใบออกจากช่อง: ยังไม่มีของ = คืนใบ · มีของแล้ว = พักพร้อมเหตุผล · ช่องว่างกดแล้วเงียบ', () => {
+    const x = mk(); W(x, 'TEST0001001', 'SO-6/G', 'DUV', 'SLOT-02'); C.lift(x.db, x.a, 1, '', t); expect([x.id('TEST0001001').st, x.id('TEST0001001').open]).toEqual(['wait', null]); const r = C.lift(x.db, x.a, 2, 'ของหมด', t); expect(r.view.s).toMatch(/ช่อง 2 ว่างแล้ว พักใบไว้ให้/);
+    expect([x.id('SO-6/G').st, x.id('SO-6/G').why, x.a.wall.some(Boolean)]).toEqual(['hold', 'ของหมด', false]); C.lift(x.db, x.a, 3, '', t); expect(x.db.ev.some((e) => e.no)).toBe(false);
+  });
+  it('รถบริษัท: ยิงเลขออเดอร์ได้ใบของแถมลงช่องก่อน · ยิงซ้ำตอนครบ = ปิดกล่อง · ที่นอนใบเดียวไม่ลงช่อง · เลขออเดอร์ที่มีหลาย Tracking ให้ยิงเลขบนใบ', () => {
+    const x = mk([{ id: 'XX-6#T1', code: 'XX-6', so: 'XX-6', car: 'รถบริษัท', items: i({ BED6: 1 }) }, { id: 'XX-6#TG', code: 'XX-6', so: 'XX-6', car: 'รถบริษัท', multi: true, items: i({ PIL: 1, DUV: 1 }) }, { code: 'TEST01', so: 'SO-8', car: 'Best', items: i({ PIL: 2 }) }, { code: 'TEST02', so: 'SO-8', car: 'Best', items: i({ DUV: 2 }) }]);
+    W(x, 'XX-6'); expect(x.a.wall[0]).toBe('XX-6#TG'); expect(run(x, x.a, 'XX-6').view.t).toBe('ช่อง 1 ยังไม่ครบ'); run(x, x.a, 'PIL', 'SLOT-01', 'DUV'); expect(run(x, x.a, 'SLOT-01').view.k).toBe('full'); expect(run(x, x.a, 'XX-6').view).toMatchObject({ k: 'done', label: 'XX-6#TG' });
+    expect(run(x, x.a, 'XX-6').view).toMatchObject({ k: 'warn', one: 'XX-6#T1' }); expect(run(x, x.a, 'SO-8').view.t).toBe('ออเดอร์นี้มี 2 ใบ'); expect(x.a.wall.some(Boolean)).toBe(false); expect(run(x, x.a, 'SLOT-77').view.t).toBe('ช่อง 77');
+  });
+  it('เอาใบของเครื่องอื่นมาลงช่องได้ · ถือของรอยืนยันอยู่ห้ามเอาใบใหม่เข้า', () => {
+    const x = mk(); run(x, x.b, 'TEST0001001'); W(x); const v = run(x, x.a, 'TEST0001001').view; expect(v.take).toBe('TEST0001001'); C.take(x.db, x.a, v.take, t); expect([x.a.wall[0], x.a.cur]).toEqual(['TEST0001001', null]); run(x, x.b, 'CMD-GO');
+    run(x, x.a, 'PIL'); C.take(x.db, x.a, 'TEST0001001', t); C.take(x.db, x.a, 'SO-6/G', t); expect(x.a.wall.filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe('แยกช่อง', () => {
   it('ครบวงจร', () => {
     const x = mk(); x.a.mode = 'wall'; let r = run(x, x.a, 'TEST0001001'); expect(r.view.slot).toBe(1);
     r = run(x, x.a, 'SO-6/G'); expect(r.view.slot).toBe(2); r = run(x, x.a, 'PIL'); expect(r.view.t).toBe('ช่อง 1'); expect(run(x, x.a, 'PIL').sound).toBe('warn');
@@ -253,6 +309,10 @@ describe('ตัวเลขของหัวหน้า', () => {
     expect(C.pace(D(10, 30, 'a').concat(D(10, 29, 'b')), now)).toEqual({ n: 20, st: 2, hour: 40, each: 20 }); expect(C.pace(D(6, 6, 'a'), now).hour).toBe(24);
     expect(C.pace(D(5, 90, 'a').concat(D(6, 60 - 1, 'a')), now).n).toBe(6);
   });
+  it('รถบริษัทแยกตามชื่อรถ: คันที่ครบแล้วรู้เลย · เรียงเลขถูก · ใบยกเลิกไม่นับ', () => {
+    const D = (code, truck, st) => ({ code, car: 'รถบริษัท', truck, day: '2026-12-25', items: i({ PIL: 1 }), st: st || 'wait', at: st === 'done' ? '2026-12-25T02:00:00Z' : null }), x = mk([D('A1', 'รถ 10'), D('A2', 'รถ 2', 'done'), D('A3', 'รถ 2', 'cancel'), D('A4', 'รถ 10', 'done'), D('A5', '')]);
+    expect(C.trucks(C.lanes(x.db, ['รถบริษัท'], '2026-12-25')[0])).toEqual([{ truck: 'รถ 2', total: 1, left: 0 }, { truck: 'รถ 10', total: 2, left: 1 }]);
+  });
   it('เรียงตามรถที่มาก่อน ยังไม่ตั้งเวลาอยู่ท้าย', () => {
     const l = ['KEX', 'Best', 'Business Idea'].map((car) => ({ car })), by = (x) => C.byTruck(l, x).map((y) => y.car);
     expect(by({ KEX: '16:00', 'Business Idea': '09:30' })).toEqual(['Business Idea', 'KEX', 'Best']); expect(by(undefined)).toEqual(['KEX', 'Best', 'Business Idea']); expect([C.mins('09:30'), C.mins('')]).toEqual([570, null]);
@@ -276,7 +336,10 @@ it('ยิงรัว 5 หมื่นครั้ง ยอดไม่เก
   let fault = '';
   for (let k = 0; k < 50000 && !fault; k++) {
     const st = R(2) ? x.a : x.b;
-    if (R(400) === 0 && !st.lock && !st.cur && !st.pend && !st.wall.some(Boolean)) st.mode = R(2) ? 'wall' : 'check';
+    if (R(150) === 0) C.mode(x.db, st, R(2) ? 'wall' : 'check', t);
+    if (R(90) === 0 && st.mode === 'wall') C.lift(x.db, st, 1 + R(3), 'ของหมด', t);
+    if (R(20) === 0 && st.view && st.view.pick) C.pick(x.db, st, st.view.pick[R(st.view.pick.length)], t);
+    if (R(300) === 0) { const s = C.shelf(st), n = C.station(st.id, st.name); n.mode = st.mode; n.wall = Array(3).fill(null); C.adopt(x.db, n, s); Object.assign(st, n); }
     const r = R(60) === 0 && st.mode === 'check' && st.view && st.view.take ? C.take(x.db, st, st.view.take, t += 1000) : C.scan(x.db, st, all[R(all.length)], t += 1000);
     C.settle(x.db, st === x.a ? x.b : x.a, t);
     if (!r || !r.view) fault = 'ไม่มีจอ';
@@ -285,7 +348,8 @@ it('ยิงรัว 5 หมื่นครั้ง ยอดไม่เก
       if (u.st === 'done' && C.left(u)) fault = 'ปิดทั้งที่ไม่ครบ ' + u.id;
       if (u.boxes && u.boxes.reduce((a, b) => a + Object.values(b).reduce((c, d) => c + d, 0), 0) !== C.have(u)) fault = 'กล่องไม่ตรง ' + u.id;
     });
-    if (x.a.cur && x.a.cur === x.b.cur) fault = 'ถือใบเดียวกัน';
+    if (x.a.cur && x.a.cur === x.b.cur) fault = 'ถือใบเดียวกัน'; const w = [x.a.cur, x.b.cur].concat(x.a.wall, x.b.wall).filter(Boolean); if (new Set(w).size !== w.length) fault = 'ใบเดียวอยู่สองที่';
+    if (!st.lock && w.some((id) => { const u = x.id(id); return u.st !== 'wait' || !u.open; }) && !x.a.lock && !x.b.lock) fault = 'ช่องมีใบที่ไม่ได้ถือแล้ว';
     if (x.db.ev.some((e) => e.no)) fault = 'หน้าจอยอมให้ทำสิ่งที่กติกาไม่นับ: ' + JSON.stringify(x.db.ev.find((e) => e.no));
     if (x.db.ev.length > 200) x.db.ev.length = 0;
     if (k % 997 === 0) x.db.L.forEach((u) => { if (u.st === 'done' && !R(3)) C.emit(x.db, x.a, t, 'reset', u.id); });

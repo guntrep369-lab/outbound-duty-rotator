@@ -42,14 +42,22 @@ describe('หน้าเว็บ', () => {
   it('วาดหน้าใหม่ไม่ทับปุ่มที่กำลังกดอยู่ แต่ผลยิงขึ้นทันที', () => { expect(app).toContain('if (held && now !== true) { late = true; return; }'); expect(app).toContain('A.paint(true);'); });
 });
 
+describe('แยกช่อง', () => {
+  it('เป็นแท็บของจอยิงเดียวกัน · รีเฟรชแล้วช่องยังอยู่ · ป้ายช่องพิมพ์แยกแผ่นได้', () => {
+    expect(html).toContain('data-page="wall">แยกช่อง</button>'); expect(html).not.toContain('id="v-wall"'); expect(app).toContain("A.box.set('wall'"); expect(app).toContain('C.adopt(A.db, A.st, shelf)');
+    expect(html).toContain('id="t-slots"'); expect(css).toContain('html[data-sheet=slot] .sc-p1'); expect(app).toContain("K.bar('SLOT-' + n)");
+  });
+  it('ยิงใบตอนเปิดหน้าอื่นค้างไว้ กลับมาโหมดเดิม ไม่เด้งไปโหมดตรวจ', () => { expect(app).toContain("if (A.view !== 'scan') A.go(here());"); });
+});
+
 describe('ไฟล์สาธารณะ', () => {
   it('ไม่มีกุญแจ ไม่มีอีเมล ไม่มีเบอร์จริง · ข้อมูลซ้อมเป็นเลข TEST กับ 999 ทั้งหมด', () => {
     expect(all + html).not.toMatch(/service_role|sb_secret|eyJ[A-Za-z0-9_-]{20}|@gmail|https:\/\/[a-z]+\.supabase\.co/);
-    const demo = read('scan-demo.js'); expect(demo.match(/\b(BED|FRE)\d{10}\b/g).every((s) => /^(BED|FRE)999/.test(s))).toBe(true); expect(demo.match(/\b0[689]\d{8}\b/g)).toEqual(['0800000000']);
+    const demo = read('scan-demo.js'); expect(demo.match(/\b(BED|FRE)\d{10}\b/g).every((s) => /^(BED|FRE)999/.test(s))).toBe(true); expect([...new Set(demo.match(/\b0[689]\d{8}\b/g))]).toEqual(['0800000000']);
   });
   it('ไม่ใช้คำสั่งที่ Android Chrome เก่าใน PDA ไม่รู้จัก (?. กับ ??)', () => { JS.forEach((f) => expect(read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/)); });
   it('ไม่มีตัวเลขแยกรายคน', () => { expect(all.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); });
-  it('เปิดใช้ 3 ขนส่ง ชื่อตรงกับที่ตัวอ่านไฟล์ให้ · ความเร็วโชว์เป็นทั้งทีมเท่านั้น', () => { expect(app).toContain("CARS = ['KEX', 'Best', 'Business Idea'];"); expect(read('scan-read.js')).toContain("const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(head).not.toMatch(/\+ (Math\.\w+\()?p\.each/); });
+  it('เปิดใช้ 4 ขนส่ง ชื่อตรงกับที่ตัวอ่านไฟล์ให้ · ความเร็วโชว์เป็นทั้งทีมเท่านั้น', () => { expect(app).toContain("CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(read('scan-read.js')).toContain("const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(head).not.toMatch(/\+ (Math\.\w+\()?p\.each/); });
   it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(html).toContain('href="template.xlsx"'); });
 });
 

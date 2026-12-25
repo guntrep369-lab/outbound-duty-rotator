@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { teamPg } from './team-pg.js';
 import '../../public/team/scan/scan-core.js';
+import '../../public/team/scan/scan-read.js';
 import '../../public/team/scan/scan-db.js';
 
 const C = globalThis.ScanCore, D = globalThis.ScanDB;
@@ -106,6 +107,14 @@ describe('เรื่องเดียวกันสองทาง', () => {
     expect((await load([B('XX-1', { BED5: 1 })])).sum).toMatchObject({ same: 1, gone: [] }); expect((await load([B('XX-1#2', { PIL: 1 })])).sum.gone).toEqual(['XX-1']);     // Best ไม่โดนนับว่าหาย เพราะไฟล์นี้ไม่มี Best
     expect((await both((a) => a.find('xx-1'))).map((l) => l.id).sort()).toEqual(['XX-1', 'XX-1#2']);
     expect((await both((a) => a.conf({ trucks: { KEX: '16:00', Best: '14:00', 'Business Idea': '17:30' } }, 0))).conf.trucks['Business Idea']).toBe('17:30');
+  });
+  it('รถบริษัท: ที่นอนชิ้นละใบ ของแถมแบ่งกล่อง ชื่อรถ · ยิงลงช่อง · ไฟล์รอบสองเอาชิ้นหนึ่งออก = ยกเลิกเฉพาะใบนั้น — ฐานรับได้โดยไม่ต้องแก้อะไร', async () => {
+    const F = globalThis.ScanRead, H = F.HEAD, row = (o) => H.map((h) => (o[h] === undefined ? '' : o[h])), T = (s, q) => row({ ขนส่ง: 'รถบริษัท', เลขออเดอร์: 'XX-6', ชื่อรถ: 'รถ 1', รหัสสินค้า: s, จำนวน: q, ชื่อสินค้า: s }), file = (rows, old) => F.fit(F.read([H, ...rows], { today: C.dayOf(Date.now()), cars: F.CARS }).labels, old);
+    const a = await load(file([T('BED6', 2), T('FRE1', 3)], [])); expect(a.sum.add).toEqual(['XX-6#T1', 'XX-6#T2', 'XX-6#TG']); expect(lab(a, 'XX-6#TG')).toMatchObject({ code: 'XX-6', truck: 'รถ 1', lab: 'ของแถม', multi: true });
+    const g = (k, o) => ev(k, 'XX-6#TG', o), r = await sync([g('open', { x: { slot: 3 } }), g('ok', { s: 'FRE1', x: { slot: 3 } }), g('slotbad', { s: 'FRE1' }), g('newbox', { n: 2 }), g('ok', { s: 'FRE1', n: 2 }), g('done'), ev('newbox', 'XX-6#T1')]);
+    expect(r.res.map((x) => x.no || '')).toEqual(['', '', '', '', '', '', 'held']); expect(lab(r, 'XX-6#TG')).toMatchObject({ st: 'done', boxes: [{ FRE1: 1 }, { FRE1: 2 }] });
+    const old = r.labels.map(C.mk), b = await load(file([T('BED6', 1), T('FRE1', 3)], old)); expect(b.sum).toMatchObject({ add: [], can: ['XX-6#T2'], chg: [], late: [], same: 2 }); expect(lab(b, 'XX-6#T2').st).toBe('cancel');
+    expect((await load(file([T('BED6', 2), T('FRE1', 3)], b.labels.map(C.mk)))).sum).toMatchObject({ add: [], back: ['XX-6#T2'], late: [] }); expect((await both((x) => x.conf({ trucks: { รถบริษัท: '09:30' } }, 0))).conf.trucks.รถบริษัท).toBe('09:30');
   });
   it('ตั้งค่า ประวัติ ค้นหา', async () => {
     expect((await both((a) => a.conf({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 }, 0))).conf).toEqual({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 });

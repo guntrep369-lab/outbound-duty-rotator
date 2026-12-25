@@ -40,18 +40,23 @@
     for (let j = 0, so = 0, n = 0; j < 34; j++) { if (!n) { so++; n = so % 4 === 0 ? 3 : 1; } n--; const u = put(String(99000000010001 + j), it([pick([B3, B5, B6, B6]), 1]), { car: 'Best', so: 'XX-8' + String(so).padStart(4, '0') }); if (j >= 26) fin(u, now - (j - 25) * 24e4, names[j % 4]); }
     for (let j = 1; j <= 7; j++) put('XX-7000' + j, j === 2 ? it([B6, 1]) : mix(), { car: 'Business Idea', so: 'XX-7000' + j, lab: j === 2 ? 'กล่อง 1/2' : '' });
     put('XX-70002#2', it([D6, 1], [PW, 2]), { car: 'Business Idea', code: 'XX-70002', so: 'XX-70002', lab: 'กล่อง 2/2' });
+    /* รถบริษัท: QR = เลขออเดอร์ ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์ใบเดียว */
+    [['XX-60001', 'รถ 1', [B6, B5], [[PW, 4], [D6, 1], [P6, 1]]], ['XX-60002', 'รถ 1', [B5], [[PW, 2]]], ['XX-60003', 'รถ 1', [B6], []], ['XX-60004', 'รถ 2', [B3], [[PW, 1], [D5, 1]]], ['XX-60005', 'รถ 2', [B6, B6], [[PW, 4], [P6, 2]]], ['XX-60006', 'รถ 3', [B5], []], ['XX-60007', 'รถ 3', [B6], [[PW, 2], [D6, 1]]]].forEach((x) => {
+      const o = { car: 'รถบริษัท', code: x[0], so: x[0], truck: x[1] }; x[2].forEach((b, i) => put(x[0] + '#T' + (i + 1), it([b, 1]), Object.assign({ lab: 'ที่นอน' }, o))); if (x[3].length) put(x[0] + '#TG', it(...x[3]), Object.assign({ lab: 'ของแถม', multi: true, boxes: [{}] }, o));
+    });
+    ['XX-60006#T1', 'XX-60007#T1', 'XX-60007#TG'].forEach((k, j) => { fin(L[k], now - (3 - j) * 3e5, names[j]); if (L[k].multi) L[k].boxes = [Object.assign({}, L[k].got)]; });
     fin(L['XX-70005'], now - 7 * 864e5, 'โต๊ะ 1'); L['XX-70005'].up_at = iso(now - 36e5);
     const at = (h) => { const d = new Date(Math.min(now + h * 36e5, Date.parse(today + 'T23:50:00+07:00'))); return C.hm(Math.ceil(d.getTime() / 6e5) * 6e5 - (d.getHours() === 23 && d.getMinutes() >= 50 ? 6e5 : 0)); };
     ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
     Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; });
-    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
+    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
   }
 
   /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
   function sheet(L, today, next) {
     const H = G.ScanRead.HEAD.concat(['ชื่อลูกค้า', 'เบอร์โทร']), at = (n) => H.findIndex((h) => h === n), rows = [H];
-    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = u.car || 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code === u.so ? '' : u.code; r[at('กล่องที่')] = (/กล่อง (\d+)/.exec(u.lab) || [])[1] || ''; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
+    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = u.car || 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code === u.so ? '' : u.code; r[at('กล่องที่')] = (/กล่อง (\d+)/.exec(u.lab) || [])[1] || ''; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; if (u.truck) { r[at('ชื่อรถ')] = u.truck; r[at('ประเภท')] = u.multi ? 'ของแถม' : 'สินค้า'; } r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
     const wait = L.filter((u) => u.st === 'wait' && !u.open && u.day === today && u.car === 'KEX'), done = L.find((u) => u.st === 'done' && !u.chg);
     L.filter((u) => u.st !== 'cancel' && u.st !== 'post').forEach((u) => {
       if (u === wait[4]) add(u, u.items, { สถานะ: 'ยกเลิก' }); else if (u === wait[5]) add(u, u.items, { สถานะ: 'เลื่อน', เลื่อนไปวันที่: next }); else if (u === wait[6] || u === done) add(u, it([B3, 1], [PW, 1])); else if (u !== wait[7]) add(u, u.items);
@@ -74,19 +79,37 @@
       r(I, 'XX-90020', 'BI HRZ 9900000001', 'ที่นอน ตัวอย่าง A 6FT (' + B6 + ')', '1', 'XX-90020'), r(I, 'XX-90021', 'BI HRZ 9900000002', 'หมอน ตัวอย่าง B (' + PW + ')', '2', '')];
   }
 
+  /** ชีตรถบริษัทแบบที่โลจิสใช้ (แต่งขึ้น): ที่นอน 1 แถว ของแถมรวมช่องเดียวหลายบรรทัด จำนวนมีสองช่อง · ช่อง Sup คือยี่ห้อ */
+  function van(today) {
+    const z = (n, s) => n + ' (' + s + ')', r = (car, so, bed, size, q, gift, gq) => [car, today, 'แบรนด์ A', so, bed, size, q, gift, gq, 'ลูกค้าสมมติ', '0800000000', '', 'ที่อยู่สมมติ', '13.00น', '', 'โทรก่อนส่ง', ''];
+    return [['ชื่อรถ', 'Date', 'Sup', 'Order ID', 'แบรนด์', 'ขนาด', 'จำนวน 1', 'ของแถม', 'จำนวน', 'ชื่อลูกค้า', 'Phone 1', 'Phone 2', 'ที่อยู่', 'เวลานัด', 'การเงิน', 'หมายเหตุ', 'Platform_Order'],
+      r('รถ 4', 'XX-60101', z('ที่นอน ตัวอย่าง A', B6), '6', 1, z('แถม - หมอน ตัวอย่าง B', PW) + '\n' + z('แถม - ผ้านวม ตัวอย่าง C 6 ฟุต', D6), '2\n1'), r('รถ 4', 'XX-60101', z('ที่นอน ตัวอย่าง A', B3), '3.5', 1, '-', ''),
+      r('รถ 4', 'XX-60102', z('ที่นอน ตัวอย่าง A', B5), '5', 2, '', ''), r('รถ 5', 'XX-60103', '', '', '', z('แถม - หมอน ตัวอย่าง B', PW), '2'), r('รถ 5', 'XX-60104', 'ที่นอน ตัวอย่าง A', '6', 1, '', '')];
+  }
+
   /** ปุ่มแทนการยิง เปลี่ยนตามว่าตอนนี้ทำอะไรอยู่ */
   function sims(db, st) {
     const u = C.cur(db, st), b = [], free = (id) => { const x = C.byId(db, id); return x && C.todo(x) && !x.open; };
+    const nm = (k) => 'ยิง ' + C.prod(db, k).n;
+    if (st.lock && st.lock.pend) return [['ย้ายไปช่องที่ถูก ยิงป้ายช่อง ' + st.lock.pend.slot, 'SLOT-' + st.lock.pend.slot], ['ฝืนยิงของต่อ', PW]];
+    if (st.mode === 'wall' && !st.lock) {
+      if (st.pend) return [['ยืนยัน ป้ายช่อง ' + st.pend.slot, 'SLOT-' + st.pend.slot], ['วางผิดช่อง', 'SLOT-' + (st.pend.slot % C.SLOTS + 1)], ['ลืมยืนยัน ยิงชิ้นต่อไป', PW]];
+      const W = st.wall.map((id) => C.byId(db, id)), f = W.findIndex((x) => x && !C.left(x)), nx = db.L.find((x) => x.st === 'wait' && !x.open && x.day === C.dayOf(Date.now()) && C.need(x) > 1 && C.need(x) < 6), vn = db.L.find((x) => x.multi && x.st === 'wait' && !x.open), one = db.L.find((x) => x.st === 'wait' && !x.open && C.need(x) === 1);
+      if (f >= 0) b.push(['ยิงใบช่อง ' + (f + 1) + ' ปิดกล่อง', W[f].code]); if (nx && W.includes(null)) b.push(['ยิงใบเข้าช่อง', nx.code]); if (vn && W.includes(null)) b.push(['ของแถมรถบริษัท', vn.code]);
+      const its = Array.from(new Set([].concat.apply([], W.filter(Boolean).map((x) => x.items.filter((i) => C.rem(x, i.s)).map((i) => i.s))))); its.slice(0, 3).forEach((k) => b.push([nm(k), k])); if (its.length && !its.includes(B3)) b.push(['ของที่ไม่มีช่องใช้', B3]); if (one) b.push(['ใบชิ้นเดียว', one.code]);
+      return b;
+    }
     if (st.lock) return [['ยิงตัวเดิมซ้ำ (เอาออก)', st.lock.key], ['ฝืนยิงตัวอื่นต่อ', PW === st.lock.key ? B5 : PW]];
     if (u) {
+      if (st.view && st.view.pick) return Array.from(new Set([].concat.apply([], st.view.pick.map((id) => C.byId(db, id).items.map((i) => i.s))))).slice(0, 5).map((k) => [nm(k), k]);
       const r = u.items.filter((i) => C.rem(u, i.s) > 0); r.slice(0, 3).forEach((i) => b.push(['ยิง ' + C.prod(db, i.s).n, i.s]));
       const w = r.map((i) => Object.keys(PR).find((k) => C.prod(db, k).base === C.prod(db, i.s).base && C.prod(db, k).size !== C.prod(db, i.s).size)).find(Boolean); if (w) b.push(['หยิบผิดไซซ์', w]);
       const o = [B3, D5, PW].find((k) => !u.items.some((i) => i.s === k || C.prod(db, i.s).base === C.prod(db, k).base)); if (o) b.push(['ของที่ไม่มีในใบ', o]);
       const f = u.items.find((i) => !C.rem(u, i.s)); if (f) b.push(['ยิงเกิน', f.s]);
-      return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', u.items[0].s.slice(0, 9)]]);
+      if (u.multi && C.have(u)) b.push(['ขึ้นกล่องใหม่', 'CMD-BOX']); return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', u.items[0].s.slice(0, 9)]]);
     }
     if (st.hand.length) { const m = C.fits(db, st)[0], n = db.L.find((x) => C.todo(x) && !x.open && !x.items.some((i) => i.s === st.hand[0])); if (m) b.push(['ยิงใบที่ตรง', m.code]); if (n) b.push(['ยิงใบที่ไม่ตรง', n.code]); return b; }
-    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009'], ['ใบ Best', '99000000010001'], ['Business Idea 2 กล่อง', 'XX-70002']].forEach((x) => { if (free(x[1]) || free(x[1] + '#2')) b.push(x); });
+    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009'], ['ใบ Best', '99000000010001'], ['Business Idea 2 กล่อง', 'XX-70002'], ['รถบริษัท', 'XX-60001']].forEach((x) => { if (free(x[1]) || free(x[1] + '#2') || free(x[1] + '#T1') || free(x[1] + '#TG')) b.push(x); });
     const nx = db.L.find((x) => x.st === 'wait' && !x.open && x.id.startsWith('TEST011')); if (nx) b.push(['ใบถัดไป', nx.code]);
     return b.concat([['ยิงของก่อน', B5], ['ใบที่ยกเลิก', 'TEST0001003'], ['ใบเลื่อนส่ง', 'TEST0001004'], ['ใบที่เครื่องอื่นถือ', 'TEST0001006'], ['ใบที่พักไว้', 'TEST0001007'], ['ใบไม่อยู่ในไฟล์', 'TEST0199999']]);
   }
@@ -104,6 +127,7 @@
     const now = () => performance.now();
     function feed(ev, st, o) {
       P = o.size;
+      if (st.mode === 'wall') { ev.filter((e) => e.k === 'done').forEach((e) => { const u = o.label(e.l), a = []; u.items.forEach((i) => { for (let n = 0; n < i.q; n++) a.push({ k: i.s, t: now() }); }); Object.assign(S, { it: a, bad: null, lid: now() + 4000, code: u.code }); }); return; }
       if (st.hand.length && !ev.length) { if (st.hand.length === 1) Object.assign(S, { it: [], bad: null, lid: 0, code: '' }); S.it.push({ k: st.hand[st.hand.length - 1], t: now() }); }
       ev.forEach((e) => {
         const u = e.l && o.label(e.l);
@@ -126,5 +150,5 @@
   /** โฟลเดอร์จำลองในที่เก็บของเบราว์เซอร์ ไม่แตะไฟล์ในเครื่อง */
   const dir = async () => (await G.navigator.storage.getDirectory()).getDirectoryHandle('scan-demo', { create: true });
 
-  G.ScanDemo = { seed, sheet, tem, sims, wire, scene, dir, PR };
+  G.ScanDemo = { seed, sheet, tem, van, sims, wire, scene, dir, PR };
 })(typeof window !== 'undefined' ? window : globalThis);

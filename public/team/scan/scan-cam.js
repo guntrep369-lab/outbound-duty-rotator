@@ -16,7 +16,7 @@
   'use strict';
 
   const NAME = /^SC_[A-Za-z0-9-]{1,60}_\d{6}_\d{1,3}\.(webm|mp4)(\.crswap)?$/, DAY = /^\d{4}-\d\d-\d\d$/;
-  const RATE = { 720: 1.5e6, 1080: 3e6 }, FPS = 15, TAIL = 8000, IDLE = 18e4, KEY = 'wms:team:scan:cam';
+  const RATE = { 720: 1.5e6, 1080: 3e6 }, FPS = 15, TAIL = 8000, WALL = 30000, IDLE = 18e4, KEY = 'wms:team:scan:cam';
   const TYPES = ['video/mp4;codecs=avc1.42E01F', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const OPENERR = { NotAllowedError: 'ยังไม่ได้อนุญาตให้ใช้กล้อง', NotFoundError: 'ไม่พบกล้อง', NotReadableError: 'โปรแกรมอื่นใช้กล้องอยู่', OverconstrainedError: 'กล้องที่เลือกไว้หายไป' };
   const DISKERR = { QuotaExceededError: 'ที่เก็บวิดีโอเต็ม', NotFoundError: 'โฟลเดอร์วิดีโอหายไป เลือกใหม่', NotAllowedError: 'ต้องอนุญาตโฟลเดอร์วิดีโออีกครั้ง' };
@@ -158,6 +158,11 @@
     /** ฟังจากการยิงของเครื่องนี้ */
     function feed(ev, st) {
       if (!src) return; const nm = (s) => (s ? o.item(s) : ''), S = o.scene, EV = G.ScanView ? G.ScanView.EV : {};
+      /* แยกช่อง: ของหลายใบอยู่บนโต๊ะพร้อมกัน อัดเฉพาะตอนปิดกล่องใบที่ครบ */
+      if (st.mode === 'wall') {
+        ev.forEach((e) => { if (e.k === 'done') { const u = o.label(e.l); fresh(e.l); mark('done', 'ครบ' + (u ? ' ' + C.need(u) + ' ชิ้น' : '')); if (rec) cut(rec, WALL); } else if ((e.k === 'hold' || e.k === 'close') && rec) cut(rec, 0); });
+        if (S) S.feed(ev, st, o); return;
+      }
       if (st.hand.length && !ev.length) { if (!rec) fresh(''); mark('ok', 'ในมือ ' + nm(st.hand[st.hand.length - 1])); }
       ev.forEach((e) => {
         const u = e.l && o.label(e.l);
