@@ -1,0 +1,464 @@
+/**
+ * @file scan-core.js — กติกาการยิงตรวจสินค้า (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต) ใช้ชุดเดียวกันทั้งคอมและ PDA
+ *
+ * ทุกอย่างที่เกิดขึ้น = เหตุการณ์ 1 ก้อน (emit) · สถานะของใบเปลี่ยนได้ทางเดียวคือ apply(ใบ, เหตุการณ์)
+ *   apply ตัวนี้คือกติกาเดียวกับ scan_sync ใน supabase/team.sql — เทสต์สุ่มยิงเทียบสองทางใน src/data/team-scan-db.test.js
+ *   แก้ที่นี่ต้องแก้ใน SQL ด้วย
+ *
+ * ใบ    = {id, code, so, car, lab, truck, day, items:[{s: รหัส, q: จำนวน}], got:{รหัส: ยิงแล้ว}, multi, boxes, st, open, open_by, at, sn, why, to_day, note, carton, src, pull, chg}
+ *   st  = wait รอตรวจ · hold พักไว้ · done ตรวจแล้ว · cancel ยกเลิก · post เลื่อนส่ง
+ * เหตุการณ์ = {id, k, l: ใบ, s: รหัส, n: ชิ้น, st: เครื่อง, sn: ชื่อเครื่อง, t: เวลา ISO, x: {…}, no: ไม่นับเพราะ}
+ * เครื่อง = station(id, ชื่อ) — ถืออยู่ได้ทีละใบ (cur) หรือทีละผนังช่อง (โหมด wall — รอบถัดไป ยังไม่เปิดในหน้าจอ)
+ * scan(db, เครื่อง, เลขที่ยิงได้, เวลา ms) → {sound: ok|open|done|bad|warn|slot|'', say, view, loop, stop, again, step}
+ *
+ * เลขที่ยิงต้องตรงทั้งตัวเท่านั้น ไม่เดา · ไม่รู้จัก = ไม่นับ ส่งให้หัวหน้าจับคู่
+ */
+(function (G) {
+  'use strict';
+
+  const up = (s) => String(s === null || s === undefined ? '' : s).trim().toUpperCase();
+  const two = (n) => String(n).padStart(2, '0');
+  const ms = (t) => (typeof t === 'number' ? t : t ? Date.parse(t) : NaN);
+  /** เวลา (ms / ISO) → 'HH:MM' ตามเวลาของเครื่อง */
+  const hm = (t) => { const d = new Date(ms(t)); return isNaN(d) ? '' : two(d.getHours()) + ':' + two(d.getMinutes()); };
+  /** เวลา → 'YYYY-MM-DD' ตามเวลาไทย (เหมือน team_private.bkk ในฐาน) */
+  const dayOf = (t) => new Date(ms(t) + 7 * 3600000).toISOString().slice(0, 10);
+  const dm = (day) => (day ? day.slice(8, 10) + '/' + day.slice(5, 7) : '');
+  const uid = () => {
+    if (G.crypto && G.crypto.randomUUID) return G.crypto.randomUUID();
+    const b = G.crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  };
+
+  const CMD = { 'CMD-GO': 'go', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo' };
+  const BAD = ['size', 'item', 'over', 'cancel', 'post', 'slotbad'];        // จับได้ก่อนส่งผิด
+  const LEAD = ['set-cancel', 'set-post', 'restore', 'reset', 'keep'];      // เฉพาะหัวหน้า / หัวหน้ากะ
+  const KINDS = ['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo', 'carton', 'newbox', 'due', 'pulled'].concat(LEAD,
+    BAD, ['changed', 'unlock', 'unknown', 'nolabel', 'clip']);
+
+  /** 'ผ้านวม C 6 ฟุต' / 'ผ้าปู 6x6.5 ฟุต' → {base:'ผ้านวม C', size:6, unit:'ฟุต'} (ความกว้าง) — ใช้เทียบว่าหยิบผิดไซซ์หรือผิดชิ้น */
+  function parts(name) {
+    const m = /^(.*?)\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*\d+(?:\.\d+)?)?\s*(ฟุต|ft\.?|นิ้ว|ซม\.?)\s*$/i.exec(name || '');
+    return m ? { base: m[1], size: +m[2], unit: m[3] } : { base: name || '', size: null, unit: '' };
+  }
+
+  /* ══ ข้อมูลในเครื่อง ══ */
+  function create(o) {
+    o = o || {};
+    const db = { L: [], P: {}, bar: new Map(), ev: [], cartons: {}, on: o.on || null };
+    Object.keys(o.products || {}).forEach((k) => addProduct(db, k, o.products[k]));
+    (o.cartons || []).forEach((c) => { db.cartons['BOX-' + up(c)] = up(c); });
+    db.L = (o.labels || []).map(mk); index(db);
+    return db;
+  }
+  /** แถวจากฐาน / ไฟล์ → ใบเต็มรูป (ฐานตัดช่องว่างออกเพื่อประหยัดเน็ต) */
+  function mk(u) {
+    const o = Object.assign({ id: u.code, code: u.id, so: '', car: '', lab: '', truck: '', day: '', items: [], got: {}, multi: false, boxes: null, st: 'wait', open: null, open_by: '',
+      at: null, sn: '', why: '', to_day: null, note: '', carton: '', src: '', pull: false, chg: null }, u);
+    if (o.multi && !o.boxes) o.boxes = [{}];
+    return o;
+  }
+  /** สำเนาที่แก้ได้โดยไม่กระทบของเดิม */
+  const copy = (u) => Object.assign({}, u, { got: Object.assign({}, u.got), boxes: u.boxes && u.boxes.map((b) => Object.assign({}, b)) });
+  function addProduct(db, sku, p) {
+    sku = up(sku);
+    const q = db.P[sku] = Object.assign({ n: sku, bars: [] }, db.P[sku], p);
+    if (!q.n) q.n = sku;
+    Object.assign(q, parts(q.n));
+    q.bars.forEach((b) => db.bar.set(up(b), sku));
+    db.bar.set(sku, sku);
+  }
+  const skel = (c) => c.replace(/\d/g, '9');
+  function index(db) {
+    db.code = new Map(); db.id = new Map(); db.skel = new Set();
+    const put = (k, u) => { k = up(k); if (!k) return; const a = db.code.get(k); if (!a) db.code.set(k, [u]); else if (!a.includes(u)) a.push(u); };
+    db.L.forEach((u) => { db.id.set(u.id, u); put(u.code, u); db.skel.add(skel(up(u.code))); });
+    db.L.forEach((u) => put(u.so, u));
+  }
+  const need = (u) => u.items.reduce((a, i) => a + i.q, 0);
+  const have = (u) => u.items.reduce((a, i) => a + (u.got[i.s] || 0), 0);
+  const left = (u) => need(u) - have(u);
+  const rem = (u, sku) => { const i = u.items.find((x) => x.s === sku); return i ? i.q - (u.got[sku] || 0) : 0; };
+  const sig = (items) => (items || []).map((i) => i.s + '×' + i.q).join('|');
+  const byId = (db, id) => (id && db.id.get(id)) || null;
+  const cur = (db, st) => byId(db, st.cur);
+  const sibs = (db, u) => (u.so ? (db.code.get(up(u.so)) || []).filter((x) => x.so === u.so && x !== u) : []);
+  const prod = (db, sku) => db.P[sku] || (addProduct(db, sku, {}), db.P[sku]);
+  const dead = (u) => u.st === 'cancel' || u.st === 'post';
+  const todo = (u) => u.st === 'wait' || u.st === 'hold';
+  const free = (u, st) => todo(u) && (!u.open || u.open === st.id);
+  const station = (id, name) => ({ id, name, cur: null, last: null, via: '', hand: [], lock: null, view: null, mode: 'check', pend: null, wall: Array(12).fill(null), sig: '' });
+
+  /* ══ กติกาสถานะของใบ — ชุดเดียวกับ scan_sync ในฐาน ══
+   * คืน '' = นับ · อย่างอื่น = ไม่นับเพราะ: cancel / post / done (ใบจบไปแล้ว) · held (ไม่ได้ถืออยู่) · over (เกิน) · short (ยังไม่ครบ) · live · bad */
+  function wipe(u) { u.got = {}; u.at = null; u.sn = ''; u.carton = ''; u.boxes = u.multi ? [{}] : null; }
+  function letGo(u) { u.open = null; u.open_by = ''; }
+  function apply(u, e) {
+    const x = e.x || {}, mine = u.open === e.st;
+    switch (e.k) {
+      case 'open': case 'resume': case 'take':
+        if (dead(u) || u.st === 'done') return u.st;
+        if (u.open && !mine && e.k !== 'take') return 'held';
+        u.st = 'wait'; u.why = ''; u.open = e.st; u.open_by = e.sn; return '';
+      case 'close':
+        if (!mine) return 'held';
+        letGo(u); return '';
+      case 'ok': case 'hand': case 'redo': case 'newbox': case 'hold': {
+        if (dead(u)) { if (e.k === 'hold') u.pull = true; return u.st; }
+        if (u.st === 'done') return 'done';
+        if (!mine) return 'held';
+        if (e.k === 'redo') { u.got = {}; u.boxes = u.multi ? [{}] : null; return ''; }
+        if (e.k === 'newbox') { if (!u.multi) return 'bad'; u.boxes.push({}); return ''; }
+        if (e.k === 'hold') { u.st = 'hold'; u.why = x.why || ''; letGo(u); return ''; }
+        const n = e.n || 1;
+        if (n > rem(u, e.s)) return 'over';
+        u.got[e.s] = (u.got[e.s] || 0) + n;
+        if (u.multi) { const b = u.boxes[u.boxes.length - 1]; b[e.s] = (b[e.s] || 0) + n; }
+        return '';
+      }
+      case 'done':
+        if (dead(u)) { u.pull = true; return u.st; }
+        if (u.st === 'done') return 'done';
+        if (!mine) return 'held';
+        if (left(u)) { u.st = 'hold'; u.why = 'ของในใบเปลี่ยน ตรวจใหม่'; letGo(u); return 'short'; }
+        u.st = 'done'; u.at = e.t; u.sn = e.sn; letGo(u); return '';
+      case 'carton':
+        if (dead(u)) return u.st;
+        if (!mine && u.st !== 'done') return 'held';
+        u.carton = x.c || ''; return '';
+      case 'due':
+        if (u.st === 'post' && u.to_day && u.to_day <= dayOf(e.t)) { wipe(u); u.st = 'wait'; u.to_day = null; u.src = ''; u.pull = false; return ''; }
+        return dead(u) ? u.st : '';
+      case 'pulled':
+        if (u.pull) { u.pull = false; if (dead(u)) wipe(u); }
+        return '';
+      case 'set-cancel': case 'set-post':
+        u.pull = u.pull || u.st === 'done' || have(u) > 0;
+        u.st = e.k.slice(4); u.src = 'hand'; u.why = ''; letGo(u);
+        u.to_day = (e.k === 'set-post' && x.to) || null; return '';
+      case 'restore':
+        if (!dead(u)) return 'live';
+        if (u.pull && u.at) u.st = 'done'; else { u.st = 'wait'; wipe(u); }      // กล่องยังไม่ถูกดึง = ใช้ได้เลย
+        u.pull = false; u.to_day = null; u.src = ''; return '';
+      case 'reset':
+        if (dead(u)) return u.st;
+        if (u.chg) u.items = u.chg;
+        u.chg = null; u.st = 'wait'; u.why = ''; u.pull = false; letGo(u); wipe(u); return '';
+      case 'keep':
+        u.chg = null; return '';
+      default: return '';
+    }
+  }
+  /** จดเหตุการณ์ + เปลี่ยนสถานะใบในเครื่องทันที (ส่งขึ้นฐานทีหลังโดย ScanSync ผ่าน db.on) */
+  function emit(db, st, t, k, l, o) {
+    o = o || {};
+    const e = { id: uid(), k, st: st ? st.id : '', sn: st ? st.name : '', t: new Date(t).toISOString() };
+    if (l) e.l = l;
+    ['s', 'n', 'x'].forEach((f) => { if (o[f] !== undefined && o[f] !== '') e[f] = o[f]; });
+    const u = byId(db, l), no = u ? apply(u, e) : '';
+    if (no) e.no = no;
+    db.ev.push(e);
+    if (db.on) db.on(e);
+    return e;
+  }
+
+  function out(st, sound, view, say, x) { st.view = view; return Object.assign({ sound, say: say || '', view }, x); }
+
+  /* ══ เลขที่ยิงมาคืออะไร — ต้องตรงทั้งตัวเท่านั้น ไม่เดา ══ */
+  function resolve(db, raw) {
+    const c = up(raw);
+    if (CMD[c]) return { type: 'cmd', key: CMD[c] };
+    const s = /^SLOT-?(\d+)$/.exec(c); if (s) return { type: 'slot', key: +s[1] };
+    if (db.cartons[c]) return { type: 'carton', key: c };
+    if (db.code.has(c)) return { type: 'label', key: c, list: db.code.get(c) };
+    if (db.bar.has(c)) return { type: 'item', key: db.bar.get(c) };
+    const is = (k) => db.code.has(k) || db.bar.has(k), known = Array.from(db.code.keys()).concat(Array.from(db.bar.keys()));
+    if (known.some((k) => c.length > k.length && c.startsWith(k) && is(c.slice(k.length)))) return { type: 'double', key: c };
+    if (c.length >= 5 && known.some((k) => k.length > c.length && (k.startsWith(c) || k.endsWith(c)))) return { type: 'half', key: c };
+    return { type: c.length >= 8 && db.skel.has(skel(c)) ? 'nolabel' : 'unknown', key: c };
+  }
+
+  const idle = (st, s) => ({ k: 'idle', t: st.mode === 'wall' ? 'ยิงใบเข้าช่อง หรือยิงของ' : 'ยิงใบปะหน้า', s: s || (st.mode === 'wall' ? 'ยิงใบก่อน 1 ใบได้ 1 ช่อง แล้วยิงของทีละชิ้น' : 'หรือยิงของก่อนก็ได้') });
+  const openView = (u, sku) => ({ k: 'open', t: have(u) ? 'อีก ' + left(u) + ' ชิ้น' : 'ยิงของ ' + left(u) + ' ชิ้น', s: '', last: sku || '' });
+  function base(db, st) {
+    const u = cur(db, st);
+    return u ? openView(u) : st.hand.length ? handView(db, st) : idle(st);
+  }
+  function handView(db, st) { return { k: 'hand', t: 'ยิงใบปะหน้า', s: 'มี ' + fits(db, st).length + ' ใบที่รอของชุดนี้' }; }
+  function fits(db, st, extra) {
+    const w = {}; st.hand.concat(extra || []).forEach((k) => { w[k] = (w[k] || 0) + 1; });
+    const ks = Object.keys(w);
+    return db.L.filter((u) => free(u, st) && ks.every((k) => rem(u, k) >= w[k]));
+  }
+  function setLock(db, st, t, k, r, view, say, o) {
+    emit(db, st, t, k, o && o.l, o); st.lock = { rtype: r.type, key: r.key, view, kind: k, label: view.label || '' };
+    return out(st, 'bad', view, say, { loop: true });
+  }
+  const sizeSay = (p) => (p.size ? p.size + ' ' + (p.unit || 'ฟุต') : p.base);
+  const keep = (db, st, v) => Object.assign({ k: 'warn', back: base(db, st) }, v);
+
+  /* ของที่ยิงไม่ใช่ของที่ต้องใช้: เกิน / ผิดไซซ์ / ผิดชิ้น → ล็อกจอจนเอาออก */
+  function wrong(db, st, u, r, t) {
+    const p = prod(db, r.key), o = { l: u ? u.id : null, s: r.key }, mine = u && u.items.find((i) => i.s === r.key);
+    if (mine) return setLock(db, st, t, 'over', r, { k: 'bad', t: 'เกินจำนวน', s: 'ครบ ' + mine.q + ' ชิ้นแล้ว เอาชิ้นนี้ออก', got: r.key }, 'เกินจำนวน', o);
+    const wall = () => st.wall.filter(Boolean).reduce((a, id) => { const w = byId(db, id); return a.concat(w ? w.items.filter((i) => rem(w, i.s) > 0) : []); }, []);
+    const pool = u ? u.items.slice().sort((a, b) => (rem(u, b.s) > 0) - (rem(u, a.s) > 0)) : wall();
+    const w = p.size ? pool.find((i) => { const q = prod(db, i.s); return q.base === p.base && q.size && q.size !== p.size; }) : null;
+    if (w) return setLock(db, st, t, 'size', r, { k: 'bad', t: 'ผิดไซซ์', s: '', got: r.key, want: w.s }, 'ผิดไซซ์ ต้อง ' + sizeSay(prod(db, w.s)), Object.assign(o, { x: { want: w.s } }));
+    const m = u && u.items.find((i) => rem(u, i.s) > 0);
+    return setLock(db, st, t, 'item', r, { k: 'bad', t: u ? 'ไม่ใช่ของใบนี้' : 'ไม่มีช่องไหนต้องใช้ตัวนี้', s: 'เอาชิ้นนี้ออก', got: r.key }, 'ผิด เอาออก', Object.assign(o, m ? { x: { want: m.s } } : {}));
+  }
+
+  function scan(db, st, raw, t) {
+    const r = resolve(db, raw);
+    if (!up(raw)) return out(st, '', st.view || base(db, st), '');
+    if (r.type === 'cmd') return command(db, st, r.key, t);
+    if (st.lock) {
+      const lp = st.lock.pend;
+      if (lp && r.type === 'slot' && r.key === lp.slot) { unlock(db, st, t); st.pend = null; return drop(db, st, byId(db, lp.id), lp.slot, lp.sku, t, true); }
+      if (st.lock.rtype === r.type && String(st.lock.key) === String(r.key)) return unlock(db, st, t);
+      return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
+    }
+    if (r.type === 'half') return out(st, 'warn', keep(db, st, { t: 'อ่านไม่ครบ ยิงใหม่', s: r.key }), 'ยิงใหม่');
+    if (r.type === 'double') return out(st, 'warn', keep(db, st, { t: 'อ่านติดกัน 2 ตัว', s: 'ยิงใหม่ทีละชิ้น' }), 'ยิงใหม่');
+    if (r.type === 'nolabel') { emit(db, st, t, 'nolabel', null, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ใบนี้ไม่อยู่ในไฟล์', s: r.key + ' แยกใบไว้ก่อน แจ้งหัวหน้าแล้ว', nolabel: r.key }), 'ไม่มีในไฟล์'); }
+    if (r.type === 'unknown') { emit(db, st, t, 'unknown', st.cur, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ไม่รู้จักบาร์โค้ดนี้', s: 'ยังไม่นับ ส่งให้หัวหน้าจับคู่แล้ว', code: r.key }), 'ไม่รู้จัก ยังไม่นับ'); }
+    if (r.type === 'carton') return carton(db, st, r.key, t);
+    if (st.mode === 'wall') return wallScan(db, st, r, t);
+    if (r.type === 'slot') return out(st, 'warn', keep(db, st, { t: 'นี่คือป้ายช่อง', s: 'ใช้ในโหมดแยกช่อง' }), '');
+    if (r.type === 'label') return openLabel(db, st, r, t);
+    return item(db, st, r, t);
+  }
+
+  /* ใบที่ห้ามแพ็ก / ตรวจแล้ว / เครื่องอื่นถืออยู่ */
+  function blocked(db, st, u, r, t) {
+    if (u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้ยกเลิก', s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'อย่าแพ็ก แยกใบออก', label: u.id }, 'ใบนี้ยกเลิก', { l: u.id });
+    if (u.st === 'post') return setLock(db, st, t, 'post', r, { k: 'bad', t: 'เลื่อนส่ง ' + (dm(u.to_day) || 'รอวันใหม่'), s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'ยังไม่ต้องแพ็ก แยกใบไว้', label: u.id }, 'ใบนี้เลื่อนส่ง', { l: u.id });
+    if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: 'ใบนี้ตรวจแล้ว', s: hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
+    if (u.open && u.open !== st.id) return out(st, 'warn', keep(db, st, { t: u.open_by + ' ถือใบนี้อยู่', s: 'ยิงใบอื่นก่อน หรือเอามาทำต่อที่นี่', label: u.id, take: u.id }), 'เครื่องอื่นตรวจอยู่');
+    return null;
+  }
+  function choose(db, st, r) {
+    const a = r.list, own = a.filter((u) => up(u.code) === r.key), pool = own.length ? own : a;
+    return pool.find((u) => u.id === st.cur) || pool.find((u) => free(u, st)) || pool.find((u) => u.st === 'wait') || pool.find(dead) || pool[0];
+  }
+  function openLabel(db, st, r, t) {
+    const c = cur(db, st), u = choose(db, st, r);
+    if (c && c === u) return out(st, 'warn', openView(c), left(c) + ' ชิ้น');
+    if (c && have(c) > 0) return out(st, 'warn', keep(db, st, { t: 'ใบเดิมยังไม่ครบ', s: 'เหลือ ' + left(c) + ' ชิ้น ยิงต่อ หรือกดพักไว้' }), 'ใบเดิมยังไม่ครบ');
+    if (u.st === 'post' && u.to_day && u.to_day <= dayOf(t)) emit(db, st, t, 'due', u.id);      // เลื่อนมาถึงวันนี้แล้ว = ตรวจได้
+    const b = blocked(db, st, u, r, t); if (b) return b;
+    return begin(db, st, u, t, u.st === 'hold' ? 'resume' : 'open', r.list.length > 1);
+  }
+  function begin(db, st, u, t, k, order) {
+    const c = cur(db, st); if (c) emit(db, st, t, 'close', c.id);
+    emit(db, st, t, k, u.id);
+    st.cur = u.id; st.last = null; st.sig = sig(u.items); st.via = order ? 'order' : 'code';
+    const hand = st.hand; st.hand = [];
+    let res = null;
+    for (const sku of hand) { if (!cur(db, st)) break; res = item(db, st, { type: 'item', key: sku }, t); if (st.lock) return res; }
+    return res || out(st, 'open', openView(u), left(u) + ' ชิ้น');
+  }
+  /** เอาใบที่เครื่องอื่นถืออยู่มาทำต่อที่นี่ (เครื่องนั้นแบตหมด / คนไปพัก) — อีกเครื่องจะขึ้นบอกเอง */
+  function take(db, st, id, t) {
+    const u = byId(db, id), c = cur(db, st);
+    if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
+    if (!u || !todo(u)) return out(st, 'warn', base(db, st), '');
+    if (c && have(c) > 0) return out(st, 'warn', keep(db, st, { t: 'ใบเดิมยังไม่ครบ', s: 'เหลือ ' + left(c) + ' ชิ้น ยิงต่อ หรือกดพักไว้' }), 'ใบเดิมยังไม่ครบ');
+    return begin(db, st, u, t, 'take', false);
+  }
+  function item(db, st, r, t) {
+    let u = cur(db, st);
+    if (!u) {
+      if (!db.L.some((x) => todo(x) && rem(x, r.key) > 0)) return out(st, 'warn', keep(db, st, { t: 'ไม่มีใบที่รอตัวนี้', s: prod(db, r.key).n, got: r.key }), 'ไม่มีใบที่รอ');
+      if (st.hand.length && !fits(db, st, [r.key]).length) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'ไม่มีใบที่ใช้ของชุดนี้ด้วยกัน', s: 'เอาชิ้นล่าสุดออก', got: r.key }, 'ผิด เอาออก', { s: r.key });
+      st.hand.push(r.key); st.last = null; return out(st, 'ok', handView(db, st), 'ยิงใบ', { step: st.hand.length - 1 });
+    }
+    if (rem(u, r.key) <= 0 && st.via === 'order' && have(u) === 0) {        // เลขเดียวหลายกล่อง: เลือกกล่องจากของที่หยิบ
+      const s = sibs(db, u).find((x) => free(x, st) && rem(x, r.key) > 0);
+      if (s) { emit(db, st, t, 'close', u.id); emit(db, st, t, 'open', s.id); st.cur = s.id; st.sig = sig(s.items); u = s; }
+    }
+    if (rem(u, r.key) <= 0) return wrong(db, st, u, r, t);
+    return add(db, st, u, r.key, 1, t);
+  }
+  function add(db, st, u, sku, n, t, k) {
+    n = Math.min(n, rem(u, sku)); if (n <= 0) return out(st, 'warn', openView(u), '');
+    emit(db, st, t, k || 'ok', u.id, { s: sku, n });
+    if (left(u) === 0) return finish(db, st, u, t);
+    const l = rem(u, sku);
+    return out(st, 'ok', openView(u, sku), l ? 'อีก ' + l : 'เหลือ ' + left(u), { step: have(u) - 1 });
+  }
+  function finish(db, st, u, t) {
+    emit(db, st, t, 'done', u.id); if (st.cur === u.id) st.cur = null; st.last = u.id; st.via = '';
+    const w = sibs(db, u).filter(todo).length;
+    return out(st, 'done', { k: 'done', t: 'ครบ ปิดกล่องได้', s: need(u) + ' ชิ้น' + (w ? ' ออเดอร์นี้ยังเหลืออีก ' + w + ' ใบ' : ''), label: u.id }, 'ครบ');
+  }
+  function unlock(db, st, t) {
+    if (!st.lock) return out(st, '', st.view || base(db, st), '');
+    const k = st.lock, u = byId(db, k.label), p = k.pend || null;
+    emit(db, st, t, 'unlock', st.cur || (u && u.id), { x: { kind: k.kind } });
+    if (u && u.pull && dead(u)) emit(db, st, t, 'pulled', u.id);           // กล่อง / ของอยู่ในมือแล้ว = ดึงออกแล้ว
+    st.lock = null; st.pend = p;
+    return out(st, 'warn', p ? p.view : base(db, st), '', { stop: true });
+  }
+  function command(db, st, c, t) {
+    if (c === 'go' && !st.lock) st.pend = null;
+    if (c === 'go') return st.lock ? unlock(db, st, t) : out(st, '', base(db, st), '', { stop: true });
+    if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
+    const u = cur(db, st);
+    if (c === 'box') {
+      if (!u || !u.multi) return out(st, 'warn', keep(db, st, { t: 'ใบนี้มีกล่องเดียว', s: '' }), '');
+      if (!Object.keys(u.boxes[u.boxes.length - 1]).length) return out(st, 'warn', openView(u), 'กล่องนี้ยังว่าง');
+      emit(db, st, t, 'newbox', u.id, { n: u.boxes.length + 1 });
+      return out(st, 'open', openView(u), 'กล่องที่ ' + u.boxes.length);
+    }
+    if (!u) { st.hand = []; return out(st, 'warn', base(db, st), ''); }
+    if (c === 'redo') { emit(db, st, t, 'redo', u.id); return out(st, 'open', openView(u), 'เริ่มใหม่'); }
+    return hold(db, st, 'รอถาม', t);
+  }
+  function hold(db, st, why, t) {
+    const u = cur(db, st); if (!u) return out(st, 'warn', base(db, st), '');
+    emit(db, st, t, 'hold', u.id, { x: { why } }); st.cur = null;
+    return out(st, 'warn', idle(st, 'พักใบเดิมไว้แล้ว ทำต่อเครื่องไหนก็ได้'), 'พักไว้');
+  }
+  function carton(db, st, code, t) {
+    const u = cur(db, st) || byId(db, st.last); if (!u) return out(st, 'warn', keep(db, st, { t: 'ยิงใบก่อน แล้วค่อยยิงกล่อง', s: '' }), '');
+    emit(db, st, t, 'carton', u.id, { x: { c: db.cartons[code] } });
+    const v = u.st !== 'done' ? openView(u) : st.view && st.view.k === 'done' ? Object.assign({}, st.view) : { k: 'done', t: 'ครบ ปิดกล่องได้', s: need(u) + ' ชิ้น', label: u.id };
+    return out(st, 'ok', v, 'กล่อง ' + u.carton, { step: 4 });
+  }
+
+  /* ══ ข้อมูลกลางเปลี่ยน — ใบที่เครื่องนี้ถืออยู่ยังเป็นของเราไหม ══
+   * เรียกหลังรวมของที่ลงมาจากฐานทุกครั้ง · คืน null = ไม่กระทบ */
+  function settle(db, st, t) {
+    const wall = st.mode === 'wall', ids = wall ? st.wall.filter(Boolean) : st.cur ? [st.cur] : [];
+    for (const id of ids) {
+      const u = byId(db, id), ok = u && u.st === 'wait' && u.open === st.id;
+      if (ok && (wall || sig(u.items) === st.sig)) continue;
+      if (ok) {
+        st.sig = sig(u.items);
+        const v = { k: 'bad', t: 'ของในใบเพิ่งเปลี่ยน', s: 'เอาของออก แล้วยิงใหม่ทั้งใบ', label: id };
+        return setLock(db, st, t, 'changed', { type: 'label', key: up(u.code) }, v, 'ของในใบเปลี่ยน', { l: id });
+      }
+      if (wall) st.wall[st.wall.indexOf(id)] = null; else st.cur = null;
+      st.hand = []; st.lock = null; if (st.pend && st.pend.id === id) st.pend = null;
+      if (u && dead(u)) {
+        const v = { k: 'bad', t: u.st === 'cancel' ? 'ใบนี้เพิ่งยกเลิก' : 'ใบนี้เพิ่งเลื่อนส่ง', s: 'หยุดก่อน แยกของออก', label: id };
+        st.lock = { rtype: 'label', key: up(u.code), view: v, kind: u.st, label: id };
+        return out(st, 'bad', v, v.t, { loop: true });
+      }
+      const v = !u ? { t: 'ใบนี้ไม่อยู่ในระบบแล้ว', s: '' } : u.st === 'done' ? { t: 'ใบนี้ตรวจจบแล้วที่ ' + u.sn, s: hm(u.at) } : u.st === 'hold' ? { t: 'ใบนี้ถูกพักไว้', s: u.why }
+        : u.open ? { t: u.open_by + ' เอาใบนี้ไปทำต่อแล้ว', s: 'ยิงใบถัดไปได้เลย' } : { t: 'ใบนี้ต้องยิงใหม่', s: 'ยิงใบอีกครั้งเพื่อเริ่ม' };
+      return out(st, 'warn', Object.assign({ k: 'warn', back: idle(st), label: id }, v), '', { stop: true });
+    }
+    return null;
+  }
+  /** เปิดหน้าใหม่ / ไฟดับ: ใบที่เครื่องนี้ถือค้างไว้กลับมาต่อได้เลย */
+  function adopt(db, st) {
+    const u = db.L.find((x) => x.open === st.id && x.st === 'wait');
+    st.cur = u ? u.id : null; st.sig = u ? sig(u.items) : ''; st.view = base(db, st);
+    return u || null;
+  }
+
+  /* ══ แยกช่อง (รอบถัดไป — ยังไม่เปิดในหน้าจอ) ══ หยิบรวมมาแล้ว ยิงของ ระบบบอกช่อง ยืนยันด้วยป้ายช่อง */
+  function wallScan(db, st, r, t) {
+    const W = st.wall;
+    if (r.type === 'label') {
+      const u = choose(db, st, r);
+      if (st.pend) return out(st, 'warn', Object.assign({}, st.pend.view, { s: 'วางของลงช่อง ' + st.pend.slot + ' ก่อน' }), 'ช่อง ' + st.pend.slot);
+      const n = W.indexOf(u.id) + 1;
+      if (n && !dead(u)) {
+        if (left(u)) return out(st, 'warn', { k: 'warn', t: 'ช่อง ' + n + ' ยังไม่ครบ', s: 'ขาด ' + u.items.filter((i) => rem(u, i.s)).map((i) => prod(db, i.s).n + ' ' + rem(u, i.s)).join(', '), slot: n }, 'ช่อง ' + n + ' ยังไม่ครบ');
+        W[n - 1] = null; return finish(db, st, u, t);
+      }
+      if (n) W[n - 1] = null;
+      const b = blocked(db, st, u, r, t); if (b) return b;
+      if (need(u) === 1) return out(st, 'warn', { k: 'warn', t: 'ใบชิ้นเดียว ไม่ต้องลงช่อง', s: 'ตรวจที่หน้าตรวจได้เลย' }, 'ใบชิ้นเดียว');
+      const f = W.indexOf(null); if (f < 0) return out(st, 'warn', { k: 'warn', t: 'ช่องเต็ม', s: 'ปิดกล่องช่องที่ครบก่อน' }, 'ช่องเต็ม');
+      W[f] = u.id; emit(db, st, t, 'open', u.id, { x: { slot: f + 1 } });
+      return out(st, 'open', { k: 'put', t: 'วางใบลงช่อง ' + (f + 1), s: need(u) + ' ชิ้น', slot: f + 1 }, 'ช่อง ' + (f + 1));
+    }
+    if (r.type === 'item') {
+      if (st.pend) return out(st, 'warn', Object.assign({}, st.pend.view, { s: 'ชิ้นก่อนยังไม่ได้ยืนยัน ยิงป้ายช่อง ' + st.pend.slot }), 'ช่อง ' + st.pend.slot);
+      const c = W.map((id, i) => ({ u: byId(db, id), n: i + 1 })).filter((x) => x.u && rem(x.u, r.key) > 0).sort((a, b) => left(a.u) - left(b.u) || a.n - b.n)[0];
+      if (!c) return W.some(Boolean) ? wrong(db, st, null, r, t) : out(st, 'warn', idle(st, 'ยังไม่มีใบในช่อง ยิงใบก่อน'), 'ยิงใบก่อน');
+      const v = { k: 'slot', t: 'ช่อง ' + c.n, s: 'วางแล้วยิงป้ายช่อง', slot: c.n, got: r.key };
+      st.pend = { sku: r.key, slot: c.n, id: c.u.id, view: v }; return out(st, 'slot', v, 'ช่อง ' + c.n);
+    }
+    if (r.type === 'slot') {
+      const p = st.pend;
+      if (!p) { const u = byId(db, W[r.key - 1]); return out(st, 'warn', { k: 'warn', t: 'ช่อง ' + r.key, s: u ? (left(u) ? 'ขาดอีก ' + left(u) + ' ชิ้น' : 'ครบแล้ว ยิงใบเพื่อปิดกล่อง') : 'ว่าง', slot: r.key }, ''); }
+      if (r.key !== p.slot) { const o = setLock(db, st, t, 'slotbad', r, { k: 'bad', t: 'ผิดช่อง', s: 'ต้องช่อง ' + p.slot + ' ไม่ใช่ช่อง ' + r.key, slot: p.slot, slotGot: r.key }, 'ผิดช่อง ต้องช่อง ' + p.slot, { l: p.id, s: p.sku }); st.lock.pend = p; return o; }
+      st.pend = null; return drop(db, st, byId(db, p.id), p.slot, p.sku, t);
+    }
+    return out(st, 'warn', idle(st), '');
+  }
+  function drop(db, st, u, n, sku, t, stop) {
+    emit(db, st, t, 'ok', u.id, { s: sku, n: 1, x: { slot: n } });
+    if (!left(u)) return out(st, 'done', { k: 'full', t: 'ช่อง ' + n + ' ครบ', s: 'ยิงใบในช่องเพื่อปิดกล่อง', slot: n }, 'ช่อง ' + n + ' ครบ', { stop });
+    return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' ถูกต้อง', s: 'ขาดอีก ' + left(u) + ' ชิ้น', slot: n }, '', { step: have(u) - 1, stop });
+  }
+
+  /* ══ หัวหน้า ══ */
+  /** เลขจากแชทโลจิส (Tracking / เลขออเดอร์) → {hit: [ใบ], miss: [เลขที่ไม่พบ]} */
+  function findAll(db, list) {
+    const w = Array.from(new Set(list.map(up).filter(Boolean))), hit = [];
+    const miss = w.filter((x) => { const a = db.id.get(x) ? [db.id.get(x)] : db.code.get(x) || []; a.forEach((u) => { if (!hit.includes(u)) hit.push(u); }); return !a.length; });
+    return { hit, miss };
+  }
+  /** ข้อความจากแชททั้งก้อน → เลขที่น่าจะเป็นใบ / ออเดอร์ */
+  const codesIn = (text) => up(text).split(/[^A-Z0-9\-\/_.#]+/).map((x) => x.replace(/^[-\/_.#]+|[-\/_.#]+$/g, '')).filter((x) => /\d{3}/.test(x));
+  function change(db, st, list, kind, to, t) {
+    const r = findAll(db, list);
+    r.hit = r.hit.filter((u) => u.st !== kind || (kind === 'post' && u.to_day !== (to || null)));
+    r.pull = r.hit.filter((u) => u.st === 'done' || have(u) > 0);
+    r.hit.forEach((u) => emit(db, st, t, 'set-' + kind, u.id, to ? { x: { to } } : {}));
+    return r;
+  }
+
+  /** ยอดของวันนั้นแยกตามขนส่ง · ค้างจากวันก่อน / ของวันหน้าแยกไว้ ไม่ปนยอดวันนี้ */
+  function lanes(db, cars, today) {
+    return cars.map((car) => {
+      const all = db.L.filter((u) => u.car === car), day = all.filter((u) => u.day === today || (u.st === 'done' && dayOf(u.at) === today) || (u.st === 'post' && u.to_day === today)), n = (st) => day.filter((u) => u.st === st).length;
+      const live = day.filter((u) => u.st !== 'cancel' && !(u.st === 'post' && u.to_day !== today));
+      return { car, all: day, total: live.length, done: n('done'), hold: n('hold'), left: live.filter((u) => u.st !== 'done').length, off: day.length - live.length,
+        old: all.filter((u) => todo(u) && u.day < today).length, next: all.filter((u) => todo(u) && u.day > today).length, pull: all.filter((u) => u.pull).length };
+    });
+  }
+  /** เรื่องที่ต้องจัดการ: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้ */
+  const chores = (db) => ({ pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
+  const caught = (ev) => ev.filter((e) => BAD.includes(e.k)).length;
+
+  /* ══ จะทันรถไหม / คู่ที่หยิบสลับ / กองของ (รอบถัดไป — ยังไม่เปิดในหน้าจอ) ══ */
+  /** ใบต่อชั่วโมงต่อเครื่อง จาก 60 นาทีล่าสุด */
+  function pace(ev, now) { const e = ev.filter((x) => x.k === 'done' && ms(x.t) > now - 36e5 && ms(x.t) <= now), s = new Set(e.map((x) => x.st)); return { n: e.length, st: s.size, each: s.size ? e.length / s.size : 0 }; }
+  /** ทุกเครื่องทำเจ้าที่รถมาก่อนให้หมด แล้วค่อยขยับ — เวลาเป็นนาทีของวัน */
+  function queue(ls, each, n, now, cut) {
+    let sum = 0, min = 0, never = false;
+    const rows = ls.filter((l) => l.left).sort((a, b) => cut[a.car] - cut[b.car]).map((l) => {
+      sum += l.left; const h = (cut[l.car] - now) / 60, at = each && n ? now + sum / (each * n) * 60 : null;
+      if (h <= 0) never = true; else if (each) min = Math.max(min, Math.ceil(sum / (each * h) - 1e-9));
+      const short = Math.min(l.left, Math.max(0, sum - Math.floor(each * n * Math.max(0, h) + 1e-9)));
+      return { car: l.car, left: l.left, at, short, ok: at !== null && at <= cut[l.car] + 1e-9, spare: at === null ? null : cut[l.car] - at };
+    });
+    return { rows, need: min, never, first: rows.length ? rows[0].car : '' };
+  }
+  function mixups(db, ev) {
+    const m = {};
+    ev.forEach((e) => {
+      const want = e.x && e.x.want; if ((e.k !== 'size' && e.k !== 'item') || !want) return;
+      const k = [e.s, want].sort((a, b) => (prod(db, a).size || 0) - (prod(db, b).size || 0) || (a < b ? -1 : 1)).join('|');
+      m[k] = m[k] || { a: k.split('|')[0], b: k.split('|')[1], n: 0 }; m[k].n++;
+    });
+    return Object.values(m).sort((a, b) => b.n - a.n);
+  }
+  function pile(db) {
+    const m = {}, g = (k) => (m[k] = m[k] || { sku: k, need: 0, got: 0, back: 0 });
+    db.L.forEach((u) => u.items.forEach((i) => { if (dead(u)) g(i.s).back += i.q; else { g(i.s).need += i.q; g(i.s).got += u.got[i.s] || 0; } }));
+    return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
+  }
+
+  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, base, idle, fits,
+    findAll, codesIn, change, lanes, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
+})(typeof window !== 'undefined' ? window : globalThis);

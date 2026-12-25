@@ -1148,7 +1148,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
         location.replace(nx[1] + '/' + Q + at); return;

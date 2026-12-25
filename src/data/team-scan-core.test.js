@@ -1,0 +1,259 @@
+/**
+ * public/team/scan/scan-core.js — กติกาการยิงตรวจสินค้า (ไม่มีหน้าจอ ไม่มีเน็ต)
+ * ชุดนี้ย้ายมาจากแบบร่างที่อนุมัติแล้ว + ของที่เพิ่มตอนทำจริง (เหตุการณ์ / ยึดใบ / ข้อมูลกลางเปลี่ยนกลางคัน)
+ */
+import { describe, it, expect } from 'vitest';
+import '../../public/team/scan/scan-core.js';
+
+const C = globalThis.ScanCore;
+const P = {
+  BED5: { n: 'ที่นอน A 5 ฟุต', bars: ['2000000000015'] }, BED6: { n: 'ที่นอน A 6 ฟุต', bars: ['2000000000022'] }, PIL: { n: 'หมอน B', bars: ['2000000000039'] },
+  PR5: { n: 'ผ้ารอง D 5 ฟุต', bars: ['2000000000053'] }, PR6: { n: 'ผ้ารอง D 6 ฟุต', bars: ['2000000000060'] }, DUV: { n: 'ผ้านวม C 6 ฟุต', bars: ['2000000000046'] },
+};
+const i = (o) => Object.entries(o).map(([s, q]) => ({ s, q }));
+const LABELS = () => [
+  { code: 'TEST0001001', so: 'SO-1', car: 'KEX', items: i({ PIL: 2, PR5: 1 }) }, { code: 'TEST0001002', so: 'SO-1', car: 'KEX', items: i({ BED5: 1 }) },
+  { code: 'TEST0001003', so: 'SO-2', car: 'KEX', st: 'cancel', items: i({ BED5: 1 }) }, { code: 'TEST0001004', so: 'SO-3', car: 'KEX', st: 'post', to_day: '2026-12-27', items: i({ PIL: 1 }) },
+  { code: 'TEST0001005', so: 'SO-4', car: 'KEX', items: i({ BED5: 1 }) },
+  { id: 'SO-5#1', code: 'SO-5', so: 'SO-5', car: 'Business Idea', items: i({ BED5: 1 }) }, { id: 'SO-5#2', code: 'SO-5', so: 'SO-5', car: 'Business Idea', items: i({ PIL: 2 }) },
+  { code: 'SO-6/1', so: 'SO-6', car: 'รถบริษัท', items: i({ BED6: 1 }) }, { code: 'SO-6/G', so: 'SO-6', car: 'รถบริษัท', multi: true, items: i({ DUV: 1, PIL: 6 }) },
+];
+let t = Date.parse('2026-12-25T03:00:00Z');
+function mk(labels) {
+  const db = C.create({ products: P, labels: labels || LABELS(), cartons: ['S', 'M'] }), a = C.station('a', 'โต๊ะ 1'), b = C.station('b', 'PDA 2');
+  a.wall = Array(3).fill(null); b.wall = Array(3).fill(null);
+  return { db, a, b, id: (k) => C.byId(db, k) };
+}
+const run = (x, st, ...codes) => { let r; codes.forEach((k) => { r = C.scan(x.db, st, k, t += 1000); }); return r; };
+const kinds = (x) => x.db.ev.map((e) => e.k);
+
+describe('ยิงใบ ยิงของ', () => {
+  it('ใบก่อน แล้วของครบ', () => {
+    const x = mk(); let r = run(x, x.a, 'TEST0001001');
+    expect(r.view.t).toBe('ยิงของ 3 ชิ้น');
+    r = run(x, x.a, '2000000000039'); expect([r.sound, r.view.t]).toEqual(['ok', 'อีก 2 ชิ้น']);
+    r = run(x, x.a, 'PIL', 'PR5'); expect(r.sound).toBe('done'); expect(r.view.s).toMatch(/ยังเหลืออีก 1 ใบ/);
+    expect([x.id('TEST0001001').st, x.id('TEST0001002').st, x.id('TEST0001001').sn]).toEqual(['done', 'wait', 'โต๊ะ 1']);
+    expect(kinds(x)).toEqual(['open', 'ok', 'ok', 'ok', 'done']);
+  });
+  it('เสียงถูกไล่สูงขึ้นทีละขั้น', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001');
+    expect([run(x, x.a, 'PIL').step, run(x, x.a, 'PIL').step]).toEqual([0, 1]);
+  });
+  it('ของก่อน แล้วใบ', () => {
+    const x = mk(); let r = run(x, x.a, 'BED5');
+    expect(r.view.k).toBe('hand'); expect(r.view.s).toMatch(/3 ใบ/);
+    r = run(x, x.a, 'TEST0001005'); expect(r.sound).toBe('done'); expect(x.a.hand).toEqual([]);
+  });
+  it('ของก่อนแต่ใบไม่ตรง ต้องล็อก', () => {
+    const x = mk(), r = run(x, x.a, 'BED5', 'TEST0001001');
+    expect(r.sound).toBe('bad'); expect(x.a.lock).toBeTruthy(); expect(C.have(x.id('TEST0001001'))).toBe(0);
+  });
+  it('ของในมือ 2 ชิ้นที่ไม่มีใบใช้ร่วมกัน', () => {
+    const x = mk(); expect(run(x, x.a, 'BED5', 'PR5').sound).toBe('bad');
+    run(x, x.a, 'PR5'); expect(x.a.lock).toBe(null); expect(x.a.hand).toEqual(['BED5']);
+  });
+  it('ขนาดกล่อง: ยิงก่อนหรือหลังปิดกล่องก็ได้', () => {
+    const x = mk(); let r = run(x, x.a, 'TEST0001005', 'BED5', 'BOX-M');
+    expect([r.view.k, x.id('TEST0001005').carton]).toEqual(['done', 'M']);
+    r = run(x, x.a, 'TEST0001002', 'BOX-S'); expect([r.view.k, x.id('TEST0001002').carton]).toEqual(['open', 'S']);
+    expect(run(mk(), C.station('z', 'z'), 'BOX-M').view.t).toMatch(/ยิงใบก่อน/);
+  });
+  it('นับเอง: ใส่จำนวนที่เหลือทีเดียว ไม่เกินที่ต้องใช้', () => {
+    const x = mk(); run(x, x.a, 'SO-6/G', 'PIL');
+    const r = C.add(x.db, x.a, x.id('SO-6/G'), 'PIL', 99, t, 'hand');
+    expect([r.sound, x.id('SO-6/G').got.PIL]).toEqual(['ok', 6]);
+    expect(x.db.ev[x.db.ev.length - 1]).toMatchObject({ k: 'hand', s: 'PIL', n: 5 });
+  });
+});
+
+describe('ยิงผิด = ล็อกจนเอาออก', () => {
+  it('ผิดไซซ์ ล็อก แล้วยิงตัวเดิมเพื่อเอาออก', () => {
+    const x = mk(); let r = run(x, x.a, 'TEST0001002', 'BED6');
+    expect([r.view.t, r.view.want, r.loop]).toEqual(['ผิดไซซ์', 'BED5', true]);
+    r = run(x, x.a, 'BED5'); expect([r.sound, r.again]).toEqual(['bad', true]); expect(C.have(C.cur(x.db, x.a))).toBe(0);
+    r = run(x, x.a, 'BED6'); expect(r.stop).toBe(true); expect(x.a.lock).toBe(null);
+    expect(run(x, x.a, 'BED5').sound).toBe('done');
+    expect(x.db.ev.find((e) => e.k === 'size')).toMatchObject({ s: 'BED6', x: { want: 'BED5' }, l: 'TEST0001002' });
+  });
+  it('เกินจำนวน', () => {
+    const x = mk(), r = run(x, x.a, 'TEST0001001', 'PIL', 'PIL', 'PIL');
+    expect(r.view.t).toBe('เกินจำนวน'); expect(x.id('TEST0001001').got.PIL).toBe(2);
+  });
+  it('ไม่รู้จัก: ไม่นับ ไม่ใช่เสียงถูก ยิงต่อได้ — จับคู่แล้วใช้ได้เลย', () => {
+    const x = mk(); let r = run(x, x.a, 'TEST0001002', '8850000000001');
+    expect(r.sound).toBe('warn'); expect(C.have(C.cur(x.db, x.a))).toBe(0);
+    expect(x.db.ev[x.db.ev.length - 1]).toMatchObject({ k: 'unknown', s: '8850000000001', l: 'TEST0001002' });
+    r = run(x, x.a, 'BED5'); expect(r.sound).toBe('done');
+    C.addProduct(x.db, 'BED5', { bars: ['8850000000001'] });
+    expect(run(x, x.a, 'TEST0001005', '8850000000001').sound).toBe('done');
+  });
+  it('อ่านไม่ครบ / อ่านติดกัน ไม่เปิดใบมั่ว', () => {
+    const x = mk();
+    expect(run(x, x.a, 'TEST00010').view.t).toMatch(/อ่านไม่ครบ/); expect(x.a.cur).toBe(null);
+    expect(run(x, x.a, '0001002').view.t).toMatch(/อ่านไม่ครบ/); expect(x.a.cur).toBe(null);
+    expect(run(x, x.a, 'TEST0001002PIL').view.t).toMatch(/ติดกัน/); expect(x.a.cur).toBe(null);
+    expect(x.db.ev).toEqual([]);
+  });
+  it('หน้าตาเหมือนใบแต่ไม่มีในไฟล์ แยกจากบาร์โค้ดสินค้าที่ไม่รู้จัก', () => {
+    const x = mk(), r = run(x, x.a, 'TEST0009999');
+    expect(r.view.t).toBe('ใบนี้ไม่อยู่ในไฟล์'); expect(kinds(x)).toEqual(['nolabel']);
+  });
+  it('ยิงว่าง / ช่องว่าง ไม่เกิดอะไร', () => { const x = mk(); expect(run(x, x.a, '  ').sound).toBe(''); expect(x.db.ev).toEqual([]); });
+});
+
+describe('ใบที่ห้ามแพ็ก', () => {
+  it('ยกเลิก เลื่อน ตรวจแล้ว', () => {
+    const x = mk(); expect(run(x, x.a, 'TEST0001003').view.t).toBe('ใบนี้ยกเลิก'); expect(run(x, x.a, 'BED5').sound).toBe('bad'); run(x, x.a, 'CMD-GO');
+    expect(run(x, x.a, 'TEST0001004').view.t).toMatch(/27\/12/); run(x, x.a, 'TEST0001004'); expect(x.a.lock).toBe(null);
+    run(x, x.a, 'TEST0001005', 'BED5'); expect(run(x, x.b, 'TEST0001005').view.t).toBe('ใบนี้ตรวจแล้ว'); expect(x.b.lock).toBe(null);
+  });
+  it('ใบที่เลื่อนมาถึงวันแล้ว ตรวจได้เลย ไม่ต้องรอหัวหน้า', () => {
+    const x = mk(); t = Date.parse('2026-12-27T01:00:00Z');
+    expect(run(x, x.a, 'TEST0001004', 'PIL').sound).toBe('done'); expect(kinds(x)).toEqual(['due', 'open', 'ok', 'done']);
+    t = Date.parse('2026-12-25T03:00:00Z');
+  });
+  it('สองเครื่องถือใบเดียวกันไม่ได้ — กดเอามาทำต่อได้ อีกเครื่องรู้เอง', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL');
+    let r = run(x, x.b, 'TEST0001001'); expect(r.view.t).toMatch(/โต๊ะ 1 ถือ/); expect(r.view.take).toBe('TEST0001001'); expect(x.b.cur).toBe(null);
+    r = C.take(x.db, x.b, r.view.take, t); expect(r.view.t).toBe('อีก 2 ชิ้น'); expect(x.b.cur).toBe('TEST0001001');
+    r = C.settle(x.db, x.a, t); expect(r.view.t).toBe('PDA 2 เอาใบนี้ไปทำต่อแล้ว'); expect(x.a.cur).toBe(null);
+    expect(run(x, x.b, 'PIL', 'PR5').sound).toBe('done');
+  });
+  it('ใบเดิมยังไม่ครบ ห้ามข้าม / ยังไม่ยิงของเลยข้ามได้', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001'); expect(run(x, x.a, 'TEST0001002').sound).toBe('open'); expect(x.id('TEST0001001').open).toBe(null);
+    run(x, x.a, 'TEST0001001', 'PIL'); expect(run(x, x.a, 'TEST0001005').view.t).toMatch(/ยังไม่ครบ/); expect(x.a.cur).toBe('TEST0001001');
+    run(x, x.b, 'TEST0001005'); expect(C.take(x.db, x.a, 'TEST0001005', t).view.t).toMatch(/ยังไม่ครบ/);
+  });
+  it('พักไว้ แล้วต่ออีกเครื่อง ยอดไม่หาย', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL', 'CMD-HOLD'); expect(x.id('TEST0001001').st).toBe('hold');
+    expect(run(x, x.b, 'TEST0001001').view.t).toBe('อีก 2 ชิ้น'); expect(run(x, x.b, 'PIL', 'PR5').sound).toBe('done');
+    expect(kinds(x)).toContain('resume');
+  });
+  it('ปิดหน้าแล้วเปิดใหม่ ใบที่ถือค้างกลับมา', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL');
+    const a2 = C.station('a', 'โต๊ะ 1'); expect(C.adopt(x.db, a2).id).toBe('TEST0001001'); expect(a2.view.t).toBe('อีก 2 ชิ้น');
+    expect(C.adopt(x.db, C.station('c', 'PDA 3'))).toBe(null);
+  });
+});
+
+describe('เลขเดียวหลายกล่อง / หลายกล่องในใบเดียว (เจ้าอื่น รอบถัดไป)', () => {
+  it('Business Idea เลือกกล่องจากของ', () => {
+    const x = mk(); run(x, x.a, 'SO-5', 'PIL'); expect(x.a.cur).toBe('SO-5#2'); expect(run(x, x.a, 'PIL').sound).toBe('done');
+    run(x, x.a, 'SO-5'); expect(x.a.cur).toBe('SO-5#1'); expect(run(x, x.a, 'BED5').sound).toBe('done');
+    expect(run(x, x.a, 'SO-5').view.t).toBe('ใบนี้ตรวจแล้ว');
+  });
+  it('รถบริษัท QR เลขออเดอร์เปล่า + ขึ้นกล่องใหม่', () => {
+    const x = mk(); run(x, x.a, 'SO-6', 'PIL'); expect(x.a.cur).toBe('SO-6/G');
+    run(x, x.a, 'PIL', 'PIL', 'CMD-BOX', 'PIL', 'PIL', 'PIL'); expect(run(x, x.a, 'DUV').sound).toBe('done');
+    expect(x.id('SO-6/G').boxes).toEqual([{ PIL: 3 }, { PIL: 3, DUV: 1 }]);
+  });
+  it('ยกเลิกกล่องเดียว ไม่พากล่องอื่นไปด้วย', () => {
+    const x = mk(); C.change(x.db, x.a, ['SO-5#1'], 'cancel', '', t); expect(x.id('SO-5#2').st).toBe('wait');
+    expect(run(x, x.a, 'SO-5').sound).toBe('open'); expect(x.a.cur).toBe('SO-5#2');
+  });
+});
+
+describe('ข้อมูลกลางเปลี่ยนกลางคัน', () => {
+  it('ยกเลิกระหว่างที่เครื่องถืออยู่ เครื่องต้องร้อง — กดเอาออกแล้ว = ดึงออกแล้ว', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL');
+    const c = C.change(x.db, x.b, ['TEST0001001', 'XX999'], 'cancel', '', t); expect([c.hit.length, c.miss, c.pull.length]).toEqual([1, ['XX999'], 1]);
+    const r = C.settle(x.db, x.a, t); expect([r.sound, r.loop, r.view.t]).toEqual(['bad', true, 'ใบนี้เพิ่งยกเลิก']); expect(x.a.lock).toBeTruthy();
+    expect(run(x, x.a, 'PIL').sound).toBe('bad'); run(x, x.a, 'CMD-GO'); expect(x.a.view.k).toBe('idle');
+    expect([x.id('TEST0001001').pull, x.id('TEST0001001').got]).toEqual([false, {}]);
+  });
+  it('ยกเลิกหลังตรวจ ต้องดึงกล่อง / คืนใบก่อนดึง = ยังตรวจแล้ว / คืนหลังดึง = ตรวจใหม่', () => {
+    const x = mk(); run(x, x.a, 'TEST0001005', 'BED5');
+    expect(C.change(x.db, x.b, ['SO-4'], 'cancel', '', t).pull).toHaveLength(1);
+    C.emit(x.db, x.b, t, 'restore', 'TEST0001005'); expect(x.id('TEST0001005').st).toBe('done');
+    C.change(x.db, x.b, ['SO-4'], 'cancel', '', t);
+    expect(run(x, x.a, 'TEST0001005').view.s).toMatch(/ดึงกล่อง/); run(x, x.a, 'CMD-GO'); expect(x.id('TEST0001005').pull).toBe(false);
+    expect(run(x, x.a, 'TEST0001005').view.s).toMatch(/อย่าแพ็ก/); run(x, x.a, 'CMD-GO');
+    C.emit(x.db, x.b, t, 'restore', 'TEST0001005'); expect(run(x, x.a, 'TEST0001005', 'BED5').sound).toBe('done');
+  });
+  it('ของในใบเปลี่ยนระหว่างยิง ต้องเอาออกแล้วเริ่มใหม่', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL');
+    Object.assign(x.id('TEST0001001'), { items: i({ PIL: 1 }), got: {} });
+    const r = C.settle(x.db, x.a, t); expect([r.sound, r.view.t]).toEqual(['bad', 'ของในใบเพิ่งเปลี่ยน']); expect(C.settle(x.db, x.a, t)).toBe(null);
+    run(x, x.a, 'CMD-GO'); expect(run(x, x.a, 'PIL').sound).toBe('done');
+  });
+  it('หัวหน้าสั่งตรวจใหม่ / ใบหายไป / ตรวจจบที่อื่น', () => {
+    const x = mk(); run(x, x.a, 'TEST0001001', 'PIL'); C.emit(x.db, x.b, t, 'reset', 'TEST0001001');
+    expect(C.settle(x.db, x.a, t).view.t).toBe('ใบนี้ต้องยิงใหม่');
+    run(x, x.a, 'TEST0001005'); C.take(x.db, x.b, 'TEST0001005', t); run(x, x.b, 'BED5');
+    expect(C.settle(x.db, x.a, t).view.t).toBe('ใบนี้ตรวจจบแล้วที่ PDA 2'); expect(C.settle(x.db, x.a, t)).toBe(null);
+  });
+  it('เลขจากแชททั้งก้อน', () => {
+    expect(C.codesIn('ยกเลิก TEST0001001 นะคะ\nกับ so-4, (SO-6/1). ขอบคุณค่ะ 5')).toEqual(['TEST0001001', 'SO-4', 'SO-6/1'].filter((x) => /\d{3}/.test(x)));
+    expect(C.codesIn('#KEX0001234567# SO-2612001.')).toEqual(['KEX0001234567', 'SO-2612001']);
+  });
+});
+
+describe('แยกช่อง (รอบถัดไป)', () => {
+  it('ครบวงจร', () => {
+    const x = mk(); x.a.mode = 'wall'; let r = run(x, x.a, 'TEST0001001'); expect(r.view.slot).toBe(1);
+    r = run(x, x.a, 'SO-6/G'); expect(r.view.slot).toBe(2); r = run(x, x.a, 'PIL'); expect(r.view.t).toBe('ช่อง 1'); expect(run(x, x.a, 'PIL').sound).toBe('warn');
+    r = run(x, x.a, 'SLOT-02'); expect(r.view.t).toBe('ผิดช่อง'); expect(C.have(x.id('TEST0001001'))).toBe(0);
+    r = run(x, x.a, 'CMD-GO'); expect(r.view.t).toBe('ช่อง 1'); expect(run(x, x.a, 'SLOT-01').view.k).toBe('put');
+    run(x, x.a, 'PIL', 'SLOT-02'); expect(x.a.lock).toBeTruthy(); r = run(x, x.a, 'SLOT-01'); expect(r.stop).toBe(true); expect(x.a.lock).toBe(null); expect(x.id('TEST0001001').got.PIL).toBe(2);
+    run(x, x.a, 'PIL'); expect(x.a.pend).toBeTruthy(); run(x, x.a, 'CMD-GO'); expect(x.a.pend).toBe(null); expect(x.a.view.k).toBe('idle');
+    expect(run(x, x.a, 'TEST0001001').view.t).toMatch(/ยังไม่ครบ/); expect(run(x, x.a, 'PR6').view.t).toBe('ผิดไซซ์'); run(x, x.a, 'PR6');
+    expect(run(x, x.a, 'PR5', 'SLOT-1').view.k).toBe('full'); expect(run(x, x.a, 'TEST0001001').sound).toBe('done');
+    expect([x.a.wall[0], x.id('TEST0001001').st]).toEqual([null, 'done']);
+  });
+  it('ใบชิ้นเดียว / เครื่องอื่นหยิบไม่ได้ / ยกเลิกในช่อง', () => {
+    const x = mk(); x.a.mode = 'wall'; expect(run(x, x.a, 'TEST0001002').view.t).toMatch(/ชิ้นเดียว/); run(x, x.a, 'TEST0001001');
+    expect(run(x, x.b, 'TEST0001001').sound).toBe('warn'); C.change(x.db, x.b, ['TEST0001001'], 'cancel', '', t); C.settle(x.db, x.a, t);
+    expect(x.a.wall[0]).toBe(null); run(x, x.a, 'CMD-GO'); expect(run(x, x.a, 'TEST0001001').view.t).toBe('ใบนี้ยกเลิก');
+  });
+});
+
+describe('ตัวเลขของหัวหน้า', () => {
+  it('ยอดวันนี้ไม่ปนของค้างวันก่อน / ของวันหน้า', () => {
+    const D = (code, day, o) => ({ code, car: 'KEX', day, items: i({ PIL: 1 }), ...o });
+    const x = mk([D('K1', '2026-12-25'), D('K2', '2026-12-25', { st: 'done', at: '2026-12-25T02:00:00Z' }), D('K3', '2026-12-24'), D('K4', '2026-12-26'), D('K5', '2026-12-25', { st: 'cancel', pull: true }),
+      D('K6', '2026-12-24', { st: 'done', at: '2026-12-25T01:00:00Z' }), D('K7', '2026-12-25', { st: 'hold' }), D('K8', '2026-12-24', { st: 'post', to_day: '2026-12-25' })]);
+    expect(C.lanes(x.db, ['KEX'], '2026-12-25')[0]).toMatchObject({ total: 5, done: 2, left: 3, hold: 1, off: 1, old: 1, next: 1, pull: 1 });
+  });
+  it('ทำตามคิวรถ ทันไหม', () => {
+    const ls = [{ car: 'B', left: 40 }, { car: 'A', left: 60 }, { car: 'C', left: 0 }], cut = { A: 720, B: 840, C: 700 };
+    let q = C.queue(ls, 15, 2, 600, cut); expect([q.first, q.rows[0].at, q.rows[0].ok, q.rows[1].at, q.rows[1].ok, q.need]).toEqual(['A', 720, true, 800, true, 2]);
+    q = C.queue(ls, 15, 1, 600, cut); expect([q.rows[0].ok, q.rows[0].short, q.rows[1].short, q.need]).toEqual([false, 30, 40, 2]);
+    q = C.queue(ls, 15, 0, 600, cut); expect([q.rows[0].short, q.rows[0].at]).toEqual([60, null]);
+    expect(C.queue(ls, 15, 9, 730, cut).never).toBe(true); expect(C.queue([{ car: 'A', left: 0 }], 15, 1, 600, cut).rows).toHaveLength(0);
+  });
+  it('คู่ที่สลับ / กองของ / จับได้กี่ครั้ง', () => {
+    const x = mk(); run(x, x.a, 'TEST0001002', 'BED6', 'BED6', 'BED6', 'CMD-GO', 'BED5');
+    expect(C.mixups(x.db, x.db.ev)[0]).toEqual({ a: 'BED5', b: 'BED6', n: 2 }); expect(C.caught(x.db.ev)).toBe(2);
+    expect(C.pile(x.db).find((p) => p.sku === 'BED5')).toMatchObject({ need: 3, got: 1, back: 1 });
+    expect(C.pace(x.db.ev, t).n).toBe(1);
+  });
+  it('ชื่อสินค้า → ไซซ์', () => {
+    expect(C.parts('ผ้าปู X 6x6.5 ฟุต')).toEqual({ base: 'ผ้าปู X', size: 6, unit: 'ฟุต' });
+    expect(C.parts('TOPPER 3.5 FT')).toEqual({ base: 'TOPPER', size: 3.5, unit: 'FT' });
+    expect(C.parts('หมอน')).toEqual({ base: 'หมอน', size: null, unit: '' });
+  });
+});
+
+it('ยิงรัว 5 หมื่นครั้ง ยอดไม่เกิน ไม่ผ่านมั่ว ไม่มีสองเครื่องถือใบเดียวกัน', () => {
+  const x = mk(); let s = 7; const R = (k) => (s = (s * 1103515245 + 12345) % 2147483648) % k;
+  const all = [...x.db.code.keys(), ...Object.keys(P), 'CMD-GO', 'CMD-HOLD', 'CMD-REDO', 'CMD-BOX', 'SLOT-1', 'SLOT-2', 'SLOT-3', '8850000000001', 'TEST000', 'TEST0009999', 'BOX-M'];
+  let fault = '';
+  for (let k = 0; k < 50000 && !fault; k++) {
+    const st = R(2) ? x.a : x.b;
+    if (R(400) === 0 && !st.lock && !st.cur && !st.pend && !st.wall.some(Boolean)) st.mode = R(2) ? 'wall' : 'check';
+    const r = R(60) === 0 && st.mode === 'check' && st.view && st.view.take ? C.take(x.db, st, st.view.take, t += 1000) : C.scan(x.db, st, all[R(all.length)], t += 1000);
+    C.settle(x.db, st === x.a ? x.b : x.a, t);
+    if (!r || !r.view) fault = 'ไม่มีจอ';
+    x.db.L.forEach((u) => {
+      if (u.items.some((it) => (u.got[it.s] || 0) > it.q)) fault = 'เกิน ' + u.id;
+      if (u.st === 'done' && C.left(u)) fault = 'ปิดทั้งที่ไม่ครบ ' + u.id;
+      if (u.boxes && u.boxes.reduce((a, b) => a + Object.values(b).reduce((c, d) => c + d, 0), 0) !== C.have(u)) fault = 'กล่องไม่ตรง ' + u.id;
+    });
+    if (x.a.cur && x.a.cur === x.b.cur) fault = 'ถือใบเดียวกัน';
+    if (x.db.ev.some((e) => e.no)) fault = 'หน้าจอยอมให้ทำสิ่งที่กติกาไม่นับ: ' + JSON.stringify(x.db.ev.find((e) => e.no));
+    if (x.db.ev.length > 200) x.db.ev.length = 0;
+    if (k % 997 === 0) x.db.L.forEach((u) => { if (u.st === 'done' && !R(3)) C.emit(x.db, x.a, t, 'reset', u.id); });
+  }
+  expect(fault).toBe('');
+}, 60000);

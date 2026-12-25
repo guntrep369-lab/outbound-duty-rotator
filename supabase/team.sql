@@ -4001,4 +4001,491 @@ begin
     using (bucket_id = 'announce' and public.team_ann_pic_drop(name))$q$;
 end $$;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  ยิงตรวจสินค้า (team_v25_scan) — หน้า public/team/scan/
+--   • ก่อนปิดกล่อง ยิงใบปะหน้ากับของ ให้ตรงกันก่อนส่งขึ้นรถ · 1 ใบ = 1 กล่อง = 1 แถวใน scan_label
+--     รอบแรกใช้ KEX เจ้าเดียว · ตารางเผื่อ Best / Business Idea / รถบริษัท / แยกช่องไว้แล้ว (code ซ้ำได้ · boxes · truck · x.slot)
+--   • ไฟล์ออเดอร์ทีม Outbound โหลดเอง — ไม่มีชื่อ เบอร์ ที่อยู่ลูกค้า (หน้าเว็บตัดทิ้งก่อนส่ง ฐานไม่มีช่องเก็บ)
+--     โหลดซ้ำได้: ใบที่ไม่มีในไฟล์ไม่ถูกลบ · ใบที่ตรวจแล้วไม่ถูกล้าง (ของในใบเปลี่ยน = chg รอหัวหน้าตัดสิน)
+--   • ทุกครั้งที่ยิง = 1 เหตุการณ์ใน scan_ev (เพิ่มอย่างเดียว ไม่แก้ ไม่ลบ) รหัสสร้างจากเครื่องที่ยิง ส่งซ้ำได้ไม่นับเบิ้ล
+--     เหตุการณ์ที่ใช้ไม่ได้ (ใบถูกยกเลิก / เครื่องอื่นตรวจจบแล้ว) เก็บไว้พร้อมเหตุผลในช่อง no ไม่ขวางตัวถัดไป
+--   • สถานะของใบ (scan_label) ฐานเป็นคนคิดจากเหตุการณ์ · กติกาเดียวกับ ScanCore.apply ในหน้าเว็บ (เทสต์เทียบสองทาง)
+--   • scan_state แถวเดียว: rev ขึ้นทุกครั้งที่มีอะไรเปลี่ยน — ทุกเครื่องฟัง Realtime แถวนี้แถวเดียว แล้วขอเฉพาะที่เปลี่ยนหลัง rev ที่มี
+--     การบวก rev ล็อกแถวนี้ไว้จนจบคำสั่ง = ทุกเครื่องเข้าคิวทีละคำสั่ง ไม่มีใครข้าม rev ของใคร
+--   • อ่านได้ทุกสิทธิ์ในทีม · ยิง / โหลดไฟล์: หัวหน้า หัวหน้ากะ พนักงาน · ยกเลิก / เลื่อน / คืนใบ / ตรวจใหม่ / จับคู่บาร์โค้ด:
+--     หัวหน้า หัวหน้ากะ · ตั้งค่า: หัวหน้า
+--   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.scan_state (
+  id        boolean primary key default true check (id),
+  rev       bigint not null default 0,
+  conf      jsonb not null default '{}'::jsonb check (jsonb_typeof(conf) = 'object'),   -- {trucks:{KEX:'13:00'}, cartons:['S',…], keep:90}
+  prune_day date
+);
+insert into public.scan_state (id) values (true) on conflict (id) do nothing;
+
+create table if not exists public.scan_item (
+  sku  text primary key check (length(sku) between 1 and 60),
+  name text not null default '' check (length(name) <= 160),
+  rev  bigint not null
+);
+
+create table if not exists public.scan_label (
+  id      text primary key check (length(id) between 1 and 60),       -- KEX / Best = Tracking · เจ้าที่ใช้เลขเดียวหลายกล่อง = เลข#กล่อง
+  code    text not null check (length(code) between 1 and 60),        -- เลขที่อยู่ในบาร์โค้ดของใบ
+  so      text not null default '' check (length(so) <= 60),
+  car     text not null check (length(car) between 1 and 40),
+  lab     text not null default '' check (length(lab) <= 40),         -- 'กล่อง 1/2'
+  truck   text not null default '' check (length(truck) <= 60),
+  day     date not null,                                              -- วันที่ส่ง
+  items   jsonb not null check (jsonb_typeof(items) = 'array'),       -- [{s: รหัส, q: จำนวน}] เรียงตามรหัส
+  got     jsonb not null default '{}'::jsonb,                         -- {รหัส: ยิงแล้ว}
+  multi   boolean not null default false,                             -- ใบเดียวหลายกล่อง
+  boxes   jsonb,                                                      -- ของแต่ละกล่อง (เฉพาะ multi)
+  st      text not null default 'wait' check (st in ('wait', 'hold', 'done', 'cancel', 'post')),
+  open    text,                                                       -- เครื่องที่ถืออยู่
+  open_by text not null default '',
+  at      timestamptz,                                                -- ตรวจครบเมื่อ
+  sn      text not null default '',                                   -- ที่เครื่องไหน
+  who     text not null default '',                                   -- บัญชีไหน (ดูย้อนหลังรายใบ ไม่เอาไปจัดอันดับ)
+  why     text not null default '' check (length(why) <= 60),         -- พักไว้เพราะ
+  to_day  date,                                                       -- เลื่อนไปวันที่
+  note    text not null default '' check (length(note) <= 200),
+  carton  text not null default '' check (length(carton) <= 10),
+  src     text not null default '' check (src in ('', 'file', 'hand')),  -- ยกเลิก / เลื่อนมาจากไหน (hand = ไฟล์คืนให้เองไม่ได้)
+  pull    boolean not null default false,                             -- ต้องดึงกล่องออก
+  chg     jsonb,                                                      -- ของในใบเปลี่ยนหลังตรวจแล้ว: รายการใหม่ รอหัวหน้าตัดสิน
+  chg_no  jsonb,                                                      -- รายการใหม่ที่หัวหน้าบอกแล้วว่าใช้ของเดิม
+  rev     bigint not null,
+  up_at   timestamptz not null default now()
+);
+create index if not exists scan_label_code on public.scan_label (code);
+create index if not exists scan_label_so on public.scan_label (so);
+create index if not exists scan_label_rev on public.scan_label (rev);
+create index if not exists scan_label_up on public.scan_label (up_at);
+
+create table if not exists public.scan_ev (
+  id    uuid primary key,                                             -- เครื่องที่ยิงสร้างเอง
+  seq   bigint generated always as identity,
+  label text references public.scan_label (id) on delete cascade,
+  k     text not null check (length(k) <= 12),
+  s     text check (length(s) <= 60),                                 -- รหัสสินค้า / เลขที่ยิงได้
+  n     integer,
+  x     jsonb,
+  st    text not null default '' check (length(st) <= 40),
+  sn    text not null default '' check (length(sn) <= 30),
+  by    text not null default '',
+  t     timestamptz not null,                                         -- เวลาในเครื่องตอนยิง
+  at    timestamptz not null default now(),                           -- ถึงฐานเมื่อ
+  no    text                                                          -- ไม่ถูกนับเพราะ (ว่าง = นับ)
+);
+create index if not exists scan_ev_label on public.scan_ev (label, seq);
+create index if not exists scan_ev_loose on public.scan_ev (at) where label is null;
+
+create table if not exists public.scan_bar (
+  code  text primary key check (length(code) between 1 and 60),
+  kind  text not null default 'item' check (kind in ('item', 'label')),  -- label = หน้าตาเหมือนใบแต่ไม่มีในไฟล์
+  sku   text references public.scan_item (sku),                          -- ว่าง = รอหัวหน้าจับคู่
+  skip  boolean not null default false,                                  -- ไม่ใช่ของเรา / จบเรื่องแล้ว
+  n     integer not null default 1,
+  label text not null default '',
+  sn    text not null default '',
+  by    text not null default '',
+  at    timestamptz not null default now(),
+  rev   bigint not null
+);
+create index if not exists scan_bar_sku on public.scan_bar (sku);
+
+create table if not exists public.scan_file (
+  id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
+  at   timestamptz not null default now(),
+  by   text not null default '',
+  name text not null default '' check (length(name) <= 120),
+  n    jsonb not null,                                                -- ผลที่ลงจริง {add:[…], can:[…], …}
+  rev  bigint not null
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('revoke insert, update, delete, truncate on public.%I from authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('drop policy if exists %I on public.%I', t || '_read', t);
+    execute format('create policy %I on public.%I for select to authenticated using ((select public.team_role()) is not null)', t || '_read', t);
+  end loop;
+end $$;
+
+-- คนที่ยิง / โหลดไฟล์ได้ · p_lead = เฉพาะหัวหน้า + หัวหน้ากะ · รหัส 42501 = เรื่องสิทธิ์ (หน้าเว็บเก็บคิวไว้ ไม่ทิ้ง)
+create or replace function team_private.scan_me(p_lead boolean default false) returns public.team_members
+language plpgsql stable security definer set search_path = '' as $$
+declare m public.team_members;
+begin
+  select * into m from public.team_members where user_id = (select auth.uid()) and active;
+  if not found or m.role not in ('head', 'lead', 'staff') then raise exception 'ไม่มีสิทธิ์ยิงตรวจสินค้า' using errcode = '42501'; end if;
+  if p_lead and m.role = 'staff' then raise exception 'เฉพาะหัวหน้าและหัวหน้ากะ' using errcode = '42501'; end if;
+  m.name := coalesce(nullif(m.name, ''), case m.role when 'head' then 'หัวหน้า' when 'lead' then 'หัวหน้ากะ' else 'พนักงาน' end);
+  return m;
+end $$;
+
+create or replace function team_private.scan_need(p jsonb) returns integer
+language sql immutable set search_path = '' as $$ select coalesce(sum((i ->> 'q')::integer), 0)::integer from jsonb_array_elements(p) i $$;
+create or replace function team_private.scan_have(p jsonb) returns integer
+language sql immutable set search_path = '' as $$ select coalesce(sum(v::integer), 0)::integer from jsonb_each_text(p) g(k, v) $$;
+
+-- รายการของในใบ: รวมรหัสซ้ำ เรียงตามรหัส · ผิดรูปแบบ = null
+create or replace function team_private.scan_items(p jsonb) returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare r jsonb;
+begin
+  if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) not between 1 and 60 then return null; end if;
+  if exists (select 1 from jsonb_array_elements(p) i where length(btrim(coalesce(i ->> 's', ''))) not between 1 and 60
+    or coalesce(i ->> 'q', '') !~ '^[1-9][0-9]{0,2}$') then return null; end if;
+  select jsonb_agg(jsonb_build_object('s', y.s, 'q', y.q) order by y.s collate "C") into r
+    from (select upper(btrim(i ->> 's')) s, sum((i ->> 'q')::integer) q from jsonb_array_elements(p) i group by 1) y;
+  return r;
+end $$;
+
+-- ของที่เปลี่ยนหลัง p_rev · 0 = ใบที่ยังต้องใช้ทั้งหมด (ยังไม่ตรวจ 14 วัน · ตรวจแล้ว 4 วัน · มีเรื่องค้าง)
+create or replace function team_private.scan_delta(p_rev bigint) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s public.scan_state; v bigint; d date := team_private.bkk(now());
+begin
+  select * into s from public.scan_state where id;
+  v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end;
+  return jsonb_build_object('rev', s.rev, 'full', v = 0, 'conf', s.conf, 'now', now(),
+    'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no' - 'who') order by l.id collate "C") from public.scan_label l
+      where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('s', i.sku, 'n', i.name) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
+    'bars', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(b) - 'rev') order by b.code collate "C") from public.scan_bar b
+      where b.rev > v and (v > 0 or b.sku is not null or not b.skip)), '[]'::jsonb),
+    'files', coalesce((select jsonb_agg(jsonb_build_object('at', f.at, 'by', f.by, 'name', f.name) order by f.at desc) from
+      (select * from public.scan_file where v = 0 or rev > v order by at desc limit 5) f), '[]'::jsonb));
+end $$;
+
+-- ส่งเหตุการณ์ที่ค้าง + รับของที่เปลี่ยน ในคำสั่งเดียว
+-- p_ev = [{id, k, l: ใบ, s: รหัส, n: ชิ้น, st: เครื่อง, sn: ชื่อเครื่อง, t: เวลา, x: {…}}] เรียงตามที่ยิง
+-- → {res: [{id, no}], rev, labels, items, bars, conf, files} · no ว่าง = นับแล้ว · ตัวที่พังไม่ลากตัวอื่นไปด้วย
+create or replace function public.scan_sync(p_rev bigint default 0, p_ev jsonb default '[]'::jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  m public.team_members; v_rev bigint; e jsonb; r public.scan_label; v_res jsonb := '[]'::jsonb;
+  v_id uuid; v_k text; v_l text; v_s text; v_n integer; v_x jsonb; v_st text; v_sn text; v_t timestamptz; v_no text;
+  v_dead boolean; v_mine boolean; v_put boolean; v_g integer; v_q integer; v_err text;
+begin
+  if (select public.team_role()) is null then raise exception 'ยังไม่ได้อยู่ในทีม' using errcode = '42501'; end if;
+  if jsonb_typeof(p_ev) is distinct from 'array' or jsonb_array_length(p_ev) > 300 then raise exception 'ส่งได้ครั้งละไม่เกิน 300 รายการ' using errcode = 'P0001'; end if;
+  if jsonb_array_length(p_ev) = 0 then return team_private.scan_delta(p_rev) || jsonb_build_object('res', v_res); end if;
+  m := team_private.scan_me();
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+
+  for e in select a.v from jsonb_array_elements(p_ev) with ordinality a(v, o) order by a.o loop
+    v_no := null; v_err := null;
+    begin
+      v_id := (e ->> 'id')::uuid;
+      select h.no into v_no from public.scan_ev h where h.id = v_id;
+      if found then
+        v_res := v_res || jsonb_strip_nulls(jsonb_build_object('id', e -> 'id', 'no', v_no));
+        update public.scan_label set rev = v_rev where id = e ->> 'l';      -- เครื่องที่ส่งซ้ำได้สถานะล่าสุดกลับไปด้วย
+        continue;
+      end if;
+      v_k := coalesce(e ->> 'k', ''); v_l := nullif(e ->> 'l', ''); v_s := nullif(upper(btrim(coalesce(e ->> 's', ''))), '');
+      v_n := coalesce((e ->> 'n')::integer, 1);
+      v_x := case when jsonb_typeof(e -> 'x') = 'object' and length((e -> 'x')::text) <= 600 then e -> 'x' else '{}'::jsonb end;
+      v_st := left(coalesce(e ->> 'st', ''), 40); v_sn := left(coalesce(e ->> 'sn', ''), 30);
+      v_t := (e ->> 't')::timestamptz;
+      if v_t is null or v_t > now() + interval '5 minutes' or v_t < now() - interval '7 days' then v_t := now(); end if;
+      if v_n not between 1 and 999 or v_id is null or v_st = '' or v_k <> all (array['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo',
+        'carton', 'newbox', 'due', 'pulled', 'set-cancel', 'set-post', 'restore', 'reset', 'keep',
+        'size', 'item', 'over', 'cancel', 'post', 'changed', 'slotbad', 'unlock', 'unknown', 'nolabel', 'clip']) then
+        raise exception 'bad';
+      end if;
+
+      if v_l is not null then
+        select * into r from public.scan_label where id = v_l;
+        if not found then v_no := 'nolabel'; v_x := v_x || jsonb_build_object('l', left(v_l, 60)); v_l := null; end if;
+      end if;
+
+      if v_no is null and v_l is null and v_k in ('unknown', 'nolabel') and v_s is not null then
+        insert into public.scan_bar as b (code, kind, label, sn, by, at, rev)
+          values (left(v_s, 60), case v_k when 'nolabel' then 'label' else 'item' end, '', v_sn, m.name, v_t, v_rev)
+          on conflict (code) do update set n = b.n + 1, sn = excluded.sn, by = excluded.by, at = excluded.at, rev = excluded.rev;
+      end if;
+
+      if v_no is null and v_l is not null then
+        v_dead := r.st in ('cancel', 'post'); v_mine := coalesce(r.open = v_st, false); v_put := true;
+        case
+          when v_k in ('set-cancel', 'set-post', 'restore', 'reset', 'keep') and m.role = 'staff' then v_no := 'role'; v_put := false;
+          when v_k in ('open', 'resume', 'take') then
+            if v_dead or r.st = 'done' then v_no := r.st;
+            elsif r.open is not null and not v_mine and v_k <> 'take' then v_no := 'held';
+            else r.st := 'wait'; r.why := ''; r.open := v_st; r.open_by := v_sn; end if;
+          when v_k = 'close' then
+            if v_mine then r.open := null; r.open_by := ''; else v_no := 'held'; end if;
+          when v_k in ('ok', 'hand', 'redo', 'newbox', 'hold') then
+            if v_dead then
+              v_no := r.st; if v_k = 'hold' then r.pull := true; end if;
+            elsif r.st = 'done' then v_no := 'done';
+            elsif not v_mine then v_no := 'held';
+            elsif v_k = 'redo' then r.got := '{}'; r.boxes := case when r.multi then '[{}]'::jsonb end;
+            elsif v_k = 'newbox' then
+              if r.multi then r.boxes := coalesce(r.boxes, '[{}]'::jsonb) || '{}'::jsonb; else v_no := 'bad'; end if;
+            elsif v_k = 'hold' then r.st := 'hold'; r.why := left(coalesce(v_x ->> 'why', ''), 60); r.open := null; r.open_by := '';
+            else
+              v_g := coalesce((r.got ->> v_s)::integer, 0);
+              select (i ->> 'q')::integer into v_q from jsonb_array_elements(r.items) i where i ->> 's' = v_s;
+              if not found or v_g + v_n > v_q then v_no := 'over';
+              else
+                r.got := r.got || jsonb_build_object(v_s, v_g + v_n);
+                if r.multi then
+                  r.boxes := coalesce(r.boxes, '[{}]'::jsonb);
+                  r.boxes := jsonb_set(r.boxes, array[(jsonb_array_length(r.boxes) - 1)::text],
+                    (r.boxes -> -1) || jsonb_build_object(v_s, coalesce((r.boxes -> -1 ->> v_s)::integer, 0) + v_n));
+                end if;
+              end if;
+            end if;
+          when v_k = 'done' then
+            if v_dead then v_no := r.st; r.pull := true;
+            elsif r.st = 'done' then v_no := 'done';
+            elsif not v_mine then v_no := 'held';
+            elsif team_private.scan_need(r.items) <> team_private.scan_have(r.got) then
+              v_no := 'short'; r.st := 'hold'; r.why := 'ของในใบเปลี่ยน ตรวจใหม่'; r.open := null; r.open_by := '';
+            else r.st := 'done'; r.at := v_t; r.sn := v_sn; r.who := m.name; r.open := null; r.open_by := ''; end if;
+          when v_k = 'carton' then
+            if v_dead then v_no := r.st; elsif not (v_mine or r.st = 'done') then v_no := 'held';
+            else r.carton := left(coalesce(v_x ->> 'c', ''), 10); end if;
+          when v_k = 'due' then
+            if r.st = 'post' and r.to_day <= team_private.bkk(v_t) then
+              r.st := 'wait'; r.to_day := null; r.src := ''; r.pull := false; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
+              r.boxes := case when r.multi then '[{}]'::jsonb end;
+            elsif v_dead then v_no := r.st; else v_put := false; end if;
+          when v_k = 'pulled' then
+            if r.pull then
+              r.pull := false;
+              if v_dead then r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := ''; r.boxes := case when r.multi then '[{}]'::jsonb end; end if;
+            else v_put := false; end if;
+          when v_k in ('set-cancel', 'set-post') then
+            r.pull := r.pull or r.st = 'done' or team_private.scan_have(r.got) > 0;
+            r.st := substr(v_k, 5); r.src := 'hand'; r.why := ''; r.open := null; r.open_by := '';
+            r.to_day := case when v_k = 'set-post' and coalesce(v_x ->> 'to', '') ~ '^\d{4}-\d\d-\d\d$' then (v_x ->> 'to')::date end;
+          when v_k = 'restore' then
+            if not v_dead then v_no := 'live';
+            elsif r.pull and r.at is not null then r.st := 'done'; r.pull := false; r.to_day := null; r.src := '';      -- กล่องยังไม่ถูกดึง = ใช้ได้เลย
+            else
+              r.st := 'wait'; r.pull := false; r.to_day := null; r.src := ''; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
+              r.boxes := case when r.multi then '[{}]'::jsonb end;
+            end if;
+          when v_k = 'reset' then
+            if v_dead then v_no := r.st;
+            else
+              r.items := coalesce(r.chg, r.items); r.chg := null; r.chg_no := null; r.st := 'wait'; r.why := ''; r.got := '{}'; r.pull := false;
+              r.open := null; r.open_by := ''; r.at := null; r.sn := ''; r.who := ''; r.carton := ''; r.boxes := case when r.multi then '[{}]'::jsonb end;
+            end if;
+          when v_k = 'keep' then
+            if r.chg is null then v_put := false; else r.chg_no := r.chg; r.chg := null; end if;
+          else v_put := false;                                               -- ผิดไซซ์ / ผิดชิ้น / วิดีโอ … จดไว้อย่างเดียว
+        end case;
+        if v_put then
+          update public.scan_label set items = r.items, got = r.got, boxes = r.boxes, st = r.st, open = r.open, open_by = r.open_by, at = r.at, sn = r.sn, who = r.who,
+            why = r.why, to_day = r.to_day, carton = r.carton, src = r.src, pull = r.pull, chg = r.chg, chg_no = r.chg_no, rev = v_rev, up_at = now() where id = r.id;
+        end if;
+        if v_k = 'unknown' and v_s is not null then
+          insert into public.scan_bar as b (code, kind, label, sn, by, at, rev) values (left(v_s, 60), 'item', r.id, v_sn, m.name, v_t, v_rev)
+            on conflict (code) do update set n = b.n + 1, label = excluded.label, sn = excluded.sn, by = excluded.by, at = excluded.at, rev = excluded.rev;
+        end if;
+      end if;
+
+      insert into public.scan_ev (id, label, k, s, n, x, st, sn, by, t, no)
+        values (v_id, v_l, v_k, left(v_s, 60), case when v_k in ('ok', 'hand', 'newbox') then v_n end, nullif(v_x, '{}'::jsonb), v_st, v_sn, m.name, v_t, v_no);
+    exception when others then v_no := 'bad'; v_err := left(sqlerrm, 120);
+    end;
+    v_res := v_res || jsonb_strip_nulls(jsonb_build_object('id', e -> 'id', 'no', v_no, 'err', v_err));
+  end loop;
+  return team_private.scan_delta(p_rev) || jsonb_build_object('res', v_res);
+end $$;
+
+-- โหลดไฟล์ออเดอร์ · p = {id, name, dry, day, labels: [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note}], names: {รหัส: ชื่อ}}
+-- dry = ดูก่อนว่าจะเกิดอะไร ยังไม่ลง · → {add, can, post, back, chg, late, pull, hand, gone, bad: [id…], same: n} + ของที่เปลี่ยน (ถ้าลงจริง)
+--   late = ของในใบเปลี่ยนแต่ตรวจไปแล้ว (ไม่ล้าง รอหัวหน้า) · hand = เราเคยกดยกเลิก / เลื่อนเอง ไฟล์คืนให้ไม่ได้ · gone = ไม่มีในไฟล์นี้ เก็บไว้เหมือนเดิม
+create or replace function public.scan_load(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  m public.team_members := team_private.scan_me(); v_dry boolean := coalesce((p ->> 'dry')::boolean, false); v_rev bigint; v_fid uuid;
+  d date := team_private.bkk(now()); x jsonb; o public.scan_label; v_items jsonb; v_id text; v_st text; v_to date; v_day date; v_car text;
+  a_add text[] := '{}'; a_can text[] := '{}'; a_post text[] := '{}'; a_back text[] := '{}'; a_chg text[] := '{}'; a_late text[] := '{}';
+  a_pull text[] := '{}'; a_hand text[] := '{}'; a_bad text[] := '{}'; a_all text[] := '{}'; a_car text[] := '{}'; v_same integer := 0; v_new text; v_done jsonb; v_keep integer;
+begin
+  if jsonb_typeof(p -> 'labels') is distinct from 'array' or jsonb_array_length(p -> 'labels') not between 1 and 3000 then
+    raise exception 'ไฟล์ต้องมี 1–3000 ใบ' using errcode = 'P0001'; end if;
+  if not v_dry then
+    if coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+    v_fid := (p ->> 'id')::uuid;
+    update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+    select f.n into v_done from public.scan_file f where f.id = v_fid;
+    if found then return team_private.scan_delta(p_rev) || jsonb_build_object('sum', v_done); end if;
+    insert into public.scan_item as i (sku, name, rev)
+      select upper(btrim(n.k)), left(btrim(n.v), 160), v_rev from jsonb_each_text(case when jsonb_typeof(p -> 'names') = 'object' then p -> 'names' else '{}'::jsonb end) n(k, v)
+        where length(btrim(n.k)) between 1 and 60
+      on conflict (sku) do update set name = excluded.name, rev = excluded.rev where excluded.name <> '' and excluded.name <> i.name;
+  end if;
+
+  for x in select a.v from jsonb_array_elements(p -> 'labels') with ordinality a(v, n) order by a.n loop
+    v_id := upper(btrim(coalesce(x ->> 'id', ''))); v_items := team_private.scan_items(x -> 'items'); v_st := coalesce(nullif(x ->> 'st', ''), 'wait');
+    v_car := btrim(coalesce(x ->> 'car', ''));
+    if length(v_id) not between 1 and 60 or length(btrim(coalesce(x ->> 'code', ''))) not between 1 and 60 or v_items is null or v_st not in ('wait', 'cancel', 'post')
+      or length(v_car) not between 1 and 40 or v_id = any (a_all) then a_bad := a_bad || v_id; continue; end if;
+    v_day := case when coalesce(x ->> 'day', '') ~ '^\d{4}-\d\d-\d\d$' then (x ->> 'day')::date else d end;
+    v_to := case when v_st = 'post' and coalesce(x ->> 'to', '') ~ '^\d{4}-\d\d-\d\d$' then (x ->> 'to')::date end;
+    a_all := a_all || v_id; if v_car <> all (a_car) then a_car := a_car || v_car; end if;
+    if not v_dry then
+      insert into public.scan_item (sku, rev) select i ->> 's', v_rev from jsonb_array_elements(v_items) i on conflict (sku) do nothing;
+    end if;
+    select * into o from public.scan_label where id = v_id;
+    if not found then
+      if v_st = 'cancel' then a_can := a_can || v_id; elsif v_st = 'post' then a_post := a_post || v_id; else a_add := a_add || v_id; end if;
+      if not v_dry then
+        insert into public.scan_label (id, code, so, car, lab, truck, day, items, multi, boxes, st, to_day, src, note, rev)
+          values (v_id, upper(btrim(x ->> 'code')), left(upper(btrim(coalesce(x ->> 'so', ''))), 60), v_car, left(coalesce(x ->> 'lab', ''), 40), left(coalesce(x ->> 'truck', ''), 60),
+            v_day, v_items, coalesce((x ->> 'multi')::boolean, false), case when (x ->> 'multi')::boolean then '[{}]'::jsonb end, v_st, v_to,
+            case v_st when 'wait' then '' else 'file' end, left(coalesce(x ->> 'note', ''), 200), v_rev);
+      end if;
+      continue;
+    end if;
+
+    v_new := null;
+    if v_st <> 'wait' then
+      if o.st <> v_st then
+        v_new := 'set-' || v_st;
+        if v_st = 'cancel' then a_can := a_can || v_id; else a_post := a_post || v_id; end if;
+        if o.st = 'done' or team_private.scan_have(o.got) > 0 then a_pull := a_pull || v_id; o.pull := true; end if;
+        o.st := v_st; o.why := ''; o.open := null; o.open_by := '';
+      end if;
+      o.src := 'file'; o.to_day := v_to;
+    elsif o.st in ('cancel', 'post') then
+      if o.src = 'hand' then a_hand := a_hand || v_id;
+      else
+        a_back := a_back || v_id; v_new := 'restore'; o.src := ''; o.to_day := null;
+        if o.pull and o.at is not null then o.st := 'done';
+        else o.st := 'wait'; o.got := '{}'; o.at := null; o.sn := ''; o.who := ''; o.carton := ''; o.boxes := case when o.multi then '[{}]'::jsonb end; end if;
+        o.pull := false;
+      end if;
+    end if;
+
+    if o.st in ('cancel', 'post') then                                       -- ไม่ส่งแล้ว: จำของล่าสุดไว้เฉย ๆ (ที่ตรวจไปแล้วคงเดิม ไว้เทียบตอนกลับมาส่ง)
+      if o.at is null and v_items <> o.items then o.items := v_items; o.got := '{}'; o.boxes := case when o.multi then '[{}]'::jsonb end; end if;
+    elsif v_items = o.items then o.chg := null; o.chg_no := null;
+    elsif o.st = 'done' then
+      if v_items is distinct from o.chg_no and v_items is distinct from o.chg then a_late := a_late || v_id; o.chg := v_items; end if;
+    else
+      a_chg := a_chg || v_id; o.items := v_items; o.got := '{}'; o.boxes := case when o.multi then '[{}]'::jsonb end; o.chg := null; o.chg_no := null;
+      if v_new is null then v_new := 'items'; end if;
+    end if;
+    o.day := v_day; o.note := left(coalesce(x ->> 'note', ''), 200); o.lab := left(coalesce(x ->> 'lab', ''), 40); o.truck := left(coalesce(x ->> 'truck', ''), 60);
+
+    if v_new is null and v_id <> all (a_late) and v_id <> all (a_hand) then v_same := v_same + 1; end if;
+    if not v_dry then
+      update public.scan_label l set items = o.items, got = o.got, boxes = o.boxes, st = o.st, open = o.open, open_by = o.open_by, at = o.at, sn = o.sn, who = o.who, why = o.why,
+          to_day = o.to_day, carton = o.carton, src = o.src, pull = o.pull, chg = o.chg, chg_no = o.chg_no, day = o.day, note = o.note, lab = o.lab, truck = o.truck, rev = v_rev, up_at = now()
+        where l.id = v_id and (l.items, l.got, l.st, l.to_day, l.src, l.pull, l.chg, l.chg_no, l.day, l.note, l.lab, l.truck)
+          is distinct from (o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck);
+      if v_new is not null or v_id = any (a_late) then
+        insert into public.scan_ev (id, label, k, x, by, t) values (gen_random_uuid(), v_id, coalesce(v_new, 'late'), jsonb_build_object('src', 'file'), m.name, now());
+      end if;
+    end if;
+  end loop;
+
+  v_done := jsonb_build_object('add', a_add, 'can', a_can, 'post', a_post, 'back', a_back, 'chg', a_chg, 'late', a_late, 'pull', a_pull, 'hand', a_hand, 'bad', a_bad, 'same', v_same,
+    'gone', coalesce((select jsonb_agg(l.id order by l.id collate "C") from public.scan_label l
+      where l.st in ('wait', 'hold') and l.day between d - 7 and d and l.car = any (a_car) and l.id <> all (a_all)), '[]'::jsonb));
+  if v_dry then return jsonb_build_object('sum', v_done); end if;
+
+  update public.scan_bar set skip = true, rev = v_rev where kind = 'label' and not skip and exists (select 1 from public.scan_label l where l.code = scan_bar.code);
+  insert into public.scan_file (id, by, name, n, rev) values (v_fid, m.name, left(coalesce(p ->> 'name', ''), 120), v_done, v_rev);
+
+  -- ลบของเก่า วันละครั้ง (ลบใบ = ประวัติของใบไปด้วย)
+  if (select prune_day from public.scan_state where id) is distinct from d then
+    v_keep := coalesce((select (conf ->> 'keep')::integer from public.scan_state where id), 90);
+    delete from public.scan_label where up_at < now() - make_interval(days => v_keep) and not pull;
+    delete from public.scan_ev where label is null and at < now() - make_interval(days => v_keep);
+    delete from public.scan_file where at < now() - make_interval(days => v_keep);
+    delete from public.scan_bar where sku is null and at < now() - interval '30 days';
+    update public.scan_state set prune_day = d where id;
+  end if;
+  return team_private.scan_delta(p_rev) || jsonb_build_object('sum', v_done);
+end $$;
+
+-- จับคู่บาร์โค้ดที่ไม่รู้จักกับสินค้า · p_sku ว่าง = ไม่ใช่สินค้าเรา (เลิกถาม) · แก้คู่เดิมได้
+create or replace function public.scan_match(p_code text, p_sku text default null, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(true); c text := upper(btrim(coalesce(p_code, ''))); k text := nullif(upper(btrim(coalesce(p_sku, ''))), ''); v_rev bigint;
+begin
+  if length(c) not between 1 and 60 then raise exception 'ไม่มีบาร์โค้ด' using errcode = 'P0001'; end if;
+  if k is not null and not exists (select 1 from public.scan_item where sku = k) then raise exception 'ไม่พบสินค้านี้' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.scan_item where sku = c) then raise exception 'เลขนี้เป็นรหัสสินค้าอยู่แล้ว' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.scan_label where code = c) then raise exception 'เลขนี้เป็นเลขใบปะหน้า' using errcode = 'P0001'; end if;
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+  insert into public.scan_bar as b (code, sku, skip, n, by, rev) values (c, k, k is null, 0, m.name, v_rev)
+    on conflict (code) do update set sku = excluded.sku, skip = excluded.skip, by = excluded.by, at = now(), rev = excluded.rev;
+  return team_private.scan_delta(p_rev);
+end $$;
+
+-- ตั้งค่า (หัวหน้า) · ส่งเฉพาะช่องที่เปลี่ยน
+create or replace function public.scan_conf(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare c jsonb;
+begin
+  if (select public.team_role()) is distinct from 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  select conf into c from public.scan_state where id for update;
+  if p ? 'trucks' then
+    if jsonb_typeof(p -> 'trucks') <> 'object' or (select count(*) from jsonb_object_keys(p -> 'trucks')) > 20
+      or exists (select 1 from jsonb_each_text(p -> 'trucks') t(k, v) where length(k) > 40 or v !~ '^([01]\d|2[0-3]):[0-5]\d$') then
+      raise exception 'เวลารถต้องเป็นแบบ 13:00' using errcode = 'P0001'; end if;
+    c := c || jsonb_build_object('trucks', p -> 'trucks');
+  end if;
+  if p ? 'cartons' then
+    if jsonb_typeof(p -> 'cartons') <> 'array' or jsonb_array_length(p -> 'cartons') > 8
+      or exists (select 1 from jsonb_array_elements_text(p -> 'cartons') t(v) where v !~ '^[A-Z0-9]{1,6}$') then
+      raise exception 'ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 8 ขนาด' using errcode = 'P0001'; end if;
+    c := c || jsonb_build_object('cartons', p -> 'cartons');
+  end if;
+  if p ? 'keep' then
+    if coalesce(p ->> 'keep', '') !~ '^\d{2,3}$' or (p ->> 'keep')::integer not between 30 and 180 then raise exception 'เก็บได้ 30–180 วัน' using errcode = 'P0001'; end if;
+    c := c || jsonb_build_object('keep', (p ->> 'keep')::integer);
+  end if;
+  update public.scan_state set conf = c, rev = rev + 1 where id;
+  return team_private.scan_delta(p_rev);
+end $$;
+
+-- ประวัติของใบ (เก่าก่อน) + ใบ
+create or replace function public.scan_story(p_id text) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  select jsonb_build_object('label', (select jsonb_strip_nulls(to_jsonb(l) - 'chg_no') from public.scan_label l where l.id = p_id),
+    'ev', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', e.id, 'k', e.k, 's', e.s, 'n', e.n, 'x', e.x, 'st', e.st, 'sn', e.sn, 'by', e.by, 't', e.t, 'no', e.no)) order by e.t, e.seq)
+      from public.scan_ev e where e.label = p_id), '[]'::jsonb))
+$$;
+
+-- หาใบจาก Tracking / เลขออเดอร์ (บางส่วนก็ได้ อย่างน้อย 4 ตัว) ใหม่ก่อน ไม่เกิน 20
+create or replace function public.scan_find(p_q text) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no') order by l.up_at desc, l.id), '[]'::jsonb) from (
+    select * from public.scan_label where length(btrim(p_q)) >= 4 and (strpos(code, upper(btrim(p_q))) > 0 or strpos(so, upper(btrim(p_q))) > 0) order by up_at desc, id limit 20) l
+$$;
+
+revoke all on all functions in schema team_private from public;
+revoke execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),
+  public.scan_story(text), public.scan_find(text) from public, anon;
+grant execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),
+  public.scan_story(text), public.scan_find(text) to authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'scan_state') then
+    execute 'alter publication supabase_realtime add table public.scan_state';
+  end if;
+end $$;
+
 select 'Outbound Team พร้อมใช้ ✓' as result;

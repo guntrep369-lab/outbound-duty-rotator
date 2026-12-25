@@ -123,6 +123,6 @@ describe('จอใหญ่ / พิมพ์ เหมือนเดิม', 
     expect(ph).toMatch(/html :is\(\.btn,[^)]*\)\{min-height:40px\}/);
     expect(ph).toMatch(/html :is\(\.chip,[^{]*\{min-height:36px\}/);
     // ทุกห้องตั้งชื่อแถวหัวเพจลงท้าย -headrow ให้กติกานี้จับได้
-    for (const f of ['index.html', 'pickup/index.html', 'remind/index.html', ...ROOMS.map((r) => r + '/index.html')]) expect(read(f), f).toMatch(/<div class="mod-head">\s*<div class="\w+-headrow">/);
+    for (const f of ['index.html', 'pickup/index.html', 'remind/index.html', 'scan/index.html', ...ROOMS.map((r) => r + '/index.html')]) expect(read(f), f).toMatch(/<div class="mod-head">\s*<div class="\w+-headrow">/);
   });
 });

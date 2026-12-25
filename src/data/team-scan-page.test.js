@@ -1,0 +1,53 @@
+// หน้ายิงตรวจสินค้า public/team/scan/ — ของที่ห้ามหลุด: ปุ่ม id สี คำ โหมดซ้อม และข้อห้ามในไฟล์สาธารณะ
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.resolve(__dirname, '../../public/team/scan'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js')), html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js'), all = JS.map(read).join('\n');
+
+describe('หน้าเว็บ', () => {
+  it('โหลดสคริปต์ครบทุกไฟล์ ตัวกติกามาก่อนตัวหน้า', () => {
+    const list = [...html.matchAll(/<script src="(scan-[\w-]+\.js)"/g)].map((m) => m[1]);
+    expect(list.slice().sort()).toEqual(JS.slice().sort()); expect(list[0]).toBe('scan-core.js'); expect(list[list.length - 1]).toBe('scan-app.js');
+  });
+  it('ทุก id ที่โค้ดเรียกมีจริง', () => {
+    const ids = new Set([...(html + all).matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]));
+    const used = [...(app + head).matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]).concat([...(app + head).matchAll(/\bput\('([\w-]+)'/g)].map((m) => m[1])).concat([...head.matchAll(/chk\('([\w-]+)'/g)].map((m) => m[1]));
+    const made = new Set([...ids, ...[...head.matchAll(/chk\('([\w-]+)'/g)].map((m) => m[1])]);
+    expect(used.length).toBeGreaterThan(40); expect([...new Set(used)].filter((i) => !made.has(i) && i !== 'v-')).toEqual([]);
+  });
+  it('ทุกปุ่ม data-act มีคนรับ', () => {
+    const used = new Set([...(html + all).matchAll(/data-act="([a-z]+)"/g)].map((m) => m[1]).concat([...head.matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])).concat([...read('scan-view.js').matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])));
+    const has = (k) => new RegExp('\\b' + k + ': (async )?\\(|\\b' + k + ': (ask|go|lead)').test(app + head);
+    expect(used.size).toBeGreaterThan(25); expect([...used].filter((k) => !has(k))).toEqual([]);
+  });
+  it('ทุกคลาส sc- ที่วาด มีใน scan.css', () => {
+    const cls = new Set(); (html + all).replace(/class(?:Name)?\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^sc-[\w-]*\w$/.test(x)) cls.add(x); }); return m; });
+    expect(cls.size).toBeGreaterThan(50); expect([...cls].filter((c) => !css.includes('.' + c))).toEqual([]);
+  });
+  it('ช่องที่คนพิมพ์ทุกช่องบอกตัวรับเครื่องยิงว่าเป็นช่องพิมพ์ (หรืออยู่ในหน้าที่ไม่ได้ฟังเครื่องยิง)', () => {
+    (app.match(/<input[^>]*>/g) || []).forEach((t) => expect(t).toContain('data-typed'));
+    const scan = html.slice(html.indexOf('id="v-scan"'), html.indexOf('id="v-all"')), test = html.slice(html.indexOf('id="v-test"'), html.indexOf('id="v-set"')); expect(scan + test).not.toMatch(/<(input|textarea|select)/);
+  });
+  it('ไม่มีกล่องเด้งของเบราว์เซอร์ · ไม่มี transition:all · ไม่ห้ามซูม · body ไม่มีขอบ', () => {
+    expect(all).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m); expect(css).not.toMatch(/transition:\s*all/); expect(html).not.toMatch(/user-scalable|maximum-scale/); expect(html).toMatch(/<style>\s*body\{margin:0\}\s*<\/style>/);
+  });
+  it('คนไม่ชอบภาพขยับ: ท่าขยับอยู่ใน prefers-reduced-motion เท่านั้น', () => {
+    expect(css.match(/animation:/g).length).toBe(css.match(/@media \(prefers-reduced-motion:no-preference\)\{[^@]*/)[0].match(/animation:/g).length);
+  });
+  it('เสียงเตือนของผิดปิดไม่ได้ · จอแดงปลดด้วยการยิงซ้ำหรือปุ่มเท่านั้น', () => {
+    expect(app).toContain('if (r.loop) Snd.siren(() => !!A.st.lock && mine);'); expect(read('scan-view.js')).toContain('CMD-GO');
+  });
+  it('วาดหน้าใหม่ไม่ทับปุ่มที่กำลังกดอยู่ แต่ผลยิงขึ้นทันที', () => { expect(app).toContain('if (held && now !== true) { late = true; return; }'); expect(app).toContain('A.paint(true);'); });
+});
+
+describe('ไฟล์สาธารณะ', () => {
+  it('ไม่มีกุญแจ ไม่มีอีเมล ไม่มีเบอร์จริง · ข้อมูลซ้อมเป็นเลข TEST กับ 999 ทั้งหมด', () => {
+    expect(all + html).not.toMatch(/service_role|sb_secret|eyJ[A-Za-z0-9_-]{20}|@gmail|https:\/\/[a-z]+\.supabase\.co/);
+    const demo = read('scan-demo.js'); expect(demo.match(/\b(BED|FRE)\d{10}\b/g).every((s) => /^(BED|FRE)999/.test(s))).toBe(true); expect(demo.match(/\b0[689]\d{8}\b/g)).toEqual(['0800000000']);
+  });
+  it('ไม่ใช้คำสั่งที่ Android Chrome เก่าใน PDA ไม่รู้จัก (?. กับ ??)', () => { JS.forEach((f) => expect(read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/)); });
+  it('ไม่มีตัวเลขแยกรายคน', () => { expect(all.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); });
+  it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(html).toContain('href="template.xlsx"'); });
+});

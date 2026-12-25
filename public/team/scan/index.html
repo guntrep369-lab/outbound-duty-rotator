@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ยิงตรวจสินค้า — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="scan.css">
+<!-- ยิงตรวจสินค้า — ยิงใบปะหน้า + ยิงของก่อนปิดกล่อง · คอมกับ PDA ใช้หน้าเดียวกัน · ยิงได้แม้เน็ตหลุด · วิดีโออยู่ในคอมโต๊ะนั้น
+     ข้อมูลอยู่ในตาราง scan_* (supabase/team.sql team_v25_scan) · กติกา scan-core.js · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="scan"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="scan">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+
+  <div class="mod-head">
+    <div class="sc-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/eq-scanner.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>ยิงตรวจสินค้า</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ยิงใบปะหน้า แล้วยิงของทุกชิ้นก่อนปิดกล่อง (ยิงของก่อนก็ได้) · ผิดจอแดงและเสียงดังจนกว่าจะเอาออก ·
+            เน็ตหลุดยิงต่อได้ ส่งขึ้นเองตอนเน็ตกลับ · พักใบไว้แล้วไปทำต่อเครื่องไหนก็ได้ · ตอนนี้เปิดใช้เฉพาะ KEX</p>
+        </div>
+      </div>
+      <div class="sc-tools">
+        <span id="sc-state" class="sc-state"></span>
+        <button type="button" class="btn sm" id="sc-stn" data-act="stn">เครื่องนี้</button>
+        <button type="button" class="btn sm sc-full" data-act="wide">เต็มจอ</button>
+      </div>
+    </div>
+    <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย">
+      <button type="button" class="mod-tab" data-page="scan">ตรวจ</button>
+      <button type="button" class="mod-tab" data-page="all">ภาพรวม</button>
+      <button type="button" class="mod-tab" data-page="file">โหลดไฟล์</button>
+      <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
+      <button type="button" class="mod-tab" data-page="set" data-more>ตั้งค่า</button>
+    </nav>
+  </div>
+
+  <div class="sc-main" role="main" data-main>
+    <p id="sc-load" class="muted pad">กำลังเปิด…</p>
+    <div class="sc-mini" id="sc-mini"></div>
+    <div id="sc-strips" role="status"></div>
+    <div id="sc-live" class="sc-live" role="status" aria-live="assertive"></div>
+    <input id="sc-trap" class="sc-trap" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1" aria-label="ช่องรับเครื่องยิง">
+
+<!-- ═══ จอยิง ═══ -->
+<section id="v-scan" class="sc-scan" aria-label="จอยิง" hidden>
+  <div class="sc-desk">
+    <div id="sc-stage" class="sc-stagew"></div>
+    <aside class="sc-rail" aria-label="โต๊ะนี้"><div id="sc-cam" class="sc-cam" hidden></div><div id="sc-side"></div></aside>
+  </div>
+  <div id="sc-sim" class="sc-sim" hidden></div>
+</section>
+
+<!-- ═══ ภาพรวม ═══ -->
+<section id="v-all" class="sc-page" aria-label="ภาพรวม" hidden>
+  <div class="pan" id="a-sum"></div>
+  <div class="sc-two">
+    <div class="pan" id="a-todo"></div>
+    <div class="pan" id="a-chatp" hidden>
+      <h3><label for="a-chat">โลจิสแจ้งในแชท</label></h3>
+      <div class="pad"><textarea class="inp sc-code" id="a-chat" rows="3" placeholder="วางเลขใบ เลขออเดอร์ หรือข้อความทั้งก้อน"></textarea><div id="a-chatr"></div></div>
+    </div>
+  </div>
+  <div class="pan">
+    <form class="sc-bar" id="a-find" role="search">
+      <input class="inp" id="a-q" type="search" autocomplete="off" placeholder="หาใบ ออเดอร์ หรือสินค้า ยิงใส่ช่องนี้ก็ได้" aria-label="หาใบ">
+      <div class="chips" id="a-chips"></div>
+      <span class="muted" id="a-n"></span>
+      <button type="button" class="btn sm" data-act="acopy">คัดลอกตาราง</button>
+    </form>
+    <table class="sc-t"><thead><tr><th>ใบ</th><th class="so">ออเดอร์</th><th>ของในใบ</th><th>สถานะ</th><th class="w">เวลา</th><th class="w">เครื่อง</th><th class="w">กล่อง</th><th class="w">หมายเหตุ</th></tr></thead><tbody id="a-rows"></tbody></table>
+    <div class="pad"><button type="button" class="btn" id="a-more" data-act="more" hidden></button></div>
+  </div>
+</section>
+
+<!-- ═══ โหลดไฟล์ ═══ -->
+<section id="v-file" class="sc-page" aria-label="โหลดไฟล์" hidden>
+  <label class="sc-dz" id="f-drop"><b>ลากไฟล์มาวาง กดเลือก หรือกด Ctrl+V</b><span>แบบฟอร์มของเรา หรือตารางที่โลจิสใช้อยู่ก็ได้ ดูก่อนแล้วค่อยยืนยัน</span><input type="file" id="f-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์ออเดอร์"></label>
+  <div class="sc-row"><a class="btn sm" href="template.xlsx" download="แบบฟอร์ม-ยิงตรวจสินค้า.xlsx">แบบฟอร์มเปล่า</a><button type="button" class="btn sm" id="f-demo" data-act="fdemo" hidden>ลองไฟล์ตัวอย่าง</button></div>
+  <div id="f-out" aria-live="polite"></div>
+  <div class="pan" id="f-last"></div>
+</section>
+
+<!-- ═══ ลองเครื่องยิง ═══ -->
+<section id="v-test" class="sc-page" aria-label="ลองเครื่องยิง" hidden>
+  <div class="sc-verd" id="t-verd" role="status"></div>
+  <div class="pan no-print"><div class="sc-over"><table class="sc-t"><thead><tr><th>อ่านได้</th><th>ชนิด</th><th>เวลา</th><th>ตัวปิดท้าย</th><th>ทาง</th><th>แป้นไทย</th></tr></thead><tbody id="t-rows"></tbody></table></div>
+    <div class="sc-row pad"><button type="button" class="btn sm" data-act="tcopy">คัดลอกผลทั้งหมด</button><button type="button" class="btn sm" data-act="tclear">ล้าง</button></div></div>
+  <div class="pan"><h3>แผ่นบาร์โค้ด คำสั่งและสินค้า <button type="button" class="btn sm no-print" data-act="print">พิมพ์แผ่นนี้</button></h3><div class="sc-sheet" id="t-sheet"></div></div>
+</section>
+
+<!-- ═══ ตั้งค่า ═══ -->
+<section id="v-set" class="sc-page" aria-label="ตั้งค่า" hidden>
+  <div class="sc-two">
+    <div class="pan" id="s-me"></div>
+    <div class="pan" id="s-cam"></div>
+    <div class="pan" id="s-head" hidden><h3>ของทั้งทีม</h3><form class="pad" id="s-form"></form></div>
+    <div class="pan" id="s-maps" hidden></div>
+  </div>
+</section>
+
+  </div>
+</div>
+</div>
+
+<dialog id="sc-dlg" class="sc-dlg" aria-labelledby="sc-dt"></dialog>
+<div id="sc-toast" class="sc-toast" role="status"></div>
+
+<script src="scan-core.js"></script>
+<script src="scan-read.js"></script>
+<script src="scan-db.js"></script>
+<script src="scan-sync.js"></script>
+<script src="scan-key.js"></script>
+<script src="scan-snd.js"></script>
+<script src="scan-cam.js"></script>
+<script src="scan-view.js"></script>
+<script src="scan-demo.js"></script>
+<script src="scan-head.js"></script>
+<script src="scan-app.js"></script>
+</body>
+</html>

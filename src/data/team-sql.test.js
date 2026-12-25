@@ -180,6 +180,6 @@ describe('supabase/team.sql — Postgres จริง', () => {
     expect((await q('select count(*)::int n from public.team_kv'))[0].n).toBe(n);
     expect((await q('select count(*)::int n from public.team_members'))[0].n).toBe(4);
     expect((await q("select tablename from pg_publication_tables where pubname = 'supabase_realtime'")).map((r) => r.tablename).sort())
-      .toEqual(['fuel_rec', 'pickup_rec', 'store_elog', 'store_equip', 'store_items', 'store_moves', 'store_po', 'team_kv', 'team_redeem']);
+      .toEqual(['fuel_rec', 'pickup_rec', 'scan_state', 'store_elog', 'store_equip', 'store_items', 'store_moves', 'store_po', 'team_kv', 'team_redeem']);
   });
 });

@@ -1,0 +1,109 @@
+/**
+ * @file scan-demo.js — ของโหมดซ้อม (?team=demo) เท่านั้น: ข้อมูลสมมติ ปุ่มแทนการยิง เน็ตหลุดจำลอง ภาพกล้องจำลอง
+ * ชื่อสินค้า เลขใบ เลขออเดอร์ แต่งขึ้นทั้งหมด · เปิดสองแท็บด้วย ?stn=2 = สองเครื่องใช้ข้อมูลเดียวกัน
+ */
+(function (G) {
+  'use strict';
+
+  const C = G.ScanCore;
+  const B3 = 'BED9990000008', B5 = 'BED9990000015', B6 = 'BED9990000022', PW = 'FRE9990000039', D5 = 'FRE9990000077', D6 = 'FRE9990000046', P5 = 'FRE9990000053', P6 = 'FRE9990000060';
+  const PR = { [B3]: 'ที่นอน ตัวอย่าง A 3.5 ฟุต', [B5]: 'ที่นอน ตัวอย่าง A 5 ฟุต', [B6]: 'ที่นอน ตัวอย่าง A 6 ฟุต', [PW]: 'หมอน ตัวอย่าง B', [D5]: 'ผ้านวม ตัวอย่าง C 5 ฟุต', [D6]: 'ผ้านวม ตัวอย่าง C 6 ฟุต', [P5]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 5 ฟุต', [P6]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 6 ฟุต' };
+  const it = (...a) => a.map((x) => ({ s: x[0], q: x[1] })).sort((a, b) => (a.s < b.s ? -1 : 1));
+
+  function seed(now) {
+    now = now || Date.now();
+    let s = 41; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
+    const today = C.dayOf(now), day = (n) => C.dayOf(now + n * 864e5), iso = (t) => new Date(t).toISOString(), L = {}, ev = [];
+    const put = (id, items, o) => { L[id] = Object.assign(C.mk({ id, code: id, so: 'SO-' + id.slice(-5), car: 'KEX', day: today, items }), { who: '', chg_no: null, rev: 1, up_at: iso(now - 36e5) }, o); return L[id]; };
+    const e = (k, l, t, o) => ev.push(Object.assign({ id: C.uid(), l, k, s: null, n: null, x: null, st: 'demo-9', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', t: iso(t), at: iso(t), no: null }, o));
+    put('TEST0001001', it([PW, 2], [P5, 1]), { so: 'SO-9001' }); put('TEST0001002', it([B5, 1]), { so: 'SO-9001' });
+    put('TEST0001003', it([B5, 1]), { st: 'cancel', src: 'file' }); put('TEST0001004', it([PW, 1]), { st: 'post', to_day: day(2), src: 'file' });
+    put('TEST0001006', it([P5, 1]), { open: 'demo-9', open_by: 'PDA 3' }); e('open', 'TEST0001006', now - 3e5, { sn: 'PDA 3' });
+    put('TEST0001007', it([D6, 1], [PW, 2]), { st: 'hold', why: 'ของหมด', got: { [PW]: 2 } }); e('open', 'TEST0001007', now - 15e5); e('ok', 'TEST0001007', now - 1495e3, { s: PW, n: 1 }); e('ok', 'TEST0001007', now - 149e4, { s: PW, n: 1 }); e('hold', 'TEST0001007', now - 148e4, { x: { why: 'ของหมด' } });
+    put('TEST0001009', it([D5, 1], [PW, 2]), { note: 'ใส่ใบรับประกันในกล่อง' }); put('TEST0001010', it([PW, 8], [P6, 1]));
+    put('TEST0000901', it([B6, 1]), { day: day(-1) }); put('TEST0000902', it([D5, 1]), { day: day(-1) });
+    const mix = () => { const z = pick([0, 1]); return pick([it([[B5, B6][z], 1]), it([pick([B3, B5, B6]), 1]), it([PW, 2]), it([PW, 2], [[P5, P6][z], 1]), it([[D5, D6][z], 1], [PW, 2]), it([[P5, P6][z], 1]), it([[D5, D6][z], 1], [[P5, P6][z], 1], [PW, 2])]); };
+    const names = ['โต๊ะ 1', 'โต๊ะ 2', 'PDA 1', 'PDA 2'], back = Math.max(6e5, Math.min(108e5, now - Date.parse(today + 'T00:30:00+07:00')));
+    for (let j = 0; j < 110; j++) {
+      const id = 'TEST01' + (10001 + j), u = put(id, mix());
+      if (j >= 46) continue;
+      const t = now - back + back / 48 * (j + 1), sn = names[j % 4], o = { sn, st: 'demo-' + (20 + j % 4) };
+      e('open', id, t - 6e4, o);
+      if (j % 9 === 4) { const w = u.items.find((x) => x.s === B5 || x.s === P6); if (w) { e('size', id, t - 4e4, Object.assign({ s: w.s === B5 ? B6 : P5, x: { want: w.s } }, o)); e('unlock', id, t - 36e3, Object.assign({ x: { kind: 'size' } }, o)); } }
+      u.items.forEach((i) => { for (let m = 0; m < i.q; m++) e('ok', id, t - 3e4 + ev.length % 9 * 1000, Object.assign({ s: i.s, n: 1 }, o)); u.got[i.s] = i.q; });
+      e('done', id, t, o); Object.assign(u, { st: 'done', at: iso(t), sn, who: 'ตัวอย่าง', carton: pick(['S', 'M', 'M', 'L', '']), up_at: iso(t) });
+    }
+    Object.assign(L.TEST0110003, { st: 'cancel', pull: true, src: 'file' }); e('set-cancel', 'TEST0110003', now - 9e5, { st: '', sn: '', x: { src: 'file' } });
+    Object.assign(L.TEST0110007, { chg: it([B6, 1], [PW, 2]) }); e('late', 'TEST0110007', now - 8e5, { st: '', sn: '', x: { src: 'file' } });
+    ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
+    Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; });
+    return { rev: 1, conf: { trucks: {}, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
+  }
+
+  /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
+  function sheet(L, today, next) {
+    const H = G.ScanRead.HEAD.concat(['ชื่อลูกค้า', 'เบอร์โทร']), at = (n) => H.findIndex((h) => h === n), rows = [H];
+    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
+    const wait = L.filter((u) => u.st === 'wait' && !u.open && u.day === today), done = L.find((u) => u.st === 'done' && !u.chg);
+    L.filter((u) => u.st !== 'cancel' && u.st !== 'post').forEach((u) => {
+      if (u === wait[4]) add(u, u.items, { สถานะ: 'ยกเลิก' }); else if (u === wait[5]) add(u, u.items, { สถานะ: 'เลื่อน', เลื่อนไปวันที่: next }); else if (u === wait[6] || u === done) add(u, it([B3, 1], [PW, 1])); else if (u !== wait[7]) add(u, u.items);
+    });
+    const n = String(Date.now()).slice(-5); add({ so: 'SO-NEW1', code: 'TEST09' + n + '1' }, it([B5, 1], [PW, 2])); add({ so: 'SO-NEW2', code: 'TEST09' + n + '2' }, it([D6, 1]));
+    return rows;
+  }
+
+  /** ปุ่มแทนการยิง เปลี่ยนตามว่าตอนนี้ทำอะไรอยู่ */
+  function sims(db, st) {
+    const u = C.cur(db, st), b = [], free = (id) => { const x = C.byId(db, id); return x && C.todo(x) && !x.open; };
+    if (st.lock) return [['ยิงตัวเดิมซ้ำ (เอาออก)', st.lock.key], ['ฝืนยิงตัวอื่นต่อ', PW === st.lock.key ? B5 : PW]];
+    if (u) {
+      const r = u.items.filter((i) => C.rem(u, i.s) > 0); r.slice(0, 3).forEach((i) => b.push(['ยิง ' + C.prod(db, i.s).n, i.s]));
+      const w = r.map((i) => Object.keys(PR).find((k) => C.prod(db, k).base === C.prod(db, i.s).base && C.prod(db, k).size !== C.prod(db, i.s).size)).find(Boolean); if (w) b.push(['หยิบผิดไซซ์', w]);
+      const o = [B3, D5, PW].find((k) => !u.items.some((i) => i.s === k || C.prod(db, i.s).base === C.prod(db, k).base)); if (o) b.push(['ของที่ไม่มีในใบ', o]);
+      const f = u.items.find((i) => !C.rem(u, i.s)); if (f) b.push(['ยิงเกิน', f.s]);
+      return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', u.items[0].s.slice(0, 9)]]);
+    }
+    if (st.hand.length) { const m = C.fits(db, st)[0], n = db.L.find((x) => C.todo(x) && !x.open && !x.items.some((i) => i.s === st.hand[0])); if (m) b.push(['ยิงใบที่ตรง', m.code]); if (n) b.push(['ยิงใบที่ไม่ตรง', n.code]); return b; }
+    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009']].forEach((x) => { if (free(x[1])) b.push(x); });
+    const nx = db.L.find((x) => x.st === 'wait' && !x.open && x.id.startsWith('TEST011')); if (nx) b.push(['ใบถัดไป', nx.code]);
+    return b.concat([['ยิงของก่อน', B5], ['ใบที่ยกเลิก', 'TEST0001003'], ['ใบเลื่อนส่ง', 'TEST0001004'], ['ใบที่เครื่องอื่นถือ', 'TEST0001006'], ['ใบที่พักไว้', 'TEST0001007'], ['ใบไม่อยู่ในไฟล์', 'TEST0199999']]);
+  }
+
+  /** เน็ตหลุดจำลอง: ทุกคำสั่งไปไม่ถึงฐาน */
+  function wire(api) {
+    const o = Object.assign({}, api, { off: false });
+    ['sync', 'load', 'match', 'conf', 'story', 'find'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
+    return o;
+  }
+
+  /* ── ภาพกล้องจำลอง: กล่องเปิดอยู่ ของลงทีละชิ้น ครบแล้วปิดฝา ── */
+  function scene() {
+    const S = { it: [], bad: null, lid: 0, code: '' }; let P = null;
+    const now = () => performance.now();
+    function feed(ev, st, o) {
+      P = o.size;
+      if (st.hand.length && !ev.length) { if (st.hand.length === 1) Object.assign(S, { it: [], bad: null, lid: 0, code: '' }); S.it.push({ k: st.hand[st.hand.length - 1], t: now() }); }
+      ev.forEach((e) => {
+        const u = e.l && o.label(e.l);
+        if (e.k === 'open' || e.k === 'resume' || e.k === 'take') { S.it = []; Object.keys(u.got).forEach((k) => { for (let i = 0; i < u.got[k]; i++) S.it.push({ k, t: 0 }); }); S.bad = null; S.lid = 0; S.code = u.code; }
+        if (e.k === 'ok' || e.k === 'hand') { if (S.it.length < 40 && !(u && C.have(u) < S.it.length + 1)) for (let i = 0; i < (e.n || 1); i++) S.it.push({ k: e.s, t: now() }); }
+        if (C.BAD.includes(e.k) && e.s) S.bad = e.s; if (e.k === 'unlock') S.bad = null; if (e.k === 'redo') S.it = []; if (e.k === 'done') S.lid = now();
+      });
+    }
+    function draw(g, W, H, k) {
+      const bx = 330 * k, by = 105 * k, bw = 620 * k, bh = 500 * k, t = now();
+      g.fillStyle = '#D8DEE6'; g.fillRect(0, 0, W, H); g.fillStyle = '#B98A58'; g.fillRect(bx - 70 * k, by, 70 * k, bh); g.fillRect(bx + bw, by, 70 * k, bh); g.fillStyle = '#C99A66'; g.fillRect(bx, by - 42 * k, bw, 42 * k); g.fillRect(bx, by + bh, bw, 42 * k); g.fillStyle = '#9A7044'; g.fillRect(bx, by, bw, bh); g.fillStyle = '#A87C4D'; g.fillRect(bx + 14 * k, by + 14 * k, bw - 28 * k, bh - 28 * k);
+      const pc = (sku, x, y, a) => { const z = P ? P(sku) : 0, w = (z ? z * 23 : 128) * k, h = (z ? 158 : 82) * k; g.save(); g.globalAlpha = a; g.translate(x, y); g.fillStyle = z >= 6 ? '#1E293B' : '#fff'; g.strokeStyle = '#1E293B'; g.lineWidth = 6 * k; g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.fill(); g.stroke(); if (z) { g.fillStyle = z >= 6 ? '#fff' : '#1E293B'; g.font = '700 ' + 72 * k + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z, 0, 4 * k); } g.restore(); };
+      S.it.slice(-9).forEach((i, n) => { const q = Math.min(1, (t - i.t) / 350), e = 1 - (1 - q) * (1 - q); pc(i.k, bx + (115 + (n % 3) * 195) * k, by + (105 + Math.floor(n / 3) * 148) * k - (1 - e) * 240 * k, Math.min(1, 0.25 + e)); });
+      if (S.bad) { const j = Math.sin(t / 70) * 5 * k; pc(S.bad, 160 * k + j, 390 * k, 1); g.strokeStyle = '#BE123C'; g.lineWidth = 12 * k; g.strokeRect(60 * k + j, 285 * k, 200 * k, 210 * k); }
+      if (S.lid) { const q = Math.min(1, Math.max(0, (t - S.lid - 1200) / 900)); g.fillStyle = '#C99A66'; g.fillRect(bx, by, bw / 2 * q, bh); g.fillRect(bx + bw - bw / 2 * q, by, bw / 2 * q, bh); if (q === 1) { g.fillStyle = '#E8D3B0'; g.fillRect(bx + bw / 2 - 22 * k, by, 44 * k, bh); g.fillStyle = '#fff'; g.fillRect(bx + 60 * k, by + 130 * k, 210 * k, 120 * k); g.fillStyle = '#1E293B'; g.font = '700 ' + 21 * k + 'px Consolas,monospace'; g.textAlign = 'center'; g.fillText(S.code, bx + 165 * k, by + 190 * k); } }
+      g.fillStyle = '#64748B'; g.font = '600 ' + 22 * k + 'px "Leelawadee UI",Tahoma,sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('ภาพจำลอง ไม่ใช่กล้องจริง', W - 20 * k, 86 * k);
+    }
+    return { feed, draw };
+  }
+  /** โฟลเดอร์จำลองในที่เก็บของเบราว์เซอร์ ไม่แตะไฟล์ในเครื่อง */
+  const dir = async () => (await G.navigator.storage.getDirectory()).getDirectoryHandle('scan-demo', { create: true });
+
+  G.ScanDemo = { seed, sheet, sims, wire, scene, dir, PR };
+})(typeof window !== 'undefined' ? window : globalThis);
