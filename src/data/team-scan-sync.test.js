@@ -117,3 +117,23 @@ it('สุ่ม 3 เครื่อง เน็ตติด ๆ ดับ ๆ
   for (const d of devs) for (const l of real) { const u = d.lab(l.id); expect([u.st, u.got, u.open || null, u.pull]).toEqual([l.st, l.got, l.open || null, l.pull]); }
   for (const l of real) { expect(l.items.every((i) => (l.got[i.s] || 0) <= i.q)).toBe(true); if (l.st === 'done') expect(C.left(l)).toBe(0); }
 });
+
+describe('โลจิสแจ้งผ่านลิงก์', () => {
+  const K = 'x'.repeat(30), tell = (w, act, codes, o) => w.server.tell(K, { id: C.uid(), who: 'นิด', act, codes, ...o });
+  it('เครื่องที่ถือใบนั้นอยู่ร้องและหยุดเอง · ทุกเครื่องเห็นว่าใครแจ้ง · ปิดแล้วเปิดใหม่ยังอยู่', async () => {
+    const w = await world([L('T0001', { A: 2 }), L('T0002', { A: 1 })]); await w.server.tellLink(K); const box = B.mem(), a = await w.dev('a', 'โต๊ะ 1', box), b = await w.dev('b', 'PDA 2');
+    a.scan('T0001', 'A'); await a.y.flush(); expect(a.y.st().notes).toEqual([]);
+    await tell(w, 'cancel', ['SO-T0001', 'T0009']); a.last = null; await a.y.flush(); await b.y.flush(); expect(a.last).toBeTruthy(); expect(a.st.cur).toBeFalsy(); expect(a.lab('T0001')).toMatchObject({ st: 'cancel', pull: true }); expect(b.scan('T0001').view.t).toMatch(/ยกเลิก/);
+    const see = (d) => d.y.st().notes.map((n) => [n.c, n.who, C.noteNow(n, d.lab)]).sort(); expect(see(b)).toEqual([['SO-T0001', 'นิด', 'pull'], ['T0009', 'นิด', 'wait']]);
+    C.emit(b.y.db, b.st, Date.now(), 'pulled', 'T0001'); expect(see(b)[0][2]).toBe('out'); await b.y.flush(); await a.y.flush(); expect(see(a)[0][2]).toBe('out');
+    await tell(w, 'back', ['SO-T0001']); await b.y.flush(); const n = b.y.st().notes.find((x) => x.st === 'ask'); await b.y.run((api, rev) => api.note({ op: 'take', b: n.b, c: n.c }, rev)); expect(see(b)).toEqual([['SO-T0001', 'นิด', 'took'], ['SO-T0001', 'นิด', 'undo'], ['T0009', 'นิด', 'wait']]); expect(b.lab('T0001').st).toBe('wait');
+    a.y.stop(); const c = await w.dev('a', 'โต๊ะ 1', box); expect(see(c)).toEqual(see(b));
+  });
+  it('แจ้งยกเลิกตอนโต๊ะเน็ตหลุดและแพ็กจนครบไปแล้ว: เน็ตกลับมาแล้วรู้ว่าต้องดึงกล่อง', async () => {
+    const w = await world([L('T0001', { A: 1 })]); await w.server.tellLink(K); const a = await w.dev('a', 'โต๊ะ 1'); a.off = true; a.scan('T0001', 'A'); await a.y.flush();
+    await tell(w, 'cancel', ['T0001']); a.off = false; await a.y.flush(); expect(a.lab('T0001').st).toBe('cancel'); expect(a.said.length).toBeGreaterThan(0);
+  });
+  it('ฐานที่ยังไม่มีส่วนนี้: ไม่มีอะไรพัง และไม่เสนอให้จำเลข', async () => {
+    const w = await world([L('T0001', { A: 1 })]), was = w.server.sync; w.server.sync = async (...x) => { const r = await was(...x); delete r.notes; return r; }; const a = await w.dev('a', 'โต๊ะ 1'); expect(a.y.st().notes).toBeNull(); a.scan('T0001', 'A'); await a.y.flush(); expect(a.lab('T0001').st).toBe('done');
+  });
+});

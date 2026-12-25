@@ -19,7 +19,7 @@ describe('หน้าเว็บ', () => {
   });
   it('ทุกปุ่ม data-act มีคนรับ', () => {
     const used = new Set([...(html + all).matchAll(/data-act="([a-z]+)"/g)].map((m) => m[1]).concat([...head.matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])).concat([...read('scan-view.js').matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])));
-    const has = (k) => new RegExp('\\b' + k + ': (async )?\\(|\\b' + k + ': (ask|go|lead|openBox)').test(app + head);
+    const has = (k) => new RegExp('\\b' + k + ': (async )?\\(|\\b' + k + ': (ask|go|lead|openBox|noteDo\\()').test(app + head);
     expect(used.size).toBeGreaterThan(25); expect([...used].filter((k) => !has(k))).toEqual([]);
   });
   it('ทุกคลาส sc- ที่วาด มีใน scan.css', () => {
@@ -74,5 +74,22 @@ describe('หน้าให้ 3PL ส่งไฟล์ (send.html)', () => {
   });
   it('ปุ่มส่งปิดไว้จนครบทุกจุด · เลขงานข้ามต้องติ๊กเช็กก่อน · บรรทัดที่ตัดออกบอกคลัง', () => {
     expect(js).toContain("ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim()"); expect(js).toContain('gate.left().length) return; busy = true'); expect(js).toContain("'ตัดบรรทัดออก: แถว '");
+  });
+});
+
+describe('หน้าให้โลจิสแจ้งยกเลิก / เลื่อน (tell.html)', () => {
+  const s = read('tell.html'), js = s.slice(s.lastIndexOf('<script>'));
+  it('ทุก id ทุกคลาส และสคริปต์ที่ใช้มีจริง · คำทุกสถานะมีครบทั้งหน้าเขาและหน้าเรา', () => {
+    const ids = new Set([...s.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])); expect([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]).filter((i) => !ids.has(i))).toEqual([]);
+    const cls = [...s.matchAll(/class="([^"'<>+]*)/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => /^sc-[\w-]*\w$/.test(c)); expect(cls.length).toBeGreaterThan(8); expect(cls.filter((c) => !css.includes('.' + c))).toEqual([]);
+    [...s.matchAll(/<script src="([^"]+)"/g)].forEach((m) => expect(fs.existsSync(path.join(dir, m[1])), m[1]).toBe(true));
+    const now = js.match(/const NOW = \{.*\};/)[0], told = head.match(/const TOLD = \{.*\};/)[0]; ['stop', 'pull', 'out', 'wait', 'sent', 'undo', 'ask', 'took', 'no', 'live', 'none'].forEach((k) => { expect(now, k).toContain(k + ': ['); expect(told, k).toContain(k + ': ['); });
+  });
+  it('ไม่ให้ค้นเจอ รหัสอยู่หลัง # · ไม่โหลดตัวล็อกอินหรือเมนูทีม · ไม่มีกุญแจ · เปิดในมือถือเก่าได้', () => {
+    expect(s).toContain('name="robots" content="noindex,nofollow"'); expect(s).toContain('name="referrer" content="no-referrer"'); expect(js).toContain('location.hash'); expect(js).not.toMatch(/location\.search\)\.get/);
+    expect(s).not.toMatch(/team-(gate|db|shell|ui|tabs)\.js|service_role|sb_secret|eyJ|supabase\.co/); expect(js).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m); expect(js).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/);
+  });
+  it('เลือกแล้วต้องกดยืนยันอีกที · แพ็กแล้วบอกให้โทร · กดซ้ำเพราะเน็ตหลุดใช้เลขเดิม ไม่แจ้งซ้อน', () => {
+    expect(js).toContain("'ยืนยัน' + NAME[act]"); expect(js).toContain('แจ้งแล้วโทรบอกคลังด้วย'); expect(js).toContain('id = id || C.uid();'); expect(js).toContain("if (e.code) id = '';");
   });
 });

@@ -172,3 +172,88 @@ describe('ลิงก์ให้ 3PL ส่งไฟล์ (โหมดซ้
     expect(Object.keys(await both((api) => api.link()))).toEqual(expect.arrayContaining(['at', 'by', 'used'])); expect(await both((api) => api.link(''))).toEqual({}); expect((await send()).err).toMatch(/ปิดแล้ว/);
   });
 });
+
+describe('โลจิสแจ้งยกเลิก / เลื่อนเอง (โหมดซ้อมเหมือนฐานจริง)', () => {
+  const K = 'y'.repeat(30), tell = (p, k = K) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_tell($1, $2) r', [k, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.tell(k, p)));
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, tick = () => new Promise((r) => setTimeout(r, 5));
+  const say = async (act, codes, o) => { await tick(); return tell({ id: C.uid(), who: 'นิด', act, codes, ...o }); }, res = (r) => r.res.map((x) => x.c + ' ' + x.r), day = (n) => C.dayOf(Date.now() + n * 864e5);
+  const live = (r, c) => r.list.find((x) => x.c === c).s, note = async (c, act) => { const n = (await sync([])).notes.find((x) => x.c === c && (!act || x.act === act)); return n; };
+  const make = (id, its) => [ev('open', id), ...its.map(([s, n]) => ev('hand', id, { s, n })), ev('done', id)];
+  beforeAll(async () => { await both((api) => api.tellLink(K)); });
+
+  it('เปิด / ปิดลิงก์ได้เฉพาะหัวหน้า · รหัสผิดเข้าไม่ได้ · เปิดหน้าเปล่าได้รายการว่าง', async () => {
+    for (const u of [LEAD, STAFF, VIEW, OUT]) expect(await as(u, () => both((api) => api.tellLink(K))), u).toMatchObject({ code: '42501' });
+    expect((await both((api) => api.tellLink('สั้น'))).err).toMatch(/สั้นไป/); expect((await tell(null, 'ผิด')).err).toMatch(/ไม่ถูกต้อง/); expect(await tell()).toEqual({ list: [] });
+    expect(await both((api) => api.tellLink())).toMatchObject({ by: 'หัวหน้า ก', used: null });
+  });
+  it('แจ้งแล้วมีผลทันที: ยังไม่แพ็ก หยุดทัน · หยิบหรือแพ็กแล้ว ต้องดึง · ส่งไปวันก่อนไม่แตะ · ทั้งออเดอร์ทุกกล่อง', async () => {
+    await load([L('T001', { BED5: 1 }, { so: 'SO-T1' }), L('T002', { PIL: 1 }, { so: 'SO-T1' }), L('T003', { PIL: 2 }, { so: 'SO-T3' }), L('T004', { PIL: 1 }, { so: 'SO-T4' }), L('T005', { PIL: 1 }, { so: 'SO-T5', day: day(-3) })]);
+    const old = new Date(Date.now() - 3 * 864e5).toISOString();
+    await sync([...make('T004', [['PIL', 1]]), ev('open', 'T003'), ev('ok', 'T003', { s: 'PIL' }), ...make('T005', [['PIL', 1]]).map((e) => ({ ...e, t: old }))]);
+    const before = await sync([]), look = await tell({ dry: true, act: 'cancel', codes: ['so-t1', 'T003', 'SO-T4', 'T005', 'SO-NEW'] });
+    expect(res(look)).toEqual(['SO-T1 stop', 'T003 pull', 'SO-T4 pull', 'T005 sent', 'SO-NEW wait']); expect(look.list).toBeUndefined(); expect((await sync([])).labels).toEqual(before.labels);
+    const r = await say('cancel', ['SO-T1', ' t003 ', 'SO-T4', 'T005', 'SO-T1']); expect(res(r)).toEqual(['SO-T1 stop', 'T003 pull', 'SO-T4 pull', 'T005 sent']); expect(r.res[0].n).toBe(2);
+    const d = await sync([], before.rev); expect(d.labels.map((l) => [l.id, l.st, l.src, l.pull])).toEqual([['T001', 'cancel', 'hand', false], ['T002', 'cancel', 'hand', false], ['T003', 'cancel', 'hand', true], ['T004', 'cancel', 'hand', true]]);
+    expect(d.notes.map((n) => [n.c, n.who, n.act, n.r, n.st])).toEqual([['SO-T1', 'นิด', 'cancel', 'stop', 'on'], ['SO-T4', 'นิด', 'cancel', 'pull', 'on'], ['T003', 'นิด', 'cancel', 'pull', 'on'], ['T005', 'นิด', 'cancel', 'sent', 'off']]);
+    expect(await sync([], d.rev)).toMatchObject({ notes: [], labels: [] });
+    expect((await sync([ev('ok', 'T003', { s: 'PIL' })])).res[0].no).toBe('cancel');                              // คนที่ยิงค้างอยู่ ยิงต่อไม่ได้
+    const st = await both(async (a) => { const o = await a.story('T001'); o.ev = o.ev.map((e) => [e.k, e.sn, e.x]); return o; }); expect(st.ev).toEqual([['set-cancel', 'โลจิส นิด', { src: 'tell' }]]);
+    await sync([ev('pulled', 'T004')]); const l = await tell(); expect([live(l, 'SO-T1'), live(l, 'T003'), live(l, 'SO-T4'), live(l, 'T005')]).toEqual(['stop', 'pull', 'out', 'sent']);
+    expect(res(await say('cancel', ['SO-T1']))).toEqual(['SO-T1 same']); expect((await tell({ dry: true, act: 'cancel', codes: ['SO-T1'] })).res).toEqual([{ c: 'SO-T1', r: 'same', n: 2, st: 'cancel' }]);
+  });
+  it('ไฟล์โหลดซ้ำไม่คืนใบที่โลจิสยกเลิก · กล่องที่เพิ่มเข้ามาทีหลังของออเดอร์นั้นก็หยุดด้วย', async () => {
+    const r = await load([L('T001', { BED5: 1 }, { so: 'SO-T1' }), L('T006', { PIL: 1 }, { so: 'SO-T1' }), L('T007', { PIL: 1 }, { so: 'SO-T7' })]);
+    expect(r.sum).toMatchObject({ hand: ['T001'], told: ['T006'], add: ['T007'] }); expect(lab(r, 'T006')).toMatchObject({ st: 'cancel', src: 'hand' }); expect((await note('SO-T1')).ids).toEqual(['T001', 'T002', 'T006']);
+  });
+  it('แจ้งก่อนไฟล์เข้า: จำไว้ หยุดให้เองตอนโหลด (ดูก่อนโหลดก็บอก) · เลื่อนไว้ก็เข้าเป็นใบเลื่อน', async () => {
+    expect(res(await say('cancel', ['SO-W1']))).toEqual(['SO-W1 wait']); expect(res(await say('post', ['W0002'], { to: day(3) }))).toEqual(['W0002 wait']); expect(live(await tell(), 'SO-W1')).toBe('wait');
+    expect((await tell({ dry: true, act: 'cancel', codes: ['W0002'] })).res).toEqual([{ c: 'W0002', r: 'wait', n: 0, st: 'post', to: day(3) }]);
+    const f = [L('W0001', { PIL: 1 }, { so: 'SO-W1' }), L('W0011', { PIL: 1 }, { so: 'SO-W1' }), L('W0002', { PIL: 1 }, { so: 'SO-W2' }), L('W0003', { PIL: 1 }, { so: 'SO-W3' })];
+    expect((await load(f, { dry: true })).sum).toMatchObject({ told: ['W0001', 'W0011', 'W0002'], add: ['W0003'] });
+    const r = await load(f); expect(r.sum.told).toEqual(['W0001', 'W0011', 'W0002']); expect(lab(r, 'W0002')).toMatchObject({ st: 'post', to_day: day(3), src: 'hand' }); expect(lab(r, 'W0011').st).toBe('cancel');
+    expect((await note('SO-W1')).ids).toEqual(['W0001', 'W0011']); expect(live(await tell(), 'SO-W1')).toBe('stop');
+    expect((await both(async (a) => { const o = await a.story('W0002'); o.ev = o.ev.map((e) => [e.k, e.sn, e.x]); return o; })).ev).toEqual([['set-post', 'โลจิส นิด', { src: 'tell', to: day(3) }]]);
+  });
+  it('ขอกลับมาส่ง: รอเรารับก่อน · รับแล้วใบกลับมา เรื่องเดิมจบ · ไม่รับ ใบยังหยุดอยู่ · พนักงานกดไม่ได้', async () => {
+    expect(res(await say('back', ['SO-W1', 'W0003', 'SO-ไม่มี'.replace(/[ก-๙]/g, 'X')]))).toEqual(['SO-W1 ask', 'W0003 live', 'SO-XXXXX none']); expect(lab(await sync([]), 'W0001').st).toBe('cancel');
+    const n = await note('SO-W1', 'back'); expect(n.st).toBe('ask'); expect(await as(STAFF, () => both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0)))).toMatchObject({ code: '42501' });
+    const r = await as(LEAD, () => both((a) => a.note({ op: 'take', b: n.b, c: n.c, st: 'a', sn: 'โต๊ะ 1' }, 0))); expect([lab(r, 'W0001').st, lab(r, 'W0011').st]).toEqual(['wait', 'wait']);
+    expect(r.notes.filter((x) => x.c === 'SO-W1').map((x) => [x.act, x.st, x.fin, x.by])).toEqual([['back', 'off', 'took', 'กะเช้า ข'], ['cancel', 'off', 'undo', 'กะเช้า ข']]);
+    expect((await load([L('W0012', { PIL: 1 }, { so: 'SO-W1' })])).sum.add).toEqual(['W0012']);                      // รับกลับแล้ว กล่องใหม่ไม่โดนหยุด
+    await both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0));                                                  // กดซ้ำ ไม่มีผลเพิ่ม
+    await say('back', ['SO-W2']); const m = await note('SO-W2', 'back'), z = await both((a) => a.note({ op: 'drop', b: m.b, c: m.c }, 0)); expect(lab(z, 'W0002').st).toBe('post'); expect(live(await tell(), 'SO-W2')).toBe('no');
+    await say('cancel', ['SO-W9']); await say('back', ['SO-W9']); const w = await note('SO-W9', 'back'); await both((a) => a.note({ op: 'take', b: w.b, c: w.c }, 0)); expect((await load([L('W0009', { PIL: 1 }, { so: 'SO-W9' })])).sum.add).toEqual(['W0009']);
+  });
+  it('คืนที่แจ้งผิด · แพ็กแล้วยังไม่ถูกดึง คืนแล้วใช้ต่อได้เลย · คืนจากประวัติใบก็นับว่าคืนแล้ว', async () => {
+    await sync(make('W0003', [['PIL', 1]])); await say('cancel', ['W0003', 'T007']); const n = await note('W0003', 'cancel');
+    const r = await both((a) => a.note({ op: 'undo', b: n.b, c: n.c, st: 'a', sn: 'โต๊ะ 1' }, 0)); expect(lab(r, 'W0003')).toMatchObject({ st: 'done', pull: false }); expect(live(await tell(), 'W0003')).toBe('undo');
+    await sync([ev('restore', 'T007')]); expect(live(await tell(), 'T007')).toBe('undo'); expect((await load([L('T017', { PIL: 1 }, { so: 'SO-T7' })])).sum.add).toEqual(['T017']);
+    expect((await both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0))).err).toMatch(/ไม่ครบ/); expect((await both((a) => a.note({ op: 'undo', b: C.uid(), c: 'W0003' }, 0))).err).toMatch(/ไม่พบ/); expect((await both((a) => a.note({ op: 'มั่ว' }, 0))).err).toMatch(/ไม่ครบ/);
+  });
+  it('ทีมเราจดเลขจากแชทที่ยังไม่มีในระบบ · โลจิสเห็นแค่คำว่า คลัง', async () => {
+    const p = { op: 'add', id: C.uid(), act: 'cancel', codes: ['SO-C1'] }; expect((await as(STAFF, () => both((a) => a.note(p, 0)))).code).toBe('42501'); await tick();
+    const r = await as(LEAD, () => both((a) => a.note(p, 0))); expect(r.res).toEqual([{ c: 'SO-C1', r: 'wait', n: 0 }]); expect((await tell()).list[0]).toMatchObject({ c: 'SO-C1', who: 'คลัง', s: 'wait' });
+    expect((await load([L('C0001', { PIL: 1 }, { so: 'SO-C1' })])).sum.told).toEqual(['C0001']); expect((await both((a) => a.note({ ...p, act: 'back', id: C.uid() }, 0))).err).toMatch(/ไม่ครบ/);
+  });
+  it('ส่งซ้ำได้คำตอบเดิม · ข้อมูลไม่ครบไม่รับ · แจ้งใหม่แทนของเก่า', async () => {
+    await tick(); const p = { id: C.uid(), who: ' นิด ', act: 'post', to: day(2), codes: ['SO-T7'] }, a = await tell(p), rev = (await sync([])).rev; expect(await tell(p)).toEqual(a); expect((await sync([], rev)).labels).toEqual([]);
+    for (const [q, m] of [[{ codes: [] }, /1–100/], [{ codes: Array(101).fill(0).map((x, i) => 'SO-' + (1000 + i)) }, /1–100/], [{ codes: ["x'; drop"] }, /1–100/], [{ codes: ['ABC'] }, /1–100/], [{ act: 'ลบ' }, /ไม่ครบ/], [{ id: 'x' }, /ไม่ครบ/], [{ who: '  ' }, /ชื่อคนแจ้ง/], [{ to: day(0) }, /พรุ่งนี้/], [{ to: day(95) }, /90 วัน/]]) expect((await tell({ ...p, id: C.uid(), ...q })).err, JSON.stringify(q)).toMatch(m);
+    await say('post', ['SO-T7'], { to: day(5) }); expect((await sync([])).notes.filter((n) => n.c === 'SO-T7').map((n) => [n.act, n.to, n.st, n.fin])).toEqual([['post', day(5), 'on', ''], ['post', day(2), 'off', 'new']]); expect((await tell()).list.filter((x) => x.c === 'SO-T7')).toHaveLength(1);
+    await say('post', ['SO-T7']); expect(lab(await sync([]), 'T007').to_day).toBeUndefined();                       // เลื่อนไม่รู้วัน
+  });
+  it('สุ่มแจ้ง คืน โหลด ยิง สลับกัน สองทางตรงกันทุกก้าว', async () => {
+    let seed = 11; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }, one = (a) => a[rnd(a.length)], seen = {};
+    const so = ['SO-R1', 'SO-R2', 'SO-R3', 'SO-R4'], id = (i) => 'R' + String(1000 + i);
+    for (let i = 0; i < 120; i++) {
+      const k = rnd(10); await tick();
+      if (k < 4) { const r = await say(one(['cancel', 'post', 'back']), [one(so), rnd(2) ? id(rnd(8)) : one(so)], { to: rnd(2) ? day(1 + rnd(3)) : undefined }); r.res.forEach((x) => { seen[x.r] = 1; }); }
+      else if (k < 6) await load([0, 1, 2].map(() => rnd(8)).filter((x, j, a) => a.indexOf(x) === j).map((x) => L(id(x), { PIL: 1 }, { so: so[x % 4], ...(rnd(6) ? {} : { st: 'cancel' }) })));
+      else if (k < 8) { const n = (await sync([])).notes, t = n.length ? one(n) : null, op = one(['take', 'drop', 'undo']); if (t) await both((a) => a.note({ op, b: t.b, c: t.c, st: 'a', sn: 'โต๊ะ 1' }, 0)); }
+      else await sync([...make(id(rnd(8)), [['PIL', 1]]), ev(one(['pulled', 'restore', 'reset', 'due']), id(rnd(8)))]);
+      if (i % 12 === 11) await sync([0, 1, 2, 3, 4, 5, 6, 7].map((x) => ev('restore', id(x))));                       // คืนยกชุด ให้มีออเดอร์ที่ส่งปกติปนอยู่
+      if (i % 3 === 0) await tell();
+    }
+    expect(Object.keys(seen).sort()).toEqual(expect.arrayContaining(['ask', 'live', 'none', 'pull', 'same', 'stop', 'wait']));
+  }, 60000);
+  it('ปิดลิงก์แล้วแจ้งไม่ได้ทันที', async () => { expect(await both((api) => api.tellLink(''))).toEqual({}); expect((await tell()).err).toMatch(/ปิดแล้ว/); });
+});

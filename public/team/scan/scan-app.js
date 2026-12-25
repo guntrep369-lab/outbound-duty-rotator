@@ -81,9 +81,13 @@
       if (!Snd.ready()) out.push(['warn', 'เสียงยังไม่เปิด', '<button type="button" class="btn sm" data-act="wake">แตะเพื่อเปิดเสียง</button>']);
       if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
     }
+    /* แถบแดงชั่วโมงแรก หลังจากนั้นเหลือเลขแดงที่แท็บภาพรวม */
+    const pl = A.can && A.view !== 'all' ? pulls().filter((n) => A.now() - C.ms(n.at) < 36e5) : []; if (pl.length) out.push(['bad', 'โลจิสเพิ่งแจ้งหยุด <b class="sc-code">' + pl.slice(0, 3).map((n) => esc(n.c)).join(', ') + '</b>' + (pl.length > 3 ? ' และอีก ' + (pl.length - 3) : '') + ' <b>ดึงกล่องออก</b>', '<button type="button" class="btn sm" data-go="all">ดู</button>']);
     notes.slice(0, 3).forEach((n, i) => out.push([n.bad ? 'bad' : 'warn', '<b class="sc-code">' + esc(C.say(n.id)) + '</b> ไม่ถูกนับ ' + esc(n.t) + (n.s ? ' <b>' + esc(n.s) + '</b>' : ''), '<button type="button" class="btn sm" data-act="ack" data-i="' + i + '">รับทราบ</button>']));
     put('sc-strips', out.map((x) => '<div class="sc-strip ' + x[0] + '"><span>' + x[1] + '</span>' + x[2] + '</div>').join(''));
   }
+  /** โลจิสแจ้งหยุดใบที่แพ็กไปแล้ว ยังไม่มีใครดึงกล่อง */
+  const pulls = () => head.told('pull');
   function netText() { const s = A.y.st(); return s.net === 'auth' ? ['bad', 'ต้องล็อกอินใหม่'] : s.net === 'off' ? ['warn', s.wait ? 'เน็ตหลุด ค้างส่ง ' + s.wait : 'เน็ตหลุด'] : s.wait > 3 ? ['warn', 'กำลังส่ง ' + s.wait] : ['ok', 'ออนไลน์']; }
   function side() {
     const conf = A.y.st().conf, all = C.byTruck(C.lanes(A.db, CARS, A.today()), conf.trucks), some = all.filter((x) => x.total || x.old), l = some.length ? some : all, name = A.st.name, ev = [], got = {};
@@ -111,6 +115,7 @@
     if (held && now !== true) { late = true; return; }
     late = false;
     const ib = A.can ? A.y.st().inbox.length : 0, nb = $('f-nb'); nb.hidden = !ib; nb.textContent = ib;
+    const ask = A.can ? head.told('ask').length + pulls().length : 0, an = $('a-nb'); an.hidden = !ask; an.textContent = ask;
     const n = netText(), s = $('sc-state'), b = busy() && !peek && A.view === 'scan'; s.textContent = n[1]; s.className = 'sc-state ' + n[0];
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');

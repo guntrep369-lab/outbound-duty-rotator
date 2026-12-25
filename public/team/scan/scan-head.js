@@ -3,7 +3,7 @@
  *
  * ทุกคนดูได้ · ยกเลิก เลื่อน กลับมาส่ง ตรวจใหม่ จับคู่บาร์โค้ด = หัวหน้า / หัวหน้ากะ · เวลารถ ขนาดกล่อง วันเก็บข้อมูล = หัวหน้า
  * ไม่มีตัวเลขแยกรายคน — ประวัติใบบอกชื่อเครื่อง ไม่จัดอันดับใคร
- * ScanHead.create(A) → {paint(หน้า), act(ชื่อ, ปุ่ม), submit(ฟอร์ม), story(ใบ), match(บาร์โค้ด), closed()}
+ * ScanHead.create(A) → {paint(หน้า), act(ชื่อ, ปุ่ม), submit(ฟอร์ม), story(ใบ), match(บาร์โค้ด), told(สถานะ) → [เรื่องที่โลจิสแจ้ง], closed()}
  */
 (function (G) {
   'use strict';
@@ -13,12 +13,24 @@
 
   function create(A) {
     const D = G.document, $ = A.$, btn = (act, t, x, c) => '<button type="button" class="btn sm' + (c ? ' ' + c : '') + '" data-act="' + act + '"' + (x || '') + '>' + t + '</button>';
-    let chip = 'left', car = '', q = '', far = null, more = 150, file = null, turn = 0, urls = [], sid = '', looking = false, form = false, link = null;
+    let chip = 'left', car = '', q = '', far = null, more = 150, file = null, turn = 0, urls = [], sid = '', looking = false, form = false, tall = false;
     const db = () => A.db, names = (list) => list.map((i) => esc(V.nm(db(), i.s)) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · ');
     /** เลขใบ + กล่องที่เท่าไร (เจ้าที่หลายกล่องใช้เลขเดียวกัน) */
     const no = (u) => esc(u.code) + (u.lab ? ' ' + esc(u.lab) : '');
     /** วาดเมื่อเปลี่ยนจริง — ช่องที่กำลังกด / เลื่อนอยู่ไม่กระโดด */
     const put = (id, h) => { const e = $(id); if (e.shown !== h) { e.shown = h; e.innerHTML = h; } };
+
+    /* ══ โลจิสแจ้งยกเลิก / เลื่อนผ่านลิงก์ (tell.html) ══ */
+    const TOLD = { stop: ['ok', 'หยุดทัน'], pull: ['bad', 'ต้องดึงกล่อง'], out: ['ok', 'ดึงแล้ว'], wait: ['warn', 'รอไฟล์'], sent: ['bad', 'ตรวจจบวันก่อน'], undo: ['', 'คืนแล้ว'], ask: ['warn', 'รอเรารับ'], took: ['ok', 'รับแล้ว'], no: ['', 'ไม่รับ'], live: ['', 'ส่งปกติอยู่'], none: ['', 'ไม่มีในระบบ'] };
+    const now1 = (n) => C.noteNow(n, (id) => C.byId(db(), id)), what1 = (n) => ({ cancel: 'ยกเลิก', post: 'เลื่อนส่ง', back: 'กลับมาส่ง' })[n.act] + (n.to ? 'ไป ' + C.dm(n.to) : ''), who1 = (n) => (n.own ? '' : 'โลจิส ') + n.who, key1 = (n) => ' data-b="' + esc(n.b) + '" data-c="' + esc(n.c) + '"';
+    const told = (s) => (A.y.st().notes || []).filter((n) => n.fin !== 'new' && now1(n) === s);
+    function drawTold() {
+      const L = (A.y.st().notes || []).filter((n) => n.fin !== 'new'), at = (n) => (C.dayOf(n.at) === A.today() ? '' : C.dm(C.dayOf(n.at)) + ' ') + C.hm(n.at);
+      put('a-told', !L.length ? '' : '<h3>แจ้งเข้ามาแล้ว <span>3 วันล่าสุด</span></h3>' + L.slice(0, tall ? 200 : 6).map((n) => { const k = now1(n), s = TOLD[k] || ['', ''], u = n.ids.length === 1 && C.byId(db(), n.ids[0]);
+        return '<div class="sc-rw"><span class="num">' + at(n) + '</span><span class="tx">' + (n.ids.length ? '<button type="button" class="sc-lk sc-code"' + (u ? ' data-story="' + esc(u.id) + '"' : ' data-act="tfind" data-k="' + esc(n.c) + '"') + '>' + esc(n.c) + '</button>' : code(n.c)) + ' ' + what1(n) + ' <small class="muted">' + esc(who1(n)) + '</small></span><span class="r">' + tag(s[0], s[1]) + (['stop', 'pull', 'out', 'wait'].includes(k) ? btn('tundo', k === 'wait' ? 'ไม่ต้องจำ' : 'คืน', key1(n)) : '') + '</span></div>'; }).join('') +
+        (L.length > 6 && !tall ? '<div class="pad">' + btn('tall', 'ดูทั้งหมด ' + L.length) + '</div>' : ''));
+    }
+    const noteDo = (op, ok) => (b) => A.sure(b, async () => { if (await A.run((api, rev) => api.note({ op, b: b.dataset.b, c: b.dataset.c, st: A.st.id, sn: A.st.name }, rev), ok)) A.paint(); });
 
     /* ══ ภาพรวม ══ */
     const kind = (u) => (u.pull ? 'pull' : C.dead(u) ? 'off' : u.st === 'wait' ? (u.open ? 'open' : '') : u.st);
@@ -40,11 +52,12 @@
     /** รถบริษัทออกทีละคัน: คันไหนครบแล้วไปได้เลย · กดดูใบของคันนั้น */
     function vans(l) { const a = C.trucks(l); return a.length ? '<div class="sc-vans">' + a.map((t) => '<button type="button" class="chip" data-act="van" data-k="' + esc(t.truck) + '">' + esc(t.truck) + (t.left ? ' เหลือ <b>' + t.left + '</b>' : ' <b class="ok">ครบ</b>') + '</button>').join('') + '</div>' : ''; }
     function todo() {
-      const c = C.chores(db(), A.today()), bars = A.y.st().bars.filter((b) => !b.sku && !b.skip), unk = bars.filter((b) => b.kind !== 'label'), nol = bars.filter((b) => b.kind === 'label'), ib = A.can ? A.y.st().inbox : [], n = ib.length + c.pull.length + c.chg.length + c.again.length + unk.length + nol.length + c.hold.length, id = (u) => ' data-id="' + esc(u.id) + '"';
+      const c = C.chores(db(), A.today()), bars = A.y.st().bars.filter((b) => !b.sku && !b.skip), unk = bars.filter((b) => b.kind !== 'label'), nol = bars.filter((b) => b.kind === 'label'), ib = A.can ? A.y.st().inbox : [], ask = told('ask'), n = ib.length + ask.length + c.pull.length + c.chg.length + c.again.length + unk.length + nol.length + c.hold.length, id = (u) => ' data-id="' + esc(u.id) + '"';
       const lb = (u) => '<button type="button" class="sc-lk sc-code" data-story="' + esc(u.id) + '">' + no(u) + '</button>', short = (u) => u.items.filter((i) => C.rem(u, i.s)).map((i) => esc(V.nm(db(), i.s)) + ' ' + C.rem(u, i.s)).join(', ');
       const row = (t, a, b, r) => '<div class="sc-rw">' + t + a + '<span class="tx">' + b + '</span>' + (r ? '<span class="r">' + r + '</span>' : '') + '</div>';
       put('a-todo', '<h3>ต้องจัดการ <b>' + n + '</b></h3>' +
         ib.map((b) => row(tag('cu', 'ไฟล์ใหม่'), '<b>' + b.n + ' ใบ</b>', 'จาก ' + esc(b.who || '3PL') + ' ' + C.hm(b.at) + ' ยังไม่ได้รับเข้า', '<button type="button" class="btn sm pri" data-go="file">ไปรับ</button>')).join('') +
+        ask.map((x) => row(tag('cu', 'ขอกลับมาส่ง'), code(x.c), esc(who1(x)) + ' แจ้ง ' + C.hm(x.at), A.lead ? btn('ttake', 'รับ', key1(x), 'pri') + btn('tdrop', 'ไม่รับ', key1(x)) : 'รอหัวหน้า')).join('') +
         c.pull.map((u) => row(tag('bad', 'ดึงกล่องออก'), lb(u), (u.st === 'post' ? 'เลื่อนส่ง' : 'ยกเลิก') + (u.at ? 'หลังตรวจแล้ว ' + C.hm(u.at) + ' ' + esc(u.sn) : 'ตอนหยิบของแล้ว'), A.can ? btn('pulled', 'ดึงแล้ว', id(u)) : '')).join('') +
         c.chg.map((u) => row(tag('bad', 'ของเปลี่ยน'), lb(u), 'ตรวจไปแล้วแต่ไฟล์ใหม่เป็น ' + names(u.chg), A.lead ? btn('reset', 'ตรวจใหม่', id(u)) + btn('keep', 'ใช้กล่องเดิม', id(u)) : '')).join('') +
         c.again.map((u) => row(tag('warn', 'ออเดอร์เดิม'), lb(u), 'ตรวจไปแล้วเมื่อ ' + C.dm(C.dayOf(u.at)) + ' แต่อยู่ในงานวันนี้อีก ถ้าเป็นกล่องเดิมปล่อยไว้ได้', A.lead ? btn('reset', 'ส่งใหม่ ให้ตรวจ', id(u)) : '')).join('') +
@@ -67,11 +80,14 @@
       put('a-rows', hit.map((u) => { const s = V.status(u); return '<tr data-story="' + esc(u.id) + '" tabindex="0"><td>' + code(u.code) + (u.lab ? ' ' + tag('', esc(u.lab)) : '') + '<small>' + esc((u.truck || u.car) + (u.so !== u.code ? ' ' + u.so : '')) + '</small></td><td class="w">' + esc(u.car + (u.truck ? ' ' + u.truck : '')) + '</td><td class="so">' + esc(u.so) + '</td><td>' + names(u.items) + '</td><td>' + tag(s[0], s[1]) + (u.pull ? ' ' + tag('bad', 'ดึงกล่อง') : '') + '</td><td class="num w">' + (u.at ? C.hm(u.at) : '') + '</td><td class="w">' + esc(u.st === 'done' ? u.sn : u.open ? u.open_by : '') + '</td><td class="w">' + esc(u.carton) + '</td><td class="w">' + esc(u.why || u.note) + '</td></tr>'; }).join('') || '<tr><td colspan="9" class="muted">' + (q ? 'ไม่พบ ' + esc(q) + (far ? ' ในประวัติทั้งหมด' : ' กด Enter เพื่อหาในประวัติทั้งหมด') : 'ไม่มีใบในกลุ่มนี้') + '</td></tr>');
       $('a-more').hidden = L.length <= more; $('a-more').textContent = 'แสดงอีก ' + Math.min(150, L.length - more) + ' ใบ'; $('a-n').textContent = L.length + ' ใบ';
     }
+    /** เลขที่ยังไม่มีในระบบ จำไว้หยุดตอนไฟล์เข้า · ตัดวันที่กับเบอร์โทรในข้อความออก · ฐานยังไม่มีส่วนนี้ = ไม่เสนอ */
+    const later = (miss) => (A.y.st().notes ? miss.filter((c) => /^[A-Z0-9][A-Z0-9/_.#-]{3,59}$/.test(c) && !/^\d{1,2}[/.-]\d{1,2}([/.-]\d{2,4})?$|^\d{4}-\d\d-\d\d$|^0[1-9]\d?-?\d{3}-?\d{4}$/.test(c)).slice(0, 100) : []);
+    async function remember(k, miss, to) { return !miss.length || await A.run((api, rev) => api.note({ op: 'add', id: C.uid(), act: k, to: to || undefined, codes: miss }, rev), 'จำ ' + miss.length + ' เลขไว้แล้ว หยุดให้ตอนไฟล์เข้า'); }
     /* ข้อความจากแชท → ใบที่ตรง + ปุ่มบอกจำนวนที่จะโดน */
     function chat() {
       if (!A.lead) return; const t = $('a-chat').value, r = C.findAll(db(), C.codesIn(t)), act = { cancel: r.hit.filter((u) => u.st !== 'cancel'), post: r.hit.filter((u) => u.st !== 'cancel'), restore: r.hit.filter(C.dead) }, pull = r.hit.filter((u) => u.st === 'done' || C.have(u)).length;
-      const b = (k, w) => '<button type="button" class="btn sm" data-act="chat" data-k="' + k + '"' + (act[k].length ? '' : ' disabled') + '>' + w + (act[k].length ? ' ' + act[k].length + ' ใบ' : '') + '</button>';
-      put('a-chatr', (t.trim() ? '<p>' + (r.hit.length ? 'พบ <b>' + r.hit.length + ' ใบ</b> ' + r.hit.slice(0, 6).map(no).join(', ') + (r.hit.length > 6 ? ' …' : '') : 'ไม่พบใบที่ตรง') + (pull ? '<br><b class="bad">ตรวจไปแล้ว ' + pull + ' ใบ ต้องดึงกล่องออก</b>' : '') + (r.miss.length ? '<br><span class="muted">ไม่พบ ' + r.miss.slice(0, 8).map(esc).join(', ') + '</span>' : '') + '</p>' : '') + '<div class="sc-row">' + b('cancel', 'ยกเลิก') + b('post', 'เลื่อนส่ง') + b('restore', 'กลับมาส่ง') + '</div>');
+      const save = later(r.miss), b = (k, w) => { const n = k === 'restore' ? 0 : save.length; return '<button type="button" class="btn sm" data-act="chat" data-k="' + k + '"' + (act[k].length || n ? '' : ' disabled') + '>' + w + (act[k].length ? ' ' + act[k].length + ' ใบ' : '') + (n ? ' จำไว้ ' + n + ' เลข' : '') + '</button>'; };
+      put('a-chatr', (t.trim() ? '<p>' + (r.hit.length ? 'พบ <b>' + r.hit.length + ' ใบ</b> ' + r.hit.slice(0, 6).map(no).join(', ') + (r.hit.length > 6 ? ' …' : '') : 'ไม่พบใบที่ตรง') + (pull ? '<br><b class="bad">ตรวจไปแล้ว ' + pull + ' ใบ ต้องดึงกล่องออก</b>' : '') + (r.miss.length ? '<br><span class="muted">ไม่พบ ' + r.miss.slice(0, 8).map(esc).join(', ') + '</span>' : '') + (save.length ? '<br><span class="warn">เลขที่ไม่พบ จะจำไว้ หยุดให้ตอนไฟล์เข้า</span>' : '') + '</p>' : '') + '<div class="sc-row">' + b('cancel', 'ยกเลิก') + b('post', 'เลื่อนส่ง') + b('restore', 'กลับมาส่ง') + '</div>');
     }
 
     /* ══ โหลดไฟล์ ══ */
@@ -89,10 +105,10 @@
     function drawFile() {
       const f = file, r = f.r, s = f.sum || {}, k = (x) => (s[x] || []).map(C.say), today = A.today(), days = Object.keys(r.days).sort(), w = gate.wait();
       const box = (key, t, c, note) => { const a = k(key); return a.length ? '<details class="sc-fd ' + c + '"><summary><b>' + a.length + '</b> ' + t + (note ? '<small>' + note + '</small>' : '') + '</summary><p class="sc-code">' + a.slice(0, 300).map(esc).join(' &nbsp; ') + (a.length > 300 ? ' …' : '') + '</p><button type="button" class="btn sm" data-act="fcopy" data-t="' + esc(a.join('\n')) + '">คัดลอกเลข</button></details>' : ''; };
-      const n = ['add', 'can', 'post', 'back', 'chg', 'late'].reduce((a, x) => a + k(x).length, 0), N = r.labels.length;
+      const n = ['add', 'can', 'post', 'back', 'chg', 'late', 'told'].reduce((a, x) => a + k(x).length, 0), N = r.labels.length;
       $('f-out').innerHTML = '<div class="pan"><h3>ถ้าโหลดตอนนี้ <span>' + (N ? N + ' ใบ ส่ง ' + days.map((d) => C.dm(d) + (d === today ? '' : ' <b class="warn">(ไม่ใช่วันนี้)</b>') + ' ' + r.days[d] + ' ใบ').join(', ') : 'ยังไม่มีใบที่ข้อมูลครบ') + '</span></h3>' + (f.sum ? '<div class="sc-fds">' +
         box('pull', 'ใบที่ตรวจแล้วแต่ถูกยกเลิก / เลื่อน', 'bad', 'ต้องดึงกล่องออก') + box('late', 'ใบที่ตรวจแล้วแต่ของเปลี่ยน', 'bad', 'ขึ้นในเรื่องต้องจัดการ') +
-        box('add', 'ใบใหม่', 'ok') + box('can', 'ยกเลิก', 'warn') + box('post', 'เลื่อนส่ง', 'warn') + box('chg', 'ของในใบเปลี่ยน', 'warn', 'ใบที่ยิงค้างอยู่ต้องยิงใหม่') + box('back', 'กลับมาส่ง', 'ok') + box('hand', 'เรายกเลิก / เลื่อนเองไว้', '', 'ไฟล์ยังมีอยู่ แต่คงตามที่เราสั่ง') +
+        box('add', 'ใบใหม่', 'ok') + box('can', 'ยกเลิก', 'warn') + box('post', 'เลื่อนส่ง', 'warn') + box('chg', 'ของในใบเปลี่ยน', 'warn', 'ใบที่ยิงค้างอยู่ต้องยิงใหม่') + box('back', 'กลับมาส่ง', 'ok') + box('told', 'แจ้งยกเลิก / เลื่อนไว้ก่อนแล้ว', 'warn', 'หยุดไว้ให้ตามที่แจ้ง') + box('hand', 'ยกเลิก / เลื่อนไว้ก่อนแล้ว', '', 'ไฟล์ยังมีอยู่ แต่คงตามที่สั่งไว้') +
         box('gone', 'ไม่อยู่ในไฟล์นี้', '', 'เก็บไว้เหมือนเดิม ไม่ลบ') + box('bad', 'ใบที่ระบบไม่รับ', 'bad') + (s.same ? '<div class="sc-fd"><span><b>' + s.same + '</b> เหมือนเดิม</span></div>' : '') + '</div>' : '') +
         (r.drop.length ? '<p class="muted pad">ไม่เก็บคอลัมน์: ' + r.drop.map(esc).join(', ') + '</p>' : '') +
         '<div class="sc-row pad">' + (N ? '<button type="button" class="btn pri big" data-act="fgo">' + (n ? 'ยืนยันโหลด ' + N + ' ใบ' : 'ไม่มีอะไรเปลี่ยน โหลดซ้ำ') + '</button>' : '') + '<button type="button" class="btn big" data-act="fno">ไม่เอา</button>' + (w ? '<span class="bad">อีก ' + w + ' ใบยังไม่ครบ ไม่ถูกโหลด</span>' : '') + '</div></div>';
@@ -100,7 +116,7 @@
     async function go(b) {
       if (!file || !file.p) return; b.disabled = true; const r = await A.run((api, rev) => api.load(file.p, rev)); if (!r) { b.disabled = false; return; }
       const s = r.sum, w = gate.wait(); file = null; if (!w) gate.clear();
-      $('f-out').innerHTML = '<div class="sc-strip ' + (w ? 'warn' : 'ok') + '"><span>โหลดแล้ว ใบใหม่ ' + s.add.length + ' ยกเลิก ' + s.can.length + ' เลื่อน ' + s.post.length + ' เปลี่ยน ' + (s.chg.length + s.late.length) + (w ? '<small>เหลือ ' + w + ' ใบที่ยังไม่ครบ ได้คำตอบแล้วใส่ข้างบนแล้วโหลดต่อได้เลย</small>' : '') + '</span><button type="button" class="btn sm" data-go="all">ดูภาพรวม</button></div>'; drawLast();
+      $('f-out').innerHTML = '<div class="sc-strip ' + (w ? 'warn' : 'ok') + '"><span>โหลดแล้ว ใบใหม่ ' + s.add.length + ' ยกเลิก ' + s.can.length + ' เลื่อน ' + s.post.length + ' เปลี่ยน ' + (s.chg.length + s.late.length) + ((s.told || []).length ? ' หยุดตามที่แจ้งไว้ ' + s.told.length : '') + (w ? '<small>เหลือ ' + w + ' ใบที่ยังไม่ครบ ได้คำตอบแล้วใส่ข้างบนแล้วโหลดต่อได้เลย</small>' : '') + '</span><button type="button" class="btn sm" data-go="all">ดูภาพรวม</button></div>'; drawLast();
     }
     /* ไฟล์ที่ 3PL อัปผ่านลิงก์: ดูก่อนเหมือนไฟล์ปกติ กดยืนยันถึงเข้า (ใช้ id เดียวกัน ฐานถึงรู้ว่ารับแล้ว) */
     function drawBox() {
@@ -108,18 +124,20 @@
     }
     async function openBox(b) { b.disabled = true; $('f-out').innerHTML = ''; file = null; try { gate.show(await A.api.inbox(b.dataset.id)); await ask(); $('f-gate').scrollIntoView({ block: 'start' }); } catch (e) { wrong(e); } b.disabled = false; }
 
-    /* ลิงก์ให้ 3PL — รหัสเต็มอยู่ในลิงก์เท่านั้น ฐานเก็บค่าแฮช · เครื่องที่สร้างจำไว้ให้คัดลอกซ้ำได้ */
-    const LINK = 'wms:team:' + (A.demo ? 'demo:' : '') + 'scan:link', mem = (v) => { try { if (v === undefined) return JSON.parse(G.localStorage.getItem(LINK) || 'null'); if (v) G.localStorage.setItem(LINK, JSON.stringify(v)); else G.localStorage.removeItem(LINK); } catch (e) { /* จำไม่ได้ก็คัดลอกได้ตอนสร้าง */ } return null; };
-    const url = (k) => new G.URL('send.html' + (A.demo ? '?team=demo' : ''), G.location.href.split(/[?#]/)[0]).href + '#k=' + k;
-    async function drawLink(get) {
-      if (!A.head) return; $('s-link').hidden = false;
-      if (get || !link) { link = link || {}; try { link = await A.api.link(); } catch (e) { link = { err: /PGRST20|42883/.test(e.code || '') ? 'ฐานข้อมูลยังไม่ได้เปิดใช้ส่วนนี้' : e.message }; } }
-      const m = mem(), same = m && link.at && Math.abs(Date.parse(m.at) - Date.parse(link.at)) < 1000;
-      put('s-link', '<h3>ลิงก์ให้ 3PL อัปไฟล์เอง <span>' + (link.err ? '' : link.at ? 'เปิดอยู่ ตั้งแต่ ' + C.dm(C.dayOf(link.at)) + ' ' + C.hm(link.at) + (link.used ? ' · ส่งล่าสุด ' + C.dm(C.dayOf(link.used)) + ' ' + C.hm(link.used) : ' · ยังไม่มีใครส่ง') : 'ยังไม่เปิด') + '</span></h3><div class="pad">' + (link.err ? '<p class="warn">' + esc(link.err) + '</p>' : '<p class="muted">ข้อมูลไม่ครบ ส่งไม่ได้ ต้องแก้ก่อน · ส่งแล้วยังไม่เข้าระบบ จนกว่าทีมเรากดรับ · ไม่มีลิงก์ก็โหลดไฟล์เองได้เหมือนเดิม</p>' +
-        (same ? '<input class="inp sc-code" readonly value="' + esc(url(m.k)) + '" aria-label="ลิงก์ให้ 3PL">' : link.at ? '<p>ลิงก์เต็มอยู่ในเครื่องที่สร้าง ถ้าหาไม่เจอให้สร้างใหม่ ลิงก์เดิมจะใช้ไม่ได้</p>' : '') +
-        '<div class="sc-row">' + (same ? btn('lcopy', 'คัดลอกลิงก์', '', 'pri') : '') + btn('lnew', link.at ? 'สร้างลิงก์ใหม่' : 'เปิดลิงก์', '', link.at ? '' : 'pri') + (link.at ? btn('loff', 'ปิดลิงก์') : '') + '</div>') + '</div>');
+    /* ลิงก์ให้คนนอก 2 อัน: 3PL อัปไฟล์ · โลจิสแจ้งยกเลิก — รหัสเต็มอยู่ในลิงก์เท่านั้น ฐานเก็บค่าแฮช · เครื่องที่สร้างจำไว้ให้คัดลอกซ้ำได้ */
+    const LINK = { send: { api: 'link', page: 'send.html', box: 's-link', key: 'scan:link', t: 'ลิงก์ให้ 3PL อัปไฟล์เอง', none: 'ยังไม่มีใครส่ง', used: 'ส่งล่าสุด ', p: 'ข้อมูลไม่ครบ ส่งไม่ได้ ต้องแก้ก่อน · ส่งแล้วยังไม่เข้าระบบ จนกว่าทีมเรากดรับ · ไม่มีลิงก์ก็โหลดไฟล์เองได้เหมือนเดิม' },
+      tell: { api: 'tellLink', page: 'tell.html', box: 's-tell', key: 'scan:tell', t: 'ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน', none: 'ยังไม่มีใครแจ้ง', used: 'แจ้งล่าสุด ', p: 'ยกเลิกกับเลื่อน มีผลทันที ไม่ต้องรอเรากด · กลับมาส่ง ต้องให้เรารับก่อน · แจ้งผิด กดคืนได้ที่แท็บภาพรวม · โลจิสไม่ใช้ลิงก์ก็วางแชทได้เหมือนเดิม' } }, links = {};
+    const mem = (w, v) => { const K = 'wms:team:' + (A.demo ? 'demo:' : '') + LINK[w].key; try { if (v === undefined) return JSON.parse(G.localStorage.getItem(K) || 'null'); if (v) G.localStorage.setItem(K, JSON.stringify(v)); else G.localStorage.removeItem(K); } catch (e) { /* จำไม่ได้ก็คัดลอกได้ตอนสร้าง */ } return null; };
+    const url = (w, k) => new G.URL(LINK[w].page + (A.demo ? '?team=demo' : ''), G.location.href.split(/[?#]/)[0]).href + '#k=' + k;
+    async function drawLink(w) {
+      if (!A.head) return; const o = LINK[w], at = (t) => C.dm(C.dayOf(t)) + ' ' + C.hm(t), x = ' data-w="' + w + '"'; $(o.box).hidden = false;
+      if (!links[w]) { links[w] = {}; try { links[w] = await A.api[o.api](); } catch (e) { links[w] = { err: /PGRST20|42883/.test(e.code || '') ? 'ฐานข้อมูลยังไม่ได้เปิดใช้ส่วนนี้' : e.message }; } }
+      const link = links[w], m = mem(w), same = m && link.at && Math.abs(Date.parse(m.at) - Date.parse(link.at)) < 1000;
+      put(o.box, '<h3>' + o.t + ' <span>' + (link.err ? '' : link.at ? 'เปิดอยู่ ตั้งแต่ ' + at(link.at) + ' · ' + (link.used ? o.used + at(link.used) : o.none) : 'ยังไม่เปิด') + '</span></h3><div class="pad">' + (link.err ? '<p class="warn">' + esc(link.err) + '</p>' : '<p class="muted">' + o.p + '</p>' +
+        (same ? '<input class="inp sc-code" readonly value="' + esc(url(w, m.k)) + '" aria-label="' + o.t + '">' : link.at ? '<p>ลิงก์เต็มอยู่ในเครื่องที่สร้าง ถ้าหาไม่เจอให้สร้างใหม่ ลิงก์เดิมจะใช้ไม่ได้</p>' : '') +
+        '<div class="sc-row">' + (same ? btn('lcopy', 'คัดลอกลิงก์', x, 'pri') : '') + btn('lnew', link.at ? 'สร้างลิงก์ใหม่' : 'เปิดลิงก์', x, link.at ? '' : 'pri') + (link.at ? btn('loff', 'ปิดลิงก์', x) : '') + '</div>') + '</div>');
     }
-    async function setLink(k) { try { link = await A.api.link(k); mem(k ? { k, at: link.at } : null); await drawLink(); if (k) A.copy(url(k), 'เปิดลิงก์แล้ว คัดลอกให้แล้ว วางส่งได้เลย'); else A.toast('ปิดลิงก์แล้ว'); } catch (e) { A.toast(e.message, true); } }
+    async function setLink(w, k) { try { links[w] = await A.api[LINK[w].api](k); mem(w, k ? { k, at: links[w].at } : null); await drawLink(w); if (k) A.copy(url(w, k), 'เปิดลิงก์แล้ว คัดลอกให้แล้ว วางส่งได้เลย'); else A.toast('ปิดลิงก์แล้ว'); } catch (e) { A.toast(e.message, true); } }
     const secret = () => Array.from(G.crypto.getRandomValues(new Uint8Array(24)), (x) => (x % 36).toString(36)).join('') + C.uid().slice(0, 8);
     function drawLast() { const f = A.y.st().files; put('f-last', f.length ? '<h3>โหลดล่าสุด</h3>' + f.map((x) => '<div class="sc-rw"><span class="num">' + C.dm(C.dayOf(x.at)) + ' ' + C.hm(x.at) + '</span><span class="tx">' + esc(x.name) + '</span><span class="r muted">' + esc(x.by) + '</span></div>').join('') : ''); }
 
@@ -176,16 +194,18 @@
       post: (b) => { const id = b.dataset.id, u = C.byId(db(), id); A.dlg('เลื่อนส่ง ' + code(u ? u.code : id), '<form id="p-form" data-id="' + esc(id) + '"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="p-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้ · ถึงวันแล้วใบกลับมาตรวจได้เอง</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง</button></div></form>'); },
       match: (b) => match(b.dataset.code), skip: (b) => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เก็บแล้ว'), unmatch: (b) => A.sure(b, () => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เลิกจับคู่แล้ว')),
       domatch: async (b) => { b.disabled = true; if (await A.run((api, rev) => api.match(b.dataset.code, b.dataset.k, rev), 'จับคู่แล้ว ยิงใหม่ได้เลย')) A.close(); else b.disabled = false; },
-      chat: (b) => { const k = b.dataset.k, L = C.codesIn($('a-chat').value); if (k === 'post') { const h = C.findAll(db(), L).hit.length; A.dlg('เลื่อนส่ง ' + h + ' ใบ', '<form id="c-form"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="c-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง ' + h + ' ใบ</button></div></form>'); return; } A.sure(b, () => { if (k === 'restore') C.findAll(db(), L).hit.filter(C.dead).forEach((u) => C.emit(db(), A.st, A.now(), 'restore', u.id)); else C.change(db(), A.st, L, k, '', A.now()); chatDone(); }); },
+      ttake: noteDo('take', 'รับแล้ว กลับมาส่ง'), tdrop: noteDo('drop', 'จดแล้วว่าไม่รับ'), tundo: noteDo('undo', 'คืนแล้ว'), tall: () => { tall = true; drawTold(); }, tfind: (b) => seek(b.dataset.k),
+      chat: (b) => { const k = b.dataset.k, L = C.codesIn($('a-chat').value), F = C.findAll(db(), L), save = later(F.miss); if (k === 'post') { const h = F.hit.length; A.dlg('เลื่อนส่ง ' + h + ' ใบ' + (save.length ? ' จำไว้ ' + save.length + ' เลข' : ''), '<form id="c-form"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="c-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง</button></div></form>'); return; } A.sure(b, () => { if (k === 'restore') C.findAll(db(), L).hit.filter(C.dead).forEach((u) => C.emit(db(), A.st, A.now(), 'restore', u.id)); else C.change(db(), A.st, L, k, '', A.now()); chatDone(k, k === 'restore' ? [] : save, ''); }); },
       seek: (b) => { const v = b.closest('.sc-clip').querySelector('video'); v.currentTime = +b.dataset.t; v.play().catch(() => {}); },
       fgo: go, fno: () => { file = null; turn++; gate.clear(); $('f-out').innerHTML = ''; }, ftem: () => take(async () => [G.ScanDemo.tem(A.today())], 'tem-ตัวอย่าง.xlsx'), fvan: () => take(async () => [G.ScanDemo.van(A.today())], 'รถบริษัท-ตัวอย่าง.xlsx'), fbox: openBox, fdrop: (b) => A.sure(b, async () => { try { await A.api.inbox(b.dataset.id, true); await A.y.pull(); A.toast('ลบแล้ว'); } catch (e) { A.toast(e.message, true); } }), fcopy: (b) => A.copy(b.dataset.t),
-      lcopy: () => A.copy(url(mem().k), 'คัดลอกลิงก์แล้ว'), lnew: (b) => (link.at ? A.sure(b, () => setLink(secret())) : setLink(secret())), loff: (b) => A.sure(b, () => setLink('')), fdemo: () => take(async () => [G.ScanDemo.sheet(db().L, A.today(), C.dayOf(A.now() + 2 * 864e5))], 'ออเดอร์-รอบสอง.xlsx'),
+      lcopy: (b) => A.copy(url(b.dataset.w, mem(b.dataset.w).k), 'คัดลอกลิงก์แล้ว'), lnew: (b) => { const w = b.dataset.w; if (links[w].at) A.sure(b, () => setLink(w, secret())); else setLink(w, secret()); }, loff: (b) => A.sure(b, () => setLink(b.dataset.w, '')), fdemo: () => take(async () => [G.ScanDemo.sheet(db().L, A.today(), C.dayOf(A.now() + 2 * 864e5))], 'ออเดอร์-รอบสอง.xlsx'),
       try: () => { G.ScanSnd.play('bad'); G.ScanSnd.say('ผิดไซซ์'); }, dir: () => A.cam.pick(), bads: async () => A.copy(JSON.stringify(await A.box.bads())),
     };
-    function chatDone() { $('a-chat').value = ''; chat(); A.toast('จดแล้ว ส่งถึงทุกเครื่องเอง'); A.paint(); }
+    /** เลขที่จำไม่สำเร็จ (เน็ตหลุด) ค้างในช่องไว้ให้กดใหม่ */
+    async function chatDone(k, miss, to) { $('a-chat').value = miss.join('\n'); chat(); A.toast('จดแล้ว ส่งถึงทุกเครื่องเอง'); A.paint(); if (miss.length && await remember(k, miss, to) && $('a-chat').value === miss.join('\n')) { $('a-chat').value = ''; chat(); } }
     function submit(f) {
       if (f.id === 'p-form') { const id = f.dataset.id, to = $('p-to').value; A.emit('set-post', id, to ? { x: { to } } : {}); story(id); }
-      else if (f.id === 'c-form') { C.change(db(), A.st, C.codesIn($('a-chat').value), 'post', $('c-to').value, A.now()); A.close(); chatDone(); }
+      else if (f.id === 'c-form') { const L = C.codesIn($('a-chat').value), save = later(C.findAll(db(), L).miss), to = $('c-to').value; C.change(db(), A.st, L, 'post', to, A.now()); A.close(); chatDone('post', save, to); }
       else if (f.id === 'a-find') find();
       else if (f.id === 's-form') { const t = {}; f.querySelectorAll('[data-car]').forEach((i) => { if (i.value) t[i.dataset.car] = i.value; }); const c = C.up($('s-cart').value).split(/[\s,]+/).filter(Boolean); if (c.some((x) => !/^[A-Z0-9]{1,6}$/.test(x)) || c.length > 8) { G.fieldErr('#s-cart', 'ใช้ตัวอังกฤษหรือเลข คั่นด้วยเว้นวรรค ไม่เกิน 8 ขนาด'); return; } A.run((api, rev) => api.conf({ trucks: t, cartons: c, keep: +$('s-days').value }, rev), 'บันทึกแล้ว'); }
     }
@@ -209,9 +229,9 @@
     /** เปิดมาจากแท็บส่งผิดในสมุดกะ (#find=เลขออเดอร์) */
     const seek = (code) => { $('a-q').value = code; looking = false; find().then(() => { if (!looking) $('a-find').scrollIntoView({ block: 'start' }); }); };      // หลายกล่อง = พาไปที่รายการ
 
-    return { match, story, closed, submit, look, seek,
+    return { match, story, closed, submit, look, seek, told,
       act: (k, b) => { if (ACT[k]) ACT[k](b); },
-      paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = $('f-van').hidden = !A.demo; } else if (v === 'set') { setup(); if (link) drawLink(); else drawLink(true); } } };
+      paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (A.lead) drawTold(); if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = $('f-van').hidden = !A.demo; } else if (v === 'set') { setup(); drawLink('send'); drawLink('tell'); } } };
   }
   G.ScanHead = { create };
 })(window);

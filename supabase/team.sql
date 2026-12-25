@@ -4015,6 +4015,7 @@ end $$;
 --   • อ่านได้ทุกสิทธิ์ในทีม · ยิง / โหลดไฟล์: หัวหน้า หัวหน้ากะ พนักงาน · ยกเลิก / เลื่อน / คืนใบ / ตรวจใหม่ / จับคู่บาร์โค้ด:
 --     หัวหน้า หัวหน้ากะ · ตั้งค่า: หัวหน้า
 --   • 3PL อัปไฟล์เองผ่านลิงก์ได้ (team_v26_scan_send · หน้า scan/send.html) เข้า scan_inbox รอทีมเรากดรับ ไม่แตะใบเอง
+--   • โลจิสแจ้งยกเลิก / เลื่อนเองผ่านอีกลิงก์ (team_v28_scan_tell · หน้า scan/tell.html) หยุดใบทันที เลขที่ยังไม่เข้าระบบจำไว้ใน scan_note
 --   • สมุดกะ / ส่งผิด / หน้าวันนี้ อ่านยอดรายวันกับที่เครื่องยิงจับได้ผ่าน scan_day (team_v27_scan_day · หน้า public/team/team-scan.js)
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
@@ -4116,9 +4117,39 @@ create table if not exists public.scan_inbox (
   p    jsonb not null                                                 -- {labels, names, warn} คัดเฉพาะช่องที่รู้จัก ไม่มีข้อมูลลูกค้า
 );
 create index if not exists scan_inbox_at on public.scan_inbox (at desc);
+-- ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน (team_v28_scan_tell) — แยกจากลิงก์อัปไฟล์ ปิดคนละที่
+create table if not exists public.scan_tell_key (
+  id      boolean primary key default true check (id),
+  hash    text not null,
+  at      timestamptz not null default now(),
+  by      text not null default '',
+  used_at timestamptz
+);
+-- เรื่องที่แจ้ง 1 เลข = 1 แถว · bid = กดแจ้งครั้งเดียวกัน · เก็บ 30 วัน
+create table if not exists public.scan_note (
+  bid    uuid not null,
+  code   text not null check (length(code) between 4 and 60),         -- เลขที่แจ้ง (Tracking / ออเดอร์)
+  at     timestamptz not null default now(),
+  who    text not null default '' check (length(who) <= 40),          -- ชื่อที่คนแจ้งพิมพ์เอง
+  own    boolean not null default false,                              -- ทีมเราจดเองจากแชท
+  act    text not null check (act in ('cancel', 'post', 'back')),
+  to_day date,
+  ids    text[] not null default '{}',                                -- ใบที่โดน · ว่าง = ยังไม่มีในระบบ รอไฟล์
+  r      text not null,                                               -- ผลตอนแจ้ง (ดู scan_tell_do)
+  st     text not null check (st in ('on', 'ask', 'off')),            -- on มีผลอยู่ · ask ขอกลับมาส่ง รอรับ · off จบแล้ว
+  fin    text not null default '',                                    -- จบเพราะ new แจ้งใหม่แทน · undo คืนแล้ว · took รับกลับมาส่ง · no ไม่รับ
+  by     text not null default '',
+  by_at  timestamptz,
+  rev    bigint not null,
+  primary key (bid, code)
+);
+create index if not exists scan_note_code on public.scan_note (code) where st <> 'off';
+create index if not exists scan_note_at on public.scan_note (at desc);
 alter table public.scan_link enable row level security;
 alter table public.scan_inbox enable row level security;
-revoke all on public.scan_link, public.scan_inbox from anon, authenticated;
+alter table public.scan_tell_key enable row level security;
+alter table public.scan_note enable row level security;
+revoke all on public.scan_link, public.scan_inbox, public.scan_tell_key, public.scan_note from anon, authenticated;
 
 create table if not exists public.scan_file (
   id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
@@ -4189,7 +4220,9 @@ begin
       (select * from public.scan_file where v = 0 or rev > v order by at desc limit 5) f), '[]'::jsonb),
     'inbox', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'at', i.at, 'who', i.who, 'name', i.name, 'n', i.n,      -- ที่ยังไม่รับทุกไฟล์ เรียงตามที่ส่ง · old = ส่งก่อนอันที่รับล่าสุด
         'old', coalesce(i.at < (select max(c.at) from public.scan_inbox c join public.scan_file f on f.id = c.id), false)) order by i.at) from
-      (select * from public.scan_inbox b where b.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = b.id) order by b.at limit 20) i), '[]'::jsonb));
+      (select * from public.scan_inbox b where b.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = b.id) order by b.at limit 20) i), '[]'::jsonb),
+    'notes', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', t.bid, 'c', t.code, 'at', t.at, 'who', t.who, 'own', t.own, 'act', t.act, 'to', t.to_day, 'ids', t.ids, 'r', t.r, 'st', t.st, 'fin', t.fin, 'by', t.by)) order by t.at desc, t.code collate "C") from      -- เรื่องที่โลจิสแจ้ง (เฉพาะที่เปลี่ยน)
+      (select * from public.scan_note n where n.rev > v and (v > 0 or n.st = 'ask' or n.at > now() - interval '3 days' or (n.st = 'on' and cardinality(n.ids) = 0)) order by n.at desc, n.code collate "C" limit 200) t), '[]'::jsonb));
 end $$;
 
 -- ส่งเหตุการณ์ที่ค้าง + รับของที่เปลี่ยน ในคำสั่งเดียว
@@ -4335,14 +4368,14 @@ end $$;
 
 -- โหลดไฟล์ออเดอร์ · p = {id, name, dry, day, labels: [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note}], names: {รหัส: ชื่อ}}
 -- dry = ดูก่อนว่าจะเกิดอะไร ยังไม่ลง · → {add, can, post, back, chg, late, pull, hand, gone, bad: [id…], same: n} + ของที่เปลี่ยน (ถ้าลงจริง)
---   late = ของในใบเปลี่ยนแต่ตรวจไปแล้ว (ไม่ล้าง รอหัวหน้า) · hand = เราเคยกดยกเลิก / เลื่อนเอง ไฟล์คืนให้ไม่ได้ · gone = ไม่มีในไฟล์นี้ เก็บไว้เหมือนเดิม
+--   told = โลจิสแจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า หยุดไว้ให้ · late = ของในใบเปลี่ยนแต่ตรวจไปแล้ว (ไม่ล้าง รอหัวหน้า) · hand = เราเคยกดยกเลิก / เลื่อนเอง ไฟล์คืนให้ไม่ได้ · gone = ไม่มีในไฟล์นี้ เก็บไว้เหมือนเดิม
 create or replace function public.scan_load(p jsonb, p_rev bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   m public.team_members := team_private.scan_me(); v_dry boolean := coalesce((p ->> 'dry')::boolean, false); v_rev bigint; v_fid uuid;
   d date := team_private.bkk(now()); x jsonb; o public.scan_label; v_items jsonb; v_id text; v_st text; v_to date; v_day date; v_car text;
   a_add text[] := '{}'; a_can text[] := '{}'; a_post text[] := '{}'; a_back text[] := '{}'; a_chg text[] := '{}'; a_late text[] := '{}';
-  a_pull text[] := '{}'; a_hand text[] := '{}'; a_bad text[] := '{}'; a_all text[] := '{}'; a_car text[] := '{}'; v_same integer := 0; v_new text; v_done jsonb; v_keep integer;
+  a_pull text[] := '{}'; a_hand text[] := '{}'; a_bad text[] := '{}'; a_all text[] := '{}'; a_car text[] := '{}'; v_same integer := 0; v_new text; v_done jsonb; v_keep integer; a_told text[] := '{}'; w public.scan_note; v_so text;
 begin
   if jsonb_typeof(p -> 'labels') is distinct from 'array' or jsonb_array_length(p -> 'labels') not between 1 and 3000 then
     raise exception 'ไฟล์ต้องมี 1–3000 ใบ' using errcode = 'P0001'; end if;
@@ -4371,12 +4404,20 @@ begin
     end if;
     select * into o from public.scan_label where id = v_id;
     if not found then
-      if v_st = 'cancel' then a_can := a_can || v_id; elsif v_st = 'post' then a_post := a_post || v_id; else a_add := a_add || v_id; end if;
+      v_so := left(upper(btrim(coalesce(x ->> 'so', ''))), 60); w := null;
+      if v_st = 'wait' then w := team_private.scan_told(v_id, upper(btrim(x ->> 'code')), v_so); end if;
+      if w.bid is not null then a_told := a_told || v_id; v_st := w.act; v_to := w.to_day;                      -- แจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า
+      elsif v_st = 'cancel' then a_can := a_can || v_id; elsif v_st = 'post' then a_post := a_post || v_id; else a_add := a_add || v_id; end if;
       if not v_dry then
         insert into public.scan_label (id, code, so, car, lab, truck, day, items, multi, boxes, st, to_day, src, note, rev)
-          values (v_id, upper(btrim(x ->> 'code')), left(upper(btrim(coalesce(x ->> 'so', ''))), 60), v_car, left(coalesce(x ->> 'lab', ''), 40), left(coalesce(x ->> 'truck', ''), 60),
+          values (v_id, upper(btrim(x ->> 'code')), v_so, v_car, left(coalesce(x ->> 'lab', ''), 40), left(coalesce(x ->> 'truck', ''), 60),
             v_day, v_items, coalesce((x ->> 'multi')::boolean, false), case when (x ->> 'multi')::boolean then '[{}]'::jsonb end, v_st, v_to,
-            case v_st when 'wait' then '' else 'file' end, left(coalesce(x ->> 'note', ''), 200), v_rev);
+            case when w.bid is not null then 'hand' when v_st = 'wait' then '' else 'file' end, left(coalesce(x ->> 'note', ''), 200), v_rev);
+        if w.bid is not null then
+          update public.scan_note set ids = ids || v_id, rev = v_rev where bid = w.bid and code = w.code;
+          insert into public.scan_ev (id, label, k, x, sn, by, t) values (gen_random_uuid(), v_id, 'set-' || v_st, jsonb_strip_nulls(jsonb_build_object('src', 'tell', 'to', v_to)),
+            left(case when w.own then w.who else 'โลจิส ' || w.who end, 30), w.who, w.at);
+        end if;
       end if;
       continue;
     end if;
@@ -4423,7 +4464,7 @@ begin
     end if;
   end loop;
 
-  v_done := jsonb_build_object('add', a_add, 'can', a_can, 'post', a_post, 'back', a_back, 'chg', a_chg, 'late', a_late, 'pull', a_pull, 'hand', a_hand, 'bad', a_bad, 'same', v_same,
+  v_done := jsonb_build_object('add', a_add, 'can', a_can, 'post', a_post, 'back', a_back, 'chg', a_chg, 'late', a_late, 'pull', a_pull, 'hand', a_hand, 'told', a_told, 'bad', a_bad, 'same', v_same,
     'gone', coalesce((select jsonb_agg(l.id order by l.id collate "C") from public.scan_label l
       where l.st in ('wait', 'hold') and l.day between d - 7 and d and l.car = any (a_car) and l.id <> all (a_all)), '[]'::jsonb));
   if v_dry then return jsonb_build_object('sum', v_done); end if;
@@ -4600,6 +4641,183 @@ end $$;
 revoke execute on function public.scan_link_set(text), public.scan_inbox_get(uuid, boolean), public.scan_send(text, jsonb) from public, anon, authenticated;
 grant execute on function public.scan_link_set(text), public.scan_inbox_get(uuid, boolean) to authenticated;
 grant execute on function public.scan_send(text, jsonb) to anon, authenticated;
+
+-- ── ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อนเอง (team_v28_scan_tell) ───────────────────────
+--   แจ้งแล้วมีผลทันที ไม่รอทีมเรากดรับ (หยุดผิดยังแก้ได้ ส่งผิดแก้ไม่ได้) · ขอกลับมาส่ง = รอหัวหน้า / หัวหน้ากะรับ
+--   เลขที่ยังไม่อยู่ในระบบ จำไว้ 14 วัน ไฟล์เข้าเมื่อไรหยุดให้เอง (scan_load) · ทีมเรากดคืนได้ทุกรายการ
+-- จัดเลขที่ส่งมา: ตัวใหญ่ ไม่ซ้ำ เรียงตามที่ส่ง · ผิดรูปแบบแม้เลขเดียว = null
+create or replace function team_private.scan_codes(p jsonb) returns text[]
+language plpgsql immutable set search_path = '' as $$
+declare r text[];
+begin
+  if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) not between 1 and 100 then return null; end if;
+  if exists (select 1 from jsonb_array_elements_text(p) v where upper(btrim(coalesce(v, ''))) !~ '^[A-Z0-9][A-Z0-9/_.#-]{3,59}$') then return null; end if;
+  select array_agg(y.c order by y.o) into r from (select upper(btrim(a.v)) c, min(a.o) o from jsonb_array_elements_text(p) with ordinality a(v, o) group by 1) y;
+  return r;
+end $$;
+
+-- ใบนี้มีคนแจ้งยกเลิก / เลื่อนค้างไว้ไหม (ใช้ตอนใบใหม่เข้ามากับไฟล์) · ใบเดิมของเรื่องนั้นถูกคืนไปหมดแล้ว = ไม่มีผลแล้ว
+create or replace function team_private.scan_told(p_id text, p_code text, p_so text) returns public.scan_note
+language sql stable security definer set search_path = '' as $$
+  select t from public.scan_note t
+    where t.st = 'on' and t.act <> 'back' and t.code in (p_id, p_code, p_so) and t.at > now() - interval '14 days'
+      and (t.to_day is null or t.to_day > team_private.bkk(now()))
+      and (cardinality(t.ids) = 0 or exists (select 1 from public.scan_label l where l.id = any (t.ids) and l.st in ('cancel', 'post')))
+    order by t.at desc, t.code collate "C" limit 1
+$$;
+
+-- ทำตามที่แจ้งทีละเลข · p_rev ว่าง = ดูก่อน ไม่แตะอะไร · → [{c: เลข, r, n: กี่ใบ}] (ดูก่อนมี st / to = สถานะตอนนี้ ถ้าไม่ส่งอยู่แล้ว)
+--   r: stop ยังไม่แพ็ก หยุดทัน · pull หยิบหรือแพ็กแล้ว ต้องดึงออก · same เป็นแบบนั้นอยู่แล้ว · sent ตรวจจบไปวันก่อน ไม่แตะ · wait ยังไม่มีในระบบ จำไว้
+--      ask ขอกลับมาส่ง รอรับ · live ยังส่งตามปกติอยู่ · none ไม่มีอะไรให้คืน
+-- กติกาหยุดใบ = set-cancel / set-post ใน scan_sync (เทสต์เทียบกับ ScanCore.apply)
+create or replace function team_private.scan_tell_do(p_bid uuid, p_who text, p_own boolean, p_act text, p_to date, p_codes text[], p_rev bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare c text; l public.scan_label; o public.scan_note; d date := team_private.bkk(now()); v_ids text[]; v_n integer; v_live integer; v_pull boolean; v_new boolean; v_r text; v_st text; v_to date; v_out jsonb := '[]'::jsonb;
+begin
+  foreach c in array p_codes loop
+    v_ids := '{}'; v_n := 0; v_live := 0; v_pull := false; v_new := false; v_st := null; v_to := null;
+    for l in select * from public.scan_label x where x.code = c or x.so = c or x.id = c order by x.id collate "C" loop
+      v_n := v_n + 1;
+      if l.st in ('cancel', 'post') then v_st := l.st; v_to := l.to_day; else v_live := v_live + 1; end if;
+      if p_act = 'back' then
+        if l.st in ('cancel', 'post') then v_ids := v_ids || l.id; end if;
+        continue;
+      end if;
+      if l.st = 'done' and greatest(l.day, team_private.bkk(l.at)) < d then continue; end if;
+      v_ids := v_ids || l.id;
+      if l.st = p_act and l.to_day is not distinct from p_to then continue; end if;
+      v_new := true; l.pull := l.pull or l.st = 'done' or team_private.scan_have(l.got) > 0; v_pull := v_pull or l.pull;
+      if p_rev is not null then
+        update public.scan_label set st = p_act, src = 'hand', pull = l.pull, why = '', open = null, open_by = '', to_day = p_to, rev = p_rev, up_at = now() where id = l.id;
+        insert into public.scan_ev (id, label, k, x, sn, by, t)
+          values (gen_random_uuid(), l.id, 'set-' || p_act, jsonb_strip_nulls(jsonb_build_object('src', 'tell', 'to', p_to)), left(case when p_own then p_who else 'โลจิส ' || p_who end, 30), p_who, now());
+      end if;
+    end loop;
+    if v_n = 0 then
+      select * into o from public.scan_note t where t.code = c and t.st = 'on' and t.act <> 'back' and cardinality(t.ids) = 0 order by t.at desc limit 1;
+      if found then v_st := o.act; v_to := o.to_day; end if;
+    end if;
+    v_r := case when p_act = 'back' then case when cardinality(v_ids) > 0 or (v_n = 0 and v_st is not null) then 'ask' when v_n > 0 then 'live' else 'none' end
+      when v_n = 0 then 'wait' when v_pull then 'pull' when v_new then 'stop' when cardinality(v_ids) > 0 then 'same' else 'sent' end;
+    if p_rev is not null then
+      if v_r not in ('sent', 'live', 'none') then                            -- แจ้งเรื่องเดิมใหม่ = ของเก่าจบ เหลืออันล่าสุดอันเดียว
+        update public.scan_note t set st = 'off', fin = 'new', rev = p_rev where t.st = case when p_act = 'back' then 'ask' else t.st end and t.st <> 'off'
+          and (t.code = c or (cardinality(t.ids) > 0 and t.ids <@ v_ids));
+      end if;
+      insert into public.scan_note (bid, code, who, own, act, to_day, ids, r, st, rev)
+        values (p_bid, c, p_who, p_own, p_act, p_to, v_ids, v_r, case when v_r in ('sent', 'live', 'none') then 'off' when p_act = 'back' then 'ask' else 'on' end, p_rev);
+    end if;
+    v_out := v_out || jsonb_strip_nulls(jsonb_build_object('c', c, 'r', v_r, 'n', v_n,
+      'st', case when p_rev is null and v_live = 0 then v_st end, 'to', case when p_rev is null and v_live = 0 then v_to end));
+  end loop;
+  if p_rev is not null then delete from public.scan_note where at < now() - interval '30 days'; end if;
+  return v_out;
+end $$;
+
+-- ก้อนที่ส่งมา → {act, to, codes, bid} ที่ใช้ได้ · ผิด = บอกเป็นไทย
+create or replace function team_private.scan_tell_in(p jsonb, p_dry boolean) returns jsonb
+language plpgsql stable set search_path = '' as $$
+declare v_codes text[] := team_private.scan_codes(p -> 'codes'); v_to date; d date := team_private.bkk(now());
+begin
+  if v_codes is null then raise exception 'ใส่เลขออเดอร์หรือเลขพัสดุ ครั้งละ 1–100 เลข' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'act', '') not in ('cancel', 'post', 'back') or (not p_dry and coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') then
+    raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if p ->> 'act' = 'post' and coalesce(p ->> 'to', '') ~ '^\d{4}-\d\d-\d\d$' then v_to := (p ->> 'to')::date; end if;
+  if v_to <= d or v_to > d + 90 then raise exception 'วันส่งใหม่ต้องเป็นพรุ่งนี้เป็นต้นไป ไม่เกิน 90 วัน' using errcode = 'P0001'; end if;
+  return jsonb_build_object('codes', to_jsonb(v_codes), 'to', v_to);
+end $$;
+
+-- ผลของก้อนที่ลงไปแล้ว (ส่งซ้ำได้คำตอบเดิม)
+create or replace function team_private.scan_tell_got(p_bid uuid, p_codes text[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('c', t.code, 'r', t.r, 'n', cardinality(t.ids)) order by array_position(p_codes, t.code), t.code), '[]'::jsonb) from public.scan_note t where t.bid = p_bid
+$$;
+
+-- เปิด / เปลี่ยน / ปิดลิงก์ (หัวหน้า) · ไม่ส่งรหัส = ดูสถานะ · '' = ปิด
+create or replace function public.scan_tell_set(p_token text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(true); k text := btrim(p_token);
+begin
+  if m.role <> 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = '42501'; end if;
+  if k = '' then delete from public.scan_tell_key where id;
+  elsif k is not null then
+    if length(k) not between 24 and 200 then raise exception 'รหัสลิงก์สั้นไป' using errcode = 'P0001'; end if;
+    insert into public.scan_tell_key (hash, by) values (public.team_hash(k), m.name)
+      on conflict (id) do update set hash = excluded.hash, by = excluded.by, at = now(), used_at = null;
+  end if;
+  return coalesce((select jsonb_build_object('at', l.at, 'by', l.by, 'used', l.used_at) from public.scan_tell_key l where l.id), '{}'::jsonb);
+end $$;
+
+-- คนนอกที่มีลิงก์ · p ว่าง = เปิดหน้า · p = {id, who, act: cancel | post | back, to: วันใหม่, codes: [เลข]} = แจ้ง · p.dry = ดูสถานะก่อน
+--   → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} · list = ที่แจ้งไว้ 3 วันล่าสุด s = ตอนนี้เป็นอย่างไร (กติกาเดียวกับ ScanCore.noteNow)
+--   คนที่มีลิงก์เห็นแค่สถานะของเลขที่พิมพ์มาเอง ไม่เห็นรายการออเดอร์ ของในใบ ลูกค้า หรือชื่อคนในทีม
+create or replace function public.scan_tell(p_token text, p jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare h text; v jsonb; v_codes text[]; v_who text; v_bid uuid; v_rev bigint; v_res jsonb;
+begin
+  select hash into h from public.scan_tell_key where id;
+  if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if p is not null then
+    v := team_private.scan_tell_in(p, coalesce((p ->> 'dry')::boolean, false)); v_codes := array(select jsonb_array_elements_text(v -> 'codes'));
+    if coalesce((p ->> 'dry')::boolean, false) then return jsonb_build_object('res', team_private.scan_tell_do(null, '', false, p ->> 'act', (v ->> 'to')::date, v_codes, null)); end if;
+    v_who := left(btrim(coalesce(p ->> 'who', '')), 40); v_bid := (p ->> 'id')::uuid;
+    if v_who = '' then raise exception 'ใส่ชื่อคนแจ้งก่อน' using errcode = 'P0001'; end if;
+    update public.scan_state set rev = rev + 1 where id returning rev into v_rev;      -- ทุกเครื่องในทีมเห็นทันที + เข้าคิวทีละคำสั่ง
+    if not exists (select 1 from public.scan_note where bid = v_bid) then
+      if (select count(*) from public.scan_note where at > now() - interval '1 day' and not own) + cardinality(v_codes) > 300 then raise exception 'วันนี้แจ้งครบ 300 เลขแล้ว โทรหาทีม Outbound' using errcode = 'P0001'; end if;
+      perform team_private.scan_tell_do(v_bid, v_who, false, p ->> 'act', (v ->> 'to')::date, v_codes, v_rev);
+    end if;
+    v_res := team_private.scan_tell_got(v_bid, v_codes);
+    update public.scan_tell_key set used_at = now() where id;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object('res', v_res)) || jsonb_build_object('list', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('c', t.code, 'at', t.at, 'who', case when t.own then 'คลัง' else t.who end, 'act', t.act, 'to', t.to_day, 's',
+      case when t.act = 'back' then case when t.st = 'ask' then 'ask' when t.fin <> '' then t.fin else t.r end
+        when t.st = 'off' then case when t.fin <> '' then t.fin else t.r end
+        when cardinality(t.ids) = 0 then 'wait'
+        when exists (select 1 from public.scan_label l where l.id = any (t.ids) and l.pull and l.st in ('cancel', 'post')) then 'pull'
+        when not exists (select 1 from public.scan_label l where l.id = any (t.ids) and l.st in ('cancel', 'post')) then 'undo'
+        when t.r = 'pull' then 'out' else 'stop' end)) order by t.at desc, t.code collate "C")
+    from (select * from public.scan_note n where n.fin <> 'new' and n.at > now() - interval '3 days' order by n.at desc, n.code collate "C" limit 40) t), '[]'::jsonb));
+end $$;
+
+-- ทีมเราจัดการเรื่องที่แจ้ง (หัวหน้า / หัวหน้ากะ) · p = {op, b: รหัสก้อน, c: เลข, st, sn: เครื่องที่กด}
+--   op take = รับกลับมาส่ง · drop = ไม่รับ · undo = คืนที่แจ้งยกเลิก / เลื่อน · add = จำเลขจากแชทที่ยังไม่มีในระบบ {id, act, to, codes}
+--   คืนใบใช้เหตุการณ์ restore ของ scan_sync ตัวเดิม (กล่องยังไม่ถูกดึง = ใช้ต่อได้เลย) · กดซ้ำไม่มีผลเพิ่ม
+create or replace function public.scan_note_do(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(true); v_op text := coalesce(p ->> 'op', ''); v jsonb; v_codes text[]; v_bid uuid; v_rev bigint; t public.scan_note; v_ids text[] := '{}'; v_ev jsonb; v_res jsonb;
+begin
+  if v_op not in ('take', 'drop', 'undo', 'add') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op = 'add' then
+    v := team_private.scan_tell_in(p, false); v_codes := array(select jsonb_array_elements_text(v -> 'codes')); v_bid := (p ->> 'id')::uuid;
+    if p ->> 'act' = 'back' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+    update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+    if not exists (select 1 from public.scan_note where bid = v_bid) then perform team_private.scan_tell_do(v_bid, left(m.name, 40), true, p ->> 'act', (v ->> 'to')::date, v_codes, v_rev); end if;
+    v_res := team_private.scan_tell_got(v_bid, v_codes);
+    return team_private.scan_delta(p_rev) || jsonb_build_object('res', v_res);
+  end if;
+
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+  select * into t from public.scan_note where bid::text = p ->> 'b' and code = p ->> 'c';
+  if not found then raise exception 'ไม่พบเรื่องที่แจ้ง' using errcode = 'P0001'; end if;
+  if (v_op = 'undo') <> (t.act <> 'back') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if t.st <> 'off' then
+    if v_op <> 'drop' then
+      select coalesce(array_agg(l.id order by l.id collate "C"), '{}') into v_ids from public.scan_label l
+        where l.st in ('cancel', 'post') and case v_op when 'take' then l.code = t.code or l.so = t.code or l.id = t.code else l.id = any (t.ids) end;
+      select coalesce(jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'k', 'restore', 'l', i, 't', now(), 'st', coalesce(nullif(left(p ->> 'st', 40), ''), 'web'), 'sn', coalesce(p ->> 'sn', '')) order by i collate "C"), '[]'::jsonb) into v_ev from unnest(v_ids) i;
+      perform public.scan_sync(v_rev, v_ev);
+    end if;
+    update public.scan_note n set st = 'off', by = m.name, by_at = now(), rev = v_rev,
+        fin = case when n.bid = t.bid and n.code = t.code then case v_op when 'take' then 'took' when 'drop' then 'no' else 'undo' end else 'undo' end
+      where n.st <> 'off' and ((n.bid = t.bid and n.code = t.code) or (v_op = 'take' and n.act <> 'back' and (n.code = t.code or (cardinality(n.ids) > 0 and n.ids <@ v_ids))));
+  end if;
+  return team_private.scan_delta(p_rev);
+end $$;
+revoke execute on function public.scan_tell_set(text), public.scan_tell(text, jsonb), public.scan_note_do(jsonb, bigint) from public, anon, authenticated;
+grant execute on function public.scan_tell_set(text), public.scan_note_do(jsonb, bigint) to authenticated;
+grant execute on function public.scan_tell(text, jsonb) to anon, authenticated;
 
 revoke all on all functions in schema team_private from public;
 revoke execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),

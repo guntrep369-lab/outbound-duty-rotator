@@ -8,7 +8,7 @@
  * ScanBox.open(ชื่อ) → ที่เก็บในเครื่อง (IndexedDB · ใช้ไม่ได้ = จำในแรม)
  *   get(k) · set(k, v) · add(e) · all() · del([id]) · bad(e) · bads()
  * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}])}) → {db, st(), flush(), pull(), run(f), now(), stop()}
- *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), bars, rev, bad, msg}
+ *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), notes (ที่โลจิสแจ้ง ใหม่ก่อน · null = ฐานยังไม่มีส่วนนี้), bars, rev, bad, msg}
  */
 (function (G) {
   'use strict';
@@ -59,8 +59,8 @@
 
   async function open(o) {
     const api = o.api, box = o.box, clock = o.now || Date.now, wait = o.timer || ((f, ms) => setTimeout(f, ms));
-    const base = new Map(), bars = new Map();
-    let q = [], rev = 0, conf = {}, files = [], inbox = [], net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
+    const base = new Map(), bars = new Map(), told = new Map();
+    let q = [], rev = 0, conf = {}, files = [], inbox = [], tells = false, net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
     const db = C().create({ on: add });
 
     /* ── รวมของ ── */
@@ -92,6 +92,7 @@
       }
       if (d.conf) { conf = d.conf; db.cartons = {}; (conf.cartons || ['S', 'M', 'L']).forEach((c) => { db.cartons['BOX-' + c] = c; }); }
       if (d.inbox) inbox = d.inbox;
+      if (d.notes) { tells = true; if (d.full) told.clear(); d.notes.forEach((n) => told.set(n.b + n.c, n)); }
       if (d.full) files = d.files || []; else if (d.files && d.files.length) files = d.files.concat(files).slice(0, 5);
       if (d.now) { const k = Date.parse(d.now) - clock(); skew = Math.abs(k) > 3000 ? k : 0; }
       rev = d.rev;
@@ -102,9 +103,12 @@
       stm = wait(() => {
         stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
         base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
-        box.set('snap', { rev, full: true, conf, files, labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n })) }).catch(() => {});
+        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n })) }).catch(() => {});
       }, 1200);
     }
+
+    /** ที่โลจิสแจ้ง ใหม่ก่อน · จบแล้วเกิน 3 วันไม่ต้องจำ */
+    const talk = () => Array.from(told.values()).filter((n) => n.st === 'ask' || (n.st === 'on' && !n.ids.length) || Date.parse(n.at) > clock() - 3 * 864e5).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.c < b.c ? -1 : 1));
 
     /* ── คิว ── */
     function add(e) { q.push(e); box.add(e).catch(() => { msg = 'ที่เก็บในเครื่องเต็ม อย่าเพิ่งปิดหน้านี้'; }); plan(40); }
@@ -130,7 +134,7 @@
       const ids = merge(r); batch.forEach((e) => { if (e.l) ids.add(e.l); });
       draw(ids); keepSnap(); if (!q.length) solo = false;
       setNet('on');
-      if (ids.size || (r.bars || []).length || (r.items || []).length || batch.length) o.change('data');
+      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || batch.length) o.change('data');
       const say = why(no.filter((x) => !C().BAD.includes(x.e.k))); if (say.length && o.refuse) o.refuse(say);
       return true;
     }
@@ -161,7 +165,7 @@
     const off = api.onChange ? api.onChange(() => { clearTimeout(ptm); ptm = wait(flush, 180); }) : null;
     const poll = o.poll === 0 ? 0 : setInterval(flush, o.poll || 45000);
 
-    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, rev, bad: badN, bars: Array.from(bars.values()) }),
+    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, notes: tells ? talk() : null, rev, bad: badN, bars: Array.from(bars.values()) }),
       stop: () => { dead = true; clearInterval(poll); clearTimeout(tm); clearTimeout(ptm); if (off) off(); } };
   }
 

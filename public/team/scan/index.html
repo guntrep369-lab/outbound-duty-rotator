@@ -59,7 +59,7 @@ body{margin:0}
     <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย">
       <button type="button" class="mod-tab" data-page="scan">ตรวจ</button>
       <button type="button" class="mod-tab" data-page="wall">แยกช่อง</button>
-      <button type="button" class="mod-tab" data-page="all">ภาพรวม</button>
+      <button type="button" class="mod-tab" data-page="all">ภาพรวม<span class="sc-nb" id="a-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="file">โหลดไฟล์<span class="sc-nb" id="f-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
       <button type="button" class="mod-tab" data-page="set" data-more>ตั้งค่า</button>
@@ -90,6 +90,7 @@ body{margin:0}
     <div class="pan" id="a-chatp" hidden>
       <h3><label for="a-chat">โลจิสแจ้งในแชท</label></h3>
       <div class="pad"><textarea class="inp sc-code" id="a-chat" rows="3" placeholder="วางเลขใบ เลขออเดอร์ หรือข้อความทั้งก้อน"></textarea><div id="a-chatr"></div></div>
+      <div id="a-told"></div>
     </div>
   </div>
   <div class="pan">
@@ -131,6 +132,7 @@ body{margin:0}
     <div class="pan" id="s-cam"></div>
     <div class="pan" id="s-head" hidden><h3>ของทั้งทีม</h3><form class="pad" id="s-form"></form></div>
     <div class="pan" id="s-link" hidden></div>
+    <div class="pan" id="s-tell" hidden></div>
     <div class="pan" id="s-maps" hidden></div>
   </div>
 </section>

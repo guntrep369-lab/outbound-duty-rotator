@@ -495,6 +495,16 @@
     return r;
   }
 
+  /** เรื่องที่โลจิสแจ้ง 1 เลข ตอนนี้เป็นอย่างไร (กติกาเดียวกับ scan_tell ในฐาน) · get(เลขใบ) → ใบ
+   * wait รอไฟล์ · stop หยุดทัน · pull ต้องดึงกล่อง · out ดึงออกแล้ว · undo กลับมาส่งแล้ว · sent ส่งไปก่อนแล้ว · ask ขอกลับมาส่ง รอรับ · took รับแล้ว · no ไม่รับ · live / none ไม่มีอะไรให้คืน */
+  function noteNow(n, get) {
+    if (n.act === 'back') return n.st === 'ask' ? 'ask' : n.fin || n.r;
+    if (n.st === 'off') return n.fin || n.r;
+    const a = n.ids.map(get).filter(Boolean); if (!n.ids.length) return 'wait';
+    if (a.some((u) => u.pull && dead(u))) return 'pull';
+    return a.length && !a.some(dead) ? 'undo' : n.r === 'pull' ? 'out' : 'stop';
+  }
+
   /** ยอดของวันนั้นแยกตามขนส่ง · ค้างจากวันก่อน / ของวันหน้าแยกไว้ ไม่ปนยอดวันนี้ */
   function lanes(db, cars, today) {
     return cars.map((car) => {
@@ -553,5 +563,5 @@
   }
 
   G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, shelf, mode, lift, pick, maybe, boxes, say, trucks, SLOTS, base, idle, fits,
-    findAll, codesIn, change, lanes, byTruck, mins, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
+    findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

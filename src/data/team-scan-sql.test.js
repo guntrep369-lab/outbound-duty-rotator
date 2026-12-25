@@ -5,7 +5,7 @@ import { teamPg, SQL } from './team-pg.js';
 
 const U = (n) => '00000000-0000-4000-8000-00000000000' + n;
 const HEAD = U(1), LEAD = U(2), STAFF = U(3), VIEW = U(4), OUT = U(5), OFF = U(6);
-const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox'];
+const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note'];
 const uuid = () => globalThis.crypto.randomUUID();
 let pg;
 const call = async (who, sql, args = []) => { await pg.as(who); return (await pg.q('select ' + sql + ' r', args.map((a) => (a !== null && typeof a === 'object' ? JSON.stringify(a) : a))))[0].r; };
@@ -149,4 +149,29 @@ describe('🔗 ลิงก์ให้ 3PL อัปไฟล์เอง (team
     expect((await pg.q('select count(*)::int n, bool_or(id = $1) me from public.scan_inbox', [z.id]))[0]).toEqual({ n: 100, me: true });
     await link(HEAD, K + '2'); expect(await fail('anon', 'public.scan_send($1)', [K])).toMatch(/ลิงก์ไม่ถูกต้อง/); await link(HEAD, ''); expect(await fail('anon', 'public.scan_send($1)', [K + '2'])).toMatch(/ปิดแล้ว/);
   });
+});
+
+describe('📢 ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน (team_v28_scan_tell)', () => {
+  const K = 't'.repeat(28), tell = (p, k = K, who = 'anon') => call(who, 'public.scan_tell($1, $2)', [k, p === undefined ? null : p]), put = (o) => ({ id: uuid(), who: 'สมมติ', act: 'cancel', codes: ['SO-N001'], ...o });
+  it('สิทธิ์: ตั้งลิงก์ = หัวหน้า · จัดการเรื่องที่แจ้ง = หัวหน้า / หัวหน้ากะ · ไม่ล็อกอินเรียกได้ตัวเดียวและต้องมีรหัส · ฐานเก็บแค่แฮช', async () => {
+    expect(await fail('anon', 'public.scan_tell($1)', [K])).toMatch(/ปิดแล้ว/); for (const w of [LEAD, STAFF, VIEW, OUT, OFF]) expect(await fail(w, 'public.scan_tell_set($1)', [K]), w).toMatch(/^42501/);
+    for (const f of ['public.scan_tell_set($1)', "public.scan_note_do(jsonb_build_object('op', $1::text), 0)"]) expect(await fail('anon', f, [K]), f).toMatch(/permission denied/);
+    for (const w of [STAFF, VIEW, OUT, OFF]) expect(await fail(w, "public.scan_note_do('{\"op\":\"take\"}', 0)"), w).toMatch(/^42501/);
+    await call(HEAD, 'public.scan_tell_set($1)', [K]); await pg.as('owner'); expect(JSON.stringify(await pg.q('select * from public.scan_tell_key'))).not.toContain(K);
+    expect(await fail('anon', 'public.scan_tell(null)')).toMatch(/ไม่ถูกต้อง/); expect(await fail('anon', "team_private.scan_tell_do(gen_random_uuid(), 'x', false, 'cancel', null, '{K1}', 1)")).toMatch(/permission denied/);
+    expect(await fail(HEAD, 'public.scan_send($1)', [K])).toMatch(/ปิดแล้ว|ไม่ถูกต้อง/);                         // รหัสของลิงก์นี้ใช้กับหน้าอัปไฟล์ไม่ได้
+  });
+  it('คนที่มีลิงก์เห็นแค่สถานะของเลขที่ตัวเองพิมพ์ — ไม่มีของในใบ ขนส่ง เครื่องที่ตรวจ หรือชื่อคนในทีม', async () => {
+    await load(STAFF, [lab('N001'), lab('N002', { note: 'หมายเหตุลับ' })]); const a = await tell({ dry: true, act: 'cancel', codes: ['SO-N001', 'N002'] }); expect(a).toEqual({ res: [{ c: 'SO-N001', r: 'stop', n: 1 }, { c: 'N002', r: 'stop', n: 1 }] });
+    const r = await tell(put()); expect(Object.keys(r.list[0]).sort()).toEqual(['act', 'at', 'c', 's', 'who']); expect(JSON.stringify(r)).not.toMatch(/BED5|KEX|ลับ|staff|head/); expect((await row('N001'))).toMatchObject({ st: 'cancel', src: 'hand' }); expect((await row('N002')).st).toBe('wait');
+    expect((await tell({ dry: true, act: 'cancel', codes: ['N0', 'SO-N'].map((x) => x + '00') })).res.every((x) => x.r === 'wait' && x.n === 0)).toBe(true);       // เลขไม่ครบตัว ไม่บอกใบ้
+  });
+  it('กันพัง: วันละไม่เกิน 300 เลข · เกินแล้วไม่มีอะไรลงสักเลข · เก็บ 30 วัน · จำเลขที่ยังไม่เข้า 14 วัน', async () => {
+    await pg.as('owner'); await pg.q("insert into public.scan_note (bid, code, act, r, st, rev, at) select gen_random_uuid(), 'OLD-' || i, 'cancel', 'wait', 'on', 1, now() - interval '2 hours' from generate_series(1, 299) i");
+    expect(await fail('anon', 'public.scan_tell($1, $2)', [K, put({ codes: ['SO-N002', 'SO-N003'] })])).toMatch(/ครบ 300 เลข/); expect((await row('N002')).st).toBe('wait');
+    await pg.as('owner'); await pg.q("update public.scan_note set at = now() - interval '31 days' where code = 'OLD-1'"); await pg.q("update public.scan_note set at = now() - interval '15 days' where code like 'OLD-%' and code <> 'OLD-1'"); await tell(put({ codes: ['SO-N003'] }));
+    await pg.as('owner'); expect((await pg.q("select count(*)::int n from public.scan_note where code = 'OLD-1'"))[0].n).toBe(0);
+    const s = (await load(STAFF, [lab('N009', { so: 'OLD-2' }), lab('N003')])).sum; expect(s.add).toEqual(['N009']); expect(s.told).toEqual(['N003']);
+  });
+  it('พนักงานคืนใบที่โลจิสยกเลิกเองไม่ได้', async () => { expect((await sync(STAFF, [ev('restore', 'N001')])).res[0].no).toBe('role'); expect((await row('N001')).st).toBe('cancel'); });
 });
