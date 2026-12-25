@@ -2,7 +2,7 @@
  * @file scan-app.js — หน้ายิงตรวจสินค้า: ต่อทุกอย่างเข้าด้วยกัน (จอยิง กล่องถาม แถบเตือน กล้อง)
  *
  * ลำดับตอนยิง: ScanKey → ScanCore.scan → ScanSnd เสียง → ScanCam ฟังเหตุการณ์ → ScanView วาดจอ → ScanSync ส่งขึ้นฐานเอง
- * ภาพรวม / โหลดไฟล์ / ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js (ใช้ตัว A เดียวกัน)
+ * ภาพรวม / โหลดไฟล์ / ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
  * แท็บ ตรวจ กับ แยกช่อง คือจอยิงเดียวกัน (A.view = scan) ต่างกันที่ A.st.mode
  * ในเครื่อง: wms:team:scan:stn {id, name} ชื่อเครื่อง · IndexedDB wms-team-scan:<เครื่อง> คิวค้างส่ง + ใบล่าสุด + ใบไหนอยู่ช่องไหน + โฟลเดอร์วิดีโอ
  */
@@ -12,9 +12,9 @@
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
-  const VIEWS = ['scan', 'all', 'file', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
+  const VIEWS = ['scan', 'pick', 'all', 'file', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
-  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, lastSay = '', tests = [], shelved = '';
+  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
 
   /* ══ เล็ก ๆ ══ */
   A.now = () => (A.y ? A.y.now() : Date.now());
@@ -62,7 +62,7 @@
   function onCode(code, info) {
     if (A.view === 'test') { tests.unshift(Object.assign({ code }, info)); tests = tests.slice(0, 30); Snd.play('ok', 0); drawTest(); return; }
     const d = $('sc-dlg');
-    if (d.open) { if (d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } if (head.look(code)) return; A.close(); }
+    if (d.open) { if (sheet.look(code)) return; if (d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } if (head.look(code)) return; A.close(); }
     if (A.view !== 'scan') A.go(here());                                          // เปิดหน้าอื่นค้างไว้แล้วมีคนยิง → กลับมาจอยิงให้เอง
     A.scan(code);
   }
@@ -116,11 +116,12 @@
     late = false;
     const ib = A.can ? A.y.st().inbox.length : 0, nb = $('f-nb'); nb.hidden = !ib; nb.textContent = ib;
     const ask = A.can ? head.told('ask').length + pulls().length + (A.lead ? head.alerts() : 0) : 0, an = $('a-nb'); an.hidden = !ask; an.textContent = ask;
+    const more = A.can ? sheet.news() : 0, kn = $('k-nb'); kn.hidden = !more; kn.textContent = more;
     const n = netText(), s = $('sc-state'), b = busy() && !peek && A.view === 'scan'; s.textContent = n[1]; s.className = 'sc-state ' + n[0];
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');
     strips();
-    if (A.view === 'scan') { if (pop) $('sc-stage').shown = ''; put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length })); side(); camBox(); sims(); } else head.paint(A.view);
+    if (A.view === 'scan') { if (pop) $('sc-stage').shown = ''; put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length })); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else head.paint(A.view);
   };
 
   A.go = function (v, keep) {
@@ -128,7 +129,7 @@
     if (v === 'wall' || v === 'scan') { const m = v === 'wall' ? 'wall' : 'check'; if (mine && A.st.mode !== m) react(C.mode(A.db, A.st, m, A.now())); v = here(); }      // จอแดงค้างอยู่ = ยังสลับไม่ได้
     if (A.tab === v) { if (!keep) A.paint(); return; }
     const tab = A.tab = v; if (v === 'wall') v = 'scan';
-    A.view = v; root.dataset.scView = v; A.close();
+    A.view = v; root.dataset.scView = v; A.close(); if (v !== 'pick') sheet.off();
     VIEWS.forEach((x) => { $('v-' + x).hidden = x !== v; });
     D.querySelectorAll('#tabs .mod-tab').forEach((b) => { const on = b.dataset.page === tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const h = tab === 'scan' ? '' : '#' + tab; if (G.location.hash !== h) G.history.replaceState(null, '', G.location.pathname + G.location.search + h);
@@ -197,7 +198,7 @@
     if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) A.go(d.page); else if (d.go) A.go(d.go); else if (d.scan) { A.scan(d.scan); } else if (d.stn) setStation(d.stn);
     else if (d.why) { A.close(); react(C.hold(A.db, A.st, d.why, A.now())); }
     else if (d.many) { A.close(); const u = C.cur(A.db, A.st); if (u) react(C.add(A.db, A.st, u, d.k, +d.many, A.now(), 'hand')); }
-    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act) head.act(d.act, b);
+    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && !sheet.act(d.act, b)) head.act(d.act, b);
   });
   D.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
@@ -230,7 +231,7 @@
     A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { if (A.st.typed && ['open', 'resume', 'take', 'ok'].includes(e.k)) e.x = Object.assign({}, e.x, { typed: 1 }); on(e); bag.push(e); };
     A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => A.paint(),
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
-    head = G.ScanHead.create(A);
+    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A);
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
     C.adopt(A.db, A.st, shelf);
@@ -243,7 +244,7 @@
     G.addEventListener('hashchange', () => route(G.location.hash.slice(1) || 'scan'));
     D.addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 1500); gesture(); }, true); D.addEventListener('pointerup', letGo, true); D.addEventListener('pointercancel', letGo, true); D.addEventListener('keydown', gesture, true);
     D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (guard === null && Snd.ready()) awake(); } });
-    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); if (reader) setTimeout(reader.focus, 0); });
+    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); sheet.closed(); if (reader) setTimeout(reader.focus, 0); });
     D.addEventListener('fullscreenchange', () => { if (!D.fullscreenElement) root.classList.remove('sc-wide'); });
     G.addEventListener('beforeunload', (e) => { const n = A.y.st(); if (mine && n.wait && n.net !== 'on') { e.preventDefault(); e.returnValue = ''; } });
     G.addEventListener('pagehide', () => { if (A.cam) A.cam.finish(); });

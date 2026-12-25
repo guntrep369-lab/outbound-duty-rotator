@@ -10,11 +10,12 @@
  *   load(p, rev) → {sum} (p.dry = ดูก่อน) หรือ delta + {sum}
  *   match(บาร์โค้ด, รหัส | '', rev) · conf(p, rev) → delta
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
+ *   pick({op: new, sn, sheets: [{id, kind: big | small | back, x, labs: {ใบ: {รหัส: ชิ้น}}}]} | {op: off, id} | {op: kind, s, k}, rev) → delta   ใบหยิบของ (scan-pick.js)
  *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
  *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
  *   tellLink(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน · note({op: take | drop | undo, b, c} | {op: add, id, act, to, codes}, rev) → delta
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
- * delta = {rev, full, now, conf, labels, items: [{s, n}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
+ * delta = {rev, full, now, conf, labels, items: [{s, n, k: อยู่ใบหยิบไหน}], picks: [{id, day, no, kind, x, labs, off, at, by, sn}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
  *   notes: [{b, c: เลข, at, who, own, act: cancel | post | back, to, ids, r, st: on | ask | off, fin, by}]}  เรื่องที่โลจิสแจ้ง
  */
 (function (G) {
@@ -37,6 +38,7 @@
       sync: (rev, ev) => rpc('scan_sync', { p_rev: rev || 0, p_ev: ev || [] }),
       load: (p, rev) => rpc('scan_load', { p, p_rev: rev || 0 }),
       ok: (k, v, rev) => rpc('scan_ok', { p_k: k, p_v: v || '', p_rev: rev || 0 }),
+      pick: (p, rev) => rpc('scan_pick_do', { p, p_rev: rev || 0 }),
       match: (code, sku, rev) => rpc('scan_match', { p_code: code, p_sku: sku || null, p_rev: rev || 0 }),
       conf: (p, rev) => rpc('scan_conf', { p, p_rev: rev || 0 }),
       story: (id) => rpc('scan_story', { p_id: id }),
@@ -53,7 +55,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, prune: '' });
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], prune: '' });
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -85,12 +87,20 @@
       const v = rev > S.rev || !(rev > 0) ? 0 : rev, now = clock(), d = C().dayOf(now), back = C().dayOf(now - 14 * 864e5), pick = (o) => Object.keys(o).sort(rank).map((k) => o[k]).filter((x) => x.rev > v);
       return { rev: S.rev, full: v === 0, conf: clone(S.conf), now: iso(now),
         labels: pick(S.L).filter((l) => v || l.pull || l.chg || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back && d)).map(row),
-        items: pick(S.I).map((x) => ({ s: x.sku, n: x.name })),
+        items: pick(S.I).map((x) => (x.kind ? { s: x.sku, n: x.name, k: x.kind } : { s: x.sku, n: x.name })),
+        picks: picks().filter((k) => k.rev > v && Date.parse(k.at) > now - 3 * 864e5).sort((a, b) => rank(a.at, b.at) || a.no - b.no || rank(a.id, b.id)).map((k) => { const o = clone(k); delete o.rev; if (o.off) delete o.labs; else delete o.off; return o; }),
         bars: pick(S.B).filter((b) => v || b.sku || !b.skip).map((b) => { const o = row(b); delete o.rev; return o; }),
         files: S.F.filter((f) => !v || f.rev > v).slice(-5).reverse().map((f) => ({ at: f.at, by: f.by, name: f.name })), inbox: waiting(now),
         notes: newest(notes().filter((n) => n.rev > v && (v || n.st === 'ask' || Date.parse(n.at) > now - 3 * 864e5 || (n.st === 'on' && !n.ids.length)))).slice(0, 200).map((n) => { const o = clone(n); if (!o.to) delete o.to; delete o.rev; return o; }),
         acks: Object.keys(S.A || {}).filter((k) => S.A[k].rev > v && (v || Date.parse(S.A[k].at) > now - 4 * 864e5)).reduce((o, k) => { o[k] = S.A[k].v; return o; }, {}) };
     }
+    /* ── ใบหยิบของ (กติกาเดียวกับ scan_pick_do) ── */
+    const picks = () => (S.PK = S.PK || []);
+    /** บวก / ลบ ยอดที่ออกใบหยิบแล้วในใบ */
+    function pkAdd(labs, sign, rev) {
+      Object.keys(labs).forEach((id) => { const l = S.L[id]; if (!l) return; const o = Object.assign({}, l.pk); Object.keys(labs[id]).forEach((s) => { o[s] = (o[s] || 0) + sign * labs[id][s]; }); Object.keys(o).forEach((s) => { if (!(o[s] > 0)) delete o[s]; }); l.pk = Object.keys(o).length ? o : null; l.rev = rev; });
+    }
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
     /** เลขงานในไฟล์ 3PL: เว้นวรรคเดียว ตัวใหญ่ */
     const conOf = (v) => C().up(String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ')).slice(0, 60);
     /** มาหลังตัดรอบกี่นาที (null = ทัน / ไม่ได้ตั้งเวลา / เป็นของวันหลัง) */
@@ -277,6 +287,34 @@
         if (!/^(con:.{1,56}|cut:.{1,40}:\d{4}-\d\d-\d\d)$/.test(k) || (con && !/^\d{4}$/.test(v))) throw fail('ข้อมูลไม่ครบ');
         read(); S.rev++; S.A = S.A || {}; const old = S.A[k], now = clock(); v = con ? v : '';
         S.A[k] = { v: old && old.v > v ? old.v : v, by: m.name, at: iso(now), rev: S.rev }; Object.keys(S.A).forEach((x) => { if (Date.parse(S.A[x].at) < now - 30 * 864e5) delete S.A[x]; });
+        keep(); fire(); return delta(rev);
+      },
+      pick: async function (p, rev) {
+        const m = await me(p.op === 'kind'), now = clock(), d = C().dayOf(now), sorry = () => fail('ข้อมูลไม่ครบ'); if (!['new', 'off', 'kind'].includes(p.op)) throw sorry(); read();
+        if (p.op === 'kind') {
+          const s = C().up(p.s); if (!['', 'big', 'small'].includes(p.k)) throw sorry(); if (!S.I[s]) throw fail('ไม่พบสินค้านี้');
+          S.rev++; S.I[s].kind = p.k; S.I[s].rev = S.rev;
+        } else if (p.op === 'off') {
+          const k = picks().find((x) => x.id === p.id && Date.parse(x.at) > now - 3 * 864e5); if (!k) throw fail('ไม่พบใบหยิบนี้');
+          S.rev++; if (!k.off) { pkAdd(k.labs, k.kind === 'back' ? 1 : -1, S.rev); k.off = true; k.rev = S.rev; }
+        } else {
+          if (!Array.isArray(p.sheets) || !p.sheets.length || p.sheets.length > 100) throw sorry();
+          const was = clone(S), rv = S.rev + 1;                                 // ใบไหนไม่ผ่าน = ไม่ออกเลยสักใบ
+          try {
+            S.rev = rv;
+            p.sheets.forEach((s) => {
+              const x = s.x === undefined ? {} : s.x, back = s.kind === 'back', L = isObj(s.labs) ? Object.keys(s.labs) : [];
+              if (!UUID.test(s.id || '') || !['big', 'small', 'back'].includes(s.kind) || !L.length || !isObj(x) || JSON.stringify(x).length > 3000) throw sorry();
+              if (picks().some((k) => k.id === s.id)) return;                     // กดซ้ำเพราะเน็ตหลุด
+              if (L.some((id) => !isObj(s.labs[id]) || !Object.keys(s.labs[id]).length || Object.keys(s.labs[id]).some((i) => !/^[1-9]\d{0,2}$/.test(String(s.labs[id][i]))))) throw sorry();
+              const bad = L.some((id) => { const l = S.L[id], pk = (l && l.pk) || {}; return !l || (!back && (l.st === 'done' || C().dead(l))) || Object.keys(s.labs[id]).some((i) => { const n = +s.labs[id][i], w = l.items.find((y) => y.s === i); return back ? (pk[i] || 0) < n : (pk[i] || 0) + n > (w ? w.q : 0); }); });
+              if (bad) throw fail('ยอดเพิ่งเปลี่ยน หรือมีเครื่องอื่นออกใบไปแล้ว ดูยอดใหม่แล้วกดอีกครั้ง');
+              picks().push({ id: s.id, day: d, no: back ? 0 : Math.max(0, ...picks().filter((k) => k.day === d).map((k) => k.no)) + 1, kind: s.kind, x: clone(x), labs: clone(s.labs), off: false, at: iso(now), by: m.name, sn: String(p.sn || '').slice(0, 30), rev: rv });
+              pkAdd(s.labs, back ? -1 : 1, rv);
+            });
+          } catch (e) { S = was; throw e; }
+          S.PK = picks().filter((k) => Date.parse(k.at) > now - 30 * 864e5);
+        }
         keep(); fire(); return delta(rev);
       },
       match: async function (code, sku, rev) {

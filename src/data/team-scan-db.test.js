@@ -230,6 +230,65 @@ describe('ดักไฟล์โลจิส (team_v29_scan_guard)', () => {
   }, 60000);
 });
 
+describe('ใบหยิบของ (team_v30_scan_pick)', () => {
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, day = (n) => C.dayOf(Date.now() + n * 864e5);
+  const sh = (kind, labs, o) => ({ id: C.uid(), kind, x: { cars: ['KEX'], trucks: [], day: day(0) }, labs, ...o }), go = (...sheets) => both((a) => a.pick({ op: 'new', sn: 'โต๊ะ 1', sheets }, 0)), pk = (r, id) => lab(r, id).pk;
+  it('ออกใบ: จำที่ใบว่าหยิบอะไรไปแล้ว เลขใบวิ่งต่อวัน · กดซ้ำเพราะเน็ตหลุดไม่ออกซ้อน · พนักงานออกได้ คนดู / คนนอกไม่ได้', async () => {
+    await load([L('P001', { BED5: 1, PIL: 2 }), L('P002', { PIL: 3 }), L('P003', { BED6: 1 })]);
+    const a = sh('small', { P001: { PIL: 2 }, P002: { PIL: 1 } }), b = sh('big', { P001: { BED5: 1 }, P003: { BED6: 1 } });
+    const r = await as(STAFF, () => go(a, b)); expect([pk(r, 'P001'), pk(r, 'P002'), pk(r, 'P003')]).toEqual([{ BED5: 1, PIL: 2 }, { PIL: 1 }, { BED6: 1 }]);
+    expect(r.picks.map((p) => [p.id, p.no, p.kind, p.by, p.sn, p.x.cars, p.off])).toEqual([[a.id, 1, 'small', 'น้อง ค', 'โต๊ะ 1', ['KEX'], undefined], [b.id, 2, 'big', 'น้อง ค', 'โต๊ะ 1', ['KEX'], undefined]]); expect(r.picks[0].labs).toEqual(a.labs);
+    const again = await go(a, b); expect(again.picks).toHaveLength(2); expect(pk(again, 'P002')).toEqual({ PIL: 1 });
+    const c = await go(sh('small', { P002: { PIL: 2 } })); expect(c.picks.map((p) => p.no)).toEqual([1, 2, 3]); expect(pk(c, 'P002')).toEqual({ PIL: 3 });
+    for (const u of [VIEW, OUT]) expect(await as(u, () => go(sh('small', { P002: { PIL: 1 } }))), u).toMatchObject({ code: '42501' });
+  });
+  it('ส่วนต่าง: เครื่องอื่นรับเฉพาะใบหยิบกับใบที่เปลี่ยน', async () => {
+    const was = await sync([]), r = await go(sh('big', { P009: { BED5: 1 } })); expect(r.code).toBe('P0001'); expect((await sync([])).rev).toBe(was.rev);
+    await load([L('P004', { BED5: 2 })]); const v = (await sync([])).rev; await go(sh('big', { P004: { BED5: 1 } })); const d = await sync([], v); expect([d.labels.map((l) => l.id), d.picks.length, d.items]).toEqual([['P004'], 1, []]);
+  });
+  it('ขอเกินที่ขาดอยู่ / ใบที่ตรวจจบ ยกเลิก เลื่อน = ไม่ออกเลยสักใบ แม้ใบแรกถูกต้อง', async () => {
+    await load([L('P005', { PIL: 2 }), L('P006', { PIL: 1 }, { st: 'cancel' }), L('P007', { PIL: 1 }, { st: 'post', to: day(2) }), L('P008', { PIL: 1 })]); await sync([ev('open', 'P008'), ev('ok', 'P008', { s: 'PIL' }), ev('done', 'P008')]);
+    for (const l of [{ P005: { PIL: 3 } }, { P005: { BED5: 1 } }, { P006: { PIL: 1 } }, { P007: { PIL: 1 } }, { P008: { PIL: 1 } }]) { const r = await go(sh('small', { P005: { PIL: 1 } }), sh('small', l)); expect(r.err, JSON.stringify(l)).toMatch(/ยอดเพิ่งเปลี่ยน/); }
+    const s = await sync([]); expect(pk(s, 'P005')).toBeUndefined(); expect(s.picks.filter((p) => p.labs && p.labs.P005)).toEqual([]);
+  });
+  it('ยกเลิกใบหยิบ: ของกลับไปรอออกใบ กดซ้ำไม่ลบซ้อน', async () => {
+    const a = sh('small', { P005: { PIL: 2 } }); await go(a); const r = await both((x) => x.pick({ op: 'off', id: a.id }, 0)); expect(pk(r, 'P005')).toBeUndefined(); expect(r.picks.find((p) => p.id === a.id)).toMatchObject({ off: true }); expect(r.picks.find((p) => p.id === a.id).labs).toBeUndefined();
+    expect(pk(await both((x) => x.pick({ op: 'off', id: a.id }, 0)), 'P005')).toBeUndefined(); expect((await both((x) => x.pick({ op: 'off', id: C.uid() }, 0))).err).toMatch(/ไม่พบใบหยิบ/); expect(pk(await go(sh('small', { P005: { PIL: 2 } })), 'P005')).toEqual({ PIL: 2 });
+  });
+  it('คืนของ: ใบที่ยกเลิกแล้วคืนได้ เท่าที่ออกไปเท่านั้น · กลับมาส่งใหม่ต้องหยิบใหม่ · ยกเลิกการคืนได้', async () => {
+    await sync([ev('set-cancel', 'P005')]); expect((await go(sh('back', { P005: { PIL: 3 } }, { x: {} }))).err).toMatch(/ยอดเพิ่งเปลี่ยน/);
+    const b = sh('back', { P005: { PIL: 2 } }, { x: {} }), r = await go(b); expect(pk(r, 'P005')).toBeUndefined(); expect(r.picks.find((p) => p.id === b.id)).toMatchObject({ no: 0, kind: 'back' });
+    expect(pk(await both((x) => x.pick({ op: 'off', id: b.id }, 0)), 'P005')).toEqual({ PIL: 2 });
+  });
+  it('ตรวจใหม่: ส่งไปวันก่อน = ของต้องหยิบใหม่ · วันเดียวกัน = ของอยู่กับกล่อง', async () => {
+    await load([L('P010', { PIL: 1 }, { so: 'SO-P10' }), L('P011', { PIL: 1 }, { so: 'SO-P11' })]); await go(sh('small', { P010: { PIL: 1 }, P011: { PIL: 1 } })); const old = new Date(Date.now() - 2 * 864e5).toISOString(), mk = (id, o) => [ev('open', id, o), ev('ok', id, { s: 'PIL', ...o }), ev('done', id, o)];
+    await sync([...mk('P010', { t: old }), ...mk('P011')]); const r = await sync([ev('reset', 'P010'), ev('reset', 'P011')]); expect([pk(r, 'P010'), pk(r, 'P011'), lab(r, 'P010').st]).toEqual([undefined, { PIL: 1 }, 'wait']);
+  });
+  it('หัวหน้า / หัวหน้ากะ เลือกว่าสินค้าอยู่ใบไหน จำไว้แม้โหลดไฟล์ใหม่ · พนักงานเลือกไม่ได้', async () => {
+    const kind = (s, k) => both((a) => a.pick({ op: 'kind', s, k }, 0)), of = (r, s) => r.items.find((i) => i.s === s).k; expect(await as(STAFF, () => kind('PIL', 'big'))).toMatchObject({ code: '42501' });
+    expect(of(await as(LEAD, () => kind(' pil ', 'big')), 'PIL')).toBe('big'); await load([L('P012', { PIL: 1 })]); expect(of(await sync([]), 'PIL')).toBe('big'); expect(of(await kind('PIL', ''), 'PIL')).toBeUndefined();
+    expect((await kind('PIL', 'x')).code).toBe('P0001'); expect((await kind('ไม่มี', 'big')).err).toMatch(/ไม่พบสินค้า/);
+  });
+  it('ข้อมูลเพี้ยนไม่รับ ไม่กินเลขรุ่น', async () => {
+    const v = (await sync([])).rev, ok = sh('small', { P012: { PIL: 1 } });
+    for (const s of [{ ...ok, id: 'x' }, { ...ok, kind: 'อื่น' }, { ...ok, labs: {} }, { ...ok, labs: [] }, { ...ok, labs: { P012: {} } }, { ...ok, labs: { P012: { PIL: 0 } } }, { ...ok, labs: { P012: { PIL: 1.5 } } }, { ...ok, labs: { P012: { PIL: -1 } } }, { ...ok, labs: { P012: 3 } }, { ...ok, x: [] }, { ...ok, x: { a: 'ก'.repeat(4000) } }]) expect((await go(s)).code, JSON.stringify(s).slice(0, 80)).toBe('P0001');
+    for (const p of [{}, { op: 'new' }, { op: 'new', sheets: [] }, { op: 'new', sheets: Array.from({ length: 101 }, () => ok) }, { op: 'off' }, { op: 'kind', s: 'PIL' }]) expect((await both((a) => a.pick(p, 0))).code, JSON.stringify(p).slice(0, 60)).toBe('P0001');
+    expect((await sync([])).rev).toBe(v);
+  });
+  it('สุ่ม 80 ก้าว: ออกใบ ยกเลิกใบ คืนของ สลับกับตรวจ ยกเลิก โหลดไฟล์ — ผลเท่ากันทุกก้าว และยอดที่ออกไม่เกินของในใบ', async () => {
+    let s = 5; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), ids = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], sku = ['BED5', 'PIL'], hit = {}, mine = [];
+    for (let i = 0; i < 80; i++) {
+      uid = [HEAD, LEAD, STAFF][R(3)]; const k = R(6), id = ids[R(5)]; let r;
+      if (!i || k === 0) r = await load(ids.map((x) => L(x, { [sku[R(2)]]: 1 + R(3), [sku[R(2)]]: 1 + R(3) }, { st: R(6) ? 'wait' : 'cancel' })));
+      else if (k < 3) { const cur = await sync([]), l = lab(cur, id), it = l.items[R(l.items.length)], b = !!l.pk && !R(3), q = 1 + R(2), x = sh(b ? 'back' : 'small', { [id]: { [b ? Object.keys(l.pk)[0] : it.s]: q } }); mine.push(x.id); r = await go(x); }
+      else if (k === 3 && mine.length) { const z = mine[R(mine.length)]; r = await both((a) => a.pick({ op: 'off', id: z }, 0)); }
+      else r = await sync([ev(['open', 'take', 'ok', 'done', 'set-cancel', 'restore', 'reset'][R(7)], id, { s: sku[R(2)] }), ev('ok', id, { s: sku[R(2)] })]);
+      hit[r.err ? 'no' : 'ok'] = (hit[r.err ? 'no' : 'ok'] || 0) + 1; ids.forEach((x) => { const l = r.labels && lab(r, x); if (l && l.pk) expect(Object.values(l.pk).every((n) => n > 0)).toBe(true); });
+    }
+    uid = HEAD; expect(hit.ok, JSON.stringify(hit)).toBeGreaterThan(40); expect(hit.no).toBeGreaterThan(3);
+  }, 60000);
+});
+
 describe('โลจิสแจ้งยกเลิก / เลื่อนเอง (โหมดซ้อมเหมือนฐานจริง)', () => {
   const K = 'y'.repeat(30), tell = (p, k = K) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_tell($1, $2) r', [k, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.tell(k, p)));
   const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, tick = () => new Promise((r) => setTimeout(r, 5));

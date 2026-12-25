@@ -129,6 +129,23 @@ describe('ดักไฟล์โลจิส', () => {
   it('ฐานที่ยังไม่มีส่วนนี้: ไม่เตือน ไม่พัง', async () => { const w = await world([L('T0001', { A: 1 })]), was = w.server.sync; w.server.sync = async (...x) => { const r = await was(...x); delete r.acks; return r; }; const a = await w.dev('a', 'โต๊ะ 1'); expect(a.y.st().acks).toBeNull(); a.scan('T0001', 'A'); await a.y.flush(); expect(a.lab('T0001').st).toBe('done'); });
 });
 
+describe('ใบหยิบของ', () => {
+  const go = (d, labs, kind) => d.y.run((api, rev) => api.pick({ op: 'new', sn: d.st.name, sheets: [{ id: C.uid(), kind: kind || 'small', x: { cars: ['KEX'], day: C.dayOf(Date.now()) }, labs }] }, rev));
+  it('ออกใบเครื่องหนึ่ง อีกเครื่องเห็นใบและรู้ว่าหยิบไปแล้ว · ออกซ้อนไม่ได้ · ปิดเปิดหน้าใหม่ยังจำ · ยกเลิกแล้วกลับมารอ', async () => {
+    const w = await world([L('T0001', { A: 1, B: 2 })]), a = await w.dev('a', 'โต๊ะ 1'), box = B.mem(), b = await w.dev('b', 'PDA 2', box); expect(a.y.st().picks).toEqual([]);
+    await go(a, { T0001: { B: 2 } }); await b.y.flush(); expect(b.y.st().picks).toMatchObject([{ no: 1, kind: 'small', sn: 'โต๊ะ 1', labs: { T0001: { B: 2 } } }]); expect(b.lab('T0001').pk).toEqual({ B: 2 });
+    await expect(go(b, { T0001: { B: 1 } })).rejects.toThrow(/ยอดเพิ่งเปลี่ยน/);
+    await new Promise((r) => setTimeout(r, 0)); const id = a.y.st().picks[0].id; await a.y.run((api, rev) => api.pick({ op: 'off', id }, rev)); await b.y.flush(); expect(b.y.st().picks).toMatchObject([{ id, off: true }]); expect(b.lab('T0001').pk).toBe(null);
+    a.scan('T0001', 'A'); await a.y.flush(); expect(a.lab('T0001').got).toEqual({ A: 1 });
+  });
+  it('เลือกว่าสินค้าอยู่ใบไหน ถึงทุกเครื่อง', async () => {
+    const w = await world([L('T0001', { A: 1 })]), a = await w.dev('a', 'โต๊ะ 1'), b = await w.dev('b', 'PDA 2'); await a.y.run((api, rev) => api.pick({ op: 'kind', s: 'A', k: 'small' }, rev)); await b.y.flush(); expect([a.y.db.P.A.k, b.y.db.P.A.k, b.y.db.P.A.n]).toEqual(['small', 'small', 'ของ A']);
+  });
+  it('ฐานที่ยังไม่มีส่วนนี้: picks = null หน้าใช้ดูกับพิมพ์อย่างเดียว ไม่พัง', async () => {
+    const w = await world([L('T0001', { A: 1 })]), y = await Y.open({ api: { ...w.server, onChange: null, sync: async (rev, ev) => { const r = await w.server.sync(rev, ev); delete r.picks; return r; } }, box: B.mem(), poll: 0, timer: () => 0, change: () => {}, refuse: () => {} }); await y.flush(); expect(y.st().picks).toBe(null); y.stop();
+  });
+});
+
 describe('โลจิสแจ้งผ่านลิงก์', () => {
   const K = 'x'.repeat(30), tell = (w, act, codes, o) => w.server.tell(K, { id: C.uid(), who: 'นิด', act, codes, ...o });
   it('เครื่องที่ถือใบนั้นอยู่ร้องและหยุดเอง · ทุกเครื่องเห็นว่าใครแจ้ง · ปิดแล้วเปิดใหม่ยังอยู่', async () => {

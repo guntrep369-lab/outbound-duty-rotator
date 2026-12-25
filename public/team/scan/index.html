@@ -20,6 +20,7 @@
 body{margin:0}
 </style>
 <link rel="stylesheet" href="scan.css">
+<style id="k-page"></style><!-- ขนาดกระดาษของใบหยิบ ใส่ตอนกดพิมพ์ -->
 <!-- ยิงตรวจสินค้า — ยิงใบปะหน้า + ยิงของก่อนปิดกล่อง · คอมกับ PDA ใช้หน้าเดียวกัน · ยิงได้แม้เน็ตหลุด · วิดีโออยู่ในคอมโต๊ะนั้น
      ข้อมูลอยู่ในตาราง scan_* (supabase/team.sql team_v25_scan) · กติกา scan-core.js · คู่มือ docs/supabase-team.md -->
 <script src="../team-shell.js"></script>
@@ -47,6 +48,7 @@ body{margin:0}
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>ยิงใบปะหน้า แล้วยิงของทุกชิ้นก่อนปิดกล่อง (ยิงของก่อนก็ได้) · ผิดจอแดงและเสียงดังจนกว่าจะเอาออก ·
             เน็ตหลุดยิงต่อได้ ส่งขึ้นเองตอนเน็ตกลับ · พักใบไว้แล้วไปทำต่อเครื่องไหนก็ได้ · ใช้กับ KEX Best Business Idea และรถบริษัท ·
+            หยิบของ: โหลดไฟล์แล้วบอกว่าขนส่งไหนต้องหยิบอะไรกี่ชิ้น ออกใบแยกที่นอนกับของชิ้นเล็ก ·
             แยกช่อง: หยิบรวมมาหลายใบ ยิงใบเข้าช่องก่อน แล้วยิงของทีละชิ้น จอบอกว่าวางช่องไหน</p>
         </div>
       </div>
@@ -59,6 +61,7 @@ body{margin:0}
     <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย">
       <button type="button" class="mod-tab" data-page="scan">ตรวจ</button>
       <button type="button" class="mod-tab" data-page="wall">แยกช่อง</button>
+      <button type="button" class="mod-tab" data-page="pick">หยิบของ<span class="sc-nb" id="k-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="all">ภาพรวม<span class="sc-nb" id="a-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="file">โหลดไฟล์<span class="sc-nb" id="f-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
@@ -80,6 +83,14 @@ body{margin:0}
     <aside class="sc-rail" aria-label="โต๊ะนี้"><div id="sc-cam" class="sc-cam" hidden></div><div id="sc-side"></div></aside>
   </div>
   <div id="sc-sim" class="sc-sim" hidden></div>
+</section>
+
+<!-- ═══ หยิบของ ═══ -->
+<section id="v-pick" class="sc-page" aria-label="หยิบของ" hidden>
+  <div class="pan" id="k-bar"></div>
+  <div class="pan" id="k-ask"></div>
+  <div class="sc-two"><div class="pan" id="k-big"></div><div class="pan" id="k-small"></div></div>
+  <div class="sc-two"><div class="pan" id="k-done"></div><div class="pan" id="k-back"></div></div>
 </section>
 
 <!-- ═══ ภาพรวม ═══ -->
@@ -143,7 +154,9 @@ body{margin:0}
 
 <dialog id="sc-dlg" class="sc-dlg" aria-labelledby="sc-dt"></dialog>
 <div id="sc-toast" class="sc-toast" role="status"></div>
+<div id="k-print" class="sc-print"></div>
 
+<script src="../../wms-pick.js"></script><!-- หมวดและลำดับบนใบหยิบ กฎเดียวกับหน้าสรุปหยิบของ -->
 <script src="scan-core.js"></script>
 <script src="scan-read.js"></script>
 <script src="scan-file.js"></script>
@@ -154,6 +167,8 @@ body{margin:0}
 <script src="scan-cam.js"></script>
 <script src="scan-view.js"></script>
 <script src="scan-demo.js"></script>
+<script src="scan-pick.js"></script>
+<script src="scan-sheet.js"></script>
 <script src="scan-head.js"></script>
 <script src="scan-app.js"></script>
 </body>

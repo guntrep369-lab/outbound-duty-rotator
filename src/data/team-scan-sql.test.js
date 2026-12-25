@@ -5,7 +5,7 @@ import { teamPg, SQL } from './team-pg.js';
 
 const U = (n) => '00000000-0000-4000-8000-00000000000' + n;
 const HEAD = U(1), LEAD = U(2), STAFF = U(3), VIEW = U(4), OUT = U(5), OFF = U(6);
-const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note', 'scan_ack'];
+const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note', 'scan_ack', 'scan_pick'];
 const uuid = () => globalThis.crypto.randomUUID();
 let pg;
 const call = async (who, sql, args = []) => { await pg.as(who); return (await pg.q('select ' + sql + ' r', args.map((a) => (a !== null && typeof a === 'object' ? JSON.stringify(a) : a))))[0].r; };
@@ -40,7 +40,7 @@ describe('สิทธิ์', () => {
     expect(await pg.err("update public.scan_label set st = 'done'")).toMatch(/permission denied/);
   });
   it('ฟังก์ชันทุกตัว: คนไม่ล็อกอินเรียกไม่ได้ · คนนอกทีมถูกปฏิเสธ · ตัวช่วยข้างในเรียกจากข้างนอกไม่ได้', async () => {
-    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_ok('con:A', '0001', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"], ["public.scan_day('2026-12-01', '2026-12-31')"]];
+    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_ok('con:A', '0001', 0)"], ["public.scan_pick_do('{\"op\":\"new\"}', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"], ["public.scan_day('2026-12-01', '2026-12-31')"]];
     for (const [f, a] of fns) {
       expect(await fail('anon', f, a), f).toMatch(/permission denied/);
       for (const who of [OUT, OFF]) { let r; try { r = await call(who, f, a); } catch (e) { r = e.code; } if (/story|find|day/.test(f)) expect(JSON.stringify(r), f).toMatch(/42501|^null$|^\[\]$|^\{"ev":\[\],"label":null\}$|^\{"bad":\[\],"days":\[\],"names":\{\}\}$/); else expect(r, f).toBe('42501'); }

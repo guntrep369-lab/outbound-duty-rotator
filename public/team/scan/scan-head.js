@@ -137,7 +137,7 @@
       const s = r.sum, w = gate.wait(); file = null;
       const nx = w ? '' : gate.next(); if (nx) { A.toast('โหลดแล้ว ' + (s.add.length + s.same) + ' ใบ ต่อด้วยชีต ' + nx); drawLast(); ask(); G.scrollTo(0, 0); return; }
       if (!w) gate.clear();
-      $('f-out').innerHTML = '<div class="sc-strip ' + (w ? 'warn' : 'ok') + '"><span>โหลดแล้ว ใบใหม่ ' + s.add.length + ' ยกเลิก ' + s.can.length + ' เลื่อน ' + s.post.length + ' เปลี่ยน ' + (s.chg.length + s.late.length) + ((s.told || []).length ? ' หยุดตามที่แจ้งไว้ ' + s.told.length : '') + ((s.re || []).length ? '<b> หยุดรอเลือก ' + s.re.length + ' ใบ</b>' : '') + (w ? '<small>เหลือ ' + w + ' ใบที่ยังไม่ครบ ได้คำตอบแล้วใส่ข้างบนแล้วโหลดต่อได้เลย</small>' : '') + '</span><button type="button" class="btn sm" data-go="all">ดูภาพรวม</button></div>'; drawLast();
+      $('f-out').innerHTML = '<div class="sc-strip ' + (w ? 'warn' : 'ok') + '"><span>โหลดแล้ว ใบใหม่ ' + s.add.length + ' ยกเลิก ' + s.can.length + ' เลื่อน ' + s.post.length + ' เปลี่ยน ' + (s.chg.length + s.late.length) + ((s.told || []).length ? ' หยุดตามที่แจ้งไว้ ' + s.told.length : '') + ((s.re || []).length ? '<b> หยุดรอเลือก ' + s.re.length + ' ใบ</b>' : '') + (w ? '<small>เหลือ ' + w + ' ใบที่ยังไม่ครบ ได้คำตอบแล้วใส่ข้างบนแล้วโหลดต่อได้เลย</small>' : '') + '</span><button type="button" class="btn sm" data-go="all">ดูภาพรวม</button><button type="button" class="btn sm pri" data-go="pick">ทำใบหยิบของ</button></div>'; drawLast();
     }
     /* ไฟล์ที่ 3PL อัปผ่านลิงก์: ดูก่อนเหมือนไฟล์ปกติ กดยืนยันถึงเข้า (ใช้ id เดียวกัน ฐานถึงรู้ว่ารับแล้ว) */
     function drawBox() {

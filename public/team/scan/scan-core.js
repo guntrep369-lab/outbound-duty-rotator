@@ -56,7 +56,7 @@
   /** แถวจากฐาน / ไฟล์ → ใบเต็มรูป (ฐานตัดช่องว่างออกเพื่อประหยัดเน็ต) */
   function mk(u) {
     const o = Object.assign({ id: u.code, code: u.id, so: '', car: '', lab: '', truck: '', day: '', items: [], got: {}, multi: false, boxes: null, st: 'wait', open: null, open_by: '',
-      at: null, sn: '', why: '', to_day: null, note: '', carton: '', src: '', pull: false, chg: null, con: '', in_at: null, late_min: null, re: null }, u);
+      at: null, sn: '', why: '', to_day: null, note: '', carton: '', src: '', pull: false, chg: null, con: '', in_at: null, late_min: null, re: null, pk: null }, u);
     if (o.multi && !o.boxes) o.boxes = [{}];
     return o;
   }
@@ -154,6 +154,7 @@
         u.pull = false; u.to_day = null; u.src = ''; u.re = null; return '';
       case 'reset':
         if (dead(u)) return u.st;
+        if (u.at && dayOf(u.at) < dayOf(e.t)) u.pk = null;                         // ส่งไปวันก่อนแล้ว ของต้องหยิบใหม่
         if (u.chg) u.items = u.chg;
         u.chg = null; u.st = 'wait'; u.why = ''; u.pull = false; letGo(u); wipe(u); return '';
       case 'keep':

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.resolve(__dirname, '../../public/team/scan'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js')), html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js'), all = JS.map(read).join('\n');
+const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js')), html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js') + read('scan-sheet.js'), all = JS.map(read).join('\n');
 
 describe('หน้าเว็บ', () => {
   it('โหลดสคริปต์ครบทุกไฟล์ ตัวกติกามาก่อนตัวหน้า', () => {
@@ -15,7 +15,7 @@ describe('หน้าเว็บ', () => {
     const ids = new Set([...(html + all).matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]));
     const used = [...(app + head).matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]).concat([...(app + head).matchAll(/\bput\('([\w-]+)'/g)].map((m) => m[1])).concat([...head.matchAll(/chk\('([\w-]+)'/g)].map((m) => m[1]));
     const made = new Set([...ids, ...[...head.matchAll(/chk\('([\w-]+)'/g)].map((m) => m[1])]);
-    expect(used.length).toBeGreaterThan(40); expect([...new Set(used)].filter((i) => !made.has(i) && i !== 'v-')).toEqual([]);
+    expect(used.length).toBeGreaterThan(40); expect([...new Set(used)].filter((i) => !made.has(i) && i !== 'v-' && i !== 'k-')).toEqual([]);
   });
   it('ทุกปุ่ม data-act มีคนรับ', () => {
     const used = new Set([...(html + all).matchAll(/data-act="([a-z]+)"/g)].map((m) => m[1]).concat([...head.matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])).concat([...read('scan-view.js').matchAll(/\bbtn\('([a-z]+)'/g)].map((m) => m[1])));
@@ -48,6 +48,20 @@ describe('แยกช่อง', () => {
     expect(html).toContain('id="t-slots"'); expect(css).toContain('html[data-sheet=slot] .sc-p1'); expect(app).toContain("K.bar('SLOT-' + n)");
   });
   it('ยิงใบตอนเปิดหน้าอื่นค้างไว้ กลับมาโหมดเดิม ไม่เด้งไปโหมดตรวจ', () => { expect(app).toContain("if (A.view !== 'scan') A.go(here());"); });
+});
+
+describe('หยิบของ', () => {
+  const sheet = read('scan-sheet.js');
+  it('ใช้กฎหมวดเดียวกับหน้าสรุปหยิบของเดิม ไม่คัดลอกมาเขียนใหม่ · อยู่ถัดจากตรวจกับแยกช่อง', () => {
+    expect(html).toContain('<script src="../../wms-pick.js"></script>'); expect(fs.existsSync(path.join(dir, '../../wms-pick.js'))).toBe(true); expect(read('scan-pick.js')).toContain('W().categoryOf('); expect(html.match(/data-page="(\w+)"/g).slice(1, 5).join(' ')).toBe('data-page="scan" data-page="wall" data-page="pick" data-page="all"');
+  });
+  it('กดออกใบซ้ำเพราะเน็ตหลุดใช้เลขเดิม · ยกเลิกใบ / คืนของต้องกดยืนยัน · ฐานรุ่นเก่าพิมพ์ได้แต่ไม่จำ', () => {
+    expect(sheet).toContain('last.sum !== sum'); expect(sheet).toContain('koff: (b) => A.sure('); expect(sheet).toContain('kback: (b) => A.sure('); expect(sheet).toContain('rec = !whole && picks()'); expect(sheet).toContain("rec ? 'kgo' : 'kraw'");
+  });
+  it('พิมพ์แล้วหัวใบซ้ำทุกหน้า ใบใหม่ขึ้นหน้าใหม่ ไม่ติดเมนูมาด้วย · ออกจากหน้านี้แล้ว Ctrl+P หน้าอื่นปกติ', () => {
+    expect(css).toContain('.sc-pp thead{display:table-header-group}'); expect(css).toContain('.sc-pp+.sc-pp{break-before:page}'); expect(css).toContain('html[data-sheet=pick] body>*:not(.sc-print){display:none!important}'); expect(app).toContain("if (v !== 'pick') sheet.off();");
+    expect(html.indexOf('id="k-print"')).toBeGreaterThan(html.indexOf('id="sc-toast"'));
+  });
 });
 
 describe('ดักไฟล์โลจิส', () => {
