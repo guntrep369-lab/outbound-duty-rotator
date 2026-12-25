@@ -15,6 +15,7 @@ describe('ที่นอน หรือ ของชิ้นเล็ก', ()
     expect(Object.fromEntries(Object.keys(NAMES).map((s) => [s, k(s)]))).toEqual({ BED6: 'big', BED5: 'big', BED: 'big', TOP: 'big', GEN: 'big?', FRE1: 'small', FRE2: 'small', LNO1: 'small', LNO2: 'small', LEG1: 'big', LEG2: 'small', SOF: 'big' });
     expect(P.kindOf('ABC', '')).toEqual({ k: 'big', sure: false });
   });
+  it('ของพิเศษไม่มีรหัส อยู่ใบของชิ้นเล็กเสมอ ไม่ต้องถาม', () => { expect(P.kindOf('NOSKU-ABC', 'ส่งเครื่องรูดบัตร')).toEqual({ k: 'small', sure: true }); });
   it('หัวหน้าเลือกเองชนะทุกกฎ', () => { expect(P.kindOf('GEN', NAMES.GEN, 'small')).toEqual({ k: 'small', sure: true }); expect(P.kindOf('FRE1', NAMES.FRE1, 'big')).toEqual({ k: 'big', sure: true }); });
 });
 

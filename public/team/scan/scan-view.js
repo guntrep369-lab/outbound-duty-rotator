@@ -30,6 +30,7 @@
   function glyph(db, sku) {
     const p = C.prod(db, sku);
     if (!p.size) {
+      if (C.bare(sku)) return '<svg viewBox="0 0 120 124" aria-hidden="true" fill="#fff" stroke="#1E293B" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="14" y="24" width="92" height="84" rx="8" stroke-dasharray="9 7"/><path d="M38 67l16 16 30-33" fill="none" stroke-width="8"/></svg>';
       return /หมอน/.test(p.n)
         ? '<svg viewBox="0 0 120 124" aria-hidden="true"><path d="M14 40q46-12 92 0 8 22 0 44-46 12-92 0-8-22 0-44z" fill="#fff" stroke="#1E293B" stroke-width="5" stroke-linejoin="round"/><path d="M26 50q34-7 68 0" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 120 124" aria-hidden="true" fill="#fff" stroke="#1E293B" stroke-width="5" stroke-linejoin="round"><path d="M60 14l46 22v52l-46 22-46-22V36z"/><path d="M14 36l46 22 46-22M60 58v52" fill="none"/></svg>';
@@ -52,17 +53,19 @@
   const two = (db, sku) => { const p = C.prod(db, sku); return esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (tail(db, sku) ? '<br><b class="sc-code">' + esc(tail(db, sku)) + '</b>' : ''); };
   const cut = (n) => (n > 6);
 
+  /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
+  const put = (u, s, r, ask) => '<button type="button" class="btn pri big sc-put" data-act="' + (ask ? 'many' : 'tick') + '" data-id="' + esc(u.id) + '" data-k="' + esc(s) + '">ใส่แล้ว' + (r > 1 ? ' ' + r + ' ชิ้น' : '') + '</button>';
   function items(db, u, last, pop) {
     const n = u.items.length;
     return '<div class="sc-its' + (n === 3 ? ' n3' : '') + '">' + u.items.slice().sort((a, b) => (n > 4 ? (C.rem(u, a.s) === 0) - (C.rem(u, b.s) === 0) : 0)).map((i) => {
-      const g = u.got[i.s] || 0, dn = g >= i.q;
-      const q = cut(i.q) ? '<div class="sc-cnt">' + g + '<small> / ' + i.q + '</small></div>' : '<div class="sc-pips" role="img" aria-label="ยิงแล้ว ' + g + ' จาก ' + i.q + '">' +
+      const g = u.got[i.s] || 0, dn = g >= i.q, by = C.bare(i.s), r = i.q - g;
+      const q = by && !dn ? put(u, i.s, r, u.multi && r > 1) : cut(i.q) ? '<div class="sc-cnt">' + g + '<small> / ' + i.q + '</small></div>' : '<div class="sc-pips" role="img" aria-label="ยิงแล้ว ' + g + ' จาก ' + i.q + '">' +
         Array.from({ length: i.q }, (_, k) => '<span class="sc-pip' + (k < g ? ' on' : '') + (last === i.s && k === g - 1 && pop === 'ok' ? ' new' : '') + '">' + ic('ok') + '</span>').join('') + '</div>';
-      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + '"><div class="sc-gl">' + glyph(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + '</div>' + q + '</div>';
+      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + '"><div class="sc-gl">' + glyph(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + (by ? '<small>ไม่มีบาร์โค้ด</small>' : '') + '</div>' + q + '</div>';
     }).join('') + '</div>';
   }
   /** ของตัวเดียวกันเยอะ ยิงไปแล้วอย่างน้อย 1 ชิ้น → นับเองที่เหลือได้ */
-  const bulk = (u) => u.items.find((i) => i.q >= 5 && (u.got[i.s] || 0) > 0 && C.rem(u, i.s) > 0) || null;
+  const bulk = (u) => u.items.find((i) => !C.bare(i.s) && i.q >= 5 && (u.got[i.s] || 0) > 0 && C.rem(u, i.s) > 0) || null;
 
   /** ใบอื่นของออเดอร์เดียวกัน รวมใบที่เหมือนกันเป็นป้ายเดียว: ที่นอน รอตรวจ ×2 */
   function kin(db, u) {
@@ -118,13 +121,14 @@
     if (st.lock) return '<div class="sc-btns"><button type="button" class="sc-go" data-scan="CMD-GO">เอาออกแล้ว</button></div>';
     if (st.pend) { btn('data-scan="CMD-GO"', 'ไม่วางแล้ว'); return '<div class="sc-btns">' + b.join('') + '</div>'; }
     if (v.take) btn('data-act="take" data-id="' + esc(v.take) + '"', 'เอามาทำต่อที่นี่', 'pri');
+    if (v.tick) btn('data-act="tick" data-id="' + esc(v.tick) + '"', 'ใส่แล้ว ปิดกล่อง', 'pri');
     if (v.one) btn('data-act="one" data-id="' + esc(v.one) + '"', 'ตรวจใบนี้เลย', 'pri');
     if (v.code && o.role !== 'staff') btn('data-act="match" data-code="' + esc(v.code) + '"', 'จับคู่บาร์โค้ดนี้', 'pri');
     if (u && v.pick) { if (!b.length) return ''; }
     else if (u) {
       const k = bulk(u);
       if (k) btn('data-act="many" data-k="' + esc(k.s) + '"', 'นับเอง');
-      if (u.multi) btn('data-scan="CMD-BOX"', 'กล่องใหม่');
+      if (u.multi && C.need(u) > 1) btn('data-scan="CMD-BOX"', 'กล่องใหม่');
       btn('data-act="redo"', 'เริ่มใบนี้ใหม่'); btn('data-act="hold"', 'พักไว้');
     } else if (st.hand.length) btn('data-act="drop"', 'วางของคืน เริ่มใหม่');
     else { if (st.mode === 'wall' && v.k === 'done') btn('data-scan="CMD-GO"', 'ดูช่อง'); if (o.holds) btn('data-act="holds"', 'ใบที่พักไว้ ' + o.holds); btn('data-act="type"', 'พิมพ์เลขเอง'); }
@@ -141,5 +145,9 @@
     gid = was; gp = 'sg'; return h;
   }
 
-  G.ScanView = { esc, stage, glyph, name2, status, bulk, ic, LABEL, EV, NO, nm };
+  /** รหัสที่เอาไปโชว์คน: ของพิเศษไม่โชว์รหัสแทน */
+  const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : s);
+  const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : EV[e.k] || e.k);
+
+  G.ScanView = { esc, stage, glyph, name2, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
 })(typeof window !== 'undefined' ? window : globalThis);

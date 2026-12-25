@@ -8,6 +8,7 @@
   const C = G.ScanCore;
   const B3 = 'BED9990000008', B5 = 'BED9990000015', B6 = 'BED9990000022', PW = 'FRE9990000039', D5 = 'FRE9990000077', D6 = 'FRE9990000046', P5 = 'FRE9990000053', P6 = 'FRE9990000060';
   const PR = { [B3]: 'ที่นอน ตัวอย่าง A 3.5 ฟุต', [B5]: 'ที่นอน ตัวอย่าง A 5 ฟุต', [B6]: 'ที่นอน ตัวอย่าง A 6 ฟุต', [PW]: 'หมอน ตัวอย่าง B', [D5]: 'ผ้านวม ตัวอย่าง C 5 ฟุต', [D6]: 'ผ้านวม ตัวอย่าง C 6 ฟุต', [P5]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 5 ฟุต', [P6]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 6 ฟุต' };
+  const BAG = 'ถุงพลาสติกคลุมที่นอน ตัวอย่าง', bag = () => G.ScanRead.bareCode(BAG);      // ของพิเศษ ไม่มีรหัส
   const it = (...a) => a.map((x) => ({ s: x[0], q: x[1] })).sort((a, b) => (a.s < b.s ? -1 : 1));
 
   /** เลขงานแบบไฟล์จริง: คำนำหน้า + วันเดือนปี พ.ศ. + เลขวิ่ง */
@@ -17,13 +18,14 @@
     now = now || Date.now();
     let s = 41; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
     const today = C.dayOf(now), day = (n) => C.dayOf(now + n * 864e5), iso = (t) => new Date(t).toISOString(), L = {}, ev = [];
-    const put = (id, items, o) => { L[id] = Object.assign(C.mk({ id, code: id, so: 'SO-' + id.slice(-5), car: 'KEX', day: today, items }), { who: '', chg_no: null, rev: 1, up_at: iso(now - 36e5) }, o); return L[id]; };
+    const put = (id, items, o) => { L[id] = Object.assign(C.mk({ id, code: id, so: 'SO-' + id.slice(-5), car: 'KEX', day: today, items, multi: !o || !o.car || o.car === 'KEX' }), { who: '', chg_no: null, rev: 1, up_at: iso(now - 36e5) }, o); return L[id]; };
     const e = (k, l, t, o) => ev.push(Object.assign({ id: C.uid(), l, k, s: null, n: null, x: null, st: 'demo-9', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', t: iso(t), at: iso(t), no: null }, o));
     put('TEST0001001', it([PW, 2], [P5, 1]), { so: 'SO-9001' }); put('TEST0001002', it([B5, 1]), { so: 'SO-9001' });
     put('TEST0001003', it([B5, 1]), { st: 'cancel', src: 'file' }); put('TEST0001004', it([PW, 1]), { st: 'post', to_day: day(2), src: 'file' });
     put('TEST0001006', it([P5, 1]), { open: 'demo-9', open_by: 'PDA 3' }); e('open', 'TEST0001006', now - 3e5, { sn: 'PDA 3' });
-    put('TEST0001007', it([D6, 1], [PW, 2]), { st: 'hold', why: 'ของหมด', got: { [PW]: 2 } }); e('open', 'TEST0001007', now - 15e5); e('ok', 'TEST0001007', now - 1495e3, { s: PW, n: 1 }); e('ok', 'TEST0001007', now - 149e4, { s: PW, n: 1 }); e('hold', 'TEST0001007', now - 148e4, { x: { why: 'ของหมด' } });
+    put('TEST0001007', it([D6, 1], [PW, 2]), { st: 'hold', why: 'ของหมด', got: { [PW]: 2 }, boxes: [{ [PW]: 2 }] }); e('open', 'TEST0001007', now - 15e5); e('ok', 'TEST0001007', now - 1495e3, { s: PW, n: 1 }); e('ok', 'TEST0001007', now - 149e4, { s: PW, n: 1 }); e('hold', 'TEST0001007', now - 148e4, { x: { why: 'ของหมด' } });
     put('TEST0001009', it([D5, 1], [PW, 2]), { note: 'ใส่ใบรับประกันในกล่อง' }); put('TEST0001010', it([PW, 8], [P6, 1]));
+    put('TEST0001011', it([B5, 1], [PW, 2], [bag(), 1]), { so: 'SO-9011' });
     put('TEST0000901', it([B6, 1]), { day: day(-1) }); put('TEST0000902', it([D5, 1]), { day: day(-1) });
     const mix = () => { const z = pick([0, 1]); return pick([it([[B5, B6][z], 1]), it([pick([B3, B5, B6]), 1]), it([PW, 2]), it([PW, 2], [[P5, P6][z], 1]), it([[D5, D6][z], 1], [PW, 2]), it([[P5, P6][z], 1]), it([[D5, D6][z], 1], [[P5, P6][z], 1], [PW, 2])]); };
     const names = ['โต๊ะ 1', 'โต๊ะ 2', 'PDA 1', 'PDA 2'], back = Math.max(6e5, Math.min(108e5, now - Date.parse(today + 'T00:30:00+07:00')));
@@ -34,6 +36,7 @@
       e('open', id, t - 6e4, o);
       if (j % 9 === 4) { const w = u.items.find((x) => x.s === B5 || x.s === P6); if (w) { e('size', id, t - 4e4, Object.assign({ s: w.s === B5 ? B6 : P5, x: { want: w.s } }, o)); e('unlock', id, t - 36e3, Object.assign({ x: { kind: 'size' } }, o)); } }
       u.items.forEach((i) => { for (let m = 0; m < i.q; m++) e('ok', id, t - 3e4 + ev.length % 9 * 1000, Object.assign({ s: i.s, n: 1 }, o)); u.got[i.s] = i.q; });
+      u.boxes = j % 5 === 2 && u.items.length > 1 ? u.items.map((i) => ({ [i.s]: i.q })) : [Object.assign({}, u.got)];
       e('done', id, t, o); Object.assign(u, { st: 'done', at: iso(t), sn, who: 'ตัวอย่าง', carton: pick(['S', 'M', 'M', 'L', '']), up_at: iso(t) });
     }
     Object.assign(L.TEST0110003, { st: 'cancel', pull: true, src: 'file' }); e('set-cancel', 'TEST0110003', now - 9e5, { st: '', sn: '', x: { src: 'file' } });
@@ -55,14 +58,14 @@
     const at = (h) => { const d = new Date(Math.min(now + h * 36e5, Date.parse(today + 'T23:50:00+07:00'))); return C.hm(Math.ceil(d.getTime() / 6e5) * 6e5 - (d.getHours() === 23 && d.getMinutes() >= 50 ? 6e5 : 0)); };
     ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
-    Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; });
+    Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; }); I[bag()] = { sku: bag(), name: BAG, rev: 1 };
     return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cuts: { KEX: C.hm(now - 30 * 6e4), Best: C.hm(now + 20 * 6e4) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
   }
 
   /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
   function sheet(L, today, next) {
     const H = G.ScanRead.HEAD.concat(['ชื่อลูกค้า', 'เบอร์โทร']), at = (n) => H.findIndex((h) => h === n), rows = [H];
-    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = u.car || 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code === u.so ? '' : u.code; r[at('กล่องที่')] = (/กล่อง (\d+)/.exec(u.lab) || [])[1] || ''; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; if (u.truck) { r[at('ชื่อรถ')] = u.truck; r[at('ประเภท')] = u.multi ? 'ของแถม' : 'สินค้า'; } r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
+    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = u.car || 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code === u.so ? '' : u.code; r[at('กล่องที่')] = (/กล่อง (\d+)/.exec(u.lab) || [])[1] || ''; r[at('รหัสสินค้า')] = C.bare(i.s) ? '' : i.s; r[at('ชื่อสินค้า')] = PR[i.s] || BAG; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; if (u.truck) { r[at('ชื่อรถ')] = u.truck; r[at('ประเภท')] = u.multi ? 'ของแถม' : 'สินค้า'; } r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
     const wait = L.filter((u) => u.st === 'wait' && !u.open && u.day === today && u.car === 'KEX'), done = L.find((u) => u.st === 'done' && !u.chg);
     L.filter((u) => u.st !== 'cancel' && u.st !== 'post').forEach((u) => {
       if (u === wait[4]) add(u, u.items, { สถานะ: 'ยกเลิก' }); else if (u === wait[5]) add(u, u.items, { สถานะ: 'เลื่อน', เลื่อนไปวันที่: next }); else if (u === wait[6] || u === done) add(u, it([B3, 1], [PW, 1])); else if (u !== wait[7]) add(u, u.items);
@@ -80,6 +83,7 @@
       r(K, 'XX-90002', c('KEX', 2), 'หมอน ตัวอย่าง B', '1', 'KEX9900000002'), r(K, 'XX-90003', c('KEX', 3), 'ผ้านวม 6FT ตัวอย่าง C (' + D6 + ')\nหมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000003'),
       r(K, 'XX-90004', c('KEX', 4), 'ผ้านวม 5FT ตัวอย่าง C (' + D5 + ')', '0', 'KEX9900000004'), r(K, 'XX-90005', c('KEX', 6), 'ที่นอน ตัวอย่าง A 6FT (' + B6.slice(0, -1) + ')', '1', 'KEX9900000006'),
       r(K, 'XX-90006', c('KEX', 7), 'ที่นอน ตัวอย่าง E (BED9990000101)', '1', 'KEX9900000007'), r(K, 'XX-90007', c('KEX', 8), 'ที่นอน ตัวอย่าง E (BED9990000102)', '1', 'KEX9900000008'),
+      r(K, 'XX-90009', c('KEX', 10), 'หมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000010'), r(K, 'XX-90009', c('KEX', 10), 'หมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000010'), r(K, 'XX-90009', c('KEX', 10), BAG, '1', 'KEX9900000010'),
       r(K, 'XX-90008', c('KEX', 9), 'ผ้ารองกันเปื้อน 5FT ตัวอย่าง D (' + P5 + ')', '1', ''), [], [],
       r(B, 'XX-90010', c('Best HRZ ', 1), 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', c('Best HRZ ', 2), 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002'), [],
       r(I, 'XX-90020', c('BI HRZ ', 1), 'ที่นอน ตัวอย่าง A 6FT (' + B6 + ')', '1', 'XX-90020'), r(I, 'XX-90021', c('BI HRZ ', 2), 'หมอน ตัวอย่าง B (' + PW + ')', '2', '')];
@@ -100,22 +104,22 @@
     if (st.lock && st.lock.pend) return [['ย้ายไปช่องที่ถูก ยิงป้ายช่อง ' + st.lock.pend.slot, 'SLOT-' + st.lock.pend.slot], ['ฝืนยิงของต่อ', PW]];
     if (st.mode === 'wall' && !st.lock) {
       if (st.pend) return [['ยืนยัน ป้ายช่อง ' + st.pend.slot, 'SLOT-' + st.pend.slot], ['วางผิดช่อง', 'SLOT-' + (st.pend.slot % C.SLOTS + 1)], ['ลืมยืนยัน ยิงชิ้นต่อไป', PW]];
-      const W = st.wall.map((id) => C.byId(db, id)), f = W.findIndex((x) => x && !C.left(x)), nx = db.L.find((x) => x.st === 'wait' && !x.open && x.day === C.dayOf(Date.now()) && C.need(x) > 1 && C.need(x) < 6), vn = db.L.find((x) => x.multi && x.st === 'wait' && !x.open), one = db.L.find((x) => x.st === 'wait' && !x.open && C.need(x) === 1);
+      const W = st.wall.map((id) => C.byId(db, id)), f = W.findIndex((x) => x && !C.left(x)), nx = db.L.find((x) => x.st === 'wait' && !x.open && x.day === C.dayOf(Date.now()) && C.need(x) > 1 && C.need(x) < 6), vn = db.L.find((x) => x.multi && x.id !== x.code && x.st === 'wait' && !x.open), one = db.L.find((x) => x.st === 'wait' && !x.open && C.need(x) === 1);
       if (f >= 0) b.push(['ยิงใบช่อง ' + (f + 1) + ' ปิดกล่อง', W[f].code]); if (nx && W.includes(null)) b.push(['ยิงใบเข้าช่อง', nx.code]); if (vn && W.includes(null)) b.push(['ของแถมรถบริษัท', vn.code]);
-      const its = Array.from(new Set([].concat.apply([], W.filter(Boolean).map((x) => x.items.filter((i) => C.rem(x, i.s)).map((i) => i.s))))); its.slice(0, 3).forEach((k) => b.push([nm(k), k])); if (its.length && !its.includes(B3)) b.push(['ของที่ไม่มีช่องใช้', B3]); if (one) b.push(['ใบชิ้นเดียว', one.code]);
+      const its = Array.from(new Set([].concat.apply([], W.filter(Boolean).map((x) => x.items.filter((i) => C.rem(x, i.s)).map((i) => i.s))))); its.filter((k) => !C.bare(k)).slice(0, 3).forEach((k) => b.push([nm(k), k])); if (its.length && !its.includes(B3)) b.push(['ของที่ไม่มีช่องใช้', B3]); if (one) b.push(['ใบชิ้นเดียว', one.code]);
       return b;
     }
     if (st.lock) return [['ยิงตัวเดิมซ้ำ (เอาออก)', st.lock.key], ['ฝืนยิงตัวอื่นต่อ', PW === st.lock.key ? B5 : PW]];
     if (u) {
       if (st.view && st.view.pick) return Array.from(new Set([].concat.apply([], st.view.pick.map((id) => C.byId(db, id).items.map((i) => i.s))))).slice(0, 5).map((k) => [nm(k), k]);
-      const r = u.items.filter((i) => C.rem(u, i.s) > 0); r.slice(0, 3).forEach((i) => b.push(['ยิง ' + C.prod(db, i.s).n, i.s]));
+      const r = u.items.filter((i) => C.rem(u, i.s) > 0); r.slice(0, 3).forEach((i) => b.push(C.bare(i.s) ? ['กด ใส่แล้ว', 'CMD-TICK'] : ['ยิง ' + C.prod(db, i.s).n, i.s]));
       const w = r.map((i) => Object.keys(PR).find((k) => C.prod(db, k).base === C.prod(db, i.s).base && C.prod(db, k).size !== C.prod(db, i.s).size)).find(Boolean); if (w) b.push(['หยิบผิดไซซ์', w]);
       const o = [B3, D5, PW].find((k) => !u.items.some((i) => i.s === k || C.prod(db, i.s).base === C.prod(db, k).base)); if (o) b.push(['ของที่ไม่มีในใบ', o]);
-      const f = u.items.find((i) => !C.rem(u, i.s)); if (f) b.push(['ยิงเกิน', f.s]);
-      if (u.multi && C.have(u)) b.push(['ขึ้นกล่องใหม่', 'CMD-BOX']); return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', u.items[0].s.slice(0, 9)]]);
+      const f = u.items.find((i) => !C.bare(i.s) && !C.rem(u, i.s)); if (f) b.push(['ยิงเกิน', f.s]);
+      if (u.multi && C.have(u)) b.push(u.id === u.code ? ['กล่องถัดไป ยิงใบเดิม', u.code] : ['ขึ้นกล่องใหม่', 'CMD-BOX']); return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', B5.slice(0, 9)]]);
     }
     if (st.hand.length) { const m = C.fits(db, st)[0], n = db.L.find((x) => C.todo(x) && !x.open && !x.items.some((i) => i.s === st.hand[0])); if (m) b.push(['ยิงใบที่ตรง', m.code]); if (n) b.push(['ยิงใบที่ไม่ตรง', n.code]); return b; }
-    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009'], ['ใบ Best', '99000000010001'], ['Business Idea 2 กล่อง', 'XX-70002'], ['รถบริษัท', 'XX-60001']].forEach((x) => { if (free(x[1]) || free(x[1] + '#2') || free(x[1] + '#T1') || free(x[1] + '#TG')) b.push(x); });
+    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบมีของพิเศษ', 'TEST0001011'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009'], ['ใบ Best', '99000000010001'], ['Business Idea 2 กล่อง', 'XX-70002'], ['รถบริษัท', 'XX-60001']].forEach((x) => { if (free(x[1]) || free(x[1] + '#2') || free(x[1] + '#T1') || free(x[1] + '#TG')) b.push(x); });
     const nx = db.L.find((x) => x.st === 'wait' && !x.open && x.id.startsWith('TEST011')); if (nx) b.push(['ใบถัดไป', nx.code]);
     return b.concat([['ยิงของก่อน', B5], ['ใบที่ยกเลิก', 'TEST0001003'], ['ใบเลื่อนส่ง', 'TEST0001004'], ['ใบที่เครื่องอื่นถือ', 'TEST0001006'], ['ใบที่พักไว้', 'TEST0001007'], ['ใบไม่อยู่ในไฟล์', 'TEST0199999']]);
   }

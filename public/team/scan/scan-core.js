@@ -11,6 +11,8 @@
  * เครื่อง = station(id, ชื่อ) — โหมด check ถือทีละใบ (cur) · โหมด wall ถือทีละผนัง 12 ช่อง (wall = ใบในแต่ละช่อง) ใบในช่องยังเป็นของเครื่องนี้แม้สลับไปโหมด check
  * scan(db, เครื่อง, เลขที่ยิงได้, เวลา ms) → {sound: ok|open|done|bad|warn|slot|'', say, view, loop, stop, again, step}
  *
+ * KEX: 1 ออเดอร์ Tracking เดียว หลายกล่อง (multi) — ยิงใบเดิมซ้ำตอนกล่องนี้มีของแล้ว = ขึ้นกล่องถัดไป
+ * ของพิเศษไม่มีบาร์โค้ด (bare: รหัสแทน NOSKU-… จาก scan-read.js): ยิงไม่ได้ คนกด ใส่แล้ว (tick) จดเป็น hand · ยังไม่กด ใบไม่ครบ
  * เลขใบ: KEX / Best = Tracking · Business Idea / รถบริษัท = เลขออเดอร์ (หลายใบใช้เลขเดียวกัน เลือกใบจากของชิ้นแรกที่ยิง — via = เลขที่ยิงมา)
  * เลขที่ยิงต้องตรงทั้งตัวเท่านั้น ไม่เดา · ไม่รู้จัก = ไม่นับ ส่งให้หัวหน้าจับคู่
  */
@@ -32,7 +34,7 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   };
 
-  const CMD = { 'CMD-GO': 'go', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo' };
+  const CMD = { 'CMD-GO': 'go', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo', 'CMD-TICK': 'tick' };
   const BAD = ['size', 'item', 'over', 'cancel', 'post', 'slotbad'];        // จับได้ก่อนส่งผิด
   const LEAD = ['set-cancel', 'set-post', 'restore', 'reset', 'keep'];      // เฉพาะหัวหน้า / หัวหน้ากะ
   const KINDS = ['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo', 'carton', 'newbox', 'due', 'pulled'].concat(LEAD,
@@ -82,6 +84,11 @@
   const have = (u) => u.items.reduce((a, i) => a + (u.got[i.s] || 0), 0);
   const left = (u) => need(u) - have(u);
   const rem = (u, sku) => { const i = u.items.find((x) => x.s === sku); return i ? i.q - (u.got[sku] || 0) : 0; };
+  const bare = (s) => String(s).indexOf('NOSKU-') === 0;
+  /** ที่ยิงได้ยิงครบแล้ว เหลือแต่ของไม่มีบาร์โค้ด → [ของที่ต้องกด] · ยังมีของให้ยิง = [] */
+  const tail = (u) => { const l = u.items.filter((i) => rem(u, i.s) > 0); return l.every((i) => bare(i.s)) ? l : []; };
+  /** ใบที่แบ่งหลายกล่องโดยใช้เลขเดียวกันทุกกล่อง (KEX) · ใบของแถมรถบริษัทใช้เลขร่วมกับใบที่นอน ยิงซ้ำไม่ได้แปลว่ากล่องใหม่ */
+  const again = (u) => u.multi && u.id === u.code && need(u) > 1;
   const sig = (items) => (items || []).map((i) => i.s + '×' + i.q).join('|');
   const byId = (db, id) => (id && db.id.get(id)) || null;
   const cur = (db, st) => byId(db, st.cur);
@@ -89,7 +96,8 @@
   const prod = (db, sku) => db.P[sku] || (addProduct(db, sku, {}), db.P[sku]);
   /** ชื่อเดียวกันแต่คนละรหัส (ไฟล์ไม่บอกไซซ์) → เลขท้ายที่แยกกันได้ เช่น '084' · ชื่อไม่ซ้ำใคร = '' */
   function twin(db, sku) {
-    const N = db.N.get(prod(db, sku).n); if (!N || N.size < 2) return '';
+    const N0 = db.N.get(prod(db, sku).n); if (!N0 || N0.size < 2 || bare(sku)) return '';
+    const N = new Set(Array.from(N0).filter((x) => !bare(x))); if (N.size < 2) return '';
     for (let k = 3; k < sku.length; k++) { const z = sku.slice(-k); if (Array.from(N).every((x) => x === sku || !x.endsWith(z))) return z; }
     return sku;
   }
@@ -192,7 +200,7 @@
   }
 
   const idle = (st, s) => ({ k: 'idle', t: st.mode === 'wall' ? 'ยิงใบเข้าช่อง หรือยิงของ' : 'ยิงใบปะหน้า', s: s || (st.mode === 'wall' ? 'ยิงใบก่อน 1 ใบได้ 1 ช่อง แล้วยิงของทีละชิ้น' : 'หรือยิงของก่อนก็ได้') });
-  const openView = (u, sku) => ({ k: 'open', t: have(u) ? 'อีก ' + left(u) + ' ชิ้น' : 'ยิงของ ' + left(u) + ' ชิ้น', s: '', last: sku || '' });
+  const openView = (u, sku) => tail(u).length ? { k: 'open', t: 'เหลือของไม่มีบาร์โค้ด', s: 'ใส่กล่องแล้วกดปุ่ม ใส่แล้ว', last: sku || '' } : ({ k: 'open', t: have(u) ? 'อีก ' + left(u) + ' ชิ้น' : 'ยิงของ ' + left(u) + ' ชิ้น', s: '', last: sku || '' });
   /* เลขเดียวหลายใบและยังไม่ได้ยิงของ = ยังไม่รู้ว่าในมือคือใบไหน → [ใบที่เป็นไปได้] */
   const twins = (db, st, u) => sibs(db, u).filter((x) => up(u.code) !== st.via || up(x.code) === st.via);
   function maybe(db, st, u) {
@@ -277,6 +285,7 @@
   }
   function openLabel(db, st, r, t) {
     const c = cur(db, st), u = choose(db, st, r);
+    if (c && c === u && again(c) && up(c.code) === r.key && Object.keys(c.boxes[c.boxes.length - 1]).length) return command(db, st, 'box', t);
     if (c && c === u) return out(st, 'warn', curView(db, st, c), left(c) + ' ชิ้น');
     if (c && have(c) > 0) return out(st, 'warn', keep(db, st, { t: 'ใบเดิมยังไม่ครบ', s: 'เหลือ ' + left(c) + ' ชิ้น ยิงต่อ หรือกดพักไว้' }), 'ใบเดิมยังไม่ครบ');
     if (u.st === 'post' && u.to_day && u.to_day <= dayOf(t)) emit(db, st, t, 'due', u.id);      // เลื่อนมาถึงวันนี้แล้ว = ตรวจได้
@@ -332,12 +341,12 @@
     n = Math.min(n, rem(u, sku)); if (n <= 0) return out(st, 'warn', openView(u), '');
     emit(db, st, t, k || 'ok', u.id, { s: sku, n });
     if (left(u) === 0) return finish(db, st, u, t);
-    const l = rem(u, sku);
+    const l = rem(u, sku); if (tail(u).length) return out(st, 'ok', openView(u, sku), 'เหลือของพิเศษ', { step: have(u) - 1 });
     return out(st, 'ok', openView(u, sku), l ? 'อีก ' + l : 'เหลือ ' + left(u), { step: have(u) - 1 });
   }
   /* กล่องที่ปิดแล้วต้องไปกองไหน — บอกทุกใบ */
   const boxes = (u) => (u.multi && u.boxes && u.boxes.length > 1 ? u.boxes.length : 1);
-  const pileOf = (u) => need(u) + ' ชิ้น' + (boxes(u) > 1 ? ' ' + boxes(u) + ' กล่อง เขียนเลขกล่องด้วย' : '') + (u.car ? ' วางกอง ' + (u.truck || u.car) : '');
+  const pileOf = (u) => need(u) + ' ชิ้น' + (boxes(u) > 1 ? ' ' + boxes(u) + ' กล่อง' + (again(u) ? '' : ' เขียนเลขกล่องด้วย') : '') + (u.car ? ' วางกอง ' + (u.truck || u.car) : '');
   function finish(db, st, u, t) {
     emit(db, st, t, 'done', u.id); if (st.cur === u.id) st.cur = null; st.last = u.id; st.via = '';
     const w = sibs(db, u).filter(todo).length;
@@ -355,18 +364,31 @@
     if (c === 'go' && !st.lock) st.pend = null;
     if (c === 'go') return st.lock ? unlock(db, st, t) : out(st, '', base(db, st), '', { stop: true });
     if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
+    if (c === 'tick') { const v = st.view || {}, u = byId(db, st.mode === 'wall' ? v.tick : st.cur); return u ? tick(db, st, u.id, '', t) : out(st, 'warn', base(db, st), ''); }
     if (st.mode === 'wall') return out(st, 'warn', st.pend ? st.pend.view : idle(st, 'พักใบไหน แตะที่ช่องนั้น'), '');
     const u = cur(db, st);
     if (c === 'box') {
       if (!u) return out(st, 'warn', base(db, st), 'ยิงใบก่อน');
-      if (!u.multi) return out(st, 'warn', keep(db, st, { t: 'ใบนี้มีกล่องเดียว', s: '' }), '');
+      if (!u.multi || need(u) < 2) return out(st, 'warn', keep(db, st, { t: 'ใบนี้มีกล่องเดียว', s: '' }), '');
       if (!Object.keys(u.boxes[u.boxes.length - 1]).length) return out(st, 'warn', curView(db, st, u), 'กล่องนี้ยังว่าง');
       emit(db, st, t, 'newbox', u.id, { n: u.boxes.length + 1 });
-      return out(st, 'open', openView(u), 'กล่องที่ ' + u.boxes.length);
+      const v = openView(u); return out(st, 'open', Object.assign({}, v, { t: 'กล่องที่ ' + u.boxes.length, s: v.s || v.t }), 'กล่องที่ ' + u.boxes.length);
     }
     if (!u) { st.hand = []; return out(st, 'warn', base(db, st), ''); }
     if (c === 'redo') { emit(db, st, t, 'redo', u.id); return out(st, 'open', openView(u), 'เริ่มใหม่'); }
     return hold(db, st, 'รอถาม', t);
+  }
+  /** ของไม่มีบาร์โค้ด คนกดว่าใส่แล้ว · sku ว่าง = ทุกอย่างที่เหลือ (ใบในช่อง: ใส่แล้วปิดกล่องเลย) */
+  function tick(db, st, id, sku, t) {
+    const u = byId(db, id), n = st.wall.indexOf(id) + 1; if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
+    if (st.pend) return out(st, 'warn', st.pend.view, '');
+    if (!u || u.open !== st.id || (!n && (st.cur !== id || maybe(db, st, u).length))) return out(st, 'warn', base(db, st), '');
+    const l = u.items.filter((i) => bare(i.s) && (!sku || i.s === sku) && rem(u, i.s) > 0); if (!l.length) return out(st, 'warn', n ? base(db, st) : openView(u), '');
+    if (!n) return l.map((i) => add(db, st, u, i.s, rem(u, i.s), t, 'hand')).pop();
+    l.forEach((i) => emit(db, st, t, 'hand', id, { s: i.s, n: rem(u, i.s), x: { slot: n } }));
+    if (left(u)) return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' ใส่แล้ว', s: 'ขาดอีก ' + left(u) + ' ชิ้น', slot: n }, '');
+    if (sku) return out(st, 'done', { k: 'full', t: 'ช่อง ' + n + ' ครบ', s: 'ยิงใบในช่องเพื่อปิดกล่อง', slot: n }, 'ช่อง ' + n + ' ครบ');
+    st.wall[n - 1] = null; delete st.sigs[id]; return finish(db, st, u, t);
   }
   function hold(db, st, why, t) {
     const u = cur(db, st); if (!u) return out(st, 'warn', base(db, st), '');
@@ -451,6 +473,7 @@
       if (st.pend) return out(st, 'warn', Object.assign({}, st.pend.view, { s: 'วางของลงช่อง ' + st.pend.slot + ' ก่อน' }), 'ช่อง ' + st.pend.slot);
       const n = W.indexOf(u.id) + 1;
       if (n && !dead(u)) {
+        const z = tail(u); if (z.length) return out(st, 'warn', { k: 'warn', t: 'ใส่ของพิเศษก่อนปิดกล่อง', s: z.map((i) => prod(db, i.s).n + (i.q > 1 ? ' ' + rem(u, i.s) : '')).join(', '), slot: n, tick: u.id }, 'ใส่ของพิเศษ');
         if (left(u)) return out(st, 'warn', { k: 'warn', t: 'ช่อง ' + n + ' ยังไม่ครบ', s: 'ขาด ' + u.items.filter((i) => rem(u, i.s)).map((i) => prod(db, i.s).n + ' ' + rem(u, i.s)).join(', '), slot: n }, 'ช่อง ' + n + ' ยังไม่ครบ');
         W[n - 1] = null; delete st.sigs[u.id]; return finish(db, st, u, t);
       }
@@ -477,6 +500,7 @@
   function drop(db, st, u, n, sku, t, stop) {
     emit(db, st, t, 'ok', u.id, { s: sku, n: 1, x: { slot: n } });
     if (!left(u)) return out(st, 'done', { k: 'full', t: 'ช่อง ' + n + ' ครบ', s: 'ยิงใบในช่องเพื่อปิดกล่อง', slot: n }, 'ช่อง ' + n + ' ครบ', { stop });
+    if (tail(u).length) return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' เหลือของพิเศษ', s: 'ยิงใบในช่อง แล้วกดใส่แล้ว', slot: n }, 'ช่อง ' + n + ' เหลือของพิเศษ', { stop });
     return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' ถูกต้อง', s: 'ขาดอีก ' + left(u) + ' ชิ้น', slot: n }, '', { step: have(u) - 1, stop });
   }
 
@@ -571,6 +595,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, shelf, mode, lift, pick, maybe, boxes, say, trucks, SLOTS, base, idle, fits,
+  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, say, trucks, SLOTS, base, idle, fits,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

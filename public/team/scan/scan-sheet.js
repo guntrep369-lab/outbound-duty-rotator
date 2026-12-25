@@ -53,7 +53,7 @@
     function table(k, t, l) {
       const many = l.length > 1, n = 2 + (many ? l.length : 0), g = (c, h, q) => '<tr class="' + c + '"><td colspan="' + n + '">' + h + ' <span>' + q + ' ชิ้น</span></td></tr>';
       return '<table class="sc-t sc-k"><thead><tr><th>สินค้า</th>' + (many ? l.map((c) => '<th class="w q1">' + esc(c) + '</th>').join('') : '') + '<th class="q">รวม</th></tr></thead><tbody>' + P.layout(db(), t.rows, k).map((z) => (z.zone ? g('z', z.zone, z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) =>
-        '<tr><td><button type="button" class="sc-kn" data-act="ksku" data-s="' + esc(r.s) + '">' + esc(name(r.s)) + '</button><small class="sc-code">' + esc(r.s) + '</small>' + (many ? '<small class="by">' + byText(r, l) + '</small>' : '') + '</td>' + (many ? l.map((x) => '<td class="w q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
+        '<tr><td><button type="button" class="sc-kn" data-act="ksku" data-s="' + esc(r.s) + '">' + esc(name(r.s)) + '</button><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + (many ? '<small class="by">' + byText(r, l) + '</small>' : '') + '</td>' + (many ? l.map((x) => '<td class="w q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
     }
     function card(k, list) {
       if (!list.length) { put('k-' + k, k === 'big' ? '<p class="muted pad">' + (skip.size ? 'ออเดอร์ที่เหลือถูกเว้นไว้ทั้งหมด' : whole ? 'ไม่มีงานวันที่เลือก' : db().L.some((u) => u.day >= A.today()) ? 'ไม่มีของรอออกใบแล้ว ไฟล์ใหม่เข้ามาจะขึ้นที่นี่เอง' : 'ยังไม่มีงานวันนี้ <button type="button" class="btn sm" data-go="file">โหลดไฟล์</button>') + '</p>' : ''); return; }
@@ -88,7 +88,7 @@
       const g = (c, h, q) => '<tr class="' + c + '"><td colspan="' + w + '">' + h + ' <span>' + q + '</span></td></tr>';
       return '<table class="sc-pp"><thead><tr class="t"><td colspan="' + w + '"><div><b>' + NAME[p.kind] + '</b><strong>' + (whose(p) || '–') + '</strong><em>' + (p.no ? 'ใบที่ ' + p.no : 'ยอดรวม') + '</em></div><p>ส่ง ' + C.dm(p.x.day) + ' · <b>' + P.sumOf(rows) + ' ชิ้น</b> · ' + n + ' ใบปะหน้า' + (l.length > 1 ? ' · ' + l.map((c) => esc(c) + ' ' + all[c]).join(' · ') : '') + (p.at ? ' · ออกใบ ' + C.hm(p.at) : '') + '</p></td></tr>' +
         '<tr class="h"><th></th><th>รหัส</th><th>สินค้า</th>' + (cols ? l.map((c) => '<th class="q1">' + esc(c) + '</th>').join('') : '') + '<th class="q">รวม</th></tr></thead><tbody>' +
-        P.layout(db(), rows, p.kind).map((z) => (z.zone ? g('z', z.zone, z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) => '<tr><td class="bx"><i></i></td><td class="cd">' + esc(r.s) + '</td><td>' + esc(name(r.s)) + (l.length > 1 && !cols ? '<small>' + byText(r, l) + '</small>' : '') + '</td>' + (cols ? l.map((x) => '<td class="q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
+        P.layout(db(), rows, p.kind).map((z) => (z.zone ? g('z', z.zone, z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) => '<tr><td class="bx"><i></i></td><td class="cd">' + esc(V.cd(r.s)) + '</td><td>' + esc(name(r.s)) + (l.length > 1 && !cols ? '<small>' + byText(r, l) + '</small>' : '') + '</td>' + (cols ? l.map((x) => '<td class="q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
     }
     function print(list) {
       const p = PAPER[set.paper]; $('k-page').textContent = '@media print{@page{size:' + p[1] + ';margin:' + p[2] + 'mm;@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font-size:' + (p[2] > 5 ? 9 : 6) + 'pt}}}'; $('k-print').className = 'sc-print ' + set.paper; $('k-print').innerHTML = list.map((x) => page(x, P.rowsOf(db(), x), Object.keys(x.labs).length)).join(''); root.dataset.sheet = 'pick'; G.print();
@@ -110,7 +110,7 @@
     function open(id) {
       const p = byIds([id])[0]; if (!p) return; const rows = P.rowsOf(db(), p), l = p.x.cars || [], t = (ticks || {})[id] || {};
       A.dlg(title(p) + ' <small>' + whose(p) + '</small>', '<div class="sc-kh" id="k-n" role="status">' + tickHead(p, rows) + '</div>' + P.layout(db(), rows, p.kind).map((z) => (z.zone ? '<h3 class="sc-kz">' + z.zone + '</h3>' : '') + z.cats.map((c) => c.sizes.map((s) => '<h4 class="sc-kg">' + esc(c.t) + (s.t ? ' ' + s.t : '') + '</h4>' + s.rows.map((r) =>
-        '<button type="button" class="sc-kr" data-act="ktick" data-s="' + esc(r.s) + '" aria-pressed="' + !!t[r.s] + '"><i></i><span><b>' + esc(name(r.s)) + '</b><small class="sc-code">' + esc(r.s) + '</small>' + (l.length > 1 ? '<small>' + byText(r, l) + '</small>' : '') + '</span><em>' + r.q + '</em></button>').join('')).join('')).join('')).join('') + '<div class="sc-row">' + btn('kprint', 'พิมพ์', ' data-id="' + id + '"') + '</div>', true);
+        '<button type="button" class="sc-kr" data-act="ktick" data-s="' + esc(r.s) + '" aria-pressed="' + !!t[r.s] + '"><i></i><span><b>' + esc(name(r.s)) + '</b><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + (l.length > 1 ? '<small>' + byText(r, l) + '</small>' : '') + '</span><em>' + r.q + '</em></button>').join('')).join('')).join('')).join('') + '<div class="sc-row">' + btn('kprint', 'พิมพ์', ' data-id="' + id + '"') + '</div>', true);
       on = id;
     }
     function tick(s, v) {
@@ -141,7 +141,7 @@
     }
     function copy(k) {
       const list = P.scope(db(), now()), t = P.tally(db(), list, k), l = order().filter((c) => t.by[c]), many = l.length > 1;
-      A.copy([['หมวด', 'ไซซ์', 'รหัส', 'สินค้า'].concat(many ? l : [], 'รวม')].concat([].concat.apply([], P.layout(db(), t.rows, k).map((z) => [].concat.apply([], z.cats.map((c) => [].concat.apply([], c.sizes.map((s) => s.rows.map((r) => [(z.zone ? z.zone + ' ' : '') + c.t, s.t, r.s, name(r.s)].concat(many ? l.map((x) => r.by[x] || '') : [], r.q)))))))))
+      A.copy([['หมวด', 'ไซซ์', 'รหัส', 'สินค้า'].concat(many ? l : [], 'รวม')].concat([].concat.apply([], P.layout(db(), t.rows, k).map((z) => [].concat.apply([], z.cats.map((c) => [].concat.apply([], c.sizes.map((s) => s.rows.map((r) => [(z.zone ? z.zone + ' ' : '') + c.t, s.t, V.cd(r.s), name(r.s)].concat(many ? l.map((x) => r.by[x] || '') : [], r.q)))))))))
         .map((r) => r.join('\t')).join('\n'), 'คัดลอกแล้ว วางใน Excel ได้เลย');
     }
 

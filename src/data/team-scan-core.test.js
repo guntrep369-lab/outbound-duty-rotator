@@ -27,6 +27,43 @@ function mk(labels) {
 const run = (x, st, ...codes) => { let r; codes.forEach((k) => { r = C.scan(x.db, st, k, t += 1000); }); return r; };
 const kinds = (x) => x.db.ev.map((e) => e.k);
 
+describe('KEX: Tracking เดียวหลายกล่อง', () => {
+  const kex = (items, o) => mk([{ code: 'K1', so: 'SO-9', car: 'KEX', multi: true, items: i(items), ...o }]);
+  it('ยิงใบเดิมซ้ำตอนกล่องมีของแล้ว = กล่องถัดไป · กล่องยังว่างไม่ขึ้นซ้ำ · ยิงเลขออเดอร์ไม่นับ · จบบอกว่ากี่กล่อง', () => {
+    const x = kex({ BED5: 2, PIL: 1 }); let r = run(x, x.a, 'K1', 'K1'); expect([r.sound, x.id('K1').boxes.length]).toEqual(['warn', 1]);
+    r = run(x, x.a, 'BED5', 'SO-9'); expect(x.id('K1').boxes).toHaveLength(1); r = run(x, x.a, 'K1'); expect([r.sound, r.view.t, r.view.s, r.say]).toEqual(['open', 'กล่องที่ 2', 'อีก 2 ชิ้น', 'กล่องที่ 2']);
+    r = run(x, x.a, 'K1'); expect([r.sound, x.id('K1').boxes.length]).toEqual(['warn', 2]);
+    r = run(x, x.a, 'BED5', 'K1', 'PIL'); expect([r.sound, r.view.s]).toEqual(['done', '3 ชิ้น 3 กล่อง วางกอง KEX']); expect(x.id('K1').boxes).toEqual([{ BED5: 1 }, { BED5: 1 }, { PIL: 1 }]);
+  });
+  it('ชิ้นเดียวไม่มีเรื่องกล่อง · ใส่กล่องเดียวหมดก็ได้ · เริ่มใหม่ล้างกล่องด้วย', () => {
+    const x = kex({ PIL: 1 }); expect(run(x, x.a, 'K1', 'CMD-BOX').view.t).toBe('ใบนี้มีกล่องเดียว'); expect(run(x, x.a, 'PIL').view.s).toBe('1 ชิ้น วางกอง KEX');
+    const y = kex({ PIL: 3 }); expect(run(y, y.a, 'K1', 'PIL', 'K1', 'CMD-REDO', 'PIL', 'PIL', 'PIL').view.s).toBe('3 ชิ้น วางกอง KEX');
+  });
+  it('ใบของแถมรถบริษัทใช้เลขร่วมกับใบที่นอน ยิงซ้ำไม่ขึ้นกล่อง', () => { const x = mk([{ id: 'XX-1#TG', code: 'XX-1', so: 'XX-1', car: 'รถบริษัท', multi: true, items: i({ PIL: 3 }) }]); run(x, x.a, 'XX-1', 'PIL', 'XX-1'); expect(x.id('XX-1#TG').boxes).toHaveLength(1); });
+});
+
+describe('ของพิเศษไม่มีบาร์โค้ด', () => {
+  const Z = 'NOSKU-ABC', Y = 'NOSKU-DEF', one = (items, o) => { const x = mk([{ code: 'K1', so: 'SO-9', car: 'KEX', items: i(items), ...o }, { code: 'K2', so: 'SO-8', car: 'KEX', items: i({ PIL: 1 }) }]); C.addProduct(x.db, Z, { n: 'ถุงคลุม' }); C.addProduct(x.db, Y, { n: 'ใบเบิก' }); return x; }, tick = (x, s) => C.tick(x.db, x.a, 'K1', s || '', t += 1000);
+  it('ยังไม่กด ใบไม่ครบ · ยิงของครบแล้วจอบอกให้กด · กดแล้วจบ จดว่าคนกดเอง', () => {
+    const x = one({ PIL: 1, [Z]: 2 }); expect(run(x, x.a, 'K1').view.t).toBe('ยิงของ 3 ชิ้น'); let r = run(x, x.a, 'PIL'); expect([r.sound, r.view.t, r.say]).toEqual(['ok', 'เหลือของไม่มีบาร์โค้ด', 'เหลือของพิเศษ']); expect(x.id('K1').st).toBe('wait');
+    r = tick(x); expect([r.sound, x.id('K1').st, x.id('K1').got[Z]]).toEqual(['done', 'done', 2]); expect(kinds(x)).toEqual(['open', 'ok', 'hand', 'done']);
+  });
+  it('กดก่อนยิงของก็ได้ · กดทีละอย่าง · ยิงแผ่นคำสั่งแทนกดได้ · ใบที่ไม่มีของพิเศษ กดแล้วไม่เกิดอะไร', () => {
+    const x = one({ PIL: 1, [Z]: 1, [Y]: 1 }); run(x, x.a, 'K1'); expect(tick(x, Z).view.t).toBe('อีก 2 ชิ้น'); run(x, x.a, 'PIL'); expect(run(x, x.a, 'CMD-TICK').sound).toBe('done');
+    expect(run(x, x.a, 'CMD-TICK').sound).toBe('warn'); run(x, x.a, 'K2'); expect([run(x, x.a, 'CMD-TICK').sound, C.have(x.id('K2'))]).toEqual(['warn', 0]); expect(C.tick(x.db, x.b, 'K2', '', t).sound).toBe('warn'); expect(C.have(x.id('K2'))).toBe(0);
+  });
+  it('จอล็อกอยู่กดไม่ได้ · ใบที่มีแต่ของพิเศษก็ต้องกด', () => {
+    const x = one({ PIL: 1, [Z]: 1 }); run(x, x.a, 'K1', 'BED5'); expect(tick(x).sound).toBe('bad'); expect(x.id('K1').got).toEqual({});
+    const y = one({ [Z]: 1 }); expect(run(y, y.a, 'K1').view.t).toBe('เหลือของไม่มีบาร์โค้ด'); expect(tick(y).sound).toBe('done');
+  });
+  it('แยกช่อง: ยิงใบในช่องแล้วบอกว่าต้องใส่อะไร กดแล้วปิดกล่องเลย · กดจากหน้าช่องก็ได้', () => {
+    const go = () => { const x = one({ PIL: 1, [Z]: 1 }); C.mode(x.db, x.a, 'wall', t); run(x, x.a, 'K1', 'PIL'); return x; }; let x = go(), r = run(x, x.a, 'SLOT-01'); expect([r.sound, r.view.t]).toEqual(['ok', 'ช่อง 1 เหลือของพิเศษ']);
+    r = run(x, x.a, 'K1'); expect(r.view).toMatchObject({ k: 'warn', s: 'ถุงคลุม', tick: 'K1' }); r = run(x, x.a, 'CMD-TICK'); expect([r.sound, x.id('K1').st, x.a.wall[0]]).toEqual(['done', 'done', null]);
+    x = go(); expect(tick(x, Z).view.s).toBe('วางแล้วยิงป้ายช่อง'); run(x, x.a, 'SLOT-01'); expect(tick(x, Z).view.t).toBe('ช่อง 1 ครบ'); expect(run(x, x.a, 'K1').sound).toBe('done');
+  });
+  it('ชื่อเดียวกับสินค้าที่มีรหัสจริง ไม่ต่อเลขท้ายรหัส', () => { const x = one({ PIL: 1 }); C.addProduct(x.db, Z, { n: 'หมอน B' }); expect([C.twin(x.db, 'PIL'), C.twin(x.db, Z)]).toEqual(['', '']); });
+});
+
 describe('ยิงใบ ยิงของ', () => {
   it('ใบก่อน แล้วของครบ', () => {
     const x = mk(); let r = run(x, x.a, 'TEST0001001');

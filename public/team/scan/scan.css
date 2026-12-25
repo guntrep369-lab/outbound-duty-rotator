@@ -78,6 +78,7 @@ textarea.inp{resize:vertical;font-size:15px}
 .sc-gl{display:grid;place-items:center;height:106px}.sc-gl svg{height:102px}
 html.tm-dark .sc-gl svg{background:#E2E8F0;border-radius:10px}
 .sc-nm b{display:block;font-size:27px;line-height:1.3;font-weight:600}.sc-nm i{white-space:nowrap;font-style:normal;font-size:27px;font-weight:700;line-height:1.3}
+.sc-nm small{display:block;font-size:15px;color:var(--wms-muted)}.sc-put{white-space:nowrap}
 .sc-itm.dn .sc-gl,.sc-itm.dn .sc-nm{opacity:.4}
 .sc-itm.many{gap:14px;padding:3px 0}.sc-itm.many .sc-gl{height:68px}.sc-itm.many .sc-gl svg{height:64px}.sc-itm.many .sc-nm b,.sc-itm.many .sc-nm i{font-size:21px;display:inline}
 .sc-pips{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;max-width:330px}
@@ -188,6 +189,7 @@ button.sc-sl{cursor:pointer}
 .sc-gr{display:grid;grid-template-columns:60px 176px minmax(0,1fr) minmax(0,300px) 84px 88px;gap:4px 12px;align-items:start;padding:7px 14px;border-top:1px solid var(--wms-border);font-size:14px}
 .sc-gr .ln{color:var(--wms-muted);font-variant-numeric:tabular-nums}.sc-gr small{display:block;color:var(--wms-muted);font-size:13px}.sc-gr .why{color:var(--bad);font-weight:600}.sc-gr.dn .why{color:var(--ok)}.sc-gr.off .nm,.sc-gr.off .lb{text-decoration:line-through;opacity:.6}.sc-gr.off .why{text-decoration:none;display:inline-block}
 .sc-gr .inp{min-height:36px;font-size:15px;padding:5px 9px}.sc-gr .ac{text-align:right}.sc-gr .qt{font-variant-numeric:tabular-nums}
+.sc-nk{margin-top:5px}.sc-gh.free{background:var(--wrnb)}.sc-gh.free .chips{flex-wrap:wrap}
 .sc-hint{display:grid;gap:4px;margin-top:5px}.sc-hint button{font:inherit;text-align:left;border:1px solid var(--wms-border2);background:var(--wms-surface);color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer;min-height:34px}.sc-hint button:hover{border-color:var(--wms-primary)}.sc-hint b{font-size:13px}.sc-hint button:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .sc-same{border-top:1px solid var(--wms-border);font-size:14px}.sc-same summary{padding:9px 14px;cursor:pointer}.sc-same summary small{display:block;color:var(--wms-muted);font-size:13px;padding-left:16px}
 .sc-sn{padding:8px 14px;border-top:1px solid var(--wms-border);display:grid;gap:5px}.sc-sn div{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sc-sn .sc-code{min-width:132px}.sc-sn .inp{width:170px;min-height:34px;font-size:14px;padding:4px 9px}

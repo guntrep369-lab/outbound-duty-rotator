@@ -22,7 +22,7 @@
   function kindOf(sku, name, set) {
     if (set === 'big' || set === 'small') return { k: set, sure: true };
     const n = String(name || '').trim();
-    if (W().inFreZone({ sku }) || GIFT.test(n)) return { k: 'small', sure: true };
+    if (C().bare(sku) || W().inFreZone({ sku }) || GIFT.test(n)) return { k: 'small', sure: true };
     if (BED.test(n)) return { k: 'big', sure: true };
     if (small(n)) return { k: 'small', sure: true };
     if (SOFA.test(n) || W().PICK_CATS.some((c) => c.re.test(n))) return { k: 'big', sure: true };

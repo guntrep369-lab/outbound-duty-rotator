@@ -171,6 +171,16 @@ describe('ลิงก์ให้ 3PL ส่งไฟล์ (โหมดซ้
     for (const p of [{ ...a, id: 'x' }, { ...a, id: C.uid(), labels: [] }, { ...a, id: C.uid(), labels: [L('V1', { PIL: 0 })] }, { ...a, id: C.uid(), labels: [L('V1', { PIL: 1 }, { car: '' })] }]) expect((await send(p)).err).toBeTruthy();
     expect(Object.keys(await both((api) => api.link()))).toEqual(expect.arrayContaining(['at', 'by', 'used'])); expect(await both((api) => api.link(''))).toEqual({}); expect((await send()).err).toMatch(/ปิดแล้ว/);
   });
+  it('KEX หลายกล่อง + ของพิเศษไม่มีรหัส: ส่งทางลิงก์แล้วคลังรับ ยิงแบ่งกล่อง กดใส่แล้ว จบใบ — ฐานรับได้โดยไม่ต้องแก้อะไร', async () => {
+    const F = globalThis.ScanRead, H = F.HEAD, BAG = 'ถุงพลาสติกคลุมที่นอน', z = F.bareCode(BAG), row = (s, n) => H.map((h) => ({ ขนส่ง: 'KEX', เลขออเดอร์: 'XX-7', Tracking: 'KX77', รหัสสินค้า: s, จำนวน: 1, ชื่อสินค้า: n })[h] || '');
+    const f = F.read([H, row('BED6', 'ที่นอน A 6 ฟุต'), row('BED6', 'ที่นอน A 6 ฟุต'), row('', BAG)], { today: C.dayOf(Date.now()), cars: F.CARS, fix: { '4.0': { sp: true } } }); expect(f.warn).toEqual([]);
+    const K = 'q'.repeat(30), pack = { id: C.uid(), who: 'ก', name: 'tem.xlsx', labels: f.labels, names: f.names, warn: [] };
+    await both((api) => api.link(K)); await both((api) => (api === real ? (async () => { await pg.as('anon'); return (await pg.q('select public.scan_send($1, $2) r', [K, JSON.stringify(pack)]))[0].r; })() : api.send(K, pack)));
+    const g = await both((api) => api.inbox(pack.id)); expect(g.names[z]).toBe(BAG); const a = await both((api) => api.load({ id: pack.id, name: 'tem.xlsx', labels: F.fit(g.labels, []), names: g.names }, 0)); await both((api) => api.link(''));
+    expect(lab(a, 'KX77')).toMatchObject({ multi: true, items: [{ s: 'BED6', q: 2 }, { s: z, q: 1 }] }); expect(a.items.find((x) => x.sku === z || x.s === z)).toBeTruthy();
+    const r = await sync([ev('open', 'KX77'), ev('ok', 'KX77', { s: 'BED6' }), ev('newbox', 'KX77', { n: 2 }), ev('ok', 'KX77', { s: 'BED6' }), ev('done', 'KX77')]); expect(r.res.map((x) => x.no || '')).toEqual(['', '', '', '', 'short']);
+    const e = await sync([ev('resume', 'KX77'), ev('hand', 'KX77', { s: z, n: 1 }), ev('done', 'KX77')]); expect(lab(e, 'KX77')).toMatchObject({ st: 'done', boxes: [{ BED6: 1 }, { BED6: 1, [z]: 1 }] });
+  });
 });
 
 describe('ดักไฟล์โลจิส (team_v29_scan_guard)', () => {
