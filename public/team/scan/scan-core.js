@@ -11,6 +11,7 @@
  * เครื่อง = station(id, ชื่อ) — ถืออยู่ได้ทีละใบ (cur) หรือทีละผนังช่อง (โหมด wall — รอบถัดไป ยังไม่เปิดในหน้าจอ)
  * scan(db, เครื่อง, เลขที่ยิงได้, เวลา ms) → {sound: ok|open|done|bad|warn|slot|'', say, view, loop, stop, again, step}
  *
+ * เลขใบ: KEX / Best = Tracking · Business Idea = เลขออเดอร์ (หลายกล่องใช้เลขเดียวกัน เลือกกล่องจากของที่หยิบ)
  * เลขที่ยิงต้องตรงทั้งตัวเท่านั้น ไม่เดา · ไม่รู้จัก = ไม่นับ ส่งให้หัวหน้าจับคู่
  */
 (function (G) {
@@ -244,26 +245,29 @@
   function blocked(db, st, u, r, t) {
     if (u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้ยกเลิก', s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'อย่าแพ็ก แยกใบออก', label: u.id }, 'ใบนี้ยกเลิก', { l: u.id });
     if (u.st === 'post') return setLock(db, st, t, 'post', r, { k: 'bad', t: 'เลื่อนส่ง ' + (dm(u.to_day) || 'รอวันใหม่'), s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'ยังไม่ต้องแพ็ก แยกใบไว้', label: u.id }, 'ใบนี้เลื่อนส่ง', { l: u.id });
-    if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: 'ใบนี้ตรวจแล้ว', s: hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
+    if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: 'ใบนี้ตรวจแล้ว', s: (dayOf(u.at) === dayOf(t) ? '' : 'วันที่ ' + dm(dayOf(u.at)) + ' ') + hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
     if (u.open && u.open !== st.id) return out(st, 'warn', keep(db, st, { t: u.open_by + ' ถือใบนี้อยู่', s: 'ยิงใบอื่นก่อน หรือเอามาทำต่อที่นี่', label: u.id, take: u.id }), 'เครื่องอื่นตรวจอยู่');
     return null;
   }
   function choose(db, st, r) {
-    const a = r.list, own = a.filter((u) => up(u.code) === r.key), pool = own.length ? own : a;
-    return pool.find((u) => u.id === st.cur) || pool.find((u) => free(u, st)) || pool.find((u) => u.st === 'wait') || pool.find(dead) || pool[0];
+    const a = r.list, own = a.filter((u) => up(u.code) === r.key), pool = own.length ? own : a, hand = st.hand.length && pool.length > 1 ? fits(db, st) : [];
+    return pool.find((u) => u.id === st.cur) || pool.find((u) => hand.includes(u)) || pool.find((u) => free(u, st)) || pool.find((u) => u.st === 'wait') || pool.find(dead) || pool[0];
   }
   function openLabel(db, st, r, t) {
     const c = cur(db, st), u = choose(db, st, r);
     if (c && c === u) return out(st, 'warn', openView(c), left(c) + ' ชิ้น');
     if (c && have(c) > 0) return out(st, 'warn', keep(db, st, { t: 'ใบเดิมยังไม่ครบ', s: 'เหลือ ' + left(c) + ' ชิ้น ยิงต่อ หรือกดพักไว้' }), 'ใบเดิมยังไม่ครบ');
     if (u.st === 'post' && u.to_day && u.to_day <= dayOf(t)) emit(db, st, t, 'due', u.id);      // เลื่อนมาถึงวันนี้แล้ว = ตรวจได้
+    const own = r.list.filter((x) => up(x.code) === r.key), wait = own.length ? [] : r.list.filter(todo);
+    if (wait.length > 1 && wait.some((x) => up(x.code).indexOf(up(x.so)) !== 0)) return out(st, 'warn', keep(db, st, { t: 'ออเดอร์นี้มี ' + wait.length + ' ใบ', s: 'ยิงเลข Tracking บนใบที่จะติดกล่องนี้' }), 'ยิงเลขบนใบ');   // เลขออเดอร์บอกไม่ได้ว่าใบไหน
     const b = blocked(db, st, u, r, t); if (b) return b;
-    return begin(db, st, u, t, u.st === 'hold' ? 'resume' : 'open', r.list.length > 1);
+    return begin(db, st, u, t, u.st === 'hold' ? 'resume' : 'open', (own.length || r.list.length) > 1 ? r.key : '');
   }
-  function begin(db, st, u, t, k, order) {
+  /** many = เลขที่ยิงมามีหลายกล่อง (สลับกล่องตามของชิ้นแรกได้) */
+  function begin(db, st, u, t, k, many) {
     const c = cur(db, st); if (c) emit(db, st, t, 'close', c.id);
     emit(db, st, t, k, u.id);
-    st.cur = u.id; st.last = null; st.sig = sig(u.items); st.via = order ? 'order' : 'code';
+    st.cur = u.id; st.last = null; st.sig = sig(u.items); st.via = many || '';
     const hand = st.hand; st.hand = [];
     let res = null;
     for (const sku of hand) { if (!cur(db, st)) break; res = item(db, st, { type: 'item', key: sku }, t); if (st.lock) return res; }
@@ -275,7 +279,7 @@
     if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
     if (!u || !todo(u)) return out(st, 'warn', base(db, st), '');
     if (c && have(c) > 0) return out(st, 'warn', keep(db, st, { t: 'ใบเดิมยังไม่ครบ', s: 'เหลือ ' + left(c) + ' ชิ้น ยิงต่อ หรือกดพักไว้' }), 'ใบเดิมยังไม่ครบ');
-    return begin(db, st, u, t, 'take', false);
+    return begin(db, st, u, t, 'take', '');
   }
   function item(db, st, r, t) {
     let u = cur(db, st);
@@ -284,8 +288,8 @@
       if (st.hand.length && !fits(db, st, [r.key]).length) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'ไม่มีใบที่ใช้ของชุดนี้ด้วยกัน', s: 'เอาชิ้นล่าสุดออก', got: r.key }, 'ผิด เอาออก', { s: r.key });
       st.hand.push(r.key); st.last = null; return out(st, 'ok', handView(db, st), 'ยิงใบ', { step: st.hand.length - 1 });
     }
-    if (rem(u, r.key) <= 0 && st.via === 'order' && have(u) === 0) {        // เลขเดียวหลายกล่อง: เลือกกล่องจากของที่หยิบ
-      const s = sibs(db, u).find((x) => free(x, st) && rem(x, r.key) > 0);
+    if (rem(u, r.key) <= 0 && st.via && have(u) === 0) {                    // เลขเดียวหลายกล่อง: เลือกกล่องจากของที่หยิบ (เฉพาะใบที่ใช้เลขเดียวกัน)
+      const s = sibs(db, u).find((x) => (up(u.code) !== st.via || up(x.code) === st.via) && free(x, st) && rem(x, r.key) > 0);
       if (s) { emit(db, st, t, 'close', u.id); emit(db, st, t, 'open', s.id); st.cur = s.id; st.sig = sig(s.items); u = s; }
     }
     if (rem(u, r.key) <= 0) return wrong(db, st, u, r, t);
@@ -298,10 +302,12 @@
     const l = rem(u, sku);
     return out(st, 'ok', openView(u, sku), l ? 'อีก ' + l : 'เหลือ ' + left(u), { step: have(u) - 1 });
   }
+  /* กล่องที่ปิดแล้วต้องไปกองไหน — บอกทุกใบ */
+  const pileOf = (u) => need(u) + ' ชิ้น' + (u.car ? ' วางกอง ' + u.car : '');
   function finish(db, st, u, t) {
     emit(db, st, t, 'done', u.id); if (st.cur === u.id) st.cur = null; st.last = u.id; st.via = '';
     const w = sibs(db, u).filter(todo).length;
-    return out(st, 'done', { k: 'done', t: 'ครบ ปิดกล่องได้', s: need(u) + ' ชิ้น' + (w ? ' ออเดอร์นี้ยังเหลืออีก ' + w + ' ใบ' : ''), label: u.id }, 'ครบ');
+    return out(st, 'done', { k: 'done', t: 'ครบ ปิดกล่องได้', s: pileOf(u) + (w ? ' · ออเดอร์นี้ยังเหลืออีก ' + w + ' ใบ' : ''), label: u.id }, 'ครบ');
   }
   function unlock(db, st, t) {
     if (!st.lock) return out(st, '', st.view || base(db, st), '');
@@ -334,7 +340,7 @@
   function carton(db, st, code, t) {
     const u = cur(db, st) || byId(db, st.last); if (!u) return out(st, 'warn', keep(db, st, { t: 'ยิงใบก่อน แล้วค่อยยิงกล่อง', s: '' }), '');
     emit(db, st, t, 'carton', u.id, { x: { c: db.cartons[code] } });
-    const v = u.st !== 'done' ? openView(u) : st.view && st.view.k === 'done' ? Object.assign({}, st.view) : { k: 'done', t: 'ครบ ปิดกล่องได้', s: need(u) + ' ชิ้น', label: u.id };
+    const v = u.st !== 'done' ? openView(u) : st.view && st.view.k === 'done' ? Object.assign({}, st.view) : { k: 'done', t: 'ครบ ปิดกล่องได้', s: pileOf(u), label: u.id };
     return out(st, 'ok', v, 'กล่อง ' + u.carton, { step: 4 });
   }
 
@@ -413,7 +419,7 @@
   /** เลขจากแชทโลจิส (Tracking / เลขออเดอร์) → {hit: [ใบ], miss: [เลขที่ไม่พบ]} */
   function findAll(db, list) {
     const w = Array.from(new Set(list.map(up).filter(Boolean))), hit = [];
-    const miss = w.filter((x) => { const a = db.id.get(x) ? [db.id.get(x)] : db.code.get(x) || []; a.forEach((u) => { if (!hit.includes(u)) hit.push(u); }); return !a.length; });
+    const miss = w.filter((x) => { const a = db.code.get(x) || (db.id.get(x) ? [db.id.get(x)] : []); a.forEach((u) => { if (!hit.includes(u)) hit.push(u); }); return !a.length; });
     return { hit, miss };
   }
   /** ข้อความจากแชททั้งก้อน → เลขที่น่าจะเป็นใบ / ออเดอร์ */
@@ -435,14 +441,23 @@
         old: all.filter((u) => todo(u) && u.day < today).length, next: all.filter((u) => todo(u) && u.day > today).length, pull: all.filter((u) => u.pull).length };
     });
   }
-  /** เรื่องที่ต้องจัดการ: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้ */
-  const chores = (db) => ({ pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
+  /** เรียงตามรถที่มาก่อน · ยังไม่ตั้งเวลา = ท้ายแถว ตามลำดับเดิม */
+  const mins = (hhmm) => { const m = /^(\d\d):(\d\d)$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const byTruck = (ls, trucks) => { const c = (l) => { const m = mins((trucks || {})[l.car]); return m === null ? 9999 : m; }; return ls.map((l, i) => ({ l, i })).sort((a, b) => c(a.l) - c(b.l) || a.i - b.i).map((x) => x.l); };
+  /** เรื่องที่ต้องจัดการ: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้
+   * again = เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ: ตรวจไว้หลายวันแล้ว แต่ออเดอร์เดิมกลับมาอยู่ในงานวันนี้ (ส่งซ้ำ / เคลม) ต้องมีคนตัดสิน */
+  const chores = (db, today) => ({ again: !today ? [] : db.L.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(dayOf(u.at)) >= 2 * 864e5), pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
   const caught = (ev) => ev.filter((e) => BAD.includes(e.k)).length;
 
-  /* ══ จะทันรถไหม / คู่ที่หยิบสลับ / กองของ (รอบถัดไป — ยังไม่เปิดในหน้าจอ) ══ */
-  /** ใบต่อชั่วโมงต่อเครื่อง จาก 60 นาทีล่าสุด */
-  function pace(ev, now) { const e = ev.filter((x) => x.k === 'done' && ms(x.t) > now - 36e5 && ms(x.t) <= now), s = new Set(e.map((x) => x.st)); return { n: e.length, st: s.size, each: s.size ? e.length / s.size : 0 }; }
-  /** ทุกเครื่องทำเจ้าที่รถมาก่อนให้หมด แล้วค่อยขยับ — เวลาเป็นนาทีของวัน */
+  /* ══ จะทันรถไหม ══ */
+  /** ทั้งทีมตรวจได้ชั่วโมงละกี่ใบ จาก 60 นาทีล่าสุด (เพิ่งเริ่มงาน = นับจากใบแรก อย่างน้อย 15 นาที) · ไม่ถึง 5 ใบ = ยังบอกไม่ได้ (hour 0)
+   * st = กี่เครื่องที่ยิงอยู่ · each = ต่อเครื่อง ใช้คิดว่าต้องมีกี่เครื่องเท่านั้น ไม่เอาไปโชว์ */
+  function pace(L, now) {
+    const a = L.filter((u) => u.st === 'done' && ms(u.at) > now - 36e5 && ms(u.at) <= now).map((u) => ({ t: ms(u.at), sn: u.sn })), st = new Set(a.map((x) => x.sn)).size;
+    if (a.length < 5) return { n: a.length, st, hour: 0, each: 0 };
+    const hour = a.length / Math.max(0.25, Math.min(1, (now - Math.min.apply(null, a.map((x) => x.t))) / 36e5)); return { n: a.length, st, hour, each: hour / st };
+  }
+  /** ทุกเครื่องทำเจ้าที่รถมาก่อนให้หมด แล้วค่อยขยับ — เวลาเป็นนาทีของวัน · ls ต้องมีเวลารถทุกแถว */
   function queue(ls, each, n, now, cut) {
     let sum = 0, min = 0, never = false;
     const rows = ls.filter((l) => l.left).sort((a, b) => cut[a.car] - cut[b.car]).map((l) => {
@@ -453,6 +468,7 @@
     });
     return { rows, need: min, never, first: rows.length ? rows[0].car : '' };
   }
+  /* ══ คู่ที่หยิบสลับ / กองของ (รอบถัดไป — ยังไม่เปิดในหน้าจอ) ══ */
   function mixups(db, ev) {
     const m = {};
     ev.forEach((e) => {
@@ -469,5 +485,5 @@
   }
 
   G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, base, idle, fits,
-    findAll, codesIn, change, lanes, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
+    findAll, codesIn, change, lanes, byTruck, mins, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

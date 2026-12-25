@@ -13,8 +13,10 @@
 
   function create(A) {
     const D = G.document, $ = A.$, btn = (act, t, x, c) => '<button type="button" class="btn sm' + (c ? ' ' + c : '') + '" data-act="' + act + '"' + (x || '') + '>' + t + '</button>';
-    let chip = 'left', q = '', far = null, more = 150, file = null, turn = 0, urls = [], sid = '', looking = false, form = false, link = null;
+    let chip = 'left', car = '', q = '', far = null, more = 150, file = null, turn = 0, urls = [], sid = '', looking = false, form = false, link = null;
     const db = () => A.db, names = (list) => list.map((i) => esc(V.nm(db(), i.s)) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · ');
+    /** เลขใบ + กล่องที่เท่าไร (เจ้าที่หลายกล่องใช้เลขเดียวกัน) */
+    const no = (u) => esc(u.code) + (u.lab ? ' ' + esc(u.lab) : '');
     /** วาดเมื่อเปลี่ยนจริง — ช่องที่กำลังกด / เลื่อนอยู่ไม่กระโดด */
     const put = (id, h) => { const e = $(id); if (e.shown !== h) { e.shown = h; e.innerHTML = h; } };
 
@@ -25,20 +27,25 @@
       const p = t.split(':'), d = new Date(A.now()), m = +p[0] * 60 + +p[1] - d.getHours() * 60 - d.getMinutes(), h = Math.abs(m), s = (h >= 60 ? Math.floor(h / 60) + ' ชม. ' : '') + h % 60 + ' นาที';
       return 'รถมา ' + esc(t) + (left ? m >= 0 ? ' <b>อีก ' + s + '</b>' : ' <b class="bad">เลยมา ' + s + '</b>' : '');
     }
+    /** จะทันรถไหม: ความเร็วทั้งทีมชั่วโมงล่าสุด ทำเจ้าที่รถมาก่อนให้หมดก่อน */
     function sum() {
-      const conf = A.y.st().conf, today = A.today();
-      put('a-sum', C.lanes(db(), A.CARS, today).map((l) => '<div class="sc-lane"><div class="nm"><b>' + l.car + '</b><span>' + truck(conf.trucks && conf.trucks[l.car], l.left) + '</span></div><div class="lf"><b>' + (l.total ? l.left ? l.left : 'ครบ' : '–') + '</b><span>' + (l.total ? (l.left ? 'เหลือ ' : '') + 'จาก ' + l.total : 'ยังไม่มีใบวันนี้') + '</span></div>' +
-        '<div class="sc-cells">' + l.all.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((u) => '<i class="' + kind(u) + '" data-story="' + esc(u.id) + '" title="' + esc(u.code) + ' ' + V.status(u)[1] + '"></i>').join('') + '</div></div>').join('') +
-        '<div class="sc-key"><span><i class="done"></i>ตรวจแล้ว</span><span><i class="open"></i>กำลังตรวจ</span><span><i></i>รอตรวจ</span><span><i class="hold"></i>พักไว้</span><span><i class="pull"></i>ต้องดึงออก</span><span><i class="off"></i>ยกเลิก / เลื่อน</span></div>');
+      const T = A.y.st().conf.trucks || {}, L = C.byTruck(C.lanes(db(), A.CARS, A.today()), T), cut = {}, d = new Date(A.now()), now = d.getHours() * 60 + d.getMinutes(), p = C.pace(db().L, A.now());
+      const go = L.filter((l) => { const m = C.mins(T[l.car]); if (m === null || !l.left || m <= now) return false; cut[l.car] = m; return true; }), z = C.queue(go, p.each, p.st, now, cut), hm = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0');
+      const verd = (l) => { const x = p.hour && z.rows.find((r) => r.car === l.car); return !x ? '' : x.ok ? '<i class="sc-tag ok">ทัน เสร็จราว ' + hm(x.at) + '</i>' : '<i class="sc-tag bad">ไม่ทัน ขาดราว ' + x.short + ' ใบ</i>'; };
+      const say = !go.length ? '' : !p.hour ? 'ตรวจครบ 5 ใบในชั่วโมงนี้ก่อน ถึงจะบอกได้ว่าทันรถไหม' : 'ชั่วโมงล่าสุดทั้งทีมตรวจได้ราว <b>' + Math.round(p.hour) + ' ใบ</b> จาก ' + p.st + ' เครื่อง' + (z.need > p.st ? ' · <b class="bad">ถ้าจะให้ทันทุกคัน ต้องยิงพร้อมกัน ' + z.need + ' เครื่อง</b>' : L.some((l) => l.left && C.mins(T[l.car]) !== null && !cut[l.car]) ? '' : ' · <b class="ok">ทันทุกคัน</b>');
+      put('a-sum', L.map((l) => '<div class="sc-lane"><div class="nm"><b>' + l.car + '</b>' + verd(l) + '<span>' + truck(T[l.car], l.left) + '</span></div><div class="lf"><b>' + (l.total ? l.left ? l.left : 'ครบ' : '–') + '</b><span>' + (l.total ? (l.left ? 'เหลือ ' : '') + 'จาก ' + l.total : 'ยังไม่มีใบวันนี้') + '</span>' + (l.old ? '<span class="warn">ค้างวันก่อน ' + l.old + '</span>' : '') + '</div>' +
+        '<div class="sc-cells">' + l.all.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((u) => '<i class="' + kind(u) + '" data-story="' + esc(u.id) + '" title="' + no(u) + ' ' + V.status(u)[1] + '"></i>').join('') + '</div></div>').join('') +
+        (say ? '<p class="sc-say">' + say + '</p>' : '') + '<div class="sc-key"><span><i class="done"></i>ตรวจแล้ว</span><span><i class="open"></i>กำลังตรวจ</span><span><i></i>รอตรวจ</span><span><i class="hold"></i>พักไว้</span><span><i class="pull"></i>ต้องดึงออก</span><span><i class="off"></i>ยกเลิก / เลื่อน</span></div>');
     }
     function todo() {
-      const c = C.chores(db()), bars = A.y.st().bars.filter((b) => !b.sku && !b.skip), unk = bars.filter((b) => b.kind !== 'label'), nol = bars.filter((b) => b.kind === 'label'), ib = A.can ? A.y.st().inbox : [], n = ib.length + c.pull.length + c.chg.length + unk.length + nol.length + c.hold.length, id = (u) => ' data-id="' + esc(u.id) + '"';
-      const lb = (u) => '<button type="button" class="sc-lk sc-code" data-story="' + esc(u.id) + '">' + esc(u.code) + '</button>', short = (u) => u.items.filter((i) => C.rem(u, i.s)).map((i) => esc(V.nm(db(), i.s)) + ' ' + C.rem(u, i.s)).join(', ');
+      const c = C.chores(db(), A.today()), bars = A.y.st().bars.filter((b) => !b.sku && !b.skip), unk = bars.filter((b) => b.kind !== 'label'), nol = bars.filter((b) => b.kind === 'label'), ib = A.can ? A.y.st().inbox : [], n = ib.length + c.pull.length + c.chg.length + c.again.length + unk.length + nol.length + c.hold.length, id = (u) => ' data-id="' + esc(u.id) + '"';
+      const lb = (u) => '<button type="button" class="sc-lk sc-code" data-story="' + esc(u.id) + '">' + no(u) + '</button>', short = (u) => u.items.filter((i) => C.rem(u, i.s)).map((i) => esc(V.nm(db(), i.s)) + ' ' + C.rem(u, i.s)).join(', ');
       const row = (t, a, b, r) => '<div class="sc-rw">' + t + a + '<span class="tx">' + b + '</span>' + (r ? '<span class="r">' + r + '</span>' : '') + '</div>';
       put('a-todo', '<h3>ต้องจัดการ <b>' + n + '</b></h3>' +
         ib.map((b) => row(tag('cu', 'ไฟล์ใหม่'), '<b>' + b.n + ' ใบ</b>', 'จาก ' + esc(b.who || '3PL') + ' ' + C.hm(b.at) + ' ยังไม่ได้รับเข้า', '<button type="button" class="btn sm pri" data-go="file">ไปรับ</button>')).join('') +
         c.pull.map((u) => row(tag('bad', 'ดึงกล่องออก'), lb(u), (u.st === 'post' ? 'เลื่อนส่ง' : 'ยกเลิก') + (u.at ? 'หลังตรวจแล้ว ' + C.hm(u.at) + ' ' + esc(u.sn) : 'ตอนหยิบของแล้ว'), A.can ? btn('pulled', 'ดึงแล้ว', id(u)) : '')).join('') +
         c.chg.map((u) => row(tag('bad', 'ของเปลี่ยน'), lb(u), 'ตรวจไปแล้วแต่ไฟล์ใหม่เป็น ' + names(u.chg), A.lead ? btn('reset', 'ตรวจใหม่', id(u)) + btn('keep', 'ใช้กล่องเดิม', id(u)) : '')).join('') +
+        c.again.map((u) => row(tag('warn', 'ออเดอร์เดิม'), lb(u), 'ตรวจไปแล้วเมื่อ ' + C.dm(C.dayOf(u.at)) + ' แต่อยู่ในงานวันนี้อีก ถ้าเป็นกล่องเดิมปล่อยไว้ได้', A.lead ? btn('reset', 'ส่งใหม่ ให้ตรวจ', id(u)) : '')).join('') +
         unk.map((b) => row(tag('warn', 'ไม่รู้จัก'), code(b.code), 'ยิงมา ' + b.n + ' ครั้ง ' + esc(b.sn || ''), A.lead ? btn('match', 'จับคู่', ' data-code="' + esc(b.code) + '"', 'pri') + btn('skip', 'ไม่ใช่สินค้า', ' data-code="' + esc(b.code) + '"') : 'รอหัวหน้า')).join('') +
         nol.map((b) => row(tag('warn', 'ไม่อยู่ในไฟล์'), code(b.code), 'ยิงใบมา ' + b.n + ' ครั้ง ' + esc(b.sn || '') + ' โหลดไฟล์ล่าสุดหรือยัง', A.lead ? btn('skip', 'รับทราบ', ' data-code="' + esc(b.code) + '"') : '')).join('') +
         c.hold.map((u) => row(tag('warn', 'พักไว้'), lb(u), esc(u.why) + ' ขาด ' + short(u), '')).join('') + (n ? '' : '<p class="muted pad">ไม่มีเรื่องค้าง</p>'));
@@ -47,19 +54,21 @@
     function rows() {
       const d = A.today(), s = C.up(q);
       if (s) return far || db().L.filter((u) => C.up(u.code).includes(s) || C.up(u.so).includes(s) || C.up(u.note).includes(s) || u.items.some((i) => i.s.includes(s) || C.up(V.nm(db(), i.s)).includes(s)));
-      return db().L.filter((u) => CHIPS[chip][1](u, d)).sort((a, b) => (chip === 'done' ? C.ms(b.at) - C.ms(a.at) : a.id < b.id ? -1 : 1));
+      return db().L.filter((u) => (!car || u.car === car) && CHIPS[chip][1](u, d)).sort((a, b) => (chip === 'done' ? C.ms(b.at) - C.ms(a.at) : a.id < b.id ? -1 : 1));
     }
     function table() {
-      const d = A.today(), L = rows(), hit = L.slice(0, more);
-      put('a-chips', Object.keys(CHIPS).map((k) => { const n = db().L.filter((u) => CHIPS[k][1](u, d)).length; return n || k === 'left' || k === chip ? '<button type="button" class="chip' + (k === chip && !q ? ' on' : '') + '" data-act="chip" data-k="' + k + '" aria-pressed="' + (k === chip && !q) + '">' + CHIPS[k][0] + ' <b>' + n + '</b></button>' : ''; }).join(''));
-      put('a-rows', hit.map((u) => { const s = V.status(u); return '<tr data-story="' + esc(u.id) + '" tabindex="0"><td>' + code(u.code) + '<small>' + esc(u.so) + '</small></td><td class="so">' + esc(u.so) + '</td><td>' + names(u.items) + '</td><td>' + tag(s[0], s[1]) + (u.pull ? ' ' + tag('bad', 'ดึงกล่อง') : '') + '</td><td class="num w">' + (u.at ? C.hm(u.at) : '') + '</td><td class="w">' + esc(u.st === 'done' ? u.sn : u.open ? u.open_by : '') + '</td><td class="w">' + esc(u.carton) + '</td><td class="w">' + esc(u.why || u.note) + '</td></tr>'; }).join('') || '<tr><td colspan="8" class="muted">' + (q ? 'ไม่พบ ' + esc(q) + (far ? ' ในประวัติทั้งหมด' : ' กด Enter เพื่อหาในประวัติทั้งหมด') : 'ไม่มีใบในกลุ่มนี้') + '</td></tr>');
+      const d = A.today(), has = A.CARS.filter((c) => db().L.some((u) => u.car === c)); if (car && !has.includes(car)) car = '';
+      const L = rows(), hit = L.slice(0, more);
+      put('a-cars', has.length < 2 ? '' : [''].concat(has).map((c) => '<button type="button" class="chip' + (c === car && !q ? ' on' : '') + '" data-act="car" data-k="' + c + '" aria-pressed="' + (c === car && !q) + '">' + (c || 'ทุกขนส่ง') + '</button>').join(''));
+      put('a-chips', Object.keys(CHIPS).map((k) => { const n = db().L.filter((u) => (!car || u.car === car) && CHIPS[k][1](u, d)).length; return n || k === 'left' || k === chip ? '<button type="button" class="chip' + (k === chip && !q ? ' on' : '') + '" data-act="chip" data-k="' + k + '" aria-pressed="' + (k === chip && !q) + '">' + CHIPS[k][0] + ' <b>' + n + '</b></button>' : ''; }).join(''));
+      put('a-rows', hit.map((u) => { const s = V.status(u); return '<tr data-story="' + esc(u.id) + '" tabindex="0"><td>' + code(u.code) + (u.lab ? ' ' + tag('', esc(u.lab)) : '') + '<small>' + esc(u.car + (u.so !== u.code ? ' ' + u.so : '')) + '</small></td><td class="w">' + esc(u.car) + '</td><td class="so">' + esc(u.so) + '</td><td>' + names(u.items) + '</td><td>' + tag(s[0], s[1]) + (u.pull ? ' ' + tag('bad', 'ดึงกล่อง') : '') + '</td><td class="num w">' + (u.at ? C.hm(u.at) : '') + '</td><td class="w">' + esc(u.st === 'done' ? u.sn : u.open ? u.open_by : '') + '</td><td class="w">' + esc(u.carton) + '</td><td class="w">' + esc(u.why || u.note) + '</td></tr>'; }).join('') || '<tr><td colspan="9" class="muted">' + (q ? 'ไม่พบ ' + esc(q) + (far ? ' ในประวัติทั้งหมด' : ' กด Enter เพื่อหาในประวัติทั้งหมด') : 'ไม่มีใบในกลุ่มนี้') + '</td></tr>');
       $('a-more').hidden = L.length <= more; $('a-more').textContent = 'แสดงอีก ' + Math.min(150, L.length - more) + ' ใบ'; $('a-n').textContent = L.length + ' ใบ';
     }
     /* ข้อความจากแชท → ใบที่ตรง + ปุ่มบอกจำนวนที่จะโดน */
     function chat() {
       if (!A.lead) return; const t = $('a-chat').value, r = C.findAll(db(), C.codesIn(t)), act = { cancel: r.hit.filter((u) => u.st !== 'cancel'), post: r.hit.filter((u) => u.st !== 'cancel'), restore: r.hit.filter(C.dead) }, pull = r.hit.filter((u) => u.st === 'done' || C.have(u)).length;
       const b = (k, w) => '<button type="button" class="btn sm" data-act="chat" data-k="' + k + '"' + (act[k].length ? '' : ' disabled') + '>' + w + (act[k].length ? ' ' + act[k].length + ' ใบ' : '') + '</button>';
-      put('a-chatr', (t.trim() ? '<p>' + (r.hit.length ? 'พบ <b>' + r.hit.length + ' ใบ</b> ' + r.hit.slice(0, 6).map((u) => esc(u.code)).join(', ') + (r.hit.length > 6 ? ' …' : '') : 'ไม่พบใบที่ตรง') + (pull ? '<br><b class="bad">ตรวจไปแล้ว ' + pull + ' ใบ ต้องดึงกล่องออก</b>' : '') + (r.miss.length ? '<br><span class="muted">ไม่พบ ' + r.miss.slice(0, 8).map(esc).join(', ') + '</span>' : '') + '</p>' : '') + '<div class="sc-row">' + b('cancel', 'ยกเลิก') + b('post', 'เลื่อนส่ง') + b('restore', 'กลับมาส่ง') + '</div>');
+      put('a-chatr', (t.trim() ? '<p>' + (r.hit.length ? 'พบ <b>' + r.hit.length + ' ใบ</b> ' + r.hit.slice(0, 6).map(no).join(', ') + (r.hit.length > 6 ? ' …' : '') : 'ไม่พบใบที่ตรง') + (pull ? '<br><b class="bad">ตรวจไปแล้ว ' + pull + ' ใบ ต้องดึงกล่องออก</b>' : '') + (r.miss.length ? '<br><span class="muted">ไม่พบ ' + r.miss.slice(0, 8).map(esc).join(', ') + '</span>' : '') + '</p>' : '') + '<div class="sc-row">' + b('cancel', 'ยกเลิก') + b('post', 'เลื่อนส่ง') + b('restore', 'กลับมาส่ง') + '</div>');
     }
 
     /* ══ โหลดไฟล์ ══ */
@@ -156,8 +165,8 @@
 
     const lead = (k) => (b) => A.sure(b, () => { A.emit(k, b.dataset.id); if ($('sc-dlg').open) story(b.dataset.id); });
     const ACT = {
-      chip: (b) => { chip = b.dataset.k; q = ''; far = null; more = 150; $('a-q').value = ''; table(); }, more: () => { more += 150; table(); },
-      acopy: () => A.copy(rows().map((u) => [u.code, u.so, u.items.map((i) => i.s + '×' + i.q).join(' '), V.status(u)[1], u.at ? C.hm(u.at) : '', u.sn, u.carton, u.why || u.note].join('\t')).join('\n'), 'คัดลอกแล้ว วางใน Excel ได้เลย'),
+      chip: (b) => { chip = b.dataset.k; q = ''; far = null; more = 150; $('a-q').value = ''; table(); }, car: (b) => { car = b.dataset.k; q = ''; far = null; more = 150; $('a-q').value = ''; table(); }, more: () => { more += 150; table(); },
+      acopy: () => A.copy(rows().map((u) => [u.code + (u.lab ? ' ' + u.lab : ''), u.car, u.so, u.items.map((i) => i.s + '×' + i.q).join(' '), V.status(u)[1], u.at ? C.hm(u.at) : '', u.sn, u.carton, u.why || u.note].join('\t')).join('\n'), 'คัดลอกแล้ว วางใน Excel ได้เลย'),
       pulled: (b) => { A.emit('pulled', b.dataset.id); A.toast('จดแล้ว'); }, reset: lead('reset'), keep: lead('keep'), cancel: lead('set-cancel'), restore: lead('restore'),
       post: (b) => { const id = b.dataset.id, u = C.byId(db(), id); A.dlg('เลื่อนส่ง ' + code(u ? u.code : id), '<form id="p-form" data-id="' + esc(id) + '"><label class="sc-f">ส่งวันไหน<input class="inp" type="date" id="p-to" data-typed min="' + A.today() + '"></label><p class="muted">ยังไม่รู้วัน เว้นว่างได้ · ถึงวันแล้วใบกลับมาตรวจได้เอง</p><div class="sc-row"><button class="btn pri">เลื่อนส่ง</button></div></form>'); },
       match: (b) => match(b.dataset.code), skip: (b) => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เก็บแล้ว'), unmatch: (b) => A.sure(b, () => A.run((api, rev) => api.match(b.dataset.code, '', rev), 'เลิกจับคู่แล้ว')),

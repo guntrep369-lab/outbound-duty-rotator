@@ -70,7 +70,8 @@
     function clear() { mx = null; r = null; name = ''; fix = {}; own = {}; box = null; el.innerHTML = ''; }
 
     /* ══ วาด ══ */
-    const inp = (u, f, v, t, w) => '<input class="inp' + (f === 'q' ? ' num' : ' sc-code') + '" data-fx="' + esc(u.key) + '" data-f="' + f + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false"' + (f === 'q' ? ' inputmode="numeric"' : ' autocapitalize="characters"') + ' aria-label="' + t + ' แถว ' + u.line + '" placeholder="' + w + '">';
+    const num = (f) => f === 'q' || f === 'b';
+    const inp = (u, f, v, t, w) => '<input class="inp' + (num(f) ? ' num' : ' sc-code') + '" data-fx="' + esc(u.key) + '" data-f="' + f + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false"' + (num(f) ? ' inputmode="numeric"' : ' autocapitalize="characters"') + ' aria-label="' + t + ' แถว ' + u.line + '" placeholder="' + w + '">';
     function hints(u) {
       if (!u.need.s || u.off || (u.ok && fix[u.key] && fix[u.key].s)) return '';
       const d = Object.assign({}, r.names, names(), known()), l = (u.two || []).concat(near(u.name, d)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4);
@@ -80,10 +81,10 @@
     function rowOf(u) {
       const f = fix[u.key] || {}, can = u.on && !u.off, x = Object.keys(u.need).length;
       return '<div class="sc-gr' + (u.ok ? ' dn' : '') + (u.off ? ' off' : '') + '"><span class="ln">แถว ' + u.line + '</span>' +
-        '<span class="lb">' + (u.need.t && can ? inp(u, 't', f.t, 'Tracking', 'ยิงหรือพิมพ์ Tracking') : '<b class="sc-code">' + esc(u.t || '') + '</b>') + '<small>' + esc([u.so, u.car].filter(Boolean).join(' · ')) + '</small></span>' +
+        '<span class="lb">' + (u.need.t && can ? R().BYSO.includes(u.car) ? inp(u, 't', f.t, 'เลขออเดอร์', 'พิมพ์เลขออเดอร์') : inp(u, 't', f.t, 'Tracking', 'ยิงหรือพิมพ์ Tracking') : '<b class="sc-code">' + esc(u.t || '') + '</b>') + '<small>' + esc([u.so, u.car].filter(Boolean).join(' · ')) + '</small></span>' +
         '<span class="nm">' + esc(u.name || '(ไม่มีชื่อ)') + '<small class="why">' + (u.off ? 'ตัดบรรทัดนี้ออก' : u.ok ? 'แก้แล้ว' : esc(u.why) + (u.raw ? ' (ในไฟล์: ' + esc(u.raw) + ')' : '')) + '</small></span>' +
         '<span class="sk">' + (u.need.c && can ? '<select class="inp" data-fx="' + esc(u.key) + '" data-f="c" aria-label="ขนส่ง แถว ' + u.line + '"><option value="">เลือกขนส่ง</option>' + R().CARS.map((c) => '<option' + (f.c === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' : u.need.s && can ? inp(u, 's', f.s, 'รหัสสินค้า', 'ยิงหรือพิมพ์รหัส') + hints(u) : '<span class="sc-code">' + esc(u.s || '') + '</span>') + '</span>' +
-        '<span class="qt">' + (u.need.q && can ? inp(u, 'q', f.q, 'จำนวน', 'จำนวน') : u.q || '') + '</span>' +
+        '<span class="qt">' + (u.need.q && can ? inp(u, 'q', f.q, 'จำนวน', 'จำนวน') : u.need.b && can ? inp(u, 'b', f.b, 'กล่องที่', 'กล่องที่') : u.q || '') + '</span>' +
         '<span class="ac">' + (!u.on ? '<span class="sc-tag">ยังไม่เปิดใช้</span>' : x ? '<button type="button" class="btn sm" data-off="' + esc(u.key) + '">' + (u.off ? 'เอากลับ' : 'ตัดออก') + '</button>' : '') + '</span></div>';
     }
     /** ชื่อเดียวกันหลายรหัส: ใส่ไซซ์ครั้งเดียว จำตลอด */

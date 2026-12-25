@@ -49,6 +49,7 @@ describe('ไฟล์สาธารณะ', () => {
   });
   it('ไม่ใช้คำสั่งที่ Android Chrome เก่าใน PDA ไม่รู้จัก (?. กับ ??)', () => { JS.forEach((f) => expect(read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/)); });
   it('ไม่มีตัวเลขแยกรายคน', () => { expect(all.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); });
+  it('เปิดใช้ 3 ขนส่ง ชื่อตรงกับที่ตัวอ่านไฟล์ให้ · ความเร็วโชว์เป็นทั้งทีมเท่านั้น', () => { expect(app).toContain("CARS = ['KEX', 'Best', 'Business Idea'];"); expect(read('scan-read.js')).toContain("const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(head).not.toMatch(/\+ (Math\.\w+\()?p\.each/); });
   it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(html).toContain('href="template.xlsx"'); });
 });
 

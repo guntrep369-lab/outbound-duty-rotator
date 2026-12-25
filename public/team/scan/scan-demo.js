@@ -35,17 +35,24 @@
     }
     Object.assign(L.TEST0110003, { st: 'cancel', pull: true, src: 'file' }); e('set-cancel', 'TEST0110003', now - 9e5, { st: '', sn: '', x: { src: 'file' } });
     Object.assign(L.TEST0110007, { chg: it([B6, 1], [PW, 2]) }); e('late', 'TEST0110007', now - 8e5, { st: '', sn: '', x: { src: 'file' } });
+    /* Best: ออเดอร์เดียวหลาย Tracking · Business Idea: เลขใบ = เลขออเดอร์ บางออเดอร์ 2 กล่อง (บาร์โค้ดเดียวกัน) */
+    const fin = (u, t, sn) => { const o = { sn, st: 'demo-' + sn.slice(-1) }; e('open', u.id, t - 6e4, o); u.items.forEach((i) => { for (let m = 0; m < i.q; m++) e('ok', u.id, t - 3e4, Object.assign({ s: i.s, n: 1 }, o)); u.got[i.s] = i.q; }); e('done', u.id, t, o); Object.assign(u, { st: 'done', at: iso(t), sn, who: 'ตัวอย่าง', up_at: iso(t) }); };
+    for (let j = 0, so = 0, n = 0; j < 34; j++) { if (!n) { so++; n = so % 4 === 0 ? 3 : 1; } n--; const u = put(String(99000000010001 + j), it([pick([B3, B5, B6, B6]), 1]), { car: 'Best', so: 'XX-8' + String(so).padStart(4, '0') }); if (j >= 26) fin(u, now - (j - 25) * 24e4, names[j % 4]); }
+    for (let j = 1; j <= 7; j++) put('XX-7000' + j, j === 2 ? it([B6, 1]) : mix(), { car: 'Business Idea', so: 'XX-7000' + j, lab: j === 2 ? 'กล่อง 1/2' : '' });
+    put('XX-70002#2', it([D6, 1], [PW, 2]), { car: 'Business Idea', code: 'XX-70002', so: 'XX-70002', lab: 'กล่อง 2/2' });
+    fin(L['XX-70005'], now - 7 * 864e5, 'โต๊ะ 1'); L['XX-70005'].up_at = iso(now - 36e5);
+    const at = (h) => { const d = new Date(Math.min(now + h * 36e5, Date.parse(today + 'T23:50:00+07:00'))); return C.hm(Math.ceil(d.getTime() / 6e5) * 6e5 - (d.getHours() === 23 && d.getMinutes() >= 50 ? 6e5 : 0)); };
     ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
     Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; });
-    return { rev: 1, conf: { trucks: {}, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
+    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
   }
 
   /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
   function sheet(L, today, next) {
     const H = G.ScanRead.HEAD.concat(['ชื่อลูกค้า', 'เบอร์โทร']), at = (n) => H.findIndex((h) => h === n), rows = [H];
-    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
-    const wait = L.filter((u) => u.st === 'wait' && !u.open && u.day === today), done = L.find((u) => u.st === 'done' && !u.chg);
+    const add = (u, items, o) => items.forEach((i) => { const r = H.map(() => ''); r[at('วันที่ส่ง')] = u.day || today; r[at('ขนส่ง')] = u.car || 'KEX'; r[at('เลขออเดอร์')] = u.so; r[at('Tracking')] = u.code === u.so ? '' : u.code; r[at('กล่องที่')] = (/กล่อง (\d+)/.exec(u.lab) || [])[1] || ''; r[at('รหัสสินค้า')] = i.s; r[at('ชื่อสินค้า')] = PR[i.s]; r[at('จำนวน')] = i.q; r[at('หมายเหตุ')] = u.note || ''; r[at('ชื่อลูกค้า')] = 'ลูกค้าสมมติ'; r[at('เบอร์โทร')] = '0800000000'; Object.keys(o || {}).forEach((k) => { r[at(k)] = o[k]; }); rows.push(r); });
+    const wait = L.filter((u) => u.st === 'wait' && !u.open && u.day === today && u.car === 'KEX'), done = L.find((u) => u.st === 'done' && !u.chg);
     L.filter((u) => u.st !== 'cancel' && u.st !== 'post').forEach((u) => {
       if (u === wait[4]) add(u, u.items, { สถานะ: 'ยกเลิก' }); else if (u === wait[5]) add(u, u.items, { สถานะ: 'เลื่อน', เลื่อนไปวันที่: next }); else if (u === wait[6] || u === done) add(u, it([B3, 1], [PW, 1])); else if (u !== wait[7]) add(u, u.items);
     });
@@ -56,14 +63,15 @@
   /** tem แบบที่ 3PL ใช้ (แต่งขึ้น): รหัสอยู่ท้ายชื่อ หลายอย่างในช่องเดียว + จุดพลาดที่เจอบ่อย — ไม่มีรหัส จำนวนไม่ครบ รหัสพิมพ์ตก Tracking หาย เลขงานข้าม */
   function tem(today) {
     const p = today.split('-'), M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), d = +p[2] + ' ' + M[+p[1] - 1] + ' ' + p[0], Z = '(' + B5 + ')';
-    const r = (sup, so, con, item, q, t) => [d, sup, so, con, 'ลูกค้าสมมติ', item, q, '', t], K = 'KEX HRZ', B = 'Best Express Bulky';
+    const r = (sup, so, con, item, q, t) => [d, sup, so, con, 'ลูกค้าสมมติ', item, q, '', t], K = 'KEX HRZ', B = 'Best Express Bulky', I = 'Business Idea HRZ';
     return [['Date', 'Sup', 'Order ID', 'Consign', 'Name', 'Item', 'Qty', '', 'Tracking'],
       r(K, 'XX-90001', 'KEX9900000001', 'ที่นอน ตัวอย่าง A 5FT ' + Z, '1', 'KEX9900000001'), r(K, 'XX-90001', 'KEX9900000001', 'แถม - หมอน ตัวอย่าง B (' + PW + ')', '2', 'KEX9900000001'),
       r(K, 'XX-90002', 'KEX9900000002', 'หมอน ตัวอย่าง B', '1', 'KEX9900000002'), r(K, 'XX-90003', 'KEX9900000003', 'ผ้านวม 6FT ตัวอย่าง C (' + D6 + ')\nหมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000003'),
       r(K, 'XX-90004', 'KEX9900000004', 'ผ้านวม 5FT ตัวอย่าง C (' + D5 + ')', '0', 'KEX9900000004'), r(K, 'XX-90005', 'KEX9900000006', 'ที่นอน ตัวอย่าง A 6FT (' + B6.slice(0, -1) + ')', '1', 'KEX9900000006'),
       r(K, 'XX-90006', 'KEX9900000007', 'ที่นอน ตัวอย่าง E (BED9990000101)', '1', 'KEX9900000007'), r(K, 'XX-90007', 'KEX9900000008', 'ที่นอน ตัวอย่าง E (BED9990000102)', '1', 'KEX9900000008'),
       r(K, 'XX-90008', 'KEX9900000009', 'ผ้ารองกันเปื้อน 5FT ตัวอย่าง D (' + P5 + ')', '1', ''), [], [],
-      r(B, 'XX-90010', 'Best 9900000001', 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', 'Best 9900000002', 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002')];
+      r(B, 'XX-90010', 'Best 9900000001', 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', 'Best 9900000002', 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002'), [],
+      r(I, 'XX-90020', 'BI HRZ 9900000001', 'ที่นอน ตัวอย่าง A 6FT (' + B6 + ')', '1', 'XX-90020'), r(I, 'XX-90021', 'BI HRZ 9900000002', 'หมอน ตัวอย่าง B (' + PW + ')', '2', '')];
   }
 
   /** ปุ่มแทนการยิง เปลี่ยนตามว่าตอนนี้ทำอะไรอยู่ */
@@ -78,7 +86,7 @@
       return b.concat([['บาร์โค้ดไม่รู้จัก', '8850000000002'], ['อ่านไม่ครบ', u.items[0].s.slice(0, 9)]]);
     }
     if (st.hand.length) { const m = C.fits(db, st)[0], n = db.L.find((x) => C.todo(x) && !x.open && !x.items.some((i) => i.s === st.hand[0])); if (m) b.push(['ยิงใบที่ตรง', m.code]); if (n) b.push(['ยิงใบที่ไม่ตรง', n.code]); return b; }
-    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009']].forEach((x) => { if (free(x[1])) b.push(x); });
+    [['ใบ 3 ชิ้น', 'TEST0001001'], ['ใบของเยอะ', 'TEST0001010'], ['ใบมีหมายเหตุ', 'TEST0001009'], ['ใบ Best', '99000000010001'], ['Business Idea 2 กล่อง', 'XX-70002']].forEach((x) => { if (free(x[1]) || free(x[1] + '#2')) b.push(x); });
     const nx = db.L.find((x) => x.st === 'wait' && !x.open && x.id.startsWith('TEST011')); if (nx) b.push(['ใบถัดไป', nx.code]);
     return b.concat([['ยิงของก่อน', B5], ['ใบที่ยกเลิก', 'TEST0001003'], ['ใบเลื่อนส่ง', 'TEST0001004'], ['ใบที่เครื่องอื่นถือ', 'TEST0001006'], ['ใบที่พักไว้', 'TEST0001007'], ['ใบไม่อยู่ในไฟล์', 'TEST0199999']]);
   }

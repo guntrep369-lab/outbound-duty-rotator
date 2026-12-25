@@ -100,8 +100,8 @@
     function keepSnap() {
       if (stm) return;
       stm = wait(() => {
-        stm = 0; const old = clock() - 5 * 864e5;
-        base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old) base.delete(id); });
+        stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
+        base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
         box.set('snap', { rev, full: true, conf, files, labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n })) }).catch(() => {});
       }, 1200);
     }

@@ -137,7 +137,27 @@ describe('ใบที่ห้ามแพ็ก', () => {
   });
 });
 
-describe('เลขเดียวหลายกล่อง / หลายกล่องในใบเดียว (เจ้าอื่น รอบถัดไป)', () => {
+describe('เลขเดียวหลายกล่อง / หลายกล่องในใบเดียว', () => {
+  const BI = (o) => ({ code: 'XX-1', so: 'XX-1', car: 'Business Idea', ...o });
+  it('Best ออเดอร์เดียวหลายใบ: ยิงเลขออเดอร์ไม่เดาว่าใบไหน ให้ยิงเลขบนใบ · เหลือใบเดียวเปิดให้เลย', () => {
+    const x = mk([1, 2].map((n) => ({ code: '9900000000000' + n, so: 'XX-9', car: 'Best', items: i({ BED5: 1 }) })));
+    let r = run(x, x.a, 'XX-9'); expect([r.sound, r.view.t]).toEqual(['warn', 'ออเดอร์นี้มี 2 ใบ']); expect(x.a.cur).toBe(null); expect(x.db.ev).toEqual([]);
+    r = run(x, x.a, '99000000000002', 'BED5'); expect(r.view.s).toBe('1 ชิ้น วางกอง Best · ออเดอร์นี้ยังเหลืออีก 1 ใบ');
+    expect(run(x, x.a, 'XX-9').sound).toBe('open'); expect(x.a.cur).toBe('99000000000001');
+  });
+  it('ออเดอร์เดียวแบ่งส่งสองขนส่ง: ถือใบ Business Idea อยู่ หยิบของของใบ KEX ต้องเตือน ไม่สลับใบให้เอง', () => {
+    const x = mk([BI({ id: 'XX-1', items: i({ BED5: 1 }) }), { code: 'KEX1', so: 'XX-1', car: 'KEX', items: i({ PIL: 1 }) }]);
+    run(x, x.a, 'XX-1'); expect(x.a.cur).toBe('XX-1'); expect(run(x, x.a, 'PIL').sound).toBe('bad'); expect(x.a.cur).toBe('XX-1');
+  });
+  it('หยิบของก่อน แล้วยิงเลขที่มีหลายกล่อง = เปิดกล่องที่ตรงกับของในมือ', () => {
+    const x = mk([BI({ id: 'XX-1', items: i({ BED5: 1, DUV: 1 }) }), BI({ id: 'XX-1#2', items: i({ BED5: 1, PIL: 1 }) })]);
+    expect(run(x, x.a, 'BED5', 'PIL', 'XX-1').sound).toBe('done'); expect(x.id('XX-1#2').st).toBe('done'); expect(x.id('XX-1').st).toBe('wait');
+  });
+  it('ยกเลิกจากแชทด้วยเลขออเดอร์ = โดนทุกกล่องทุกขนส่ง · ใบที่ตรวจวันอื่นบอกวันที่', () => {
+    const x = mk([BI({ id: 'XX-1', items: i({ BED5: 1 }) }), BI({ id: 'XX-1#2', items: i({ PIL: 1 }) }), { code: 'KEX1', so: 'XX-1', car: 'KEX', items: i({ PIL: 1 }) }, { code: 'KEX2', so: 'XX-2', car: 'KEX', st: 'done', at: '2026-12-20T03:00:00Z', sn: 'โต๊ะ 1', items: i({ PIL: 1 }) }]);
+    expect(C.findAll(x.db, ['xx-1']).hit.map((u) => u.id)).toEqual(['XX-1', 'XX-1#2', 'KEX1']); expect(C.findAll(x.db, ['XX-1#2']).hit).toHaveLength(1);
+    expect(run(x, x.a, 'KEX2').view.s).toMatch(/^วันที่ 20\/12 /);
+  });
   it('Business Idea เลือกกล่องจากของ', () => {
     const x = mk(); run(x, x.a, 'SO-5', 'PIL'); expect(x.a.cur).toBe('SO-5#2'); expect(run(x, x.a, 'PIL').sound).toBe('done');
     run(x, x.a, 'SO-5'); expect(x.a.cur).toBe('SO-5#1'); expect(run(x, x.a, 'BED5').sound).toBe('done');
@@ -226,7 +246,22 @@ describe('ตัวเลขของหัวหน้า', () => {
     const x = mk(); run(x, x.a, 'TEST0001002', 'BED6', 'BED6', 'BED6', 'CMD-GO', 'BED5');
     expect(C.mixups(x.db, x.db.ev)[0]).toEqual({ a: 'BED5', b: 'BED6', n: 2 }); expect(C.caught(x.db.ev)).toBe(2);
     expect(C.pile(x.db).find((p) => p.sku === 'BED5')).toMatchObject({ need: 3, got: 1, back: 1 });
-    expect(C.pace(x.db.ev, t).n).toBe(1);
+  });
+  it('ความเร็วทั้งทีม: ไม่ถึง 5 ใบยังไม่บอก · เพิ่งเริ่มงานไม่หารด้วยชั่วโมงเต็ม · ของเก่ากว่าชั่วโมงไม่นับ', () => {
+    const now = Date.parse('2026-12-25T05:00:00Z'), D = (n, from, sn) => Array.from({ length: n }, (_, k) => ({ st: 'done', at: new Date(now - (from - k) * 6e4).toISOString(), sn }));
+    expect(C.pace(D(4, 10, 'a'), now)).toMatchObject({ n: 4, hour: 0 }); expect(C.pace([], now)).toMatchObject({ n: 0, hour: 0 });
+    expect(C.pace(D(10, 30, 'a').concat(D(10, 29, 'b')), now)).toEqual({ n: 20, st: 2, hour: 40, each: 20 }); expect(C.pace(D(6, 6, 'a'), now).hour).toBe(24);
+    expect(C.pace(D(5, 90, 'a').concat(D(6, 60 - 1, 'a')), now).n).toBe(6);
+  });
+  it('เรียงตามรถที่มาก่อน ยังไม่ตั้งเวลาอยู่ท้าย', () => {
+    const l = ['KEX', 'Best', 'Business Idea'].map((car) => ({ car })), by = (x) => C.byTruck(l, x).map((y) => y.car);
+    expect(by({ KEX: '16:00', 'Business Idea': '09:30' })).toEqual(['Business Idea', 'KEX', 'Best']); expect(by(undefined)).toEqual(['KEX', 'Best', 'Business Idea']); expect([C.mins('09:30'), C.mins('')]).toEqual([570, null]);
+  });
+  it('ออเดอร์เดิมกลับมา (ใช้เลขออเดอร์เป็นเลขใบ) ขึ้นเรื่องต้องจัดการ · ตรวจล่วงหน้าคืนก่อน / KEX ไม่ขึ้น', () => {
+    const D = (code, o) => ({ code, so: code, car: 'Business Idea', day: '2026-12-25', st: 'done', at: '2026-12-20T03:00:00Z', items: i({ PIL: 1 }), ...o });
+    const x = mk([D('XX-1'), D('XX-2', { at: '2026-12-24T12:00:00Z' }), D('XX-3', { day: '2026-12-20' }), D('KEX1', { so: 'XX-4', car: 'KEX' })]);
+    expect(C.chores(x.db, '2026-12-25').again.map((u) => u.id)).toEqual(['XX-1']); expect(C.chores(x.db).again).toEqual([]);
+    C.emit(x.db, x.a, t, 'reset', 'XX-1'); expect(C.chores(x.db, '2026-12-25').again).toEqual([]); expect(run(x, x.a, 'XX-1', 'PIL').sound).toBe('done');
   });
   it('ชื่อสินค้า → ไซซ์', () => {
     expect(C.parts('ผ้าปู X 6x6.5 ฟุต')).toEqual({ base: 'ผ้าปู X', size: 6, unit: 'ฟุต' });

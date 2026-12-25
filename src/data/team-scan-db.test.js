@@ -99,6 +99,14 @@ describe('เรื่องเดียวกันสองทาง', () => {
     uid = VIEW; expect((await sync([])).labels.length).toBeGreaterThan(5); expect((await sync([ev('open', 'K012')])).code).toBe('42501'); expect((await load([L('K777', { PIL: 1 })])).code).toBe('42501');
     uid = OUT; expect((await sync([])).code).toBe('42501'); uid = HEAD;
   });
+  it('Business Idea สองกล่องเลขเดียวกัน + เวลารถทุกเจ้า: ฐานรับได้โดยไม่ต้องแก้อะไร · ของแต่ละกล่องแยกกัน', async () => {
+    const B = (id, items, o) => L(id, items, { code: 'XX-1', so: 'XX-1', car: 'Business Idea', lab: 'กล่อง ' + (id.split('#')[1] || 1) + '/2', ...o });
+    await load([B('XX-1', { BED5: 1 }), B('XX-1#2', { PIL: 1 }), L('99000000000001', { PIL: 1 }, { car: 'Best', so: 'XX-9' })]);
+    const r = await sync([ev('open', 'XX-1#2'), ev('ok', 'XX-1#2', { s: 'PIL' }), ev('done', 'XX-1#2')]); expect([lab(r, 'XX-1').st, lab(r, 'XX-1#2').st, lab(r, 'XX-1#2').lab]).toEqual(['wait', 'done', 'กล่อง 2/2']);
+    expect((await load([B('XX-1', { BED5: 1 })])).sum).toMatchObject({ same: 1, gone: [] }); expect((await load([B('XX-1#2', { PIL: 1 })])).sum.gone).toEqual(['XX-1']);     // Best ไม่โดนนับว่าหาย เพราะไฟล์นี้ไม่มี Best
+    expect((await both((a) => a.find('xx-1'))).map((l) => l.id).sort()).toEqual(['XX-1', 'XX-1#2']);
+    expect((await both((a) => a.conf({ trucks: { KEX: '16:00', Best: '14:00', 'Business Idea': '17:30' } }, 0))).conf.trucks['Business Idea']).toBe('17:30');
+  });
   it('ตั้งค่า ประวัติ ค้นหา', async () => {
     expect((await both((a) => a.conf({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 }, 0))).conf).toEqual({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 });
     for (const bad of [{ trucks: { KEX: '25:00' } }, { cartons: ['ใหญ่'] }, { keep: 5 }, { trucks: { KEX: '' } }]) expect((await both((a) => a.conf(bad, 0))).code).toBe('P0001');
@@ -109,8 +117,8 @@ describe('เรื่องเดียวกันสองทาง', () => {
 
 it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ จาก 3 เครื่อง + โหลดไฟล์แทรก — ผลเท่ากันทุกก้าว', async () => {
   let s = 99; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
-  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'], sku = ['BED5', 'BED6', 'PIL'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
-  const file = () => ids.filter(() => R(5)).map((id) => L(id, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { multi: id === 'Z6', st: pick(['wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', '2026-12-01', '2027-01-15']), note: pick(['', 'ก']) }));
+  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
+  const file = () => ids.filter(() => R(5)).map((id) => L(id, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { code: id.split('#')[0], so: id.startsWith('Z5') ? 'Z5' : 'SO-' + id, car: id.startsWith('Z5') ? 'Business Idea' : id === 'Z4' ? 'Best' : 'KEX', lab: id.startsWith('Z5') ? 'กล่อง ' + (id.split('#')[1] || 1) + '/2' : '', multi: id === 'Z6', st: pick(['wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', '2026-12-01', '2027-01-15']), note: pick(['', 'ก']) }));
   await load(file()); const seen = {};
   for (let i = 0; i < 120; i++) {
     uid = pick([HEAD, HEAD, LEAD, STAFF]);

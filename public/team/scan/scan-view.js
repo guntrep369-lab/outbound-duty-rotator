@@ -64,9 +64,9 @@
 
   function ticket(db, u) {
     const s = C.sibs(db, u);
-    return '<div class="sc-tk"><span class="sc-tag cu">' + esc(u.car) + '</span><span class="sc-code">' + esc(u.code) + '</span><span class="sc-so">' + (u.so && u.so !== u.code ? esc(u.so) + ' ' : '') + esc(u.lab) + '</span>' +
+    return '<div class="sc-tk"><span class="sc-car">' + esc(u.car) + '</span><span class="sc-code">' + esc(u.code) + '</span><span class="sc-so">' + (u.so && u.so !== u.code ? esc(u.so) + ' ' : '') + esc(u.lab) + '</span>' +
       (u.multi && u.boxes && u.boxes.length > 1 ? '<span class="sc-tag">กล่องที่ ' + u.boxes.length + '</span>' : '') +
-      s.slice(0, 4).map((x) => '<span class="sc-tag sib ' + (x.st === 'done' ? 'ok' : x.st === 'cancel' ? 'bad' : '') + '">ใบ ' + esc((x.lab || x.code).slice(-7)) + ' ' + status(x)[1] + '</span>').join('') + '</div>';
+      s.slice(0, 4).map((x) => '<span class="sc-tag sib ' + (x.st === 'done' ? 'ok' : x.st === 'cancel' ? 'bad' : '') + '">' + esc(x.lab || 'ใบ ' + x.code.slice(-7)) + ' ' + status(x)[1] + '</span>').join('') + '</div>';
   }
 
   function body(db, st, v, o) {

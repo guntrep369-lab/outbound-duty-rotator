@@ -109,6 +109,35 @@ describe('tem เดิมของ 3PL', () => {
   it('วันที่เดือนเป็นตัวหนังสือ', () => { expect(['25 Dec 2026', '25-Dec-26', '5 ม.ค. 2570', '5 มีนาคม 70', '1 พ.ย.', '32 Dec 2026', '5 xyz 2026'].map((d) => R.dayOf(d, '2026-12-25'))).toEqual(['2026-12-25', '2026-12-25', '2027-01-05', '2027-03-05', '2026-11-01', '', '']); });
 });
 
+describe('Business Idea / รถบริษัท: ใช้เลขออเดอร์เป็นเลขใบ', () => {
+  const A = { cars: ['KEX', 'Best', 'Business Idea'] }, B = (so, sku, o) => K('', sku, 1, { ขนส่ง: 'Business Idea', เลขออเดอร์: so, ...o }), go = (rows, o) => read(rows, { ...A, ...o });
+  const ids = (r) => r.labels.map((l) => [l.id, l.code, l.lab, l.items.map((x) => x.s).join('+')]), why = (r) => r.issues.filter((u) => !u.ok).map((u) => [u.key, u.why]);
+  it('ไม่มี Tracking ก็ผ่าน · tem เดิมที่ใส่เลขออเดอร์ในช่อง Tracking ได้ผลเดียวกัน · KEX กับ Best ยังต้องมี', () => {
+    const r = go([B('xx-1', 'A111'), B('XX-1', 'B111'), B('XX-2', 'A111', { Tracking: 'XX-2' }), K('', 'A111', 1, { ขนส่ง: 'Best' })]);
+    expect(ids(r)).toEqual([['XX-1', 'XX-1', '', 'A111+B111'], ['XX-2', 'XX-2', '', 'A111']]); expect(why(r)).toEqual([['5.t', 'ขาด Tracking']]);
+  });
+  it('หลายกล่อง: กล่อง 1 ใช้เลขออเดอร์ กล่องต่อไปมี # · เขียน 1/2 หรือ กล่อง 2 ก็ได้ · เลขบนใบเหมือนกันทุกกล่อง', () => {
+    const r = go([B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 'กล่อง 2' }), B('XX-1', 'C111', { กล่องที่: '2/2' }), B('XX-2', 'A111', { กล่องที่: 1 })]);
+    expect(ids(r)).toEqual([['XX-1', 'XX-1', 'กล่อง 1/2', 'A111'], ['XX-1#2', 'XX-1', 'กล่อง 2/2', 'B111+C111'], ['XX-2', 'XX-2', '', 'A111']]); expect(r.warn).toEqual([]);
+    expect(['2', 2, '๒', 'กล่องที่ 2', 'Box 2', '#2', '2 / 3'].map(R.boxOf)).toEqual(Array(7).fill(2)); expect(['', 0, 'ใหญ่', 46024, '2.5'].map(R.boxOf)).toEqual(Array(5).fill(0));
+  });
+  it('บางแถวไม่บอกกล่อง / เลขกล่องเพี้ยน = ทั้งออเดอร์ยังไม่ผ่าน เพราะไม่รู้ว่ากล่องไหนขาดของ · แก้แล้วเข้า', () => {
+    const rows = [B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 2 }), B('XX-1', 'C111'), B('XX-2', 'A111', { กล่องที่: 46024 }), B('XX-3', 'A111')], r = go(rows);
+    expect(ids(r).map((x) => x[0])).toEqual(['XX-3']); expect(why(r)).toEqual([['4.b', 'ออเดอร์นี้มีหลายกล่อง แถวนี้ไม่บอกว่ากล่องไหน'], ['5.b', 'เลขกล่องอ่านไม่ออก']]); expect(r.sum['Business Idea']).toEqual({ l: 1, q: 1, w: 3 });
+    const ok = go(rows, { fix: { '4.b': { b: '2' }, '5.b': { b: '1' } } }); expect(ids(ok).map((x) => [x[0], x[3]])).toEqual([['XX-1', 'A111'], ['XX-1#2', 'B111+C111'], ['XX-2', 'A111'], ['XX-3', 'A111']]);
+    expect(why(go(rows, { fix: { '4.b': { b: 'x' }, '5.b': { off: true } } }))).toHaveLength(1);
+  });
+  it('เลขกล่องข้าม = เตือนว่าอาจตก · ไม่มีทั้งเลขออเดอร์และ Tracking = ให้ใส่', () => {
+    expect(go([B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 3 })]).warn).toEqual(['ออเดอร์ XX-1 มีกล่อง 1, 3 เช็กว่ากล่องอื่นตกไปไหม']);
+    expect(why(go([B('', 'A111')]))).toEqual([['2.t', 'ขาดเลขออเดอร์']]); expect(go([B('', 'A111')], { fix: { '2.t': { t: 'xx-7' } } }).labels[0]).toMatchObject({ id: 'XX-7', so: 'XX-7' });
+  });
+  it('ออเดอร์เดียวแบ่งส่ง Business Idea + รถบริษัท + KEX ใบไม่ปนกัน · Tracking เดียวกันคนละขนส่งไม่รวมให้', () => {
+    const r = read([B('XX-1', 'A111'), B('XX-1', 'B111', { ขนส่ง: 'รถบริษัท' }), K('KEX1', 'C111', 1, { เลขออเดอร์: 'XX-1' })], { cars: R.CARS }); expect(ids(r).map((x) => [x[0], x[3]])).toEqual([['XX-1', 'A111'], ['XX-1#T', 'B111'], ['KEX1', 'C111']]); expect(why(r)).toEqual([]);
+    const z = go([K('T1', 'A111', 1), K('T1', 'B111', 1, { ขนส่ง: 'Best' })]); expect(z.labels).toEqual([]); expect(why(z)).toEqual([['3.t', 'Tracking เดียวกันแต่คนละขนส่ง (KEX)']]);
+  });
+  it('ไฟล์แรกไม่แยกกล่อง ไฟล์หลังแยก: กล่อง 1 คือใบเดิม ไม่เหลือใบค้าง', () => { expect(go([B('XX-1', 'A111')]).labels[0].id).toBe(go([B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 2 })]).labels[0].id); });
+});
+
 it('ไฟล์ผิด / ว่าง บอกเป็นไทย', () => {
   expect(R.read([['ก', 'ข']], O).err).toMatch(/หัวตาราง/); expect(R.read([], O).err).toMatch(/หัวตาราง/); expect(R.read([H], O).err).toMatch(/ว่าง/);
 });

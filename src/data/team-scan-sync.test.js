@@ -26,6 +26,12 @@ async function world(labels) {
   return { server, dev, all: async () => (await server.sync(0, [])).labels };
 }
 
+it('ใบที่ตรวจไว้นานแล้วแต่ไฟล์วันนี้มีอีก (Business Idea ใช้เลขออเดอร์) ไม่หลุดจากที่จำไว้ในเครื่อง · ใบเก่าทั่วไปตัดทิ้งเหมือนเดิม', async () => {
+  const w = await world([L('T0001', { A: 1 })]), box = B.mem(), jobs = [], old = new Date(Date.now() - 9 * 864e5).toISOString(), D = (id, day) => ({ ...L(id, { A: 1 }), st: 'done', at: old, day, rev: 1 });
+  const y = await Y.open({ api: { ...w.server, onChange: null, sync: async () => ({ rev: 5, full: true, conf: {}, labels: [D('XX-1', C.dayOf(Date.now())), D('XX-2', C.dayOf(old))], items: [], bars: [], files: [], inbox: [], res: [] }) }, box, poll: 0, timer: (f, ms) => { if (ms === 1200) jobs.push(f); return 1; }, change: () => {} });
+  await y.flush(); jobs.forEach((f) => f()); y.stop(); expect((await box.get('snap')).labels.map((l) => l.id)).toEqual(['XX-1']);
+});
+
 describe('เน็ตปกติ', () => {
   it('ยิงแล้วขึ้นฐาน อีกเครื่องเห็น', async () => {
     const w = await world([L('T0001', { A: 1, B: 1 })]), a = await w.dev('a', 'โต๊ะ 1'), b = await w.dev('b', 'PDA 2');

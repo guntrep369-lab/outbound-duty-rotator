@@ -11,7 +11,7 @@
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
-  const VIEWS = ['scan', 'all', 'file', 'test', 'set'], CARS = ['KEX'];
+  const VIEWS = ['scan', 'all', 'file', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea'];
   const A = { view: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
   let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, lastSay = '', tests = [];
 
@@ -73,12 +73,12 @@
       if (!Snd.ready()) out.push(['warn', 'เสียงยังไม่เปิด', '<button type="button" class="btn sm" data-act="wake">แตะเพื่อเปิดเสียง</button>']);
       if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
     }
-    notes.slice(0, 3).forEach((n, i) => out.push([n.bad ? 'bad' : 'warn', '<b class="sc-code">' + esc(n.id) + '</b> ไม่ถูกนับ ' + esc(n.t) + (n.s ? ' <b>' + esc(n.s) + '</b>' : ''), '<button type="button" class="btn sm" data-act="ack" data-i="' + i + '">รับทราบ</button>']));
+    notes.slice(0, 3).forEach((n, i) => out.push([n.bad ? 'bad' : 'warn', '<b class="sc-code">' + esc(String(n.id).replace(/#(\d+)$/, ' กล่อง $1')) + '</b> ไม่ถูกนับ ' + esc(n.t) + (n.s ? ' <b>' + esc(n.s) + '</b>' : ''), '<button type="button" class="btn sm" data-act="ack" data-i="' + i + '">รับทราบ</button>']));
     put('sc-strips', out.map((x) => '<div class="sc-strip ' + x[0] + '"><span>' + x[1] + '</span>' + x[2] + '</div>').join(''));
   }
   function netText() { const s = A.y.st(); return s.net === 'auth' ? ['bad', 'ต้องล็อกอินใหม่'] : s.net === 'off' ? ['warn', s.wait ? 'เน็ตหลุด ค้างส่ง ' + s.wait : 'เน็ตหลุด'] : s.wait > 3 ? ['warn', 'กำลังส่ง ' + s.wait] : ['ok', 'ออนไลน์']; }
   function side() {
-    const l = C.lanes(A.db, CARS, A.today()), conf = A.y.st().conf, name = A.st.name, ev = [], got = {};
+    const conf = A.y.st().conf, all = C.byTruck(C.lanes(A.db, CARS, A.today()), conf.trucks), some = all.filter((x) => x.total || x.old), l = some.length ? some : all, name = A.st.name, ev = [], got = {};
     A.db.ev.slice(-200).reverse().forEach((e) => { if ((e.k === 'done' && !e.no) || e.k === 'hold' || C.BAD.includes(e.k)) { ev.push({ t: C.ms(e.t), k: e.k, l: e.l }); if (e.k === 'done') got[e.l] = 1; } });
     A.db.L.filter((u) => u.st === 'done' && u.sn === name && !got[u.id]).forEach((u) => ev.push({ t: C.ms(u.at), k: 'done', l: u.id }));
     put('sc-side', l.map((x) => '<div class="sc-ln"><b>' + x.car + (conf.trucks && conf.trucks[x.car] ? ' <small>รถมา ' + esc(conf.trucks[x.car]) + '</small>' : '') + '</b><span class="n">เหลือ ' + x.left + '</span><div class="bar" role="img" aria-label="ตรวจแล้ว ' + x.done + ' จาก ' + x.total + '"><i style="width:' + (x.total ? x.done / x.total * 100 : 0) + '%"></i></div><small>ตรวจแล้ว ' + x.done + ' จาก ' + x.total + (x.old ? ' · ค้างวันก่อน ' + x.old : '') + '</small></div>').join('') +
