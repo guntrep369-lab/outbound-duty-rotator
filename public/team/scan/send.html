@@ -29,6 +29,7 @@ body{margin:0}
   <div id="x-all" hidden>
     <label class="sc-f sc-who">ชื่อคนส่ง<input class="inp" id="x-who" maxlength="40" autocomplete="name" placeholder="ชื่อเล่นก็ได้"></label>
     <label class="sc-dz" id="x-drop"><b>ลากไฟล์ tem มาวาง หรือกดเลือกไฟล์</b><span>ใช้ไฟล์เดิมที่ส่งทุกวันได้เลย ถ้าข้อมูลขาดจะบอกให้เติมตรงนี้</span><input type="file" id="x-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์ออเดอร์"></label>
+    <p class="sc-cut" id="x-cut"></p>
     <div class="sc-row" id="x-demo" hidden><button type="button" class="btn sm" id="x-tem">ลอง tem ที่ข้อมูลไม่ครบ</button></div>
     <div id="x-gate"></div>
     <div id="x-out" class="sc-sendb" aria-live="polite" hidden></div>
@@ -54,36 +55,43 @@ body{margin:0}
   const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const token = () => { try { return new URLSearchParams(location.hash.slice(1)).get('k') || ''; } catch (e) { return ''; } };
   const today = () => C.dayOf(Date.now()), when = (t) => (C.dayOf(t) === today() ? 'วันนี้' : C.dm(C.dayOf(t))) + ' ' + C.hm(t);
-  let api = null, names = {}, sent = [], id = '', busy = false, okSkip = false, tm = 0, last = 0;
+  let api = null, names = {}, sent = [], id = '', busy = false, okSkip = false, tm = 0, last = 0, runs = null, cuts = {}, skew = 0, was = '';
 
   function toast(t, bad) { const e = $('sc-toast'); e.textContent = t; e.className = 'sc-toast on' + (bad ? ' bad' : ''); clearTimeout(tm); tm = setTimeout(() => { e.className = 'sc-toast'; }, 4000); }
   const strip = (t, k) => '<div class="sc-strip ' + (k || 'bad') + '"><span>' + esc(t) + '</span></div>';
-  const gate = F.create({ el: $('x-gate'), cars: G.ScanRead.CARS, today, known: () => names, esc, code: (v) => C.up(G.ScanKey.fixTh(v)), change: () => { id = C.uid(); draw(); } });
-  const skips = (r) => r.warn.filter((w) => /^เลขงานข้าม/.test(w));
+  const gate = F.create({ el: $('x-gate'), cars: G.ScanRead.CARS, today, known: () => names, esc, code: (v) => C.up(G.ScanKey.fixTh(v)), runs: () => runs, change: () => { id = C.uid(); const z = gate.doubts().join(); if (z !== was) { was = z; okSkip = false; } draw(); } });
+  /** ขนส่งที่เลยเวลาตัดรอบแล้ว ในไฟล์นี้มีกี่ใบ (นาฬิกาของฐาน ไม่ใช่ของเครื่องนี้) */
+  const now = () => Date.now() + skew, past = (c) => { const m = C.mins(cuts[c]), n = new Date(now() + 7 * 36e5); return m !== null && n.getUTCHours() * 60 + n.getUTCMinutes() > m; };
+  const late = (r) => Object.keys(cuts).filter(past).map((c) => ({ c, n: r.labels.filter((u) => u.car === c && u.day <= C.dayOf(now()) && u.st === 'wait').length })).filter((x) => x.n);
 
   /* ปุ่มส่งกดได้เมื่อครบทุกจุดเท่านั้น */
   function draw() {
     const r = gate.r(), e = $('x-out'); e.hidden = !r; if (!r) { e.innerHTML = ''; return; }
-    const n = gate.left().length, s = skips(r), N = r.labels.length, off = r.issues.filter((u) => u.off).length, ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim();
-    e.innerHTML = (s.length ? '<label class="sc-ck"><input type="checkbox" id="x-skip"' + (okSkip ? ' checked' : '') + '><span>เช็กแล้ว เลขงานที่ข้ามไม่มีออเดอร์ตก</span></label>' : '') +
+    const n = gate.left().length, s = gate.doubts(), L = late(r), N = r.labels.length, off = r.issues.filter((u) => u.off).length, ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim();
+    e.innerHTML = (s.length ? '<label class="sc-ck"><input type="checkbox" id="x-skip"' + (okSkip ? ' checked' : '') + '><span>เช็กแล้ว ไม่มีออเดอร์ตก</span></label>' : '') +
+      L.map((x) => '<p class="sc-warn">' + esc(x.c) + ' ตัดรอบ ' + esc(cuts[x.c]) + ' ไปแล้ว ส่งได้ แต่ ' + x.n + ' ใบนี้อาจได้ไปวันถัดไป</p>').join('') +
       '<div class="sc-row"><button type="button" class="btn pri big" id="x-go"' + (ready && !busy ? '' : ' disabled') + '>' + (busy ? 'กำลังส่ง…' : 'ส่งให้คลัง' + (N && !n ? ' ' + N + ' ใบ' : '')) + '</button><button type="button" class="btn big" id="x-no"' + (busy ? ' disabled' : '') + '>ยกเลิก</button><span class="' + (ready ? 'muted' : 'bad') + '">' +
-      (n ? 'เหลือ ' + n + ' จุด เติมให้ครบก่อนถึงส่งได้' : !N ? 'ไม่มีใบที่ส่งได้' : s.length && !okSkip ? 'เช็กเลขงานที่ข้ามก่อน' : !$('x-who').value.trim() ? 'ใส่ชื่อคนส่งก่อน' : off ? 'ตัดออก ' + off + ' บรรทัด คลังจะเห็นว่าตัดอะไร' : 'ครบแล้ว ส่งได้เลย') + '</span></div>';
+      (n ? 'เหลือ ' + n + ' จุด เติมให้ครบก่อนถึงส่งได้' : !N ? 'ไม่มีใบที่ส่งได้' : s.length && !okSkip ? 'เช็กเลขงานที่ขาดก่อน ถ้าไม่มีออเดอร์ตกให้ติ๊ก' : !$('x-who').value.trim() ? 'ใส่ชื่อคนส่งก่อน' : off ? 'ตัดออก ' + off + ' บรรทัด คลังจะเห็นว่าตัดอะไร' : 'ครบแล้ว ส่งได้เลย') + '</span></div>';
   }
   function drawSent() {
     $('x-sent').innerHTML = sent.length ? '<h3>ส่งแล้ว</h3>' + sent.map((b) => '<div class="sc-rw"><span class="num">' + when(b.at) + '</span><span class="tx"><b>' + (+b.n) + ' ใบ</b> ' + esc(b.name) + (b.who ? ' · ' + esc(b.who) : '') + '</span><span class="r ' + (b.took ? 'ok' : 'warn') + '">' + (b.took ? 'คลังรับแล้ว ' + C.hm(b.took) : 'รอคลังรับ') + '</span></div>').join('') : '';
   }
-  const got = (r) => { names = r.names || {}; sent = r.sent || []; last = Date.now(); drawSent(); };
+  const got = (r) => { names = r.names || {}; sent = r.sent || []; cuts = r.cuts || {}; skew = r.now ? Date.parse(r.now) - Date.now() : 0; last = Date.now(); drawSent(); drawCut(); };
+  function drawCut() { const a = G.ScanRead.CARS.filter((c) => cuts[c]); $('x-cut').innerHTML = a.length ? 'ตัดรอบ ' + a.map((c) => '<b' + (past(c) ? ' class="bad"' : '') + '>' + esc(c) + ' ' + esc(cuts[c]) + (past(c) ? ' เลยแล้ว' : '') + '</b>').join(' · ') : ''; }
+  /** เลขงานชุดนี้เคยส่งเลขไหนมาแล้ว — ถามไม่ได้ก็ยังส่งได้ แค่เทียบในไฟล์นี้อย่างเดียว */
+  async function look() { const k = gate.heads().slice(0, 20); runs = null; if (!k.length) return; try { const z = await api.send({ look: k }); if (z.runs) runs = { known: z.runs, seen: z.seen }; } catch (e) { runs = null; } }
 
   async function take(get, name) {
     if (busy) return; id = C.uid(); okSkip = false; $('x-err').innerHTML = ''; $('x-out').hidden = true;
-    try { await gate.take(get, name); draw(); } catch (e) { $('x-err').innerHTML = strip(e.message || 'อ่านไฟล์ไม่ได้'); }
+    try { await gate.take(get, name); await look(); gate.draw(); was = gate.doubts().join(); draw(); } catch (e) { $('x-err').innerHTML = strip(e.message || 'อ่านไฟล์ไม่ได้'); }
   }
   async function send() {
     const r = gate.r(); if (!r || busy || gate.left().length) return; busy = true; draw();
-    const warn = r.warn.concat(r.issues.filter((u) => u.off).map((u) => 'ตัดบรรทัดออก: แถว ' + u.line + ' ' + (u.name || '') + (u.t || u.so ? ' (ใบ ' + (u.t || u.so) + ')' : '')));
+    const warn = gate.doubts().map((x) => x + ' คนส่งติ๊กว่าเช็กแล้ว').concat(gate.rest(), r.warn, r.issues.filter((u) => u.off).map((u) => 'ตัดบรรทัดออก: แถว ' + u.line + ' ' + (u.name || '') + (u.t || u.so ? ' (ใบ ' + (u.t || u.so) + ')' : '')));
     try {
       got(await api.send({ id, who: $('x-who').value.trim(), name: gate.name(), labels: r.labels, names: r.names, warn })); busy = false;
-      const n = r.labels.length; gate.clear(); draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ รอคลังกดรับ · มีออเดอร์เพิ่ม ส่งไฟล์ใหม่มาได้เลย · ยกเลิกหรือเลื่อน แจ้งในแชทเหมือนเดิม', 'ok'); G.scrollTo(0, 0);
+      const n = r.labels.length, nx = gate.next(); if (nx) { const had = okSkip && was; id = C.uid(); await look(); gate.draw(); was = gate.doubts().join(); okSkip = was === had; draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ · ยังเหลือชีต ' + nx + ' ดูแล้วกดส่งอีกครั้ง', 'warn'); G.scrollTo(0, 0); return; }
+      gate.clear(); draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ รอคลังกดรับ · มีออเดอร์เพิ่ม ส่งไฟล์ใหม่มาได้เลย · ยกเลิกหรือเลื่อน แจ้งในแชทเหมือนเดิม', 'ok'); G.scrollTo(0, 0);
     } catch (e) { busy = false; draw(); toast(e.message, true); }
   }
 

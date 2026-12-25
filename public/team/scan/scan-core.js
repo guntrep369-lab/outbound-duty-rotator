@@ -56,7 +56,7 @@
   /** แถวจากฐาน / ไฟล์ → ใบเต็มรูป (ฐานตัดช่องว่างออกเพื่อประหยัดเน็ต) */
   function mk(u) {
     const o = Object.assign({ id: u.code, code: u.id, so: '', car: '', lab: '', truck: '', day: '', items: [], got: {}, multi: false, boxes: null, st: 'wait', open: null, open_by: '',
-      at: null, sn: '', why: '', to_day: null, note: '', carton: '', src: '', pull: false, chg: null }, u);
+      at: null, sn: '', why: '', to_day: null, note: '', carton: '', src: '', pull: false, chg: null, con: '', in_at: null, late_min: null, re: null }, u);
     if (o.multi && !o.boxes) o.boxes = [{}];
     return o;
   }
@@ -146,12 +146,12 @@
         return '';
       case 'set-cancel': case 'set-post':
         u.pull = u.pull || u.st === 'done' || have(u) > 0;
-        u.st = e.k.slice(4); u.src = 'hand'; u.why = ''; letGo(u);
+        u.st = e.k.slice(4); u.src = 'hand'; u.why = ''; u.re = null; letGo(u);
         u.to_day = (e.k === 'set-post' && x.to) || null; return '';
       case 'restore':
         if (!dead(u)) return 'live';
         if (u.pull && u.at) u.st = 'done'; else { u.st = 'wait'; wipe(u); }      // กล่องยังไม่ถูกดึง = ใช้ได้เลย
-        u.pull = false; u.to_day = null; u.src = ''; return '';
+        u.pull = false; u.to_day = null; u.src = ''; u.re = null; return '';
       case 'reset':
         if (dead(u)) return u.st;
         if (u.chg) u.items = u.chg;
@@ -258,6 +258,7 @@
 
   /* ใบที่ห้ามแพ็ก / ตรวจแล้ว / เครื่องอื่นถืออยู่ */
   function blocked(db, st, u, r, t) {
+    if (u.re && u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้รอหัวหน้าเช็ก', s: u.re.st === 'done' ? 'ออเดอร์นี้เคยส่งแล้ว' + (u.re.at ? ' ' + dm(dayOf(u.re.at)) : '') + ' อย่าเพิ่งแพ็ก' : 'ออเดอร์นี้มีใบเดิมอยู่แล้ว อย่าเพิ่งแพ็ก', label: u.id }, 'ใบนี้รอหัวหน้า', { l: u.id });
     if (u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้ยกเลิก', s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'อย่าแพ็ก แยกใบออก', label: u.id }, 'ใบนี้ยกเลิก', { l: u.id });
     if (u.st === 'post') return setLock(db, st, t, 'post', r, { k: 'bad', t: 'เลื่อนส่ง ' + (dm(u.to_day) || 'รอวันใหม่'), s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'ยังไม่ต้องแพ็ก แยกใบไว้', label: u.id }, 'ใบนี้เลื่อนส่ง', { l: u.id });
     if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: 'ใบนี้ตรวจแล้ว', s: (dayOf(u.at) === dayOf(t) ? '' : 'วันที่ ' + dm(dayOf(u.at)) + ' ') + hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
@@ -489,7 +490,7 @@
   const codesIn = (text) => up(text).split(/[^A-Z0-9\-\/_.#]+/).map((x) => x.replace(/^[-\/_.#]+|[-\/_.#]+$/g, '')).filter((x) => /\d{3}/.test(x));
   function change(db, st, list, kind, to, t) {
     const r = findAll(db, list);
-    r.hit = r.hit.filter((u) => u.st !== kind || (kind === 'post' && u.to_day !== (to || null)));
+    r.hit = r.hit.filter((u) => u.st !== kind || u.re || (kind === 'post' && u.to_day !== (to || null)));
     r.pull = r.hit.filter((u) => u.st === 'done' || have(u) > 0);
     r.hit.forEach((u) => emit(db, st, t, 'set-' + kind, u.id, to ? { x: { to } } : {}));
     return r;
@@ -510,7 +511,7 @@
     return cars.map((car) => {
       const all = db.L.filter((u) => u.car === car), day = all.filter((u) => u.day === today || (u.st === 'done' && dayOf(u.at) === today) || (u.st === 'post' && u.to_day === today)), n = (st) => day.filter((u) => u.st === st).length;
       const live = day.filter((u) => u.st !== 'cancel' && !(u.st === 'post' && u.to_day !== today));
-      return { car, all: day, total: live.length, done: n('done'), hold: n('hold'), left: live.filter((u) => u.st !== 'done').length, off: day.length - live.length,
+      return { car, all: day, total: live.length, done: n('done'), hold: n('hold'), left: live.filter((u) => u.st !== 'done').length, off: day.length - live.length, slow: live.filter((u) => u.late_min).length,
         old: all.filter((u) => todo(u) && u.day < today).length, next: all.filter((u) => todo(u) && u.day > today).length, pull: all.filter((u) => u.pull).length };
     });
   }
@@ -518,8 +519,15 @@
   const mins = (hhmm) => { const m = /^(\d\d):(\d\d)$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : null; };
   const byTruck = (ls, trucks) => { const c = (l) => { const m = mins((trucks || {})[l.car]); return m === null ? 9999 : m; }; return ls.map((l, i) => ({ l, i })).sort((a, b) => c(a.l) - c(b.l) || a.i - b.i).map((x) => x.l); };
   /** เรื่องที่ต้องจัดการ: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้
-   * again = เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ: ตรวจไว้หลายวันแล้ว แต่ออเดอร์เดิมกลับมาอยู่ในงานวันนี้ (ส่งซ้ำ / เคลม) ต้องมีคนตัดสิน */
-  const chores = (db, today) => ({ again: !today ? [] : db.L.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(dayOf(u.at)) >= 2 * 864e5), pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
+   * re = ออเดอร์เดิมมาในเลขใบใหม่ (ฐานหยุดไว้ให้) รอเลือกว่าส่งซ้ำจริงไหม · again = เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ: ตรวจไว้หลายวันแล้ว แต่ออเดอร์เดิมกลับมาอยู่ในงานวันนี้ (ส่งซ้ำ / เคลม) ต้องมีคนตัดสิน */
+  const chores = (db, today) => ({ again: !today ? [] : db.L.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(dayOf(u.at)) >= 2 * 864e5), re: db.L.filter((u) => u.re && u.st === 'cancel'), pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
+  /** ใกล้ตัดรอบ (30 นาที) หรือเลยแล้ว แต่วันนี้ยังไม่มีไฟล์ของขนส่งนั้น → [{car, cut, m: เหลือกี่นาที ติดลบ = เลยแล้ว}]
+   * มีไฟล์จากลิงก์รอรับอยู่ = ยังไม่เตือน (ไม่รู้ว่าข้างในเป็นเจ้าไหน ให้ไปรับก่อน) · acks['cut:ขนส่ง:วันที่'] = บอกแล้วว่าวันนี้ไม่มี */
+  function noFile(db, cars, cuts, now, acks, inbox) {
+    const d = dayOf(now), at = mins(hm(now)); if (inbox || !cuts) return [];
+    return cars.map((car) => ({ car, cut: cuts[car], m: mins(cuts[car]) === null ? 999 : mins(cuts[car]) - at }))
+      .filter((x) => x.m <= 30 && !(('cut:' + x.car + ':' + d) in (acks || {})) && !db.L.some((u) => u.car === x.car && (u.day >= d || (u.in_at && dayOf(u.in_at) === d))));
+  }
   const caught = (ev) => ev.filter((e) => BAD.includes(e.k)).length;
 
   /* ══ จะทันรถไหม ══ */
@@ -563,5 +571,5 @@
   }
 
   G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, settle, adopt, shelf, mode, lift, pick, maybe, boxes, say, trucks, SLOTS, base, idle, fits,
-    findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
+    findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

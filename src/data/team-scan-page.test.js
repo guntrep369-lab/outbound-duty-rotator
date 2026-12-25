@@ -50,6 +50,16 @@ describe('แยกช่อง', () => {
   it('ยิงใบตอนเปิดหน้าอื่นค้างไว้ กลับมาโหมดเดิม ไม่เด้งไปโหมดตรวจ', () => { expect(app).toContain("if (A.view !== 'scan') A.go(here());"); });
 });
 
+describe('ดักไฟล์โลจิส', () => {
+  it('ภาพรวมบอกเลขงานขาด ยังไม่มีไฟล์ และออเดอร์ซ้ำ · เลือกได้เฉพาะหัวหน้า / หัวหน้ากะ · แดงขึ้นที่แท็บ', () => {
+    ['nofc', 'nofk', 'gapc', 'gapk', 'reswap', 'slow'].forEach((a) => expect(head, a).toMatch(new RegExp('\\b' + a + ': \\(b\\) =>')));
+    expect(head).toContain("A.lead ? btn('nofk'"); expect(head).toContain("A.lead ? btn('gapk'"); expect(head).toContain("!A.lead ? 'รอหัวหน้า'"); expect(app).toContain('(A.lead ? head.alerts() : 0)');
+  });
+  it('ไม่มีช่องไหนให้พิมพ์จำนวนออเดอร์ · ฐานรุ่นเก่ายังไม่มีส่วนนี้ หน้าเงียบ ไม่พัง', () => {
+    expect(all + html + read('send.html')).not.toMatch(/ทั้งหมดกี่ออเดอร์|จำนวนออเดอร์ทั้งหมด/); expect(head).toContain('const lost = () => (acks() &&'); expect(head).toContain('const noFile = () => (acks() &&');
+  });
+});
+
 describe('ไฟล์สาธารณะ', () => {
   it('ไม่มีกุญแจ ไม่มีอีเมล ไม่มีเบอร์จริง · ข้อมูลซ้อมเป็นเลข TEST กับ 999 ทั้งหมด', () => {
     expect(all + html).not.toMatch(/service_role|sb_secret|eyJ[A-Za-z0-9_-]{20}|@gmail|https:\/\/[a-z]+\.supabase\.co/);
@@ -73,7 +83,7 @@ describe('หน้าให้ 3PL ส่งไฟล์ (send.html)', () => {
     expect(s).not.toMatch(/team-(gate|db|shell|ui|tabs)\.js|service_role|sb_secret|eyJ|supabase\.co/); expect(js).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m); expect(js).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/);
   });
   it('ปุ่มส่งปิดไว้จนครบทุกจุด · เลขงานข้ามต้องติ๊กเช็กก่อน · บรรทัดที่ตัดออกบอกคลัง', () => {
-    expect(js).toContain("ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim()"); expect(js).toContain('gate.left().length) return; busy = true'); expect(js).toContain("'ตัดบรรทัดออก: แถว '");
+    expect(js).toContain('s = gate.doubts()'); expect(js).toContain("ready = N && !n && (!s.length || okSkip) && $('x-who').value.trim()"); expect(js).toContain('gate.left().length) return; busy = true'); expect(js).toContain("'ตัดบรรทัดออก: แถว '");
   });
 });
 

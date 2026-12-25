@@ -12,7 +12,7 @@ const read = (rows, o) => R.read([H, ...rows], { ...O, ...o });
 describe('แบบฟอร์มของเรา', () => {
   it('ใบเดียวหลายแถว = รวมเป็นใบเดียว เรียงตามรหัส รวมรหัสซ้ำ', () => {
     const r = read([K('TEST0001', 'FRE2', 2), K('test0001 ', 'BED1', 1), K('TEST0001', 'FRE2', '1'), K('TEST0002', 'BED1', 1, { เลขออเดอร์: 'so-9002' })]);
-    expect(r.labels).toEqual([{ id: 'TEST0001', code: 'TEST0001', so: 'SO-9001', car: 'KEX', lab: '', truck: '', day: '2026-12-25', items: [{ s: 'BED1', q: 1 }, { s: 'FRE2', q: 3 }], multi: false, st: 'wait', to: '', note: '' },
+    expect(r.labels).toEqual([{ id: 'TEST0001', code: 'TEST0001', so: 'SO-9001', car: 'KEX', lab: '', truck: '', day: '2026-12-25', items: [{ s: 'BED1', q: 1 }, { s: 'FRE2', q: 3 }], multi: false, st: 'wait', to: '', note: '', con: '' },
       expect.objectContaining({ id: 'TEST0002', so: 'SO-9002' })]);
     expect([r.rows, r.bad, r.days, r.names]).toEqual([4, [], { '2026-12-25': 2 }, { BED1: 'ของ BED1', FRE2: 'ของ FRE2' }]);
   });
@@ -90,9 +90,24 @@ describe('tem เดิมของ 3PL', () => {
     expect(why(go(rows))).toEqual([['7.0', 'รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก']]);
     expect(go(rows, { fix: { '7.0': { s: 'FRE999000003' } } }).labels).toHaveLength(6); expect(go(rows, { known: { FRE999000003: 'หมอน' } }).issues).toEqual([]);
   });
-  it('เลขงานวิ่งข้าม = เตือนว่าอาจตกไปทั้งงาน · ไฟล์เสริมที่เริ่มกลางทางไม่เตือนมั่ว', () => {
-    const c = (...n) => go(n.map((i) => t({ con: 'BI 251269000' + i, trk: 'K' + i, so: 'XX-' + i }))).warn;
-    expect(c(1, 2, 4, 5)).toEqual(['เลขงานข้าม อาจตกไป 1 งาน: BI 2512690003']); expect(c(2, 3, 4)).toEqual(['เลขงานข้าม อาจตกไป 1 งาน: BI 2512690001']); expect(c(7, 8, 9)).toEqual([]); expect(c(1, 9)).toEqual([]);
+  it('เลขงานวิ่งข้าม = อาจตกไปทั้งงาน · ไฟล์เสริมที่เริ่มกลางทางไม่เตือนมั่ว ถ้ายังไม่รู้ว่าเคยส่งอะไร', () => {
+    const c = (...n) => R.gaps(go(n.map((i) => t({ con: ' bi  251269000' + i, trk: 'K' + i, so: 'XX-' + i }))).cons.map((x) => x.c)).filter((g) => g.miss.length).map((g) => R.spell(g.k, g.miss));
+    expect(c(1, 2, 4, 5)).toEqual(['BI 2512690003']); expect(c(2, 3, 4)).toEqual(['BI 2512690001']); expect(c(7, 8, 9)).toEqual([]); expect(c(1, 9)).toEqual([]); expect(c(1, 2, 3)).toEqual([]);
+  });
+  it('เลขงานเทียบกับที่เคยส่งมาแล้ว: ไฟล์เสริมต่อกันพอดีไม่เตือน · ขาดหัว / ขาดกลาง / ไฟล์แรกหายทั้งไฟล์ บอกครบ · เช็กแล้วไม่ทวงซ้ำ', () => {
+    const k = 'KEX251269', n = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => k + String(a + i).padStart(4, '0')), m = (l, known, seen) => R.gaps(l, known, seen).map((g) => [g.lo, g.hi, g.gone, R.spell(g.k, g.miss)]);
+    expect(m(n(7, 9), { [k]: [1, 2, 3, 4, 5, 6] })).toEqual([[1, 9, 0, k]]); expect(m(n(8, 9), { [k]: [1, 2, 3, 5, 6] })).toEqual([[1, 9, 2, k + '0004, 0007']]);
+    expect(m(n(41, 60), {})).toEqual([[1, 60, 40, k + '0001–0040']]); expect(m(n(41, 60), {}, { [k]: '0040' })).toEqual([[1, 60, 40, k]]); expect(m(n(41, 60).concat(k + '0062'), {}, { [k]: '0040' })[0][3]).toBe(k + '0061');
+    expect(m([k + '0009'], {})).toEqual([[1, 9, 8, k + '0001–0008']]); expect(m([k + '0009'])).toEqual([]);                          // ไฟล์เดียวเลขเดียว ไม่รู้ว่าเคยส่งอะไร ไม่เดา
+    expect(m([k + '0001', k + '9000'], {})).toEqual([]);                                                                            // พิมพ์เลขผิด ไม่ใช่ตกไป 8,998 งาน
+    expect(m(['ZZ-0001', 'ZZ-0009'], {})).toEqual([]); expect(m(['KEX999969' + '0005'], {})).toEqual([]); expect(m(['', 'KEX', '12'], {})).toEqual([]);   // คำนำหน้าไม่มีวันที่ ไม่เดาว่าต้องเริ่มที่ 1
+    expect(m(n(1, 2).concat('BEST HRZ 2512690002'), {})).toEqual([['BEST HRZ 251269'].map(() => 1).concat([2, 1, 'BEST HRZ 2512690001']), [1, 2, 0, k]]);
+    expect(R.runs(['kex2512690001', 'KEX2512690003', 'x'])).toEqual({ [k]: [1, 3] }); expect(R.spell('A', Array.from({ length: 30 }, (_, i) => i * 2 + 1))).toMatch(/0023 …$/);
+  });
+  it('จำเลขงานไว้กับใบ · แถวที่ยังไม่ผ่านก็นับว่าส่งมาแล้ว · แถวที่ซ่อนใน Excel ต้องบอก', () => {
+    const r = go([t({ con: 'KEX2512690001', trk: 'K1' }), t({ con: 'KEX2512690002', trk: '' }), t({ con: 'KEX2512690003', trk: 'K3' })]);
+    expect(r.labels.map((u) => u.con)).toEqual(['KEX2512690001', 'KEX2512690003']); expect(r.cons.map((x) => x.c)).toEqual(['KEX2512690001', 'KEX2512690002', 'KEX2512690003']); expect([r.fresh, r.hid]).toEqual([3, 0]);
+    const at = go([t({})]).issues; expect(at).toEqual([]); const h = R.read.length; expect(h).toBeGreaterThan(0);
   });
   it('ของซ้ำในใบเดียว / จำนวนเยอะผิดปกติ / อ่านวันที่ไม่ออก = เตือน แต่ไม่ขวาง', () => {
     const r = go([t({}), t({}), t({ trk: 'K2', qty: 30 })]); expect(r.labels[0].items).toEqual([{ s: 'FRE9990000039', q: 2 }]); expect(r.warn).toEqual(['ใบ KEX9900000001 มี หมอน B ซ้ำ นับรวมเป็น 2', 'ใบ K2 มี หมอน B ถึง 30 ชิ้น เช็กว่าถูกไหม']);
@@ -198,6 +213,29 @@ it('วางจาก Excel: ช่องที่มีขึ้นบรร�
   expect(R.paste('a\tb\r\n"x\ny"\t"พูดว่า ""ฮัลโหล"""\r\n\r\n')).toEqual([['a', 'b'], ['x\ny', 'พูดว่า "ฮัลโหล"']]);
 });
 
+describe('ด่านไฟล์: หลายชีต แถวซ่อน เลขงานขาด', () => {
+  const con = (n) => 'KEX251269' + String(n).padStart(4, '0'), HC = ['วันที่', 'Consign'].concat(H.filter((h) => h !== 'วันที่ส่ง'));
+  const T = (name, rows, hide) => { const g = [H.concat('Consign')].concat(rows.map((x) => K('TEST' + x.n, 'FRE1', 1, { เลขออเดอร์: 'SO-' + x.n, วันที่ส่ง: x.d || 46381 }).concat(con(x.n)))); g.sheet = name; g.hide = hide || []; return g; };
+  const el = () => ({ innerHTML: '', addEventListener() {}, querySelectorAll: () => [], contains: () => false });
+  const gate = (o) => globalThis.ScanFile.create({ el: el(), cars: ['KEX'], today: () => '2026-12-25', known: () => ({ FRE1: 'ของ FRE1' }), esc: (s) => String(s), code: (s) => s, change() {}, ...o });
+  const four = [1, 2, 3, 5].map((n) => ({ n }));
+  it('บอกเลขงานที่ขาดเอง ไม่ต้องมีใครพิมพ์จำนวน · เลขที่เคยส่งแล้วไม่ทวง', async () => {
+    expect(HC.length).toBeGreaterThan(5); let runs = null; const g = gate({ runs: () => runs }); await g.take(async () => [T('วันนี้', four)], 'a.xlsx');
+    expect(g.doubts()).toEqual(['เลขงานขาด 1 งาน KEX2512690004']); expect(g.message()).toContain('KEX2512690004'); runs = { known: { KEX251269: [4] }, seen: {} }; expect(g.doubts()).toEqual([]); runs = { known: {}, seen: { KEX251269: '0004' } }; expect(g.doubts()).toEqual([]);
+    expect(globalThis.ScanFile.claim([{ k: 'KEX251269', miss: [4] }, { k: 'B', miss: [] }])).toBe('เลขงาน KEX2512690004 รวม 1 งาน\nคลังยังไม่ได้รับ ช่วยเช็กว่ามีออเดอร์ตกไหม ถ้ามีส่งไฟล์เพิ่มมาได้เลย');
+  });
+  it('อีกชีตมีออเดอร์ของวันนี้ = บอก · ชีตของวันก่อน / ชีตที่ไม่ใช่ตารางออเดอร์ ไม่ต้องบอก', async () => {
+    const note = [['โน้ต'], ['โทรหาคลัง']]; note.sheet = 'โน้ต'; const g = gate();
+    await g.take(async () => [note, T('เช้า', four.slice(0, 3)), T('เมื่อวาน', [{ n: 90, d: 46380 }])], 'a.xlsx'); expect(g.r().labels).toHaveLength(3); expect(g.doubts().concat(g.rest())).toEqual([]);
+    await g.take(async () => [T('เช้า', four.slice(0, 3)), T('บ่าย', [{ n: 4 }, { n: 5 }])], 'a.xlsx'); expect(g.r().labels).toHaveLength(3); expect(g.rest()).toEqual(['ชีต บ่าย มีออเดอร์อีก 2 แถว']); expect(g.name()).toBe('a.xlsx ชีต เช้า'); expect(g.heads()).toEqual(['KEX251269']);
+    expect(g.next()).toBe('บ่าย'); expect(g.r().labels.map((u) => u.id)).toEqual(['TEST4', 'TEST5']); expect(g.rest()).toEqual([]); expect(g.next()).toBe('');                       // เสร็จชีตนี้ไปชีตถัดไปเอง
+    let runs = null; const h = gate({ runs: () => runs }), two = async () => [T('เช้า', [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 6 }]), T('บ่าย', [{ n: 5 }])]; await h.take(two, 'a.xlsx'); expect(h.doubts()).toEqual(['เลขงานขาด 1 งาน KEX2512690004']);   // 5 อยู่ในอีกชีต ไม่ใช่เลขที่หาย
+    runs = { known: { KEX251269: [5] }, seen: {} }; expect(h.rest()).toEqual([]); expect(h.next()).toBe('');                                                                 // ชีตบ่ายส่งไปแล้วรอบก่อน
+    await expect(g.take(async () => [note], 'b.xlsx')).rejects.toThrow(); expect(g.r()).toBe(null);
+  });
+  it('แถวที่ถูกกรอง / ซ่อนไว้ อ่านเข้ามาด้วยและบอก', async () => { const g = gate(); await g.take(async () => [T('วันนี้', four.slice(0, 3), [2, 9])], 'a.xlsx'); expect(g.r().hid).toBe(1); expect(g.r().warn[0]).toBe('มีแถวที่ซ่อนอยู่ใน Excel 1 แถว อ่านเข้ามาด้วย เช็กว่าตั้งใจส่ง'); });
+  it('ไฟล์ที่ 3PL ส่งผ่านลิงก์ เปิดดูแล้วยังรู้เลขงานที่ขาด', () => { const g = gate({ runs: () => ({ known: {}, seen: {} }) }); g.show({ name: 'a', names: {}, labels: [1, 2, 4].map((n) => ({ id: 'T' + n, car: 'KEX', items: [{ s: 'FRE1', q: 1 }], con: con(n) })) }); expect(g.doubts()).toEqual(['เลขงานขาด 1 งาน KEX2512690003']); });
+});
 describe('ด่านไฟล์: ชื่อคล้าย + ชื่อที่จำไว้', () => {
   const F = globalThis.ScanFile, D = { A1: 'หมอนสุขภาพ Aaa Bbb Pillow', A2: 'แถม - หมอนสุขภาพ Aaa Bbb Pillow', B5: 'ผ้าห่ม Ccc Ddd 5 ฟุต', B6: 'ผ้าห่ม Ccc Ddd 6 ฟุต', C1: 'ท็อปเปอร์ Eee-Fff Ggg Topper' };
   it('แนะนำเฉพาะที่คล้ายจริง · ไซซ์คนละขนาดไม่แนะนำ · ไม่รู้ไซซ์ แนะนำทุกไซซ์ให้คนเลือก', () => {

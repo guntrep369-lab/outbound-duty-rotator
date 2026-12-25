@@ -26,7 +26,7 @@ beforeAll(async () => {
 }, 60000);
 
 /** ตัดของที่ต่างกันได้โดยธรรมชาติ: เวลาของเซิร์ฟเวอร์ · รหัสเหตุการณ์ที่ฐานสร้างเอง */
-const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : ['at', 't', 'used', 'took'].includes(k) && typeof x === 'string' ? 'T' : x)));
+const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : ['at', 't', 'used', 'took', 'in_at'].includes(k) && typeof x === 'string' ? 'T' : k === 'late_min' && x ? 'L' : x)));
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 async function both(f, note) {
   const run = async (api) => { try { return { ok: await f(api) }; } catch (e) { return { err: e.message, code: e.code }; } };
@@ -173,6 +173,63 @@ describe('ลิงก์ให้ 3PL ส่งไฟล์ (โหมดซ้
   });
 });
 
+describe('ดักไฟล์โลจิส (team_v29_scan_guard)', () => {
+  const K = 'w'.repeat(30), send = (p) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_send($1, $2) r', [K, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.send(K, p)));
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, day = (n) => C.dayOf(Date.now() + n * 864e5);
+  const make = (id, its) => [ev('open', id), ...its.map(([s, n]) => ev('hand', id, { s, n })), ev('done', id)], story = (id) => both(async (a) => { const o = await a.story(id); o.ev = o.ev.map((e) => [e.k, e.x]); return o; });
+  it('ออเดอร์ที่ตรวจส่งแล้วกลับมาในเลขใบใหม่ = หยุดไว้รอหัวหน้า · ของคนละอย่าง / ใบเดิมอยู่ในไฟล์ด้วย / ไม่มีเลขออเดอร์ = เข้าปกติ', async () => {
+    await load([L('G001', { BED5: 1, PIL: 1 }, { so: 'SO-G1' }), L('G002', { PIL: 1 }, { so: 'SO-G2' }), L('G003', { PIL: 1 }, { so: 'SO-G3' }), L('G004', { PIL: 1 }, { so: '' })]);
+    await sync([...make('G001', [['BED5', 1], ['PIL', 1]]), ...make('G002', [['PIL', 1]]), ...make('G004', [['PIL', 1]])]);
+    const f = [L('G101', { PIL: 1 }, { so: 'so-g1' }), L('G102', { BED6: 1 }, { so: 'SO-G2' }), L('G103', { PIL: 1 }, { so: 'SO-G3' }), L('G104', { PIL: 1 }, { so: '' })];
+    expect((await load(f, { dry: true })).sum).toMatchObject({ re: ['G101', 'G103'], add: ['G102', 'G104'] });
+    const r = await load(f); expect(r.sum).toMatchObject({ re: ['G101', 'G103'], add: ['G102', 'G104'], can: [], told: [] });
+    expect(lab(r, 'G101')).toMatchObject({ st: 'cancel', src: 'hand', re: { l: 'G001', c: 'G001', st: 'done', same: false } }); expect(lab(r, 'G103').re).toEqual({ l: 'G003', c: 'G003', st: 'wait', same: true });
+    expect((await story('G101')).ev).toEqual([['again', { src: 'file', l: 'G001' }]]); expect((await sync([ev('open', 'G101')])).res[0].no).toBe('cancel');
+    const two = await load(f); expect(two.sum).toMatchObject({ re: ['G101', 'G103'], add: [], hand: [], same: 2 }); expect(lab(two, 'G101').re.l).toBe('G001');                 // ยังไม่มีใครเลือก โหลดซ้ำก็ยังหยุด
+    expect((await load([L('G001', { BED5: 1, PIL: 1 }, { so: 'SO-G1' }), L('G201', { BED5: 1 }, { so: 'SO-G1' })])).sum).toMatchObject({ re: [], add: ['G201'], same: 1 });      // แยกกล่องในไฟล์เดียวกัน = ปกติ
+  });
+  it('หัวหน้าเลือกแล้วเลิกถาม: ส่งอีกครั้ง / ไม่ส่ง · พนักงานเลือกไม่ได้ · ไฟล์บอกยกเลิกเอง หรือโลจิสแจ้งยกเลิก ก็เลิกถาม', async () => {
+    expect((await as(STAFF, () => sync([ev('restore', 'G101'), ev('set-cancel', 'G101')]))).res.map((x) => x.no)).toEqual(['role', 'role']);
+    const r = await as(LEAD, () => sync([ev('restore', 'G101'), ev('set-cancel', 'G103')])); expect(r.res.map((x) => x.no || '')).toEqual(['', '']);
+    expect(lab(r, 'G101')).toMatchObject({ st: 'wait', src: '' }); expect(lab(r, 'G103')).toMatchObject({ st: 'cancel', src: 'hand' }); expect([lab(r, 'G101').re, lab(r, 'G103').re]).toEqual([undefined, undefined]);
+    expect((await load([L('G101', { PIL: 1 }, { so: 'SO-G1' }), L('G103', { PIL: 1 }, { so: 'SO-G3' })])).sum).toMatchObject({ re: [], hand: ['G103'], same: 1 });
+    const g = (id, o) => L(id, { PIL: 1 }, { so: 'SO-G2', ...o }); expect((await load([g('G301'), g('G302'), g('G303')])).sum.re).toEqual(['G301', 'G302', 'G303']);
+    const b = await load([g('G301', { st: 'cancel' }), g('G302', { st: 'post', to: day(2) }), g('G303')]); expect(['G301', 'G302', 'G303'].map((x) => [lab(b, x).st, lab(b, x).src, !!lab(b, x).re])).toEqual([['cancel', 'file', false], ['post', 'file', false], ['cancel', 'hand', true]]);
+    await both((api) => api.tellLink('v'.repeat(30))); const p = { id: C.uid(), who: 'นิด', act: 'cancel', codes: ['SO-G2'] };
+    await both((api) => (api === real ? (async () => { await pg.as('anon'); return (await pg.q('select public.scan_tell($1, $2) r', ['v'.repeat(30), JSON.stringify(p)]))[0].r.res; })() : api.tell('v'.repeat(30), p).then((x) => x.res)));
+    const g3 = lab(await sync([]), 'G303'); expect([g3.st, g3.re]).toEqual(['cancel', undefined]); await both((api) => api.tellLink(''));
+  });
+  it('มาหลังตัดรอบ: ติดเวลาให้เฉพาะของวันนี้หรือค้าง · ไม่ตั้งเวลา / ของวันหลัง / ใบที่หยุดอยู่ ไม่เตือน · ไฟล์จากลิงก์ใช้เวลาที่เขาส่ง', async () => {
+    for (const cuts of [{ KEX: '9.00' }, { KEX: '24:00' }, [], 'x', { ['ก'.repeat(41)]: '09:00' }]) expect((await both((a) => a.conf({ cuts }, 0))).code).toBe('P0001');
+    expect((await both((a) => a.conf({ cuts: { KEX: '00:01', Best: '23:59' } }, 0))).conf).toMatchObject({ cuts: { KEX: '00:01', Best: '23:59' }, trucks: { KEX: '13:00' } });
+    const f = [L('L001', { PIL: 1 }), L('L002', { PIL: 1 }, { day: day(1) }), L('L003', { PIL: 1 }, { car: 'Best' }), L('L004', { PIL: 1 }, { car: 'รถบริษัท' }), L('L005', { PIL: 1 }, { st: 'cancel' }), L('L006', { PIL: 1 }, { day: day(-1) })];
+    const r = await load(f); expect(r.sum.slow).toEqual(['L001', 'L006']); expect(['L001', 'L002', 'L003', 'L004', 'L006'].map((x) => !!lab(r, x).late_min)).toEqual([true, false, false, false, true]);
+    expect((await load(f)).sum.slow).toEqual([]); expect((await both((a) => a.conf({ trucks: {} }, 0))).conf.cuts).toEqual({ KEX: '00:01', Best: '23:59' });
+    await both((api) => api.link(K)); const s = await send(); expect(s.cuts).toEqual({ KEX: '00:01', Best: '23:59' });
+    const a = { id: C.uid(), who: 'ก', name: 'tem.xlsx', labels: [L('L010', { PIL: 1 }, { con: ' kex  2512690003 ' })], names: {}, warn: [] }; await send(a); await new Promise((x) => setTimeout(x, 30));
+    const g = await both((api) => api.inbox(a.id)); expect(g.labels[0].con).toBe('KEX 2512690003'); const z = await both((api) => api.load({ id: a.id, name: a.name, labels: g.labels, names: {} }, 0));
+    await pg.as('owner'); expect((await pg.q("select (select in_at from public.scan_label where id = 'L010') = (select at from public.scan_inbox where id = $1) r", [a.id]))[0].r).toBe(true); expect(lab(z, 'L010').con).toBe('KEX 2512690003');
+  });
+  it('เลขงาน: 3PL ถามได้ว่าชุดนี้เคยส่งเลขไหน (ในระบบ + ที่รอรับ) · ไม่บอกอย่างอื่น · กดว่าเช็กแล้ว จำเลขสูงสุด ทุกเครื่องได้พร้อมกัน', async () => {
+    await load([L('L020', { PIL: 1 }, { con: 'KEX 2512690001' }), L('L021', { PIL: 1 }, { con: 'KEX 2512690001' }), L('L022', { PIL: 1 }, { con: 'BI 9' })]); await send({ id: C.uid(), who: 'ก', name: 'b', labels: [L('L023', { PIL: 1 }, { con: 'kex 2512690005' })], names: {}, warn: [] });
+    expect(await send({ look: ['KEX 251269', 'BI ', 'ไม่มี', ''] })).toEqual({ runs: { 'KEX 251269': [1, 3, 5] }, seen: {} }); expect(await send({ look: [] })).toEqual({ runs: {}, seen: {} });
+    for (const u of [STAFF, VIEW, OUT]) expect(await as(u, () => both((a) => a.ok('con:KEX 251269', '0003'))), u).toMatchObject({ code: '42501' });
+    for (const [k, v] of [['con:', '0003'], ['con:KEX', 'x'], ['con:KEX', '3'], ['cut:KEX', ''], ['cut:KEX:วันนี้', ''], ['x:KEX', '0001'], [null, null]]) expect((await both((a) => a.ok(k, v))).code, k + v).toBe('P0001');
+    const rev = (await sync([])).rev, a = await as(LEAD, () => both((x) => x.ok('con:KEX 251269', '0003', rev))); expect(a.acks).toEqual({ 'con:KEX 251269': '0003' }); expect(a.rev).toBe(rev + 1);
+    expect((await both((x) => x.ok('con:KEX 251269', '0002', a.rev))).acks).toEqual({ 'con:KEX 251269': '0003' }); await both((x) => x.ok('cut:Best:' + day(0), 'ไม่เก็บ')); expect((await sync([])).acks).toEqual({ 'con:KEX 251269': '0003', ['cut:Best:' + day(0)]: '' });
+    expect((await send({ look: ['KEX 251269'] })).seen).toEqual({ 'KEX 251269': '0003' }); await both((api) => api.link('')); expect((await send({ look: ['KEX 251269'] })).err).toMatch(/ปิดแล้ว/);
+  });
+  it('สุ่ม 60 ไฟล์ ออเดอร์เดิมวนมาในเลขใบใหม่ สลับกับตรวจ / ยกเลิก / คืนใบ — ผลเท่ากันทุกก้าว', async () => {
+    let s = 7, n = 0; const R = (k) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * k), sku = ['BED5', 'PIL'], all = [], hit = { done: 0, wait: 0, hold: 0 };
+    for (let i = 0; i < 60; i++) {
+      const f = Array.from({ length: 1 + R(3) }, () => { if (all.length && !R(3)) return all[R(all.length)]; const l = L('R' + String(++n).padStart(3, '0'), { [sku[R(2)]]: 1 }, { so: 'SO-R' + R(6), con: 'BI HRZ ' + R(9999), st: R(8) ? 'wait' : 'cancel' }); all.push(l); return l; });
+      const r = await load(f); r.sum.re.forEach((id) => { hit[lab(r, id).re.st]++; });
+      const x = all[R(all.length)], k = R(5); await sync(k < 2 ? make(x.id, x.items.map((y) => [y.s, y.q])) : k === 2 ? [ev('open', x.id), ev('ok', x.id, { s: x.items[0].s }), ev('hold', x.id)] : [ev(k === 3 ? 'restore' : 'set-cancel', x.id)]);
+    }
+    expect(hit.done, JSON.stringify(hit)).toBeGreaterThan(3); expect(hit.wait).toBeGreaterThan(3);
+  }, 60000);
+});
+
 describe('โลจิสแจ้งยกเลิก / เลื่อนเอง (โหมดซ้อมเหมือนฐานจริง)', () => {
   const K = 'y'.repeat(30), tell = (p, k = K) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_tell($1, $2) r', [k, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.tell(k, p)));
   const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, tick = () => new Promise((r) => setTimeout(r, 5));
@@ -183,7 +240,7 @@ describe('โลจิสแจ้งยกเลิก / เลื่อนเ�
 
   it('เปิด / ปิดลิงก์ได้เฉพาะหัวหน้า · รหัสผิดเข้าไม่ได้ · เปิดหน้าเปล่าได้รายการว่าง', async () => {
     for (const u of [LEAD, STAFF, VIEW, OUT]) expect(await as(u, () => both((api) => api.tellLink(K))), u).toMatchObject({ code: '42501' });
-    expect((await both((api) => api.tellLink('สั้น'))).err).toMatch(/สั้นไป/); expect((await tell(null, 'ผิด')).err).toMatch(/ไม่ถูกต้อง/); expect(await tell()).toEqual({ list: [] });
+    expect((await both((api) => api.tellLink('สั้น'))).err).toMatch(/สั้นไป/); expect((await tell(null, 'ผิด')).err).toMatch(/ไม่ถูกต้อง/); expect((await tell()).list.map((x) => x.c)).toEqual(['SO-G2']);      // ของชุดก่อนหน้า
     expect(await both((api) => api.tellLink())).toMatchObject({ by: 'หัวหน้า ก', used: null });
   });
   it('แจ้งแล้วมีผลทันที: ยังไม่แพ็ก หยุดทัน · หยิบหรือแพ็กแล้ว ต้องดึง · ส่งไปวันก่อนไม่แตะ · ทั้งออเดอร์ทุกกล่อง', async () => {
@@ -219,7 +276,7 @@ describe('โลจิสแจ้งยกเลิก / เลื่อนเ�
     const n = await note('SO-W1', 'back'); expect(n.st).toBe('ask'); expect(await as(STAFF, () => both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0)))).toMatchObject({ code: '42501' });
     const r = await as(LEAD, () => both((a) => a.note({ op: 'take', b: n.b, c: n.c, st: 'a', sn: 'โต๊ะ 1' }, 0))); expect([lab(r, 'W0001').st, lab(r, 'W0011').st]).toEqual(['wait', 'wait']);
     expect(r.notes.filter((x) => x.c === 'SO-W1').map((x) => [x.act, x.st, x.fin, x.by])).toEqual([['back', 'off', 'took', 'กะเช้า ข'], ['cancel', 'off', 'undo', 'กะเช้า ข']]);
-    expect((await load([L('W0012', { PIL: 1 }, { so: 'SO-W1' })])).sum.add).toEqual(['W0012']);                      // รับกลับแล้ว กล่องใหม่ไม่โดนหยุด
+    expect((await load([L('W0012', { PIL: 3 }, { so: 'SO-W1' })])).sum.add).toEqual(['W0012']);                      // รับกลับแล้ว กล่องใหม่ไม่โดนหยุด
     await both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0));                                                  // กดซ้ำ ไม่มีผลเพิ่ม
     await say('back', ['SO-W2']); const m = await note('SO-W2', 'back'), z = await both((a) => a.note({ op: 'drop', b: m.b, c: m.c }, 0)); expect(lab(z, 'W0002').st).toBe('post'); expect(live(await tell(), 'SO-W2')).toBe('no');
     await say('cancel', ['SO-W9']); await say('back', ['SO-W9']); const w = await note('SO-W9', 'back'); await both((a) => a.note({ op: 'take', b: w.b, c: w.c }, 0)); expect((await load([L('W0009', { PIL: 1 }, { so: 'SO-W9' })])).sum.add).toEqual(['W0009']);
@@ -227,7 +284,7 @@ describe('โลจิสแจ้งยกเลิก / เลื่อนเ�
   it('คืนที่แจ้งผิด · แพ็กแล้วยังไม่ถูกดึง คืนแล้วใช้ต่อได้เลย · คืนจากประวัติใบก็นับว่าคืนแล้ว', async () => {
     await sync(make('W0003', [['PIL', 1]])); await say('cancel', ['W0003', 'T007']); const n = await note('W0003', 'cancel');
     const r = await both((a) => a.note({ op: 'undo', b: n.b, c: n.c, st: 'a', sn: 'โต๊ะ 1' }, 0)); expect(lab(r, 'W0003')).toMatchObject({ st: 'done', pull: false }); expect(live(await tell(), 'W0003')).toBe('undo');
-    await sync([ev('restore', 'T007')]); expect(live(await tell(), 'T007')).toBe('undo'); expect((await load([L('T017', { PIL: 1 }, { so: 'SO-T7' })])).sum.add).toEqual(['T017']);
+    await sync([ev('restore', 'T007')]); expect(live(await tell(), 'T007')).toBe('undo'); expect((await load([L('T017', { PIL: 3 }, { so: 'SO-T7' })])).sum.add).toEqual(['T017']);
     expect((await both((a) => a.note({ op: 'take', b: n.b, c: n.c }, 0))).err).toMatch(/ไม่ครบ/); expect((await both((a) => a.note({ op: 'undo', b: C.uid(), c: 'W0003' }, 0))).err).toMatch(/ไม่พบ/); expect((await both((a) => a.note({ op: 'มั่ว' }, 0))).err).toMatch(/ไม่ครบ/);
   });
   it('ทีมเราจดเลขจากแชทที่ยังไม่มีในระบบ · โลจิสเห็นแค่คำว่า คลัง', async () => {

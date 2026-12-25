@@ -115,7 +115,7 @@
     if (held && now !== true) { late = true; return; }
     late = false;
     const ib = A.can ? A.y.st().inbox.length : 0, nb = $('f-nb'); nb.hidden = !ib; nb.textContent = ib;
-    const ask = A.can ? head.told('ask').length + pulls().length : 0, an = $('a-nb'); an.hidden = !ask; an.textContent = ask;
+    const ask = A.can ? head.told('ask').length + pulls().length + (A.lead ? head.alerts() : 0) : 0, an = $('a-nb'); an.hidden = !ask; an.textContent = ask;
     const n = netText(), s = $('sc-state'), b = busy() && !peek && A.view === 'scan'; s.textContent = n[1]; s.className = 'sc-state ' + n[0];
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');

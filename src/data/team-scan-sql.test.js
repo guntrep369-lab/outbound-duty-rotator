@@ -5,7 +5,7 @@ import { teamPg, SQL } from './team-pg.js';
 
 const U = (n) => '00000000-0000-4000-8000-00000000000' + n;
 const HEAD = U(1), LEAD = U(2), STAFF = U(3), VIEW = U(4), OUT = U(5), OFF = U(6);
-const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note'];
+const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note', 'scan_ack'];
 const uuid = () => globalThis.crypto.randomUUID();
 let pg;
 const call = async (who, sql, args = []) => { await pg.as(who); return (await pg.q('select ' + sql + ' r', args.map((a) => (a !== null && typeof a === 'object' ? JSON.stringify(a) : a))))[0].r; };
@@ -40,7 +40,7 @@ describe('สิทธิ์', () => {
     expect(await pg.err("update public.scan_label set st = 'done'")).toMatch(/permission denied/);
   });
   it('ฟังก์ชันทุกตัว: คนไม่ล็อกอินเรียกไม่ได้ · คนนอกทีมถูกปฏิเสธ · ตัวช่วยข้างในเรียกจากข้างนอกไม่ได้', async () => {
-    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"], ["public.scan_day('2026-12-01', '2026-12-31')"]];
+    const fns = [["public.scan_sync(0, '[]')"], ['public.scan_load($1, 0)', [file([lab('K1')])]], ["public.scan_match('A', 'BED5', 0)"], ["public.scan_ok('con:A', '0001', 0)"], ["public.scan_conf('{}', 0)"], ["public.scan_story('K1')"], ["public.scan_find('K100')"], ["public.scan_day('2026-12-01', '2026-12-31')"]];
     for (const [f, a] of fns) {
       expect(await fail('anon', f, a), f).toMatch(/permission denied/);
       for (const who of [OUT, OFF]) { let r; try { r = await call(who, f, a); } catch (e) { r = e.code; } if (/story|find|day/.test(f)) expect(JSON.stringify(r), f).toMatch(/42501|^null$|^\[\]$|^\{"ev":\[\],"label":null\}$|^\{"bad":\[\],"days":\[\],"names":\{\}\}$/); else expect(r, f).toBe('42501'); }
@@ -53,6 +53,7 @@ describe('สิทธิ์', () => {
     expect(await fail(VIEW, 'public.scan_sync(0, $1)', [[ev('open', 'K100')]])).toMatch(/^42501/);
     expect(await fail(VIEW, 'public.scan_load($1, 0)', [file([lab('K1')])])).toMatch(/^42501/);
     expect(await fail(STAFF, "public.scan_match('885001', 'BED5', 0)")).toMatch(/^42501/);
+    expect(await fail(STAFF, "public.scan_ok('con:A', '0001', 0)")).toMatch(/^42501/);
     expect(await fail(LEAD, "public.scan_conf('{}', 0)")).toMatch(/^42501/);
     expect((await sync(STAFF, [ev('set-cancel', 'K100')])).res[0].no).toBe('role'); expect((await row('K100')).st).toBe('wait');
   });
@@ -124,7 +125,7 @@ describe('🔗 ลิงก์ให้ 3PL อัปไฟล์เอง (team
     expect(await fail('anon', 'public.scan_send($1)', [K + 'x'])).toMatch(/ลิงก์ไม่ถูกต้อง/); expect(await fail('anon', 'public.scan_send(null)')).toMatch(/ลิงก์ไม่ถูกต้อง/);
   });
   it('เปิดหน้าเห็นแค่ชื่อสินค้ากับไฟล์ที่ส่ง · ส่งแล้วไม่แตะใบ ทีมเห็นในกล่อง · ช่องที่ไม่รู้จัก (ข้อมูลลูกค้า) ไม่ถูกเก็บ', async () => {
-    const v = await send(); expect(Object.keys(v).sort()).toEqual(['names', 'sent']); expect(v.names.BED5).toBe('ที่นอน 5 ฟุต'); expect(v.sent).toEqual([]);
+    const v = await send(); expect(Object.keys(v).sort()).toEqual(['cuts', 'names', 'now', 'sent']); expect(v.names.BED5).toBe('ที่นอน 5 ฟุต'); expect(v.sent).toEqual([]);
     const p = put({ labels: [lab('V001', { customer: 'คุณลับ', phone: '0800000000', day: '<b>x</b>', to: '2026-12-30' })], secret: 'คุณลับ', warn: ['เลขงานข้าม'] }), r = await send(p);
     expect(r.sent).toHaveLength(1); expect(r.sent[0]).toMatchObject({ id: p.id, who: 'สมมติ', n: 1, took: null }); expect(await row('V001')).toBe(undefined);
     await pg.as('owner'); expect(JSON.stringify(await pg.q('select * from public.scan_inbox'))).not.toMatch(/ลับ|0800000000|<b>/);

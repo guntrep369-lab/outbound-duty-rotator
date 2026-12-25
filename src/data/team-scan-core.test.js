@@ -108,6 +108,13 @@ describe('ใบที่ห้ามแพ็ก', () => {
     expect(run(x, x.a, 'TEST0001004').view.t).toMatch(/27\/12/); run(x, x.a, 'TEST0001004'); expect(x.a.lock).toBe(null);
     run(x, x.a, 'TEST0001005', 'BED5'); expect(run(x, x.b, 'TEST0001005').view.t).toBe('ใบนี้ตรวจแล้ว'); expect(x.b.lock).toBe(null);
   });
+  it('ออเดอร์เดิมมาในเลขใบใหม่: ล็อกและบอกว่ารอหัวหน้า ไม่ใช่บอกว่ายกเลิก · หัวหน้าเลือกแล้วแพ็กได้ / เลิกถาม · จดยกเลิกจากแชทก็เลิกถาม', () => {
+    const R = (code, re) => ({ code, so: 'SO-1', car: 'KEX', st: 'cancel', src: 'hand', re, items: i({ PIL: 1 }) }), x = mk([R('TEST0002001', { l: 'A', c: 'A', st: 'done', at: '2026-12-20T03:00:00Z' }), R('TEST0002002', { l: 'B', c: 'B', st: 'wait', same: true }), R('TEST0002003', { l: 'A', c: 'A', st: 'done' })]);
+    let r = run(x, x.a, 'TEST0002001'); expect([r.sound, r.view.t]).toEqual([run(mk(), C.station('z', 'z'), 'TEST0001003').sound, 'ใบนี้รอหัวหน้าเช็ก']); expect(r.view.s).toMatch(/เคยส่งแล้ว 20\/12 อย่าเพิ่งแพ็ก/); run(x, x.a, 'TEST0002001');
+    expect(run(x, x.a, 'TEST0002002').view.s).toMatch(/มีใบเดิมอยู่แล้ว/); run(x, x.a, 'TEST0002002'); expect(C.chores(x.db).re.map((u) => u.id)).toEqual(['TEST0002001', 'TEST0002002', 'TEST0002003']);
+    C.emit(x.db, x.a, t, 'restore', 'TEST0002001'); C.emit(x.db, x.a, t, 'set-cancel', 'TEST0002002'); expect(C.chores(x.db).re.map((u) => u.id)).toEqual(['TEST0002003']);
+    expect(run(x, x.a, 'TEST0002001', 'PIL').sound).toBe('done'); expect(run(x, x.a, 'TEST0002002').view.t).toBe('ใบนี้ยกเลิก');
+  });
   it('ใบที่เลื่อนมาถึงวันแล้ว ตรวจได้เลย ไม่ต้องรอหัวหน้า', () => {
     const x = mk(); t = Date.parse('2026-12-27T01:00:00Z');
     expect(run(x, x.a, 'TEST0001004', 'PIL').sound).toBe('done'); expect(kinds(x)).toEqual(['due', 'open', 'ok', 'done']);
@@ -290,6 +297,16 @@ describe('ตัวเลขของหัวหน้า', () => {
     const x = mk([D('K1', '2026-12-25'), D('K2', '2026-12-25', { st: 'done', at: '2026-12-25T02:00:00Z' }), D('K3', '2026-12-24'), D('K4', '2026-12-26'), D('K5', '2026-12-25', { st: 'cancel', pull: true }),
       D('K6', '2026-12-24', { st: 'done', at: '2026-12-25T01:00:00Z' }), D('K7', '2026-12-25', { st: 'hold' }), D('K8', '2026-12-24', { st: 'post', to_day: '2026-12-25' })]);
     expect(C.lanes(x.db, ['KEX'], '2026-12-25')[0]).toMatchObject({ total: 5, done: 2, left: 3, hold: 1, off: 1, old: 1, next: 1, pull: 1 });
+  });
+  it('ใกล้ตัดรอบแล้ววันนี้ยังไม่มีไฟล์ = เตือน · มีใบแล้ว / มีไฟล์รอรับ / บอกแล้วว่าวันนี้ไม่มี / ไม่ตั้งเวลา = เงียบ', () => {
+    const D = (code, car, day, in_at) => ({ code, car, day, in_at, items: i({ PIL: 1 }) }), at = (hm) => Date.parse('2026-12-25T' + hm + ':00+07:00'), cars = ['KEX', 'Best'], cuts = { KEX: '14:00', Best: '16:00' };
+    const x = mk([D('K1', 'KEX', '2026-12-24', '2026-12-24T03:00:00Z')]), go = (hm, o) => C.noFile(x.db, cars, o && 'cuts' in o ? o.cuts : cuts, at(hm), (o && o.acks) || {}, (o && o.inbox) || 0).map((y) => [y.car, y.m]);
+    expect(go('13:29')).toEqual([]); expect(go('13:30')).toEqual([['KEX', 30]]); expect(go('15:40')).toEqual([['KEX', -100], ['Best', 20]]); expect(go('15:40', { inbox: 1 })).toEqual([]); expect(go('15:40', { cuts: undefined })).toEqual([]); expect(go('15:40', { cuts: { KEX: '14:00' } })).toEqual([['KEX', -100]]);
+    expect(go('15:40', { acks: { 'cut:KEX:2026-12-25': '' } })).toEqual([['Best', 20]]); expect(go('15:40', { acks: { 'cut:KEX:2026-12-24': '' } })).toHaveLength(2);
+    const y = mk([D('K1', 'KEX', '2026-12-25', '2026-12-24T12:00:00Z'), D('B1', 'Best', '2026-12-24', '2026-12-25T03:00:00Z')]); expect(C.noFile(y.db, cars, cuts, at('17:00'), {}, 0)).toEqual([]);
+  });
+  it('แถบขนส่งนับใบที่มาหลังตัดรอบ ไม่นับใบที่ยกเลิก', () => {
+    const D = (code, o) => ({ code, car: 'KEX', day: '2026-12-25', items: i({ PIL: 1 }), ...o }), x = mk([D('K1', { late_min: 5 }), D('K2', { late_min: 9, st: 'cancel' }), D('K3')]); expect(C.lanes(x.db, ['KEX'], '2026-12-25')[0].slow).toBe(1);
   });
   it('ทำตามคิวรถ ทันไหม', () => {
     const ls = [{ car: 'B', left: 40 }, { car: 'A', left: 60 }, { car: 'C', left: 0 }], cut = { A: 720, B: 840, C: 700 };

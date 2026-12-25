@@ -6,6 +6,10 @@
  *
  * ScanFile.create({el, cars, today(), known(), code(ข้อความ), change(r), esc}) →
  *   take(อ่าน, ชื่อไฟล์) อ่านไฟล์แล้ววาด · show(ก้อนที่ 3PL ส่งมา) · clear() · r() ผลล่าสุด · names() ชื่อที่จะเก็บ
+ *   doubts() เลขงานที่ขาด = อาจมีออเดอร์ตกหล่น [ข้อความ] — นับให้เอง ไม่ให้ใครพิมพ์จำนวน (พิมพ์ผิดได้)
+ *   rest() ชีตอื่นที่มีออเดอร์ของวันนี้และยังไม่ได้ทำ [ข้อความ] · next() ชีตนี้เสร็จแล้ว ไปชีตถัดไป → ชื่อชีต ('' = หมดแล้ว) · heads() คำนำหน้าเลขงานทุกชีต
+ *     o.queue(ก้อนที่เปิดอยู่) → ยังมีไฟล์จากลิงก์รอรับอีกกี่ไฟล์ (เลขที่ขาดอาจอยู่ในนั้น)
+ *     o.runs() → {known, seen} เลขงานที่เคยส่งมาแล้ว (null = ยังไม่รู้) ดู ScanRead.gaps
  *   left() จุดที่ยังติด (เฉพาะขนส่งที่เปิดใช้) · wait() จำนวนใบที่ยังไม่ผ่าน · message() ข้อความส่งกลับให้ 3PL แก้
  * ScanFile.grids(File) → [ตารางทุกชีต] · near(ชื่อ, {รหัส: ชื่อ}) → [รหัสที่ชื่อคล้าย]
  */
@@ -30,8 +34,11 @@
       if (t.split('\n')[0].includes('\t')) return [R().paste(t)];
       const X = await xlsx(), w = X.read(t, { type: 'string', raw: true }); return [X.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], { header: 1, raw: true, defval: '' })];
     }
-    const X = await xlsx(), w = X.read(await f.arrayBuffer(), { type: 'array' }), n = w.SheetNames.slice().sort((a, b) => (b.trim() === 'ออเดอร์') - (a.trim() === 'ออเดอร์'));
-    return n.map((s) => X.utils.sheet_to_json(w.Sheets[s], { header: 1, raw: true, defval: '', blankrows: true }));
+    const X = await xlsx(), w = X.read(await f.arrayBuffer(), { type: 'array', cellStyles: true }), n = w.SheetNames.slice().sort((a, b) => (b.trim() === 'ออเดอร์') - (a.trim() === 'ออเดอร์'));
+    return n.map((s) => {
+      const ws = w.Sheets[s], t = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true }), top = ws['!ref'] ? X.utils.decode_range(ws['!ref']).s.r : 0;
+      t.sheet = s; t.hide = []; (ws['!rows'] || []).forEach((x, i) => { if (x && x.hidden) t.hide.push(i - top); }); return t;      // แถวที่ถูกกรอง / ซ่อนไว้
+    });
   }
 
   /* ══ ชื่อคล้าย — แนะนำเฉย ๆ คนต้องกดเลือกเอง ══ */
@@ -48,26 +55,38 @@
 
   function create(o) {
     const el = o.el, esc = o.esc, code = o.code || ((v) => v);
-    let mx = null, r = null, name = '', fix = {}, own = {}, box = null;
+    let mx = null, r = null, name = '', fix = {}, own = {}, box = null, sheets = [];
     const known = () => o.known() || {};
     const names = () => { const k = known(), out = {}; Object.keys((r && r.names) || {}).forEach((s) => { out[s] = better(r.names[s], k[s], own[s]); }); return out; };
     const left = () => (r ? r.issues.filter((u) => u.on && !u.ok) : []);
     const wait = () => (r ? o.cars.reduce((a, c) => a + ((r.sum[c] || {}).w || 0), 0) : 0);
 
     function read() {
-      const k = known(); let hit = null;
-      for (const t of mx) { const x = R().read(t, { today: o.today(), cars: o.cars, fix, known: k }); if (!x.err) { hit = x; mx = [t]; break; } if (!hit) hit = x; }
-      if (!hit || hit.err) throw new Error((hit && hit.err) || 'อ่านไฟล์ไม่ได้');
-      r = hit;
+      const x = R().read(mx, { today: o.today(), cars: o.cars, fix, known: known(), hide: mx.hide }); if (x.err) throw new Error(x.err); r = x;
     }
-    async function take(get, n) { clear(); el.innerHTML = '<p class="muted pad">กำลังอ่าน…</p>'; try { mx = await get(); read(); } catch (e) { clear(); throw e; } name = n; draw(); return r; }
+    /** ทุกชีตในไฟล์: อ่านชีตแรกที่เป็นตารางออเดอร์ · ชีตอื่นที่มีออเดอร์ของวันนี้ต้องบอก ไม่งั้นตกไปทั้งชีต */
+    function open(all) {
+      const S = (all || []).map((t) => ({ t, x: R().read(t, { today: o.today(), cars: o.cars, known: known() }) })), hit = S.find((s) => !s.x.err);
+      if (!hit) throw new Error((S[0] && S[0].x.err) || 'อ่านไฟล์ไม่ได้');
+      sheets = S.filter((s) => !s.x.err).map((s, i) => ({ t: s.t, name: s.t.sheet || 'ชีต ' + (i + 1), rows: s.x.rows, fresh: s.x.fresh, cons: s.x.cons.map((c) => c.c), done: false })); mx = hit.t; read();
+    }
+    /** ชีตอื่นที่ยังไม่ได้ทำ : เลขงานทุกเลขเข้าไปแล้วรอบก่อน = ทำแล้ว */
+    const others = () => { const k = ((o.runs && o.runs()) || {}).known || {}, in1 = (c) => (k[c.slice(0, -4)] || []).includes(+c.slice(-4)); return sheets.filter((s) => s.t !== mx && s.fresh && !s.done && !(s.cons.length && s.cons.every(in1))); };
+    /** เลขที่อยู่ในชีตถัดไปไม่ใช่เลขที่หาย */
+    const gaps = () => { const k = (o.runs && o.runs()) || {}; return r && r.cons ? R().gaps(others().reduce((a, s) => a.concat(s.cons), r.cons.map((x) => x.c)), k.known, k.seen) : []; };
+    const lack = () => gaps().filter((g) => g.miss.length).map((g) => 'เลขงานขาด ' + g.miss.length + ' งาน ' + R().spell(g.k, g.miss));
+    const doubts = lack, rest = () => others().map((s) => 'ชีต ' + s.name + ' มีออเดอร์อีก ' + s.fresh + ' แถว');
+    const heads = () => Array.from(new Set((sheets.length ? sheets.reduce((a, s) => a.concat(s.cons), []) : r ? r.cons.map((x) => x.c) : []).map((c) => c.slice(0, -4)).filter(Boolean)));
+    const now = () => sheets.find((s) => s.t === mx);
+    function next1() { const s = now(), n = others()[0]; if (s) s.done = true; if (!n) return ''; mx = n.t; fix = {}; read(); draw(); return n.name; }
+    async function take(get, n) { clear(); el.innerHTML = '<p class="muted pad">กำลังอ่าน…</p>'; try { open(await get()); } catch (e) { clear(); throw e; } name = n; draw(); return r; }
     /** ก้อนที่ผ่านด่านของ 3PL มาแล้ว */
     function show(b) {
       clear(); box = b; name = b.name; const sum = {}, other = {}, days = {};
       const L = b.labels.filter((u) => { const s = sum[u.car] || (sum[u.car] = { l: 0, q: 0, w: 0 }); s.l++; s.q += u.items.reduce((a, i) => a + i.q, 0); if (o.cars.includes(u.car)) { const d = u.day || o.today(); days[d] = (days[d] || 0) + 1; return true; } other[u.car] = (other[u.car] || 0) + 1; return false; });
-      r = { labels: L, names: b.names || {}, issues: [], bad: [], warn: b.warn || [], other, sum, rows: b.labels.length, drop: [], days }; draw(); return r;
+      r = { labels: L, names: b.names || {}, issues: [], bad: [], warn: b.warn || [], other, sum, rows: b.labels.length, drop: [], days, cons: b.labels.filter((u) => u.con).map((u) => ({ c: u.con, car: u.car })) }; draw(); return r;
     }
-    function clear() { mx = null; r = null; name = ''; fix = {}; own = {}; box = null; el.innerHTML = ''; }
+    function clear() { mx = null; r = null; name = ''; fix = {}; own = {}; box = null; sheets = []; el.innerHTML = ''; }
 
     /* ══ วาด ══ */
     const num = (f) => f === 'q' || f === 'b';
@@ -95,11 +114,23 @@
       return '<details class="sc-same"' + (chosen.length ? ' open' : '') + '><summary><b>' + list.length + ' ชื่อ</b> ใช้ซ้ำหลายรหัส ไฟล์ไม่บอกไซซ์<small>ใส่ไซซ์ครั้งเดียวจำตลอด ไม่ใส่ก็ได้ จอยิงจะโชว์เลขท้ายรหัสแทน</small></summary>' +
         list.map((x) => '<div class="sc-sn"><b>' + esc(x) + '</b>' + by[x].sort().map((s) => { const mine = (own[s] || '').slice(x.length).trim(); return '<div><span class="sc-code">' + esc(s) + '</span>' + ['3.5 ฟุต', '5 ฟุต', '6 ฟุต'].map((z) => '<button type="button" class="chip' + (mine === z ? ' on' : '') + '" data-sz="' + z + '" data-s="' + esc(s) + '" data-n="' + esc(x) + '" aria-pressed="' + (mine === z) + '">' + z.replace(' ฟุต', '') + '</button>').join('') + '<input class="inp" data-szx data-s="' + esc(s) + '" data-n="' + esc(x) + '" maxlength="30" autocomplete="off" placeholder="อื่น ๆ เช่น สี" aria-label="คำต่อท้ายของ ' + esc(s) + '" value="' + esc(/^(3\.5|5|6) ฟุต$/.test(mine) ? '' : mine) + '"></div>'; }).join('') + '</div>').join('') + '</details>';
     }
+    /** เลขงานของขนส่งนี้วิ่งครบไหม */
+    function runOf(c, G2) {
+      const L = G2.filter((g) => (r.cons.find((x) => R().conOf(x.c).slice(0, -4) === g.k) || {}).car === c); if (!L.length) return '';
+      const miss = L.reduce((a, g) => a + g.miss.length, 0); return miss ? '<span class="bad">เลขงานขาด ' + miss + '</span>' : '<small>เลขงาน ' + L.map((g) => g.lo + '–' + g.hi).join(', ') + (L.some((g) => g.gone) ? ' เช็กแล้ว' : ' ครบ') + '</small>';
+    }
+    function doubt(G2) {
+      const a = G2.filter((g) => g.miss.length), n = a.reduce((x, g) => x + g.miss.length, 0), z = others(), q = o.queue ? o.queue(box) : 0;
+      return (a.length ? '<div class="sc-gh bad"><b>เลขงานขาด ' + n + ' งาน</b><span class="sc-code">' + a.map((g) => esc(R().spell(g.k, g.miss))).join('<br>') + '</span>' + (q ? '<span>อาจอยู่ในไฟล์ที่รอรับอีก ' + q + ' ไฟล์ รับให้หมดก่อนค่อยทวง</span>' : o.copy ? '<button type="button" class="btn sm" data-gap>คัดลอกไปทวง</button>' : '') + '</div>' : '') +
+        (z.length || (sheets.length > 1 && !box) ? '<div class="sc-gh' + (z.length ? ' bad' : '') + '">' + (z.length ? '<b>ยังมีอีกชีต</b><span>ทำทีละชีต เสร็จชีตนี้แล้วไปชีตถัดไปให้เอง</span>' : '<span>อ่านจากชีต</span>') +
+          '<span class="chips">' + sheets.map((s, i) => '<button type="button" class="chip' + (s.t === mx ? ' on' : '') + '" data-sheet="' + i + '" aria-pressed="' + (s.t === mx) + '">' + esc(s.name) + ' <b>' + s.rows + '</b></button>').join('') + '</span></div>' : '');
+    }
     function draw() {
       if (!r) { el.innerHTML = ''; return; }
+      const G2 = gaps();
       const I = r.issues.slice().sort((a, b) => (b.on - a.on) || a.line - b.line), n = left().length, off = I.filter((u) => !u.on).length, cars = R().CARS.filter((c) => r.sum[c]);
       el.innerHTML = '<div class="pan"><h3>' + esc(name) + ' <span>' + r.rows + (box ? ' ใบ จาก ' + esc(box.who || '3PL') : ' แถว') + '</span></h3>' +
-        '<div class="sc-sum">' + cars.map((c) => '<div' + (o.cars.includes(c) ? '' : ' class="dim"') + '><b>' + c + '</b><span><em>' + r.sum[c].l + '</em> ใบ <em>' + r.sum[c].q + '</em> ชิ้น</span>' + (r.sum[c].w ? '<span class="bad">ยังไม่ผ่าน ' + r.sum[c].w + ' ใบ</span>' : '') + (o.cars.includes(c) ? '' : '<small>ยังไม่เปิดใช้</small>') + '</div>').join('') + '</div>' +
+        '<div class="sc-sum">' + cars.map((c) => '<div' + (o.cars.includes(c) ? '' : ' class="dim"') + '><b>' + c + '</b><span><em>' + r.sum[c].l + '</em> ใบ <em>' + r.sum[c].q + '</em> ชิ้น</span>' + (r.sum[c].w ? '<span class="bad">ยังไม่ผ่าน ' + r.sum[c].w + ' ใบ</span>' : '') + runOf(c, G2) + (o.cars.includes(c) ? '' : '<small>ยังไม่เปิดใช้</small>') + '</div>').join('') + '</div>' + doubt(G2) +
         r.warn.slice(0, 8).map((w) => '<p class="sc-warn">' + esc(w) + '</p>').join('') + (r.warn.length > 8 ? '<p class="muted pad">และอีก ' + (r.warn.length - 8) + ' เรื่อง</p>' : '') +
         (I.length ? '<div class="sc-gh ' + (n ? 'bad' : 'ok') + '"><b>' + (n ? 'ต้องแก้ ' + n + ' จุด' : off && off === I.length ? 'ขนส่งที่เปิดใช้ครบทุกใบ' : 'แก้ครบแล้ว') + '</b><span>' + (n ? 'ใบที่ยังไม่แก้จะไม่เข้าระบบ' : off ? 'ขนส่งอื่นติดอยู่ ' + off + ' จุด' : '') + '</span>' + (o.copy && left().length + off ? '<button type="button" class="btn sm" data-msg>คัดลอกส่งให้คนทำไฟล์แก้</button>' : '') + '</div><div>' + I.slice(0, 120).map(rowOf).join('') + '</div>' : '') +
         same() + '</div>';
@@ -131,16 +162,21 @@
       else if (d.off) { const F = fix[d.off] = fix[d.off] || {}; F.off = !F.off; again(); }
       else if (d.sz) size(d.s, d.n, own[d.s] === d.n + ' ' + d.sz ? '' : d.sz);
       else if ('msg' in d) o.copy(message());
+      else if ('gap' in d) o.copy(G.ScanFile.claim(gaps()));
+      else if (d.sheet) { mx = sheets[+d.sheet].t; fix = {}; again(); }
     });
 
     function message() {
-      const l = r.issues.filter((u) => !u.ok), jobs = r.warn.filter((w) => /^เลขงานข้าม/.test(w));
+      const l = r.issues.filter((u) => !u.ok), jobs = lack();
       return ['ไฟล์ ' + name + (l.length ? ' มี ' + l.length + ' จุดที่ข้อมูลไม่ครบ ยังยิงตรวจไม่ได้' : '')].concat(
         l.map((u, i) => (i + 1) + ') แถว ' + u.line + ' ' + [u.so, u.t && u.t !== u.so ? 'ใบ ' + u.t : ''].filter(Boolean).join(' ') + '\n    ' + (u.name || '(ไม่มีชื่อ)') + '\n    ' + u.why + (u.raw ? ' (ในไฟล์: ' + u.raw + ')' : '')), jobs,
         l.length ? ['ช่วยส่งรหัสสินค้าและจำนวนที่ถูกกลับมา หรือแก้ในไฟล์แล้วส่งใหม่'] : []).join('\n');
     }
-    return { take, show, clear, r: () => r, names, left, wait, message, name: () => name, box: () => box };
+    return { take, show, clear, draw, r: () => r, names, left, wait, doubts, rest, heads, next: next1, message, name: () => name + (sheets.length > 1 && now() ? ' ชีต ' + now().name : ''), box: () => box };
   }
 
-  G.ScanFile = { create, grids, near, better };
+  /** ข้อความทวงเลขงานที่หาย */
+  const claim = (list) => list.filter((g) => g.miss.length).map((g) => 'เลขงาน ' + R().spell(g.k, g.miss) + ' รวม ' + g.miss.length + ' งาน').join('\n') + '\nคลังยังไม่ได้รับ ช่วยเช็กว่ามีออเดอร์ตกไหม ถ้ามีส่งไฟล์เพิ่มมาได้เลย';
+
+  G.ScanFile = { create, grids, near, better, claim };
 })(typeof window !== 'undefined' ? window : globalThis);

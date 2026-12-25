@@ -155,7 +155,9 @@ button.sc-sl{cursor:pointer}
 .sc-lane{display:grid;grid-template-columns:270px 104px minmax(0,1fr);gap:18px;align-items:center;padding:11px 14px}
 .sc-lane .nm{display:flex;flex-wrap:wrap;align-items:center;gap:1px 9px}.sc-lane .nm>b{font-size:17px}.sc-lane .nm i{font-style:normal;font-size:13.5px}.sc-lane .nm span{flex-basis:100%;font-size:14px;color:var(--wms-muted)}.sc-lane+.sc-lane{border-top:1px solid var(--wms-border)}
 .sc-lane .lf{text-align:right;line-height:1.25}.sc-lane .lf b{font-size:26px;display:block;font-variant-numeric:tabular-nums}.sc-lane .lf span{font-size:13px;color:var(--wms-muted)}
-.sc-lane .lf .warn{display:block;color:var(--wrn)}
+.sc-lane .lf .warn{display:block;color:var(--wrn)}.sc-lane .lf .sc-lk{margin-left:auto;font-size:13px}
+.sc-tms{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 10px;align-items:center}.sc-tms b{font-size:13px;color:var(--wms-muted)}.sc-tms span{font-weight:600;font-size:14px}.sc-tms .inp{min-width:0}
+#a-todo .tx small{display:block;color:var(--wms-muted);font-size:13px}
 .sc-say{margin:0;padding:8px 14px;border-top:1px solid var(--wms-border);font-size:14px}
 .sc-vans{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .sc-cells{display:flex;flex-wrap:wrap;gap:3px}
@@ -182,7 +184,7 @@ button.sc-sl{cursor:pointer}
 .sc-page>div:empty{display:none}
 /* ด่านไฟล์: สรุปต่อขนส่ง · จุดที่ต้องแก้ · ชื่อซ้ำหลายรหัส */
 .sc-sum{display:flex;flex-wrap:wrap;gap:6px 26px;padding:10px 14px;font-size:14px}.sc-sum div{display:flex;gap:4px 9px;align-items:baseline;flex-wrap:wrap}.sc-sum em{font-style:normal;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}.sc-sum .dim{color:var(--wms-muted)}.sc-sum .bad{font-weight:700}
-.sc-gh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:8px 14px;border-top:1px solid var(--wms-border);font-size:14px}.sc-gh b{font-size:17px}.sc-gh.bad{background:var(--badb)}.sc-gh.ok{background:var(--okb)}.sc-gh span{color:var(--wms-text)}.sc-gh .btn{margin-left:auto}
+.sc-gh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:8px 14px;border-top:1px solid var(--wms-border);font-size:14px}.sc-gh b{font-size:17px}.sc-gh.bad{background:var(--badb)}.sc-gh.ok{background:var(--okb)}.sc-gh span{color:var(--wms-text)}.sc-gh .btn{margin-left:auto}.sc-gh .sc-code{overflow-wrap:anywhere}
 .sc-gr{display:grid;grid-template-columns:60px 176px minmax(0,1fr) minmax(0,300px) 84px 88px;gap:4px 12px;align-items:start;padding:7px 14px;border-top:1px solid var(--wms-border);font-size:14px}
 .sc-gr .ln{color:var(--wms-muted);font-variant-numeric:tabular-nums}.sc-gr small{display:block;color:var(--wms-muted);font-size:13px}.sc-gr .why{color:var(--bad);font-weight:600}.sc-gr.dn .why{color:var(--ok)}.sc-gr.off .nm,.sc-gr.off .lb{text-decoration:line-through;opacity:.6}.sc-gr.off .why{text-decoration:none;display:inline-block}
 .sc-gr .inp{min-height:36px;font-size:15px;padding:5px 9px}.sc-gr .ac{text-align:right}.sc-gr .qt{font-variant-numeric:tabular-nums}
@@ -217,7 +219,7 @@ button.sc-sl{cursor:pointer}
 /* หน้าให้ 3PL ส่งไฟล์ (send.html) */
 .sc-out{display:flex;align-items:center;gap:12px;background:#0F172A;color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}.sc-out img{border-radius:10px}.sc-out h1{font-size:18px;margin:0}.sc-out p{font-size:13px;margin:2px 0 0;opacity:.85}
 .sc-outm{max-width:1120px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom));display:grid;gap:12px}.sc-outm>div:empty{display:none}.sc-outm #x-all{display:grid;gap:12px}.sc-outm #x-all>div:empty{display:none}
-.sc-who{margin:0;max-width:320px}.sc-sendb{position:sticky;bottom:0;z-index:5;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:10px 14px}.sc-sendb .sc-row{margin:0}
+.sc-cut{margin:0;font-size:14px;color:var(--wms-muted)}.sc-cut:empty{display:none}.sc-cut b{color:var(--wms-text)}.sc-cut b.bad{color:var(--bad)}.sc-sendb .sc-warn{padding:0 0 6px}.sc-who{margin:0;max-width:320px}.sc-sendb{position:sticky;bottom:0;z-index:5;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:10px 14px}.sc-sendb .sc-row{margin:0}
 .sc-help{border:1px solid var(--wms-border);border-radius:12px}.sc-help ul{margin:0;padding:0 14px 4px 34px;line-height:1.7}.sc-help p{margin:0;padding:6px 14px 12px}
 .sc-toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:1200;max-width:92vw;padding:10px 18px;border-radius:12px;background:#0F172A;color:#fff;font-weight:600;opacity:0;visibility:hidden;transition:opacity .15s,transform .15s}
 .sc-toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.sc-toast.bad{background:var(--bad-s);color:#fff}

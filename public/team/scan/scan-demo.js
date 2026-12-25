@@ -10,6 +10,9 @@
   const PR = { [B3]: 'ที่นอน ตัวอย่าง A 3.5 ฟุต', [B5]: 'ที่นอน ตัวอย่าง A 5 ฟุต', [B6]: 'ที่นอน ตัวอย่าง A 6 ฟุต', [PW]: 'หมอน ตัวอย่าง B', [D5]: 'ผ้านวม ตัวอย่าง C 5 ฟุต', [D6]: 'ผ้านวม ตัวอย่าง C 6 ฟุต', [P5]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 5 ฟุต', [P6]: 'ผ้ารองกันเปื้อน ตัวอย่าง D 6 ฟุต' };
   const it = (...a) => a.map((x) => ({ s: x[0], q: x[1] })).sort((a, b) => (a.s < b.s ? -1 : 1));
 
+  /** เลขงานแบบไฟล์จริง: คำนำหน้า + วันเดือนปี พ.ศ. + เลขวิ่ง */
+  const con = (k, today, n) => k + today.slice(8, 10) + today.slice(5, 7) + String((+today.slice(0, 4) + 543) % 100).padStart(2, '0') + String(n).padStart(4, '0');
+
   function seed(now) {
     now = now || Date.now();
     let s = 41; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
@@ -37,7 +40,7 @@
     Object.assign(L.TEST0110007, { chg: it([B6, 1], [PW, 2]) }); e('late', 'TEST0110007', now - 8e5, { st: '', sn: '', x: { src: 'file' } });
     /* Best: ออเดอร์เดียวหลาย Tracking · Business Idea: เลขใบ = เลขออเดอร์ บางออเดอร์ 2 กล่อง (บาร์โค้ดเดียวกัน) */
     const fin = (u, t, sn) => { const o = { sn, st: 'demo-' + sn.slice(-1) }; e('open', u.id, t - 6e4, o); u.items.forEach((i) => { for (let m = 0; m < i.q; m++) e('ok', u.id, t - 3e4, Object.assign({ s: i.s, n: 1 }, o)); u.got[i.s] = i.q; }); e('done', u.id, t, o); Object.assign(u, { st: 'done', at: iso(t), sn, who: 'ตัวอย่าง', up_at: iso(t) }); };
-    for (let j = 0, so = 0, n = 0; j < 34; j++) { if (!n) { so++; n = so % 4 === 0 ? 3 : 1; } n--; const u = put(String(99000000010001 + j), it([pick([B3, B5, B6, B6]), 1]), { car: 'Best', so: 'XX-8' + String(so).padStart(4, '0') }); if (j >= 26) fin(u, now - (j - 25) * 24e4, names[j % 4]); }
+    for (let j = 0, so = 0, n = 0; j < 34; j++) { if (!n) { so++; n = so % 4 === 0 ? 3 : 1; } n--; const u = put(String(99000000010001 + j), it([pick([B3, B5, B6, B6]), 1]), { car: 'Best', so: 'XX-8' + String(so).padStart(4, '0'), con: con('BEST HRZ ', today, so + (so > 8 ? 1 : 0)), in_at: iso(now - 36e5) }); if (j >= 26) fin(u, now - (j - 25) * 24e4, names[j % 4]); }
     for (let j = 1; j <= 7; j++) put('XX-7000' + j, j === 2 ? it([B6, 1]) : mix(), { car: 'Business Idea', so: 'XX-7000' + j, lab: j === 2 ? 'กล่อง 1/2' : '' });
     put('XX-70002#2', it([D6, 1], [PW, 2]), { car: 'Business Idea', code: 'XX-70002', so: 'XX-70002', lab: 'กล่อง 2/2' });
     /* รถบริษัท: QR = เลขออเดอร์ ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์ใบเดียว */
@@ -45,12 +48,15 @@
       const o = { car: 'รถบริษัท', code: x[0], so: x[0], truck: x[1] }; x[2].forEach((b, i) => put(x[0] + '#T' + (i + 1), it([b, 1]), Object.assign({ lab: 'ที่นอน' }, o))); if (x[3].length) put(x[0] + '#TG', it(...x[3]), Object.assign({ lab: 'ของแถม', multi: true, boxes: [{}] }, o));
     });
     ['XX-60006#T1', 'XX-60007#T1', 'XX-60007#TG'].forEach((k, j) => { fin(L[k], now - (3 - j) * 3e5, names[j]); if (L[k].multi) L[k].boxes = [Object.assign({}, L[k].got)]; });
+    /* ดักไฟล์โลจิส: เลขงาน 0009 ของ Best หายไป (ข้างบน) · ออเดอร์ที่ส่งไปแล้วกลับมาใน Tracking ใหม่ · ใบเดิมยังรอ แต่มีใบใหม่ของเหมือนกัน · มาหลังตัดรอบ */
+    [['TEST0009901', 'TEST0110005'], ['TEST0009902', 'TEST0110060']].forEach((x) => { const o = L[x[1]], z = { l: o.id, c: o.code, st: o.st, same: true }; if (o.at) z.at = o.at; put(x[0], o.items.map((i) => Object.assign({}, i)), { so: o.so, st: 'cancel', src: 'hand', re: z, in_at: iso(now - 6e5) }); e('again', x[0], now - 6e5, { st: '', sn: '', x: { src: 'file', l: o.id } }); });
+    ['TEST0110108', 'TEST0110109', 'TEST0110110'].forEach((k) => { Object.assign(L[k], { late_min: 25, in_at: iso(now - 5 * 6e4) }); });
     fin(L['XX-70005'], now - 7 * 864e5, 'โต๊ะ 1'); L['XX-70005'].up_at = iso(now - 36e5);
     const at = (h) => { const d = new Date(Math.min(now + h * 36e5, Date.parse(today + 'T23:50:00+07:00'))); return C.hm(Math.ceil(d.getTime() / 6e5) * 6e5 - (d.getHours() === 23 && d.getMinutes() >= 50 ? 6e5 : 0)); };
     ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
     Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; });
-    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
+    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cuts: { KEX: C.hm(now - 30 * 6e4), Best: C.hm(now + 20 * 6e4) }, cartons: ['S', 'M', 'L'] }, L, I, B, ev, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
   }
 
   /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
@@ -68,15 +74,15 @@
   /** tem แบบที่ 3PL ใช้ (แต่งขึ้น): รหัสอยู่ท้ายชื่อ หลายอย่างในช่องเดียว + จุดพลาดที่เจอบ่อย — ไม่มีรหัส จำนวนไม่ครบ รหัสพิมพ์ตก Tracking หาย เลขงานข้าม */
   function tem(today) {
     const p = today.split('-'), M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), d = +p[2] + ' ' + M[+p[1] - 1] + ' ' + p[0], Z = '(' + B5 + ')';
-    const r = (sup, so, con, item, q, t) => [d, sup, so, con, 'ลูกค้าสมมติ', item, q, '', t], K = 'KEX HRZ', B = 'Best Express Bulky', I = 'Business Idea HRZ';
+    const r = (sup, so, con, item, q, t) => [d, sup, so, con, 'ลูกค้าสมมติ', item, q, '', t], K = 'KEX HRZ', B = 'Best Express Bulky', I = 'Business Idea HRZ', c = (k, n) => con(k, today, n);
     return [['Date', 'Sup', 'Order ID', 'Consign', 'Name', 'Item', 'Qty', '', 'Tracking'],
-      r(K, 'XX-90001', 'KEX9900000001', 'ที่นอน ตัวอย่าง A 5FT ' + Z, '1', 'KEX9900000001'), r(K, 'XX-90001', 'KEX9900000001', 'แถม - หมอน ตัวอย่าง B (' + PW + ')', '2', 'KEX9900000001'),
-      r(K, 'XX-90002', 'KEX9900000002', 'หมอน ตัวอย่าง B', '1', 'KEX9900000002'), r(K, 'XX-90003', 'KEX9900000003', 'ผ้านวม 6FT ตัวอย่าง C (' + D6 + ')\nหมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000003'),
-      r(K, 'XX-90004', 'KEX9900000004', 'ผ้านวม 5FT ตัวอย่าง C (' + D5 + ')', '0', 'KEX9900000004'), r(K, 'XX-90005', 'KEX9900000006', 'ที่นอน ตัวอย่าง A 6FT (' + B6.slice(0, -1) + ')', '1', 'KEX9900000006'),
-      r(K, 'XX-90006', 'KEX9900000007', 'ที่นอน ตัวอย่าง E (BED9990000101)', '1', 'KEX9900000007'), r(K, 'XX-90007', 'KEX9900000008', 'ที่นอน ตัวอย่าง E (BED9990000102)', '1', 'KEX9900000008'),
-      r(K, 'XX-90008', 'KEX9900000009', 'ผ้ารองกันเปื้อน 5FT ตัวอย่าง D (' + P5 + ')', '1', ''), [], [],
-      r(B, 'XX-90010', 'Best 9900000001', 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', 'Best 9900000002', 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002'), [],
-      r(I, 'XX-90020', 'BI HRZ 9900000001', 'ที่นอน ตัวอย่าง A 6FT (' + B6 + ')', '1', 'XX-90020'), r(I, 'XX-90021', 'BI HRZ 9900000002', 'หมอน ตัวอย่าง B (' + PW + ')', '2', '')];
+      r(K, 'XX-90001', c('KEX', 1), 'ที่นอน ตัวอย่าง A 5FT ' + Z, '1', 'KEX9900000001'), r(K, 'XX-90001', c('KEX', 1), 'แถม - หมอน ตัวอย่าง B (' + PW + ')', '2', 'KEX9900000001'),
+      r(K, 'XX-90002', c('KEX', 2), 'หมอน ตัวอย่าง B', '1', 'KEX9900000002'), r(K, 'XX-90003', c('KEX', 3), 'ผ้านวม 6FT ตัวอย่าง C (' + D6 + ')\nหมอน ตัวอย่าง B (' + PW + ')', '1', 'KEX9900000003'),
+      r(K, 'XX-90004', c('KEX', 4), 'ผ้านวม 5FT ตัวอย่าง C (' + D5 + ')', '0', 'KEX9900000004'), r(K, 'XX-90005', c('KEX', 6), 'ที่นอน ตัวอย่าง A 6FT (' + B6.slice(0, -1) + ')', '1', 'KEX9900000006'),
+      r(K, 'XX-90006', c('KEX', 7), 'ที่นอน ตัวอย่าง E (BED9990000101)', '1', 'KEX9900000007'), r(K, 'XX-90007', c('KEX', 8), 'ที่นอน ตัวอย่าง E (BED9990000102)', '1', 'KEX9900000008'),
+      r(K, 'XX-90008', c('KEX', 9), 'ผ้ารองกันเปื้อน 5FT ตัวอย่าง D (' + P5 + ')', '1', ''), [], [],
+      r(B, 'XX-90010', c('Best HRZ ', 1), 'หมอน ตัวอย่าง B (' + PW + ')', '1', '99000000000001'), r(B, 'XX-90011', c('Best HRZ ', 2), 'ถุงคลุมที่นอน ตัวอย่าง', '2', '99000000000002'), [],
+      r(I, 'XX-90020', c('BI HRZ ', 1), 'ที่นอน ตัวอย่าง A 6FT (' + B6 + ')', '1', 'XX-90020'), r(I, 'XX-90021', c('BI HRZ ', 2), 'หมอน ตัวอย่าง B (' + PW + ')', '2', '')];
   }
 
   /** ชีตรถบริษัทแบบที่โลจิสใช้ (แต่งขึ้น): ที่นอน 1 แถว ของแถมรวมช่องเดียวหลายบรรทัด จำนวนมีสองช่อง · ช่อง Sup คือยี่ห้อ */

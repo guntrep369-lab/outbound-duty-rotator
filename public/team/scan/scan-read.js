@@ -2,12 +2,15 @@
  * @file scan-read.js — อ่านไฟล์ออเดอร์ (แบบฟอร์มของเรา · ตารางโลจิส · tem เดิมของ 3PL) → ใบที่ต้องตรวจ + จุดที่ต้องแก้
  *
  * ScanRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', cars: ['KEX'], fix: {จุด: {s, q, t, c, b, off}}, known: {รหัส: ชื่อ}})
- *   → {labels, names, issues, bad, warn, other, sum, rows, drop, days}  หรือ {err}
- *   labels = [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note}] — รูปเดียวกับที่ scan_load รับ
+ *   → {labels, names, issues, bad, warn, other, sum, rows, drop, days, cons, fresh, hid}  หรือ {err}
+ *   cons = [{c: เลขงาน, car}] ทุกเลขที่อ่านเจอ แม้ใบยังไม่ผ่าน · fresh = แถวที่ส่งวันนี้หรือวันหลัง · hid = แถวที่ Excel ซ่อนไว้ (fix ส่ง hide: [ลำดับแถว])
+ *   labels = [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note, con}] — รูปเดียวกับที่ scan_load รับ
  * ScanRead.fit(labels, ใบที่มีในระบบ) → labels ที่ใบรถบริษัทใช้เลขใบเดิมของชิ้นเดิม + ใบที่ไฟล์ใหม่ไม่มีของชิ้นนั้นแล้ว (ยกเลิก)
  *   issues = [{key, line, need: {s|q|t|c|b}, why, s, q, t, c, b, so, car, name, raw, two, on, ok}] ทุกจุดที่ติด (ทุกขนส่ง) · ok = แก้แล้ว (มาจาก fix)
  *     ใบที่ยังมีจุดติดแม้จุดเดียวไม่เอาเข้าทั้งใบ (ไม่งั้นของขาดแล้วจอบอกว่าครบ) · bad = ข้อความของจุดที่ยังติด เฉพาะขนส่งที่เปิดใช้
  *   other = {ขนส่งอื่น: จำนวนแถว} ยังไม่เปิดใช้ ไม่เก็บ · sum = {ขนส่ง: {l: ใบ, q: ชิ้น, w: ใบที่ยังติด}} · drop = หัวคอลัมน์ที่ไม่เอาเข้า
+ *
+ * ScanRead.gaps(เลขงาน, ที่มีอยู่แล้ว, เช็กแล้วถึง) → เลขงานที่หายไป (จับออเดอร์ตกหล่นโดยไม่ต้องให้ใครพิมพ์จำนวน)
  *
  * เลขใบ: KEX / Best = Tracking · Business Idea กับรถบริษัทไม่มี Tracking = เลขออเดอร์ (ช่อง Tracking มีเลขก็ใช้เลขนั้น)
  *   Business Idea ออเดอร์เดียวหลายกล่องแยกด้วยคอลัมน์ กล่องที่ → id ของกล่อง 1 = เลขใบ กล่องถัดไป = เลขใบ#2 (บาร์โค้ดบนใบเป็นเลขเดียวกัน จอยิงเลือกกล่องจากของที่หยิบ)
@@ -170,23 +173,39 @@
     });
     return out;
   }
-  /** เลขงานวิ่งต่อกัน (…0001, 0002) แล้วมีเลขหาย = อาจตกไปทั้งงาน → [เลขที่หาย] */
-  function gaps(list) {
+  /** เลขงานในไฟล์ 3PL (Consign) = คำนำหน้าของขนส่ง + วันเดือนปี + 4 ตัวท้ายที่วิ่งจาก 0001 ใหม่ทุกวัน · 1 เลข = 1 ออเดอร์ */
+  const conOf = (v) => U(S(v).replace(/\s+/g, ' ')).slice(0, 60);
+  const RUN = /^(.*?)(\d{4})$/, DATED = /(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])\d{2}$/;
+  /** เลขหาย = อาจตกไปทั้งออเดอร์ · known = {คำนำหน้า: [เลขที่เคยส่งมาแล้ว]} นับรวมกับไฟล์นี้ (ไม่ส่ง = ไม่รู้ว่าเคยส่งอะไร ไฟล์ที่เริ่มกลางทางไม่เตือน)
+   * seen = {คำนำหน้า: เช็กแล้วถึงเลขไหน} ไม่ทวงซ้ำ · → [{k, lo, hi, miss: [เลขที่ต้องทวง], gone: ขาดทั้งหมดกี่เลข}] เฉพาะชุดที่วิ่งต่อกันจริง */
+  function gaps(list, known, seen) {
     const m = {}, out = [];
-    list.forEach((v) => { const x = /^(.*?)(\d{4})$/.exec(S(v)); if (x) (m[x[1]] = m[x[1]] || new Set()).add(+x[2]); });
-    Object.keys(m).forEach((k) => {
-      const a = Array.from(m[k]).sort((x, y) => x - y), lo = a[0] <= 5 ? 1 : a[0], hi = a[a.length - 1], miss = []; if (a.length < 3 || hi - lo + 1 > a.length * 1.5) return;
-      for (let i = lo; i <= hi; i++) if (!m[k].has(i)) miss.push(k + String(i).padStart(4, '0')); out.push.apply(out, miss);
+    list.forEach((v) => { const x = RUN.exec(conOf(v)); if (x) (m[x[1]] = m[x[1]] || new Set()).add(+x[2]); });
+    Object.keys(m).sort().forEach((k) => {
+      const all = m[k]; ((known && known[k]) || []).forEach((n) => all.add(+n));
+      const a = Array.from(all).sort((x, y) => x - y), day = !!known && DATED.test(k), lo = day || a[0] <= 5 ? Math.min(1, a[0]) : a[0], hi = a[a.length - 1], len = hi - lo + 1, miss = []; let gone = 0;
+      if (!(a.length >= 3 && len <= a.length * 1.5) && !(day && len - a.length <= 100)) return;
+      for (let i = lo; i <= hi; i++) if (!all.has(i)) { gone++; if (i > +((seen && seen[k]) || 0)) miss.push(i); }
+      out.push({ k, lo, hi, miss, gone });
     });
     return out;
   }
+  const four = (n) => String(n).padStart(4, '0');
+  /** [7, 51, 52, 53] → 'BEST HRZ 2512690007, 0051–0053' */
+  function spell(k, miss) {
+    const a = []; miss.forEach((n) => { const z = a[a.length - 1]; if (z && z[1] === n - 1) z[1] = n; else a.push([n, n]); });
+    return k + a.slice(0, 12).map((z) => four(z[0]) + (z[1] > z[0] ? '–' + four(z[1]) : '')).join(', ') + (a.length > 12 ? ' …' : '');
+  }
+  /** เลขงานที่รู้จัก → {คำนำหน้า: [เลข]} */
+  function runs(list) { const m = {}; list.forEach((c) => { const x = RUN.exec(conOf(c)); if (x) (m[x[1]] = m[x[1]] || []).push(+x[2]); }); return m; }
 
   function read(mx, o) {
     const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []), fix = o.fix || {}, known = o.known || {};
     if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย ขนส่ง เลขออเดอร์ Tracking รหัสสินค้า (หรือ Item) จำนวน' };
     if (h.col.trk === undefined && h.col.car === undefined) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
     const log = h.col.gift !== undefined && h.col.truck !== undefined;           // ชีตรถบริษัทของโลจิส
-    const g = (r, k) => (h.col[k] === undefined ? '' : r[h.col[k]]), m = new Map(), none = [], loose = new Set(), broken = new Set(), names = {}, other = {}, issues = [], warn = [], days = {}, R = [], sum = {}, lost = [], many = new Set(), group = new Map();
+    const g = (r, k) => (h.col[k] === undefined ? '' : r[h.col[k]]), m = new Map(), none = [], loose = new Set(), broken = new Set(), names = {}, other = {}, issues = [], warn = [], days = {}, R = [], sum = {}, lost = [], many = new Set(), group = new Map(), cons = new Map(), hide = new Set(o.hide || []);
+    let fresh = 0, hid = 0;
 
     /* ── รอบแรก: แต่ละแถวมีอะไร ── */
     mx.slice(h.at + 1).forEach((r, i) => {
@@ -196,7 +215,8 @@
       const truck = S(g(r, 'truck')).replace(/\s+/g, ' ').replace(/^[-–—]+$/, '').slice(0, 60), sup = carOf(g(r, 'car')), items = itemsOf(g, r, h.col);
       const car = CARS.includes(sup) || U(sup) === 'JST' ? sup : truck || log ? TRUCK : h.col.car === undefined ? cars[0] : sup;
       if (!items.length) { none.push(line); return; }
-      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), note: noPhone(g(r, 'note')), con: S(g(r, 'con')), box: S(g(r, 'box')),
+      if ((day || today) >= today) fresh++; if (hide.has(h.at + 1 + i)) hid++;
+      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), note: noPhone(g(r, 'note')), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
         lost: (typeof raw === 'number' && raw > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk), items });
     });
     if (!R.length) return { err: 'ชีตนี้ยังว่างอยู่' };
@@ -213,6 +233,7 @@
       u.ok = u.off || Object.keys(need).every((k) => (k === 's' ? f.s && /^[A-Z0-9][A-Z0-9._\/-]{2,59}$/.test(u.s) : k === 'q' ? u.q : k === 'b' ? u.b : k === 't' ? f.t && u.t.length >= 3 && u.t.length <= 60 : CARS.includes(u.c)));
       issues.push(u); return u;
     };
+    R.forEach((r) => { if (r.con && !cons.has(r.con) && (!r.car || CARS.includes(r.car))) cons.set(r.con, r.car); });
     const tally = (car) => sum[car] || (sum[car] = { l: 0, q: 0, w: 0 });
     R.forEach((r) => {
       let car = r.car, trk = r.trk, stop = false;
@@ -248,7 +269,8 @@
       if (trk && stop) broken.add(id);
       if (car && !cars.includes(car)) other[car] = (other[car] || 0) + 1;
       if (!trk) { if (car) tally(car).w++; return; }
-      if (!L) { L = { id, code: trk, so: r.so || (bySo ? trk : ''), car, lab: '', truck: '', day: r.day, items: [], multi: false, st: 'wait', to: '', note: '', n: 0, off: 0, line: r.line }; m.set(id, L); }
+      if (!L) { L = { id, code: trk, so: r.so || (bySo ? trk : ''), car, lab: '', truck: '', day: r.day, items: [], multi: false, st: 'wait', to: '', note: '', con: '', n: 0, off: 0, line: r.line }; m.set(id, L); }
+      if (r.con && !L.con) L.con = r.con;
       if (box) { const k = car + '|' + trk, G2 = group.get(k) || new Map(); G2.set(box, L); group.set(k, G2); }
       if (co) { if (!r.truck) loose.add(trk); else if (!L.truck) L.truck = r.truck; else if (L.truck !== r.truck) warn.push('ออเดอร์ ' + trk + ' อยู่สองรถ: ' + L.truck + ', ' + r.truck + ' ใช้ ' + L.truck); }
       got.forEach((x) => { const it = L.items.find((y) => y.s === x.s && y.g === x.g); if (it) { it.q += x.q; warn.push('ใบ ' + id.replace(/#T$/, '') + ' มี ' + (names[x.s] || x.s) + ' ซ้ำ นับรวมเป็น ' + it.q); } else L.items.push(x); });
@@ -280,13 +302,13 @@
       days[u.day] = (days[u.day] || 0) + L.length; labels.push.apply(labels, L);
     });
     issues.forEach((u) => { u.on = !u.car || cars.includes(u.car); });
-    const miss = gaps(R.map((r) => r.con)); if (miss.length) warn.unshift('เลขงานข้าม อาจตกไป ' + miss.length + ' งาน: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ' …' : ''));
     const odd = Object.keys(other).filter((c) => !CARS.includes(c)); if (odd.length) warn.push('ไม่ใช่ขนส่งที่ตรวจที่หน้านี้ ไม่โหลด: ' + odd.map((c) => c + ' ' + other[c] + ' แถว').join(', '));
     if (loose.size && cars.includes(TRUCK)) warn.push('ยังไม่บอกชื่อรถ ' + loose.size + ' ออเดอร์: ' + Array.from(loose).slice(0, 6).join(', ') + (loose.size > 6 ? ' …' : ''));
     if (none.length) warn.push('ไม่มีของในแถว ' + none.slice(0, 8).join(', ') + (none.length > 8 ? ' …' : '') + ' ข้ามไป');
+    if (hid) warn.unshift('มีแถวที่ซ่อนอยู่ใน Excel ' + hid + ' แถว อ่านเข้ามาด้วย เช็กว่าตั้งใจส่ง');
     if (lost.length) warn.unshift('อ่านวันที่ไม่ออก ' + lost.length + ' แถว ถือเป็นวันนี้');
     const text = (u) => 'แถว ' + u.line + ' ' + u.why + (u.t ? ' ใบ ' + u.t : u.so ? ' ออเดอร์ ' + u.so : '');
-    return { labels, names, issues, bad: issues.filter((u) => u.on && !u.ok).map(text), warn, other, sum, rows: R.length, drop: h.drop, days };
+    return { labels, names, issues, bad: issues.filter((u) => u.on && !u.ok).map(text), warn, other, sum, rows: R.length, drop: h.drop, days, cons: Array.from(cons, (x) => ({ c: x[0], car: x[1] })), fresh, hid };
   }
 
   /** ข้อความที่ก๊อปจาก Excel / Google Sheet (คั่นด้วย tab) → ตาราง · รองรับช่องที่มีขึ้นบรรทัดใหม่ในเครื่องหมายคำพูด */
@@ -304,5 +326,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { read, fit, head, paste, dayOf, carOf, noPhone, codes, tidy, hasSize, boxOf, HEAD, PEOPLE, CARS, BYSO, TRUCK };
+  G.ScanRead = { read, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, hasSize, boxOf, HEAD, PEOPLE, CARS, BYSO, TRUCK };
 })(typeof window !== 'undefined' ? window : globalThis);

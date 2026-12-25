@@ -118,6 +118,17 @@ it('สุ่ม 3 เครื่อง เน็ตติด ๆ ดับ ๆ
   for (const l of real) { expect(l.items.every((i) => (l.got[i.s] || 0) <= i.q)).toBe(true); if (l.st === 'done') expect(C.left(l)).toBe(0); }
 });
 
+describe('ดักไฟล์โลจิส', () => {
+  it('กดว่าเช็กแล้วที่เครื่องเดียว ทุกเครื่องเลิกเตือน · ปิดแล้วเปิดใหม่ยังจำ · ออเดอร์ซ้ำที่หัวหน้าเลือกแล้วทุกเครื่องยิงได้', async () => {
+    const w = await world([L('T0001', { A: 1 }, { con: 'KEX2512690001' })]), box = B.mem(), a = await w.dev('a', 'โต๊ะ 1', box), b = await w.dev('b', 'PDA 2'); expect(a.y.st().acks).toEqual({}); expect(b.lab('T0001').con).toBe('KEX2512690001');
+    await a.y.run((api, rev) => api.ok('con:KEX251269', '0004', rev)); await b.y.flush(); expect(b.y.st().acks).toEqual({ 'con:KEX251269': '0004' }); await b.y.run((api, rev) => api.ok('cut:Best:2026-12-25', '', rev)); await a.y.flush(); expect(a.y.st().acks).toEqual({ 'con:KEX251269': '0004', 'cut:Best:2026-12-25': '' });
+    a.scan('T0001', 'A'); await a.y.flush(); await w.server.load({ id: C.uid(), labels: [L('T0002', { A: 1 }, { so: 'SO-T0001' })], names: {} }, 0); await b.y.flush(); expect(b.lab('T0002').re).toMatchObject({ l: 'T0001', st: 'done' }); expect(b.scan('T0002').view.t).toMatch(/รอหัวหน้า/); b.scan('T0002');
+    await a.y.flush(); C.emit(a.y.db, a.st, Date.now(), 'restore', 'T0002'); await a.y.flush(); await b.y.flush(); expect(b.lab('T0002')).toMatchObject({ st: 'wait', re: null }); expect(b.scan('T0002', 'A').sound).toBe('done');
+    a.y.stop(); const c = await w.dev('a', 'โต๊ะ 1', box); expect(c.y.st().acks).toEqual({ 'con:KEX251269': '0004', 'cut:Best:2026-12-25': '' });
+  });
+  it('ฐานที่ยังไม่มีส่วนนี้: ไม่เตือน ไม่พัง', async () => { const w = await world([L('T0001', { A: 1 })]), was = w.server.sync; w.server.sync = async (...x) => { const r = await was(...x); delete r.acks; return r; }; const a = await w.dev('a', 'โต๊ะ 1'); expect(a.y.st().acks).toBeNull(); a.scan('T0001', 'A'); await a.y.flush(); expect(a.lab('T0001').st).toBe('done'); });
+});
+
 describe('โลจิสแจ้งผ่านลิงก์', () => {
   const K = 'x'.repeat(30), tell = (w, act, codes, o) => w.server.tell(K, { id: C.uid(), who: 'นิด', act, codes, ...o });
   it('เครื่องที่ถือใบนั้นอยู่ร้องและหยุดเอง · ทุกเครื่องเห็นว่าใครแจ้ง · ปิดแล้วเปิดใหม่ยังอยู่', async () => {

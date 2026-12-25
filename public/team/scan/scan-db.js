@@ -36,6 +36,7 @@
       mode: 'live',
       sync: (rev, ev) => rpc('scan_sync', { p_rev: rev || 0, p_ev: ev || [] }),
       load: (p, rev) => rpc('scan_load', { p, p_rev: rev || 0 }),
+      ok: (k, v, rev) => rpc('scan_ok', { p_k: k, p_v: v || '', p_rev: rev || 0 }),
       match: (code, sku, rev) => rpc('scan_match', { p_code: code, p_sku: sku || null, p_rev: rev || 0 }),
       conf: (p, rev) => rpc('scan_conf', { p, p_rev: rev || 0 }),
       story: (id) => rpc('scan_story', { p_id: id }),
@@ -52,7 +53,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, prune: '' });
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, prune: '' });
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -87,7 +88,18 @@
         items: pick(S.I).map((x) => ({ s: x.sku, n: x.name })),
         bars: pick(S.B).filter((b) => v || b.sku || !b.skip).map((b) => { const o = row(b); delete o.rev; return o; }),
         files: S.F.filter((f) => !v || f.rev > v).slice(-5).reverse().map((f) => ({ at: f.at, by: f.by, name: f.name })), inbox: waiting(now),
-        notes: newest(notes().filter((n) => n.rev > v && (v || n.st === 'ask' || Date.parse(n.at) > now - 3 * 864e5 || (n.st === 'on' && !n.ids.length)))).slice(0, 200).map((n) => { const o = clone(n); if (!o.to) delete o.to; delete o.rev; return o; }) };
+        notes: newest(notes().filter((n) => n.rev > v && (v || n.st === 'ask' || Date.parse(n.at) > now - 3 * 864e5 || (n.st === 'on' && !n.ids.length)))).slice(0, 200).map((n) => { const o = clone(n); if (!o.to) delete o.to; delete o.rev; return o; }),
+        acks: Object.keys(S.A || {}).filter((k) => S.A[k].rev > v && (v || Date.parse(S.A[k].at) > now - 4 * 864e5)).reduce((o, k) => { o[k] = S.A[k].v; return o; }, {}) };
+    }
+    /** เลขงานในไฟล์ 3PL: เว้นวรรคเดียว ตัวใหญ่ */
+    const conOf = (v) => C().up(String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ')).slice(0, 60);
+    /** มาหลังตัดรอบกี่นาที (null = ทัน / ไม่ได้ตั้งเวลา / เป็นของวันหลัง) */
+    function slow(car, day, at) { const c = C().mins((S.conf.cuts || {})[car]); if (c === null || day > C().dayOf(at)) return null; return Math.max(0, Math.floor((Date.parse(iso(at)) + 7 * 36e5) % 864e5 / 6e4) - c) || null; }
+    /** ออเดอร์เดิมในเลขใบใหม่: เคยตรวจส่งแล้วมีของซ้ำกัน · ใบเดิมยังรอและของเหมือนกันทุกชิ้น */
+    function twice(L, so, code, items, ids) {
+      const sig = C().sig(items), a = !so ? [] : Object.keys(L).map((k) => L[k]).filter((l) => l.so === so && l.code !== code && !ids.has(l.id) && (l.st === 'done' ? l.items.some((i) => items.some((j) => j.s === i.s)) : C().todo(l) && C().sig(l.items) === sig));
+      const l = a.sort((x, y) => (y.st === 'done') - (x.st === 'done') || (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0) || rank(x.id, y.id))[0]; if (!l) return null;
+      const o = { l: l.id, c: l.code, st: l.st, same: C().sig(l.items) === sig }; if (l.at) o.at = l.at; return o;
     }
     /* ── เรื่องที่โลจิสแจ้ง (กติกาเดียวกับ scan_tell_do / scan_told) ── */
     const notes = () => (S.T = S.T || []), newest = (a) => a.slice().sort((x, y) => Date.parse(y.at) - Date.parse(x.at) || rank(x.c, y.c));
@@ -113,7 +125,7 @@
           const gone = C().dead(l); if (gone) { st = l.st; on = l.to_day; } else live++;
           if (act === 'back') { if (gone) ids.push(l.id); return; }
           if (l.st === 'done' && l.day < d && C().dayOf(l.at) < d) return;
-          ids.push(l.id); if (l.st === act && (l.to_day || null) === to) return;
+          ids.push(l.id); if (l.st === act && (l.to_day || null) === to) { if (rev && l.re) { l.re = null; l.rev = rev; l.up_at = iso(now); } return; }
           fresh = true; if (l.pull || l.st === 'done' || C().have(l) > 0) pull = true;
           if (!rev) return;
           C().apply(l, { k: 'set-' + act, x: to ? { to } : {} }); l.rev = rev; l.up_at = iso(now);
@@ -198,7 +210,7 @@
             if (!S.I[s]) S.I[s] = { sku: s, name: n, rev: S.rev }; else if (n && n !== S.I[s].name) { S.I[s].name = n; S.I[s].rev = S.rev; }
           });
         }
-        const sum = { add: [], can: [], post: [], back: [], chg: [], late: [], pull: [], hand: [], told: [], bad: [], same: 0, gone: [] }, all = new Set(), cars = new Set();
+        const sum = { add: [], can: [], post: [], back: [], chg: [], late: [], pull: [], hand: [], told: [], re: [], slow: [], bad: [], same: 0, gone: [] }, all = new Set(), cars = new Set(), ids = new Set(p.labels.map((x) => C().up(x.id))), sent = (S.X || []).find((b) => b.id === p.id), inAt = sent ? Date.parse(sent.at) : now;
         p.labels.forEach((x) => {
           const id = C().up(x.id), items = tidy(x.items), car = String(x.car || '').trim(), code = C().up(x.code), so = C().up(x.so).slice(0, 60), cut = (k, n) => String(x[k] || '').slice(0, n);
           let st = x.st || 'wait';
@@ -209,12 +221,14 @@
           const o = Z.L[id];
           if (!o) {
             const w = st === 'wait' ? told([id, code, so], Z.L) : null;                // แจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า
-            sum[w ? 'told' : st === 'cancel' ? 'can' : st === 'post' ? 'post' : 'add'].push(id); if (w) { st = w.act; to = w.to; }
+            const re = st === 'wait' && !w ? twice(Z.L, so, code, items, ids) : null, late = slow(car, day, inAt);
+            sum[w ? 'told' : re ? 're' : st === 'cancel' ? 'can' : st === 'post' ? 'post' : 'add'].push(id); if (w) { st = w.act; to = w.to; } else if (re) st = 'cancel'; if (late && st === 'wait') sum.slow.push(id);
             if (w && !dry) { w.ids.push(id); w.rev = S.rev; push({ id: C().uid(), l: id, k: 'set-' + st, s: null, n: null, x: to ? { src: 'tell', to } : { src: 'tell' }, st: '', sn: (w.own ? w.who : 'โลจิส ' + w.who).slice(0, 30), by: w.who, t: w.at, no: null }); }
-            Z.L[id] = Object.assign(C().mk({ id, code, so, car, lab: cut('lab', 40), truck: cut('truck', 60), day, items, multi: !!x.multi, st, to_day: to, src: w ? 'hand' : st === 'wait' ? '' : 'file', note: cut('note', 200) }), { who: '', chg_no: null, rev: Z.rev, up_at: iso(now) });
+            if (re && !dry) push({ id: C().uid(), l: id, k: 'again', s: null, n: null, x: { src: 'file', l: re.l }, st: '', sn: '', by: m.name, t: iso(now), no: null });
+            Z.L[id] = Object.assign(C().mk({ id, code, so, car, lab: cut('lab', 40), truck: cut('truck', 60), day, items, multi: !!x.multi, st, to_day: to, src: w || re ? 'hand' : st === 'wait' ? '' : 'file', note: cut('note', 200), con: conOf(x.con), in_at: iso(inAt), late_min: late, re }), { who: '', chg_no: null, rev: Z.rev, up_at: iso(now) });
             return;
           }
-          const was = JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck]), sig = C().sig, clear = () => { o.got = {}; o.boxes = o.multi ? [{}] : null; };
+          const was = JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re]), sig = C().sig, clear = () => { o.got = {}; o.boxes = o.multi ? [{}] : null; };
           let k = null, late = false;
           if (st !== 'wait') {
             if (o.st !== st) {
@@ -222,9 +236,9 @@
               if (o.st === 'done' || C().have(o) > 0) { sum.pull.push(id); o.pull = true; }
               o.st = st; o.why = ''; o.open = null; o.open_by = '';
             }
-            o.src = 'file'; o.to_day = to;
+            o.src = 'file'; o.to_day = to; o.re = null;
           } else if (C().dead(o)) {
-            if (o.src === 'hand') sum.hand.push(id);
+            if (o.re) sum.re.push(id); else if (o.src === 'hand') sum.hand.push(id);
             else {
               sum.back.push(id); k = 'restore'; o.src = ''; o.to_day = null;
               if (o.pull && o.at) o.st = 'done'; else { o.st = 'wait'; clear(); o.at = null; o.sn = ''; o.who = ''; o.carton = ''; }
@@ -235,10 +249,10 @@
           else if (sig(items) === sig(o.items)) { o.chg = null; o.chg_no = null; }
           else if (o.st === 'done') { if (sig(items) !== sig(o.chg_no) && sig(items) !== sig(o.chg)) { late = true; sum.late.push(id); o.chg = items; } }
           else { sum.chg.push(id); o.items = items; clear(); o.chg = null; o.chg_no = null; k = k || 'items'; }
-          o.day = day; o.note = cut('note', 200); o.lab = cut('lab', 40); o.truck = cut('truck', 60);
-          if (!k && !late && !sum.hand.includes(id)) sum.same++;
+          o.day = day; o.note = cut('note', 200); o.lab = cut('lab', 40); o.truck = cut('truck', 60); o.con = conOf(x.con) || o.con || '';
+          if (!k && !late && !sum.hand.includes(id) && !sum.re.includes(id)) sum.same++;
           if (dry) return;
-          if (was !== JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck])) { o.rev = S.rev; o.up_at = iso(now); }
+          if (was !== JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re])) { o.rev = S.rev; o.up_at = iso(now); }
           if (k || late) push({ id: C().uid(), l: id, k: k || 'late', s: null, n: null, x: { src: 'file' }, st: '', sn: '', by: m.name, t: iso(now), no: null });
         });
         const from = C().dayOf(now - 7 * 864e5);
@@ -257,6 +271,14 @@
         keep(); fire();
         return Object.assign(delta(rev), { sum: clone(sum) });
       },
+      /** เช็กแล้ว ไม่ต้องเตือนอีก */
+      ok: async function (k, v, rev) {
+        const m = await me(true); k = String(k || ''); v = String(v || ''); const con = k.indexOf('con:') === 0;
+        if (!/^(con:.{1,56}|cut:.{1,40}:\d{4}-\d\d-\d\d)$/.test(k) || (con && !/^\d{4}$/.test(v))) throw fail('ข้อมูลไม่ครบ');
+        read(); S.rev++; S.A = S.A || {}; const old = S.A[k], now = clock(); v = con ? v : '';
+        S.A[k] = { v: old && old.v > v ? old.v : v, by: m.name, at: iso(now), rev: S.rev }; Object.keys(S.A).forEach((x) => { if (Date.parse(S.A[x].at) < now - 30 * 864e5) delete S.A[x]; });
+        keep(); fire(); return delta(rev);
+      },
       match: async function (code, sku, rev) {
         const m = await me(true), c = C().up(code), k = C().up(sku) || null; read();
         if (!c || c.length > 60) throw fail('ไม่มีบาร์โค้ด');
@@ -272,6 +294,7 @@
         if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');
         const c = {};
         if (p.trucks !== undefined) { if (Object.keys(p.trucks).length > 20 || Object.keys(p.trucks).some((k) => k.length > 40 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.trucks[k]))) throw fail('เวลารถต้องเป็นแบบ 13:00'); c.trucks = clone(p.trucks); }
+        if (p.cuts !== undefined) { if (!p.cuts || typeof p.cuts !== 'object' || Array.isArray(p.cuts) || Object.keys(p.cuts).length > 20 || Object.keys(p.cuts).some((k) => k.length > 40 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.cuts[k]))) throw fail('เวลาตัดรอบต้องเป็นแบบ 13:00'); c.cuts = clone(p.cuts); }
         if (p.cartons !== undefined) { if (!Array.isArray(p.cartons) || p.cartons.length > 8 || p.cartons.some((x) => !/^[A-Z0-9]{1,6}$/.test(x))) throw fail('ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 8 ขนาด'); c.cartons = clone(p.cartons); }
         if (p.keep !== undefined) { if (!/^\d{2,3}$/.test(String(p.keep)) || +p.keep < 30 || +p.keep > 180) throw fail('เก็บได้ 30–180 วัน'); c.keep = +p.keep; }
         read(); S.rev++; Object.assign(S.conf, c); keep(); fire(); return delta(rev);
@@ -357,11 +380,16 @@
       send: async function (k, p) {
         read(); const now = clock(), cut = (v, n) => (v === undefined || v === null ? undefined : String(v).slice(0, n)), date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : undefined); S.X = S.X || [];
         if (!S.K) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.K.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound');
+        if (p && Array.isArray(p.look)) {                                       // เลขงานชุดนี้เคยส่งเลขไหนมาแล้ว
+          const runs = {}, seen = {}, add = (c) => { const k = String(c || '').slice(0, -4); if (/\d{4}$/.test(c || '') && look.includes(k)) (runs[k] = runs[k] || new Set()).add(+c.slice(-4)); }, look = p.look.filter(Boolean).slice(0, 20).map((k) => String(k).slice(0, 56));
+          Object.keys(S.L).forEach((k) => add(S.L[k].con)); S.X.filter((b) => Date.parse(b.at) > now - 3 * 864e5).forEach((b) => b.p.labels.forEach((x) => add(x.con)));
+          look.forEach((k) => { if (S.A && S.A['con:' + k]) seen[k] = S.A['con:' + k].v; }); Object.keys(runs).forEach((k) => { runs[k] = Array.from(runs[k]).sort((a, b) => a - b); }); return { runs, seen };
+        }
         if (p) {
           if (!UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ'); if (!Array.isArray(p.labels) || !p.labels.length || p.labels.length > 3000) throw fail('ไฟล์ต้องมี 1–3000 ใบ');
           if (!S.X.some((b) => b.id === p.id)) {
             if (S.X.filter((b) => Date.parse(b.at) > now - 864e5).length >= 40) throw fail('วันนี้ส่งครบ 40 ไฟล์แล้ว โทรหาทีม Outbound');
-            const L = p.labels.map((x) => { const id = C().up(x.id), car = String(x.car || '').trim(), items = tidy(x.items); if (!id || id.length > 60 || !car || car.length > 40 || !items) throw fail('ยังมีใบที่ข้อมูลไม่ครบ'); return clone({ id, code: C().up(x.code || x.id).slice(0, 60), so: cut(x.so, 60), car, lab: cut(x.lab, 40), truck: cut(x.truck, 60), day: date(x.day), items, st: cut(x.st, 10), to: date(x.to), note: cut(x.note, 200) }); });
+            const L = p.labels.map((x) => { const id = C().up(x.id), car = String(x.car || '').trim(), items = tidy(x.items); if (!id || id.length > 60 || !car || car.length > 40 || !items) throw fail('ยังมีใบที่ข้อมูลไม่ครบ'); return clone({ id, code: C().up(x.code || x.id).slice(0, 60), so: cut(x.so, 60), car, lab: cut(x.lab, 40), truck: cut(x.truck, 60), day: date(x.day), items, st: cut(x.st, 10), to: date(x.to), note: cut(x.note, 200), con: conOf(x.con) || undefined }); });
             const names = {}; Object.keys(p.names || {}).forEach((s) => { if (s.trim()) names[C().up(s).slice(0, 60)] = String(p.names[s] || '').trim().slice(0, 160); });
             S.rev++; S.X.push({ id: p.id, at: iso(now), who: String(p.who || '').trim().slice(0, 40), name: String(p.name || '').slice(0, 120), n: L.length, p: { labels: L, names, warn: (p.warn || []).slice(0, 20).map((w) => String(w).slice(0, 200)) } });
             S.X = S.X.filter((b) => Date.parse(b.at) > now - 14 * 864e5).slice(-100);
@@ -369,7 +397,7 @@
           S.K.used = iso(now); keep(); fire();
         }
         const names = {}; Object.keys(S.I).forEach((s) => { if (S.I[s].name) names[s] = S.I[s].name; });
-        return { names, sent: S.X.slice(-8).reverse().map((b) => { const f = S.F.find((x) => x.id === b.id); return { id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, took: f ? f.at : null }; }) };
+        return { names, sent: S.X.slice(-8).reverse().map((b) => { const f = S.F.find((x) => x.id === b.id); return { id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, took: f ? f.at : null }; }), cuts: clone(S.conf.cuts || {}), now: iso(now) };
       },
       onChange: function (fn) {
         subs.push(fn);
