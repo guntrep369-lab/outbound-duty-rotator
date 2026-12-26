@@ -22,9 +22,9 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | logis | skill | tasks | announce | team | setup · โลจิส: send | tag | tell | stat
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | logis | truck | skill | tasks | announce | team | setup · โลจิส: send | tag | truck | tell | stat
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
- *     opts.menus    บัญชีโลจิส: เมนูที่เปิดให้ ['send', 'tag', 'tell', 'stat']
+ *     opts.menus    บัญชีโลจิส: เมนูที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
@@ -68,6 +68,7 @@
     up: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+    bolt: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // วันนี้อยู่บนสุดไม่มีหัวข้อ ที่เหลือแบ่งหมวดตามเรื่องที่ทำ
@@ -79,7 +80,8 @@
     { id: 'remind', label: 'เตือนปิดกะ', icon: 'bell', page: 'remind/', tip: 'มือถือเด้งเตือนเมื่อใกล้เลิกกะแต่ยังไม่มีใครปิดกะ' },
   ] }, { name: 'งานส่งของ', items: [
     { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · เหลือกี่ใบ · วิดีโอโต๊ะแพ็ก' },
-    { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'truck', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
+    { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
+    { id: 'truck', label: 'ใบงานรถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
     { id: 'logis', label: 'งานโลจิส', icon: 'clip', page: 'logis/', tip: 'ใบปะหน้า Best รวมรายการของ · สถานะออเดอร์' },
   ] }, { name: 'ของใช้และรถ', items: [
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
@@ -96,12 +98,13 @@
   var LOGIS = [{ name: 'งานโลจิส', items: [
     { id: 'send', label: 'ส่งไฟล์ออเดอร์', short: 'ส่งไฟล์', icon: 'up', page: 'scan/send.html', tip: 'ส่ง tem ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
     { id: 'tag', label: 'ใบปะหน้า Best', short: 'ใบปะหน้า', icon: 'tag', page: 'logis/', hash: '#tag', tip: 'วาง PDF ของ Best พิมพ์ออกมามีรายการของในใบ' },
+    { id: 'truck', label: 'ใบงานรถบริษัท', short: 'รถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
     { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน', short: 'ยกเลิก', icon: 'ban', page: 'scan/tell.html', tip: 'กดแล้วคลังหยุดให้ทันที' },
     { id: 'stat', label: 'สถานะออเดอร์', short: 'สถานะ', icon: 'check', page: 'logis/', hash: '#stat', tip: 'ใบไหนแพ็กแล้ว ใบไหนยัง' },
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', logis: 'ew-label', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup',
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', logis: 'ew-label', truck: 'ew-load', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup',
     send: 'rs-box', tag: 'item-label', tell: 'rs-carrier', stat: 'tk-ship' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}

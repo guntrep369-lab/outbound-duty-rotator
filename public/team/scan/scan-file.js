@@ -13,6 +13,7 @@
  *     o.queue(ก้อนที่เปิดอยู่) → ยังมีไฟล์จากลิงก์รอรับอีกกี่ไฟล์ (เลขที่ขาดอาจอยู่ในนั้น)
  *     o.runs() → {known, seen} เลขงานที่เคยส่งมาแล้ว (null = ยังไม่รู้) ดู ScanRead.gaps
  *   left() จุดที่ยังติด (เฉพาะขนส่งที่เปิดใช้) · wait() จำนวนใบที่ยังไม่ผ่าน · message() ข้อความส่งกลับให้ 3PL แก้
+ * ScanFile.hand(ตาราง, ชื่อไฟล์) ฝากไฟล์จากหน้าใบงานรถบริษัท (ตัดข้อมูลลูกค้าแล้ว) ข้ามหน้าในแท็บเดียวกัน · hand() หยิบแล้วลบ → {name, mx} | null
  * ScanFile.grids(File) → [ตารางทุกชีต] · near(ชื่อ, {รหัส: ชื่อ}) → [รหัสที่ชื่อคล้าย]
  */
 (function (G) {
@@ -190,5 +191,13 @@
   /** ข้อความทวงเลขงานที่หาย */
   const claim = (list) => list.filter((g) => g.miss.length).map((g) => 'เลขงาน ' + R().spell(g.k, g.miss) + ' รวม ' + g.miss.length + ' งาน').join('\n') + '\nคลังยังไม่ได้รับ ช่วยเช็กว่ามีออเดอร์ตกไหม ถ้ามีส่งไฟล์เพิ่มมาได้เลย';
 
-  G.ScanFile = { create, grids, near, better, claim };
+  const HAND = 'wms:team:scan:hand';
+  function hand(mx, name) {
+    try {
+      if (mx) { G.sessionStorage.setItem(HAND, JSON.stringify({ name, mx, hide: mx.hide || [] })); return true; }
+      const f = JSON.parse(G.sessionStorage.getItem(HAND) || 'null'); G.sessionStorage.removeItem(HAND); if (!f || !Array.isArray(f.mx)) return null; f.mx.hide = f.hide; return f;
+    } catch (e) { return mx ? false : null; }
+  }
+
+  G.ScanFile = { create, grids, near, better, claim, hand };
 })(typeof window !== 'undefined' ? window : globalThis);

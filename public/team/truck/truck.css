@@ -1,0 +1,55 @@
+/* truck.css — ใบงานรถบริษัท · ส่วนจอใช้ของ scan.css ไฟล์นี้มีแค่ตารางคันรถ กล่องข้อความ และหน้าตากระดาษ
+   กระดาษขาวดำเสมอทั้งโหมดสว่างและมืด (เห็นบนจอ = ได้บนกระดาษ) */
+.tk-top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px}
+.tk-top>b{font-size:17px}.tk-top>span b{font-size:17px;font-variant-numeric:tabular-nums}.tk-top .sp{flex:1}
+.tk-do{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--wms-border)}
+.tk-do>div{padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}.tk-do>div+div{border-left:1px solid var(--wms-border)}
+.tk-do h3{margin:0;font-size:15px;display:flex;gap:8px;align-items:baseline}.tk-do h3 span{font-weight:400;font-size:13.5px;color:var(--wms-muted)}
+.tk-do .btn.pri{align-self:flex-start;margin-top:auto}.tk-do p{margin:0;font-size:13.5px;color:var(--wms-muted)}
+.tk-t td{vertical-align:middle;height:44px}.tk-t th.n,.tk-t td.n{text-align:right;font-variant-numeric:tabular-nums}.tk-t input{width:20px;height:20px;margin:0;display:block;accent-color:var(--wms-primary);cursor:pointer}
+.tk-t th:first-child,.tk-t td:first-child{width:1%;padding-right:4px}.tk-t td.car{white-space:nowrap}.tk-t td.car .sc-lk{font-size:15px}.tk-t td.car small{display:inline;margin-left:6px;font-size:13.5px}.tk-t .s{white-space:nowrap;font-size:13.5px}
+.tk-t tr.off td:not(:first-child):not(:last-child){opacity:.5}.tk-t tbody tr:hover td{background:var(--wms-surface2)}.tk-t tr:last-child td{border-bottom:0}
+.tk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--wms-border)}
+.tk-msg{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.55;margin:10px 0 0;padding:12px 14px;border:1px solid var(--wms-border);border-radius:10px;background:var(--wms-surface2);max-height:56vh;overflow:auto}
+.sc-dlg:has(.tk-see){width:min(700px,calc(100vw - 24px));max-width:none}.tk-see{display:grid;gap:14px;margin-top:12px;max-height:62vh;overflow:auto;background:#CBD5E1;padding:14px;border-radius:10px;justify-items:center}.tk-see .tk-lb{box-shadow:0 1px 5px #0004}.tk-see .pg{background:#fff;padding:10mm;width:210mm;box-shadow:0 1px 5px #0004;zoom:.72}
+#t-ask .sc-code{display:block;margin-top:2px}
+.tk-print{display:none}.tk-fit{display:block;position:absolute;left:-9999px;top:0;visibility:hidden}
+
+/* ── ป้ายติดของ ── */
+.tk-lb{--w:150mm;--h:100mm;width:var(--w);height:var(--h);padding:4mm 5mm;background:#fff;color:#000;font-family:var(--wms-font);display:flex;flex-direction:column;overflow:hidden;line-height:1.25;text-align:left}
+.tall .tk-lb{--w:100mm;--h:150mm;padding:4mm}
+.tk-lb .tp{display:flex;gap:4mm;align-items:flex-start;border-bottom:.7mm solid #000;padding-bottom:2mm}
+.tk-lb .car{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 1.5mm}.tk-lb .car small{font-size:13pt;font-weight:700}.tk-lb .car b{font-size:44pt;line-height:.95;font-weight:800}.tk-lb .car b.sm{font-size:20pt;line-height:1.1;overflow-wrap:anywhere}.tk-lb .car span{grid-column:1/-1;font-size:13pt;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tk-lb .at{text-align:right;display:grid;white-space:nowrap}.tk-lb .at b{font-size:32pt;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}.tk-lb .at span{font-size:11pt}.tk-lb .at strong{font-size:15pt}
+.tk-lb .qr{flex:none;width:23mm;height:23mm}.tk-lb .qr svg{width:100%;height:100%;display:block}
+.tall .tk-lb .tp{gap:2.5mm}.tall .tk-lb .car b{font-size:36pt}.tall .tk-lb .car b.sm{font-size:15pt}.tall .tk-lb .at b{font-size:23pt}.tall .tk-lb .qr{width:21mm;height:21mm}
+.tk-lb .so{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 3.5mm;padding:1.2mm 0 .4mm}.tk-lb .so b{font-size:21pt;line-height:1.15;font-weight:800;overflow-wrap:anywhere}.tk-lb .so em{font-style:normal;font-size:12pt;font-weight:800;border:.5mm solid #000;border-radius:1mm;padding:0 2mm}.tk-lb .so span{font-size:12pt;font-weight:700}
+.tk-lb .cu{font-size:10pt;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}.tk-lb .cu b{font-size:11.5pt}.tall .tk-lb .cu{-webkit-line-clamp:4}
+.tk-lb .it{flex:1;min-height:0;overflow:hidden;margin-top:1.8mm}.tk-lb code{font-family:var(--mono);font-size:.92em}.tk-lb p{margin:0}
+.tk-lb .one{display:flex;align-items:stretch;gap:3mm;border:.5mm solid #000;border-radius:1.5mm;padding:2mm 3mm}.tk-lb .one>div{flex:1;min-width:0;align-self:center}.tk-lb .one code{font-weight:700}.tk-lb .one p{font-weight:700;line-height:1.25}.tk-lb .one strong{flex:none;align-self:center;font-size:40pt;line-height:1;font-weight:800;text-align:center}.tk-lb .one strong small{display:block;font-size:12pt}
+.tall .tk-lb .one{flex-direction:column}.tall .tk-lb .one>div{flex:none;align-self:stretch}.tall .tk-lb .one strong{font-size:58pt;margin:auto}
+.tk-lb table{width:100%;border-collapse:collapse}.tk-lb th,.tk-lb td{border:.25mm solid #000;padding:.5mm 1.4mm;text-align:left;vertical-align:middle}.tk-lb th{font-size:8pt;padding:.2mm 1.4mm}.tk-lb td:first-child{white-space:nowrap;width:1%}.tk-lb td:last-child,.tk-lb th:last-child{text-align:center;width:1%;white-space:nowrap}.tk-lb td:last-child{font-weight:800;font-size:1.2em}
+.tk-lb .cut td{padding-block:0}.tk-lb .cut td:last-child{font-size:1.05em}.tk-lb .cut p{line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+
+/* ── A4 ── */
+.tk-a4{width:100%;border-collapse:collapse;color:#000;background:#fff;font-family:var(--wms-font);font-size:10.5pt;line-height:1.4;text-align:left}.tk-a4 td{padding:0;vertical-align:top}.tk-a4 p{margin:0}.tk-a4 thead{display:table-header-group}
+.tk-a4 .team{border:.8mm solid #000;text-align:center;font-size:11pt;padding:.6mm;margin-bottom:1.5mm}.tk-a4 .team b{font-size:15pt;letter-spacing:.6mm}
+.tk-a4 .hd{display:flex;align-items:center;gap:5mm;border-bottom:.8mm solid #000;padding-bottom:1.5mm;margin-bottom:2.5mm}.tk-a4 .hd>div{flex:1}.tk-a4 .hd b{font-size:17pt;line-height:1.2;display:block}.tk-a4 .hd strong{font-size:24pt;line-height:1}.tk-a4 .hd em{font-style:normal;font-weight:700;font-size:13pt}
+.tk-a4 .sum{display:flex;border:.3mm solid #000;margin-bottom:3mm}.tk-a4 .sum>div{padding:1mm 3mm;border-right:.3mm solid #000}.tk-a4 .sum>div:last-child{flex:1;border:0}.tk-a4 .sum small{display:block;font-size:8.5pt}.tk-a4 .sum b{font-size:12pt}
+.tk-a4 .st{break-inside:avoid}.tk-a4 .st>td{padding-bottom:4.5mm}.tk-a4 .sh{display:flex;align-items:center;gap:3mm;border-top:.5mm solid #000;padding-top:1.2mm}.tk-a4 .sh i{font-style:normal;font-weight:800;font-size:13pt;border:.5mm solid #000;border-radius:50%;width:8mm;height:8mm;display:grid;place-items:center;flex:none}.tk-a4 .sh b{flex:1;font-size:13pt}.tk-a4 .sh strong{font-size:17pt;font-variant-numeric:tabular-nums}
+.tk-a4 .ph b{font-size:12.5pt;white-space:pre-wrap}.tk-a4 .jt{font-weight:700}
+.tk-a4 .gd{width:100%;border-collapse:collapse;margin-top:1.2mm;font-size:9.5pt}.tk-a4 .gd th,.tk-a4 .gd td{border:.25mm solid #000;padding:.7mm 1.6mm;vertical-align:middle}.tk-a4 .gd th{font-size:8.5pt;font-weight:600;white-space:nowrap}.tk-a4 .gd .r{width:1%;text-align:right}.tk-a4 .gd .c{width:1%;white-space:nowrap;font-family:var(--mono);font-size:8.5pt}.tk-a4 .gd .q{width:1%;text-align:center;font-weight:800;font-size:12pt}.tk-a4 .gd .k{width:1%}.tk-a4 .gd .k i{display:block;width:4.2mm;height:4.2mm;border:.35mm solid #000;margin:auto}
+.tk-a4 .pay,.tk-a4 .nt{display:flex;gap:3mm;align-items:baseline;padding:1mm 2mm;margin-top:1.2mm}.tk-a4 .pay>span,.tk-a4 .nt>span{flex:1;overflow-wrap:anywhere}.tk-a4 .pay.on{border:.7mm solid #000}.tk-a4 .pay.on span{font-weight:700;font-size:11.5pt}.tk-a4 .pay em{font-style:normal;font-weight:700}
+.tk-a4 .co{display:flex;align-items:center;gap:4mm;margin-bottom:2mm}.tk-a4 .co img{height:16mm;max-width:40mm;object-fit:contain}.tk-a4 .agr{font-size:8.5pt;margin-top:3mm}
+.tk-a4.sg .gd td{height:17mm}.tk-a4.sg .gd td:nth-child(3){min-width:38mm}.tk-a4.sg .gd td:nth-child(n+5){width:27mm}.tk-a4.sg small{font-size:7.5pt}
+
+@media (max-width:1023px){.tk-do{grid-template-columns:1fr}.tk-do>div+div{border-left:0;border-top:1px solid var(--wms-border)}}
+@media (max-width:767px){
+  .tk-t,.tk-t tbody{display:block}.tk-t thead{display:none}.tk-t tr{position:relative;display:flex;flex-wrap:wrap;gap:2px 14px;padding:8px 10px 10px 50px;border-bottom:1px solid var(--wms-border)}
+  .tk-t.sc-t td:nth-child(n){border:0;padding:0;height:auto;width:auto;text-align:left;display:block}.tk-t.sc-t td:first-child{position:absolute;left:12px;top:17px}.tk-t.sc-t td.car{width:100%;min-height:44px;padding-right:132px;display:flex;flex-wrap:wrap;align-items:center;white-space:normal}.tk-t td.car .sc-lk{min-height:44px}.tk-t.sc-t td:last-child{position:absolute;right:10px;top:8px}.tk-t td[data-l]::before{content:attr(data-l) " ";color:var(--wms-muted);font-size:13px}.tk-t.sc-t td.h0{display:none}
+  .tk-t input{width:26px;height:26px}.tk-t .btn,.tk-bar .chip{min-height:44px}.tk-do .btn.pri{align-self:stretch}.tk-see .tk-lb{zoom:.5}.tk-see .pg{zoom:.33}#t-name{max-width:32vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+@media print{
+  html[data-sheet=tk] body>*:not(.tk-print){display:none!important}html[data-sheet=tk],html[data-sheet=tk] body{background:#fff;margin:0;padding:0;min-height:0}
+  html[data-sheet=tk] .tk-print{display:block;position:static;visibility:visible}.tk-print .tk-lb+.tk-lb,.tk-print .tk-a4+.tk-a4{break-before:page}.tk-print .tk-lb{break-inside:avoid;height:calc(var(--h) - .4mm)}
+}

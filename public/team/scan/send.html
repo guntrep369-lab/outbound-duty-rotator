@@ -113,6 +113,7 @@ body{margin:0}
     const a = me ? me.api : G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
     try { got(await a.send()); } catch (e) { $('x-err').innerHTML = strip(e.message); return; }
     api = a; $('x-err').innerHTML = ''; $('x-all').hidden = false; $('x-demo').hidden = !DEMO; $('x-tem').addEventListener('click', () => take(async () => [G.ScanDemo.tem(today())], 'tem-ตัวอย่าง.xlsx'));
+    const f = me && F.hand(); if (f) take(async () => [f.mx], f.name);      // มาจากหน้าใบงานรถบริษัท
   }
   start(); G.addEventListener('hashchange', () => location.reload());
 })(window);

@@ -252,8 +252,8 @@ describe('หน้าส่งมอบด่วน (team/pickup/index.html)', 
 describe('เมนูแอปทีม', () => {
   const shell = read('team/team-shell.js');
   it('ส่งมอบด่วนอยู่ในเมนู (หน้าจอใหญ่ + แผ่นเมนูบนมือถือ) ไม่แย่งแท็บล่าง', () => {
-    expect(shell).toContain("{ id: 'pickup', label: 'ส่งมอบด่วน', icon: 'truck', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' }");
-    expect(shell).toMatch(/\n {4}truck: '<path /);
+    expect(shell).toContain("{ id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' }");
+    expect(shell).toMatch(/\n {4}bolt: '<path /);
     expect(shell).toContain("var TABS = [item('home'), item('shiftlog')];");
     expect(shell.indexOf("{ id: 'shiftlog'")).toBeLessThan(shell.indexOf("{ id: 'pickup'"));
     expect(shell).toMatch(/name: 'งานส่งของ', items: \[\s*\{ id: 'scan'.*\n\s*\{ id: 'pickup'/);

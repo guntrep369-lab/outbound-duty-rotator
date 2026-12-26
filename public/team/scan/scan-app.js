@@ -252,6 +252,7 @@
     setInterval(tick, 500);
     if (A.can && !A.st.name) askStation(true);
     if (mine) A.y.flush().then(() => { if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
+    if (A.can && A.view === 'file') A.y.flush().catch(() => {}).then(head.hand);
     A.cam.auto();
   }
   G.ScanApp = A;

@@ -14,7 +14,7 @@ beforeAll(async () => {
   pg = await teamPg([[HEAD, 'h@x.co'], [LEAD, 'l@x.co'], [STAFF, 's@x.co'], [VIEW, 'v@x.co'], [LOG, 'g@x.co'], [OFF, 'x@x.co'], [NEW, 'n@x.co']], { storage: true });
   await pg.as('owner');
   for (const [u, r] of [[HEAD, 'head'], [LEAD, 'lead'], [STAFF, 'staff'], [VIEW, 'viewer']]) await pg.q('insert into public.team_members (user_id, email, name, role) values ($1, $2, $3, $4)', [u, r + '@x.co', r, r]);
-  for (const u of [LOG, OFF]) { await call(u, "public.team_request('โลจิส')"); await call(HEAD, 'public.team_logis_set($1, $2, $3, $4)', [u, '', ['send', 'tag', 'tell', 'stat'], u === LOG]); }
+  for (const u of [LOG, OFF]) { await call(u, "public.team_request('โลจิส')"); await call(HEAD, 'public.team_logis_set($1, $2, $3, $4)', [u, '', ['send', 'tag', 'truck', 'tell', 'stat'], u === LOG]); }
   // ของในทีมที่ต้องไม่หลุดไปถึงโลจิส
   await call(HEAD, `public.kv_save('[{"k":"roster/employees","v":[{"name":"ลับ"}],"base":0}]')`);
   await call(HEAD, 'public.scan_load($1, 0)', [{ id: uuid(), name: 'a', labels: [{ id: 'K1', code: 'K1', so: 'S1', car: 'KEX', note: 'โน้ตลับ', items: [{ s: 'BED5', q: 1 }] }], names: { BED5: 'ที่นอน' } }]);

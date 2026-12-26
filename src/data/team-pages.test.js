@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|send|tell)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|truck|send|tell)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -448,12 +448,12 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     const sheetHeads = (o) => [...S.sheetHtml({ base: BASE, ...o }).matchAll(/class="tsh-gh">([^<]+)</g)].map((m) => m[1]);
     const sideHeads = (o) => [...S.html({ base: BASE, ...o }).matchAll(/class="tsh-h">([^<]+)</g)].map((m) => m[1]);
     const boss = { role: 'head', head: true }, five = ['งานกะ', 'งานส่งของ', 'ของใช้และรถ', 'ทีม', 'หัวหน้า'];
-    expect(names({ role: 'staff' })).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'งานโลจิส', 'คลังของใช้', 'พาสปอร์ตทักษะ']);
-    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'งานโลจิส', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'งานหัวหน้า', 'ตั้งค่า']);
+    expect(names({ role: 'staff' })).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'ใบงานรถบริษัท', 'งานโลจิส', 'คลังของใช้', 'พาสปอร์ตทักษะ']);
+    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'ใบงานรถบริษัท', 'งานโลจิส', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'งานหัวหน้า', 'ตั้งค่า']);
     expect(sheetHeads(boss)).toEqual(five); expect(sideHeads(boss)).toEqual(five);
     expect(sheetHeads({ role: 'staff' })).toEqual(five.slice(0, 4)); expect(sideHeads({ role: 'staff' })).toEqual(five.slice(0, 4));
     const side = [...S.html({ base: BASE, ...boss }).matchAll(/data-mod="(\w+)"/g)].map((m) => m[1]);
-    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'scan', 'pickup', 'logis', 'store', 'fuel', 'skill', 'announce', 'team', 'tasks', 'setup']);
+    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'scan', 'pickup', 'truck', 'logis', 'store', 'fuel', 'skill', 'announce', 'team', 'tasks', 'setup']);
     const head = S.sheetHtml({ base: BASE, ...boss }), phone = head + S.tabsHtml({ base: BASE, ...boss });
     for (const id of side) expect(phone, id).toMatch(id === 'home' ? /data-tab="home"/ : new RegExp(id + '/"|#' + id + '"'));
     // รูปในช่องมีไฟล์จริงทุกช่อง
@@ -472,7 +472,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
       expect(h).not.toMatch(/roster\/|shiftlog\/|store\/|fuel\/|skill\/|pickup\/|remind\/|announce\/|#team|#setup|#tasks|tell\.html|#tag|tsh-badge/);
     }
     expect(S.html({ ...o, menus: [] })).not.toContain('data-mod=');
-    for (const m of S.sheetHtml({ ...o, menus: ['send', 'tag', 'tell', 'stat'] }).matchAll(/class="tsh-ic"><img src="[^"]*\/art\/([^"]+)"/g)) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', m[1])), m[1]).toBe(true);
+    for (const m of S.sheetHtml({ ...o, menus: ['send', 'tag', 'truck', 'tell', 'stat'] }).matchAll(/class="tsh-ic"><img src="[^"]*\/art\/([^"]+)"/g)) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', m[1])), m[1]).toBe(true);
   });
 
   it('ติดตั้งแอป: เก็บหน้าต่างติดตั้งของเบราว์เซอร์ไว้ (ไม่เด้งเอง) แล้วขึ้นจุดเขียวที่ปุ่มเมนู จนกว่าจะติดตั้ง', () => {
@@ -605,12 +605,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 12 หน้าของแอปทีม (งานโลจิส ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 13 หน้าของแอปทีม (งานโลจิส ใบงานรถบริษัท ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['announce/index.html', 'fuel/index.html', 'index.html', 'logis/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['announce/index.html', 'fuel/index.html', 'index.html', 'logis/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html', 'truck/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

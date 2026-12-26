@@ -22,7 +22,7 @@
   'use strict';
 
   var CACHE = 'wms:team:me';
-  var LOGIS_PAGES = { logis: ['tag', 'stat'], send: ['send'], tell: ['tell'] };   // หน้า → เมนูที่เปิดหน้านี้ได้
+  var LOGIS_PAGES = { logis: ['tag', 'stat'], truck: ['truck'], send: ['send'], tell: ['tell'] };   // หน้า → เมนูที่เปิดหน้านี้ได้
   var doc = G.document, html = doc.documentElement;
   var script = doc.currentScript;
   var page = (script && script.getAttribute('data-page')) || '';

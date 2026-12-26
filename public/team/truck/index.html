@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ใบงานรถบริษัท — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="../scan/scan.css">
+<link rel="stylesheet" href="truck.css">
+<!-- ใบงานรถบริษัท — วางเทมเพลตครั้งเดียว ได้ป้ายติดของ ใบงานคนรถ ข้อความแจ้งงาน · ข้อมูลลูกค้าอยู่ในแท็บนี้เท่านั้น ไม่ขึ้นฐาน
+     ใช้ได้ทั้งคนในทีมและบัญชีโลจิส (เมนู truck) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="truck"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+<style id="t-page"></style>
+</head>
+<body data-wms-module="truck">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+
+  <div class="mod-head">
+    <div class="sc-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ew-load.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>ใบงานรถบริษัท</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>วางเทมเพลตรถบริษัทครั้งเดียว ได้ป้ายติดของ ใบงานคนรถ และข้อความแจ้งงาน ·
+            ชื่อ เบอร์ ที่อยู่ลูกค้า อยู่ในแท็บนี้เท่านั้น ไม่ส่งขึ้นระบบ ปิดแท็บแล้วหาย</p>
+        </div>
+      </div>
+      <div class="sc-tools"><span id="t-name" class="muted"></span></div>
+    </div>
+  </div>
+
+  <div class="sc-main" role="main" data-main>
+    <p id="sc-load" class="muted pad">กำลังเปิด…</p>
+    <section id="t-main" class="sc-page" aria-label="ใบงานรถบริษัท" hidden>
+      <label class="sc-dz" id="t-drop"><b>ลากเทมเพลตรถบริษัทมาวาง กดเลือก หรือกด Ctrl+V</b><span id="t-help">ใช้ไฟล์เดิมที่โลจิสทำทุกวันได้เลย</span><input type="file" id="t-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์เทมเพลตรถบริษัท"></label>
+      <div class="sc-row" id="t-demo" hidden><button type="button" class="btn sm" data-act="demo">ลองไฟล์ตัวอย่าง</button><button type="button" class="btn sm" id="t-again" data-act="again" hidden>ลองไฟล์รอบสองที่เวลานัดเปลี่ยน</button></div>
+      <div id="t-err" role="alert"></div>
+      <div class="pan" id="t-top"></div>
+      <div class="pan" id="t-ask"></div>
+      <div class="pan" id="t-list"></div>
+    </section>
+  </div>
+</div>
+</div>
+
+<dialog id="sc-dlg" class="sc-dlg" aria-labelledby="sc-dt"></dialog>
+<div id="sc-toast" class="sc-toast" role="status"></div>
+<div id="t-print" class="tk-print" aria-hidden="true"></div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
+<script src="truck-read.js"></script>
+<script src="truck-docs.js"></script>
+<script src="truck-demo.js"></script>
+<script src="truck-app.js"></script>
+</body>
+</html>

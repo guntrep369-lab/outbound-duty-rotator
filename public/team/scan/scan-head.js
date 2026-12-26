@@ -256,7 +256,10 @@
     /** เปิดมาจากแท็บส่งผิดในสมุดกะ (#find=เลขออเดอร์) */
     const seek = (code) => { $('a-q').value = code; looking = false; find().then(() => { if (!looking) $('a-find').scrollIntoView({ block: 'start' }); }); };      // หลายกล่อง = พาไปที่รายการ
 
-    return { match, story, closed, submit, look, seek, told, alerts,
+    /** มาจากหน้าใบงานรถบริษัท: ไฟล์เดียวกัน อ่านให้เลย */
+    const hand = () => { const f = G.ScanFile.hand(); if (f) take(async () => [f.mx], f.name); };
+
+    return { match, story, closed, submit, look, seek, told, alerts, hand,
       act: (k, b) => { if (ACT[k]) ACT[k](b); },
       paint: (v) => { if (v === 'all') { sum(); todo(); table(); $('a-chatp').hidden = !A.lead; if (A.lead) drawTold(); if (!$('a-chatr').innerHTML) chat(); } else if (v === 'file') { drawBox(); drawLast(); $('f-demo').hidden = $('f-tem').hidden = $('f-van').hidden = !A.demo; } else if (v === 'set') { setup(); drawLink('send'); drawLink('tell'); } } };
   }

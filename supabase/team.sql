@@ -39,12 +39,12 @@ create table if not exists public.team_requests (
   at      timestamptz not null default now()
 );
 
--- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์
+-- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · truck ใบงานรถบริษัท (ทำในเบราว์เซอร์ ฐานไม่มีข้อมูล) · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์
 create table if not exists public.team_logis (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email   text not null,
   name    text not null default '',
-  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'tell', 'stat']),
+  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat']),
   active  boolean not null default true,
   pw_temp boolean not null default false,
   at      timestamptz not null default now(),
@@ -292,8 +292,8 @@ language plpgsql security definer set search_path = '' as $$
 declare who text := public.team_need_head(); r public.team_requests; nm text := left(btrim(coalesce(p_name, '')), 40); m text[];
 begin
   if exists (select 1 from public.team_members where user_id = p_user) then raise exception 'บัญชีนี้อยู่ในทีมแล้ว' using errcode = 'P0001'; end if;
-  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'tell', 'stat'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'tell', 'stat'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
+  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'truck', 'tell', 'stat'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'truck', 'tell', 'stat'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
   update public.team_logis g set name = coalesce(nullif(nm, ''), g.name), menus = m, active = coalesce(p_active, g.active), at = now(), by = who where g.user_id = p_user;
   if found then return; end if;
   select * into r from public.team_requests where user_id = p_user;

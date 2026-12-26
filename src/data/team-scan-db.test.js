@@ -10,7 +10,7 @@ import '../../public/team/scan/scan-db.js';
 
 const C = globalThis.ScanCore, D = globalThis.ScanDB;
 const HEAD = '00000000-0000-4000-8000-000000000001', LEAD = '00000000-0000-4000-8000-000000000002', STAFF = '00000000-0000-4000-8000-000000000003', VIEW = '00000000-0000-4000-8000-000000000004', OUT = '00000000-0000-4000-8000-000000000005', LOG = '00000000-0000-4000-8000-000000000006';
-const logi = { name: 'โลจิส นิด', menus: ['send', 'tag', 'tell', 'stat'], active: true, pw_temp: false };                 // บัญชีโลจิส ไม่ได้อยู่ในทีม
+const logi = { name: 'โลจิส นิด', menus: ['send', 'tag', 'truck', 'tell', 'stat'], active: true, pw_temp: false };                 // บัญชีโลจิส ไม่ได้อยู่ในทีม
 const WHO = { [HEAD]: ['head', 'หัวหน้า ก'], [LEAD]: ['lead', 'กะเช้า ข'], [STAFF]: ['staff', 'น้อง ค'], [VIEW]: ['viewer', 'ดู ง'] };
 
 let pg, real, demo, uid = HEAD, now = 0;
@@ -396,7 +396,7 @@ describe('บัญชีโลจิส (ล็อกอินแทนกา�
     expect((await mine((a) => a.account().send({ look: [] })))).toEqual({ runs: {}, seen: {} }); expect((await sync([])).inbox.find((x) => x.id === f.id).who).toBe('โลจิส นิด');
     await load([L('Q910', { PIL: 1 })]); const t = await mine((a) => a.account().tell({ id: '10000000-0000-4000-8000-000000000001', who: 'ปลอมชื่อ', act: 'cancel', codes: ['Q910'] })); expect(t.res).toEqual([{ c: 'Q910', r: 'stop', n: 1 }]); expect(t.list.find((x) => x.c === 'Q910').who).toBe('โลจิส นิด');
     for (const [m, on] of [[['tag', 'stat'], true], [['send', 'tell'], false]]) { await menus(m, on); expect(await mine((a) => a.account().send())).toMatchObject({ code: '42501' }); expect(await mine((a) => a.account().tell())).toMatchObject({ code: '42501' }); }
-    await menus(['send', 'tag', 'tell', 'stat']); for (const u of [HEAD, STAFF, VIEW, OUT]) { expect(await as(u, () => both((a) => a.account().send())), u).toMatchObject({ code: '42501' }); expect(await as(u, () => both((a) => a.account().tell())), u).toMatchObject({ code: '42501' }); }
+    await menus(['send', 'tag', 'truck', 'tell', 'stat']); for (const u of [HEAD, STAFF, VIEW, OUT]) { expect(await as(u, () => both((a) => a.account().send())), u).toMatchObject({ code: '42501' }); expect(await as(u, () => both((a) => a.account().tell())), u).toMatchObject({ code: '42501' }); }
   });
   it('สถานะออเดอร์: เห็นไฟล์ที่ยังไม่รับด้วย · เอาเฉพาะที่เปลี่ยน · ของในใบมีแค่ Best · ไม่มีชื่อคน เครื่อง หรือเหตุผลภายใน', async () => {
     await load([L('Q920', { PIL: 1 }, { car: 'Best' }), L('Q921', { PIL: 1 }), L('Q922', { PIL: 1 }), L('Q923', { PIL: 1 }, { st: 'post', to: '2030-01-02' })]); await sync([ev('open', 'Q921'), ev('ok', 'Q921', { s: 'PIL' }), ev('done', 'Q921'), ev('open', 'Q922'), ev('hold', 'Q922', { x: { why: 'รอหัวหน้า' } })]);
@@ -410,7 +410,7 @@ describe('บัญชีโลจิส (ล็อกอินแทนกา�
     await menus(['tag']); let r = await mine((x) => x.logis(0, [])); expect(new Set(r.labels.map((x) => x.car))).toEqual(new Set(['Best'])); expect(r.inbox.every((i) => i.labels.every((l) => l.car === 'Best'))).toBe(true); expect(r.items.length).toBeGreaterThan(0);
     await menus(['stat']); r = await mine((x) => x.logis(0, [])); expect(r.labels.some((x) => x.car === 'KEX')).toBe(true); expect(JSON.stringify(r)).not.toContain('"q"'); expect(r.items).toEqual([]); expect(r.inbox.every((i) => !Object.keys(i.names).length)).toBe(true);
     for (const [m, on] of [[['send', 'tell'], true], [['tag', 'stat'], false], [[], true]]) { await menus(m, on); expect(await mine((x) => x.logis(0, []))).toMatchObject({ code: '42501' }); }
-    await menus(['send', 'tag', 'tell', 'stat']); expect(await as(OUT, () => both((x) => x.logis(0, [])))).toMatchObject({ code: '42501' }); for (const u of [HEAD, VIEW]) expect((await as(u, () => both((x) => x.logis(0, [])))).labels.length).toBeGreaterThan(3);
+    await menus(['send', 'tag', 'truck', 'tell', 'stat']); expect(await as(OUT, () => both((x) => x.logis(0, [])))).toMatchObject({ code: '42501' }); for (const u of [HEAD, VIEW]) expect((await as(u, () => both((x) => x.logis(0, [])))).labels.length).toBeGreaterThan(3);
   });
   it('บัญชีโลจิสเรียกอย่างอื่นของยิงตรวจไม่ได้เลย', async () => {
     const no = [(a) => a.sync(0, []), (a) => a.sync(0, [ev('open', 'Q901')]), (a) => a.load({ id: C.uid(), name: 'x', labels: [L('Q999', { PIL: 1 })] }, 0), (a) => a.inbox(C.uid()), (a) => a.link(), (a) => a.tellLink(), (a) => a.note({ op: 'undo', b: 'x', c: 'x' }, 0), (a) => a.pick({ op: 'new', sheets: [] }, 0)];

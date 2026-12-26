@@ -35,7 +35,7 @@
   var ROLES = ['head', 'lead', 'staff', 'viewer'];
   var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
   /** เมนูของบัญชีโลจิส ตามลำดับที่ขึ้น (check ใน team_logis) */
-  var LOGIS = [{ id: 'send', label: 'ส่งไฟล์ออเดอร์' }, { id: 'tag', label: 'ใบปะหน้า Best' }, { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน' }, { id: 'stat', label: 'สถานะออเดอร์' }];
+  var LOGIS = [{ id: 'send', label: 'ส่งไฟล์ออเดอร์' }, { id: 'tag', label: 'ใบปะหน้า Best' }, { id: 'truck', label: 'ใบงานรถบริษัท' }, { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน' }, { id: 'stat', label: 'สถานะออเดอร์' }];
   /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
   function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
   function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }

@@ -1144,7 +1144,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 
   /** บัญชีโลจิสไม่มีหน้าในแอปนี้ — ไปเมนูที่มา (next=) ถ้าเปิดให้อยู่ ไม่งั้นเมนูแรกที่หัวหน้าติ๊กไว้ */
   function logisHome(lg) {
-    var to = { send: 'scan/send.html' + Q, tag: 'logis/' + Q + '#tag', tell: 'scan/tell.html' + Q, stat: 'logis/' + Q + '#stat' }, nx = (/[?&]next=(send|tell)(?:&|$)/.exec(location.search) || [])[1];
+    var to = { send: 'scan/send.html' + Q, tag: 'logis/' + Q + '#tag', truck: 'truck/' + Q, tell: 'scan/tell.html' + Q, stat: 'logis/' + Q + '#stat' }, nx = (/[?&]next=(send|truck|tell)(?:&|$)/.exec(location.search) || [])[1];
     var first = lg.menus.indexOf(nx) >= 0 ? nx : T.LOGIS.map(function (x) { return x.id; }).filter(function (id) { return lg.menus.indexOf(id) >= 0; })[0];
     try { localStorage.setItem('wms:team:me', JSON.stringify({ uid: sess.uid, email: sess.email, name: lg.name || sess.email, role: 'logis', menus: lg.menus, mode: db.mode === 'live' ? 'live' : 'demo' })); } catch (e) {}
     location.replace(to[first]);
@@ -1171,7 +1171,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|truck|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
         location.replace(nx[1] === 'send' ? 'scan/' + Q + '#file' : nx[1] === 'tell' ? 'scan/' + Q + '#all' : nx[1] + '/' + Q + at); return;
