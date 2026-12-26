@@ -6,6 +6,8 @@
  * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 3 ปุ่ม วันนี้ · เมนู (ปุ่มกลมใหญ่ตรงกลาง) · สมุดกะ
  *   "เมนู" เปิดแผ่นจากล่าง: ชื่อ / รูปของฉัน · ช่องรูปให้เลือกหน้า (ทุกหน้าที่ไม่อยู่ในแถบล่าง) · สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
  *   ตารางกะอยู่ในแผ่นเมนู ไม่อยู่แถบล่าง — หัวหน้าใช้เป็นหลัก น้องเห็นกะตัวเองในหน้าวันนี้อยู่แล้ว
+ * เมนูแบ่งเป็นหมวด (GROUPS) ใช้ชุดเดียวกันทั้งเมนูข้างกับแผ่นเมนู: งานกะ · งานส่งของ · ของใช้และรถ · ทีม · หัวหน้า — หมวดที่คนนั้นไม่มีเมนูเลยไม่ขึ้นหัวข้อ
+ * บัญชีโลจิส (role = 'logis'): เห็นเฉพาะเมนูที่หัวหน้าติ๊กให้ (opts.menus) มือถืออยู่ในแถบล่างครบทุกเมนู · ไม่เห็นหน้าอื่นของทีมเลย
  *   ติดตั้งแอป: Chrome / Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ (beforeinstallprompt) · iPhone บอกวิธีกดแชร์
  * สีหน้าจอ อัตโนมัติ / สว่าง / มืด: มือถืออยู่ในแผ่นเมนู (กดวนทีละแบบ) · จอคอมอยู่ท้ายเมนูข้าง (ปุ่มรูปเล็ก 3 ปุ่ม)
  *   เก็บใน wms:team:theme ของเครื่องนี้ (ไม่มี = อัตโนมัติ ตามที่ตั้งในเครื่อง) · สีอยู่ใน team-dark.css
@@ -20,8 +22,9 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | skill | tasks | announce | team | setup
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | logis | skill | tasks | announce | team | setup · โลจิส: send | tag | tell | stat
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
+ *     opts.menus    บัญชีโลจิส: เมนูที่เปิดให้ ['send', 'tag', 'tell', 'stat']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
@@ -61,27 +64,45 @@
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/>',
     horn: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    clip: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    up: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+    tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+    ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
-  // งาน (หน้า) ขึ้นก่อน แล้วค่อยเรื่องของทีม — เส้นคั่นระหว่างสองกลุ่ม
-  var ITEMS = [
+  // วันนี้อยู่บนสุดไม่มีหัวข้อ ที่เหลือแบ่งหมวดตามเรื่องที่ทำ
+  var GROUPS = [{ name: '', items: [
     { id: 'home', label: 'วันนี้', icon: 'sun', tip: 'ใครเข้ากะ · ใครลา · งานค้าง · ออเดอร์วันนี้' },
+  ] }, { name: 'งานกะ', items: [
     { id: 'roster', label: 'ตารางกะ', icon: 'calendar', page: 'roster/', tip: 'กะ · คาบ · วันลา · OS เสริม · KPI' },
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
-    { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'truck', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
-    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · เหลือกี่ใบ · วิดีโอโต๊ะแพ็ก' },
     { id: 'remind', label: 'เตือนปิดกะ', icon: 'bell', page: 'remind/', tip: 'มือถือเด้งเตือนเมื่อใกล้เลิกกะแต่ยังไม่มีใครปิดกะ' },
+  ] }, { name: 'งานส่งของ', items: [
+    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · เหลือกี่ใบ · วิดีโอโต๊ะแพ็ก' },
+    { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'truck', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
+    { id: 'logis', label: 'งานโลจิส', icon: 'clip', page: 'logis/', tip: 'ใบปะหน้า Best รวมรายการของ · สถานะออเดอร์' },
+  ] }, { name: 'ของใช้และรถ', items: [
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
+  ] }, { name: 'ทีม', items: [
     { id: 'skill', label: 'พาสปอร์ตทักษะ', icon: 'award', page: 'skill/', tip: 'ใครทำงานไหนเป็น · แสตมป์ · แต้มแลกของ' },
     { id: 'announce', label: 'ประกาศทีม', icon: 'horn', page: 'announce/', head: true, tip: 'เขียนประกาศ · ใครอ่านแล้ว · เตือนซ้ำ' },
-    { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
-    { sep: true },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
+  ] }, { name: 'หัวหน้า', items: [
+    { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
-  ];
+  ] }];
+  // บัญชีโลจิส — short = ชื่อในแถบล่างมือถือ
+  var LOGIS = [{ name: 'งานโลจิส', items: [
+    { id: 'send', label: 'ส่งไฟล์ออเดอร์', short: 'ส่งไฟล์', icon: 'up', page: 'scan/send.html', tip: 'ส่ง tem ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
+    { id: 'tag', label: 'ใบปะหน้า Best', short: 'ใบปะหน้า', icon: 'tag', page: 'logis/', hash: '#tag', tip: 'วาง PDF ของ Best พิมพ์ออกมามีรายการของในใบ' },
+    { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน', short: 'ยกเลิก', icon: 'ban', page: 'scan/tell.html', tip: 'กดแล้วคลังหยุดให้ทันที' },
+    { id: 'stat', label: 'สถานะออเดอร์', short: 'สถานะ', icon: 'check', page: 'logis/', hash: '#stat', tip: 'ใบไหนแพ็กแล้ว ใบไหนยัง' },
+  ] }];
+  var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', logis: 'ew-label', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup',
+    send: 'rs-box', tag: 'item-label', tell: 'rs-carrier', stat: 'tk-ship' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
@@ -132,7 +153,7 @@
   /** ลิงก์ของเมนู — หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่ */
   function hrefOf(o, it) {
     var base = o.base || './', q = o.q || '';
-    return it.page ? base + it.page + q : o.inPage ? '#' + it.id : base + q + (it.hash || '');
+    return it.page ? base + it.page + q + (it.hash || '') : o.inPage ? '#' + it.id : base + q + (it.hash || '');
   }
 
   /** งานค้างในสมุดกะ — นับจากข้อมูลในเครื่อง (หน้าตารางกะ / สมุดกะเก็บไว้ทุกครั้งที่ซิงก์) */
@@ -184,14 +205,20 @@
   }
 
   /** เมนูนี้คนนี้เห็นไหม — ประกาศทีม / งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม · เติมน้ำมัน พนักงานเห็นเฉพาะคนในรายชื่อ */
-  function shown(it, o) { return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.fuel && o.role === 'staff' && !fuelMe().listed); }
+  function shown(it, o) {
+    if (o.role === 'logis') return (o.menus || []).indexOf(it.id) >= 0;
+    return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.fuel && o.role === 'staff' && !fuelMe().listed);
+  }
+  /** หมวดที่คนนี้เห็น พร้อมเมนูในหมวด — หมวดว่างตัดทิ้ง */
+  function groupsOf(o) {
+    return (o.role === 'logis' ? LOGIS : GROUPS).map(function (g) { return { name: g.name, items: g.items.filter(function (it) { return shown(it, o); }) }; })
+      .filter(function (g) { return g.items.length; });
+  }
   function html(o) {
     var base = o.base || './', q = o.q || '', logo = o.logo || new URL('../wms-logo.png', base).href;
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), tc = o.head ? taskCount() : { n: 0, late: 0 };
     drawn = sig(o);
-    var rows = ITEMS.map(function (it) {
-      if (it.sep) return '<div class="tsh-sep" role="separator"></div>';
-      if (!shown(it, o)) return '';
+    var row = function (it) {
       // หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
       var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
@@ -202,7 +229,8 @@
       var on = it.id === o.active;
       var attrs = on ? 'class="sysmod active" aria-current="page"' : 'class="sysmod" href="' + esc(href) + '"';
       return '<a ' + attrs + ' data-mod="' + it.id + '" title="' + esc(it.tip) + '">' + icon(it.icon, 'sysmod-ic') + '<span>' + esc(it.label) + '</span>' + b + '</a>';
-    }).join('');
+    };
+    var rows = groupsOf(o).map(function (g) { return (g.name ? '<div class="tsh-h">' + g.name + '</div>' : '') + g.items.map(row).join(''); }).join('');
     var chips = (o.demo ? '<span class="tsh-chip" title="ข้อมูลอยู่ในเครื่องนี้เท่านั้น">ซ้อม</span>' : '') +
       (o.offline ? '<span class="tsh-chip off" title="ใช้สิทธิ์ที่จำไว้ในเครื่องนี้ แก้แล้วเก็บในเครื่อง ต่อเน็ตได้แล้วส่งขึ้นเอง">ออฟไลน์</span>' : '') +
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
@@ -272,9 +300,8 @@
   /* ── มือถือ: เมนูล่าง 3 ปุ่ม + แผ่นเมนู (จอคอมซ่อนทั้งคู่ ใช้เมนูข้างเหมือนเดิม) ── */
   function item(id) { return ITEMS.filter(function (it) { return it.id === id; })[0]; }
   var TABS = [item('home'), item('shiftlog')];
-  // ช่องในแผ่นเมนู ตามลำดับนี้ — หัวหน้าเห็นสองกลุ่ม · คนอื่นเห็นรวมกลุ่มเดียว
-  var DAILY = ['pickup', 'scan', 'store', 'skill', 'remind', 'fuel'].map(item);
-  var HEADS = ['roster', 'announce', 'tasks', 'team', 'setup'].map(item);
+  /** ปุ่มในแถบล่าง — ทีม: วันนี้ + สมุดกะ (เมนูอยู่กลาง) · โลจิส: เมนูของเขาทั้งหมด (เมนูอยู่ท้าย) */
+  function tabsOf(o) { return o.role === 'logis' ? LOGIS[0].items.filter(function (it) { return shown(it, o); }) : TABS; }
   var HOW_IOS = 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) → เลื่อนหา "เพิ่มไปยังหน้าจอโฮม" → กด "เพิ่ม"';
   var HOW_OTHER = 'กดเมนู ⋮ ของเบราว์เซอร์ (มุมขวาบน) → เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"';
   var tabsEl = null, sheetEl = null, sheetOpen = false, installEvt = null;
@@ -294,7 +321,8 @@
   }
   /** เลขรวมบนปุ่มเมนู — ของใกล้หมดนับเฉพาะหัวหน้า (คนอื่นสั่งซื้อไม่ได้ เลขจะค้างอยู่ตลอด) · งานค้างมีเลขที่ปุ่มสมุดกะแล้ว */
   function menuCount(o) {
-    return DAILY.concat(HEADS).reduce(function (a, it) {
+    if (o.role === 'logis') return { n: 0, late: 0 };
+    return ITEMS.reduce(function (a, it) {
       if (!shown(it, o) || (it.id === 'store' && !o.head)) return a;
       var c = countOf(it, o);
       return { n: a.n + c.n, late: a.late + c.late };
@@ -303,9 +331,11 @@
   function tabHtml(o, it) {
     var on = it.id === o.active, oc = it.id === 'shiftlog' ? openCount() : { n: 0, oldest: '' };
     return '<a class="tsh-tab' + (on ? ' on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' href="' + esc(hrefOf(o, it)) + '" data-tab="' + it.id + '">' +
-      '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.label) + '</span>' + tbadge(oc.n, ageDays(oc.oldest, new Date()) >= 2) + '</a>';
+      '<i class="tsh-pill">' + icon(it.icon, '') + '</i><span>' + esc(it.short || it.label) + '</span>' + tbadge(oc.n, ageDays(oc.oldest, new Date()) >= 2) + '</a>';
   }
   function tabsHtml(o) {
+    if (o.role === 'logis') return tabsOf(o).map(function (it) { return tabHtml(o, it); }).join('') +
+      '<button type="button" class="tsh-tab" data-tsh="menu" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '"><i class="tsh-pill">' + icon('grid', '') + '</i><span>เมนู</span></button>';
     var mc = menuCount(o), on = !!o.active && !TABS.some(function (it) { return it.id === o.active; });
     return tabHtml(o, TABS[0]) +
       '<button type="button" class="tsh-tab tsh-mid' + (on ? ' on' : '') + '" data-tsh="menu" aria-haspopup="dialog" aria-expanded="' + sheetOpen + '">' +
@@ -323,11 +353,14 @@
     return '<div class="tsh-gh">' + title + '</div><div class="tsh-grid">' + list.map(function (it) { return tileHtml(o, it); }).join('') + '</div>';
   }
   function sheetHtml(o) {
-    var base = o.base || './', see = function (it) { return shown(it, o); };
+    var base = o.base || './';
     var chips = (o.demo ? '<span class="tsh-chip">โหมดซ้อม</span>' : '') + (o.offline ? '<span class="tsh-chip off">ออฟไลน์</span>' : '') +
       (o.role === 'viewer' ? '<span class="tsh-chip ro">ดูอย่างเดียว</span>' : '');
-    var pages = o.head ? gridHtml(o, 'งานประจำวัน', DAILY.filter(see)) + gridHtml(o, 'ของหัวหน้า', HEADS.filter(see)) :
-      gridHtml(o, 'เลือกหน้าที่จะไป', DAILY.concat(HEADS).filter(see));
+    // หมวดเดียวกับเมนูข้าง — ทีม: ไม่ซ้ำกับปุ่มในแถบล่าง (วันนี้ / สมุดกะ)
+    var pages = groupsOf(o).map(function (g) {
+      var l = o.role === 'logis' ? g.items : g.items.filter(function (it) { return TABS.indexOf(it) < 0; });
+      return l.length ? gridHtml(o, g.name, l) : '';
+    }).join('');
     var inst = !standalone();
     return '<div class="tsh-sheet-bg" data-tsh="close"></div>' +
       '<div class="tsh-sheet-card"><div class="tsh-grab" aria-hidden="true"></div>' +
@@ -360,6 +393,7 @@
     }
     doc.documentElement.classList.add('tsh-on');
     tabsEl.innerHTML = tabsHtml(o);
+    tabsEl.style.gridTemplateColumns = o.role === 'logis' ? 'repeat(' + (tabsOf(o).length + 1) + ',1fr)' : '';
     sheetEl.innerHTML = sheetHtml(o);
   }
   /** เปิด / ปิดแผ่นเมนู — แถบล่างอยู่เหนือแผ่น กดปุ่มเมนูซ้ำ = ปิด · เปิดแล้วโฟกัสช่องแรก ปิดแล้วโฟกัสกลับปุ่มเมนู */
@@ -417,9 +451,11 @@
     // วาดแล้ว (.sysbar) ใช้ขนาดของเมนูเอง — มือถือเมนูสูงกว่า 52px (ชื่อ + แถบเมนูสองแถว) ถ้าล็อกไว้จะทับเนื้อหา
     '[data-team-bar]{view-transition-name:wms-menu}' +
     '[data-team-bar]:not(.sysbar){background:#0F172A;flex-shrink:0;height:44px}' +
-    // เส้นคั่น: มือถือเป็นเส้นตั้งในแถบเมนู จอคอมเป็นเส้นนอนในเมนูข้าง
-    '.tsh-sep{flex-shrink:0;width:1px;align-self:stretch;background:#1E293B;margin:4px}' +
-    '@media (min-width:1024px){[data-team-bar]:not(.sysbar){width:240px;height:100vh}.tsh-sep{width:auto;height:1px;align-self:auto;margin:8px 10px}}' +
+    // หัวข้อหมวดในเมนูข้าง (มือถือซ่อนเมนูข้างทั้งแถบ หมวดอยู่ในแผ่นเมนูแทน)
+    '.tsh-h{padding:11px 10px 3px;font-size:11.5px;line-height:1.4;color:#94A3B8}' +
+    '@media (min-width:1024px){[data-team-bar]:not(.sysbar){width:240px;height:100vh}}' +
+    // จอโน้ตบุ๊กเตี้ย: บีบแถวให้หัวหน้าเห็นครบทุกหมวดโดยไม่ต้องเลื่อน
+    '@media (min-width:1024px) and (max-height:740px){.sysbar .sysbar-brand{padding:10px 20px 4px}.sysbar .sysmod{padding-top:3.5px;padding-bottom:3.5px}.sysbar .tsh-h{padding:5px 10px 1px;font-size:11px}.sysbar .tsh-theme{padding-top:2px;padding-bottom:4px}}' +
     '.tsh-chip{flex-shrink:0;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:600;background:#FEF3C7;color:#92400E!important}' +
     '.tsh-chip.off{background:#7F1D1D;color:#FEE2E2!important}' +
     '.tsh-chip.ro{background:#334155;color:#E2E8F0!important}' +
@@ -468,9 +504,9 @@
     '.tsh-me small{display:block;font-size:12.5px;color:var(--wms-muted,#64748B)}' +
     '.tsh-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}' +
     // ช่องเลือกหน้า: รูป + ชื่อ แถวละ 3
-    '.tsh-gh{margin:10px 2px 6px;font-size:12.5px;color:var(--wms-muted,#64748B)}' +
+    '.tsh-gh{margin:9px 2px 4px;font-size:12.5px;line-height:1.35;color:var(--wms-muted,#64748B)}' +
     '.tsh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}' +
-    '.tsh-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:82px;padding:8px 4px;box-sizing:border-box;border:1.5px solid transparent;border-radius:14px;' +
+    '.tsh-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:76px;padding:6px 4px;box-sizing:border-box;border:1.5px solid transparent;border-radius:14px;' +
       'background:var(--wms-surface2,#F1F5F9);color:var(--wms-text,#0F172A);font:500 13px/1.3 var(--wms-font);text-align:center;text-decoration:none;-webkit-tap-highlight-color:transparent}' +
     '.tsh-tile:hover,.tsh-tile:active{border-color:var(--wms-border2,#CBD5E1)}' +
     '.tsh-tile[aria-current]{border-color:var(--wms-primary,#4F46E5);background:var(--wms-primary-light,#EEF2FF)}' +

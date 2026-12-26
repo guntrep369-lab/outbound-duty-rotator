@@ -71,7 +71,7 @@ describe('supabase/team.sql — Postgres จริง', () => {
     expect(await err('select public.team_me()')).toMatch(/permission denied/);
     expect((await q('select public.team_ping() is not null ok'))[0].ok).toBe(true);
     await as(OUT);
-    expect((await q('select public.team_me() me'))[0].me).toEqual({ empty: true, member: null, request: null });
+    expect((await q('select public.team_me() me'))[0].me).toEqual({ empty: true, member: null, request: null, logis: null });
     expect(await q('select * from public.team_kv')).toEqual([]);
   });
 

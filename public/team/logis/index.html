@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>งานโลจิส — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="../scan/scan.css">
+<!-- งานโลจิส — ใบปะหน้า Best รวมรายการของ (#tag) · สถานะออเดอร์ อ่านอย่างเดียว (#stat)
+     ใช้ได้ทั้งคนในทีมและบัญชีโลจิส (เห็นเฉพาะเมนูที่หัวหน้าติ๊กให้) · ข้อมูลมาจาก logis_data ทางเดียว (supabase/team.sql team_v31_logis) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="logis"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="logis">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main">
+
+  <div class="mod-head">
+    <div class="sc-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ew-label.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>งานโลจิส</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ใบปะหน้า Best: วาง PDF จากเว็บ Best พิมพ์ออกมามีรายการของอยู่ในใบเดียวกัน ·
+            สถานะออเดอร์: ใบไหนคลังแพ็กแล้ว ใบไหนยัง ใบไหนติดปัญหา ขยับเองทุก 1 นาที ดูได้อย่างเดียว</p>
+        </div>
+      </div>
+      <div class="sc-tools">
+        <span id="l-state" class="sc-state"></span>
+        <button type="button" class="btn sm" data-act="pull">อัปเดต</button>
+      </div>
+    </div>
+    <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย" hidden>
+      <button type="button" class="mod-tab" data-page="tag">ใบปะหน้า Best</button>
+      <button type="button" class="mod-tab" data-page="stat">สถานะออเดอร์</button>
+      <a class="mod-tab" data-to="#file" href="../scan/">ส่งไฟล์</a>
+      <a class="mod-tab" data-to="#all" href="../scan/">แจ้งยกเลิก</a>
+    </nav>
+  </div>
+
+  <div class="sc-main" role="main" data-main>
+    <p id="sc-load" class="muted pad">กำลังเปิด…</p>
+    <div id="l-off" role="status"></div>
+
+<!-- ═══ ใบปะหน้า Best รวมรายการของ ═══ -->
+<section id="v-tag" class="sc-page" aria-label="ใบปะหน้า" hidden>
+  <label class="sc-dz" id="g-drop"><b>ลาก PDF ใบปะหน้าจากเว็บ Best มาวาง หรือกดเลือก</b><span>ที่หน้าพิมพ์ของ Best ช่องปลายทาง เลือก “บันทึกเป็น PDF” แทนเครื่องพิมพ์</span><input type="file" id="g-in" accept=".pdf,application/pdf" multiple aria-label="เลือกไฟล์ PDF ใบปะหน้า Best"></label>
+  <div class="sc-row"><button type="button" class="btn sm" id="g-demo" data-act="lbdemo" hidden>ลองไฟล์ตัวอย่าง</button></div>
+  <div class="pan" id="g-top" aria-live="polite"></div>
+  <div class="pan" id="g-ask"></div>
+  <div class="pan" id="g-list"></div>
+</section>
+
+<!-- ═══ สถานะออเดอร์ ═══ -->
+<section id="v-stat" class="sc-page" aria-label="สถานะออเดอร์" hidden>
+  <div class="pan" id="o-sum"></div>
+  <div class="pan">
+    <form class="sc-bar" id="o-find" role="search">
+      <input class="inp" id="o-q" type="search" autocomplete="off" placeholder="หาเลข วางหลายเลขได้" aria-label="หาออเดอร์">
+      <select class="inp sc-day" id="o-day" aria-label="วันส่ง"></select>
+      <div class="chips" id="o-chips"></div>
+      <span class="muted" id="o-n"></span>
+      <button type="button" class="btn sm" data-act="ocopy">คัดลอกตาราง</button>
+    </form>
+    <div id="o-miss"></div>
+    <table class="sc-t"><thead><tr><th>Tracking</th><th class="w">ขนส่ง</th><th class="so">ออเดอร์</th><th class="w">กล่อง</th><th>สถานะ</th><th class="w">แพ็กเมื่อ</th></tr></thead><tbody id="o-rows"></tbody></table>
+    <div class="pad"><button type="button" class="btn" id="o-more" data-act="omore" hidden></button></div>
+  </div>
+</section>
+
+  </div>
+</div>
+</div>
+
+<dialog id="sc-dlg" class="sc-dlg" aria-labelledby="sc-dt"></dialog>
+<div id="sc-toast" class="sc-toast" role="status"></div>
+
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-tagtab.js"></script>
+<script src="logis-app.js"></script>
+</body>
+</html>

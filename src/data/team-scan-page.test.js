@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.resolve(__dirname, '../../public/team/scan'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js')), html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js') + read('scan-sheet.js') + read('scan-tagtab.js'), all = JS.map(read).join('\n');
+const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !/^scan-tag/.test(f)) /* ใบปะหน้าอยู่หน้า ../logis/ → team-logis-page.test.js */, html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js') + read('scan-sheet.js'), all = JS.map(read).join('\n');
 
 describe('หน้าเว็บ', () => {
   it('โหลดสคริปต์ครบทุกไฟล์ ตัวกติกามาก่อนตัวหน้า', () => {

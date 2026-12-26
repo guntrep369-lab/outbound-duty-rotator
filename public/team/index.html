@@ -515,6 +515,8 @@ html.tm-dark .hw-now{color:#0B1220}
   .mem-t.pcard .m-cc:empty,.mem-t.pcard .m-pw:empty{display:none}
   .mem-t.pcard .m-ok{display:flex;gap:8px}
   .mem-t.pcard .m-ok .btn{flex:1}
+  .mem-t.pcard .m-lg,.mem-t.pcard .lg .m-emp{grid-column:1/-1}
+  .mem-t.pcard .lg-m{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.mem-t.pcard .lg-m label{min-height:40px}.mem-t.pcard .lg-m input{width:22px;height:22px}
 }
 /* มือถือ — ตารางในตั้งค่าเป็นการ์ด: ชื่อ · รายละเอียด · ปุ่มเต็มแถว */
 @media screen and (max-width:640px){
@@ -595,6 +597,11 @@ html.tm-dark .hw-now{color:#0B1220}
   .tk-erow .btn{flex:1;min-height:46px;padding:4px 6px;border-radius:12px;font-size:14px}
 }
 .tm-faint{color:var(--wms-faint);font-size:12px}
+/* บัญชีโลจิส: ช่องติ๊กเมนู · แถวคำขอที่เลือกโลจิส เปลี่ยนช่อง เป็นใครในตารางกะ เป็นช่องติ๊ก */
+.lg-m{display:flex;flex-wrap:wrap;gap:3px 14px}
+.lg-m label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.lg-m input{width:17px;height:17px;margin:0;accent-color:var(--wms-primary)}
+#req-tb tr:not(.lg) .lg-m,#req-tb .lg [data-f=emp]{display:none}
 .tm-legend{font-size:12px;color:var(--wms-muted);line-height:1.7;margin-bottom:14px}
 .tm-data{font-size:13px;margin:0 0 12px;padding:7px 10px;border-radius:8px;background:var(--wms-surface2);border:1px solid var(--wms-border)}
 .tm-data.warn{background:#FEF3C7;border-color:#FCD34D;color:#92400E}
@@ -809,8 +816,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     <section id="v-off" class="card" hidden>
       <img class="tm-art" src="art/st-locked.webp" alt="" onerror="this.classList.add('img-gone');this.nextElementSibling.hidden=false">
       <div class="tm-big" hidden>🔒</div>
-      <h2>บัญชีนี้ถูกปิดใช้งาน</h2>
-      <p class="hint"><span id="off-email"></span> อยู่ในรายชื่อทีมแต่หัวหน้าปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง</p>
+      <h2 id="off-t">บัญชีนี้ถูกปิดใช้งาน</h2>
+      <p class="hint"><span id="off-email"></span> <span id="off-s"></span></p>
     </section>
 
     <form id="v-pw" class="card" hidden>
@@ -908,7 +915,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     <div id="t-team" hidden>
       <div id="req-box" hidden>
         <div class="tm-bar"><h3>คำขอเข้าทีม <span class="tm-faint" id="req-count"></span></h3></div>
-        <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
+        <div class="tm-scroll"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อที่พิมพ์มา</th><th>อีเมล</th><th>ขอเมื่อ</th><th>เป็นใครในตารางกะ / เห็นเมนู</th><th>ให้สิทธิ์</th><th></th></tr></thead><tbody id="req-tb"></tbody></table></div>
       </div>
       <div class="tm-bar"><h3>สมาชิก <span class="tm-faint" id="mem-n"></span></h3></div>
       <p class="tm-data warn ph-off" id="emp-miss" hidden></p>
@@ -927,6 +934,11 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         <div class="dlg-f"><button type="button" class="btn" data-mb="pw" id="mb-pw">🔑 รีเซ็ตรหัส</button><button type="submit" class="btn pri" id="mb-ok">บันทึก</button></div>
       </form></dialog>
       <p class="tm-legend">หัวหน้า = อนุมัติคน แก้สิทธิ์ แก้ข้อมูลได้ · หัวหน้ากะ = บันทึกข้อมูลได้ · พนักงาน = ลงสมุดกะ ปิดกะ OT ได้ ชื่อติดไปเอง แก้ตารางกะไม่ได้ ไม่เห็น KPI · ดูอย่างเดียว = ดูได้ แก้ไม่ได้<br>พนักงานต้องเลือกว่าเป็นใครในตารางกะ ชื่อในทีมเป็นชื่อเล่นของคนนั้นเอง · ลืมรหัส = กด 🔑 รีเซ็ตรหัส ได้รหัสชั่วคราวบอกน้อง<br>ทีมต้องเหลือหัวหน้าที่ใช้งานอยู่อย่างน้อย 1 คนเสมอ · คนที่ปิดใช้งานแล้วอ่านอะไรไม่ได้เลย</p>
+      <div id="lg-box" hidden>
+        <div class="tm-bar"><h3>โลจิส <span class="tm-faint" id="lg-n"></span></h3><button type="button" class="btn" id="lg-link">คัดลอกลิงก์สมัคร</button></div>
+        <p class="tm-legend" id="lg-how">ส่งลิงก์ให้เขาสมัครเอง คำขอจะขึ้นด้านบน เลือกสิทธิ์ โลจิส แล้วติ๊กเมนู · เขาเห็นแค่เมนูที่ติ๊ก ไม่เห็นข้อมูลอื่นของทีม</p>
+        <div class="tm-scroll" id="lg-w"><table class="tm-t mem-t pcard"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>เห็นเมนู</th><th>ใช้งาน</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody id="lg-tb"></tbody></table></div>
+      </div>
     </div>
 
     <div id="t-setup" hidden>
@@ -1127,9 +1139,16 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   function renderWho() {
     $('who').hidden = !sess;
     var m = me && me.member;
-    $('who-name').textContent = sess ? (m ? (m.name || sess.email) + ' · ' + (m.active ? T.ROLE_LABEL[m.role] : 'ปิดใช้งาน') : sess.email) : '';
+    $('who-name').textContent = sess ? (m ? (m.name || sess.email) + ' · ' + (m.active ? T.ROLE_LABEL[m.role] : 'ปิดใช้งาน') : me && me.logis ? (me.logis.name || sess.email) + ' · โลจิส' : sess.email) : '';
   }
 
+  /** บัญชีโลจิสไม่มีหน้าในแอปนี้ — ไปเมนูที่มา (next=) ถ้าเปิดให้อยู่ ไม่งั้นเมนูแรกที่หัวหน้าติ๊กไว้ */
+  function logisHome(lg) {
+    var to = { send: 'scan/send.html' + Q, tag: 'logis/' + Q + '#tag', tell: 'scan/tell.html' + Q, stat: 'logis/' + Q + '#stat' }, nx = (/[?&]next=(send|tell)(?:&|$)/.exec(location.search) || [])[1];
+    var first = lg.menus.indexOf(nx) >= 0 ? nx : T.LOGIS.map(function (x) { return x.id; }).filter(function (id) { return lg.menus.indexOf(id) >= 0; })[0];
+    try { localStorage.setItem('wms:team:me', JSON.stringify({ uid: sess.uid, email: sess.email, name: lg.name || sess.email, role: 'logis', menus: lg.menus, mode: db.mode === 'live' ? 'live' : 'demo' })); } catch (e) {}
+    location.replace(to[first]);
+  }
   /** ตัดสินว่าคนนี้ต้องเห็นหน้าไหน — ทุกครั้งที่สถานะอาจเปลี่ยน */
   async function route() {
     clearTimeout(waitTimer);
@@ -1145,21 +1164,27 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     renderWho();
     if (!sess) return show('auth');
-    if (me.member && me.member.active && me.member.pw_temp) {
+    var lg = !(me.member && me.member.active) && me.logis;      // บัญชีโลจิส (อยู่นอกทีม)
+    if ((me.member && me.member.active && me.member.pw_temp) || (lg && lg.active && lg.pw_temp)) {
       $('pw-email').value = sess.email; $('pw-new').value = $('pw-again').value = ''; say('pw-msg', '');
       return show('pw');
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
-        location.replace(nx[1] + '/' + Q + at); return;
+        location.replace(nx[1] === 'send' ? 'scan/' + Q + '#file' : nx[1] === 'tell' ? 'scan/' + Q + '#all' : nx[1] + '/' + Q + at); return;
       }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); if (!annWant) intro(myMember()); return openTab(tabFromHash());
     }
-    if (me.member) { $('off-email').textContent = sess.email; return show('off'); }
+    if (lg && lg.active && lg.menus.length) return logisHome(lg);
+    if (me.member || lg) {
+      $('off-email').textContent = sess.email; $('off-t').textContent = lg && lg.active ? 'ยังไม่ได้เปิดเมนูให้' : 'บัญชีนี้ถูกปิดใช้งาน';
+      $('off-s').textContent = lg ? (lg.active ? 'ใช้งานได้แล้ว แต่ยังไม่มีเมนู — ติดต่อหัวหน้าทีม Outbound' : 'หัวหน้าทีม Outbound ปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง') : 'อยู่ในรายชื่อทีมแต่หัวหน้าปิดไว้ — ติดต่อหัวหน้าให้เปิดอีกครั้ง';
+      return show('off');
+    }
     if (me.request) {
       $('wait-name').textContent = me.request.name; $('wait-email').textContent = sess.email;
       waitTimer = setTimeout(route, 20000);
@@ -1305,6 +1330,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     try {
       var r = await Promise.all([db.members(), isHead() ? db.requests() : Promise.resolve([])]);
       lists.members = r[0]; lists.requests = r[1];
+      lists.logis = isHead() ? await db.logisList().catch(function () { return null; }) : null;      // null = ฐานยังไม่มีส่วนนี้ ซ่อนไว้
     } catch (e) {
       say('team-msg', errText(e));
       if (/ล็อกอินใหม่/.test(errText(e))) return route();
@@ -2786,11 +2812,14 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     box.textContent = !shares ? '…' : left ? '◷ ยังเหลือ ' + left + ' ข้อก่อนปิดชีตเดิม — ระหว่างนี้ชีตเดิมไม่ถูกแก้ เก็บไว้ดูย้อนหลัง' : '✓ ครบ 4 ข้อ — ปิดชีตเดิมได้แล้ว (วิธีอยู่ใต้ตาราง)';
   }
 
-  function roleSelect(cur, attr) {
-    return '<select ' + attr + ' aria-label="บทบาท">' + T.ROLES.map(function (r) {
-      return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + T.ROLE_LABEL[r] + '</option>';
+  function roleSelect(cur, attr, more) {
+    return '<select ' + attr + ' aria-label="บทบาท">' + T.ROLES.concat(more ? ['logis'] : []).map(function (r) {
+      return '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + (T.ROLE_LABEL[r] || 'โลจิส (คนนอกทีม)') + '</option>';
     }).join('') + '</select>';
   }
+  /** ช่องติ๊กเมนูของบัญชีโลจิส */
+  function lgTicks(on) { return '<span class="lg-m">' + T.LOGIS.map(function (x) { return '<label><input type="checkbox" data-lm="' + x.id + '"' + (on.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>'; }).join('') + '</span>'; }
+  function lgPicked(tr) { return [].filter.call(tr.querySelectorAll('[data-lm]'), function (i) { return i.checked; }).map(function (i) { return i.getAttribute('data-lm'); }); }
   /** รายชื่อพนักงานในตารางกะ (เครื่องหัวหน้ามีข้อมูลตารางกะอยู่แล้ว) */
   function emps() { var d = localAll(); return (Array.isArray(d.employees) ? d.employees : []).filter(function (p) { return p && typeof p.name === 'string' && p.name; }); }
   function empShort(p) { return p.nick ? p.nick + ' · ' + p.name : p.name; }
@@ -2830,10 +2859,12 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     var head = isHead(), mine = sess && sess.uid;
     $('req-box').hidden = !head || !lists.requests.length;
     $('req-count').textContent = lists.requests.length + ' คน';
+    renderLogis();
     $('req-tb').innerHTML = lists.requests.map(function (q) {
-      return '<tr data-u="' + esc(q.user_id) + '"><td class="m-nm">' + esc(q.name) + '</td><td class="m-em">' + esc(q.email) + '</td><td class="tm-faint m-act">' + when(q.at) + '</td>' +
-        '<td data-l="เป็นใครในตารางกะ">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + '</td>' +
-        '<td data-l="ให้สิทธิ์">' + roleSelect('staff', 'data-f="role"') + '</td>' +
+      var lgs = !!lists.logis && /โลจิส|logis/i.test(q.name);      // พิมพ์ชื่อมาว่าโลจิส = เลือกให้เลย
+      return '<tr data-u="' + esc(q.user_id) + '"' + (lgs ? ' class="lg"' : '') + '><td class="m-nm">' + esc(q.name) + '</td><td class="m-em">' + esc(q.email) + '</td><td class="tm-faint m-act">' + when(q.at) + '</td>' +
+        '<td class="m-emp" data-l="' + (lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ') + '">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + lgTicks(T.LOGIS.map(function (x) { return x.id; })) + '</td>' +
+        '<td data-l="ให้สิทธิ์">' + roleSelect(lgs ? 'logis' : 'staff', 'data-f="role"', !!lists.logis) + '</td>' +
         '<td class="m-ok"><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
     }).join('');
     var ms = lists.members.slice().sort(function (a, b) { return (b.active - a.active) || T.ROLES.indexOf(a.role) - T.ROLES.indexOf(b.role) || String(a.name).localeCompare(String(b.name), 'th'); });
@@ -2861,13 +2892,47 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }).join('');
   }
 
+  /* บัญชีโลจิส: ติ๊กเมนู เปิด / ปิด แก้ชื่อ รีเซ็ตรหัส เอาออก — ฐานเป็นคนกัน (team_logis_set) */
+  function renderLogis() {
+    var l = lists.logis || []; $('lg-box').hidden = !isHead() || !lists.logis; $('lg-n').textContent = l.length ? l.length + ' บัญชี' : 'ยังไม่มีบัญชี'; $('lg-w').hidden = !l.length;
+    $('lg-tb').innerHTML = l.map(function (g) {
+      return '<tr class="' + (g.active ? '' : 'off') + '" data-u="' + esc(g.user_id) + '" data-n="' + esc(g.name) + '"><td class="m-nm"><input type="text" data-f="name" maxlength="40" value="' + esc(g.name) + '" aria-label="ชื่อ">' + (g.pw_temp ? '<span class="tm-pill">รอตั้งรหัสใหม่</span>' : '') + '</td><td class="m-em">' + esc(g.email) + '</td>' +
+        '<td class="m-lg" data-l="เห็นเมนู">' + lgTicks(g.menus || []) + '</td><td class="m-act" data-l="ใช้งาน"><input type="checkbox" data-f="active"' + (g.active ? ' checked' : '') + ' aria-label="ใช้งาน"></td><td class="tm-faint m-by" data-l="แก้ล่าสุด">' + when(g.at) + (g.by ? ' · ' + esc(g.by) : '') + '</td>' +
+        '<td class="m-ok"><button type="button" class="btn" data-act="pw" title="ได้รหัสชั่วคราว 6 ตัวให้บอกเขา">🔑 รีเซ็ตรหัส</button> <button type="button" class="btn" data-act="out">เอาออก</button></td></tr>';
+    }).join('');
+  }
+  $('lg-tb').addEventListener('change', async function (ev) {
+    var tr = ev.target.closest('tr[data-u]'); if (!tr) return;
+    say('team-msg', 'กำลังบันทึก…', true);
+    try { await db.logisSet(tr.getAttribute('data-u'), tr.querySelector('[data-f=name]').value.trim(), lgPicked(tr), tr.querySelector('[data-f=active]').checked); say('team-msg', 'บันทึกแล้ว', true); } catch (e) { say('team-msg', errText(e)); }
+    await loadLists();
+  });
+  $('lg-tb').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]'); if (!b) return;
+    var tr = b.closest('tr[data-u]'), u = tr.getAttribute('data-u'), nm = tr.getAttribute('data-n');
+    if (b.getAttribute('data-act') === 'pw') return resetPw(u, nm, b);
+    if (!b.getAttribute('data-arm')) { b.setAttribute('data-arm', '1'); b.textContent = 'กดอีกครั้ง'; setTimeout(function () { b.removeAttribute('data-arm'); b.textContent = 'เอาออก'; }, 4000); return; }
+    busy(b, async function () { try { await db.logisDrop(u); say('team-msg', 'เอา ' + nm + ' ออกแล้ว', true); } catch (e) { say('team-msg', errText(e)); } await loadLists(); });
+  });
+  $('lg-link').addEventListener('click', async function () {
+    var url = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText('เข้าระบบงานโลจิสของทีม Outbound — กด "สมัครใหม่" ตั้งรหัสเอง แล้วรออนุมัติ\n' + url); say('team-msg', 'คัดลอกลิงก์แล้ว — วางใน LINE ได้เลย', true); } catch (e) { say('team-msg', url, true); }
+  });
+  $('req-tb').addEventListener('change', function (ev) {
+    if (ev.target.getAttribute('data-f') !== 'role') return; var tr = ev.target.closest('tr'), on = ev.target.value === 'logis';
+    tr.classList.toggle('lg', on); tr.querySelector('.m-emp').setAttribute('data-l', on ? 'เห็นเมนู' : 'เป็นใครในตารางกะ');
+  });
+
   /* คำขอ: อนุมัติ / ไม่รับ */
   $('req-tb').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-act]'); if (!b) return;
     var tr = b.closest('tr'), u = tr.getAttribute('data-u');
     busy(b, async function () {
       try {
-        if (b.getAttribute('data-act') === 'ok') { await db.approve(u, tr.querySelector('[data-f=role]').value, tr.querySelector('[data-f=emp]').value); say('team-msg', 'อนุมัติแล้ว', true); }
+        var lgs = tr.querySelector('[data-f=role]').value === 'logis';
+        if (b.getAttribute('data-act') === 'ok' && lgs && !lgPicked(tr).length) return say('team-msg', 'ติ๊กเมนูให้เขาอย่างน้อย 1 อัน');
+        if (b.getAttribute('data-act') === 'ok' && lgs) { await db.logisSet(u, '', lgPicked(tr), true); say('team-msg', 'เปิดบัญชีโลจิสแล้ว', true); }
+        else if (b.getAttribute('data-act') === 'ok') { await db.approve(u, tr.querySelector('[data-f=role]').value, tr.querySelector('[data-f=emp]').value); say('team-msg', 'อนุมัติแล้ว', true); }
         else { await db.reject(u); say('team-msg', 'ไม่รับคำขอนี้แล้ว', true); }
       } catch (e) { say('team-msg', errText(e)); }
       await loadLists();

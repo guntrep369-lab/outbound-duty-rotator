@@ -17,6 +17,7 @@ body{margin:0}
 <link rel="stylesheet" href="scan.css">
 <!--
   ให้ 3PL อัปไฟล์ออเดอร์เอง — เปิดจากลิงก์ที่หัวหน้าสร้างในแท็บตั้งค่าของหน้ายิงตรวจสินค้า · ไม่ต้องล็อกอิน
+  หรือเปิดด้วยบัญชีโลจิสที่ล็อกอินไว้ (ไม่มีรหัสในลิงก์ → ../logis/logis-in.js)
   ข้อมูลไม่ครบส่งไม่ได้ · ส่งแล้วไปรอในกล่องไฟล์ ยังไม่เข้าระบบจนกว่าทีม Outbound กดรับ
   ฐาน: scan_send (supabase/team.sql team_v26_scan_send) · ชื่อลูกค้าถูกตัดทิ้งในเครื่องนี้ก่อนส่ง
   คนที่มีลิงก์เห็นแค่ ชื่อสินค้ากับรหัส (ไว้แนะนำรหัสที่ขาด) และรายการไฟล์ที่ส่งแล้ว — ไม่เห็นใบ สต๊อก หรือคนในทีม
@@ -47,6 +48,7 @@ body{margin:0}
 <script src="scan-key.js"></script>
 <script src="scan-db.js"></script>
 <script src="scan-demo.js"></script>
+<script src="../logis/logis-in.js"></script>
 <script>
 (function (G) {
   'use strict';
@@ -55,7 +57,7 @@ body{margin:0}
   const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const token = () => { try { return new URLSearchParams(location.hash.slice(1)).get('k') || ''; } catch (e) { return ''; } };
   const today = () => C.dayOf(Date.now()), when = (t) => (C.dayOf(t) === today() ? 'วันนี้' : C.dm(C.dayOf(t))) + ' ' + C.hm(t);
-  let api = null, names = {}, sent = [], id = '', busy = false, okSkip = false, tm = 0, last = 0, runs = null, cuts = {}, skew = 0, was = '';
+  let api = null, names = {}, sent = [], id = '', busy = false, okSkip = false, tm = 0, last = 0, runs = null, cuts = {}, skew = 0, was = '', told = 'แจ้งในแชทเหมือนเดิม';
 
   function toast(t, bad) { const e = $('sc-toast'); e.textContent = t; e.className = 'sc-toast on' + (bad ? ' bad' : ''); clearTimeout(tm); tm = setTimeout(() => { e.className = 'sc-toast'; }, 4000); }
   const strip = (t, k) => '<div class="sc-strip ' + (k || 'bad') + '"><span>' + esc(t) + '</span></div>';
@@ -91,7 +93,7 @@ body{margin:0}
     try {
       got(await api.send({ id, who: $('x-who').value.trim(), name: gate.name(), labels: r.labels, names: r.names, warn })); busy = false;
       const n = r.labels.length, nx = gate.next(); if (nx) { const had = okSkip && was; id = C.uid(); await look(); gate.draw(); was = gate.doubts().join(); okSkip = was === had; draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ · ยังเหลือชีต ' + nx + ' ดูแล้วกดส่งอีกครั้ง', 'warn'); G.scrollTo(0, 0); return; }
-      gate.clear(); draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ รอคลังกดรับ · มีออเดอร์เพิ่ม ส่งไฟล์ใหม่มาได้เลย · ยกเลิกหรือเลื่อน แจ้งในแชทเหมือนเดิม', 'ok'); G.scrollTo(0, 0);
+      gate.clear(); draw(); $('x-err').innerHTML = strip('ส่งแล้ว ' + n + ' ใบ รอคลังกดรับ · มีออเดอร์เพิ่ม ส่งไฟล์ใหม่มาได้เลย · ยกเลิกหรือเลื่อน ' + told, 'ok'); G.scrollTo(0, 0);
     } catch (e) { busy = false; draw(); toast(e.message, true); }
   }
 
@@ -106,8 +108,9 @@ body{margin:0}
 
   async function start() {
     try { $('x-who').value = localStorage.getItem(WHO) || ''; } catch (e) { /* ว่างไว้ */ }
-    const k = token(); if (!k) { $('x-err').innerHTML = strip('ลิงก์ไม่ครบ ขอลิงก์ใหม่จากทีม Outbound'); return; }
-    const a = G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
+    const k = token(); let me = null; if (!k) { try { me = await G.LogisIn.open('send'); } catch (e) { $('x-err').innerHTML = strip(e.message); return; } if (!me) { $('x-err').innerHTML = G.LogisIn.lost('send'); return; } }
+    if (me) { $('x-who').value = me.name; $('x-who').closest('label').hidden = true; if (me.menus.includes('tell')) told = 'กดที่เมนู แจ้งยกเลิก / เลื่อน'; }
+    const a = me ? me.api : G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
     try { got(await a.send()); } catch (e) { $('x-err').innerHTML = strip(e.message); return; }
     api = a; $('x-err').innerHTML = ''; $('x-all').hidden = false; $('x-demo').hidden = !DEMO; $('x-tem').addEventListener('click', () => take(async () => [G.ScanDemo.tem(today())], 'tem-ตัวอย่าง.xlsx'));
   }

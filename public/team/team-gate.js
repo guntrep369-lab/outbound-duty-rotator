@@ -8,11 +8,13 @@
  * ด้วยชื่อที่จำไว้ในเครื่อง เปลี่ยนหน้าแล้วเมนูไม่หาย แล้ววาดใหม่เมื่อเช็คบัญชีเสร็จ
  *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน / ต้องตั้งรหัสใหม่ (pw_temp) → ไปหน้าแอปทีม (team/?next=roster) แล้วกลับมาเอง
  *   เน็ตหลุด แต่เครื่องนี้เคยเข้าด้วยบัญชีนี้ → เปิดได้ด้วยสิทธิ์ที่จำไว้ แก้แล้วเก็บในเครื่อง ส่งขึ้นทีหลัง
+ * บัญชีโลจิส (อยู่นอกทีม · หัวหน้าติ๊กเมนูให้): เปิดได้แค่หน้าใน LOGIS_PAGES ที่มีเมนูนั้น หน้าอื่นพากลับไปหน้าแรกของเขา
  * การกันจริงอยู่ที่ฐานข้อมูล (RLS ใน supabase/team.sql) — ตัวนี้แค่ไม่เปิดหน้าให้คนที่ยังไม่ได้ล็อกอิน
  *
  * window.TeamGate
- *   ready   Promise<{db, role, member}> — ได้เมื่อต่อฐานได้ (TeamSync รอตัวนี้)
- *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย" · พนักงาน = ชื่อเล่นในตารางกะ)   role()  head | lead | staff | viewer
+ *   ready   Promise<{db, role, member, logis}> — ได้เมื่อต่อฐานได้ (TeamSync รอตัวนี้) · logis = {name, menus} เมื่อ role เป็น 'logis'
+ *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย" · พนักงาน = ชื่อเล่นในตารางกะ)   role()  head | lead | staff | viewer | logis
+ *   menus() เมนูที่เปิดให้ (โลจิส)   at(id)  หน้าที่มีหลายเมนู บอกว่าตอนนี้อยู่เมนูไหน (หน้างานโลจิส: tag / stat)
  *   emp()   พนักงาน: ชื่อเต็มในตารางกะ (name ใน roster/employees) · คนที่ไม่ได้ผูก = ''
  *   demo()  โหมดซ้อม   q()  '?team=demo' ในโหมดซ้อมบังคับ ไว้ต่อท้ายลิงก์   signOut()
  */
@@ -20,6 +22,7 @@
   'use strict';
 
   var CACHE = 'wms:team:me';
+  var LOGIS_PAGES = { logis: ['tag', 'stat'], send: ['send'], tell: ['tell'] };   // หน้า → เมนูที่เปิดหน้านี้ได้
   var doc = G.document, html = doc.documentElement;
   var script = doc.currentScript;
   var page = (script && script.getAttribute('data-page')) || '';
@@ -31,7 +34,7 @@
   var Q = /[?&]team=demo\b/.test(G.location.search) ? '?team=demo' : '';
   var T = G.TeamDB;
   var mode = T ? T.pickMode(G.TEAM_CONFIG, G.location.search) : 'demo';
-  var who = read(), db = null, done = false, net = true, ok, retry = 0, reqN = 0;
+  var who = read(), db = null, done = false, net = true, ok, retry = 0, reqN = 0, sub = '';
   var ready = new Promise(function (res) { ok = res; });
 
   html.classList.add('tg-lock');
@@ -64,6 +67,10 @@
     G.location.replace(TEAM + (Q ? Q + '&' : '?') + 'next=' + encodeURIComponent(page) + (at && at.length <= 200 ? '&at=' + encodeURIComponent(at) : ''));
   }
 
+  /** บัญชีโลจิสเปิดหน้านี้ได้ไหม */
+  function may(menus) { return (LOGIS_PAGES[page] || []).some(function (m) { return (menus || []).indexOf(m) >= 0; }); }
+  function toHome() { G.location.replace(TEAM + Q); }
+
   function cover(msg, again) {
     onReady(function () {
       if (!html.classList.contains('tg-lock')) return;
@@ -89,11 +96,11 @@
     if (!G.TeamShell) return;
     var w = who && who.mode === mode ? who : null, role = w && w.role;
     G.TeamShell.mount({
-      base: TEAM, q: Q, active: page, logo: LOGO,
-      name: w ? w.name : '', role: role, roleLabel: role && T ? T.ROLE_LABEL[role] : '',
+      base: TEAM, q: Q, active: role === 'logis' ? sub || page : page, logo: LOGO, menus: w && w.menus,
+      name: w ? w.name : '', role: role, roleLabel: role === 'logis' ? 'โลจิส' : role && T ? T.ROLE_LABEL[role] : '',
       head: role === 'head', demo: mode === 'demo', offline: !net, requests: reqN,
       onSignOut: w ? signOut : null,
-      avatar: w ? w.avatar || '' : '', onAvatar: w && net && db && db.setAvatar ? setAvatar : null,
+      avatar: w ? w.avatar || '' : '', onAvatar: w && role !== 'logis' && net && db && db.setAvatar ? setAvatar : null,
     });
   }
 
@@ -103,8 +110,8 @@
     if (who) { who.avatar = id; remember(who); }
   }
 
-  function pass(role, member) {
-    if (!done && db) { done = true; ok({ db: db, role: role, member: member }); }
+  function pass(role, member, logis) {
+    if (!done && db) { done = true; ok({ db: db, role: role, member: member, logis: logis || null }); }
     open();
     // หัวหน้า: มีคนขอเข้าทีมรออยู่ไหม — ตัวเลขบนเมนูสมาชิกทีม
     if (role === 'head' && net && db && db.requests) {
@@ -115,9 +122,9 @@
   /** เน็ตหลุด — เคยเข้าด้วยบัญชีนี้ในโหมดนี้แล้วก็เปิดให้ใช้ไปก่อน แล้วเช็คใหม่เป็นระยะ */
   function offline(e, sess) {
     var c = who;
-    if (c && c.mode === mode && (!sess || sess.uid === c.uid)) {
+    if (c && c.mode === mode && (!sess || sess.uid === c.uid) && (c.role !== 'logis' || may(c.menus))) {
       net = false;
-      pass(c.role, null);
+      pass(c.role, null, c.role === 'logis' ? { name: c.name, menus: c.menus } : null);
       clearTimeout(retry); retry = setTimeout(check, 30000);
       return;
     }
@@ -137,7 +144,13 @@
       if (/ล็อกอิน/.test(errText(e))) { forget(); return toTeam(); }
       return offline(e, sess);
     }
-    var m = me && me.member;
+    var m = me && me.member, g = me && me.logis;
+    if ((!m || !m.active) && g && g.active) {
+      if (g.pw_temp) return toTeam();
+      net = true;
+      remember({ uid: sess.uid, email: sess.email, name: g.name || sess.email, role: 'logis', menus: g.menus || [], mode: mode });
+      return may(g.menus) ? pass('logis', null, g) : toHome();
+    }
     if (!m || !m.active) { forget(); return toTeam(); }
     if (m.pw_temp) return toTeam();      // หัวหน้ารีเซ็ตรหัสให้ — ตั้งรหัสใหม่ที่หน้าแอปทีมก่อน
     net = true;
@@ -159,6 +172,8 @@
     name: function () { return who ? who.name || '' : ''; },
     role: function () { return who ? who.role : null; },
     emp: function () { return who ? who.emp || '' : ''; },
+    menus: function () { return (who && who.menus) || []; },
+    at: function (id) { if (sub !== id) { sub = id; onReady(bar); } },
     demo: function () { return mode === 'demo'; },
     q: function () { return Q; },
     signOut: signOut,

@@ -60,6 +60,9 @@ function pgApi(db) {
     setMember: (u, r, a, nm, e) => act('select public.team_set_member($1, $2, $3, $4, $5)', [u, r, a, nm, e == null ? null : e]),
     resetPw: (u) => rpc1('select public.team_reset_pw($1) r', [u]),
     pwDone: () => act('select public.team_pw_done()'),
+    logisList: () => rpc1('select public.team_logis_list() r'),
+    logisSet: (u, n, m, a) => act('select public.team_logis_set($1, $2, $3, $4)', [u, n || '', m || [], a == null ? null : !!a]),
+    logisDrop: (u) => act('select public.team_logis_drop($1)', [u]),
     kvGet: (keys) => run('select * from public.team_kv where k = any($1::text[]) order by k', [keys]),
     kvSince: (rev) => run('select * from public.team_kv where rev > $1 order by rev', [rev || 0]),
     kvSave: (items, by) => rpc1('select public.kv_save($1::jsonb, $2) r', [JSON.stringify(items), by || '']),
@@ -87,7 +90,7 @@ async function story(api) {
     return x;
   }));
   const login = async (email) => { const s = await api.signIn(email, 'pass123'); uid[email] = s.uid; };
-  for (const e of ['a@t.test', 'b@t.test', 'c@t.test', 'd@t.test']) { const s = await api.signUp(e, 'pass123'); uid[e] = s.uid; }
+  for (const e of ['a@t.test', 'b@t.test', 'c@t.test', 'd@t.test', 'e@t.test']) { const s = await api.signUp(e, 'pass123'); uid[e] = s.uid; }
 
   await login('a@t.test');
   await step('A me ทีมว่าง', () => api.me());
@@ -186,6 +189,34 @@ async function story(api) {
   await step('B me', () => api.me());
   await step('B บันทึกไม่ได้', () => api.kvSave([{ k: 'roster/x', v: 1, base: 0 }]));
   await step('B แก้คนไม่ได้', () => api.setMember(uid['c@t.test'], 'head', true, ''));
+  // บัญชีโลจิส: รับจากคำขอ · ไม่ใช่คนในทีม อ่านอะไรของทีมไม่ได้ · เปิดปิด / รีเซ็ตรหัส / เอาออก
+  const E = uid['e@t.test'];
+  await login('e@t.test');
+  await step('E ขอเข้า', () => api.request('โลจิส อี'));
+  await step('E ดูรายชื่อโลจิสไม่ได้', () => api.logisList());
+  await step('E รับตัวเองไม่ได้', () => api.logisSet(E, '', ['send'], true));
+  await login('a@t.test');
+  await step('A เมนูมั่ว', () => api.logisSet(E, '', ['send', 'roster'], true));
+  await step('A คนในทีมเป็นโลจิสไม่ได้', () => api.logisSet(uid['c@t.test'], '', ['send'], true));
+  await step('A ไม่มีคำขอ', () => api.logisSet('00000000-0000-0000-0000-0000000000ff', '', ['send'], true));
+  await step('A รับ E เป็นโลจิส', () => api.logisSet(E, '', ['stat', 'send', 'send'], true));
+  await step('A รายชื่อโลจิส', () => api.logisList());
+  await step('A คำขอหมด', () => api.requests());
+  await login('e@t.test');
+  await step('E me', () => api.me());
+  await step('E ขอซ้ำ', () => api.request('อี'));
+  await step('E อ่านข้อมูลทีม', () => api.kvSince(0));
+  await step('E อ่านคน', () => api.members());
+  await step('E บันทึกไม่ได้', () => api.kvSave([{ k: 'roster/x', v: 1, base: 0 }]));
+  await step('E อนุมัติคนไม่ได้', () => api.approve(E, 'head'));
+  await login('a@t.test');
+  await step('A แก้ชื่อ + เมนู', async () => { await api.logisSet(E, '  โลจิส นิด  ', ['tag'], null); return api.logisList(); });
+  await step('A ปิด E', async () => { await api.logisSet(E, '', ['tag'], false); return api.logisList(); });
+  await step('A รีเซ็ตรหัส E', async () => /^\d{6}$/.test(await api.resetPw(E)));
+  await login('e@t.test').catch(() => {});
+  await login('a@t.test');
+  await step('A E รอตั้งรหัส', async () => (await api.logisList()).map((g) => [g.name, g.active, g.pw_temp, g.by]));
+  await step('A เอา E ออก', async () => { await api.logisDrop(E); return api.logisList(); });
   return out;
 }
 
@@ -199,7 +230,7 @@ describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริ
     expect(demo).toEqual(real);
     // จุดสำคัญของเรื่อง (กันทั้งสองฝั่งผิดเหมือนกัน)
     const at = (l) => real.find((x) => x[0] === l)[1];
-    expect(at('A me ทีมว่าง')).toEqual({ empty: true, member: null, request: null });
+    expect(at('A me ทีมว่าง')).toEqual({ empty: true, member: null, request: null, logis: null });
     expect(at('B แย่งหัวหน้า')).toBe('ERR ทีมนี้มีหัวหน้าแล้ว — ขอเข้าทีมแทน');
     expect(at('B อ่านข้อมูล')).toEqual([]);
     expect(at('B บันทึกก่อนอนุมัติ')).toBe('ERR ไม่มีสิทธิ์บันทึก');
@@ -233,6 +264,13 @@ describe('TeamDB — โหมดซ้อมเท่ากับ SQL จริ
     expect(at('A รีเซ็ตรหัสตัวเอง')).toBe('ERR รีเซ็ตรหัสของตัวเองไม่ได้');
     expect(at('A รีเซ็ตรหัส D')).toBe(true);
     expect(at('A เห็น D รอตั้งรหัส')).toEqual([['สมหญิง', 'สมหญิง', true]]);
+    for (const l of ['E ดูรายชื่อโลจิสไม่ได้', 'E รับตัวเองไม่ได้', 'E อนุมัติคนไม่ได้']) expect(at(l), l).toBe('ERR เฉพาะหัวหน้า');
+    expect(at('A เมนูมั่ว')).toBe('ERR เมนูไม่ถูกต้อง'); expect(at('A คนในทีมเป็นโลจิสไม่ได้')).toBe('ERR บัญชีนี้อยู่ในทีมแล้ว'); expect(at('A ไม่มีคำขอ')).toBe('ERR ไม่พบคำขอนี้');
+    expect(at('A รายชื่อโลจิส')).toEqual([{ email: 'e@t.test', name: 'โลจิส อี', menus: ['send', 'stat'], active: true, pw_temp: false, by: 'หัวหน้า ก' }]); expect(at('A คำขอหมด')).toEqual([]);
+    expect(at('E me')).toEqual({ empty: false, member: null, request: null, logis: { name: 'โลจิส อี', menus: ['send', 'stat'], active: true, pw_temp: false } });
+    expect(at('E ขอซ้ำ')).toBe('ERR บัญชีนี้เป็นบัญชีโลจิส'); expect(at('E อ่านข้อมูลทีม')).toEqual([]); expect(at('E อ่านคน')).toEqual([]); expect(at('E บันทึกไม่ได้')).toBe('ERR ไม่มีสิทธิ์บันทึก');
+    expect(at('A แก้ชื่อ + เมนู')[0]).toMatchObject({ name: 'โลจิส นิด', menus: ['tag'], active: true }); expect(at('A ปิด E')[0]).toMatchObject({ name: 'โลจิส นิด', active: false });
+    expect(at('A รีเซ็ตรหัส E')).toBe(true); expect(at('A E รอตั้งรหัส')).toEqual([['โลจิส นิด', false, true, 'หัวหน้า ก']]); expect(at('A เอา E ออก')).toEqual([]);
     expect(at('B ตั้งรหัส HR ไม่ได้')).toBe('ERR เฉพาะหัวหน้า');
     expect(at('A เช็คก่อนตั้ง')).toBe('ERR ยังไม่ได้เปิดหน้า HR — หัวหน้าตั้งรหัส HR ในแอปทีม');
     expect(at('A รหัสสั้น')).toBe('ERR รหัสต้องยาวอย่างน้อย 8 ตัว');

@@ -17,6 +17,7 @@ body{margin:0}
 <link rel="stylesheet" href="scan.css">
 <!--
   ให้โลจิสแจ้งยกเลิก / เลื่อน / กลับมาส่งเอง — เปิดจากลิงก์ที่หัวหน้าสร้างในแท็บตั้งค่าของหน้ายิงตรวจสินค้า · ไม่ต้องล็อกอิน
+  หรือเปิดด้วยบัญชีโลจิสที่ล็อกอินไว้ (ไม่มีรหัสในลิงก์ → ../logis/logis-in.js)
   ยกเลิกกับเลื่อนมีผลทันที เครื่องที่กำลังยิงใบนั้นหยุดเอง · กลับมาส่งต้องรอคลังกดรับ
   ฐาน: scan_tell (supabase/team.sql team_v28_scan_tell) · คนที่มีลิงก์เห็นแค่สถานะของเลขที่ตัวเองพิมพ์ กับเรื่องที่แจ้งไว้ 3 วันล่าสุด
 -->
@@ -41,6 +42,7 @@ body{margin:0}
 <script src="scan-read.js"></script>
 <script src="scan-db.js"></script>
 <script src="scan-demo.js"></script>
+<script src="../logis/logis-in.js"></script>
 <script>
 (function (G) {
   'use strict';
@@ -106,8 +108,9 @@ body{margin:0}
 
   async function start() {
     try { $('x-who').value = localStorage.getItem(WHO) || ''; } catch (e) { /* ว่างไว้ */ }
-    const k = token(); if (!k) { $('x-err').innerHTML = strip('ลิงก์ไม่ครบ ขอลิงก์ใหม่จากทีม Outbound'); return; }
-    const a = G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
+    const k = token(); let me = null; if (!k) { try { me = await G.LogisIn.open('tell'); } catch (e) { $('x-err').innerHTML = strip(esc(e.message)); return; } if (!me) { $('x-err').innerHTML = G.LogisIn.lost('tell'); return; } }
+    if (me) { $('x-who').value = me.name; $('x-who').closest('label').hidden = true; }
+    const a = me ? me.api : G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
     try { got(await a.tell()); } catch (e) { $('x-err').innerHTML = strip(esc(e.message)); return; }
     api = a; $('x-err').innerHTML = ''; $('x-all').hidden = false; look(true);
   }

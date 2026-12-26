@@ -38,9 +38,9 @@ describe('ตารางที่เป็นการ์ดบนมือถ�
     expect(lvNum(0)).toBe('<td class="lv-n lv-0">·</td>');
     expect(lvNum(1, '15 นาที', 'มาสาย')).toBe('<td class="lv-n" data-l="มาสาย">1<small>15 นาที</small></td>');
   });
-  it('สมาชิกทีม + คำขอเข้าทีม: สิทธิ์ / คนในตารางกะ / ใช้งาน มีป้าย', () => {
-    expect(home.match(/<table class="tm-t mem-t pcard">/g)).toHaveLength(2);
-    for (const l of ['เป็นใครในตารางกะ', 'สิทธิ์', 'ใช้งาน', 'ปิดกะเดือนนี้', 'แก้ล่าสุด']) expect(home).toContain('data-l="' + l + '"');
+  it('สมาชิกทีม + คำขอเข้าทีม + บัญชีโลจิส: สิทธิ์ / คนในตารางกะ / เมนู / ใช้งาน มีป้าย', () => {
+    expect(home.match(/<table class="tm-t mem-t pcard">/g)).toHaveLength(3); expect(home).toContain("(lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ')");
+    for (const l of ['เป็นใครในตารางกะ', 'สิทธิ์', 'เห็นเมนู', 'ใช้งาน', 'ปิดกะเดือนนี้', 'แก้ล่าสุด']) expect(home).toContain('data-l="' + l + '"');
   });
   it('พาสปอร์ตทักษะ › ตั้งค่า: ชื่อของรางวัลกว้างเต็มแถว', () => {
     for (const c of ['sk', 'rw', 'bn']) expect(skill).toContain('<table class="t set-t ' + c + ' pcard">');

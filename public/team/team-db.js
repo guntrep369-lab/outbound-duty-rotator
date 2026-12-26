@@ -7,11 +7,13 @@
  *
  * ทุกคำสั่งเป็น async · ผิดกฎ / ล็อกอินไม่ได้ = throw Error ข้อความภาษาไทยพร้อมแสดงให้คนอ่าน
  *   signUp(email, pw) signIn(email, pw) signOut() session() → {uid, email} | null
- *   me() → {empty, member, request} · claimHead(name) · request(name)
+ *   me() → {empty, member, request, logis} · claimHead(name) · request(name)
  *   members() requests() · approve(uid, role, emp?) reject(uid) setMember(uid, role, active, name, emp?)
  *     emp = เป็นใครในตารางกะ (name ใน roster/employees) — พนักงาน (staff) ต้องมี ชื่อในทีม = ชื่อเล่นของคนนั้น
  *     setMember emp: undefined/null = ไม่เปลี่ยน · '' = ไม่ผูก
  *   resetPw(uid) → รหัสชั่วคราว 6 ตัว (หัวหน้า · ไม่ใช่ตัวเอง / หัวหน้า) · setPassword(pw) ตั้งรหัสใหม่ของตัวเอง · pwDone()
+ *   บัญชีโลจิส (คนละรายชื่อกับทีม เห็นเฉพาะเมนูที่ติ๊กให้): logisList() → [{user_id, email, name, menus, active, pw_temp, at, by}]
+ *     logisSet(uid, name, menus, active) รับคำขอ / แก้ · logisDrop(uid) เอาออก · resetPw / pwDone ใช้ร่วมกับคนในทีม · me().logis = {name, menus, active, pw_temp}
  *   staff = พนักงาน: เห็นแถวสมาชิกของตัวเอง · ไม่เห็น KPI / งานหัวหน้า (hidden) · บันทึกได้แค่สมุดกะ OT OS ที่มาจริง (staffKey)
  *     ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ · ลบรายการสมุดกะได้เฉพาะที่ตัวเองบันทึก
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
@@ -32,6 +34,8 @@
 
   var ROLES = ['head', 'lead', 'staff', 'viewer'];
   var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
+  /** เมนูของบัญชีโลจิส ตามลำดับที่ขึ้น (check ใน team_logis) */
+  var LOGIS = [{ id: 'send', label: 'ส่งไฟล์ออเดอร์' }, { id: 'tag', label: 'ใบปะหน้า Best' }, { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน' }, { id: 'stat', label: 'สถานะออเดอร์' }];
   /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
   function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
   function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
@@ -108,8 +112,8 @@
     key = key || DEMO_KEY;
     var S = load(), me = null, subs = [];
     function load() {
-      try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && s.users) return s; } catch (e) {}
-      return { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null, share: {} };
+      try { var s = JSON.parse((store && store.getItem(key)) || 'null'); if (s && s.users) { s.logis = s.logis || {}; return s; } } catch (e) {}
+      return { users: {}, members: {}, requests: {}, logis: {}, kv: {}, log: [], rev: 0, session: null, share: {} };
     }
     function keep() { try { if (store) store.setItem(key, JSON.stringify(S)); } catch (e) {} }
     me = S.session;
@@ -161,7 +165,9 @@
       session: async function () { return clone(me); },
       me: async function () {
         if (!me) throw fail('ยังไม่ได้ล็อกอิน');
-        return { empty: !Object.keys(S.members).length, member: clone(S.members[me.uid]) || null, request: clone(S.requests[me.uid]) || null };
+        var g = S.logis[me.uid];
+        return { empty: !Object.keys(S.members).length, member: clone(S.members[me.uid]) || null, request: clone(S.requests[me.uid]) || null,
+          logis: g ? { name: g.name, menus: g.menus.slice(), active: g.active, pw_temp: g.pw_temp } : null };
       },
       claimHead: async function (name) {
         var id = uid();
@@ -172,6 +178,7 @@
       request: async function (name) {
         var id = uid();
         if (S.members[id]) throw fail('บัญชีนี้อยู่ในทีมแล้ว');
+        if (S.logis[id]) throw fail('บัญชีนี้เป็นบัญชีโลจิส');
         if (!trim60(name)) throw fail('ใส่ชื่อก่อน');
         S.requests[id] = { user_id: id, email: me.email, name: trim60(name), at: now() }; keep();
       },
@@ -216,7 +223,7 @@
         S.members = next; keep();
       },
       resetPw: async function (u) {
-        var who = needHead(), m = S.members[u];
+        var who = needHead(), m = S.members[u] || S.logis[u];
         if (!m) throw fail('ไม่พบคนนี้ในทีม');
         if (u === me.uid) throw fail('รีเซ็ตรหัสของตัวเองไม่ได้');
         if (m.role === 'head') throw fail('รีเซ็ตรหัสหัวหน้าไม่ได้');
@@ -230,7 +237,22 @@
         if (String(pw || '').length < 6) throw fail('รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
         S.users[me.email].pw = String(pw); keep();
       },
-      pwDone: async function () { var m = S.members[uid()]; if (m) { m.pw_temp = false; keep(); } },
+      pwDone: async function () { var m = S.members[uid()] || S.logis[uid()]; if (m) { m.pw_temp = false; keep(); } },
+      logisList: async function () {
+        needHead();
+        return Object.keys(S.logis).map(function (k) { return clone(S.logis[k]); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : a.email < b.email ? -1 : 1; });
+      },
+      logisSet: async function (u, name, menus, active) {
+        var who = needHead(), nm = String(name == null ? '' : name).trim().slice(0, 40), ids = LOGIS.map(function (x) { return x.id; });
+        if (S.members[u]) throw fail('บัญชีนี้อยู่ในทีมแล้ว');
+        if ((menus || []).some(function (x) { return ids.indexOf(x) < 0; })) throw fail('เมนูไม่ถูกต้อง');
+        var g = S.logis[u], q = S.requests[u], m = ids.filter(function (x) { return (menus || []).indexOf(x) >= 0; });
+        if (g) { g.name = nm || g.name; g.menus = m; if (active != null) g.active = !!active; g.at = now(); g.by = who; keep(); return; }
+        if (!q) throw fail('ไม่พบคำขอนี้');
+        S.logis[u] = { user_id: u, email: q.email, name: nm || q.name.slice(0, 40), menus: m, active: active == null ? true : !!active, pw_temp: false, at: now(), by: who };
+        delete S.requests[u]; keep();
+      },
+      logisDrop: async function (u) { needHead(); delete S.logis[u]; keep(); },
       kvGet: async function (keys) {
         uid();
         if (!role()) return [];
@@ -345,7 +367,7 @@
         return true;
       },
       /** เทสต์ / โหมดซ้อม: ล้างทั้งหมด */
-      reset: function () { S = { users: {}, members: {}, requests: {}, kv: {}, log: [], rev: 0, session: null, share: {} }; me = null; keep(); },
+      reset: function () { S = { users: {}, members: {}, requests: {}, logis: {}, kv: {}, log: [], rev: 0, session: null, share: {} }; me = null; keep(); },
     };
     return api;
   }
@@ -402,6 +424,9 @@
         if (r.error) throw fail(thai(r.error));
       },
       pwDone: function () { return rpc('team_pw_done'); },
+      logisList: function () { return rpc('team_logis_list'); },
+      logisSet: function (u, n, m, a) { return rpc('team_logis_set', { p_user: u, p_name: n || '', p_menus: m || [], p_active: a == null ? null : !!a }); },
+      logisDrop: function (u) { return rpc('team_logis_drop', { p_user: u }); },
       kvGet: function (keys) { return rows(c.from('team_kv').select('*').in('k', Array.isArray(keys) ? keys : []).order('k')); },
       kvSince: function (rev) { return rows(c.from('team_kv').select('*').gt('rev', rev || 0).order('rev')); },
       kvSave: function (items, by) { return rpc('kv_save', { p_items: items, p_by: by || '' }); },
@@ -464,5 +489,5 @@
   }
 
   G.TeamDB = { open: open, mem: mem, supa: supa, thai: thai, configured: configured, pickMode: pickMode,
-    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden, stamp: stamp };
+    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, LOGIS: LOGIS, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden, stamp: stamp };
 })(typeof window !== 'undefined' ? window : globalThis);

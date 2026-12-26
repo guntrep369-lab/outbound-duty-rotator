@@ -12,9 +12,9 @@
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
-  const VIEWS = ['scan', 'pick', 'all', 'file', 'tag', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
+  const VIEWS = ['scan', 'pick', 'all', 'file', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
-  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, tag = null, lastSay = '', tests = [], shelved = '';
+  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
 
   /* ══ เล็ก ๆ ══ */
   A.now = () => (A.y ? A.y.now() : Date.now());
@@ -121,7 +121,7 @@
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');
     strips();
-    if (A.view === 'scan') { if (pop) $('sc-stage').shown = ''; put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length })); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else if (A.view === 'tag') tag.paint(); else head.paint(A.view);
+    if (A.view === 'scan') { if (pop) $('sc-stage').shown = ''; put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length })); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else head.paint(A.view);
   };
 
   A.go = function (v, keep) {
@@ -198,7 +198,7 @@
     if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) A.go(d.page); else if (d.go) A.go(d.go); else if (d.scan) { A.scan(d.scan); } else if (d.stn) setStation(d.stn);
     else if (d.why) { A.close(); react(C.hold(A.db, A.st, d.why, A.now())); }
     else if (d.many) { A.close(); const u = C.cur(A.db, A.st); if (u) react(C.add(A.db, A.st, u, d.k, +d.many, A.now(), 'hand')); }
-    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && !sheet.act(d.act, b) && !tag.act(d.act, b)) head.act(d.act, b);
+    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && !sheet.act(d.act, b)) head.act(d.act, b);
   });
   D.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
@@ -218,6 +218,7 @@
   function awake() { if (guard || !A.can || !G.navigator.wakeLock || D.hidden) return; G.navigator.wakeLock.request('screen').then((w) => { guard = w; w.addEventListener('release', () => { guard = null; }); }, () => {}); }
 
   async function boot(x) {
+    if (G.location.hash === '#tag') { G.location.replace('../logis/' + G.TeamGate.q() + '#tag'); return; }                    // ใบปะหน้าย้ายไปหน้างานโลจิส ลิงก์เดิมยังใช้ได้
     A.role = x.role; A.name = G.TeamGate.name(); A.demo = x.db.mode !== 'live'; A.can = ['head', 'lead', 'staff'].includes(x.role); A.lead = x.role === 'head' || x.role === 'lead'; A.head = x.role === 'head';
     const q = /[?&]stn=(\d)\b/.exec(G.location.search), s = store(STN) || {};
     if (A.demo && q) { A.fixed = true; A.st = C.station('demo-' + q[1], q[1] === '1' ? 'โต๊ะ 1' : 'PDA ' + q[1]); } else { if (!s.id) { s.id = 's-' + C.uid().slice(0, 13); store(STN, s); } A.st = C.station(s.id, s.name || ''); }
@@ -231,7 +232,7 @@
     A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { if (A.st.typed && ['open', 'resume', 'take', 'ok'].includes(e.k)) e.x = Object.assign({}, e.x, { typed: 1 }); on(e); bag.push(e); };
     A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => A.paint(),
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
-    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A); tag = G.ScanTagTab.create(A);
+    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A);
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
     C.adopt(A.db, A.st, shelf);

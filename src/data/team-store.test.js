@@ -838,7 +838,7 @@ describe('หน้า store/index.html — อยู่ในแอปทีม
     expect(home).toContain("' + Q + '#move/scan\">📷 เบิกของ</a>");
     expect(home).toContain("' + Q + '#move/in\">📦 รับเข้า / คืน</a>");
     expect(route).toContain("if (!p[2] && (p[1] === 'in' || p[1] === 'ret')) goMove(p[1]);");
-    expect(home).toContain("location.replace(nx[1] + '/' + Q + at);");
+    expect(home).toContain(": nx[1] + '/' + Q + at); return;");
   });
 
   it('เบิกเร็ว (มือถือ): ส่องป้าย / กดเบิกของ = หน้าเบิกปุ่มเดียว · คอมยังเป็นตาราง · ปิดหน้า = ดับกล้อง', () => {

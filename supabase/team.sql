@@ -10,6 +10,7 @@
 --   • คนแรกที่สมัครแล้วกด "ฉันเป็นหัวหน้า" ได้เป็นหัวหน้าคนแรก ต่อจากนั้นทุกคนต้องขอเข้าทีม
 --     แล้วหัวหน้ากดอนุมัติ — ผูกกับบัญชีที่สมัคร ไม่ใช่อีเมลที่พิมพ์ จึงสวมรอยไม่ได้
 --  สิทธิ์: head = หัวหน้า / รอง (จัดการคน + แก้ทุกอย่าง) · lead = หัวหน้ากะ (แก้ข้อมูล) · viewer = ดูอย่างเดียว
+--  บัญชีโลจิส (team_logis) อยู่คนละตารางกับทีม: กฎทุกข้อที่ถาม team_role() ปฏิเสธเองโดยไม่ต้องแก้ เห็นได้แค่ฟังก์ชันของเมนูที่หัวหน้าติ๊กให้
 --  ตารางกะ / สมุดกะ อยู่ใน team_kv · คลังของใช้ (วัสดุ + อุปกรณ์) อยู่ในตาราง store_* ครึ่งล่างของไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -37,6 +38,20 @@ create table if not exists public.team_requests (
   name    text not null default '',
   at      timestamptz not null default now()
 );
+
+-- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์
+create table if not exists public.team_logis (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email   text not null,
+  name    text not null default '',
+  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'tell', 'stat']),
+  active  boolean not null default true,
+  pw_temp boolean not null default false,
+  at      timestamptz not null default now(),
+  by      text not null default ''
+);
+alter table public.team_logis enable row level security;
+revoke all on public.team_logis from anon, authenticated;                  -- อ่าน / เขียนผ่านฟังก์ชันเท่านั้น
 
 -- ข้อมูลของทีมเป็นก้อน ๆ ตามชื่อ k เช่น 'roster/employees', 'roster/ot/2026-12'
 -- rev เพิ่มทุกครั้งที่บันทึก (ลำดับเดียวทั้งตาราง) เครื่องที่ส่งต้องบอกว่าแก้ต่อจาก rev ไหน
@@ -124,13 +139,14 @@ drop trigger if exists team_keep_head on public.team_members;
 create trigger team_keep_head after update or delete on public.team_members
   for each statement execute function public.team_keep_head();
 
--- ── หน้าแอปถามว่าฉันเป็นใคร: {empty, member, request} ────────────────────────
+-- ── หน้าแอปถามว่าฉันเป็นใคร: {empty, member, request, logis} ─────────────────
 create or replace function public.team_me() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'empty',   not exists (select 1 from public.team_members),
     'member',  (select to_jsonb(m) from public.team_members m where m.user_id = auth.uid()),
-    'request', (select to_jsonb(r) from public.team_requests r where r.user_id = auth.uid()))
+    'request', (select to_jsonb(r) from public.team_requests r where r.user_id = auth.uid()),
+    'logis',   (select jsonb_build_object('name', g.name, 'menus', g.menus, 'active', g.active, 'pw_temp', g.pw_temp) from public.team_logis g where g.user_id = auth.uid()))
 $$;
 
 -- ── คนแรก: เป็นหัวหน้า (ได้ครั้งเดียวตอนทีมยังว่าง) ───────────────────────────
@@ -154,6 +170,9 @@ begin
   if auth.uid() is null then raise exception 'ยังไม่ได้ล็อกอิน' using errcode = 'P0001'; end if;
   if exists (select 1 from public.team_members where user_id = auth.uid()) then
     raise exception 'บัญชีนี้อยู่ในทีมแล้ว' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.team_logis where user_id = auth.uid()) then
+    raise exception 'บัญชีนี้เป็นบัญชีโลจิส' using errcode = 'P0001';
   end if;
   if length(coalesce(trim(p_name), '')) = 0 then raise exception 'ใส่ชื่อก่อน' using errcode = 'P0001'; end if;
   insert into public.team_requests (user_id, email, name)
@@ -233,28 +252,63 @@ begin
   where user_id = p_user;
 end $$;
 
--- หัวหน้ารีเซ็ตรหัสให้คนในทีม (ไม่ใช่หัวหน้า ไม่ใช่ตัวเอง) — ได้รหัสชั่วคราว 6 ตัวครั้งเดียว
+-- หัวหน้ารีเซ็ตรหัสให้คนในทีม (ไม่ใช่หัวหน้า ไม่ใช่ตัวเอง) หรือบัญชีโลจิส — ได้รหัสชั่วคราว 6 ตัวครั้งเดียว
 -- เข้าด้วยรหัสนี้แล้วแอปบังคับตั้งรหัสใหม่ก่อน (pw_temp) · ฐานเก็บแค่ค่าแฮชแบบเดียวกับ Supabase Auth
 create or replace function public.team_reset_pw(p_user uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare who text := public.team_need_head(); m public.team_members; code text;
 begin
   select * into m from public.team_members where user_id = p_user;
-  if not found then raise exception 'ไม่พบคนนี้ในทีม' using errcode = 'P0001'; end if;
+  if not found and not exists (select 1 from public.team_logis where user_id = p_user) then raise exception 'ไม่พบคนนี้ในทีม' using errcode = 'P0001'; end if;
   if p_user = auth.uid() then raise exception 'รีเซ็ตรหัสของตัวเองไม่ได้' using errcode = 'P0001'; end if;
   if m.role = 'head' then raise exception 'รีเซ็ตรหัสหัวหน้าไม่ได้' using errcode = 'P0001'; end if;
   code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 7))::bit(28)::int) % 1000000)::text, 6, '0');
   update auth.users set encrypted_password = extensions.crypt(code, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
   if not found then raise exception 'ไม่พบบัญชีนี้' using errcode = 'P0001'; end if;
   update public.team_members set pw_temp = true, at = now(), by = who where user_id = p_user;
+  update public.team_logis set pw_temp = true, at = now(), by = who where user_id = p_user;
   return code;
 end $$;
 
 -- ตั้งรหัสใหม่แล้ว (หลังเข้าด้วยรหัสชั่วคราว)
 create or replace function public.team_pw_done() returns void
 language sql security definer set search_path = public as $$
-  update public.team_members set pw_temp = false where user_id = auth.uid()
+  update public.team_members set pw_temp = false where user_id = auth.uid();
+  update public.team_logis set pw_temp = false where user_id = auth.uid();
 $$;
+
+-- ── บัญชีโลจิส (หัวหน้า) ──────────────────────────────────────────────────────
+-- → [{user_id, email, name, menus, active, pw_temp, at, by}] เก่าก่อน
+create or replace function public.team_logis_list() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.team_need_head();
+  return coalesce((select jsonb_agg(to_jsonb(g) order by g.at, g.email) from public.team_logis g), '[]'::jsonb);
+end $$;
+
+-- รับคำขอเป็นบัญชีโลจิส หรือแก้ชื่อ / เมนู / เปิดปิด · คนในทีมเป็นบัญชีโลจิสไม่ได้
+create or replace function public.team_logis_set(p_user uuid, p_name text, p_menus text[], p_active boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare who text := public.team_need_head(); r public.team_requests; nm text := left(btrim(coalesce(p_name, '')), 40); m text[];
+begin
+  if exists (select 1 from public.team_members where user_id = p_user) then raise exception 'บัญชีนี้อยู่ในทีมแล้ว' using errcode = 'P0001'; end if;
+  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'tell', 'stat'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'tell', 'stat'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
+  update public.team_logis g set name = coalesce(nullif(nm, ''), g.name), menus = m, active = coalesce(p_active, g.active), at = now(), by = who where g.user_id = p_user;
+  if found then return; end if;
+  select * into r from public.team_requests where user_id = p_user;
+  if not found then raise exception 'ไม่พบคำขอนี้' using errcode = 'P0001'; end if;
+  insert into public.team_logis (user_id, email, name, menus, active, by) values (r.user_id, r.email, coalesce(nullif(nm, ''), left(r.name, 40)), m, coalesce(p_active, true), who);
+  delete from public.team_requests where user_id = p_user;
+end $$;
+
+-- เอาออกจากรายชื่อโลจิส (รับผิดประเภท / เลิกใช้) · เขาขอเข้าใหม่ได้
+create or replace function public.team_logis_drop(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.team_need_head();
+  delete from public.team_logis where user_id = p_user;
+end $$;
 
 -- ── บันทึกข้อมูล: ทั้งชุดผ่าน หรือไม่ผ่านเลย ────────────────────────────────────
 -- p_items = [{"k": ชื่อก้อน, "v": ค่า (null = ลบ), "base": rev ที่เครื่องนี้รู้จัก (0 = ก้อนใหม่)}]
@@ -325,6 +379,8 @@ grant execute on function public.team_ping() to anon;
 -- Supabase ให้สิทธิ์ทุกฟังก์ชันใหม่กับคนล็อกอินโดยตรง — ตัวเหล่านี้ใช้ภายในเท่านั้น
 revoke execute on function public.team_need_head(), public.team_keep_head(), public.team_emp_label(text),
   public.team_staff_key(text) from authenticated;
+revoke execute on function public.team_logis_list(), public.team_logis_set(uuid, text, text[], boolean), public.team_logis_drop(uuid) from public, anon;
+grant execute on function public.team_logis_list(), public.team_logis_set(uuid, text, text[], boolean), public.team_logis_drop(uuid) to authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  หน้าดูของ HR (roster/hr.html) และ Logis (shiftlog/logis.html) — เปิดด้วยรหัส ไม่ต้องมีบัญชีทีม
@@ -4647,6 +4703,17 @@ end $$;
 revoke execute on function public.scan_day(date, date) from public, anon;
 grant execute on function public.scan_day(date, date) to authenticated;
 
+-- ── บัญชีโลจิสใช้หน้าไหนได้ (team_v31_logis) ────────────────────────────────────
+-- ชื่อบัญชี ถ้าหัวหน้าติ๊กเมนูนี้ให้และยังเปิดใช้งานอยู่ · ไม่ผ่าน = 42501
+create or replace function team_private.logis_door(p_menu text) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare g public.team_logis;
+begin
+  select * into g from public.team_logis where user_id = (select auth.uid()) and active;
+  if not found or not (p_menu = any (g.menus)) then raise exception 'หัวหน้ายังไม่ได้เปิดเมนูนี้ให้' using errcode = '42501'; end if;
+  return coalesce(nullif(g.name, ''), 'โลจิส');
+end $$;
+
 -- ── ลิงก์ให้ 3PL อัปไฟล์เอง (team_v26_scan_send) ───────────────────────────────
 --   ทีมเราไม่ต้องรอใคร: ไม่มีลิงก์ / 3PL ไม่ส่ง ก็โหลดไฟล์เองได้เหมือนเดิม
 -- หัวหน้าเปิด / เปลี่ยน / ปิดลิงก์ · p_token ไม่ส่ง = ดูสถานะ · '' = ปิด · รหัสใหม่ = ลิงก์เดิมใช้ไม่ได้ทันที
@@ -4679,14 +4746,18 @@ end $$;
 
 -- คนนอกที่มีลิงก์ · p ว่าง = เปิดหน้า · p = {id, who, name, labels, names, warn} = ส่งไฟล์ (ส่งซ้ำ id เดิมได้ผลเดิม)
 --   → {names: {รหัส: ชื่อสินค้า} ไว้แนะนำรหัส, sent: [{id, at, who, name, n, took}], cuts: เวลาตัดรอบ, now} · ไม่มีข้อมูลใบ / สต๊อก / คนในทีม ให้ดู
+-- ไม่มีรหัสลิงก์แต่ล็อกอินบัญชีโลจิสที่มีเมนูส่งไฟล์ = ทำได้เหมือนกัน ชื่อคนส่งเป็นชื่อบัญชีเสมอ (team_v31_logis)
 -- p = {look: [คำนำหน้าเลขงาน]} = ถามว่าเลขงานชุดนี้เคยส่งเลขไหนมาแล้ว ไว้จับออเดอร์ที่ตกหล่นข้ามไฟล์ → {runs: {คำนำหน้า: [เลข]}, seen: {คำนำหน้า: เช็กแล้วถึงเลขไหน}} ไม่แตะอะไร
 create or replace function public.scan_send(p_token text, p jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare h text; v_labels jsonb; v_id uuid; v_look text[];
+declare h text; v_labels jsonb; v_id uuid; v_look text[]; v_me text;
 begin
-  select hash into h from public.scan_link where id;
-  if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
-  if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if btrim(coalesce(p_token, '')) = '' and (select auth.uid()) is not null then v_me := team_private.logis_door('send');
+  else
+    select hash into h from public.scan_link where id;
+    if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+    if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  end if;
   if jsonb_typeof(p -> 'look') = 'array' then
     select coalesce(array_agg(left(t.v, 56)), '{}') into v_look from (select a.v from jsonb_array_elements_text(p -> 'look') a(v) where a.v <> '' limit 20) t;
     return jsonb_build_object(
@@ -4709,14 +4780,14 @@ begin
           'lab', left(x.v ->> 'lab', 40), 'truck', left(x.v ->> 'truck', 60), 'day', substring(x.v ->> 'day' from '^\d{4}-\d{2}-\d{2}$'), 'items', team_private.scan_items(x.v -> 'items'), 'st', left(x.v ->> 'st', 10), 'to', substring(x.v ->> 'to' from '^\d{4}-\d{2}-\d{2}$'),
           'note', left(x.v ->> 'note', 200), 'con', nullif(left(upper(regexp_replace(btrim(coalesce(x.v ->> 'con', '')), '\s+', ' ', 'g')), 60), ''))) order by x.n) into v_labels from jsonb_array_elements(p -> 'labels') with ordinality x(v, n);
       update public.scan_state set rev = rev + 1 where id;                    -- ทุกเครื่องในทีมเห็นทันที
-      insert into public.scan_inbox (id, who, name, n, p) values (v_id, left(btrim(coalesce(p ->> 'who', '')), 40), left(coalesce(p ->> 'name', ''), 120), jsonb_array_length(v_labels),
+      insert into public.scan_inbox (id, who, name, n, p) values (v_id, left(coalesce(v_me, btrim(coalesce(p ->> 'who', ''))), 40), left(coalesce(p ->> 'name', ''), 120), jsonb_array_length(v_labels),
         jsonb_build_object('labels', v_labels,
           'names', coalesce((select jsonb_object_agg(upper(left(btrim(n.k), 60)), left(btrim(coalesce(n.v, '')), 160)) from jsonb_each_text(case when jsonb_typeof(p -> 'names') = 'object' then p -> 'names' else '{}'::jsonb end) n(k, v) where btrim(n.k) <> ''), '{}'::jsonb),
           'warn', coalesce((select jsonb_agg(left(w.v, 200)) from (select a.v from jsonb_array_elements_text(case when jsonb_typeof(p -> 'warn') = 'array' then p -> 'warn' else '[]'::jsonb end) a(v) limit 20) w), '[]'::jsonb)))
         on conflict (id) do nothing;
       delete from public.scan_inbox where at < now() - interval '14 days' or id not in (select i.id from public.scan_inbox i order by i.at desc limit 100);   -- ลิงก์หลุดก็กินที่ไม่เกินราว 100 MB
     end if;
-    update public.scan_link set used_at = now() where id;
+    if v_me is null then update public.scan_link set used_at = now() where id; end if;
   end if;
   return jsonb_build_object('names', coalesce((select jsonb_object_agg(i.sku, i.name) from public.scan_item i where i.name <> ''), '{}'::jsonb),
     'sent', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name, 'n', b.n, 'took', b.took) order by b.at desc) from
@@ -4840,15 +4911,18 @@ end $$;
 --   คนที่มีลิงก์เห็นแค่สถานะของเลขที่พิมพ์มาเอง ไม่เห็นรายการออเดอร์ ของในใบ ลูกค้า หรือชื่อคนในทีม
 create or replace function public.scan_tell(p_token text, p jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare h text; v jsonb; v_codes text[]; v_who text; v_bid uuid; v_rev bigint; v_res jsonb;
+declare h text; v jsonb; v_codes text[]; v_who text; v_bid uuid; v_rev bigint; v_res jsonb; v_me text;
 begin
-  select hash into h from public.scan_tell_key where id;
-  if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
-  if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if btrim(coalesce(p_token, '')) = '' and (select auth.uid()) is not null then v_me := team_private.logis_door('tell');      -- บัญชีโลจิส ไม่ต้องมีลิงก์ (team_v31_logis)
+  else
+    select hash into h from public.scan_tell_key where id;
+    if h is null then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+    if public.team_hash(btrim(coalesce(p_token, ''))) <> h then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  end if;
   if p is not null then
     v := team_private.scan_tell_in(p, coalesce((p ->> 'dry')::boolean, false)); v_codes := array(select jsonb_array_elements_text(v -> 'codes'));
     if coalesce((p ->> 'dry')::boolean, false) then return jsonb_build_object('res', team_private.scan_tell_do(null, '', false, p ->> 'act', (v ->> 'to')::date, v_codes, null)); end if;
-    v_who := left(btrim(coalesce(p ->> 'who', '')), 40); v_bid := (p ->> 'id')::uuid;
+    v_who := left(coalesce(v_me, btrim(coalesce(p ->> 'who', ''))), 40); v_bid := (p ->> 'id')::uuid;
     if v_who = '' then raise exception 'ใส่ชื่อคนแจ้งก่อน' using errcode = 'P0001'; end if;
     update public.scan_state set rev = rev + 1 where id returning rev into v_rev;      -- ทุกเครื่องในทีมเห็นทันที + เข้าคิวทีละคำสั่ง
     if not exists (select 1 from public.scan_note where bid = v_bid) then
@@ -4856,7 +4930,7 @@ begin
       perform team_private.scan_tell_do(v_bid, v_who, false, p ->> 'act', (v ->> 'to')::date, v_codes, v_rev);
     end if;
     v_res := team_private.scan_tell_got(v_bid, v_codes);
-    update public.scan_tell_key set used_at = now() where id;
+    if v_me is null then update public.scan_tell_key set used_at = now() where id; end if;
   end if;
   return jsonb_strip_nulls(jsonb_build_object('res', v_res)) || jsonb_build_object('list', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('c', t.code, 'at', t.at, 'who', case when t.own then 'คลัง' else t.who end, 'act', t.act, 'to', t.to_day, 's',
       case when t.act = 'back' then case when t.st = 'ask' then 'ask' when t.fin <> '' then t.fin else t.r end
@@ -4905,6 +4979,37 @@ end $$;
 revoke execute on function public.scan_tell_set(text), public.scan_tell(text, jsonb), public.scan_note_do(jsonb, bigint) from public, anon, authenticated;
 grant execute on function public.scan_tell_set(text), public.scan_note_do(jsonb, bigint) to authenticated;
 grant execute on function public.scan_tell(text, jsonb) to anon, authenticated;
+
+-- ── หน้างานโลจิส: ใบปะหน้า + สถานะออเดอร์ (team_v31_logis) ─────────────────────────
+--   อ่านอย่างเดียว · คนในทีม หรือบัญชีโลจิสที่มีเมนู tag / stat · p_rev = เอาเฉพาะที่เปลี่ยน (0 = ทั้งหมด) · p_in = ไฟล์รอรับที่มีเนื้อในแล้ว ไม่ต้องส่งซ้ำ
+--   → {rev, full, now, labels: [{id, code, so, car, lab, day, st, at, to_day, why, pull, re, items}], items: [{s, n}], inbox: [{id, at, who, name, n, labels, names}]}
+--   เมนู tag เห็นของในใบเฉพาะ Best · ไม่มีเมนู stat ไม่เห็นใบของขนส่งอื่น · ไม่มีชื่อคนในทีม เครื่องที่ยิง หรือข้อมูลลูกค้า
+create or replace function public.logis_data(p_rev bigint default 0, p_in jsonb default '[]'::jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare g public.team_logis; v_tag boolean := true; v_stat boolean := true; s public.scan_state; v bigint; d date := team_private.bkk(now());
+begin
+  if (select public.team_role()) is null then
+    select * into g from public.team_logis where user_id = (select auth.uid()) and active;
+    v_tag := coalesce('tag' = any (g.menus), false); v_stat := coalesce('stat' = any (g.menus), false);
+    if not (v_tag or v_stat) then raise exception 'หัวหน้ายังไม่ได้เปิดเมนูนี้ให้' using errcode = '42501'; end if;
+  end if;
+  select * into s from public.scan_state where id;
+  v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end;
+  return jsonb_build_object('rev', s.rev, 'full', v = 0, 'now', now(),
+    'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', l.id, 'code', nullif(l.code, l.id), 'so', l.so, 'car', l.car, 'lab', nullif(l.lab, ''), 'day', l.day, 'st', nullif(l.st, 'wait'),
+        'at', case when l.st = 'done' then l.at end, 'to_day', case when l.st = 'post' then l.to_day end, 'why', case when l.st = 'hold' and l.why in ('ของหมด', 'หาของไม่เจอ', 'ของชำรุด') then l.why end,
+        'pull', nullif(l.pull, false), 're', case when l.re is not null and l.st = 'cancel' then true end, 'items', case when v_tag and l.car = 'Best' then l.items end)) order by l.id collate "C") from public.scan_label l
+      where l.rev > v and (v_stat or l.car = 'Best') and (v > 0 or l.pull or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
+    'items', case when v_tag then coalesce((select jsonb_agg(jsonb_build_object('s', i.sku, 'n', i.name) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb) else '[]'::jsonb end,
+    'inbox', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name, 'n', b.n) || case when coalesce(p_in, '[]'::jsonb) ? b.id::text then '{}'::jsonb else jsonb_build_object(
+        'names', case when v_tag then coalesce(b.p -> 'names', '{}'::jsonb) else '{}'::jsonb end,
+        'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.v -> 'id', 'code', case when x.v ->> 'code' <> x.v ->> 'id' then x.v -> 'code' end, 'so', x.v -> 'so', 'car', x.v -> 'car', 'lab', nullif(x.v ->> 'lab', ''), 'day', x.v -> 'day',
+            'st', case when x.v ->> 'st' in ('cancel', 'post') then x.v -> 'st' end, 'to_day', case when x.v ->> 'st' = 'post' then x.v -> 'to' end, 'items', case when v_tag and x.v ->> 'car' = 'Best' then x.v -> 'items' end)) order by x.n)
+          from jsonb_array_elements(b.p -> 'labels') with ordinality x(v, n) where v_stat or x.v ->> 'car' = 'Best'), '[]'::jsonb)) end order by b.at)
+      from (select * from public.scan_inbox i where i.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = i.id) order by i.at limit 20) b), '[]'::jsonb));
+end $$;
+revoke execute on function public.logis_data(bigint, jsonb) from public, anon;
+grant execute on function public.logis_data(bigint, jsonb) to authenticated;
 
 -- ── เช็กแล้ว ไม่ต้องเตือนอีก (team_v29_scan_guard) · หัวหน้า / หัวหน้ากะ ────────────────
 --   p_k = 'con:คำนำหน้าเลขงาน' p_v = เลข 4 ตัวสุดท้ายที่เช็กถึง · หรือ 'cut:ขนส่ง:วันที่' = วันนั้นไม่มีไฟล์

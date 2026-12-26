@@ -1,8 +1,8 @@
 /**
- * @file scan-tagtab.js — แท็บใบปะหน้า: วาง PDF ของ Best → จับคู่กับใบในระบบ → พิมพ์ใบรวมทั้งชุด (กติกากับตัวทำ PDF อยู่ใน scan-tag.js)
+ * @file scan-tagtab.js — ใบปะหน้า Best ในหน้างานโลจิส (../logis/): วาง PDF ของ Best → จับคู่กับใบในระบบ → พิมพ์ใบรวมทั้งชุด (กติกากับตัวทำ PDF อยู่ใน scan-tag.js)
  *
  * พิมพ์ให้เฉพาะใบที่มีในระบบและยังต้องส่ง · ยกเลิก / เลื่อน / ไม่มีในระบบ / ซ้ำ = ไม่พิมพ์ บอกเลขไว้ข้างบน · ใบ Best ที่ยังไม่มีใน PDF ก็บอก
- * รหัสที่ Best พิมพ์บนใบไม่มีในออเดอร์ = ไม่ติ๊กให้ ต้องดูก่อน · โหลด tem เพิ่มแล้วกลับมา จับคู่ให้ใหม่เอง ไม่ต้องวางไฟล์ซ้ำ
+ * รหัสที่ Best พิมพ์บนใบไม่มีในออเดอร์ = ไม่ติ๊กให้ ต้องดูก่อน · ส่ง tem เพิ่ม (เปิดแท็บใหม่) แล้วกลับมา จับคู่ให้ใหม่เอง ไม่ต้องวางไฟล์ซ้ำ
  * พิมพ์แล้วจำไว้ในเครื่องนี้ 3 วัน (เฉพาะเลข) วาง PDF ที่มีใบเดิมปนมาจะไม่พิมพ์ซ้ำ · ตัวไฟล์ PDF อยู่ในแรมเท่านั้น รีเฟรชแล้วหาย
  */
 (function (G) {
@@ -48,7 +48,7 @@
       const by = {}; m.rows.forEach((r) => { if (WHY[r.k]) (by[r.k] = by[r.k] || []).push(r.k === 'bad' ? (files.length > 1 ? r.page.of + ' ' : '') + 'หน้า ' + r.page.n + ' ' + r.page.bad : r.code); });
       const line = (c, l, t, x) => '<div class="sc-gh ' + c + '"><b>' + l.length + '</b><div>' + t + '<span class="sc-code">' + l.slice(0, 12).map(esc).join(' &nbsp; ') + (l.length > 12 ? ' …' : '') + '</span></div>' + (x || '') + btn('lbcopy', 'คัดลอกเลข', ' data-t="' + esc(l.join('\n')) + '"') + '</div>';
       const miss = pages.length ? m.miss.map((u) => u.code) : [];
-      const h = Object.keys(WHY).filter((k) => by[k]).map((k) => line(WHY[k][0], by[k], WHY[k][1], k === 'none' ? '<button type="button" class="btn sm" data-go="file">โหลด tem</button>' : k === 'diff' ? btn('lbdiff', 'ดูแล้ว พิมพ์ด้วย') : '')).join('') +
+      const h = Object.keys(WHY).filter((k) => by[k]).map((k) => line(WHY[k][0], by[k], WHY[k][1], k === 'none' && A.tem ? '<a class="btn sm" href="' + esc(A.tem) + '" target="_blank">ส่ง tem</a>' : k === 'diff' ? btn('lbdiff', 'ดูแล้ว พิมพ์ด้วย') : '')).join('') +
         (miss.length ? line('free', miss, 'มีในระบบ แต่ยังไม่มีใน PDF กลับไปบันทึกใบเหล่านี้จากเว็บ Best เพิ่ม') : '');
       put('g-ask', h ? '<h3>ต้องดูก่อน</h3>' + h : '');
     }
@@ -58,7 +58,7 @@
         m.rows.map((r) => {
           const u = r.u, t = printed[r.code], bad = !r.can || r.k === 'diff';
           return '<tr' + (bad ? ' class="no"' : '') + '><td>' + (r.can ? '<input type="checkbox" data-c="' + esc(r.code) + '" aria-label="พิมพ์ใบ ' + esc(r.code) + '"' + (r.on ? ' checked' : '') + '>' : '') + '</td><td class="sc-code">' + (esc(r.code) || 'หน้า ' + r.page.n) + '</td><td class="so sc-code">' + (u ? esc(u.so) : '') + '</td><td>' +
-            (u ? u.items.map((i) => esc(V.nm(db(), i.s)) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · ') : '') + '</td><td class="w num">' + (r.can ? sheets(r) : '') + '</td><td>' + (bad ? '<b class="bad">' + SAY[r.k] + '</b>' : SAY[r.k]) + (t && r.k !== 'dup' ? '<br><span class="ok">พิมพ์แล้ว ' + C.hm(t) + '</span>' : '') + '</td><td>' + (r.can ? btn('lblook', 'ดูใบ', ' data-c="' + esc(r.code) + '"') : '') + '</td></tr>';
+            (u ? u.items.map((i) => esc(V.nm(db(), i.s)) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · ') : '') + '</td><td class="w num">' + (r.can ? sheets(r) : '') + '</td><td>' + (bad ? '<b class="bad">' + SAY[r.k] + '</b>' : u && u.box ? 'รอคลังรับไฟล์' : SAY[r.k]) + (t && r.k !== 'dup' ? '<br><span class="ok">พิมพ์แล้ว ' + C.hm(t) + '</span>' : '') + '</td><td>' + (r.can ? btn('lblook', 'ดูใบ', ' data-c="' + esc(r.code) + '"') : '') + '</td></tr>';
         }).join('') + '</tbody></table>');
     }
     function paint() { const m = now(); $('g-drop').classList.toggle('few', !!pages.length); $('g-demo').hidden = !A.demo || !!pages.length; top(m); asks(m); list(m); }

@@ -14,6 +14,8 @@
  *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
  *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
  *   tellLink(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน · note({op: take | drop | undo, b, c} | {op: add, id, act, to, codes}, rev) → delta
+ *   logis(rev, [ไฟล์รอรับที่มีเนื้อในแล้ว]) → {rev, full, now, labels, items, inbox: [{id, at, who, name, n, labels, names}]} หน้างานโลจิส (../logis/) อ่านอย่างเดียว ตามเมนูของบัญชี
+ *   send(ก้อน | ไม่ส่ง) · tell(ก้อน | ไม่ส่ง) ของบัญชีโลจิสที่ล็อกอินอยู่ = ใช้ api.account() ได้หน้าตาเดียวกับ outside แต่ไม่ต้องมีรหัสลิงก์
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
  * delta = {rev, full, now, conf, labels, items: [{s, n, k: อยู่ใบหยิบไหน}], picks: [{id, day, no, kind, x, labs, off, at, by, sn}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
  *   notes: [{b, c: เลข, at, who, own, act: cancel | post | back, to, ids, r, st: on | ask | off, fin, by}]}  เรื่องที่โลจิสแจ้ง
@@ -48,6 +50,8 @@
       inbox: (id, drop) => rpc('scan_inbox_get', { p_id: id, p_drop: !!drop }),
       tellLink: (k) => rpc('scan_tell_set', k === undefined ? {} : { p_token: k }),
       note: (p, rev) => rpc('scan_note_do', { p, p_rev: rev || 0 }),
+      logis: (rev, has) => rpc('logis_data', { p_rev: rev || 0, p_in: has || [] }),
+      account: () => ({ mode: 'live', send: (p) => rpc('scan_send', { p_token: '', p: p || null }), tell: (p) => rpc('scan_tell', { p_token: '', p: p || null }) }),
       onChange: (fn) => (team.onTables ? team.onTables(['scan_state'], fn) : function () {}),
     };
   }
@@ -72,6 +76,8 @@
       return { role: m.role, name: m.name || { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน' }[m.role] };
     }
     async function member() { let m = null; try { m = (await team.me()).member; } catch (e) { m = null; } if (!m || !m.active) throw fail('ยังไม่ได้อยู่ในทีม', '42501'); return m; }
+    /** บัญชีโลจิสที่ล็อกอินอยู่ (team_private.logis_door) → ชื่อบัญชี */
+    async function door(menu) { let g = null; try { g = (await team.me()).logis; } catch (e) { g = null; } if (!g || !g.active || !g.menus.includes(menu)) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501'); return g.name || 'โลจิส'; }
     const iso = (t) => new Date(t).toISOString();
     const rank = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     const push = (o) => { S.ev.push(Object.assign({ at: iso(clock()) }, o)); };
@@ -399,25 +405,25 @@
         keep(); fire(); return delta(rev);
       },
       /** โลจิสที่มีลิงก์ (ไม่เช็กสมาชิก เช็กรหัส) */
-      tell: async function (k, p) {
-        read(); const now = clock(), o = {};
-        if (!S.KT) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.KT.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound');
+      tell: async function (k, p, acc) {
+        const mine = acc ? await door('tell') : null; read(); const now = clock(), o = {};
+        if (!acc) { if (!S.KT) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.KT.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound'); }
         if (p) {
           const v = tellIn(p, !!p.dry); if (p.dry) return { res: tellDo(null, '', false, p.act, v.to, v.codes, 0) };
-          const who = String(p.who || '').trim().slice(0, 40); if (!who) throw fail('ใส่ชื่อคนแจ้งก่อน');
+          const who = String(mine || p.who || '').trim().slice(0, 40); if (!who) throw fail('ใส่ชื่อคนแจ้งก่อน');
           if (!notes().some((n) => n.b === p.id)) {
             if (notes().filter((n) => !n.own && Date.parse(n.at) > now - 864e5).length + v.codes.length > 300) throw fail('วันนี้แจ้งครบ 300 เลขแล้ว โทรหาทีม Outbound');
             S.rev++; tellDo(p.id, who, false, p.act, v.to, v.codes, S.rev); S.T = notes().filter((n) => Date.parse(n.at) > now - 30 * 864e5);
           } else S.rev++;
-          o.res = tellGot(p.id, v.codes); S.KT.used = iso(now); keep(); fire();
+          o.res = tellGot(p.id, v.codes); if (!acc) S.KT.used = iso(now); keep(); fire();
         }
         o.list = newest(notes().filter((n) => n.fin !== 'new' && Date.parse(n.at) > now - 3 * 864e5)).slice(0, 40).map((n) => { const x = { c: n.c, at: n.at, who: n.own ? 'คลัง' : n.who, act: n.act, s: C().noteNow(n, (i) => S.L[i]) }; if (n.to) x.to = n.to; return x; });
         return clone(o);
       },
       /** คนนอกที่มีลิงก์ (ไม่เช็กสมาชิก เช็กรหัส) */
-      send: async function (k, p) {
-        read(); const now = clock(), cut = (v, n) => (v === undefined || v === null ? undefined : String(v).slice(0, n)), date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : undefined); S.X = S.X || [];
-        if (!S.K) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.K.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound');
+      send: async function (k, p, acc) {
+        const mine = acc ? await door('send') : null; read(); const now = clock(), cut = (v, n) => (v === undefined || v === null ? undefined : String(v).slice(0, n)), date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : undefined); S.X = S.X || [];
+        if (!acc) { if (!S.K) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (S.K.k !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound'); }
         if (p && Array.isArray(p.look)) {                                       // เลขงานชุดนี้เคยส่งเลขไหนมาแล้ว
           const runs = {}, seen = {}, add = (c) => { const k = String(c || '').slice(0, -4); if (/\d{4}$/.test(c || '') && look.includes(k)) (runs[k] = runs[k] || new Set()).add(+c.slice(-4)); }, look = p.look.filter(Boolean).slice(0, 20).map((k) => String(k).slice(0, 56));
           Object.keys(S.L).forEach((k) => add(S.L[k].con)); S.X.filter((b) => Date.parse(b.at) > now - 3 * 864e5).forEach((b) => b.p.labels.forEach((x) => add(x.con)));
@@ -429,13 +435,26 @@
             if (S.X.filter((b) => Date.parse(b.at) > now - 864e5).length >= 40) throw fail('วันนี้ส่งครบ 40 ไฟล์แล้ว โทรหาทีม Outbound');
             const L = p.labels.map((x) => { const id = C().up(x.id), car = String(x.car || '').trim(), items = tidy(x.items); if (!id || id.length > 60 || !car || car.length > 40 || !items) throw fail('ยังมีใบที่ข้อมูลไม่ครบ'); return clone({ id, code: C().up(x.code || x.id).slice(0, 60), so: cut(x.so, 60), car, lab: cut(x.lab, 40), truck: cut(x.truck, 60), day: date(x.day), items, st: cut(x.st, 10), to: date(x.to), note: cut(x.note, 200), con: conOf(x.con) || undefined }); });
             const names = {}; Object.keys(p.names || {}).forEach((s) => { if (s.trim()) names[C().up(s).slice(0, 60)] = String(p.names[s] || '').trim().slice(0, 160); });
-            S.rev++; S.X.push({ id: p.id, at: iso(now), who: String(p.who || '').trim().slice(0, 40), name: String(p.name || '').slice(0, 120), n: L.length, p: { labels: L, names, warn: (p.warn || []).slice(0, 20).map((w) => String(w).slice(0, 200)) } });
+            S.rev++; S.X.push({ id: p.id, at: iso(now), who: String(mine || p.who || '').trim().slice(0, 40), name: String(p.name || '').slice(0, 120), n: L.length, p: { labels: L, names, warn: (p.warn || []).slice(0, 20).map((w) => String(w).slice(0, 200)) } });
             S.X = S.X.filter((b) => Date.parse(b.at) > now - 14 * 864e5).slice(-100);
           }
-          S.K.used = iso(now); keep(); fire();
+          if (!acc) S.K.used = iso(now); keep(); fire();
         }
         const names = {}; Object.keys(S.I).forEach((s) => { if (S.I[s].name) names[s] = S.I[s].name; });
         return { names, sent: S.X.slice(-8).reverse().map((b) => { const f = S.F.find((x) => x.id === b.id); return { id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, took: f ? f.at : null }; }), cuts: clone(S.conf.cuts || {}), now: iso(now) };
+      },
+      account: () => ({ mode: 'demo', send: (p) => api.send('', p, true), tell: (p) => api.tell('', p, true) }),
+      /** หน้างานโลจิส (logis_data) */
+      logis: async function (rev, has) {
+        const w = await team.me().catch(() => ({})), g = w.logis, on = (m) => !!g && g.active && g.menus.includes(m), own = !!w.member && w.member.active, tag = own || on('tag'), stat = own || on('stat');
+        if (!tag && !stat) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
+        read(); const v = rev > S.rev || !(rev > 0) ? 0 : rev, now = clock(), back = C().dayOf(now - 14 * 864e5), of = (o) => Object.keys(o).sort(rank).map((k) => o[k]).filter((x) => x.rev > v), mine = (car) => stat || car === 'Best';
+        const slim = (l, st, to, x) => clone(Object.assign({ id: l.id, code: l.code && l.code !== l.id ? l.code : undefined, so: l.so === null ? undefined : l.so, car: l.car, lab: l.lab || undefined, day: l.day || undefined, st: st || undefined, to_day: st === 'post' && to ? to : undefined, items: tag && l.car === 'Best' ? l.items : undefined }, x));
+        return { rev: S.rev, full: v === 0, now: iso(now),
+          labels: of(S.L).filter((l) => mine(l.car) && (v || l.pull || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back)))
+            .map((l) => slim(l, l.st === 'wait' ? '' : l.st, l.to_day, { at: l.st === 'done' && l.at ? l.at : undefined, why: l.st === 'hold' && ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด'].includes(l.why) ? l.why : undefined, pull: l.pull || undefined, re: (l.re && l.st === 'cancel') || undefined })),
+          items: tag ? of(S.I).map((x) => ({ s: x.sku, n: x.name })) : [],
+          inbox: waiting(now).map((b) => { const o = { id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }, p = S.X.find((x) => x.id === b.id).p; if (!(has || []).includes(b.id)) { o.names = tag ? clone(p.names) : {}; o.labels = p.labels.filter((x) => mine(x.car)).map((x) => slim(x, C().dead(x) ? x.st : '', x.to)); } return o; }) };
       },
       onChange: function (fn) {
         subs.push(fn);
