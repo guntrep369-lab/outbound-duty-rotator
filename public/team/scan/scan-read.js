@@ -250,8 +250,11 @@
     const std = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], strict = all >= 5 && cnt[std] >= all * 0.8;
     /* รหัสที่รู้จัก = ในระบบ + ในไฟล์นี้ที่หน้าตาปกติ · ของพิเศษที่เคยรับแล้วหรือเพิ่งกดในไฟล์นี้ = ชื่อเดียวกันผ่านหมด */
     const dict = {}, shapes = new Set(), sp = new Set(), real = new Set(), off = o.ask || {}, odd2 = [];
-    R.forEach((r) => r.items.forEach((x, i) => { if (x.s && !fake(x.s) && (!strict || shape(x.s) === std) && !dict[x.s]) dict[x.s] = x.n; if ((!x.s || fake(x.s)) && (fix[r.line + '.' + i] || {}).sp && (o.boss || !mustCode(x.n))) sp.add(bareCode(x.n)); }));
+    R.forEach((r) => r.items.forEach((x, i) => { if (x.s && !fake(x.s) && (!strict || shape(x.s) === std) && !dict[x.s]) dict[x.s] = x.n; }));
     Object.keys(known).forEach((s) => { if (bare(s)) return; dict[s] = known[s]; shapes.add(shape(s)); real.add(bareCode(known[s])); });
+    /* ปุ่มของพิเศษ: ที่นอน / ท็อปเปอร์ และชื่อที่มีรหัสอยู่แล้ว กดข้ามไม่ได้ ยกเว้นหัวหน้า หรือคลังเคยรับชื่อนี้เป็นของพิเศษแล้ว */
+    const named = new Set(Object.keys(dict).map((s) => bareCode(dict[s]))), had = (n) => named.has(bareCode(n)) && known[bareCode(n)] === undefined, free = (n) => !!n && (!!o.boss || (!mustCode(n) && !had(n)));
+    R.forEach((r) => r.items.forEach((x, i) => { if ((!x.s || fake(x.s)) && (fix[r.line + '.' + i] || {}).sp && free(x.n)) sp.add(bareCode(x.n)); }));
     const special = (n) => { const c = bareCode(n); return c && !off[c] && (sp.has(c) || (known[c] !== undefined && !real.has(c))) ? c : ''; };
     const twoSize = (a, b) => { const f = (n) => (/(\d+(?:\.\d+)?)\s*(?:ฟุต|ft)/i.exec(n) || [])[1], x = f(a), y = f(b); return !!x && !!y && +x !== +y; };
     const apart = (n, s) => !!n && !!dict[s] && (like(n, dict[s]) < 0.34 || twoSize(n, dict[s]));
@@ -267,7 +270,7 @@
     const ask = (r, key, need, why, x) => {
       const f = fix[key] || {}, u = Object.assign({ key, line: r.line, need, why, s: '', q: 0, t: r.lost ? '' : r.trk, c: r.car, b: 0, so: r.so, car: r.car, name: '', raw: '', two: null, off: !!f.off, no: '', y: false, sp: false }, x);
       if (need.s) {
-        u.f = u.s; u.can = !!u.name && !u.two && (o.boss || !mustCode(u.name));
+        u.f = u.s; u.can = !u.two && free(u.name); u.had = had(u.name);
         if (f.sp && u.can) { u.s = bareCode(u.name); u.sp = true; } else if (f.s) { u.s = U(f.s).replace(/\s+/g, ''); Object.assign(u, judge(u.s, u.name, f.y === u.s)); }
       } if (f.q && need.q) u.q = num(f.q); if (f.t && need.t) u.t = U(f.t).replace(/\s+/g, ''); if (f.c && need.c) u.c = f.c; if (f.b && need.b) u.b = boxOf(f.b);
       u.ok = u.off || Object.keys(need).every((k) => (k === 's' ? u.sp || (f.s && !u.no) : k === 'q' ? u.q : k === 'b' ? u.b : k === 't' ? f.t && u.t.length >= 3 && u.t.length <= 60 : CARS.includes(u.c)));

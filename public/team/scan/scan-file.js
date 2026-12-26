@@ -100,7 +100,7 @@
       return l.length ? '<div class="sc-hint">' + l.map((s) => '<button type="button" data-fs="' + esc(s) + '" data-k="' + esc(u.key) + '"><b class="sc-code">' + esc(s) + '</b>' + (d[s] && d[s] !== u.name ? '<small>' + esc(d[s]) + (s === yes ? ' ยืนยันว่าใช่ตัวนี้' : '') + '</small>' : '<small>' + (s === yes ? 'ยืนยัน ใช้ตามนี้' : d[s] ? 'ชื่อตรงกัน' : '') + '</small>') + '</button>').join('') + '</div>' : '';
     }
     /** ของพิเศษ: ทางออกที่ถูกของของไม่มีรหัส แทนการใส่เลขมั่ว */
-    const plain = (u) => (!u.need.s || u.off ? '' : u.sp ? '<button type="button" class="btn sm" data-sp="' + esc(u.key) + '">มีรหัส ใส่เอง</button>' : u.can && !(u.ok && fix[u.key]) ? '<button type="button" class="btn sm sc-nk" data-sp="' + esc(u.key) + '">ของพิเศษ ไม่มีรหัส</button>' : u.name && !u.two && !u.ok ? '<small>ที่นอน / ท็อปเปอร์ต้องมีรหัส</small>' : '');
+    const plain = (u) => (!u.need.s || u.off ? '' : u.sp ? '<button type="button" class="btn sm" data-sp="' + esc(u.key) + '">มีรหัส ใส่เอง</button>' : u.can && !(u.ok && fix[u.key]) ? '<button type="button" class="btn sm sc-nk" data-sp="' + esc(u.key) + '">ของพิเศษ ไม่มีรหัส</button>' : u.name && !u.two && !u.ok ? '<small>' + (u.had ? 'ตัวนี้มีรหัสแล้ว กดเลือกได้เลย' : 'ที่นอน / ท็อปเปอร์ต้องมีรหัส') + '</small>' : '');
     function rowOf(u) {
       const f = fix[u.key] || {}, can = u.on && !u.off, x = Object.keys(u.need).length;
       return '<div class="sc-gr' + (u.ok ? ' dn' : '') + (u.off ? ' off' : '') + '"><span class="ln">แถว ' + u.line + '</span>' +

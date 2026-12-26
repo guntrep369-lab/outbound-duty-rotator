@@ -1,4 +1,5 @@
 /** public/team/scan/scan-key.js + scan-view.js — เครื่องยิงทุกแบบ บาร์โค้ดที่พิมพ์เอง และจอที่วาด */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import '../../public/team/scan/scan-core.js';
 import '../../public/team/scan/scan-key.js';
@@ -62,4 +63,9 @@ describe('จอที่วาด', () => {
     C.scan(d, s, 'PW', 1e12); h = V.stage(d, s, {}); expect(h).toContain('กล่องใหม่'); expect(h).toContain('ที่นอน รอตรวจ ×2'); expect(h).toContain('<span class="sc-car">รถ 1</span>'); C.scan(d, s, 'CMD-BOX', 1e12); C.scan(d, s, 'PW', 1e12); h = V.stage(d, s, {}); expect(h).toContain('กล่อง 1/2'); expect(h).toContain('กล่อง 2/2'); expect(h).toContain('2 กล่อง เขียนเลขกล่องด้วย');
   });
   it('ทุกเหตุการณ์มีชื่อไทย', () => { C.KINDS.concat(['items', 'late']).forEach((k) => expect(V.EV[k], k).toMatch(/[ก-๙]/)); });
+});
+
+it('ประวัติใบ: ขึ้นกล่องบอกว่ากล่องที่เท่าไร ไม่ใช่จำนวนชิ้น · ของพิเศษบอกว่าคนกดเอง', () => {
+  const w = globalThis.ScanView.what; expect([w({ k: 'newbox', n: 2 }), w({ k: 'newbox' }), w({ k: 'hand', s: 'NOSKU-ABC', n: 2 }), w({ k: 'hand', s: 'BED1', n: 2 })]).toEqual(['ขึ้นกล่องที่ 2', 'ขึ้นกล่องใหม่', 'กดใส่แล้ว', 'นับเอง']);
+  expect(readFileSync('public/team/scan/scan-head.js', 'utf8')).toContain("e.n > 1 && e.k !== 'newbox'");
 });

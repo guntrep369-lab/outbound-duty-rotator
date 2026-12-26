@@ -231,6 +231,11 @@ describe('ของพิเศษไม่มีรหัส + กันเล�
     expect(['ที่นอน A 5 ฟุต', 'NOOZ 5 ZONE TOPPER ท็อปเปอร์', 'แถม - ที่นอน A', 'A Mattress 6 ฟุต', ''].map((n) => can(n))).toEqual([0, 0, 0, 0, 0]); expect([BAG, 'ผ้าคลุมที่นอน', 'Mattress Bag', 'ส่งเครื่องรูดบัตร 2 เครื่อง'].map((n) => can(n))).toEqual([1, 1, 1, 1]); expect([can('ที่นอน A 5 ฟุต', true), can('', true)]).toEqual([1, 0]);
     expect(JSON.stringify(read([N('T1', 'ส่งของ 081-234-5678')], { fix: { '2.0': { sp: true } } }).names)).not.toMatch(/081|5678/);
   });
+  it('ชื่อที่มีรหัสอยู่แล้ว (ในระบบหรือในไฟล์) กดของพิเศษข้ามไม่ได้ · หัวหน้ากดได้ · คลังเคยรับเป็นของพิเศษแล้วกดได้', () => {
+    const go2 = (o, more) => read([N('T1', 'แถม - หมอน B')].concat(more || []), { fix: { '2.0': { sp: true } }, ...o }), z = R.bareCode('หมอน B');
+    expect(go2({ known: KN }).issues[0]).toMatchObject({ can: false, had: true, ok: false, sp: false }); expect(go2({}, [K('T2', 'FRE9990000039', 1, { ชื่อสินค้า: 'หมอน B' })]).labels.map((l) => l.id)).toEqual(['T2']);
+    expect(go2({ known: KN, boss: true }).labels).toHaveLength(1); expect(go2({ known: { ...KN, [z]: 'หมอน B' } }).labels[0].items).toEqual([{ s: z, q: 1 }]); expect(go2({}).labels).toHaveLength(1);
+  });
   it('พิมพ์เลขมั่ว ไม่รับ และไม่มีปุ่มให้ยืนยัน', () => {
     ['1', '123', '0000000000000', '1234567', '-', 'ไม่มี', 'TEST', 'XXXX', 'A1234', '8850000000001', c].forEach((s) => expect(typed(s).issues[0], s).toMatchObject({ ok: false, y: false, no: expect.stringContaining('ไม่ใช่รหัสสินค้า') }));
     expect(typed('1', { y: '1' }).labels).toEqual([]); expect(typed('A1234', { y: 'A1234' }).labels).toEqual([]);
@@ -302,7 +307,7 @@ describe('ด่านไฟล์: ปุ่มของพิเศษ / ย�
   });
   it('รหัสของสินค้าอื่นต้องกดยืนยัน · ที่นอนไม่มีปุ่มของพิเศษ แต่หัวหน้ามี · รหัสแทนไม่ถูกเอาไปแนะนำ', async () => {
     const x = await open([BAG]); x.type('2.0', BED.toLowerCase()); expect(x.g.left()).toHaveLength(1); expect(x.html()).toContain('ยืนยันว่าใช่ตัวนี้'); x.click({ fs: BED, k: '2.0' }); expect(x.g.left()).toEqual([]);
-    expect((await open(['ที่นอน Z'])).html()).toContain('ที่นอน / ท็อปเปอร์ต้องมีรหัส'); expect((await open(['ที่นอน Z'], { boss: true })).html()).toContain('data-sp="2.0"'); expect(globalThis.ScanFile.near(BAG, { [c]: BAG, X1: BAG })).toEqual(['X1']);
+    expect((await open(['ที่นอน Z'])).html()).toContain('ที่นอน / ท็อปเปอร์ต้องมีรหัส'); expect((await open(['ที่นอน A 5 ฟุต'])).html()).toContain('ตัวนี้มีรหัสแล้ว'); expect((await open(['ที่นอน Z'], { boss: true })).html()).toContain('data-sp="2.0"'); expect(globalThis.ScanFile.near(BAG, { [c]: BAG, X1: BAG })).toEqual(['X1']);
   });
   it('ก้อนจากลิงก์: คลังเห็นว่ามีของพิเศษอะไรก่อนกดรับ', async () => { const x = await open([BAG]); x.g.show({ name: 'a', names: { [c]: BAG }, labels: [{ id: 'T1', car: 'KEX', items: [{ s: c, q: 2 }] }] }); expect(x.html()).toContain(BAG + ' ×2'); expect(x.html()).not.toContain('data-back'); });
 });

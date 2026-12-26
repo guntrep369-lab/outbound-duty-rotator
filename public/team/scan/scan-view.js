@@ -147,7 +147,7 @@
 
   /** รหัสที่เอาไปโชว์คน: ของพิเศษไม่โชว์รหัสแทน */
   const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : s);
-  const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : EV[e.k] || e.k);
+  const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : e.k === 'newbox' && e.n ? 'ขึ้นกล่องที่ ' + e.n : EV[e.k] || e.k);
 
   G.ScanView = { esc, stage, glyph, name2, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
 })(typeof window !== 'undefined' ? window : globalThis);
