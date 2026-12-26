@@ -49,7 +49,8 @@ body{margin:0}
           <p>ยิงใบปะหน้า แล้วยิงของทุกชิ้นก่อนปิดกล่อง (ยิงของก่อนก็ได้) · ผิดจอแดงและเสียงดังจนกว่าจะเอาออก ·
             เน็ตหลุดยิงต่อได้ ส่งขึ้นเองตอนเน็ตกลับ · พักใบไว้แล้วไปทำต่อเครื่องไหนก็ได้ · ใช้กับ KEX Best Business Idea และรถบริษัท ·
             หยิบของ: โหลดไฟล์แล้วบอกว่าขนส่งไหนต้องหยิบอะไรกี่ชิ้น ออกใบแยกที่นอนกับของชิ้นเล็ก ·
-            แยกช่อง: หยิบรวมมาหลายใบ ยิงใบเข้าช่องก่อน แล้วยิงของทีละชิ้น จอบอกว่าวางช่องไหน</p>
+            แยกช่อง: หยิบรวมมาหลายใบ ยิงใบเข้าช่องก่อน แล้วยิงของทีละชิ้น จอบอกว่าวางช่องไหน ·
+            ใบปะหน้า: วาง PDF จากเว็บ Best พิมพ์ออกมามีรายการของอยู่ในใบเดียวกัน</p>
         </div>
       </div>
       <div class="sc-tools">
@@ -64,6 +65,7 @@ body{margin:0}
       <button type="button" class="mod-tab" data-page="pick">หยิบของ<span class="sc-nb" id="k-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="all">ภาพรวม<span class="sc-nb" id="a-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="file">โหลดไฟล์<span class="sc-nb" id="f-nb" hidden></span></button>
+      <button type="button" class="mod-tab" data-page="tag" data-more>ใบปะหน้า</button>
       <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
       <button type="button" class="mod-tab" data-page="set" data-more>ตั้งค่า</button>
     </nav>
@@ -127,6 +129,15 @@ body{margin:0}
   <div class="pan" id="f-last"></div>
 </section>
 
+<!-- ═══ ใบปะหน้า Best รวมรายการของ ═══ -->
+<section id="v-tag" class="sc-page" aria-label="ใบปะหน้า" hidden>
+  <label class="sc-dz" id="g-drop"><b>ลาก PDF ใบปะหน้าจากเว็บ Best มาวาง หรือกดเลือก</b><span>ที่หน้าพิมพ์ของ Best ช่องปลายทาง เลือก “บันทึกเป็น PDF” แทนเครื่องพิมพ์</span><input type="file" id="g-in" accept=".pdf,application/pdf" multiple aria-label="เลือกไฟล์ PDF ใบปะหน้า Best"></label>
+  <div class="sc-row"><button type="button" class="btn sm" id="g-demo" data-act="lbdemo" hidden>ลองไฟล์ตัวอย่าง</button></div>
+  <div class="pan" id="g-top" aria-live="polite"></div>
+  <div class="pan" id="g-ask"></div>
+  <div class="pan" id="g-list"></div>
+</section>
+
 <!-- ═══ ลองเครื่องยิง ═══ -->
 <section id="v-test" class="sc-page" aria-label="ลองเครื่องยิง" hidden>
   <div class="sc-verd" id="t-verd" role="status"></div>
@@ -169,6 +180,8 @@ body{margin:0}
 <script src="scan-demo.js"></script>
 <script src="scan-pick.js"></script>
 <script src="scan-sheet.js"></script>
+<script src="scan-tag.js"></script>
+<script src="scan-tagtab.js"></script>
 <script src="scan-head.js"></script>
 <script src="scan-app.js"></script>
 </body>

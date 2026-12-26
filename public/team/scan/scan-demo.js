@@ -46,6 +46,7 @@
     for (let j = 0, so = 0, n = 0; j < 34; j++) { if (!n) { so++; n = so % 4 === 0 ? 3 : 1; } n--; const u = put(String(99000000010001 + j), it([pick([B3, B5, B6, B6]), 1]), { car: 'Best', so: 'XX-8' + String(so).padStart(4, '0'), con: con('BEST HRZ ', today, so + (so > 8 ? 1 : 0)), in_at: iso(now - 36e5) }); if (j >= 26) fin(u, now - (j - 25) * 24e4, names[j % 4]); }
     for (let j = 1; j <= 7; j++) put('XX-7000' + j, j === 2 ? it([B6, 1]) : mix(), { car: 'Business Idea', so: 'XX-7000' + j, lab: j === 2 ? 'กล่อง 1/2' : '' });
     put('XX-70002#2', it([D6, 1], [PW, 2]), { car: 'Business Idea', code: 'XX-70002', so: 'XX-70002', lab: 'กล่อง 2/2' });
+    put('99000000010090', it([B5, 1], [B6, 1], [PW, 4], [D5, 1], [D6, 1], [P5, 1], [P6, 2], [B3, 1], [bag(), 1]), { car: 'Best', so: 'XX-80090' });      // ของเยอะ ใบปะหน้าต้องมีแผ่น 2
     /* รถบริษัท: QR = เลขออเดอร์ ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์ใบเดียว */
     [['XX-60001', 'รถ 1', [B6, B5], [[PW, 4], [D6, 1], [P6, 1]]], ['XX-60002', 'รถ 1', [B5], [[PW, 2]]], ['XX-60003', 'รถ 1', [B6], []], ['XX-60004', 'รถ 2', [B3], [[PW, 1], [D5, 1]]], ['XX-60005', 'รถ 2', [B6, B6], [[PW, 4], [P6, 2]]], ['XX-60006', 'รถ 3', [B5], []], ['XX-60007', 'รถ 3', [B6], [[PW, 2], [D6, 1]]]].forEach((x) => {
       const o = { car: 'รถบริษัท', code: x[0], so: x[0], truck: x[1] }; x[2].forEach((b, i) => put(x[0] + '#T' + (i + 1), it([b, 1]), Object.assign({ lab: 'ที่นอน' }, o))); if (x[3].length) put(x[0] + '#TG', it(...x[3]), Object.assign({ lab: 'ของแถม', multi: true, boxes: [{}] }, o));
@@ -160,5 +161,18 @@
   /** โฟลเดอร์จำลองในที่เก็บของเบราว์เซอร์ ไม่แตะไฟล์ในเครื่อง */
   const dir = async () => (await G.navigator.storage.getDirectory()).getDirectoryHandle('scan-demo', { create: true });
 
-  G.ScanDemo = { seed, sheet, tem, van, sims, wire, scene, dir, PR };
+  /** PDF ใบปะหน้าสมมติ หน้าตาคร่าว ๆ พอให้ตัวอ่านทำงานเหมือนไฟล์จริง: ขาด 2 ใบ เกิน 1 ใบ ของไม่ตรง 1 ใบ */
+  async function tags(db, L) {
+    const d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica), b = await d.embedFont(L.StandardFonts.HelveticaBold), u = 0.975, H = 842, black = L.rgb(0, 0, 0);
+    const l = db.L.filter((x) => x.car === 'Best'), big = l.filter((x) => x.items.length > 6), w = l.filter((x) => x.st === 'wait' && x.items.length < 7), use = big.concat(w.slice(2), l.filter((x) => x.st === 'done').slice(0, 1)).map((x, i) => [x.code, i === 3 ? 'FRE9990000099' : x.items.filter((z) => !C.bare(z.s))[0].s]).concat([['99000000019999', B5]]);
+    use.forEach((x) => {
+      const p = d.addPage([595, H]), t = (s, a, y, z, k) => p.drawText(s, { x: a * u, y: H - y * u, size: z * u, font: k || f }), line = (y, a) => p.drawRectangle({ x: (a || 4) * u, y: H - y * u, width: (380 - (a || 4)) * u, height: 1.5 * u, color: black });
+      t('SAMPLE', 4, 34, 26, b); t('www.best-inc.co.th', 3.766, 54, 12, b); t('DR0', 344, 36, 15, b); line(59); t('TEST-X999-000-' + x[0].slice(-3), 22, 97, 30, b); line(114); t('SAMPLE NAME  0800000000', 46, 130, 13); t('1/1 SAMPLE ROAD, BANGKOK 10000', 46, 147, 13); line(191); t('SAMPLE SENDER', 46, 207, 13); line(239);
+      G.ScanKey.bar(x[0]).replace(/<rect x="(\d+)" width="(\d)"/g, (m, a, n) => { p.drawRectangle({ x: (88 + (a - 10) * 1.05) * u, y: H - 300 * u, width: n * 1.05 * u, height: 56 * u, color: black }); });
+      t(x[0], 146, 315, 12); line(320); t('sku:' + x[1] + '[null]|', 8, 352, 12); t('SAMPLE ONLY', 8, 396, 12);
+    });
+    return d.save();
+  }
+
+  G.ScanDemo = { seed, sheet, tem, van, sims, wire, scene, dir, PR, tags };
 })(typeof window !== 'undefined' ? window : globalThis);

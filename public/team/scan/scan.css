@@ -209,6 +209,14 @@ button.sc-sl{cursor:pointer}
 .sc-kr[aria-pressed=true]{background:var(--okb);border-color:transparent}.sc-kr[aria-pressed=true] i{background:var(--ok-s);border-color:var(--ok-s)}.sc-kr[aria-pressed=true] i::before{content:"✓"}
 @media (min-width:1024px){#v-pick .sc-two{grid-template-columns:repeat(2,minmax(0,1fr))}#v-pick .sc-two>.pan:first-child:empty+.pan,#v-pick .sc-two>.pan:first-child:has(+:empty){grid-column:1/-1}}
 .sc-print{display:none}
+/* ใบปะหน้า */
+@media (min-width:641px) and (max-width:1420px){#tabs .mod-tab{padding-inline:9px}}
+.sc-gtop{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 14px;font-size:15px}.sc-gtop>div{flex:1 1 240px}.sc-gtop b{font-size:28px;line-height:1;margin-right:2px}.sc-gtop .muted{display:block;font-size:14px}
+#g-top .sc-strip{margin:0 14px 12px;flex-wrap:wrap}#g-top>.sc-strip:first-child{margin-top:12px}.sc-dz.few{padding:12px 16px}.sc-dz.few b{font-size:15px}.sc-dz.few span{display:none}#v-tag .sc-row{margin:0}#v-tag .sc-row:has(>[hidden]){display:none}
+.sc-tg td{vertical-align:middle}.sc-tg input{width:20px;height:20px;margin:0;display:block;accent-color:var(--wms-primary);cursor:pointer}.sc-tg th:first-child,.sc-tg td:first-child{width:1%;padding-right:4px}.sc-tg td:nth-child(6),.sc-tg td:last-child{width:1%;white-space:nowrap}.sc-tg .no td{color:var(--wms-muted)}.sc-tg tr:not(.no):hover td{background:var(--wms-surface2)}
+#g-ask .sc-gh{flex-wrap:nowrap;align-items:flex-start}#g-ask .sc-gh>div{flex:1;min-width:0;padding-top:3px}#g-ask .sc-gh .btn{margin:0}#g-ask .sc-gh .sc-code{display:block;color:var(--wms-muted);font-size:13px;margin-top:2px}
+.sc-tagv{display:grid;gap:12px;margin-top:14px;justify-items:center;min-height:120px;align-content:center;color:var(--wms-muted)}.sc-tagv canvas{width:100%;max-width:380px;height:auto;border:1px solid var(--wms-border2);background:#fff}
+.sc-frame{position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none}
 .sc-verd{border:1px solid var(--wms-border2);border-radius:14px;padding:16px 20px;font-size:24px;font-weight:700;background:var(--wms-surface);overflow-wrap:anywhere}
 .sc-verd small{display:block;font-size:15px;font-weight:400;margin-top:2px}.sc-verd.ok{background:var(--okb);border-color:transparent}.sc-verd.bad{background:var(--badb);border-color:transparent}
 .sc-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px}
@@ -288,6 +296,10 @@ html.sc-wide [data-team-bar]{display:none}
   .sc-bar .inp{max-width:none;flex-basis:100%}.sc-kp1 .inp{flex-basis:auto}.sc-ktop .btn{width:100%}.sc-k .sc-kn{min-height:32px;font-weight:600}.sc-t.sc-k small.by{display:block}#v-pick .chip{min-height:40px}#v-pick .sc-rw .btn{min-height:40px}#v-pick .sc-bar .sp,.sc-kcp{display:none}
   .sc-gr{grid-template-columns:minmax(0,1fr) 84px;gap:6px 10px;padding:10px 12px}.sc-gr .ln{display:none}.sc-gr .nm{grid-column:1/-1;grid-row:1}.sc-gr .lb{grid-column:1;grid-row:2}.sc-gr .ac{grid-column:2;grid-row:2}.sc-gr .sk{grid-column:1;grid-row:3}.sc-gr .qt{grid-column:2;grid-row:3}.sc-gr .inp{min-height:44px;font-size:16px}
   .sc-hint button{min-height:44px}.sc-sn .chip{min-height:40px;min-width:44px}.sc-gh .btn{margin-left:0}
+  #g-ask .sc-gh{flex-wrap:wrap}#g-ask .sc-gh>div{flex:1 1 70%}
+  .sc-gtop .btn{flex:1}.sc-gtop .btn.big{flex:1 1 100%;order:-1}.sc-gtop>div{flex-basis:100%;order:-2}.sc-tg input{width:26px;height:26px}.sc-tg .btn{min-height:44px}
+  .sc-tg,.sc-tg thead,.sc-tg tbody{display:block}.sc-tg tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;align-items:center;padding:8px 10px;border-bottom:1px solid var(--wms-border)}.sc-tg thead tr{background:var(--wms-surface2)}.sc-tg th,.sc-tg td{border:0;padding:1px 4px}.sc-t.sc-tg td:nth-child(n),.sc-t.sc-tg th:first-child{width:auto}
+  .sc-tg td:first-child,.sc-tg td:last-child{grid-row:1/3}.sc-tg td:last-child{grid-column:4}.sc-tg td:nth-child(2){grid-column:2;grid-row:1;font-weight:600}.sc-tg td:nth-child(6){grid-column:3;grid-row:1;font-size:13px;text-align:right}.sc-tg td:nth-child(4){grid-column:2/4;grid-row:2;font-size:13px}.sc-tg th:nth-child(n+3){display:none}
 }
 @media print{html[data-sheet=slot] .sc-p1,html[data-sheet=cmd] .sc-p2{display:none!important}.no-print,.sc-verd,.sc-strip,.sc-mini,#sc-toast,.sc-sim{display:none!important}.sc-sheet{grid-template-columns:repeat(3,1fr)}.sc-bc{break-inside:avoid}.pan{border:0}}
 /* ใบหยิบบนกระดาษ: ขาวดำ หัวใบซ้ำทุกหน้า ใบใหม่ขึ้นหน้าใหม่ */
