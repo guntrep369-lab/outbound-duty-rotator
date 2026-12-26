@@ -5,26 +5,30 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const team = path.resolve(__dirname, '../../public/team'), read = (f) => fs.readFileSync(path.join(team, f), 'utf8');
-const html = read('logis/index.html'), app = read('logis/logis-app.js'), into = read('logis/logis-in.js'), tab = read('scan/scan-tagtab.js'), css = read('scan/scan.css'), send = read('scan/send.html'), tell = read('scan/tell.html');
+const html = read('logis/index.html'), app = read('logis/logis-app.js'), into = read('logis/logis-in.js'), bi = read('logis/bi-tab.js'), tab = read('scan/scan-tagtab.js') + bi, css = read('scan/scan.css') + read('logis/bi.css') + read('truck/truck.css'), send = read('scan/send.html'), tell = read('scan/tell.html');
 
 describe('หน้างานโลจิส', () => {
   it('โหลดของครบ ตัวกติกามาก่อน ไฟล์ทุกไฟล์มีจริง', () => {
     const list = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]); list.forEach((f) => expect(fs.existsSync(path.join(team, 'logis', f)), f).toBe(true));
-    const own = list.filter((f) => /scan\/|logis-/.test(f)); expect(own[0]).toBe('../scan/scan-core.js'); expect(own[own.length - 1]).toBe('logis-app.js'); expect(own).toContain('../scan/scan-tagtab.js');
+    const own = list.filter((f) => /scan\/|truck\/|logis-|bi-/.test(f)); expect(own[0]).toBe('../scan/scan-core.js'); expect(own[own.length - 1]).toBe('logis-app.js'); ['../scan/scan-tagtab.js', '../scan/scan-file.js', '../truck/truck-read.js', '../truck/truck-docs.js', 'bi-read.js', 'bi-docs.js', 'bi-tab.js'].forEach((f) => expect(own).toContain(f)); expect(own.indexOf('bi-read.js')).toBeLessThan(own.indexOf('bi-tab.js')); expect(fs.existsSync(path.join(team, 'logis/bi-template.xlsx'))).toBe(true); expect(html).toContain('href="bi-template.xlsx"');
     expect(html).toContain('<script src="../team-gate.js" data-page="logis"></script>'); expect(html).toMatch(/<style>\s*body\{margin:0\}\s*<\/style>/);
   });
   it('ทุก id ปุ่ม และคลาสที่ใช้มีจริง', () => {
     const js = app + tab, ids = new Set([...(html + js).matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])), used = [...js.matchAll(/\$\('([\w-]+)'\)|\bput\('([\w-]+)'/g)].map((m) => m[1] || m[2]);
     expect(used.length).toBeGreaterThan(20); expect([...new Set(used)].filter((i) => !ids.has(i) && i !== 'v-')).toEqual([]);
     const acts = new Set([...(html + js).matchAll(/data-act="([a-z]+)"|\bbtn\('([a-z]+)'/g)].map((m) => m[1] || m[2])); expect(acts.size).toBeGreaterThan(8); expect([...acts].filter((k) => !new RegExp('\\b' + k + ': (async )?\\(').test(js))).toEqual([]);
-    const cls = new Set(); (html + js).replace(/class\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^sc-[\w-]*\w$/.test(x)) cls.add(x); }); return m; }); expect([...cls].filter((c) => !css.includes('.' + c))).toEqual([]);
+    const cls = new Set(); (html + js).replace(/class\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^(sc|bi|tk)-[\w-]*\w$/.test(x)) cls.add(x); }); return m; }); expect([...cls].filter((c) => !css.includes('.' + c))).toEqual([]);
   });
   it('อ่านอย่างเดียว ถามทางเดียว ไม่มีกล่องเด้ง ไม่มีเลขคำสั่งที่เขียนข้อมูล', () => {
-    expect(app).toContain('await api.logis(rev, Array.from(box.keys()))'); expect(app).not.toMatch(/api\.(?!logis\b)\w+\(/); expect(app + into).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m);
-    expect(app).toContain("own ? (x.role === 'viewer' ? ['stat'] : ['tag', 'stat']) : ['tag', 'stat'].filter((m) => G.TeamGate.menus().includes(m))");
+    expect(app).toContain('await api.logis(rev, Array.from(box.keys()))'); expect(app).not.toMatch(/api\.(?!logis\b)\w+\(/); expect(app + into + bi).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(/m);
+    expect(app).toContain("own ? (x.role === 'viewer' ? ['stat'] : ['tag', 'bi', 'stat']) : ['tag', 'bi', 'stat'].filter((m) => G.TeamGate.menus().includes(m === 'bi' ? 'tag' : m))");
   });
   it('หัวหน้าปิดเมนูกลางคัน = หยุดถามและซ่อนข้อมูล · เน็ตหลุด = ข้อมูลเดิมยังอยู่พร้อมบอกเวลา', () => {
-    expect(app).toContain("shut = e.code === '42501'"); expect(app).toContain("$('v-' + v).hidden = v !== A.view || shut || !got;"); expect(app).toContain('if (busy || !api || shut) return;'); expect(app).toContain("'ต่อไม่ได้ ข้อมูลเมื่อ '");
+    expect(app).toContain("shut = e.code === '42501'"); expect(app).toContain("$('v-' + v).hidden = v !== A.view || shut || (!got && v !== 'bi');"); expect(app).toContain('if (busy || !api || shut) return;'); expect(app).toContain("'ต่อไม่ได้ ข้อมูลเมื่อ '");
+  });
+  it('Business Idea: ชื่อ เบอร์ ที่อยู่อยู่ในแท็บนี้เท่านั้น ไม่มีทางส่งขึ้นฐาน · ที่จำข้ามวันมีแค่เลขใบกับลายนิ้วมือ', () => {
+    expect(bi).not.toMatch(/api\.|localStorage|fetch\(|XMLHttp|supabase/i); expect(bi.match(/A\.box\.set\(([^)]*)\)/g)).toEqual(["A.box.set('bi', printed)"]); expect(bi).toContain('printed[k] = [mark(u, p, i + 1), at]'); expect(bi).toContain('G.ScanFile.hand(B.grid(l), file.name)'); expect(read('logis/bi-read.js')).not.toMatch(/Storage|fetch\(/);
+    expect(bi).toContain('if (f && (!A.uid || f.uid !== A.uid)) save(); else if (f && f.mx)'); expect(app.indexOf('A.uid = ')).toBeLessThan(app.indexOf('G.BiTab.create(A)')); expect(read('truck/truck-app.js')).toContain('if (f && (!uid || f.uid !== uid)) keep(G.sessionStorage, FILE, null); else if (f && f.mx)');   // คนใหม่ในแท็บเดิมไม่เห็นชื่อลูกค้าของคนก่อน
   });
   it('ลิงก์ใบปะหน้าเดิมในหน้ายิงตรวจยังพาไปถูกที่', () => { const s = read('scan/scan-app.js'); expect(s).toContain("if (G.location.hash === '#tag') { G.location.replace('../logis/' + G.TeamGate.q() + '#tag'); return; }"); expect(read('scan/index.html')).not.toMatch(/v-tag|scan-tag/); });
 });

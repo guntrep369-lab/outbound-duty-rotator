@@ -19,8 +19,11 @@
 <style>
 body{margin:0}
 </style>
+<style id="b-page"></style>
 <link rel="stylesheet" href="../scan/scan.css">
-<!-- งานโลจิส — ใบปะหน้า Best รวมรายการของ (#tag) · สถานะออเดอร์ อ่านอย่างเดียว (#stat)
+<link rel="stylesheet" href="../truck/truck.css"><!-- โครงกระดาษ 100×150 / A4 -->
+<link rel="stylesheet" href="bi.css">
+<!-- งานโลจิส — ใบปะหน้า Best รวมรายการของ (#tag) · ใบปะหน้า Business Idea (#bi) · สถานะออเดอร์ อ่านอย่างเดียว (#stat)
      ใช้ได้ทั้งคนในทีมและบัญชีโลจิส (เห็นเฉพาะเมนูที่หัวหน้าติ๊กให้) · ข้อมูลมาจาก logis_data ทางเดียว (supabase/team.sql team_v31_logis) · คู่มือ docs/supabase-team.md -->
 <script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
@@ -46,6 +49,7 @@ body{margin:0}
           <h2>งานโลจิส</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>ใบปะหน้า Best: วาง PDF จากเว็บ Best พิมพ์ออกมามีรายการของอยู่ในใบเดียวกัน ·
+            Business Idea: วางไฟล์ Excel ได้ป้ายต่อกล่อง บอกขนาดกล่องของแถม กับใบส่งมอบให้คนขับ ชื่อกับที่อยู่ลูกค้าอยู่ในเครื่องนี้เท่านั้น ·
             สถานะออเดอร์: ใบไหนคลังแพ็กแล้ว ใบไหนยัง ใบไหนติดปัญหา ขยับเองทุก 1 นาที ดูได้อย่างเดียว</p>
         </div>
       </div>
@@ -55,7 +59,8 @@ body{margin:0}
       </div>
     </div>
     <nav class="mod-subnav" id="tabs" aria-label="หน้าย่อย" hidden>
-      <button type="button" class="mod-tab" data-page="tag">ใบปะหน้า Best</button>
+      <button type="button" class="mod-tab" data-page="tag"><span class="lb-w">ใบปะหน้า </span>Best</button>
+      <button type="button" class="mod-tab" data-page="bi"><span class="lb-w">ใบปะหน้า </span>Business Idea</button>
       <button type="button" class="mod-tab" data-page="stat">สถานะออเดอร์</button>
       <a class="mod-tab" data-to="#file" href="../scan/">ส่งไฟล์</a>
       <a class="mod-tab" data-to="#all" href="../scan/">แจ้งยกเลิก</a>
@@ -73,6 +78,16 @@ body{margin:0}
   <div class="pan" id="g-top" aria-live="polite"></div>
   <div class="pan" id="g-ask"></div>
   <div class="pan" id="g-list"></div>
+</section>
+
+<!-- ═══ ใบปะหน้า Business Idea ═══ -->
+<section id="v-bi" class="sc-page" aria-label="ใบปะหน้า Business Idea" hidden>
+  <label class="sc-dz" id="b-drop"><b>ลากไฟล์ Business Idea มาวาง กดเลือก หรือกด Ctrl+V</b><span id="b-help">ใช้เทมเพลตของเรา หรือ tem เดิมก็ได้ ที่อยู่อยู่คนละไฟล์ก็วางเพิ่มได้</span><input type="file" id="b-in" accept=".xlsx,.xls,.csv" multiple aria-label="เลือกไฟล์ Business Idea"></label>
+  <div class="sc-row"><a class="btn sm" href="bi-template.xlsx" download="เทมเพลต-Business-Idea.xlsx">โหลดเทมเพลตเปล่า</a><button type="button" class="btn sm" id="b-demo" data-act="bidemo" hidden>ลองไฟล์ตัวอย่าง</button><span id="b-name" class="muted"></span></div>
+  <div id="b-err" role="alert"></div>
+  <div class="pan" id="b-top" aria-live="polite"></div>
+  <div class="pan" id="b-ask"></div>
+  <div class="pan" id="b-list"></div>
 </section>
 
 <!-- ═══ สถานะออเดอร์ ═══ -->
@@ -98,9 +113,12 @@ body{margin:0}
 
 <dialog id="sc-dlg" class="sc-dlg" aria-labelledby="sc-dt"></dialog>
 <div id="sc-toast" class="sc-toast" role="status"></div>
+<div id="b-print" class="tk-print" aria-hidden="true"></div>
 
+<script src="../../wms-phone.js"></script>
 <script src="../scan/scan-core.js"></script>
 <script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
 <script src="../scan/scan-db.js"></script>
 <script src="../scan/scan-sync.js"></script>
 <script src="../scan/scan-key.js"></script>
@@ -108,6 +126,12 @@ body{margin:0}
 <script src="../scan/scan-demo.js"></script>
 <script src="../scan/scan-tag.js"></script>
 <script src="../scan/scan-tagtab.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-docs.js"></script>
+<script src="bi-read.js"></script>
+<script src="bi-docs.js"></script>
+<script src="bi-demo.js"></script>
+<script src="bi-tab.js"></script>
 <script src="logis-app.js"></script>
 </body>
 </html>

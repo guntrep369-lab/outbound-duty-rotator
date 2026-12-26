@@ -1,7 +1,7 @@
 /**
  * @file truck-app.js — หน้าใบงานรถบริษัท: วางเทมเพลตครั้งเดียว ได้ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน · ส่งต่อให้ยิงตรวจ
  *
- * ไฟล์มีชื่อ เบอร์ ที่อยู่ลูกค้า อยู่ในแท็บนี้เท่านั้น (sessionStorage ปิดแท็บแล้วหาย) ไม่ส่งขึ้นฐาน
+ * ไฟล์มีชื่อ เบอร์ ที่อยู่ลูกค้า อยู่ในแท็บนี้เท่านั้น (sessionStorage ปิดแท็บแล้วหาย · คนใหม่ล็อกอินในแท็บเดิมไม่เห็นไฟล์ของคนก่อน) ไม่ส่งขึ้นฐาน
  * ที่จดลงเครื่อง (localStorage): wms:team:truck:set = ตัวเลือกพิมพ์ · wms:team:truck:done = ลายนิ้วมือของใบที่ทำแล้ว 3 วัน ไม่มีชื่อใคร
  *   ไฟล์รอบใหม่ทำให้ใบของคันไหนไม่เหมือนที่พิมพ์ / แจ้งไปแล้ว → ตารางขึ้นว่าเปลี่ยน ต้องทำใหม่
  */
@@ -12,7 +12,7 @@
   const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
   const FILE = 'wms:team:truck:file', SET = 'wms:team:truck:set', DONE = 'wms:team:truck:done', TEAMS = ['Checker', 'Outbound', 'Transport'], KEEP = 3 * 864e5;
   const PAPER = { wide: ['150×100', '150mm 100mm', 0], tall: ['100×150', '100mm 150mm', 0], a4: ['A4', 'A4', 9] };
-  let set = { paper: 'wide', bed: true, gift: true, jst: false, teams: TEAMS.slice(), sign: true }, done = {}, file = null, r = null, day = '', off = new Set(), show = '', last = null, busy = '', tm = 0, demo = false, to = '', on = '', tab = 'line';
+  let set = { paper: 'wide', bed: true, gift: true, jst: false, teams: TEAMS.slice(), sign: true }, done = {}, file = null, r = null, day = '', off = new Set(), show = '', last = null, busy = '', tm = 0, demo = false, uid = '', to = '', on = '', tab = 'line';
 
   /* ══ เล็ก ๆ ══ */
   const json = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch (e) { return null; } }, keep = (s, k, v) => { try { if (v === null) s.removeItem(k); else s.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -91,7 +91,7 @@
     if (busy) return; busy = 'กำลังอ่านไฟล์'; $('t-err').innerHTML = ''; top();
     try {
       const l = await get(), hit = l.map((mx) => ({ mx, x: R.read(mx, { today: today() }) })), ok = hit.find((h) => !h.x.err); if (!ok) throw new Error((hit[0] && hit[0].x.err) || 'อ่านไฟล์ไม่ได้');
-      use({ name, mx: ok.mx }, ''); off = new Set(); show = ''; last = null; keep(G.sessionStorage, FILE, { name, mx: ok.mx, hide: ok.mx.hide || [] });
+      use({ name, mx: ok.mx }, ''); off = new Set(); show = ''; last = null; keep(G.sessionStorage, FILE, { uid, name, mx: ok.mx, hide: ok.mx.hide || [] });
     } catch (e) { $('t-err').innerHTML = '<div class="sc-strip bad"><span>' + esc(e.message || 'อ่านไฟล์ไม่ได้') + '</span></div>'; }
     busy = ''; $('t-name').textContent = file ? file.name : ''; paint();
   }
@@ -144,11 +144,12 @@
   D.addEventListener('paste', (e) => { const c = e.clipboardData, f = c && c.files && c.files[0], t = c && c.getData('text/plain'); if (f) pick(f); else if (t && t.includes('\t')) { e.preventDefault(); take(async () => [G.ScanRead.paste(t)], 'วางจาก Excel'); } });
   G.addEventListener('afterprint', unprint);
 
-  G.TeamGate.ready.then((x) => {
+  G.TeamGate.ready.then(async (x) => {
+    const me = await x.db.session().catch(() => null); uid = (me && me.uid) || '';
     demo = x.db.mode !== 'live'; const m = G.TeamGate.menus(), q = G.TeamGate.q();
     to = x.role === 'logis' ? (m.includes('send') ? '../scan/send.html' + q : '') : ['head', 'lead', 'staff'].includes(x.role) ? '../scan/' + q + '#file' : '';
     set = Object.assign(set, json(G.localStorage, SET) || {}); done = json(G.localStorage, DONE) || {}; Object.keys(done).forEach((d) => { if (Date.parse(d) < Date.now() - KEEP) delete done[d]; });
-    const f = json(G.sessionStorage, FILE); if (f && f.mx) { f.mx.hide = f.hide; try { use({ name: f.name, mx: f.mx }, ''); $('t-name').textContent = f.name; } catch (e) { keep(G.sessionStorage, FILE, null); } }
+    const f = json(G.sessionStorage, FILE); if (f && (!uid || f.uid !== uid)) keep(G.sessionStorage, FILE, null); else if (f && f.mx) { f.mx.hide = f.hide; try { use({ name: f.name, mx: f.mx }, ''); $('t-name').textContent = f.name; } catch (e) { keep(G.sessionStorage, FILE, null); } }
     $('sc-load').hidden = true; $('t-main').hidden = false; paint();
   }).catch((e) => { $('sc-load').textContent = 'เปิดหน้าไม่สำเร็จ รีเฟรชอีกครั้ง'; if (G.console) G.console.error(e); });
 })(window);

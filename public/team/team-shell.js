@@ -82,7 +82,7 @@
     { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · เหลือกี่ใบ · วิดีโอโต๊ะแพ็ก' },
     { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
     { id: 'truck', label: 'ใบงานรถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
-    { id: 'logis', label: 'งานโลจิส', icon: 'clip', page: 'logis/', tip: 'ใบปะหน้า Best รวมรายการของ · สถานะออเดอร์' },
+    { id: 'logis', label: 'งานโลจิส', icon: 'clip', page: 'logis/', tip: 'ใบปะหน้า Best / Business Idea · สถานะออเดอร์' },
   ] }, { name: 'ของใช้และรถ', items: [
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
@@ -97,7 +97,7 @@
   // บัญชีโลจิส — short = ชื่อในแถบล่างมือถือ
   var LOGIS = [{ name: 'งานโลจิส', items: [
     { id: 'send', label: 'ส่งไฟล์ออเดอร์', short: 'ส่งไฟล์', icon: 'up', page: 'scan/send.html', tip: 'ส่ง tem ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
-    { id: 'tag', label: 'ใบปะหน้า Best', short: 'ใบปะหน้า', icon: 'tag', page: 'logis/', hash: '#tag', tip: 'วาง PDF ของ Best พิมพ์ออกมามีรายการของในใบ' },
+    { id: 'tag', label: 'ใบปะหน้า', icon: 'tag', page: 'logis/', hash: '#tag', tip: 'Best กับ Business Idea · รายการของอยู่ในใบเดียวกัน' },
     { id: 'truck', label: 'ใบงานรถบริษัท', short: 'รถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
     { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน', short: 'ยกเลิก', icon: 'ban', page: 'scan/tell.html', tip: 'กดแล้วคลังหยุดให้ทันที' },
     { id: 'stat', label: 'สถานะออเดอร์', short: 'สถานะ', icon: 'check', page: 'logis/', hash: '#stat', tip: 'ใบไหนแพ็กแล้ว ใบไหนยัง' },

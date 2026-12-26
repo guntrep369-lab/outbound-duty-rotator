@@ -102,7 +102,7 @@
     if (v.k === 'done' && x) {
       const N = C.boxes(x), li = N > 1 ? x.boxes.map((b, k) => '<li><b class="bx">กล่อง ' + (k + 1) + '/' + N + '</b> ' + Object.keys(b).map((s) => esc(nm(db, s)) + ' <b>×' + b[s] + '</b>').join(', ') + '</li>') : x.items.map((i) => '<li>' + esc(nm(db, i.s)) + ' <b>×' + i.q + '</b></li>');
       return (st.mode === 'wall' ? note(x.note) : '') + '<div class="sc-body"><div class="sc-fin">' + ic('box') + '<ul>' + li.join('') + '</ul></div></div>' +
-        '<div class="sc-ctn"><span>กล่อง</span>' + Object.keys(db.cartons).map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
+        '<div class="sc-ctn"><span>' + (C.wants(x) ? '<b>ต้องใช้กล่อง ' + esc(C.wants(x)) + '</b>' : 'กล่อง') + '</span>' + Object.keys(db.cartons).map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
     }
     if (st.mode === 'wall') { const z = v.slot && C.byId(db, st.wall[v.slot - 1]); return note(z && z.note) + '<div class="sc-body">' + wall(db, st, v) + '</div>'; }
     if (u && v.pick) return '<div class="sc-body">' + choices(db, v.pick) + '</div>';

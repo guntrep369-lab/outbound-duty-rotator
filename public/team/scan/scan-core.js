@@ -101,6 +101,8 @@
     for (let k = 3; k < sku.length; k++) { const z = sku.slice(-k); if (Array.from(N).every((x) => x === sku || !x.endsWith(z))) return z; }
     return sku;
   }
+  /** ขนาดกล่องที่ไฟล์บังคับ (ของแถม Business Idea) · ไม่บังคับ = '' */
+  const wants = (u) => { const m = /ใส่กล่อง ([^/]+?)(?= \/ |$)/.exec((u && u.note) || ''); return m ? up(m[1]) : ''; };
   const dead = (u) => u.st === 'cancel' || u.st === 'post';
   const todo = (u) => u.st === 'wait' || u.st === 'hold';
   const free = (u, st) => todo(u) && (!u.open || u.open === st.id) && !st.wall.includes(u.id);
@@ -193,6 +195,10 @@
     if (db.cartons[c]) return { type: 'carton', key: c };
     if (db.code.has(c)) return { type: 'label', key: c, list: db.code.get(c) };
     if (db.bar.has(c)) return { type: 'item', key: db.bar.get(c) };
+    /* QR ต่อกล่องของ Business Idea (เลขออเดอร์-B2) = กล่องนั้นตรงตัว ไม่ต้องเลือกจากของ · ในระบบยังไม่ได้แยกกล่อง = เหมือนยิงเลขออเดอร์ */
+    const m = /^(.+)-B(\d{1,2})$/.exec(c), l = m && (db.code.get(m[1]) || []).filter((u) => u.car === 'Business Idea' && up(u.code) === m[1]);
+    if (l && l.length) { const u = l.find((x) => up(x.id) === m[1] + (+m[2] > 1 ? '#' + +m[2] : '')); return { type: 'label', key: m[1], list: u && l.length > 1 ? [u] : db.code.get(m[1]) }; }
+    if (m && !db.code.has(m[1]) && m[1].length >= 5 && db.skel.has(skel(m[1]))) return { type: 'nolabel', key: m[1] };
     const is = (k) => db.code.has(k) || db.bar.has(k), known = Array.from(db.code.keys()).concat(Array.from(db.bar.keys()));
     if (known.some((k) => c.length > k.length && c.startsWith(k) && is(c.slice(k.length)))) return { type: 'double', key: c };
     if (c.length >= 5 && known.some((k) => k.length > c.length && (k.startsWith(c) || k.endsWith(c)))) return { type: 'half', key: c };
@@ -397,6 +403,7 @@
   }
   function carton(db, st, code, t) {
     const u = cur(db, st) || byId(db, st.last); if (!u) return out(st, 'warn', keep(db, st, { t: 'ยิงใบก่อน แล้วค่อยยิงกล่อง', s: '' }), '');
+    const w = wants(u); if (w && w !== up(db.cartons[code])) return out(st, 'warn', st.view && st.view.k === 'done' ? st.view : keep(db, st, { t: 'ใบนี้ต้องใช้กล่อง ' + w, s: 'ไม่ใช่กล่อง ' + db.cartons[code] }), 'ต้องใช้กล่อง ' + w);
     emit(db, st, t, 'carton', u.id, { x: { c: db.cartons[code] } });
     const v = u.st !== 'done' ? openView(u) : st.view && st.view.k === 'done' ? Object.assign({}, st.view) : { k: 'done', t: 'ครบ ปิดกล่องได้', s: pileOf(u), label: u.id };
     return out(st, 'ok', v, 'กล่อง ' + u.carton, { step: 4 });
@@ -595,6 +602,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, say, trucks, SLOTS, base, idle, fits,
+  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

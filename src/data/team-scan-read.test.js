@@ -153,6 +153,16 @@ describe('Business Idea / รถบริษัท: ใช้เลขออเ�
   it('ไฟล์แรกไม่แยกกล่อง ไฟล์หลังแยก: กล่อง 1 คือใบเดิม ไม่เหลือใบค้าง', () => { expect(go([B('XX-1', 'A111')]).labels[0].id).toBe(go([B('XX-1', 'A111', { กล่องที่: 1 }), B('XX-1', 'B111', { กล่องที่: 2 })]).labels[0].id); });
 });
 
+describe('Business Idea ที่แยกกล่องแล้ว กับไฟล์รอบใหม่', () => {
+  const H2 = ['เลขออเดอร์', 'รหัสสินค้า', 'ชื่อสินค้า', 'จำนวน', 'ขนาดกล่อง', 'กล่องที่'], go = (...r) => R.read([H2, ...r], { ...O, cars: ['KEX', 'Business Idea'] }), had = () => go(['XX-1', 'BED9', 'ที่นอน', 1, '', 1], ['XX-1', 'PIL9', 'หมอน', 2, 'ไซส์ m', 2]).labels, show = (l) => l.map((u) => [u.id, u.st, u.note, u.items.map((x) => x.s + '×' + x.q).join('+')]);
+  it('มีช่องขนาดกล่อง ไม่มีช่องขนส่ง = Business Idea ทั้งไฟล์ · ขนาดกล่องอยู่ในหมายเหตุ', () => { expect(had().map((u) => [u.car, u.id, u.note])).toEqual([['Business Idea', 'XX-1', ''], ['Business Idea', 'XX-1#2', 'ใส่กล่อง M']]); expect(['กล่อง l', 'ใส่กล่อง XL', ' m ', 'เบอร์ 5'].map(R.cartonOf)).toEqual(['L', 'XL', 'M', 'เบอร์ 5']); });
+  it('tem รอบบ่ายไม่บอกกล่อง ของเท่าเดิม = คงกล่องและขนาดเดิม · ของเปลี่ยน = ใช้ของใหม่ ใบที่เกินยกเลิก', () => {
+    const same = go(['XX-1', 'BED9', 'ที่นอน', 1, '', ''], ['XX-1', 'PIL9', 'หมอน', 2, '', '']).labels; expect(same).toHaveLength(1); expect(show(R.fit(same, had()))).toEqual([['XX-1', 'wait', '', 'BED9×1'], ['XX-1#2', 'wait', 'ใส่กล่อง M', 'PIL9×2']]);
+    const more = go(['XX-1', 'BED9', 'ที่นอน', 1, '', ''], ['XX-1', 'PIL9', 'หมอน', 3, '', '']).labels; expect(show(R.fit(more, had()))).toEqual([['XX-1', 'wait', '', 'BED9×1+PIL9×3'], ['XX-1#2', 'cancel', 'ใส่กล่อง M', 'PIL9×2']]);
+  });
+  it('ส่งแบบแยกกล่องซ้ำ = เท่าเดิม · ออเดอร์อื่นและใบที่ยกเลิกไปแล้วไม่ยุ่ง', () => { expect(show(R.fit(had(), had()))).toEqual(show(had())); expect(show(R.fit(had(), []))).toEqual(show(had())); const x = go(['XX-2', 'BED9', 'ที่นอน', 1, '', '']).labels; expect(show(R.fit(x, had()))).toEqual(show(x)); });
+});
+
 describe('รถบริษัท: ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์ใบเดียว', () => {
   const T = (so, sku, q, o) => K('', sku, q, { ขนส่ง: 'รถบริษัท', เลขออเดอร์: so, ชื่อรถ: 'รถ 1', ...o }), go = (rows, o) => read(rows, { cars: R.CARS, ...o }), show = (r) => r.labels.map((l) => [l.id, l.lab, l.items.map((x) => x.s + '×' + x.q).join('+'), l.multi]), why = (r) => r.issues.filter((u) => !u.ok).map((u) => [u.key, u.why]);
   it('แบบฟอร์มของเรา: รหัส FRE / ชื่อขึ้นต้นแถม = ของแถม · คอลัมน์ประเภทบอกอย่างไรเชื่อตามนั้น · เลขบนใบ = เลขออเดอร์ทุกใบ', () => {

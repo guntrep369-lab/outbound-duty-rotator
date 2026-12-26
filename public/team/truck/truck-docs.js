@@ -68,5 +68,5 @@
     return '<svg viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges" role="img" aria-label="QR ' + esc(text) + '"><path d="' + d + '"/></svg>';
   }
 
-  G.TruckDocs = { label, job, sign, qr, fit, sized, esc };
+  G.TruckDocs = { label, job, sign, qr, fit, sized, esc, CO: CO.n };
 })(typeof window !== 'undefined' ? window : globalThis);

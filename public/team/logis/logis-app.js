@@ -1,20 +1,21 @@
 /**
- * @file logis-app.js — หน้างานโลจิส: ใบปะหน้า Best (#tag) · สถานะออเดอร์ (#stat)
+ * @file logis-app.js — หน้างานโลจิส: ใบปะหน้า Best (#tag) · ใบปะหน้า Business Idea (#bi) · สถานะออเดอร์ (#stat)
  *
  * ข้อมูลมาจาก ScanDB.logis ทางเดียว (ฐาน: logis_data) อ่านอย่างเดียว ถามเฉพาะที่เปลี่ยนทุก 1 นาทีตอนเปิดหน้าอยู่
  *   ใบในไฟล์ที่ส่งแล้วแต่คลังยังไม่กดรับ (inbox) โชว์ด้วย ติดป้าย รอคลังรับไฟล์ — พิมพ์ใบปะหน้าได้เลย ไม่ต้องรอ
  *   ไม่มีชื่อคนในทีม ชื่อเครื่อง หรือความเร็ว ในหน้านี้และในข้อมูลที่ส่งมา
- * บัญชีโลจิสเห็นเฉพาะเมนูที่หัวหน้าติ๊ก (TeamGate.menus) · คนในทีมเห็นทั้งสองแท็บ คนที่ดูได้อย่างเดียวเห็นสถานะ
+ * บัญชีโลจิสเห็นเฉพาะเมนูที่หัวหน้าติ๊ก (TeamGate.menus · tag = ใบปะหน้าทั้ง Best และ Business Idea) · คนในทีมเห็นทุกแท็บ คนที่ดูได้อย่างเดียวเห็นสถานะ
+ * แท็บ Business Idea (bi-tab.js) ใช้ไฟล์ที่วางในเครื่อง ต่อเน็ตไม่ได้ก็เปิดได้
  * ในเครื่อง: IndexedDB wms-team-logis จำเลขใบที่พิมพ์แล้ว 3 วัน (scan-tagtab.js)
  */
 (function (G) {
   'use strict';
 
   const D = G.document, C = G.ScanCore, V = G.ScanView, esc = V.esc, $ = (id) => D.getElementById(id), EVERY = 60000, PAGE = 200;
-  const CARS = G.ScanRead.CARS, NAME = { tag: 'ใบปะหน้า Best', stat: 'สถานะออเดอร์' };
+  const CARS = G.ScanRead.CARS, NAME = { tag: 'ใบปะหน้า Best', bi: 'ใบปะหน้า Business Idea', stat: 'สถานะออเดอร์' };
   const L = new Map(), P = {}, box = new Map();                                        // ใบในระบบ · ชื่อสินค้า · ไฟล์ที่คลังยังไม่รับ
-  const A = { view: '', db: C.create({}), demo: false, tem: '', $, esc, now: () => Date.now() + skew, today: () => C.dayOf(A.now()) };
-  let api = null, tag = null, can = [], own = false, rev = 0, skew = 0, got = 0, busy = false, off = null, shut = false, tm = 0;
+  const A = { view: '', db: C.create({}), demo: false, tem: '', send: '', got: () => !!got, $, esc, now: () => Date.now() + skew, today: () => C.dayOf(A.now()) };
+  let api = null, tag = null, bi = null, can = [], own = false, rev = 0, skew = 0, got = 0, busy = false, off = null, shut = false, tm = 0;
   let car = '', chip = '', q = '', day = '', more = PAGE;
 
   /* ══ เล็ก ๆ ══ */
@@ -97,13 +98,13 @@
     e.textContent = !got ? (off ? 'ต่อไม่ได้' : 'กำลังโหลด') : (off ? 'ต่อไม่ได้ ข้อมูลเมื่อ ' : 'ข้อมูลเมื่อ ') + C.hm(got + skew);
   }
   function paint() {
-    state(); $('sc-load').hidden = !!got || !!off; put('l-off', off ? '<div class="sc-strip bad"><span>' + esc(off) + (shut ? '' : '<small>' + (got ? 'ที่เห็นอยู่คือข้อมูลล่าสุดที่ได้มา' : 'กดอัปเดตเพื่อลองใหม่') + '</small>') + '</span></div>' : '');
-    ['tag', 'stat'].forEach((v) => { $('v-' + v).hidden = v !== A.view || shut || !got; }); if (!got || shut) return;
+    state(); $('sc-load').hidden = !!got || !!off || A.view === 'bi'; put('l-off', off ? '<div class="sc-strip bad"><span>' + esc(off) + (shut ? '' : '<small>' + (got ? 'ที่เห็นอยู่คือข้อมูลล่าสุดที่ได้มา' : 'กดอัปเดตเพื่อลองใหม่') + '</small>') + '</span></div>' : '');
+    ['tag', 'bi', 'stat'].forEach((v) => { $('v-' + v).hidden = v !== A.view || shut || (!got && v !== 'bi'); }); if (A.view === 'bi' && !shut) bi.paint(); if (!got || shut || A.view === 'bi') return;
     if (A.view === 'stat') stat(); else tag.paint();
   }
   function go(v) {
     if (!can.includes(v)) v = can[0]; const h = '#' + v; if (G.location.hash !== h) G.history.replaceState(null, '', G.location.pathname + G.location.search + h);
-    A.view = v; A.close(); G.TeamGate.at(v); D.querySelector('.mod-title h2').textContent = own ? 'งานโลจิส' : NAME[v]; D.title = NAME[v] + ' — Outbound Team';
+    A.view = v; A.close(); G.TeamGate.at(v === 'bi' ? 'tag' : v); D.querySelector('.mod-title h2').textContent = own ? 'งานโลจิส' : NAME[v]; D.title = NAME[v] + ' — Outbound Team';
     D.querySelectorAll('#tabs [data-page]').forEach((b) => { const on = b.dataset.page === v; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     paint();
   }
@@ -115,7 +116,7 @@
   };
   D.addEventListener('click', (e) => {
     const t = e.target, b = t.closest && t.closest('button'); if (t.id === 'sc-dlg') { A.close(); return; } if (!b) return; const d = b.dataset;
-    if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) go(d.page); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && tag) tag.act(d.act, b);
+    if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) go(d.page); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && tag && !tag.act(d.act, b)) bi.act(d.act, b);
   });
   $('o-find').addEventListener('submit', (e) => e.preventDefault());
   $('o-q').addEventListener('input', () => { q = $('o-q').value.trim(); more = PAGE; stat(); });
@@ -125,11 +126,13 @@
 
   async function boot(x) {
     own = x.role !== 'logis'; A.demo = x.db.mode !== 'live';
-    can = own ? (x.role === 'viewer' ? ['stat'] : ['tag', 'stat']) : ['tag', 'stat'].filter((m) => G.TeamGate.menus().includes(m));
+    can = own ? (x.role === 'viewer' ? ['stat'] : ['tag', 'bi', 'stat']) : ['tag', 'bi', 'stat'].filter((m) => G.TeamGate.menus().includes(m === 'bi' ? 'tag' : m));
     A.tem = own ? '../scan/' + G.TeamGate.q() + '#file' : G.TeamGate.menus().includes('send') ? '../scan/send.html' + G.TeamGate.q() : '';
-    $('tabs').hidden = !own || can.length < 2; D.querySelectorAll('#tabs [data-to]').forEach((a) => { a.href = '../scan/' + G.TeamGate.q() + a.dataset.to; });
+    A.send = own ? '../scan/' + G.TeamGate.q() + '#file' : A.tem;
+    $('tabs').hidden = can.length < 2; D.querySelectorAll('#tabs [data-page]').forEach((b) => { b.hidden = !can.includes(b.dataset.page); }); D.querySelectorAll('#tabs [data-to]').forEach((a) => { a.hidden = !own; a.href = '../scan/' + G.TeamGate.q() + a.dataset.to; });
+    const me = await x.db.session().catch(() => null); A.uid = (me && me.uid) || '';
     A.box = await G.ScanBox.open('wms-team-logis' + (A.demo ? '-demo' : ''));
-    tag = G.ScanTagTab.create(A); api = G.ScanDB.open(x.db, undefined, A.demo ? { seed: () => G.ScanDemo.seed() } : {}); day = A.today();
+    tag = G.ScanTagTab.create(A); bi = G.BiTab.create(A); api = G.ScanDB.open(x.db, undefined, A.demo ? { seed: () => G.ScanDemo.seed() } : {}); day = A.today();
     go(G.location.hash.slice(1)); G.addEventListener('hashchange', () => go(G.location.hash.slice(1)));
     const live = () => { if (!D.hidden && Date.now() - got > 15000) pull(); };
     D.addEventListener('visibilitychange', live); G.addEventListener('focus', live); G.addEventListener('online', () => pull()); setInterval(() => { if (!D.hidden) pull(); }, EVERY);

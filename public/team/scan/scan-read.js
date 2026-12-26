@@ -24,6 +24,7 @@
  *
  * ชีตรถบริษัทของโลจิส: ชื่อรถ · แบรนด์ + ขนาด + จำนวน 1 = ที่นอน · ของแถม + จำนวน (หลังช่องของแถม) · ช่อง Sup ในชีตนี้คือยี่ห้อ ไม่ใช่ขนส่ง · หมายเหตุเป็นเรื่องของคนรถ ไม่เก็บ
  * tem เดิม: รหัสอยู่ในวงเล็บท้ายชื่อ (คอลัมน์ Item) · ของหลายอย่างอยู่ช่องเดียวกันคนละบรรทัด จำนวนก็คนละบรรทัด · คอลัมน์ Name คือชื่อลูกค้า
+ * เทมเพลต Business Idea (logis/bi-template.xlsx): มีช่อง ขนาดกล่อง ไม่มีช่องขนส่ง = Business Idea ทั้งไฟล์ · ขนาดกล่องของแถมไปอยู่ในหมายเหตุของใบ 'ใส่กล่อง M' น้องเห็นตอนยิง (ScanCore.wants)
  * ชื่อ เบอร์ ที่อยู่ลูกค้า ตัดทิ้งตรงนี้ ในเบราว์เซอร์ ก่อนส่งไปไหนทั้งนั้น: หยิบเฉพาะคอลัมน์ใน COL และลบเบอร์โทรที่ปนในหมายเหตุ
  */
 (function (G) {
@@ -33,8 +34,8 @@
   const COL = {
     trk: ['tracking', 'trackingno', 'trackingnumber', 'เลขพัสดุ', 'เลขแทรคกิ้ง', 'แทรค'], to: ['เลื่อนไปวันที่', 'เลื่อนไป'], day: ['วันที่ส่ง', 'วันที่', 'date', 'orderdate'],
     car: ['ขนส่ง', 'supขนส่ง', 'sup', 'courier'], so: ['เลขออเดอร์', 'orderid', 'orderno', 'เลขorder', 'order', 'ออเดอร์'], sku: ['รหัสสินค้า', 'sku', 'รหัสsku', 'skuid', 'productcode', 'itemcode'],
-    qty: ['จำนวน', 'qty', 'sumof', 'จน'], name: ['ชื่อสินค้า', 'แบรนด์', 'item', 'items', 'รายการสินค้า', 'รายการ', 'สินค้า', 'productname', 'product'], size: ['ขนาด', 'size', 'ไซซ์', 'ไซส์'], st: ['สถานะ', 'status'],
-    box: ['กล่องที่'], type: ['ประเภท'], truck: ['ชื่อรถ', 'truck', 'รถ'], gift: ['ของแถม'], con: ['consign', 'consignno'], note: ['หมายเหตุ', 'note', 'remark'],
+    qty: ['จำนวน', 'qty', 'sumof', 'จน'], name: ['ชื่อสินค้า', 'แบรนด์', 'item', 'items', 'รายการสินค้า', 'รายการ', 'สินค้า', 'productname', 'product'], carton: ['ขนาดกล่อง', 'ไซส์กล่อง', 'ไซซ์กล่อง', 'กล่องไซส์', 'กล่องไซซ์', 'boxsize', 'cartonsize'], size: ['ขนาด', 'size', 'ไซซ์', 'ไซส์'], st: ['สถานะ', 'status'],
+    box: ['กล่องที่'], type: ['ประเภท'], truck: ['ชื่อรถ', 'truck', 'รถ'], gift: ['ของแถม'], con: ['consign', 'consignno', 'เลขงาน'], note: ['หมายเหตุ', 'note', 'remark'],
   };
   const HEAD = ['วันที่ส่ง', 'ขนส่ง', 'เลขออเดอร์', 'Tracking', 'รหัสสินค้า', 'จำนวน', 'ชื่อสินค้า', 'สถานะ', 'เลื่อนไปวันที่', 'กล่องที่', 'ประเภท', 'ชื่อรถ', 'หมายเหตุ'];
   /* คำสั้น / คำกว้าง ต้องตรงทั้งหัว (ไม่งั้น 'เลขรายการ' กลายเป็นชื่อสินค้า) */
@@ -100,6 +101,8 @@
   const arab = (v) => S(v).replace(/[๐-๙]/g, (c) => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c));
   /** กล่องที่: 2 · '2/3' · 'กล่อง 2' → 2 · อ่านไม่ได้ = 0 */
   function boxOf(v) { const m = /^(?:กล่อง(?:ที่)?|box)?\s*#?(\d{1,2})(?:\s*(?:\/|จาก|of)\s*\d{1,2})?$/i.exec(arab(v)); return m ? +m[1] : 0; }
+  /** ขนาดกล่องที่ไฟล์บังคับ: 'กล่อง M' / 'ไซส์ m' → 'M' */
+  const cartonOf = (v) => S(v).replace(/^(?:ใส่|ใช้)?\s*(?:กล่อง)?\s*(?:ไซส์|ไซซ์|ขนาด|size)?\s*/i, '').replace(/[\s\/]+/g, ' ').trim().toUpperCase().slice(0, 12);
   const isCode = (c) => c.length >= 4 && /\d/.test(c) && !/^\d+(\.\d+)?(X\d+(\.\d+)?)+(CM|MM|FT)?$/.test(c) && !/^\d{1,7}$/.test(c) && !/^\d+(PCS|PC|FT|CM|MM|KG|G|IN)$/.test(c);
   /** รหัสสินค้าที่ปนอยู่ในชื่อ → [{c: รหัส, x: ข้อความที่ต้องตัดออก}] · แบบ LNO9990000215 อยู่ตรงไหนก็ได้ · แบบอื่นต้องอยู่ในวงเล็บ */
   function codes(name) {
@@ -173,9 +176,21 @@
     return out;
   }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x.s === b[i].s && x.q === b[i].q);
+  /** Business Idea ที่แยกกล่องไว้แล้ว: ไฟล์ใหม่ไม่บอกกล่อง (tem) และของรวมเท่าเดิม = คงกล่องเดิม · ของเปลี่ยน หรือไฟล์ใหม่แบ่งกล่องน้อยลง = ใบที่เกินยกเลิก ไม่งั้นน้องต้องหยิบของซ้ำ */
+  function boxes(labels, old) {
+    const BI = 'Business Idea', by = (l) => { const m = new Map(); l.forEach((u) => { if (u.car === BI) { if (m.has(u.code)) m.get(u.code).push(u); else m.set(u.code, [u]); } }); return m; }, H = by(old.filter((u) => u.st !== 'cancel')), F = by(labels), out = [];
+    const all = (l) => { const m = {}; l.forEach((u) => u.items.forEach((i) => { m[i.s] = (m[i.s] || 0) + i.q; })); return Object.keys(m).sort().map((k) => k + '×' + m[k]).join('|'); }, no = (u) => (u.id === u.code ? 1 : +u.id.slice(u.code.length + 1));
+    labels.forEach((u) => {
+      const h = u.car === BI ? H.get(u.code) || [] : [], f = h.length ? F.get(u.code) : null; if (!f) { out.push(u); return; }
+      if (h.length > 1 && f.length === 1 && u.id === u.code && all(h) === all([u])) { h.forEach((x) => out.push(Object.assign({}, u, { id: x.id, lab: x.lab, items: x.items, note: x.note || u.note }))); return; }
+      out.push(u); if (u !== f[0] || Math.max.apply(null, f.map(no)) !== f.length) return;
+      h.forEach((x) => { if (!f.some((y) => y.id === x.id)) out.push({ id: x.id, code: x.code, so: x.so, car: x.car, lab: x.lab, truck: x.truck, day: x.day, items: x.items, multi: x.multi, st: 'cancel', to: '', note: x.note, cut: true }); });
+    });
+    return out;
+  }
   /** ชิ้นเดิมต้องได้เลขใบเดิม แม้ไฟล์ใหม่สลับแถวหรือเพิ่มชิ้น (ไม่งั้นใบที่ตรวจแล้วกลายเป็นของเปลี่ยน)
    * ออเดอร์ที่อยู่ในไฟล์แต่ของชิ้นนั้นหายไป = ยกเลิกใบนั้น (ไม่งั้นใบค้างให้ยิงผ่านได้ทั้งที่ไม่ต้องส่ง) · ออเดอร์ที่ไม่อยู่ในไฟล์ไม่แตะ */
-  function fit(labels, old) {
+  function fit(labels, old) { labels = boxes(labels, old);
     const out = [], by = new Map(), had = new Map(), rank = (u) => (u.st === 'done' ? 0 : u.st === 'cancel' ? 3 : u.open ? 1 : 2);
     labels.forEach((u) => {
       /* ไฟล์ที่มาทางลิงก์ 3PL ฐานไม่ได้เก็บ multi ไว้ */
@@ -225,7 +240,8 @@
   function read(mx, o) {
     const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []), fix = o.fix || {}, known = o.known || {};
     if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย ขนส่ง เลขออเดอร์ Tracking รหัสสินค้า (หรือ Item) จำนวน' };
-    if (h.col.trk === undefined && h.col.car === undefined) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
+    const bi = h.col.carton !== undefined && h.col.car === undefined && h.col.trk === undefined;      // เทมเพลต Business Idea
+    if (h.col.trk === undefined && h.col.car === undefined && !bi) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
     const log = h.col.gift !== undefined && h.col.truck !== undefined;           // ชีตรถบริษัทของโลจิส
     const g = (r, k) => (h.col[k] === undefined ? '' : r[h.col[k]]), m = new Map(), none = [], loose = new Set(), broken = new Set(), names = {}, other = {}, issues = [], warn = [], days = {}, R = [], sum = {}, lost = [], many = new Set(), group = new Map(), cons = new Map(), hide = new Set(o.hide || []);
     let fresh = 0, hid = 0;
@@ -236,10 +252,10 @@
       const line = h.at + 2 + i, raw = g(r, 'trk'), trk = U(raw).replace(/\s+/g, ''), cell = g(r, 'day'), day = dayOf(cell, today);
       if (S(cell) && !day) lost.push(line);
       const truck = S(g(r, 'truck')).replace(/\s+/g, ' ').replace(/^[-–—]+$/, '').slice(0, 60), sup = carOf(g(r, 'car')), items = itemsOf(g, r, h.col);
-      const car = CARS.includes(sup) || U(sup) === 'JST' ? sup : truck || log ? TRUCK : h.col.car === undefined ? cars[0] : sup;
+      const car = CARS.includes(sup) || U(sup) === 'JST' ? sup : truck || log ? TRUCK : bi ? 'Business Idea' : h.col.car === undefined ? cars[0] : sup, crt = cartonOf(g(r, 'carton')).replace(/^[-–—]+$/, '');
       if (!items.length) { none.push(line); return; }
       if ((day || today) >= today) fresh++; if (hide.has(h.at + 1 + i)) hid++;
-      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), note: noPhone(g(r, 'note')), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
+      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), note: [crt && 'ใส่กล่อง ' + crt, noPhone(g(r, 'note'))].filter(Boolean).join(' / '), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
         lost: (typeof raw === 'number' && raw > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk), items });
     });
     if (!R.length) return { err: 'ชีตนี้ยังว่างอยู่' };
@@ -377,5 +393,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { read, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, hasSize, boxOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK };
+  G.ScanRead = { read, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK };
 })(typeof window !== 'undefined' ? window : globalThis);

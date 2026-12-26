@@ -207,6 +207,19 @@ describe('เลขเดียวหลายกล่อง / หลายก�
     run(x, x.a, 'SO-5'); expect(x.a.cur).toBe('SO-5#1'); expect(run(x, x.a, 'BED5').sound).toBe('done');
     expect(run(x, x.a, 'SO-5').view.t).toBe('ใบนี้ตรวจแล้ว');
   });
+  it('QR ต่อกล่องของ Business Idea (-B2) เปิดกล่องนั้นตรงตัว หยิบของของอีกกล่องต้องแดง ไม่สลับใบให้', () => {
+    const two = () => mk([BI({ id: 'XX-1', items: i({ BED5: 1 }) }), BI({ id: 'XX-1#2', items: i({ PIL: 1 }) })]), x = two();
+    expect(run(x, x.a, 'XX-1-B2').sound).toBe('open'); expect(x.a.cur).toBe('XX-1#2'); expect(run(x, x.a, 'BED5').sound).toBe('bad'); expect(x.id('XX-1').st).toBe('wait'); expect(run(x, x.a, 'BED5', 'PIL').sound).toBe('done'); expect(x.id('XX-1#2').st).toBe('done');
+    expect(run(x, x.a, 'xx-1-b1').sound).toBe('open'); expect(x.a.cur).toBe('XX-1'); expect(run(x, x.a, 'BED5').sound).toBe('done');
+    const y = mk([BI({ id: 'XX-12345', code: 'XX-12345', so: 'XX-12345', items: i({ BED5: 1, PIL: 1 }) })]); expect(run(y, y.a, 'XX-12345-B2').sound).toBe('open'); expect(y.a.cur).toBe('XX-12345');   // ในระบบยังไม่แยกกล่อง
+    expect(run(y, y.b, 'XX-12399-B2').view.t).toBe(run(y, y.b, 'XX-12399').view.t); expect(C.resolve(y.db, 'XX-12399-B2').type).toBe('nolabel');
+    const k = mk([{ code: 'KEX-B1', so: 'XX-1', car: 'KEX', items: i({ PIL: 1 }) }]); expect(run(k, k.a, 'KEX-B1').sound).toBe('open');   // เลขที่ลงท้ายแบบนี้จริง ๆ มาก่อน
+  });
+  it('ไฟล์บังคับขนาดกล่อง: กดกล่องผิดขนาดเตือน ไม่จด · กดถูกจดตามปกติ · ใบที่ไม่บังคับกดอะไรก็ได้', () => {
+    const x = mk([BI({ id: 'XX-1', note: 'ใส่กล่อง M / โทรก่อน', items: i({ PIL: 1 }) }), BI({ id: 'XX-2', code: 'XX-2', so: 'XX-2', items: i({ PIL: 1 }) })]), [s, m] = Object.keys(x.db.cartons); expect([C.wants(x.id('XX-1')), C.wants(x.id('XX-2')), C.wants(null)]).toEqual(['M', '', '']);
+    run(x, x.a, 'XX-1', 'PIL'); let r = run(x, x.a, s); expect([r.sound, r.say]).toEqual(['warn', 'ต้องใช้กล่อง M']); expect(x.id('XX-1').carton || '').toBe(''); r = run(x, x.a, m); expect(r.sound).not.toBe('warn'); expect(x.id('XX-1').carton).toBe('M');
+    run(x, x.a, 'XX-2', 'PIL', s); expect(x.id('XX-2').carton).toBe('S');
+  });
   it('รถบริษัท QR เลขออเดอร์เปล่า + ขึ้นกล่องใหม่', () => {
     const x = mk(); run(x, x.a, 'SO-6', 'PIL'); expect(x.a.cur).toBe('SO-6/G');
     run(x, x.a, 'PIL', 'PIL', 'CMD-BOX', 'PIL', 'PIL', 'PIL'); expect(run(x, x.a, 'DUV').sound).toBe('done');
