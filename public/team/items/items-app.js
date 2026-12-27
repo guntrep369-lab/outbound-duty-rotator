@@ -33,13 +33,13 @@
 
   /* ══ ไฟล์จาก ERP ══ */
   const COLN = { code: 'รหัสสินค้า', name: 'ชื่อสินค้า', spec: 'ขนาด / สี ต่อท้ายชื่อ', bar: 'บาร์โค้ด', kind: 'ประเภท' };
-  function calc() { const x = f.sheets[f.at]; f.r = I.rows(x.mx, x.at, x.col); f.d = I.diff(f.r.items, A.db.P, (c) => A.db.bar.get(c), kindOf); f.p = I.pack(f.d, f.over); f.rev = A.y.st().rev; const has = new Set(f.r.items.map((y) => y.s)); f.lost = it().seen.filter((s) => !has.has(s)); }
+  function calc() { const x = f.sheets[f.at]; f.r = I.rows(x.mx, x.at, x.col, f.sets); f.d = I.diff(f.r.items, A.db.P, (c) => A.db.bar.get(c), kindOf); f.p = I.pack(f.d, f.over); f.rev = A.y.st().rev; const has = new Set(f.r.items.map((y) => y.s)); f.lost = it().seen.filter((s) => !has.has(s)); }
   const few = (l, g) => l.slice(0, 200).map(g).join('') + (l.length > 200 ? '<div class="mu">และอีก ' + num(l.length - 200) + '</div>' : ''), two = (x) => '<div>' + code(x.s) + '<span>' + esc(x.n || '(ไม่มีชื่อ)') + '</span></div>', was = (x) => '<div>' + code(x.s) + '<span><s class="mu">' + esc(x.old || '(ไม่มีชื่อ)') + '</s><br>' + esc(x.n) + '</span></div>';
   function parts() {
     const d = f.d, r = f.r, P = A.db.P, one = (s) => ({ s, n: nameOf(s) });
     return [['add', 'ใหม่', d.add, 'ok', two], ['chg', 'ชื่อเปลี่ยน', d.chg, 'wr', was], ['hand', 'ชื่อที่แก้เองไว้ ไม่ทับ', d.hand, 'wr', was], ['bars', 'บาร์โค้ดเพิ่ม', d.bars, 'ok', (x) => '<div>' + code(x.s) + '<span>' + esc(x.b.join(', ')) + '</span></div>'], ['kinds', 'ชนิดเปลี่ยน', d.kinds, 'ok', (x) => '<div>' + code(x.s) + '<span>' + esc(nameOf(x.s)) + ' เป็น ' + KIND[x.k] + '</span></div>'],
       ['twice', 'รหัสซ้ำแต่ชื่อไม่เหมือนกัน ใช้แถวล่างสุด', r.twice.map((s) => r.items.find((x) => x.s === s)), 'wr', two], ['clash', 'บาร์โค้ดซ้ำสองสินค้า ไม่เอา', r.clash.map((s) => ({ s, n: ' ' })), 'wr', two], ['skip', 'แถวที่ข้าม', r.skip, 'wr', (x) => '<div><span class="mu">แถว ' + x.line + '</span><span>' + esc(x.why) + ' ' + esc(x.v) + '</span></div>'],
-      ['lost', 'เคยอยู่ในไฟล์งาน แต่ไม่มีในไฟล์นี้', f.lost.map(one), 'wr', two], ['off', 'เคยเอาออกแล้ว ไม่เพิ่มกลับ', d.off.map(one), '', two], ['gone', 'มีในระบบแต่ไม่มีในไฟล์ คงไว้', d.gone.map(one), '', two]].filter((x) => x[2].length && (x[0] !== 'gone' || Object.keys(P).length));
+      ['sets', f.sets ? 'รหัสชุด เอาเข้าด้วย' : 'รหัสชุด ไม่เอาเข้า', r.sets, 'wr', two], ['lost', 'เคยอยู่ในไฟล์งาน แต่ไม่มีในไฟล์นี้', f.lost.map(one), 'wr', two], ['off', 'เคยเอาออกแล้ว ไม่เพิ่มกลับ', d.off.map(one), '', two], ['gone', 'มีในระบบแต่ไม่มีในไฟล์ คงไว้', d.gone.map(one), '', two]].filter((x) => x[2].length && (x[0] !== 'gone' || Object.keys(P).length));
   }
   function file() {
     if (!f) return ''; if (f.rev !== A.y.st().rev && !busy) calc(); const x = f.sheets[f.at], n = f.p.length, L = parts(), o = L.find((y) => y[0] === open), first = !it().n && A.conf().guard === undefined;
@@ -47,14 +47,14 @@
     return '<div class="pan im fx"><div class="hh"><b>' + esc(f.name) + '</b>' + (f.sheets.length > 1 ? '<select class="inp" style="width:auto" data-c="sheet" aria-label="ชีต">' + f.sheets.map((s, i) => '<option value="' + i + '"' + (i === f.at ? ' selected' : '') + '>' + esc(s.name) + ' (' + num(s.n) + ')</option>').join('') + '</select>' : '') + '<span class="mu">อ่านได้ ' + num(f.r.items.length) + ' สินค้า</span><span class="sp"></span>' + btn('cancel', 'เอาไฟล์ออก') + '</div>' +
       '<div class="pad cols">' + I.KEYS.map(sel).join('') + '</div><table class="mini"><tbody>' + f.r.items.slice(0, 3).map((y) => '<tr><td>' + code(y.s) + '</td><td>' + esc(y.n || '(ไม่มีชื่อ)') + '</td><td class="tk">' + esc(y.b.join(', ')) + '</td><td class="mu">' + (y.k ? KIND[y.k] : '') + '</td></tr>').join('') + '</tbody></table>' +
       '<div class="pad row chips">' + L.map((y) => '<button type="button" class="btn sm" data-a="open" data-k="' + y[0] + '" aria-pressed="' + (open === y[0]) + '"><span class="' + y[3] + '">' + esc(y[1]) + '</span> ' + num(y[2].length) + '</button>').join('') + (f.d.same ? '<span class="mu">เหมือนเดิม ' + num(f.d.same) + '</span>' : '') + '</div>' +
-      (o ? '<div class="pad det">' + few(o[2], o[4]) + '</div>' : '') + (f.d.hand.length ? '<label class="pad row"><input type="checkbox" data-c="over"' + (f.over ? ' checked' : '') + '> ใช้ชื่อจากไฟล์แทนชื่อที่แก้เองไว้</label>' : '') +
+      (o ? '<div class="pad det">' + few(o[2], o[4]) + '</div>' : '') + (f.r.sets.length ? '<label class="pad row"><input type="checkbox" data-c="sets"' + (f.sets ? ' checked' : '') + '> เอารหัสชุด ' + num(f.r.sets.length) + ' รหัสเข้าด้วย (หลายชิ้นในรหัสเดียว ยิงที่ของจริงไม่ได้)</label>' : '') + (f.d.hand.length ? '<label class="pad row"><input type="checkbox" data-c="over"' + (f.over ? ' checked' : '') + '> ใช้ชื่อจากไฟล์แทนชื่อที่แก้เองไว้</label>' : '') +
       '<div class="ft"><button type="button" class="btn big pri" data-a="load"' + (n && !busy ? '' : ' disabled') + '>' + (busy ? esc(busy) : n ? 'เอาเข้า ' + num(n) + ' สินค้า' : 'ไม่มีอะไรเปลี่ยน') + '</button><span class="mu">' + (first && n ? 'เอาเข้าแล้วเริ่มกันรหัสนอกรายการให้เลย หยุดได้ทุกเมื่อ' : 'ไม่ลบของเดิม') + '</span></div></div>';
   }
   async function take(name, grids) {
     err = ''; done = ''; open = '';
     try {
-      const mx = typeof grids === 'function' ? await grids() : grids, o = I.open(mx); if (o.order) throw new Error('ไฟล์นี้เป็นไฟล์ออเดอร์ ไปวางที่หน้าวางไฟล์'); if (!o.sheets.length) throw new Error('หาคอลัมน์รหัสกับชื่อสินค้าไม่เจอ เช็กว่าไฟล์มีหัวตาราง');
-      f = { name, sheets: o.sheets, at: 0, over: false }; calc();
+      const mx = typeof grids === 'function' ? await grids() : grids, o = I.open(mx, A.db.P); if (o.order) throw new Error('ไฟล์นี้เป็นไฟล์ออเดอร์ ไปวางที่หน้าวางไฟล์'); if (!o.sheets.length) throw new Error('หาคอลัมน์รหัสกับชื่อสินค้าไม่เจอ เช็กว่าไฟล์มีหัวตาราง');
+      f = { name, sheets: o.sheets, at: 0, over: false, sets: false }; calc();
     } catch (e) { f = null; err = (e && e.message) || 'อ่านไฟล์ไม่ได้'; }
     busy = ''; paint(); G.scrollTo(0, 0);
   }
@@ -118,7 +118,7 @@
   D.addEventListener('change', async (e) => {
     const t = e.target, d = t.dataset || {}; if (!A) return;
     if (t.id === 'i-in') { const l = t.files[0]; t.value = ''; if (l) read(l); return; }
-    if (d.c === 'sheet') { f.at = +t.value; calc(); paint(); } else if (d.c === 'over') { f.over = t.checked; calc(); paint(); } else if (d.c) { const c = f.sheets[f.at].col; I.KEYS.forEach((k) => { if (k !== d.c && c[k] === +t.value) c[k] = -1; }); c[d.c] = +t.value; if (c.code < 0) c.code = 0; calc(); paint(); }
+    if (d.c === 'sheet') { f.at = +t.value; calc(); paint(); } else if (d.c === 'over' || d.c === 'sets') { f[d.c] = t.checked; calc(); paint(); } else if (d.c) { const c = f.sheets[f.at].col; I.KEYS.forEach((k) => { if (k !== d.c && c[k] === +t.value) c[k] = -1; }); c[d.c] = +t.value; if (c.code < 0) c.code = 0; calc(); paint(); }
     else if (d.n) { const v = t.value.trim(); if (!v || v === t.defaultValue) { t.value = t.defaultValue; return; } if (await put1([{ s: d.n, n: v }], true, 'แก้ชื่อแล้ว')) t.defaultValue = v; paint(); }
   });
   D.addEventListener('input', (e) => { if (e.target.id !== 'i-q') return; q = e.target.value.trim(); top = PAGE; list(); });

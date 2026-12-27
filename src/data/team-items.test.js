@@ -29,6 +29,16 @@ describe('อ่านไฟล์รายชื่อสินค้าจา�
     expect(I.open([[H, row('S1', 'BED0001', 1, 'x')]])).toEqual({ sheets: [], order: true }); expect(I.open([[['สวัสดี', 'โลก']]])).toEqual({ sheets: [], order: false });
     const a = [['SKU', 'Name'], ['A-001', 'x']], b = [['SKU', 'Name'], ['B-001', 'x'], ['B-002', 'y']]; expect(I.open([a, b]).sheets.map((s) => s.n)).toEqual([2, 1]);
   });
+  it('ไฟล์จริงสามแบบ: ขนาดที่มีแค่ ใหญ่ / เล็ก = ชนิด ไม่ต่อท้ายชื่อ · รหัสสั้นกับรหัสเต็มอยู่ไฟล์เดียวกัน เอาแบบที่ระบบรู้จัก · รหัสชุดไม่เอา เว้นแต่ติ๊ก', () => {
+    const a = one([['SKU', 'ชื่อ', 'ขนาด'], ['AAA0000000001', 'เตียง A 5FT', 'ใหญ่'], ['AAA0000000002', 'ผ้าหุ้มที่นอน A 5FT', 'เล็ก'], ['AAA0000000001', 'เตียง A 5FT', 'ใหญ่']]).r;
+    expect(a.items).toEqual([{ s: 'AAA0000000001', n: 'เตียง A 5FT', k: 'big', b: [] }, { s: 'AAA0000000002', n: 'ผ้าหุ้มที่นอน A 5FT', k: 'small', b: [] }]); expect(I.diff(a.items, {}, () => '', kindOf).add).toEqual([{ s: 'AAA0000000001', n: 'เตียง A 5FT' }, { s: 'AAA0000000002', n: 'ผ้าหุ้มที่นอน A 5FT', k: 'small' }]);
+    expect(one([['SKU', 'ชื่อ', 'ขนาด'], ['AAA0000000001', 'เสื้อ', 'XL'], ['AAA0000000002', 'เสื้อ', 'เล็ก']]).r.items.map((x) => x.n)).toEqual(['เสื้อ XL', 'เสื้อ เล็ก']);
+    const two = [['SKU', 'Product ID', 'Product name', 'กลุ่มสินค้า'], ['AAA001', 'AAA0000000001', 'ผ้าหุ้มที่นอน', 'Mattress cover'], ['AAA002', 'AAA0000000002', 'ที่นอน', 'Mattress']], pick = (mx, P) => { const s = I.open([mx], P).sheets[0]; return I.rows(s.mx, s.at, s.col).items.map((x) => x.s + ' ' + x.k); };
+    expect(pick(two)).toEqual(['AAA0000000001 small', 'AAA0000000002 big']); expect(pick(two, { AAA001: { n: 'x' } })[0]).toBe('AAA001 small');
+    expect(pick([['Product ID', 'SKU', 'ชื่อสินค้า'], ['22345678901234', 'BED-01', 'x'], ['22345678901235', 'BED-02', 'y']])).toEqual(['BED-01 ', 'BED-02 ']);
+    const mx = [['รหัสสินค้า', 'ชื่อสินค้า'], ['S1-001', 'Set - ที่นอน A x หมอน B'], ['S1-002', 'ที่นอน A-1ชิ้น / หมอน B-2ชิ้น'], ['S1-003', 'หมอน B - 2 ใบ'], ['S1-004', 'ที่นอน A x เตียง C'], ['P1-001', 'โต๊ะ 120 x 60 CM'], ['P1-002', 'ชุดเครื่องนอน 5FT (5 pcs)'], ['P1-003', 'หมอน B 2 ใบ']], s = I.open([mx]).sheets[0];
+    const r = I.rows(s.mx, s.at, s.col); expect([r.items.map((x) => x.s), r.sets.map((x) => x.s)]).toEqual([['P1-001', 'P1-002', 'P1-003'], ['S1-001', 'S1-002', 'S1-003', 'S1-004']]); const w = I.rows(s.mx, s.at, s.col, true); expect([w.items.length, w.sets.length]).toEqual([7, 4]);
+  });
   it('เทียบกับของเดิม: ใหม่ ชื่อเปลี่ยน ไม่ทับชื่อที่แก้เอง เหมือนเดิม เคยเอาออก ไม่มีในไฟล์ · ส่งขึ้นเฉพาะที่เปลี่ยน', () => {
     const P = { BED0001: { n: 'ที่นอน A', t: 'ok' }, BED0002: { n: 'ชื่อแก้เอง', t: 'ok', h: true }, BED0003: { n: 'เหมือนเดิม', t: 'ok' }, BED0004: { n: 'เคยเอาออก', t: 'off' }, BED0005: { n: 'หายจากไฟล์', t: 'ok' }, NEW0001: { n: 'จากไฟล์งาน' }, 'NOSKU-A': { n: 'พิเศษ' } };
     const items = [['BED0001', 'ที่นอน A 6 ฟุต'], ['BED0002', 'ชื่อ ERP'], ['BED0003', 'เหมือนเดิม'], ['BED0004', 'x'], ['NEW0001', ''], ['NEW0002', 'ใหม่จริง']].map(([s, n]) => ({ s, n, k: '', b: s === 'BED0003' ? ['7777'] : [] }));

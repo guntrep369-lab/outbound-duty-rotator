@@ -1,9 +1,10 @@
 /**
  * @file item-read.js — อ่านไฟล์รายชื่อสินค้าจาก ERP (หัวคอลัมน์แบบไหนก็ได้) แล้วเทียบกับที่มีอยู่ (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต)
  *
- * ItemRead.open([ตารางทุกชีต]) → {sheets: [{name, mx, at, heads, col, n}], order: เป็นไฟล์ออเดอร์} ชีตที่มีสินค้าเยอะสุดขึ้นก่อน
+ * ItemRead.open([ตารางทุกชีต], P: สินค้าที่ระบบรู้จัก) → {sheets: [{name, mx, at, heads, col, n}], order: เป็นไฟล์ออเดอร์} ชีตที่มีสินค้าเยอะสุดขึ้นก่อน
  *   at = แถวหัวตาราง (-1 = ไม่มีหัว) · heads = ชื่อคอลัมน์ไว้ให้คนเลือกเอง · col = {code, name, spec, bar, kind} ลำดับคอลัมน์ (-1 = ไม่มี)
- * ItemRead.rows(mx, at, col) → {items: [{s, n, k: big | small | '', b: [บาร์โค้ด]}], skip: [{line, why, v}], twice: [รหัสที่มีสองแถวชื่อไม่เหมือนกัน], clash: [บาร์โค้ดที่ซ้ำสองสินค้า]}
+ *   มีคอลัมน์รหัสสองแบบ (AHM001 กับ AHM0000000001) เลือกแบบที่ระบบรู้จัก ไม่รู้จักเลย = แบบเต็ม · คอลัมน์ขนาดที่มีแค่ ใหญ่ / เล็ก = ชนิด ไม่ใช่ท้ายชื่อ
+ * ItemRead.rows(mx, at, col, sets: เอารหัสชุดด้วย) → {items: [{s, n, k: big | small | '', b: [บาร์โค้ด]}], sets: [{s, n}] รหัสชุด (หลายชิ้นในรหัสเดียว ยิงของจริงไม่ได้), skip: [{line, why, v}], twice: [รหัสที่มีสองแถวชื่อไม่เหมือนกัน], clash: [บาร์โค้ดที่ซ้ำสองสินค้า]}
  * ItemRead.diff(items, P: สินค้าใน ScanCore, bar(บาร์โค้ด) → รหัส, kindOf) → {add, chg: [{s, n, old}], hand: [{s, n, old}] ชื่อที่แก้เองไว้ ไม่ทับ, bars: [{s, b}], same, off: [เคยเอาออก ไม่เพิ่มกลับ], gone: [มีในระบบ ไม่มีในไฟล์]}
  * เก็บแค่ รหัส ชื่อ ชนิด บาร์โค้ด · คอลัมน์อื่น (ราคา สต๊อก น้ำหนัก) ไม่อ่าน ไม่ส่งไปไหน
  */
@@ -20,7 +21,8 @@
     kind: ['ประเภทสินค้า', 'ประเภท', 'ชนิด', 'หมวดหมู่สินค้า', 'หมวดหมู่', 'หมวด', 'กลุ่มสินค้า', 'กลุ่ม', 'category', 'productgroup', 'type', '分类'],
   }, KEYS = ['code', 'name', 'spec', 'bar', 'kind'];
   const NOT = /ราคา|price|cost|ต้นทุน|จำนวน|qty|stock|สต[๊็]?อก|คงเหลือ|น้ำหนัก|weight|รูป|image|วันที่|date|supplier|ผู้ขาย|vendor|หน่วย|unit/;
-  const SMALL = /หมอน|ผ้า|ปลอก|เครื่องนอน|ชิ้นเล็ก|แถม|gift|pillow|bedding|accessor|sheet|blanket/i, BIG = /ที่นอน|mattress|ท[๊็]?อปเปอร์|topper|ฟูก|เตียง|โซฟา|sofa|เฟอร์นิเจอร์|furniture|^big$/i;
+  const SMALL = /หมอน|ผ้า|ปลอก|เครื่องนอน|เล็ก|แถม|gift|pillow|bedding|accessor|sheet|blanket|cover|case|protector|duvet|bolster|^small$/i, BIG = /ที่นอน|mattress|ท[๊็]?อปเปอร์|topper|ฟูก|เตียง|โซฟา|sofa|เฟอร์นิเจอร์|furniture|ใหญ่|^big$/i;
+  const SIZE = /^(ของ)?(ชิ้น)?(ใหญ่|เล็ก|big|small)$/i, SET = /^set\s*-|-\s*\d*\s*ชิ้น\s*(\/|$)|-\s*\d+\s*ใบ\s*$|\sx\s?(?=[\u0E00-\u0E7F])/i;
   const kind = (v) => (SMALL.test(v) ? 'small' : BIG.test(v) ? 'big' : ''), codeish = (v) => /^[A-Z0-9][A-Z0-9._\/#+-]{3,}$/.test(v) && /\d/.test(v);
   /** Excel เก็บเลขยาวเป็นตัวเลข: เกิน 15 หลักเลขท้ายหาย เอามาใช้ไม่ได้ */
   const broken = (v) => (typeof v === 'number' && Math.abs(v) > 999999999999999) || /^\d(\.\d+)?E\+\d+$/i.test(S(v));
@@ -42,7 +44,17 @@
     return code < 0 ? null : { at: -1, col: { code, name } };
   }
 
-  function rows(mx, at, col) {
+  /** หัวคอลัมน์บอกไม่หมด ดูของข้างในด้วย */
+  function tune(mx, h, P) {
+    const body = mx.slice(h.at + 1), col = h.col, val = (j) => body.map((r) => (r ? U(r[j]) : '')).filter(Boolean), z = col.spec === undefined ? [] : val(col.spec);
+    if (z.length && z.every((x) => SIZE.test(x))) { if (col.kind === undefined) col.kind = col.spec; delete col.spec; }
+    if (h.at < 0) return h; const used = KEYS.filter((k) => k !== 'code').map((k) => col[k]);
+    const rate = (j) => { const v = val(j), n = v.length || 1; return [v.filter((x) => P[x]).length, v.filter((x) => /[A-Z]/.test(x) && codeish(x)).length > n * 0.8 ? 1 : 0, v.reduce((a, x) => a + x.length, 0) / n]; };
+    const l = (mx[h.at] || []).map((x, j) => j).filter((j) => j === col.code || (!used.includes(j) && COL.code.includes(flat(mx[h.at][j])))); if (l.length < 2) return h;
+    const more = (a, b) => { const i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && a[i] > b[i]; }; let top = rate(col.code); l.forEach((j) => { const r = rate(j); if (more(r, top)) { top = r; col.code = j; } }); return h;
+  }
+
+  function rows(mx, at, col, sets) {
     const M = new Map(), skip = [], twice = new Set(), owner = {}, no = new Set(), g = (r, k) => (col[k] === undefined || col[k] < 0 ? '' : r[col[k]]);
     mx.slice(at + 1).forEach((r, i) => {
       if (!r || !r.some((x) => S(x))) return; const line = at + 2 + i, raw = g(r, 'code'), s = U(raw), spec = S(g(r, 'spec')); let n = S(g(r, 'name'));
@@ -53,14 +65,14 @@
       if (was) { if (n && was.n && n !== was.n) twice.add(s); was.n = n || was.n; was.k = kind(S(g(r, 'kind'))) || was.k; b.forEach((c) => { if (!was.b.includes(c)) was.b.push(c); }); } else M.set(s, { s, n, k: kind(S(g(r, 'kind'))), b: Array.from(new Set(b)) });
       b.forEach((c) => { if (owner[c] && owner[c] !== s) no.add(c); owner[c] = s; });
     });
-    const items = Array.from(M.values()); items.forEach((x) => { x.b = x.b.filter((c) => !no.has(c) && !M.has(c)); }); return { items, skip, twice: Array.from(twice), clash: Array.from(no) };
+    const all = Array.from(M.values()), pair = all.filter((x) => SET.test(x.n)), items = sets ? all : all.filter((x) => !SET.test(x.n)); items.forEach((x) => { x.b = x.b.filter((c) => !no.has(c) && !M.has(c)); }); return { items, sets: pair.map((x) => ({ s: x.s, n: x.n })), skip, twice: Array.from(twice), clash: Array.from(no) };
   }
 
-  function open(grids) {
+  function open(grids, P) {
     const out = []; let order = false;
     grids.forEach((mx, i) => {
       if (!mx || !mx.length) return; const o = R().head(mx); if (o && (o.col.trk !== undefined || o.col.car !== undefined || o.col.truck !== undefined || o.col.qty !== undefined)) { order = true; return; }
-      const h = headAt(mx) || guess(mx); if (!h) return; const col = {}; KEYS.forEach((k) => { col[k] = h.col[k] === undefined ? -1 : h.col[k]; });
+      const g = headAt(mx) || guess(mx); if (!g) return; const h = tune(mx, g, P || {}), col = {}; KEYS.forEach((k) => { col[k] = h.col[k] === undefined ? -1 : h.col[k]; });
       const w = mx.slice(0, 50).reduce((a, r) => Math.max(a, (r || []).length), 0), first = mx.slice(h.at + 1).find((r) => r && r.some((x) => S(x))) || [], heads = Array.from({ length: w }, (_, j) => (h.at >= 0 && S(mx[h.at][j])) || 'คอลัมน์ ' + (j + 1) + (S(first[j]) ? ' (' + S(first[j]).slice(0, 24) + ')' : ''));
       const n = rows(mx, h.at, col).items.length; if (n) out.push({ name: mx.sheet || 'ชีต ' + (i + 1), mx, at: h.at, heads, col, n });
     });
