@@ -4079,6 +4079,7 @@ end $$;
 --   • สมุดกะ / ส่งผิด / หน้าวันนี้ อ่านยอดรายวันกับที่เครื่องยิงจับได้ผ่าน scan_day (team_v27_scan_day · หน้า public/team/team-scan.js)
 --   • หน้าออเดอร์ / วางไฟล์ ใช้ร่วมกันคลังกับโลจิส (team_v32_orders · ord_*): ใบที่ข้อมูลยังไม่ครบ ข้อมูลไว้พิมพ์ใบ PDF ใบปะหน้า Best และจดว่าพิมพ์แล้ว
 --   • ขอคลิป (team_v33_scan_clip · scan_clip_*): คลิปแพ็กของอยู่ในคอมโต๊ะ ใบที่มีคนขอเท่านั้นที่คอมนั้นส่งขึ้นที่เก็บส่วนตัว 'clip' เปิดได้ 7 วันแล้วลบ
+--   • รายชื่อสินค้า (team_v34_items · scan_item.st = 'ok'): หัวหน้าวางไฟล์จาก ERP หรือกดเพิ่มทีละตัว ชื่อในนี้ชนะชื่อในไฟล์งานเสมอ · เปิดกันรหัสแล้ว (conf.guard) หน้าวางไฟล์แยกออเดอร์ที่มีรหัสนอกรายการไว้ให้หัวหน้ากดเพิ่ม · ไม่เก็บสต๊อก ราคา น้ำหนัก (อยู่ใน ERP) · โลจิสเพิ่มสินค้าเองไม่ได้
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -4227,6 +4228,11 @@ create table if not exists public.scan_ack (
 -- ใบหยิบของ (team_v30_scan_pick) · labs = {ใบ: {รหัส: ชิ้น}} ตามที่ออกใบ ไม่แก้ทีหลัง · x = {cars, trucks, day} ไว้พิมพ์หัวใบ · back = จดว่าคืนของขึ้นชั้น · เก็บ 30 วัน
 alter table public.scan_label add column if not exists pk jsonb;                     -- ออกใบหยิบไปแล้ว {รหัส: ชิ้น}
 alter table public.scan_item add column if not exists kind text not null default '' check (kind in ('', 'big', 'small'));      -- หัวหน้าเลือกเอง: ใบที่นอน / ใบของชิ้นเล็ก · ว่าง = หน้าเว็บดูจากชื่อ
+-- รายชื่อสินค้า (team_v34_items) · st: ok = อยู่ในรายการ · off = เอาออกแล้ว · ว่าง = เคยเห็นในไฟล์งาน ยังไม่มีใครยืนยัน · hand = ชื่อที่แก้เองในแอป ไฟล์ ERP รอบหน้าไม่ทับ
+alter table public.scan_item add column if not exists st text not null default '' check (st in ('', 'ok', 'off'));
+alter table public.scan_item add column if not exists hand boolean not null default false;
+alter table public.scan_item add column if not exists by text not null default '';
+alter table public.scan_item add column if not exists at timestamptz not null default now();
 create table if not exists public.scan_pick (
   id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
   day  date not null,
@@ -4312,7 +4318,7 @@ begin
   return jsonb_build_object('rev', s.rev, 'full', v = 0, 'conf', s.conf, 'now', now(),
     'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no' - 'who') order by l.id collate "C") from public.scan_label l
       where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
-    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 'k', nullif(i.kind, ''))) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 'k', nullif(i.kind, ''), 't', nullif(i.st, ''), 'h', nullif(i.hand, false))) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
     'bars', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(b) - 'rev') order by b.code collate "C") from public.scan_bar b
       where b.rev > v and (v > 0 or b.sku is not null or not b.skip)), '[]'::jsonb),
     'files', coalesce((select jsonb_agg(jsonb_build_object('at', f.at, 'by', f.by, 'name', f.name) order by f.at desc) from
@@ -4492,7 +4498,7 @@ begin
     insert into public.scan_item as i (sku, name, rev)
       select upper(btrim(n.k)), left(btrim(n.v), 160), v_rev from jsonb_each_text(case when jsonb_typeof(p -> 'names') = 'object' then p -> 'names' else '{}'::jsonb end) n(k, v)
         where length(btrim(n.k)) between 1 and 60
-      on conflict (sku) do update set name = excluded.name, rev = excluded.rev where excluded.name <> '' and excluded.name <> i.name and (p_own or i.name = '');      -- โลจิสตั้งชื่อของใหม่ได้ แต่ทับชื่อที่คลังใช้อยู่ไม่ได้
+      on conflict (sku) do update set name = excluded.name, rev = excluded.rev where excluded.name <> '' and excluded.name <> i.name and (i.name = '' or (p_own and i.st <> 'ok'));      -- โลจิสตั้งชื่อของใหม่ได้ แต่ทับชื่อที่คลังใช้อยู่ไม่ได้ · ชื่อในรายการสินค้าไม่มีไฟล์งานไหนทับได้
   end if;
 
   select array_agg(upper(btrim(coalesce(a.v ->> 'id', '')))) into v_ids from jsonb_array_elements(p -> 'labels') a(v);
@@ -5100,6 +5106,59 @@ begin
   return team_private.scan_delta(p_rev);
 end $$;
 
+-- ── รายชื่อสินค้า (team_v34_items · public/team/items/) ─────────────────────────────
+-- เพิ่ม / แก้หลายตัวพร้อมกัน · p = [{s: รหัส, n: ชื่อ, k: big | small | '' (ดูจากชื่อ), b: [บาร์โค้ดอื่น]}] ไม่ส่งช่องไหน = คงเดิม · p_hand = คนพิมพ์ชื่อเอง
+--   → {add, chg, same, bar: บาร์โค้ดที่เพิ่ม, clash: [บาร์โค้ดที่ใช้ไม่ได้ เพราะเป็นของสินค้าอื่น / เลขใบปะหน้า]}
+create or replace function team_private.scan_item_put(p jsonb, p_who text, p_hand boolean, p_rev bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_add integer; v_chg integer; v_all integer; v_bar integer; v_clash text[];
+begin
+  if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) not between 1 and 1000 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if exists (select 1 from jsonb_array_elements(p) a(v) where length(btrim(coalesce(a.v ->> 's', ''))) not between 1 and 60 or upper(btrim(a.v ->> 's')) like 'NOSKU-%' or coalesce(a.v ->> 'k', '') not in ('', 'big', 'small')) then
+    raise exception 'รหัสสินค้าไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  with f as (
+    select distinct on (y.s) y.s, y.n, y.k from (select upper(btrim(a.v ->> 's')) s, left(btrim(regexp_replace(coalesce(a.v ->> 'n', ''), '\s+', ' ', 'g')), 160) n, a.v ->> 'k' k, a.o from jsonb_array_elements(p) with ordinality a(v, o)) y order by y.s, y.o desc
+  ), z as (
+    select f.s, coalesce(nullif(f.n, ''), i.name, '') n, coalesce(f.k, i.kind, '') k, case when f.n = '' or f.n = i.name then coalesce(i.hand, false) else p_hand end h, coalesce(i.st, '') was, i.name n0, i.kind k0, i.hand h0
+      from f left join public.scan_item i on i.sku = f.s
+  ), w as (
+    insert into public.scan_item as t (sku, name, kind, st, hand, by, at, rev) select z.s, z.n, z.k, 'ok', z.h, p_who, now(), p_rev from z where z.was <> 'ok' or (z.n, z.k, z.h) is distinct from (z.n0, z.k0, z.h0)
+      on conflict (sku) do update set name = excluded.name, kind = excluded.kind, st = excluded.st, hand = excluded.hand, by = excluded.by, at = excluded.at, rev = excluded.rev
+  )
+  select count(*) filter (where z.was <> 'ok'), count(*) filter (where z.was = 'ok' and (z.n, z.k, z.h) is distinct from (z.n0, z.k0, z.h0)), count(*) into v_add, v_chg, v_all from z;
+  if (select count(*) from public.scan_item where st = 'ok') > 10000 then raise exception 'เก็บได้ไม่เกิน 10,000 สินค้า คัดเฉพาะที่ยังขายอยู่' using errcode = 'P0001'; end if;
+  -- รหัสที่เพิ่งเพิ่ม เคยถูกจับคู่เป็นบาร์โค้ดของตัวอื่น = เลิกคู่นั้น
+  update public.scan_bar b set sku = null, skip = true, by = p_who, at = now(), rev = p_rev where b.sku is not null and b.code in (select upper(btrim(a.v ->> 's')) from jsonb_array_elements(p) a(v));
+  with b as (
+    select distinct on (x.c) x.c, x.s from (select upper(btrim(c.c)) c, upper(btrim(a.v ->> 's')) s, a.o from jsonb_array_elements(p) with ordinality a(v, o)
+      cross join lateral jsonb_array_elements_text(case when jsonb_typeof(a.v -> 'b') = 'array' then a.v -> 'b' else '[]'::jsonb end) c(c)) x where length(x.c) between 1 and 60 and x.c <> x.s order by x.c, x.o
+  ), z as (
+    select b.c, b.s, exists (select 1 from public.scan_item i where i.sku = b.c) or exists (select 1 from public.scan_label l where l.code = b.c) or exists (select 1 from public.scan_bar o where o.code = b.c and o.sku is not null and o.sku <> b.s) no from b
+  ), w as (
+    insert into public.scan_bar as t (code, sku, skip, n, by, rev) select z.c, z.s, false, 0, p_who, p_rev from z where not z.no
+      on conflict (code) do update set sku = excluded.sku, skip = false, by = excluded.by, at = now(), rev = excluded.rev where t.sku is distinct from excluded.sku returning 1
+  )
+  select (select count(*) from w), coalesce((select array_agg(z.c order by z.c collate "C") from z where z.no), '{}') into v_bar, v_clash;
+  return jsonb_build_object('add', v_add, 'chg', v_chg, 'same', v_all - v_add - v_chg, 'bar', v_bar, 'clash', to_jsonb(v_clash));
+end $$;
+
+-- หัวหน้า / หัวหน้ากะ · p = {op: put, l: [ดู scan_item_put], hand} | {op: off, s: รหัส} เอาออกจากรายการ | {op: guard, on} กันรหัสนอกรายการตอนวางไฟล์ → scan_delta + {sum}
+create or replace function public.scan_item_do(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.team_members := team_private.scan_me(true); v_op text := coalesce(p ->> 'op', ''); v_rev bigint; v_sum jsonb := '{}'::jsonb;
+begin
+  if v_op not in ('put', 'off', 'guard') or (v_op = 'guard' and jsonb_typeof(p -> 'on') is distinct from 'boolean') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op = 'guard' and p -> 'on' = 'true'::jsonb and not exists (select 1 from public.scan_item where st = 'ok') then raise exception 'ยังไม่มีสินค้าในรายการ' using errcode = 'P0001'; end if;
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+  if v_op = 'put' then v_sum := team_private.scan_item_put(p -> 'l', m.name, p -> 'hand' is not distinct from 'true'::jsonb, v_rev);
+  elsif v_op = 'off' then
+    update public.scan_item set st = 'off', by = m.name, at = now(), rev = v_rev where sku = upper(btrim(coalesce(p ->> 's', '')));
+    if not found then raise exception 'ไม่พบสินค้านี้' using errcode = 'P0001'; end if;
+  else update public.scan_state set conf = conf || jsonb_build_object('guard', p -> 'on') where id;
+  end if;
+  return team_private.scan_delta(p_rev) || jsonb_build_object('sum', v_sum);
+end $$;
+
 -- ── หน้าออเดอร์ + วางไฟล์ ใช้ร่วมกันคลังกับโลจิส (team_v32_orders · public/team/orders/ · files/) ─────────────
 --   • คลังทำได้ทุกขั้นเอง ไม่ต้องรอโลจิส · บัญชีโลจิสทำได้ตามเมนูที่หัวหน้าติ๊ก: send วางไฟล์ · tag / truck พิมพ์ใบ · tell เลื่อน ยกเลิก (scan_tell เดิม) · stat ดูอย่างเดียว
 --     ไฟล์จากบัญชีโลจิสเข้าทันที ไม่ต้องกดรับ (ออเดอร์ที่ดูเหมือนส่งซ้ำยังถูกหยุดไว้รอคลังเลือกเหมือนเดิม) · ลิงก์ที่ไม่ล็อกอินยังต้องกดรับ
@@ -5190,12 +5249,12 @@ begin
   select * into s from public.scan_state where id;
   v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end;
   return jsonb_build_object('rev', s.rev, 'full', v = 0, 'now', now(), 'res', '[]'::jsonb,
-    'conf', jsonb_strip_nulls(jsonb_build_object('trucks', s.conf -> 'trucks', 'cuts', s.conf -> 'cuts', 'cartons', s.conf -> 'cartons')),
+    'conf', jsonb_strip_nulls(jsonb_build_object('trucks', s.conf -> 'trucks', 'cuts', s.conf -> 'cuts', 'cartons', s.conf -> 'cartons', 'guard', s.conf -> 'guard')),
     'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', l.id, 'code', l.code, 'so', l.so, 'car', l.car, 'lab', nullif(l.lab, ''), 'truck', nullif(l.truck, ''), 'day', l.day, 'items', l.items, 'multi', nullif(l.multi, false), 'st', l.st,
         'at', case when l.st = 'done' or l.pull then l.at end, 'to_day', l.to_day, 'why', case when l.st = 'hold' and l.why in ('ของหมด', 'หาของไม่เจอ', 'ของชำรุด') then l.why end, 'pull', nullif(l.pull, false), 'chg', l.chg,
         'note', btrim(substring(l.note from 'ใส่กล่อง [^/]{1,12}')), 'con', nullif(l.con, ''), 'in_at', l.in_at, 'late_min', l.late_min, 're', l.re)) order by l.id collate "C") from public.scan_label l
       where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
-    'items', coalesce((select jsonb_agg(jsonb_build_object('s', i.sku, 'n', i.name) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 't', nullif(i.st, ''))) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
     'inbox', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name, 'n', b.n) order by b.at) from
       (select * from public.scan_inbox i where i.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = i.id) order by i.at limit 20) b), '[]'::jsonb),
     'notes', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', t.bid, 'c', t.code, 'at', t.at, 'who', case when t.own then 'คลัง' else t.who end, 'own', t.own, 'act', t.act, 'to', t.to_day, 'ids', t.ids, 'r', t.r, 'st', t.st, 'fin', t.fin)) order by t.at desc, t.code collate "C") from
@@ -5219,6 +5278,7 @@ begin
 end $$;
 
 -- เอาไฟล์เข้า / แก้ออเดอร์ · p = {id, name, dry, edit, labels: [แบบ scan_load], names, n: {cars, ords…} ไว้โชว์ในประวัติ, ords: [{car, so, day, d, hold}]}
+--   add: [{s, n}] รหัสใหม่ที่หัวหน้ากดเพิ่มเป็นสินค้าตอนวางไฟล์ (หัวหน้า / หัวหน้ากะ เท่านั้น)
 --   ords: ส่งช่อง d / hold มา = แทนของเดิม (null = ลบ) ไม่ส่ง = คงเดิม · ออเดอร์ที่มีใบมาครบใน labels = เลิกค้าง (hold) ให้เอง
 --   dry = ดูก่อน · edit = แก้ทีละออเดอร์จากหน้าออเดอร์ (ไม่ลงประวัติไฟล์) โลจิสที่มีเมนูวางไฟล์หรือพิมพ์ใบทำได้ · → ord_sync + {sum}
 create or replace function public.ord_load(p jsonb, p_rev bigint default 0) returns jsonb
@@ -5235,6 +5295,10 @@ begin
   update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
   select f.n into v_sum from public.scan_file f where f.id = v_id;
   if found then return public.ord_sync(p_rev) || jsonb_build_object('sum', v_sum); end if;
+  if jsonb_typeof(p -> 'add') = 'array' and p -> 'add' <> '[]'::jsonb then
+    if coalesce((select public.team_role()), '') not in ('head', 'lead') then raise exception 'เฉพาะหัวหน้าและหัวหน้ากะเพิ่มสินค้าได้' using errcode = '42501'; end if;
+    perform team_private.scan_item_put(p -> 'add', m ->> 'who', false, v_rev);
+  end if;
   v_sum := case when nl > 0 then team_private.scan_load_do(p, m ->> 'who', (m ->> 'own')::boolean, v_rev) else '{}'::jsonb end;
   if nl > 0 then
     update public.scan_ord o set hold = null, rev = v_rev from (select distinct btrim(a.v ->> 'car') car, coalesce(nullif(upper(btrim(coalesce(a.v ->> 'so', ''))), ''), upper(btrim(a.v ->> 'code'))) so from jsonb_array_elements(p -> 'labels') a(v)) l
@@ -5476,6 +5540,8 @@ end $$;
 revoke all on all functions in schema team_private from public;
 revoke execute on function public.scan_pick_do(jsonb, bigint) from public, anon;
 grant execute on function public.scan_pick_do(jsonb, bigint) to authenticated;
+revoke execute on function public.scan_item_do(jsonb, bigint) from public, anon;
+grant execute on function public.scan_item_do(jsonb, bigint) to authenticated;
 revoke execute on function public.scan_ok(text, text, bigint) from public, anon;
 grant execute on function public.scan_ok(text, text, bigint) to authenticated;
 revoke execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),

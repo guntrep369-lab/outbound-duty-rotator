@@ -3,11 +3,13 @@
  *
  * ScanRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', cars: ['KEX'], fix: {จุด: {s, q, t, c, b, off}}, known: {รหัส: ชื่อ}})
  *     fix.y = รหัสที่คนกดยืนยันแล้ว · fix.sp = ของพิเศษ ไม่มีรหัส · boss = หน้าหัวหน้า (ยืนยันรหัสหน้าตาแปลกได้) · ask = {รหัสแทน: 1} ของพิเศษที่สั่งให้กลับมาถามรหัส
+ *     list = {รหัส: 1} รายชื่อสินค้า (เปิดกันรหัสแล้ว): รหัสนอกรายการติดด่านทุกตัว แม้หน้าตาเหมือนรหัสจริง · u.nw = รหัสใหม่ที่หัวหน้ากดเพิ่มเป็นสินค้าได้ · ไม่ส่ง = ดูแค่หน้าตารหัสเหมือนเดิม
  *     hold = true: ออเดอร์ที่ยังติดแม้แถวเดียว พักทั้งออเดอร์ ได้ใน held (ดู keep) · odd = [รหัสที่หน้าตาแปลกในไฟล์ใหญ่] ตารางย่อของออเดอร์เดียวเทียบเองไม่ได้
  *   → {labels, names, issues, bad, warn, other, sum, rows, drop, days, cons, fresh, hid, held}  หรือ {err}
  *   cons = [{c: เลขงาน, car}] ทุกเลขที่อ่านเจอ แม้ใบยังไม่ผ่าน · fresh = แถวที่ส่งวันนี้หรือวันหลัง · hid = แถวที่ Excel ซ่อนไว้ (fix ส่ง hide: [ลำดับแถว])
  *   labels = [{id, code, so, car, lab, truck, day, items: [{s, q}], multi, st, to, note, con}] — รูปเดียวกับที่ scan_load รับ
  *   held = [{car, so, day, st, to, con, truck, hold: {mx: ตารางย่อ 1 แถว 1 รายการ, fix, odd, raw}}] อ่านต่อได้ด้วย ScanRead.again(hold, o) · ไม่มีข้อมูลลูกค้าในนี้
+ * ScanRead.back(ใบของออเดอร์เดียว, names) → held 1 ก้อน (ใบที่อ่านผ่านมาแล้วแต่ต้องกลับไปรอ เช่น ไฟล์จากลิงก์ที่มีรหัสนอกรายการ)
  * ScanRead.fit(labels, ใบที่มีในระบบ) → labels ที่ใบรถบริษัทใช้เลขใบเดิมของชิ้นเดิม + ใบที่ไฟล์ใหม่ไม่มีของชิ้นนั้นแล้ว (ยกเลิก)
  *   issues = [{key, line, need: {s|q|t|c|b}, why, s, q, t, c, b, so, car, name, raw, two, on, ok}] ทุกจุดที่ติด (ทุกขนส่ง) · ok = แก้แล้ว (มาจาก fix)
  *     ใบที่ยังมีจุดติดแม้จุดเดียวไม่เอาเข้าทั้งใบ (ไม่งั้นของขาดแล้วจอบอกว่าครบ) · bad = ข้อความของจุดที่ยังติด เฉพาะขนส่งที่เปิดใช้
@@ -132,7 +134,9 @@
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
     return 'NOSKU-' + ((a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0')).toUpperCase();
   }
-  const words = (n) => Array.from(new Set(S(n).toLowerCase().replace(/แถม\s*-?/g, ' ').replace(/[()[\]"'.,/_-]+/g, ' ').split(/\s+/).filter(Boolean)));
+  const bits1 = (n) => Array.from(new Set(S(n).toLowerCase().replace(/แถม\s*-?/g, ' ').replace(/[()[\]"'.,/_-]+/g, ' ').split(/\s+/).filter(Boolean)));
+  /* ชื่อเดิมถูกถามซ้ำทุกครั้งที่วาดหน้า (รายชื่อสินค้ามีเป็นพัน) ตัดคำครั้งเดียวพอ */
+  const cutw = new Map(), words = (n) => { let w = cutw.get(n); if (!w) { if (cutw.size > 30000) cutw.clear(); w = bits1(n); cutw.set(n, w); } return w; };
   /** ชื่อไปทางเดียวกันแค่ไหน 0–1 */
   const like = (x, y) => { const a = words(x), b = words(y); return a.length && b.length ? 2 * a.filter((w) => b.includes(w)).length / (a.length + b.length) : 0; };
   /** ที่นอน / ท็อปเปอร์มีรหัสทุกตัว ไม่นับถุงหรือผ้าคลุมที่นอน */
@@ -140,7 +144,7 @@
   /** เลขที่ไม่มีทางเป็นรหัสสินค้า: 1 · 123 · 0000000000 · ไม่มี · - */
   const fake = (s) => bare(s) || s.length < 4 || !/^[A-Z0-9][A-Z0-9._\/-]*$/.test(s) || !/\d/.test(s) || /^\d{1,7}$/.test(s) || /^(.)\1+$/.test(s);
   const LOOK = /^[A-Z]{2,5}\d{7,12}$/;
-  const NOCODE = 'ขาดรหัสสินค้า';
+  const NOCODE = 'ขาดรหัสสินค้า', NOLIST = 'ไม่อยู่ในรายการสินค้า';
   const lines = (v) => S(v).split(/\r\n|\r|\n/).map((x) => x.trim());
   /** '1 ชิ้น' → 1 · อ่านไม่ได้ / 0 / มีเศษ = 0 */
   function num(v) { const n = +arab(v).replace(/,/g, '').replace(/\s*(ชิ้น|pcs?\.?|ea)$/i, '') || 0; return n > 0 && n < 1000 && n % 1 === 0 ? n : 0; }
@@ -240,7 +244,7 @@
   function runs(list) { const m = {}; list.forEach((c) => { const x = RUN.exec(conOf(c)); if (x) (m[x[1]] = m[x[1]] || []).push(+x[2]); }); return m; }
 
   function read(mx, o) {
-    const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []), fix = o.fix || {}, known = o.known || {}, weird = new Set(o.odd || []);
+    const today = o.today, cars = o.cars || ['KEX'], h = head(mx || []), fix = o.fix || {}, known = o.known || {}, list = o.list || null, ours = (s) => !!list && !!list[s], weird = new Set(o.odd || []);
     if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย ขนส่ง เลขออเดอร์ Tracking รหัสสินค้า (หรือ Item) จำนวน' };
     const bi = h.col.carton !== undefined && h.col.car === undefined && h.col.trk === undefined;      // เทมเพลต Business Idea
     if (h.col.trk === undefined && h.col.car === undefined && !bi) return { err: 'ไฟล์นี้ไม่มีคอลัมน์ Tracking' };
@@ -268,28 +272,31 @@
     const std = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], strict = all >= 5 && cnt[std] >= all * 0.8;
     /* รหัสที่รู้จัก = ในระบบ + ในไฟล์นี้ที่หน้าตาปกติ · ของพิเศษที่เคยรับแล้วหรือเพิ่งกดในไฟล์นี้ = ชื่อเดียวกันผ่านหมด */
     const dict = {}, shapes = new Set(), sp = new Set(), real = new Set(), off = o.ask || {}, odd2 = [];
-    R.forEach((r) => r.items.forEach((x, i) => { if (x.s && !fake(x.s) && !weird.has(x.s) && (!strict || shape(x.s) === std) && !dict[x.s]) dict[x.s] = x.n; }));
+    R.forEach((r) => r.items.forEach((x, i) => { if (x.s && !fake(x.s) && (list ? ours(x.s) : !weird.has(x.s) && (!strict || shape(x.s) === std)) && !dict[x.s]) dict[x.s] = x.n; }));
     Object.keys(known).forEach((s) => { if (bare(s)) return; dict[s] = known[s]; shapes.add(shape(s)); real.add(bareCode(known[s])); });
     /* ปุ่มของพิเศษ: ที่นอน / ท็อปเปอร์ และชื่อที่มีรหัสอยู่แล้ว กดข้ามไม่ได้ ยกเว้นหัวหน้า หรือคลังเคยรับชื่อนี้เป็นของพิเศษแล้ว */
     const named = new Set(Object.keys(dict).map((s) => bareCode(dict[s]))), had = (n) => named.has(bareCode(n)) && known[bareCode(n)] === undefined, free = (n) => !!n && (!!o.boss || (!mustCode(n) && !had(n)));
-    R.forEach((r) => r.items.forEach((x, i) => { if ((!x.s || fake(x.s)) && (fix[r.line + '.' + i] || {}).sp && free(x.n)) sp.add(bareCode(x.n)); }));
+    R.forEach((r) => r.items.forEach((x, i) => { if ((!x.s || (fake(x.s) && !ours(x.s))) && (fix[r.line + '.' + i] || {}).sp && free(x.n)) sp.add(bareCode(x.n)); }));
     const special = (n) => { const c = bareCode(n); return c && !off[c] && (sp.has(c) || (known[c] !== undefined && !real.has(c))) ? c : ''; };
     const twoSize = (a, b) => { const f = (n) => (/(\d+(?:\.\d+)?)\s*(?:ฟุต|ft)/i.exec(n) || [])[1], x = f(a), y = f(b); return !!x && !!y && +x !== +y; };
     const apart = (n, s) => !!n && !!dict[s] && (like(n, dict[s]) < 0.34 || twoSize(n, dict[s]));
     /** รหัสที่คนพิมพ์: ใช้ได้ไหม → {no: เหตุผลที่ยังไม่รับ ('' = รับ), y: กดยืนยันได้} */
     const judge = (s, n, yes) => {
-      if (fake(s)) return { no: '“' + s.slice(0, 20) + '” ไม่ใช่รหัสสินค้า' };
+      if (fake(s) && !ours(s)) return { no: '“' + s.slice(0, 20) + '” ไม่ใช่รหัสสินค้า' };
+      if (list && !ours(s)) return { no: NOLIST };
       if (dict[s] !== undefined) return apart(n, s) && !yes ? { no: 'รหัสนี้คือ ' + dict[s] + ' ไม่ตรงกับของในแถว', y: true } : { no: '' };
+      if (list) return { no: '' };
       const good = LOOK.test(s) || shapes.has(shape(s)) || (strict && shape(s) === std); if (!good && !o.boss) return { no: '“' + s.slice(0, 20) + '” ไม่ใช่รหัสสินค้า' };
       return (!good || weird.has(s) || (strict && shape(s) !== std && !shapes.has(shape(s)))) && !yes ? { no: 'หน้าตาไม่เหมือนรหัสอื่น อาจพิมพ์ตก', y: true } : { no: '' };
     };
 
     /* ── รอบสอง: เอาที่คนแก้มาใส่ แล้วรวมเป็นใบ ── */
     const ask = (r, key, need, why, x) => {
-      const f = fix[key] || {}, u = Object.assign({ key, line: r.line, need, why, s: '', q: 0, t: r.lost ? '' : r.trk, c: r.car, b: 0, so: r.so, car: r.car, name: '', raw: '', two: null, off: !!f.off, no: '', y: false, sp: false }, x);
+      const f = fix[key] || {}, u = Object.assign({ key, line: r.line, need, why, s: '', q: 0, t: r.lost ? '' : r.trk, c: r.car, b: 0, so: r.so, car: r.car, name: '', raw: '', two: null, off: !!f.off, no: '', y: false, sp: false, nw: '' }, x);
       if (need.s) {
         u.f = u.s; u.can = !u.two && free(u.name); u.had = had(u.name);
         if (f.sp && u.can) { u.s = bareCode(u.name); u.sp = true; } else if (f.s) { u.s = U(f.s).replace(/\s+/g, ''); Object.assign(u, judge(u.s, u.name, f.y === u.s)); }
+        u.nw = list && !u.sp && u.s && !fake(u.s) && !ours(u.s) ? u.s : '';
       } if (f.q && need.q) u.q = num(f.q); if (f.t && need.t) u.t = U(f.t).replace(/\s+/g, ''); if (f.c && need.c) u.c = f.c; if (f.b && need.b) u.b = boxOf(f.b);
       u.ok = u.off || Object.keys(need).every((k) => (k === 's' ? u.sp || (f.s && !u.no) : k === 'q' ? u.q : k === 'b' ? u.b : k === 't' ? f.t && u.t.length >= 3 && u.t.length <= 60 : CARS.includes(u.c)));
       issues.push(u); return u;
@@ -322,13 +329,14 @@
       const got = [], now = { r, car, trk, box, L: [] }; if (car && (r.so || trk)) done.push(now);
       r.items.forEach((x, i) => {
         const need = Object.assign({}, x.need), key = r.line + '.' + i, sure = (fix[key] || {}).sp; let why = x.why.slice(), s = x.s, q = x.q;
-        const junk = !!s && !known[s] && fake(s);
+        const junk = !!s && !known[s] && !ours(s) && fake(s), odd1 = !!s && ((strict && shape(s) !== std) || weird.has(s)) && !known[s];
         if ((need.s || junk) && !x.two && !sure && special(x.n)) { s = special(x.n); delete need.s; why = why.filter((w) => w !== NOCODE); }
         else if (junk) { need.s = 1; why.unshift('“' + s.slice(0, 20) + '” ไม่ใช่รหัสสินค้า'); }
-        else if (s && ((strict && shape(s) !== std) || weird.has(s)) && !known[s]) { need.s = 1; why.push('รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก'); }
+        else if (s && list && !ours(s) && !/ยกเลิก|cancel/i.test(r.st)) { need.s = 1; why.push(NOLIST); }      // ยกเลิก = ไม่ต้องรอรหัส
+        else if (odd1 && !list) { need.s = 1; why.push('รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก'); }
         else if (s && known[s] && x.n && like(x.n, known[s]) < 0.2) odd2.push(s + '\n' + x.n);
         if (why.length) {
-          const u = ask(r, key, need, why.join(' · '), { car, t: trk, s, q, name: x.n, raw: x.raw, two: x.two }); if (u.off) return; now.L.push({ x, u, odd: !!x.s && !fake(x.s) && !!need.s }); if (!u.ok) { stop = true; return; }
+          const u = ask(r, key, need, why.join(' · '), { car, t: trk, s, q, name: x.n, raw: x.raw, two: x.two }); if (u.off) return; now.L.push({ x, u, odd: odd1 && !junk && !!need.s }); if (!u.ok) { stop = true; return; }
           if (need.s && !u.sp) { if (dict[u.s] === undefined) warn.push('แถว ' + r.line + ' พิมพ์รหัสเอง ' + u.s + ' ' + x.n + ' ยังไม่เคยมีในระบบ เช็กว่าพิมพ์ถูก'); else if (apart(x.n, u.s)) warn.push('แถว ' + r.line + ' ' + x.n + ' ใส่รหัส ' + u.s + ' ซึ่งในระบบคือ ' + dict[u.s]); }
           s = u.s; q = u.q;
         } else now.L.push({ x, s, q });
@@ -383,6 +391,20 @@
     return { labels, names, issues, bad: issues.filter((u) => u.on && !u.ok).map(text), warn, other, sum, rows: R.length, drop: h.drop, days, cons: Array.from(cons, (x) => ({ c: x[0], car: x[1] })), fresh, hid, held: o.hold ? keep(done.filter((n) => cars.includes(n.car) && stuck.has(ok1(n.car, n.r, n.trk))), ok1, clashed) : [] };
   }
 
+  /** ใบที่อ่านผ่านมาแล้ว → ก้อนเดียวกับ held · หลายกล่อง / รถบริษัทรวมกลับเป็นแถว แล้วอ่านใหม่ได้ใบเดิม */
+  function back(L, names) {
+    const a = L[0], co = a.car === TRUCK, M = new Map(), mx = [HEAD.concat('เลขงาน', 'ขนาดกล่อง')], fix = {}, cr = /^ใส่กล่อง ([^/]{1,12}?)(?: \/ |$)/;
+    L.forEach((u) => {
+      const bi = u.car === 'Business Idea', box = bi && u.id !== u.code ? +u.id.slice(u.code.length + 1) || '' : bi && L.length > 1 ? 1 : '', gift = co && /#TG$/.test(u.id), z = (cr.exec(u.note || '') || [])[1] || '', say = S(u.note).replace(cr, '');
+      u.items.forEach((i) => { const k = [u.code, box, gift, i.s].join('|'); if (M.has(k)) M.get(k).q += i.q; else M.set(k, { u, s: i.s, q: i.q, box, gift, z, say }); });
+    });
+    M.forEach(({ u, s, q, box, gift, z, say }) => {
+      const st = u.st === 'cancel' ? 'ยกเลิก' : u.st === 'post' ? 'เลื่อน' : '', sp = bare(s); if (sp) fix[mx.length + 1 + '.0'] = { sp: true };
+      mx.push([u.day || '', u.car, u.so || '', u.code === u.so ? '' : u.code, sp ? '' : s, q, names[s] || '', st, u.to || '', box, gift ? 'ของแถม' : co ? 'สินค้า' : '', u.truck || '', say, u.con || '', z]);
+    });
+    return { car: a.car, so: a.so || a.code, day: L.reduce((d, u) => ((u.day || '') > d ? u.day : d), ''), st: a.st === 'wait' ? '' : a.st || '', to: a.to || '', con: a.con || '', truck: a.truck || '', hold: { mx, fix, odd: [], raw: {} } };
+  }
+
   /** ออเดอร์ที่ยังขาดข้อมูล → ตารางย่อหัวเดียวกับแบบฟอร์มของเรา 1 แถว 1 รายการ ที่แก้ไปแล้วใส่ให้ ไม่ต้องแก้ซ้ำ · ชื่อที่มีหลายรหัสคงรหัสไว้ให้เลือก */
   function keep(list, key, clashed) {
     const M = new Map(); list.forEach((n) => { const k = key(n.car, n.r, n.trk); if (M.has(k)) M.get(k).push(n); else M.set(k, [n]); });
@@ -419,5 +441,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { read, again, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK };
+  G.ScanRead = { read, again, back, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK, NOLIST };
 })(typeof window !== 'undefined' ? window : globalThis);

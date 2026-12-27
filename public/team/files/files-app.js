@@ -13,7 +13,6 @@
   let A = null, S = null, X = null, z = null, sum = null, turn = 0, busy = '', done = null, asked = 0, err = '';
 
   const K = (o) => Object.keys(o), many = (l, n) => l.slice(0, n).join(', ') + (l.length > n ? ' …' : ''), tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', to = (h) => '../orders/' + G.TeamGate.q() + (h || '');
-  const known = () => { const k = {}; K(A.db.P).forEach((s) => { const n = A.db.P[s].n; if (n && n !== s) k[s] = n; }); return k; };
   const seenRuns = () => { const o = {}, a = A.y.st().acks || {}; K(a).forEach((k) => { if (k.indexOf('con:') === 0) o[k.slice(4)] = a[k]; }); return o; };
   /** เลขงานที่เข้าระบบใน 3 วันล่าสุด */
   const cons = () => { const old = A.now() - 3 * 864e5; return A.db.L.filter((u) => u.con && C.ms(u.in_at) > old).map((u) => u.con); };
@@ -76,7 +75,7 @@
   }
   function extra() {
     const w = z.warn;
-    return (z.free.length ? '<div class="pad"><b>ของพิเศษ ไม่มีรหัส</b> <span class="mu">ตอนแพ็กน้องกด ใส่แล้ว แทนการยิง ถ้าจริง ๆ มีรหัส กดที่ชื่อ</span><div class="row" style="margin-top:6px">' + z.free.map((x) => btn('hascode', esc(x.n) + ' ×' + x.q, ' data-k="' + esc(x.s) + '"')).join('') + '</div></div>' : '') +
+    return X.fresh(z.add) + (z.free.length ? '<div class="pad"><b>ของพิเศษ ไม่มีรหัส</b> <span class="mu">ตอนแพ็กน้องกด ใส่แล้ว แทนการยิง ถ้าจริง ๆ มีรหัส กดที่ชื่อ</span><div class="row" style="margin-top:6px">' + z.free.map((x) => btn('hascode', esc(x.n) + ' ×' + x.q, ' data-k="' + esc(x.s) + '"')).join('') + '</div></div>' : '') +
       (z.same.length ? '<details class="pad"><summary><b>' + z.same.length + ' ชื่อ</b> ใช้ซ้ำหลายรหัส ไฟล์ไม่บอกไซซ์ ใส่ครั้งเดียวจำตลอด ไม่ใส่ก็ได้</summary>' + z.same.map((x, i) => '<div style="padding:8px 0"><b style="font-weight:600">' + esc(x.n) + '</b>' + x.l.map((y, j) => '<div class="row" style="margin-top:5px"><span class="c">' + esc(y.s) + '</span><span class="seg">' + ['3.5 ฟุต', '5 ฟุต', '6 ฟุต'].map((v) => '<button type="button" data-a="nm" data-i="' + i + '" data-j="' + j + '" data-v="' + v + '" aria-pressed="' + (y.v === v) + '">' + v.replace(' ฟุต', '') + '</button>').join('') + '</span><input class="inp" style="width:150px" data-nm data-i="' + i + '" data-j="' + j + '" maxlength="30" placeholder="อื่น ๆ เช่น สี" aria-label="คำต่อท้ายของ ' + esc(y.s) + '" value="' + esc(/^(3\.5|5|6) ฟุต$/.test(y.v) ? '' : y.v) + '"></div>').join('') + '</div>').join('') + '</details>' : '') +
       (w.length ? '<details class="pad"' + (w.length < 4 ? ' open' : '') + '><summary><b>เรื่องที่ควรดู ' + w.length + '</b></summary>' + w.slice(0, 60).map((x) => '<p style="margin-top:4px">' + esc(x.t) + (S.files().length > 1 ? ' <span class="mu">' + esc(x.f) + '</span>' : '') + '</p>').join('') + '</details>' : '');
   }
@@ -92,7 +91,7 @@
   }
   function after() {
     if (!done) return ''; const s = done.s, x = (k) => (s[k] || []).length, l = [[x('re'), 'หยุดรอเลือก'], [x('pull'), 'ต้องดึงกล่องออก'], [x('late'), 'แพ็กแล้วแต่ของเปลี่ยน'], [done.w, 'ข้อมูลยังไม่ครบ']].filter((y) => y[0]);
-    return '<div class="strip ' + (l.length ? 'wr' : 'ok') + '"><span><b>' + (done.n ? 'เข้าระบบแล้ว ' + done.n + ' ออเดอร์' : done.pg ? 'เก็บใบปะหน้าแล้ว ' + done.pg + ' ใบ' : 'เข้าระบบแล้ว') + '</b>' + (l.length ? ' ' + l.map((y) => y[1] + ' ' + y[0]).join(' · ') + ' รออยู่ที่ ต้องจัดการ' : '') + '</span>' + (l.length ? '<a class="btn sm" href="' + to('#need') + '">ไปที่ต้องจัดการ</a>' : '') + (done.at ? '<a class="btn sm pri" href="' + to('#in=' + done.at) + '">ดูออเดอร์ที่เพิ่งเข้า</a>' : '<a class="btn sm pri" href="' + to() + '">ไปหน้าออเดอร์</a>') + '</div>';
+    return '<div class="strip ' + (l.length ? 'wr' : 'ok') + '"><span><b>' + (done.n ? 'เข้าระบบแล้ว ' + done.n + ' ออเดอร์' : done.pg ? 'เก็บใบปะหน้าแล้ว ' + done.pg + ' ใบ' : 'เข้าระบบแล้ว') + '</b>' + (done.add ? ' เพิ่มสินค้าใหม่ ' + done.add : '') + (l.length ? ' ' + l.map((y) => y[1] + ' ' + y[0]).join(' · ') + ' รออยู่ที่ ต้องจัดการ' : '') + '</span>' + (l.length ? '<a class="btn sm" href="' + to('#need') + '">ไปที่ต้องจัดการ</a>' : '') + (done.at ? '<a class="btn sm pri" href="' + to('#in=' + done.at) + '">ดูออเดอร์ที่เพิ่งเข้า</a>' : '<a class="btn sm pri" href="' + to() + '">ไปหน้าออเดอร์</a>') + '</div>';
   }
 
   /* ══ ไฟล์ที่วางแล้ว ══ */
@@ -122,7 +121,7 @@
     clearTimeout(asked); asked = setTimeout(async () => { try { const r = await A.y.run((api, rev) => api.oload(load1(true), rev)); if (me === turn) { sum = r.sum; err = ''; draw(); } } catch (e) { if (me === turn) { err = A.fail(e); draw(); } } }, sum ? 350 : 0);
   }
   const base = () => S.files().filter((f) => !f.err && !f.pdf).map((f) => f.name).join(' + ').slice(0, 110);
-  const load1 = (dry) => Object.assign({ id: z.box || C.uid(), name: base() || 'วางจาก Excel', labels: z.labels, names: z.names, ords: dry ? [] : z.ords, n: { t: K(z.sum).filter((c) => z.sum[c].o + z.sum[c].w).map((c) => c + ' ' + (z.sum[c].o + z.sum[c].w)).concat(z.jst ? ['JST ' + z.jst] : [], z.addr.n ? ['ที่อยู่ ' + z.addr.n] : []).join(' · ').slice(0, 300) } }, dry ? { dry: true } : {});
+  const load1 = (dry) => Object.assign({ id: z.box || C.uid(), name: base() || 'วางจาก Excel', labels: z.labels, names: z.names, ords: dry ? [] : z.ords, add: dry || !A.lead ? [] : z.add, n: { t: K(z.sum).filter((c) => z.sum[c].o + z.sum[c].w).map((c) => c + ' ' + (z.sum[c].o + z.sum[c].w)).concat(z.jst ? ['JST ' + z.jst] : [], z.addr.n ? ['ที่อยู่ ' + z.addr.n] : []).join(' · ').slice(0, 300) } }, dry ? { dry: true } : {});
 
   async function take(list) {
     if (busy) return; err = ''; done = null; if (S.files().some((f) => f.box)) S.clear();
@@ -143,12 +142,13 @@
     try {
       if (z.labels.length || z.ords.length) { const r = await A.y.run((api, rev) => api.oload(load1(false), rev)); s = r.sum || {}; at = s.in || ''; const fine = (f) => f.pdf || f.err; S.files().filter((f) => !fine(f)).forEach((f) => S.drop(f.id)); }
       for (const f of z.pdfs) { await A.y.run((api, rev) => api.opdf({ op: 'put', id: C.uid(), name: f.name, pages: f.pages, b: b64(f.bytes) }, rev)); S.drop(f.id); }
-      S.clear(); done = { n, w, pg, s, at: n ? at : '' }; err = '';
+      const add = A.lead && z.add.length; S.clear(); if (add) await G.OrdItem.settle(A);      // ออเดอร์เก่าที่รอรหัสเดียวกันเริ่มงานได้ด้วย
+      done = { n, w, pg, s, at: n ? at : '', add }; err = '';
     } catch (e) { err = A.fail(e) + (S.files().length && at ? ' ออเดอร์เข้าแล้ว เหลือใบปะหน้า กดเก็บอีกครั้ง' : ''); }
     busy = ''; sum = null; count(); draw(); if (z) again(); else G.scrollTo(0, 0);
   }
 
-  const say = () => ['ไฟล์ ' + base() + ' มี ' + todo().length + ' จุดที่ข้อมูลไม่ครบ'].concat(todo().map((i, n) => (n + 1) + ') ' + i.so.slice(0, 8).join(', ') + (i.so.length > 8 ? ' และอีก ' + (i.so.length - 8) + ' ออเดอร์' : '') + '\n    ' + (i.name || '(ไม่มีชื่อ)') + '\n    ' + i.why + (i.raw ? ' (ในไฟล์: ' + i.raw + ')' : '')), ['ช่วยส่งข้อมูลที่ถูกกลับมา หรือแก้ในไฟล์แล้วส่งใหม่', 'ของพิเศษที่ไม่มีรหัสจริง ๆ บอกว่าไม่มีรหัสได้เลย อย่าใส่เลขแทน']).join('\n');
+  const say = () => ['ไฟล์ ' + base() + ' มี ' + todo().length + ' จุดที่ข้อมูลไม่ครบ'].concat(todo().map((i, n) => (n + 1) + ') ' + i.so.slice(0, 8).join(', ') + (i.so.length > 8 ? ' และอีก ' + (i.so.length - 8) + ' ออเดอร์' : '') + '\n    ' + (i.name || '(ไม่มีชื่อ)') + '\n    ' + i.why + (i.nw ? ' ' + i.nw : '') + (i.raw ? ' (ในไฟล์: ' + i.raw + ')' : '')), ['ช่วยส่งข้อมูลที่ถูกกลับมา หรือแก้ในไฟล์แล้วส่งใหม่', 'ของพิเศษที่ไม่มีรหัสจริง ๆ บอกว่าไม่มีรหัสได้เลย อย่าใส่เลขแทน']).join('\n');
   const ACT = {
     pick: () => $('f-in').click(), load, no: () => { S.clear(); err = ''; again(); }, drop1: (d) => { S.drop(d.k); again(); }, off: (d) => { const u = S.files().reduce((a, f) => a || f.units.find((x) => x.id === d.k), null); S.off(d.k, !u.off); again(); }, old: (d) => { S.old(d.k, true); again(); },
     nm: (d) => { const x = z.same[d.i], y = x.l[d.j]; S.name(y.s, x.n, y.v === d.v ? '' : d.v); again(); }, hascode: (d) => { S.ask(d.k); again(); },
@@ -171,7 +171,7 @@
   D.addEventListener('paste', (e) => { const c = e.clipboardData, t = (c && c.getData('text/plain')) || ''; if (!A || !c || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if (c.files.length) { e.preventDefault(); take(Array.from(c.files)); } else if (t.includes('\t')) { e.preventDefault(); if (A.can.send) take([{ name: 'วางจาก Excel', mx: R.paste(t) }]); } else if (t.trim()) A.toast('วางเป็นตารางจาก Excel หรือไฟล์ เท่านั้น จะหาเลขออเดอร์ให้วางที่หน้าออเดอร์', null, true); });
 
   async function boot(x) {
-    A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else paint(); } }); if (!A.can.send && !A.can.best) { G.location.replace(to()); return; } S = G.OrdRead.create({ today: A.today, known, labels: () => A.db.L, ords: () => A.ords, runs: () => (A.y.st().acks ? { known: R.runs(cons()), seen: seenRuns() } : null), boss: A.own }); X = G.OrdFix.create({ A, S, list: () => z.issues, again }); Object.assign(ACT, X.act);
+    A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else paint(); } }); if (!A.can.send && !A.can.best) { G.location.replace(to()); return; } S = G.OrdItem.reader(A, { runs: () => (A.y.st().acks ? { known: R.runs(cons()), seen: seenRuns() } : null) }); X = G.OrdFix.create({ A, S, list: () => z.issues, again }); Object.assign(ACT, X.act);
     $('o-load').hidden = true; $('f-main').hidden = false; $('f-go').href = to(); $('f-go').hidden = !A.own && !G.TeamGate.menus().length; await A.y.pull(); paint();
     if (!A.ready() && !A.missing()) A.put('f-main', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');
     setInterval(() => { if (!D.hidden && !z) paint(); }, 60000);

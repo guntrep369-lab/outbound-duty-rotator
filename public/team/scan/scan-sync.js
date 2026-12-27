@@ -84,7 +84,7 @@
         db.L = db.L.filter((u) => base.has(u.id) || now.has(u.id)); C().index(db);
       }
       (d.labels || []).forEach((l) => { base.set(l.id, l); ids.add(l.id); });
-      (d.items || []).forEach((i) => C().addProduct(db, i.s, { n: i.n || i.s, k: i.k || '' }));
+      (d.items || []).forEach((i) => C().addProduct(db, i.s, { n: i.n || i.s, k: i.k || '', t: i.t || '', h: !!i.h }));
       (d.bars || []).forEach((b) => bars.set(b.code, b));
       if (o.extra) o.extra(d);
       if (d.full || (d.bars || []).length) {
@@ -107,7 +107,7 @@
       stm = wait(() => {
         stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
         base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
-        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '' })) }).catch(() => {});
+        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '', t: db.P[s].t || '', h: !!db.P[s].h })) }).catch(() => {});
       }, 1200);
     }
 

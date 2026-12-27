@@ -1,7 +1,7 @@
 /**
  * @file ord-core.js — รวมทุกอย่างของออเดอร์เป็น 1 ออเดอร์ 1 แถว (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต) ใช้ทั้งหน้าออเดอร์และหน้าวางไฟล์
  *
- * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p})}
+ * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust, list: รายชื่อสินค้า (ord-item.js) | null}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p})}
  *   db = ของ ScanCore (ใบ + ชื่อสินค้า) · ords / prints = Map จาก scan_ord / scan_print · cust = เห็นข้อมูลลูกค้าไหม (โลจิสที่มีแต่เมนูดูสถานะไม่เห็น = ไม่ฟ้องว่าขาดที่อยู่)
  * ออเดอร์ = {k, car, so, trk: [Tracking], day, days, L: [ใบทั้งหมด], use: [ใบที่ต้องแพ็กรอบนี้], bx: [{u, t: กล่อง 1/2, z: ขนาดกล่อง, soft, items, off}], items: [{s, n, q}], st, at, n, ok: แพ็กแล้วกี่กล่อง, to, who, when,
  *   d, hold, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
@@ -32,11 +32,12 @@
   /* ══ ข้อมูลที่ขาดของออเดอร์ที่ยังไม่มีใบ ══ */
   const memo = new WeakMap();
   /** จุดที่ยังต้องแก้ ('ไม่มีรหัสสินค้า' …) + รายการเท่าที่รู้ */
-  function lack(hold, today) {
-    if (memo.has(hold)) return memo.get(hold);
-    const r = R().again(hold, { today }), v = { why: [], items: [] };
+  function lack(hold, today, list) {
+    const had = memo.get(hold); if (had && had.list === list) return had;
+    const r = R().again(hold, { today, list }), v = { why: [], items: [], nw: [], full: false, list };
     if (!r.err) {
-      r.issues.filter((u) => !u.ok).forEach((u) => { if (!v.why.includes(u.why)) v.why.push(u.why); });
+      const l = r.issues.filter((u) => !u.ok); l.forEach((u) => { if (!v.why.includes(u.why)) v.why.push(u.why); }); v.full = !l.length;
+      if (l.length && l.every((u) => u.nw && Object.keys(u.need).filter((k) => u.need[k]).join() === 's')) l.forEach((u) => { if (!v.nw.some((x) => x.s === u.nw)) v.nw.push({ s: u.nw, n: u.name }); });      // ติดแค่รหัสนอกรายการ หัวหน้ากดเพิ่มทีเดียวจบ
       const H = hold.mx[0], at = (h) => H.indexOf(h), q = at('จำนวน'), s = at('รหัสสินค้า'), n = at('ชื่อสินค้า'); hold.mx.slice(1).forEach((x) => { v.items.push({ s: String(x[s] || ''), n: String(x[n] || x[s] || ''), q: +x[q] || 0 }); });
     }
     memo.set(hold, v); return v;
@@ -70,7 +71,7 @@
       o.bx = use.map((u, i) => ({ u, z: C.wants(u), soft: u.items.some((x) => !R().bed(name(db, x.s))), t: use.length < 2 ? '' : u.lab || 'กล่อง ' + (i + 1) + '/' + use.length, items: u.items.map((x) => ({ s: x.s, n: name(db, x.s), q: x.q })) }));
       const I = new Map(), add = (x) => { const k = x.s || x.n, y = I.get(k); if (y) y.q += x.q; else I.set(k, { s: x.s, n: x.n, q: x.q }); }; o.bx.forEach((b) => b.items.forEach(add));
       const p0 = o.car === VAN && o.d && o.d.p && o.d.p[0]; if (o.jst) o.d.p.forEach((p) => p.u.beds.concat(p.u.gifts).forEach((x) => add({ s: x.s, n: x.n, q: x.q || 1 })));
-      const lk = o.hold ? lack(o.hold, today) : null; if (lk && !use.length) lk.items.forEach(add); o.items = Array.from(I.values());
+      const lk = o.hold ? lack(o.hold, today, S.list || null) : null; if (lk && !use.length) lk.items.forEach(add); o.items = Array.from(I.values());
       o.n = use.length; o.ok = use.filter((u) => u.st === 'done').length; o.at = use.reduce((a, u) => (u.st === 'done' && u.at > a ? u.at : a), ''); o.in_at = use.reduce((a, u) => (u.in_at && u.in_at > a ? u.in_at : a), '') || o.at0;
       o.truck = (use.find((u) => u.truck) || {}).truck || (p0 ? p0.n.map((x) => x.say + (x.who ? ' ' + x.who : '')).join(' / ') : ''); o.appt = p0 ? (p0.s.times || [])[0] || '' : '';
       o.busy = use.some((u) => u.open); o.to = '';
@@ -92,8 +93,11 @@
         const u = re[0], old = C.byId(db, u.re.l), st = old ? old.st : u.re.st, at = (old && old.at) || u.re.at, two = st === 'wait' || st === 'hold';
         if (two) say('two', 'โลจิส', 'ออเดอร์นี้มีสองใบ', 'ใบเดิม ' + u.re.c + ' ยังไม่แพ็ก ของเหมือนกัน', { u: re }); else say('dup', 'โลจิส', st === 'done' ? 'ออเดอร์นี้เคยส่งไปแล้ว' + (at ? ' ' + C.dm(C.dayOf(at)) : '') : 'ออเดอร์นี้เคยมีใบเดิม', (u.re.same ? 'ของเหมือนเดิม' : 'มีของซ้ำ') + ' หยุดไว้ก่อน', { u: re });
       }
-      if (o.hold && o.st === 'data') say('data', 'โลจิส', lk.why.length ? lk.why.join(' · ') : 'ข้อมูลไม่ครบ', 'ยังพิมพ์และยิงไม่ได้');
-      if (o.hold && L.length && live) say('stale', 'โลจิส', 'ไฟล์ล่าสุด' + (lk.why.join(' · ') || 'ข้อมูลไม่ครบ'), 'ตอนนี้ใช้ของเดิมอยู่');
+      const nw = lk && lk.nw.length ? { nw: lk.nw } : null, code = nw && lk.nw.map((x) => x.s).join(', ');
+      if (o.hold && o.st === 'data' && nw) say('data', 'คลัง', 'ไม่อยู่ในรายการสินค้า', 'รหัส ' + code, nw);
+      else if (o.hold && o.st === 'data' && lk.full) say('data', 'คลัง', 'ข้อมูลครบแล้ว', 'กดเริ่มงานได้เลย', { full: true });
+      else if (o.hold && o.st === 'data') say('data', 'โลจิส', lk.why.length ? lk.why.join(' · ') : 'ข้อมูลไม่ครบ', 'ยังพิมพ์และยิงไม่ได้');
+      if (o.hold && L.length && live) say('stale', nw ? 'คลัง' : 'โลจิส', 'ไฟล์ล่าสุด' + (nw ? 'มีรหัสที่ไม่อยู่ในรายการสินค้า' : lk.why.join(' · ') || (lk.full ? 'ข้อมูลครบแล้ว' : 'ข้อมูลไม่ครบ')), nw ? 'รหัส ' + code + ' ตอนนี้ใช้ของเดิมอยู่' : 'ตอนนี้ใช้ของเดิมอยู่', Object.assign({ full: lk.full }, nw));
       const chg = L.filter((u) => u.chg && !C.dead(u)); if (chg.length) say('chg', 'คลัง', 'ของเปลี่ยนหลังแพ็กแล้ว', 'ไฟล์ใหม่เป็น ' + chg[0].chg.map((x) => name(db, x.s) + ' ×' + x.q).join(' · '), { u: chg });
       const again = o.use.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(C.dayOf(u.at)) >= 2 * 864e5); if (again.length) say('again', 'คลัง', 'แพ็กไปแล้วเมื่อ ' + C.dm(C.dayOf(again[0].at)) + ' แต่อยู่ในไฟล์วันนี้อีก', 'ถ้าต้องส่งใหม่ ให้ตรวจใหม่', { u: again });
       const hold = o.use.filter((u) => u.st === 'hold'); if (hold.length && live) say('hold', 'คลัง', hold[0].why || 'พักไว้', S.own ? 'ขาด ' + hold.reduce((a, u) => a.concat(u.items.filter((i) => C.rem(u, i.s) > 0).map((i) => name(db, i.s) + ' ' + C.rem(u, i.s))), []).join(', ') : 'คลังพักไว้ก่อน', { u: hold });

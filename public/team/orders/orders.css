@@ -275,3 +275,15 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
 .od .cv-1{margin:0 0 12px}.od .cv-v video{display:block;width:100%;aspect-ratio:16/9;background:#0F172A;border-radius:10px}.od .cv-v a{display:inline-block;padding:8px 0;color:var(--wms-primary-dark);font-weight:600}.od .cv-v p{color:var(--bad)}
 .od .cv-l{border:0;background:none;padding:8px 0;font:inherit;color:var(--wms-primary-dark);text-decoration:underline;cursor:pointer}
 .od .cv-t{display:grid;gap:2px}.od .cv-t .row{gap:10px;align-items:center;border-top:1px solid var(--wms-border);padding:6px 0;margin:0}
+/* หน้าสินค้า (../items) */
+.od .im .f1{white-space:nowrap}.od .im .row.end{justify-content:flex-end;flex-wrap:nowrap}.od .im .cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.od .im .cols label.f{margin:0}
+.od .im .mini{margin:0;border-top:1px solid var(--wms-border);border-bottom:1px solid var(--wms-border)}.od .im .mini td{height:34px}.od .im .mini td:first-child{padding-left:14px;width:1%}
+.od .im .det{max-height:320px;overflow:auto;display:grid;gap:0;border-top:1px solid var(--wms-border)}.od .im .det>div{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:12px;padding:6px 0;border-bottom:1px solid var(--wms-border)}
+.od .im .nm{width:46%}.od .im .nm .inp{border-color:transparent;background:none;padding:4px 8px;margin-left:-8px;min-height:32px}.od .im .nm .inp:hover,.od .im .nm .inp:focus{border-color:var(--wms-border2);background:var(--wms-surface)}
+.od .im .bars{gap:5px}.od .im .bars .t{display:inline-flex;align-items:center;gap:2px;font-family:var(--mono);padding-right:2px}.od .im .bars .t button{border:0;background:none;padding:4px;display:grid;place-items:center}.od .im .bars .t svg{width:12px;height:12px}
+.od .im .seg.unsure{border-color:var(--wrn)}
+@media (max-width:760px){
+  .od .pc{display:none}.od .im .cols{grid-template-columns:1fr 1fr}.od .im .nm{width:auto}.od .im .nm .inp{border-color:var(--wms-border2);margin:4px 0;font-size:16px;min-height:42px}.od .im .seg button{height:38px;min-width:76px}.od .im .bars .t{font-size:13px;min-height:36px}.od .im .bars .t button{padding:10px}
+  .od .im .row.end{justify-content:flex-start}.od .im .mini tr{display:block;padding:8px 14px}.od .im .mini td,.od .im .mini td:first-child{display:block;width:auto;height:auto;padding:0;border:0}.od .im .mini tr+tr{border-top:1px solid var(--wms-border)}
+}
+.od .im+.im{margin-top:12px}
