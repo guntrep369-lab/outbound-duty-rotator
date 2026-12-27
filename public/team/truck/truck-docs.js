@@ -56,7 +56,7 @@
   }
 
   function sign(t, o) {
-    return '<table class="tk-a4 sg">' + top(t, o, 'ใบเซ็นรับสินค้า') + '<tbody><tr><td><div class="co">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : '') + '<b>' + CO.n + '</b></div>' +
+    return '<table class="tk-a4 sg">' + top(t, o, 'ใบเซ็นรับสินค้า') + '<tbody><tr><td><div class="co">' + G.TeamLogo.svg() + '<b>' + CO.n + '</b></div>' +
       '<table class="gd"><tr><th></th><th>Order</th><th>ลูกค้า</th><th>เวลานัด</th><th>เวลาส่งจริง</th><th>ผู้รับเซ็น</th><th>หมายเหตุ</th></tr>' +
       t.stops.map((s) => '<tr><td class="r">' + s.no + '</td><td class="c">' + s.orders.map((u) => esc(u.so) + (u.plat ? '<br><small>' + esc(u.plat) + '</small>' : '')).join('<br>') + '</td><td><b>' + esc(s.cust) + '</b></td><td class="q">' + esc(s.at || '–') + '</td><td></td><td></td><td></td></tr>').join('') + '</table><p class="agr">' + CO.ok + '</p></td></tr></tbody></table>';
   }

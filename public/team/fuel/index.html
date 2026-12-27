@@ -37,6 +37,7 @@
 <script src="fuel.js"></script>
 <script src="fuel-db.js"></script>
 <script src="fuel-press.js"></script>
+<script src="../team-logo.js"></script>
 <script src="fuel-doc.js"></script>
 <script src="fuel-phone.js"></script><!-- ภาพรวม / รายการของหัวหน้าบนมือถือ (จอ ≤ 600px) -->
 <link rel="stylesheet" href="../team-rows.css"><!-- แถว + แผ่นบนมือถือ -->
@@ -830,7 +831,7 @@ button.fp-d{cursor:pointer}
     return UI.dlog;
   }
   function docHtml(emp, recs, log, when) {
-    return FuelDoc.html({ emp: emp, person: person(emp), recs: recs, cyc: cyc, cfg: L.cfg, holidays: L.holidays, log: log, nick: nick, when: when, logo: '../../wms-logo.png' });
+    return FuelDoc.html({ emp: emp, person: person(emp), recs: recs, cyc: cyc, cfg: L.cfg, holidays: L.holidays, log: log, nick: nick, when: when });
   }
   function whenText() { var n = L.now; return FuelDoc.full(n.slice(0, 10)) + ' ' + n.slice(11, 16); }
   async function renderDoc() {

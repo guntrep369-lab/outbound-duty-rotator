@@ -27,7 +27,7 @@
 .tk-a4 .ph b{font-size:12.5pt;white-space:pre-wrap}.tk-a4 .jt{font-weight:700}
 .tk-a4 .gd{width:100%;border-collapse:collapse;margin-top:1.2mm;font-size:9.5pt}.tk-a4 .gd th,.tk-a4 .gd td{border:.25mm solid #000;padding:.7mm 1.6mm;vertical-align:middle}.tk-a4 .gd th{font-size:8.5pt;font-weight:600;white-space:nowrap}.tk-a4 .gd .r{width:1%;text-align:right}.tk-a4 .gd .c{width:1%;white-space:nowrap;font-family:var(--mono);font-size:8.5pt}.tk-a4 .gd .q{width:1%;text-align:center;font-weight:800;font-size:12pt}.tk-a4 .gd .k{width:1%}.tk-a4 .gd .k i{display:block;width:4.2mm;height:4.2mm;border:.35mm solid #000;margin:auto}
 .tk-a4 .pay,.tk-a4 .nt{display:flex;gap:3mm;align-items:baseline;padding:1mm 2mm;margin-top:1.2mm}.tk-a4 .pay>span,.tk-a4 .nt>span{flex:1;overflow-wrap:anywhere}.tk-a4 .pay.on{border:.7mm solid #000}.tk-a4 .pay.on span{font-weight:700;font-size:11.5pt}.tk-a4 .pay em{font-style:normal;font-weight:700}
-.tk-a4 .co{display:flex;align-items:center;gap:4mm;margin-bottom:2mm}.tk-a4 .co img{height:16mm;max-width:40mm;object-fit:contain}.tk-a4 .agr{font-size:8.5pt;margin-top:3mm}
+.tk-a4 .co{display:flex;align-items:center;gap:4mm;margin-bottom:2mm}.tk-a4 .hrz{height:11mm;width:42.3mm;flex:none;display:block}.tk-a4 .agr{font-size:8.5pt;margin-top:3mm}
 .tk-a4.sg .gd td{height:17mm}.tk-a4.sg .gd td:nth-child(3){min-width:38mm}.tk-a4.sg .gd td:nth-child(n+5){width:27mm}.tk-a4.sg small{font-size:7.5pt}
 @media (max-width:767px){
   .tk-see .tk-lb{zoom:.5}.tk-see .pg{zoom:.33}

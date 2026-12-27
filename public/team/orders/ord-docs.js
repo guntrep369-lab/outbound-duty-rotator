@@ -23,7 +23,7 @@
       if (!x.d || !x.d.p) return { p: [{ n: R.carsOf(x.truck), i: 0, s: { cust: '', addr: '', phones: [], times: [], pays: [], cards: [], notes: [] }, u: { so: x.so, sup: '', jst: false, plat: '', beds, gifts } }] };
       if (!own || x.d.p.length > 1) return x.d; const p1 = x.d.p[0]; return { p: [Object.assign({}, p1, { u: Object.assign({}, p1.u, { beds, gifts }) })] };
     }
-    const name = (s) => (A.db.P[s] ? A.db.P[s].n : s), logo = () => { try { const v = G.localStorage.getItem('wms:transport:logo') || ''; return /^data:image\//.test(v) ? v : ''; } catch (e) { return ''; } };
+    const name = (s) => (A.db.P[s] ? A.db.P[s].n : s);
     /** ทุกคันของวันที่ดูอยู่ รวม JST (ของขึ้นรถคันเดียวกัน) */
     function trucks() { const l = o.list().filter((x) => x.car === O.VAN && (x.live || x.st === 'erp') && (x.L.length || x.d)); if (memo && memo.v === A.view() && memo.d === o.day()) return memo.r; const r = R.build(R.join(l.map(van)), { day: o.day() }); memo = { v: A.view(), d: o.day(), r }; return r; }
     const vans = () => { const m = {}; trucks().trucks.forEach((t) => { m[t.key] = t; }); return m; }, vk = (w, t) => w + ':' + o.day() + ':' + String(t.key).slice(0, 90), vsig = (w, t) => R.sig(w === 'line' ? R.line(t, o.day()) : t.stops);
@@ -103,7 +103,7 @@
       if (busy || !p) return; const c = count(), M = [], t = []; let h = '';
       if (c.slip.length && !p.no.slip) { const l = c.slip.map(bi); h += B.slip(l, { day: o.day() }); M.push({ k: 'slip:' + o.day(), s: R.sig(l.map((x) => [x.u.so, x.p.n])) }); t.push('ใบส่งมอบ Business Idea'); }
       if (c.ts.length && !p.no.job) { h += (set.teams.length ? set.teams : ['']).map((team) => c.ts.map((x) => P.job(x, { day: o.day(), team })).join('')).join(''); c.ts.forEach((x) => M.push({ k: vk('job', x), s: vsig('job', x) })); t.push('ใบงาน ' + c.ts.length + ' คัน'); }
-      if (c.ts.length && set.sign) { h += c.ts.map((x) => P.sign(x, { day: o.day(), logo: logo() })).join(''); c.ts.forEach((x) => M.push({ k: vk('sign', x), s: vsig('sign', x) })); t.push('ใบเซ็นรับ ' + c.ts.length + ' คัน'); }
+      if (c.ts.length && set.sign) { h += c.ts.map((x) => P.sign(x, { day: o.day() })).join(''); c.ts.forEach((x) => M.push({ k: vk('sign', x), s: vsig('sign', x) })); t.push('ใบเซ็นรับ ' + c.ts.length + ' คัน'); }
       if (!h) return; A.shut(); await sheet(h, 'a4'); await mark(M, 'ส่งไปหน้าพิมพ์แล้ว A4 ' + t.join(' · '), '', 0);
     }
 
@@ -116,7 +116,7 @@
         const cars = vans(), l = vlabels([x], { bed: true, gift: true }); if (!l.length) { A.toast('ออเดอร์นี้ไม่มีป้ายที่ต้องพิมพ์'); return; } fit(show('ป้าย ' + esc(x.so), { wide: set.paper === 'wide', html: l.map((y) => P.label(y.x, { day: o.day(), cars, qr })).join('') }));
       } catch (e) { if (see.open) see.close(); A.toast(A.fail(e), null, true); }
     }
-    const paper = (t) => show(esc(t.say + ' ' + t.who), { html: '<div class="pg">' + P.job(t, { day: o.day(), team: '' }) + '</div><div class="pg">' + P.sign(t, { day: o.day(), logo: logo() }) + '</div>' });
+    const paper = (t) => show(esc(t.say + ' ' + t.who), { html: '<div class="pg">' + P.job(t, { day: o.day(), team: '' }) + '</div><div class="pg">' + P.sign(t, { day: o.day() }) + '</div>' });
     see.addEventListener('click', (e) => { if (e.target === see || (e.target.closest && e.target.closest('[data-a=seex]'))) see.close(); });
 
     /* ══ แจ้งงานคนรถ ══ */

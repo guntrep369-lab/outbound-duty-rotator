@@ -4,10 +4,10 @@
  * window.FuelDoc
  *   css()  ใส่สไตล์เอกสารในหน้า (ครั้งเดียว) — ดูบนจอใน .fd-prev · พิมพ์จาก #print-area
  *   html(o) → HTML หน้าเดียว
- *     o = {emp, person:{fname, code, pos}, recs, cyc, cfg, holidays, log, nick(emp), when, logo}
+ *     o = {emp, person:{fname, code, pos}, recs, cyc, cfg, holidays, log, nick(emp), when}
  *     recs = รายการทั้งหมด (คัดเฉพาะของคนนี้ที่นับวันในรอบให้เอง) · log = ประวัติแก้ (ไม่มี = เขียนแค่ "หัวหน้าแก้")
  *   print(pages) พิมพ์หลายหน้าในครั้งเดียว (ต้องมี <div id="print-area"> ในหน้า)
- * ต้องโหลด fuel.js ก่อน
+ * ต้องโหลด fuel.js กับ ../team-logo.js ก่อน
  */
 (function (G) {
   'use strict';
@@ -18,7 +18,7 @@
     '.fd-prev{background:var(--wms-bg,#F1F5F9);border:1px solid var(--wms-border,#E2E8F0);border-radius:10px;padding:10px;overflow:auto;max-height:70vh}' +
     '.fd-prev .fd{box-shadow:0 6px 22px rgba(15,23,42,.18);zoom:.62}' +
     '.fd-top{display:flex;align-items:center;gap:4mm}' +
-    '.fd-top img{height:11mm}' +
+    '.fd-top .hrz{height:9mm;width:34.6mm;flex:none}' +
     '.fd-top .ttl{flex:1}' +
     '.fd-top h1{margin:0;font-size:17pt;line-height:1.2}' +
     '.fd-top small{color:#64748B;font-size:9pt}' +
@@ -67,7 +67,7 @@
         '<td class="tm">' + esc(x.ret || '—') + (x.star.ret && x.ret ? ' <span class="st">*</span>' : '') + '</td><td class="nt">' + esc(x.note) + '</td></tr>';
     }).join('') : '<tr><td colspan="6" style="text-align:center;color:#94A3B8;padding:6mm">รอบนี้ไม่มีวันที่ไป</td></tr>';
     function sign(who, role) { return '<div class="fd-sign"><i></i>(' + esc(who || '..............................') + ')<b>' + role + '</b>วันที่ ..../..../....</div>'; }
-    return '<div class="fd' + (n > 24 ? ' tight' : n > 16 ? ' dense' : '') + '"><div class="fd-top">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="" onerror="this.remove()">' : '') +
+    return '<div class="fd' + (n > 24 ? ' tight' : n > 16 ? ' dense' : '') + '"><div class="fd-top">' + G.TeamLogo.svg() +
       '<div class="ttl"><h1>ใบลงเวลาเติมน้ำมัน</h1><small>ใช้ประกอบการเบิกค่าเดินทาง' + (cfg.company ? ' · ' + esc(cfg.company) : '') + '</small></div>' +
       '<div class="fd-cy">รอบวันที่<b>' + esc(full(c.start)) + ' – ' + esc(full(c.end)) + '</b></div></div><div class="fd-line"></div>' +
       '<div class="fd-who"><div><span>ชื่อ-สกุล</span><b>' + esc(name) + '</b></div><div><span>รหัสพนักงาน</span><b>' + esc(p.code || '—') + '</b></div>' +

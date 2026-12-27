@@ -53,11 +53,11 @@
 
   function slip(list, o) {
     const n = list.reduce((a, x) => a + x.p.n, 0), cod = list.some((x) => x.u.cod), line = (t) => '<p>' + t + '<i></i></p>';
-    return '<table class="tk-a4 bi-sl"><thead><tr><td><div class="hd">' + logo(true) + '<div><b>ใบส่งมอบ ' + B().NAME + '</b><span>ส่ง' + day(o.day) + ' · ' + esc(T().CO) + '</span></div><strong>' + n + ' กล่อง</strong><em>' + list.length + ' ออเดอร์</em></div></td></tr></thead><tbody><tr><td>' +
+    return '<table class="tk-a4 bi-sl"><thead><tr><td><div class="hd">' + G.TeamLogo.svg() + '<div><b>ใบส่งมอบ ' + B().NAME + '</b><span>ส่ง' + day(o.day) + '</span></div><strong>' + n + ' กล่อง</strong><em>' + list.length + ' ออเดอร์</em>' + logo(true) + '</div></td></tr></thead><tbody><tr><td>' +
       '<table class="gd"><thead><tr><th></th><th>ออเดอร์</th><th>เลขงาน</th><th>ผู้รับ</th><th>เป็นอะไรบ้าง</th>' + (cod ? '<th>เก็บเงิน</th>' : '') + '<th>กล่อง</th><th>รับ</th></tr></thead><tbody>' +
       list.map(({ u, p }, i) => '<tr><td class="r">' + (i + 1) + '</td><td class="c">' + esc(u.so) + '</td><td class="c">' + esc(u.con) + '</td><td>' + esc(u.cust) + '</td><td>' + esc(kinds(p)) + '</td>' + (cod ? '<td class="m">' + (u.cod ? baht(u.cod) : '') + '</td>' : '') + '<td class="q">' + p.n + '</td><td class="k"><i></i></td></tr>').join('') +
       '<tr class="tt"><td colspan="' + (cod ? 6 : 5) + '">รวม</td><td class="q">' + n + '</td><td class="k"></td></tr></tbody></table></td></tr>' +
-      '<tr class="sn"><td><div><b>ผู้ส่ง คลังสินค้า</b>' + line('ลงชื่อ') + line('ชื่อตัวบรรจง') + line('วันที่ / เวลา') + '</div><div><b>ผู้รับ คนขับ ' + B().NAME + '</b>' + line('ลงชื่อ') + line('ชื่อตัวบรรจง') + line('ทะเบียนรถ') + line('วันที่ / เวลา') + line('รับจริงกี่กล่อง') + '</div></td></tr></tbody></table>';
+      '<tr class="sn"><td><div><b>ผู้ส่ง ' + esc(T().CO) + '</b>' + line('ลงชื่อ') + line('ชื่อตัวบรรจง') + line('วันที่ / เวลา') + '</div><div><b>ผู้รับ คนขับ ' + B().NAME + '</b>' + line('ลงชื่อ') + line('ชื่อตัวบรรจง') + line('ทะเบียนรถ') + line('วันที่ / เวลา') + line('รับจริงกี่กล่อง') + '</div></td></tr></tbody></table>';
   }
 
   G.BiDocs = { label, slip, fit, kinds, logo };

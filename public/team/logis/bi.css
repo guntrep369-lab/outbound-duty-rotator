@@ -11,7 +11,7 @@
 .tk-lb.bi .nt{font-size:10pt;margin-top:1mm;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}
 .tk-lb.bi .ft{border-top:.5mm solid #000;margin-top:1.2mm;padding-top:.8mm;font-size:12pt;font-weight:800;text-align:center;flex:none}
 /* ── ใบส่งมอบ ── */
-.bi-sl .hd .lg{width:17mm;height:19mm;flex:none}.bi-sl .hd strong{white-space:nowrap}.bi-sl .gd{font-size:10.5pt}.bi-sl .gd td{padding:1.2mm 1.6mm}.bi-sl .gd .m{width:1%;text-align:right;white-space:nowrap;font-weight:700}.bi-sl .gd .q{font-size:14pt}.bi-sl .gd .k{min-width:11mm}.bi-sl .gd .k i{width:5.5mm;height:5.5mm}.bi-sl .gd tr{break-inside:avoid}.bi-sl .tt td{font-weight:800;text-align:right;border-top:.6mm solid #000}
+.bi-sl .hd .lg{width:14mm;height:15.6mm;flex:none}.bi-sl .hrz{height:10mm;width:38.4mm;flex:none}.bi-sl .hd strong{white-space:nowrap}.bi-sl .gd{font-size:10.5pt}.bi-sl .gd td{padding:1.2mm 1.6mm}.bi-sl .gd .m{width:1%;text-align:right;white-space:nowrap;font-weight:700}.bi-sl .gd .q{font-size:14pt}.bi-sl .gd .k{min-width:11mm}.bi-sl .gd .k i{width:5.5mm;height:5.5mm}.bi-sl .gd tr{break-inside:avoid}.bi-sl .tt td{font-weight:800;text-align:right;border-top:.6mm solid #000}
 .bi-sl .sn{break-inside:avoid}.bi-sl .sn>td{padding-top:9mm}.bi-sl .sn>td{display:grid;grid-template-columns:1fr 1fr;gap:12mm}.bi-sl .sn p{display:flex;gap:2mm;align-items:flex-end;margin-top:7.5mm;white-space:nowrap}.bi-sl .sn p i{flex:1;border-bottom:.25mm dotted #000}
 /* ── จอ ── */
 #b-ask .sc-gh{flex-wrap:nowrap;align-items:flex-start}#b-ask .sc-gh>div{flex:1;min-width:0;padding-top:3px}#b-ask .sc-gh .btn{margin:0}#b-ask .sc-code{display:block;color:var(--wms-muted);font-size:13px;margin-top:2px}

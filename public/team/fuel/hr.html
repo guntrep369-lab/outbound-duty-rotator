@@ -18,6 +18,7 @@
 <script src="../team-share.js"></script>
 <script src="fuel.js"></script>
 <script src="fuel-db.js"></script>
+<script src="../team-logo.js"></script>
 <script src="fuel-doc.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -159,7 +160,7 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
   function page(emp) {
     var n = D.now;
     return FuelDoc.html({ emp: emp, person: person(emp), recs: D.recs, cyc: cyc, cfg: D.cfg, holidays: D.holidays, log: null, nick: nick,
-      when: FuelDoc.full(n.slice(0, 10)) + ' ' + n.slice(11, 16), logo: '../../wms-logo.png' });
+      when: FuelDoc.full(n.slice(0, 10)) + ' ' + n.slice(11, 16) });
   }
   var shown = '';
   document.addEventListener('click', function (e) {

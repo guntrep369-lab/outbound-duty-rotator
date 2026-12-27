@@ -17,7 +17,7 @@ new Function('window', read('team/roster/roster-people.js'))(win);
 new Function('window', read('team/roster/roster-calc.js'))(win);
 new Function('window', read('team/fuel/fuel.js'))(win);
 new Function('window', read('team/fuel/fuel-press.js'))(win);
-new Function('window', read('team/fuel/fuel-doc.js'))(win);
+new Function('window', read('team/team-logo.js'))(win); new Function('window', read('team/fuel/fuel-doc.js'))(win);
 const F = win.TeamFuel, FP = win.FuelPress, FDOC = win.FuelDoc;
 
 const TON = 'นายต้น ตัวอย่าง', NAT = 'นายนัท ตัวอย่าง', BALL = 'นายบอล ตัวอย่าง', EK = 'นายเอก ตัวอย่าง';
@@ -110,7 +110,7 @@ describe('หน้า HR เติมน้ำมัน (fuel/hr.html + team-sh
     expect(hr).toContain("new URLSearchParams(location.hash.slice(1)).get('k')");
     expect(hr).toContain("history.replaceState(null, '', location.pathname + location.search)");
     expect(hr).not.toMatch(/wms-gas\.js|WmsGas|script\.google\.com/);
-    expect(hr).toContain('<script src="fuel-doc.js"></script>');
+    expect(hr).toContain('<script src="../team-logo.js"></script>\n<script src="fuel-doc.js"></script>');
   });
 });
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 globalThis.window = globalThis;
 await import('../../public/wms-phone.js'); await import('../../public/wms-truck.js'); await import('../../public/team/scan/scan-core.js'); await import('../../public/team/scan/scan-read.js');
-await import('../../public/team/truck/truck-read.js'); await import('../../public/team/truck/truck-docs.js'); await import('../../public/team/truck/truck-demo.js');
+await import('../../public/team/team-logo.js'); await import('../../public/team/truck/truck-read.js'); await import('../../public/team/truck/truck-docs.js'); await import('../../public/team/truck/truck-demo.js');
 
 const R = globalThis.TruckRead, P = globalThis.TruckDocs, D = '2026-12-26', o = { today: D }, team = path.resolve(__dirname, '../../public/team'), file = (f) => fs.readFileSync(path.join(team, f), 'utf8');
 const demo = () => globalThis.TruckDemo.sheet(D), read = (mx) => R.read(mx, o), HEAD = demo()[0];
@@ -65,7 +65,7 @@ describe('ใบงานคนรถ ใบเซ็นรับ และข�
     const h = P.job(t, { day: D, team: 'Checker' }); ['080-0000002  /  080-0000012', 'มัดจำแล้ว<br>ปลายทางรูดเต็ม 12,900 บาท', 'SCB (จุด 2)', 'จุด 2, 3', 'ใบของทีม <b>Checker</b>', 'เก็บที่นอนเก่า 1 หลัง'].forEach((x) => expect(h).toContain(x));
     expect(h.match(/<i><\/i>/g)).toHaveLength(2 * t.stops.reduce((a, s) => a + s.orders.reduce((b, u) => b + u.beds.length + u.gifts.length, 0), 0)); expect(h).toMatch(/^<table class="tk-a4"><thead>/); expect(P.job(t, { day: D })).not.toContain('ใบของทีม');
   });
-  it('ใบเซ็นรับไม่มีเบอร์ ที่อยู่ หรือเรื่องเงินของบ้านอื่น', () => { const h = P.sign(t, { day: D, logo: '' }); expect(h).toContain('ลูกค้าตัวอย่าง 3'); expect(h).toContain('ข้าพเจ้ายินยอม'); expect(h).not.toMatch(/080-|สมมติ|บาท|มัดจำ/); });
+  it('ใบเซ็นรับไม่มีเบอร์ ที่อยู่ หรือเรื่องเงินของบ้านอื่น', () => { const h = P.sign(t, { day: D }); expect(h).toContain('aria-label="HORIZON"'); expect(h).toContain('ลูกค้าตัวอย่าง 3'); expect(h).toContain('ข้าพเจ้ายินยอม'); expect(h).not.toMatch(/080-|สมมติ|บาท|มัดจำ/); });
   it('ข้อความ LINE: สรุปอยู่บน แล้วไล่ทีละจุด', () => {
     const l = R.line(t, D).split('\n'); expect(l.slice(0, 4)).toEqual(['🚚 คัน 5 สมชาย-สมปอง', 'ส่งวันเสาร์ 26 ธ.ค. · 3 จุด · สินค้า 5 · ของแถม 10', '💳 เบิกเครื่องรูดบัตร: SCB (จุด 2)', '💰 เก็บเงินหน้าบ้าน: จุด 2, 3']);
     expect(l).toContain('เงิน: จ่ายแล้ว'); expect(l).toContain('💰 ปลายทางรูดเต็ม 12,900 บาท'); expect(R.line(read(demo()).trucks[2], D)).toContain('ไปด้วยกัน: คัน 32, คัน 33');

@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import vm from 'node:vm';
 import '../../public/team/scan/scan-core.js';
 import '../../public/team/scan/scan-read.js';
+import '../../public/team/team-logo.js';
 import '../../public/team/truck/truck-read.js';
 import '../../public/team/truck/truck-docs.js';
 import '../../public/team/logis/bi-read.js';
@@ -84,7 +85,7 @@ describe('หน้าตาใบ', () => {
     expect(lab('XX-70001', 1)).toContain('ออเดอร์นี้มีกล่องเดียว'); expect(lab('XX-70001', 1)).toContain('กล่องนี้คือ</small><b class="s">ที่นอน'); expect(lab('XX-70011', 1)).toContain('<div class="sz no"><small>ใส่กล่อง</small><b></b></div>');
   });
   it('ใบส่งมอบ: รวมกล่องทั้งวัน ชนิดกล่องต่อออเดอร์ ที่เซ็นสองฝ่าย ไม่มีที่อยู่กับเบอร์ลูกค้า', () => {
-    const l = ['XX-70001', 'XX-70002', 'XX-70010'].map(of), s = P.slip(l, { day: today }); expect(s).toContain('<strong>6 กล่อง</strong><em>3 ออเดอร์</em>'); expect(s).toContain('ที่นอน × 2 · กล่อง L × 1'); expect(s).toContain('ทะเบียนรถ'); expect(s).toContain('รับจริงกี่กล่อง'); expect(s).not.toMatch(/0800000|080-|88\//);
+    const l = ['XX-70001', 'XX-70002', 'XX-70010'].map(of), s = P.slip(l, { day: today }); expect(s).toContain('<strong>6 กล่อง</strong><em>3 ออเดอร์</em>'); expect(s).toContain('aria-label="HORIZON"'); expect(s).toContain('ผู้ส่ง บริษัท ฮอริซอน กรุ๊ป (ประเทศไทย) จำกัด'); expect(s).toContain('ที่นอน × 2 · กล่อง L × 1'); expect(s).toContain('ทะเบียนรถ'); expect(s).toContain('รับจริงกี่กล่อง'); expect(s).not.toMatch(/0800000|080-|88\//);
   });
   it('ตัวหนังสือจากไฟล์ไม่กลายเป็นคำสั่งของหน้า', () => { const { u, p } = first(L('XX-1', PIL + '<img src=x>', 1, { ชื่อผู้รับ: '<b>ก', ที่อยู่: '"><script>', ขนาดกล่อง: '<i>', หมายเหตุ: '<u>' })); expect(P.label(u, p, 1, { day: today }) + P.slip([{ u, p }], { day: today })).not.toMatch(/<img|<script|<b>ก|<u>/); });
 });
