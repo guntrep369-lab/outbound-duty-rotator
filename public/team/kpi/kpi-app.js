@@ -251,6 +251,8 @@
     task: function (b) { return busy(b, function () { return addTask(b.dataset.id); }); },
     safe: function (b) { var d = $('k-sd').value, t = $('k-st').value.trim(), f = $('k-sf').value.trim(); if (!C.isDate(d) || d > c.today || !t) { bad('ใส่วันที่และเกิดอะไรขึ้นก่อน'); return; } return busy(b, async function () { await save(K.safe, function (v) { return { items: ((v && v.items) || []).concat([{ d: d, t: t, fix: f, by: gate.name(), at: Date.now() }]) }; }); build(); safeD(); dirty = true; toast('จดแล้ว'); }); },
     unsafe: function (b) { if (b.dataset.sure) return busy(b, async function () { await save(K.safe, function (v) { return { items: ((v && v.items) || []).filter(function (x) { return String(+x.at || 0) !== b.dataset.at; }) }; }); build(); safeD(); dirty = true; }); b.dataset.sure = '1'; b.textContent = 'ลบแน่นะ'; },
+    // วันที่ระบบเดาถูกอยู่แล้ว: เลือกวันเดิมในช่องวันที่ เบราว์เซอร์ไม่แจ้งว่าเปลี่ยน เลยต้องมีปุ่มยืนยันให้บันทึก
+    cut: function (b) { return busy(b, async function () { var d = c.cut; await saveCfg(function (x) { x.cut = d; }); S.cut = c.cut = d; c.auto = false; reEv(); var i = $('k-cut'); if (i) i.focus({ preventScroll: true }); toast('ใช้ ' + C.dn(d) + ' เป็นวันเริ่มลดคนแล้ว'); }); },
     print: function () { $('kpi-print').innerHTML = V.paper(c, S.ask); G.print(); },
     line: function (b) { return busy(b, async function () { if (!pic) return; var r = await G.TeamKpiPic.send(pic, c.phone && G.TeamKpiPic.canShare()); if (r === 'copy' || r === 'file') toast(r === 'copy' ? 'คัดลอกรูปแล้ว ไปวางใน LINE ได้เลย' : 'โหลดรูปแล้ว เครื่องนี้คัดลอกรูปไม่ได้'); }); },
     retry: function () { boot(); },

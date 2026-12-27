@@ -206,6 +206,12 @@ describe('ข้อความ ตาราง และใบส่งเจ�
     expect(V.paper(c, true)).not.toContain('ตัวเลขสมมติ'); expect(V.paper({ ...c, demo: true }, true)).toContain('ตัวเลขสมมติ');
     expect(V.foot(c, c.MS)).toContain('◆'); expect(V.foot(c, c.MS, true)).not.toContain('◆');
   });
+  it('วันเริ่มลดคนที่ระบบเดา มีปุ่มยืนยันให้หัวหน้าเท่านั้น · ยืนยันแล้วปุ่มหาย', () => {
+    const draw = (more) => { const el = { innerHTML: '', clientWidth: 400, querySelector: () => null, querySelectorAll: () => [] }; try { V.evidence({ ...ctx(days, null), cut: '2030-04-10', ...more }, el); } catch { /* ส่วนกราฟต้องมีหน้าเว็บจริง */ } return el.innerHTML; };
+    expect(draw({ auto: true })).toContain('data-a="cut"'); expect(draw({ auto: true })).toContain('ระบบเดาจากจำนวนคน</span>');
+    expect(draw({ auto: true, head: false })).not.toContain('data-a="cut"'); expect(draw({ auto: false })).not.toContain('data-a="cut"');
+    expect(draw({ auto: true, cut: '' })).not.toContain('data-a="cut"');
+  });
   it('หน้าเว็บ: ช่องที่ kpi-app.js เรียกมีครบ · ใบพิมพ์อยู่นอกหน้า · ข้อความที่คนพิมพ์ถูกกันโค้ด', () => {
     const html = read('team/kpi/index.html'), app = read('team/kpi/kpi-app.js'), made = new Set([...app.matchAll(/id="([\w-]+)"/g), ...read('team/kpi/kpi-draw.js').matchAll(/id="([\w-]+)"/g)].map((m) => m[1]));
     for (const [, id] of app.matchAll(/\$\('([\w-]+)'\)/g)) expect(html.includes('id="' + id + '"') || made.has(id), id).toBe(true);
