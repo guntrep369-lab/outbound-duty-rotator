@@ -39,17 +39,19 @@ create table if not exists public.team_requests (
   at      timestamptz not null default now()
 );
 
--- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · truck ใบงานรถบริษัท (ทำในเบราว์เซอร์ ฐานไม่มีข้อมูล) · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์
+-- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · truck ใบงานรถบริษัท (ทำในเบราว์เซอร์ ฐานไม่มีข้อมูล) · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์ · clip ขอคลิปแพ็กของ (team_v33_scan_clip)
 create table if not exists public.team_logis (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email   text not null,
   name    text not null default '',
-  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat']),
+  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip']),
   active  boolean not null default true,
   pw_temp boolean not null default false,
   at      timestamptz not null default now(),
   by      text not null default ''
 );
+alter table public.team_logis drop constraint if exists team_logis_menus_check;
+alter table public.team_logis add constraint team_logis_menus_check check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip']);
 alter table public.team_logis enable row level security;
 revoke all on public.team_logis from anon, authenticated;                  -- อ่าน / เขียนผ่านฟังก์ชันเท่านั้น
 
@@ -292,8 +294,8 @@ language plpgsql security definer set search_path = '' as $$
 declare who text := public.team_need_head(); r public.team_requests; nm text := left(btrim(coalesce(p_name, '')), 40); m text[];
 begin
   if exists (select 1 from public.team_members where user_id = p_user) then raise exception 'บัญชีนี้อยู่ในทีมแล้ว' using errcode = 'P0001'; end if;
-  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'truck', 'tell', 'stat'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'truck', 'tell', 'stat'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
+  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'truck', 'tell', 'stat', 'clip'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'truck', 'tell', 'stat', 'clip'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
   update public.team_logis g set name = coalesce(nullif(nm, ''), g.name), menus = m, active = coalesce(p_active, g.active), at = now(), by = who where g.user_id = p_user;
   if found then return; end if;
   select * into r from public.team_requests where user_id = p_user;
@@ -4076,6 +4078,7 @@ end $$;
 --   • ใบหยิบของ (team_v30_scan_pick · แท็บหยิบของ): ออกใบหยิบแล้วจำไว้ที่ใบ (scan_label.pk) ว่าหยิบอะไรไปแล้วกี่ชิ้น งานที่มาเพิ่มจึงขึ้นเฉพาะส่วนที่ต้องหยิบเพิ่ม · ใบหยิบแต่ละใบเก็บใน scan_pick
 --   • สมุดกะ / ส่งผิด / หน้าวันนี้ อ่านยอดรายวันกับที่เครื่องยิงจับได้ผ่าน scan_day (team_v27_scan_day · หน้า public/team/team-scan.js)
 --   • หน้าออเดอร์ / วางไฟล์ ใช้ร่วมกันคลังกับโลจิส (team_v32_orders · ord_*): ใบที่ข้อมูลยังไม่ครบ ข้อมูลไว้พิมพ์ใบ PDF ใบปะหน้า Best และจดว่าพิมพ์แล้ว
+--   • ขอคลิป (team_v33_scan_clip · scan_clip_*): คลิปแพ็กของอยู่ในคอมโต๊ะ ใบที่มีคนขอเท่านั้นที่คอมนั้นส่งขึ้นที่เก็บส่วนตัว 'clip' เปิดได้ 7 วันแล้วลบ
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -4321,7 +4324,11 @@ begin
       (select * from public.scan_note n where n.rev > v and (v > 0 or n.st = 'ask' or n.at > now() - interval '3 days' or (n.st = 'on' and cardinality(n.ids) = 0)) order by n.at desc, n.code collate "C" limit 200) t), '[]'::jsonb),
     'acks', coalesce((select jsonb_object_agg(a.k, a.upto) from public.scan_ack a where a.rev > v and (v > 0 or a.at > now() - interval '4 days')), '{}'::jsonb),
     'picks', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', k.id, 'day', k.day, 'no', k.no, 'kind', k.kind, 'x', k.x, 'labs', case when not k.off then k.labs end, 'off', nullif(k.off, false), 'at', k.at, 'by', k.by, 'sn', k.sn)) order by k.at, k.no, k.id::text)
-      from public.scan_pick k where k.rev > v and k.at > now() - interval '3 days'), '[]'::jsonb));
+      from public.scan_pick k where k.rev > v and k.at > now() - interval '3 days'), '[]'::jsonb),
+    'asks', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'c', z.w) order by a.k collate "C") from public.scan_ask a                  -- คลิปที่มีคนขอและยังไม่ขึ้นเว็บ คอมที่มีไฟล์ส่งขึ้นเอง
+      cross join lateral (select coalesce(jsonb_agg(jsonb_build_object('i', c.v -> 'i', 'st', c.v -> 'st', 'd', c.v -> 'd', 'f', c.v -> 'f') order by c.o), '[]'::jsonb) w
+        from jsonb_array_elements(a.clips) with ordinality c(v, o) where c.v ->> 'u' = 'ask' and not a.off and a.exp > now()) z
+      where a.rev > v and (v > 0 or z.w <> '[]'::jsonb)), '[]'::jsonb));
 end $$;
 
 -- ส่งเหตุการณ์ที่ค้าง + รับของที่เปลี่ยน ในคำสั่งเดียว
@@ -5175,7 +5182,8 @@ declare r jsonb; g public.team_logis; s public.scan_state; v bigint; d date := t
 begin
   if (select public.team_role()) is not null then
     r := public.scan_sync(p_rev, p_ev);
-    return r || team_private.ord_more(case when (r ->> 'full')::boolean then 0 else p_rev end, true, true);
+    v := case when (r ->> 'full')::boolean then 0 else p_rev end;
+    return r || team_private.ord_more(v, true, true) || team_private.clip_more(v, true);
   end if;
   select * into g from public.team_logis where user_id = (select auth.uid()) and active;
   if not found or cardinality(g.menus) = 0 or p_ev is distinct from '[]'::jsonb then raise exception 'หัวหน้ายังไม่ได้เปิดเมนูนี้ให้' using errcode = '42501'; end if;
@@ -5193,7 +5201,7 @@ begin
     'notes', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', t.bid, 'c', t.code, 'at', t.at, 'who', case when t.own then 'คลัง' else t.who end, 'own', t.own, 'act', t.act, 'to', t.to_day, 'ids', t.ids, 'r', t.r, 'st', t.st, 'fin', t.fin)) order by t.at desc, t.code collate "C") from
       (select * from public.scan_note n where n.rev > v and (v > 0 or n.st = 'ask' or n.at > now() - interval '3 days' or (n.st = 'on' and cardinality(n.ids) = 0)) order by n.at desc, n.code collate "C" limit 200) t), '[]'::jsonb),
     'acks', coalesce((select jsonb_object_agg(a.k, a.upto) from public.scan_ack a where a.rev > v and (v > 0 or a.at > now() - interval '4 days')), '{}'::jsonb))
-    || team_private.ord_more(v, false, g.menus && array['send', 'tag', 'truck']);
+    || team_private.ord_more(v, false, g.menus && array['send', 'tag', 'truck']) || case when 'clip' = any (g.menus) then team_private.clip_more(v, false) else '{}'::jsonb end;
 end $$;
 
 -- ข้อมูลลูกค้าอยู่ไม่เกิน 7 วันหลังวันส่ง · เรียกทุกครั้งที่มีไฟล์เข้า และทุกคืน (pg_cron ข้างล่าง)
@@ -5207,6 +5215,7 @@ begin
   delete from public.scan_ord where d is null and (hold is null or at < now() - interval '30 days') and at < now() - interval '1 day';
   delete from public.scan_pdf where at < now() - interval '7 days';
   delete from public.scan_print where at < now() - interval '30 days';
+  delete from public.scan_ask where exp < now() - interval '60 days';                                                                        -- ตัวคลิปบนเว็บลบไปแล้วตั้งแต่หมดอายุ (scan_clip_due)
 end $$;
 
 -- เอาไฟล์เข้า / แก้ออเดอร์ · p = {id, name, dry, edit, labels: [แบบ scan_load], names, n: {cars, ords…} ไว้โชว์ในประวัติ, ords: [{car, so, day, d, hold}]}
@@ -5287,6 +5296,176 @@ begin
 end $$;
 revoke execute on function public.ord_sync(bigint, jsonb), public.ord_load(jsonb, bigint), public.ord_mark(jsonb, bigint), public.ord_pdf(jsonb, bigint) from public, anon;
 grant execute on function public.ord_sync(bigint, jsonb), public.ord_load(jsonb, bigint), public.ord_mark(jsonb, bigint), public.ord_pdf(jsonb, bigint) to authenticated;
+
+-- ── ขอคลิปแพ็กของ (team_v33_scan_clip) ───────────────────────────────────────
+-- คลิปอยู่ในโฟลเดอร์ของคอมโต๊ะ (scan-cam.js) · มีคนขอ = 1 แถวต่อออเดอร์ → คอมที่มีไฟล์เห็นใน scan_sync (asks) แล้วส่งขึ้นเอง → หน้าออเดอร์กับลิงก์เปิดดูได้
+--   • ขอได้: หัวหน้า หัวหน้ากะ พนักงาน และบัญชีโลจิสที่หัวหน้าติ๊ก "ขอคลิป" · ส่งขึ้น / เอาออก: คนในทีม
+--   • ไฟล์อยู่ในที่เก็บส่วนตัว 'clip' <id>/<ลำดับ>.mp4 (เกิน 45 MB แบ่งเป็น -2 … -5) · เปิดผ่านลิงก์ที่เซ็นไว้อายุ 7 วันเท่านั้น
+--   • ในภาพเห็นชื่อที่อยู่ลูกค้าบนใบ: หมดอายุ 7 วันหลังคลิปแรกขึ้น · ไม่มีคลิปมาเลย 14 วัน = เลิกรอ · ตัวไฟล์ลบโดยหน้าเว็บ (scan_clip_due) เพราะ SQL ลบไฟล์ใน Storage ไม่ได้
+--   • คนที่มีลิงก์ (scan/clip.html#k=tok) ไม่ต้องล็อกอิน เห็นเลขออเดอร์ เวลาแพ็ก กับคลิป ไม่มีชื่อคนในทีม · กดเอาออก = ลิงก์ใช้ไม่ได้ทันที
+--   • ทั้งโปรเจกต์มีที่เก็บ 1 GB (แผนฟรี) จึงรับรวมไม่เกิน 700 MB
+-- clips = [{i: ลำดับ, l: ใบ, lab, st: เครื่อง, sn: ชื่อเครื่อง, d: โฟลเดอร์, f: ชื่อไฟล์, s: วินาที, t: เริ่มอัด (ms), u: ask | up | miss, z: ขนาด, url: [ลิงก์ที่เซ็นแล้ว ทีละส่วน], why}]
+create table if not exists public.scan_ask (
+  k       text primary key check (length(k) between 3 and 101),       -- ขนส่ง|เลขออเดอร์ (แบบเดียวกับ scan_ord)
+  id      uuid not null unique,                                       -- ชื่อโฟลเดอร์ในที่เก็บ · ขอใหม่หลังหมดอายุ = เลขใหม่
+  tok     text not null unique check (tok ~ '^[0-9a-f]{64}$'),        -- รหัสในลิงก์
+  clips   jsonb not null check (jsonb_typeof(clips) = 'array' and length(clips::text) <= 60000),
+  at      timestamptz not null default now(),
+  by      text not null default '',
+  exp     timestamptz not null,
+  off     boolean not null default false,
+  used_n  integer not null default 0,
+  used_at timestamptz,
+  rev     bigint not null
+);
+create index if not exists scan_ask_rev on public.scan_ask (rev);
+create index if not exists scan_ask_exp on public.scan_ask (exp);
+alter table public.scan_ask enable row level security;
+revoke all on public.scan_ask from anon, authenticated;
+
+-- ไฟล์นี้ในที่เก็บเป็นของคลิปไหน → ask (รอไฟล์) | up (ใช้อยู่) | null (ไม่มีใครใช้แล้ว ลบได้)
+create or replace function team_private.clip_at(p_name text) returns text
+language sql stable security definer set search_path = '' as $$
+  select c.v ->> 'u' from (select regexp_match(p_name, '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(\d{1,4})(-[2-5])?\.(mp4|webm)$') g) n
+    join public.scan_ask a on a.id = (n.g[1])::uuid and not a.off and a.exp > now()
+    cross join lateral jsonb_array_elements(a.clips) c(v)
+    where c.v ->> 'i' = n.g[2] and c.v ->> 'f' like '%.' || n.g[4] and c.v ->> 'u' in ('ask', 'up')
+$$;
+create or replace function public.scan_clip_add(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce(public.team_role() in ('head', 'lead', 'staff') and team_private.clip_at(p_name) = 'ask', false) $$;
+create or replace function public.scan_clip_rm(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce(public.team_role() in ('head', 'lead', 'staff') and team_private.clip_at(p_name) is null, false) $$;
+
+-- ขนาดที่ใช้ (ยังไม่ขึ้น = ประมาณจากความยาว วินาทีละ 0.2 MB)
+create or replace function team_private.clip_size(p jsonb) returns bigint
+language sql immutable set search_path = '' as $$
+  select coalesce(sum(case when c ->> 'u' = 'miss' then 0 else coalesce((c ->> 'z')::numeric, (c ->> 's')::numeric * 200000) end), 0)::bigint from jsonb_array_elements(p) c
+$$;
+
+-- ส่วนที่หน้าออเดอร์ได้: คลิปที่มีคนขอ · โลจิสไม่เห็นชื่อคนในทีมกับชื่อเครื่อง
+create or replace function team_private.clip_more(p_v bigint, p_own boolean) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('clips', coalesce(jsonb_agg(case when a.off or a.exp <= now() then jsonb_build_object('k', a.k, 'off', true) else jsonb_strip_nulls(jsonb_build_object('k', a.k, 'id', a.id, 'tok', a.tok, 'at', a.at, 'exp', a.exp, 'seen', a.used_at,
+      'by', case when p_own or a.by like 'โลจิส%' then a.by else 'คลัง' end,
+      'c', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('i', c.v -> 'i', 'l', c.v -> 'l', 'lab', nullif(c.v ->> 'lab', ''), 'sn', case when p_own then nullif(c.v ->> 'sn', '') end, 'f', case when p_own then c.v -> 'f' end, 's', c.v -> 's', 't', c.v -> 't', 'u', c.v -> 'u', 'url', c.v -> 'url', 'why', c.v -> 'why')) order by c.o)
+        from jsonb_array_elements(a.clips) with ordinality c(v, o)))) end order by a.k collate "C"), '[]'::jsonb))
+  from public.scan_ask a where a.rev > p_v and (p_v > 0 or (not a.off and a.exp > now()))
+$$;
+
+-- ขอคลิป / เอาออกจากเว็บ · p = {op: ask | drop, k: ขนส่ง|เลขออเดอร์} → ord_sync
+--   ขอซ้ำได้: คลิปที่รออยู่หรือขึ้นแล้วคงเดิม เพิ่มเฉพาะคลิปใหม่กับตัวที่เคยหาไฟล์ไม่เจอ · ลิงก์เดิมใช้ต่อได้
+create or replace function public.scan_clip_ask(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_op text := coalesce(p ->> 'op', ''); v_k text := coalesce(p ->> 'k', ''); m jsonb; v_car text; v_so text; a public.scan_ask; v_live boolean; v_rev bigint; v_all jsonb; v_new jsonb; n integer := 0;
+begin
+  if v_op not in ('ask', 'drop') or v_k !~ '^[^|]{1,40}\|.{1,60}$' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op = 'drop' then perform team_private.scan_me(); else m := team_private.ord_me(array['clip']); end if;
+  perform 1 from public.scan_state where id for update;
+  select * into a from public.scan_ask where k = v_k and not off and exp > now();
+  v_live := found;
+  if v_op = 'drop' then
+    if v_live then
+      update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+      update public.scan_ask set off = true, clips = '[]'::jsonb, rev = v_rev where k = v_k;
+    end if;
+    return public.ord_sync(p_rev);
+  end if;
+  v_car := split_part(v_k, '|', 1); v_so := substr(v_k, length(v_car) + 2);
+  select jsonb_agg(z.c order by z.t, z.seq) into v_all from (
+    select e.t, e.seq, jsonb_build_object('l', l.id, 'lab', l.lab, 'st', e.st, 'sn', e.sn, 'd', e.x -> 'd', 'f', e.x -> 'f', 's', greatest(0, least((e.x ->> 's')::numeric, 7200)), 't', e.x -> 'b') c
+      from public.scan_label l join public.scan_ev e on e.label = l.id and e.k = 'clip'
+      where l.car = v_car and (l.so = v_so or (l.so = '' and l.code = v_so)) and coalesce(e.x ->> 'd', '') ~ '^\d{4}-\d\d-\d\d$'
+        and coalesce(e.x ->> 'f', '') ~ '^SC_[A-Za-z0-9-]{1,60}_\d{6}_\d{1,3}\.(webm|mp4)$' and jsonb_typeof(e.x -> 's') = 'number' and jsonb_typeof(e.x -> 'b') = 'number'
+      order by e.t desc, e.seq desc limit 12) z;
+  if v_all is null then raise exception 'ออเดอร์นี้ไม่มีคลิป ไม่ได้แพ็กที่โต๊ะที่มีกล้อง' using errcode = 'P0001'; end if;
+  if v_live then select coalesce(max((c ->> 'i')::integer), 0) into n from jsonb_array_elements(a.clips) c; end if;
+  select jsonb_agg(coalesce(o.c, x.v || jsonb_build_object('i', n + x.i, 'u', 'ask')) order by x.i) into v_new
+    from jsonb_array_elements(v_all) with ordinality x(v, i)
+    left join lateral (select y.c from jsonb_array_elements(case when v_live then a.clips else '[]'::jsonb end) y(c) where y.c ->> 'f' = x.v ->> 'f' and y.c ->> 'u' <> 'miss' limit 1) o on true;
+  if v_live and v_new = a.clips then return public.ord_sync(p_rev); end if;
+  if team_private.clip_size(v_new) > 400000000 then raise exception 'คลิปของออเดอร์นี้ยาวเกินไป ให้ก๊อปจากคอมโต๊ะแทน' using errcode = 'P0001'; end if;
+  if (select count(*) >= 200 or coalesce(sum(team_private.clip_size(q.clips)), 0) + team_private.clip_size(v_new) > 700000000 from public.scan_ask q where not q.off and q.exp > now() and q.k <> v_k) then
+    raise exception 'ที่เก็บคลิปบนเว็บเต็ม เอาคลิปที่ไม่ใช้แล้วออกก่อน' using errcode = 'P0001'; end if;
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+  if v_live then update public.scan_ask set clips = v_new, rev = v_rev where k = v_k;
+  else
+    insert into public.scan_ask as q (k, id, tok, clips, by, exp, rev)
+      values (v_k, gen_random_uuid(), replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), v_new, m ->> 'who', now() + interval '14 days', v_rev)
+      on conflict (k) do update set id = excluded.id, tok = excluded.tok, clips = excluded.clips, at = now(), by = excluded.by, exp = excluded.exp, off = false, used_n = 0, used_at = null, rev = excluded.rev;
+  end if;
+  return public.ord_sync(p_rev);
+end $$;
+
+-- คอมโต๊ะบอกผล · p = {op: up, id, i, z: ขนาด, url: [ลิงก์ที่เซ็นแล้ว]} | {op: miss, id, i, why: gone | big} → scan_delta
+create or replace function public.scan_clip_up(p jsonb, p_rev bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_op text := coalesce(p ->> 'op', ''); a public.scan_ask; c jsonb; v_rev bigint; v_add jsonb; v_first boolean; n integer;
+begin
+  perform team_private.scan_me();
+  if v_op not in ('up', 'miss') or coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or coalesce(p ->> 'i', '') !~ '^\d{1,4}$' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  perform 1 from public.scan_state where id for update;
+  select * into a from public.scan_ask where id = (p ->> 'id')::uuid and not off and exp > now();
+  if found then select x.v into c from jsonb_array_elements(a.clips) x(v) where x.v ->> 'i' = p ->> 'i'; end if;
+  if c is null then raise exception 'ไม่ต้องส่งคลิปนี้แล้ว' using errcode = 'P0001'; end if;
+  if c ->> 'u' <> 'ask' then return team_private.scan_delta(p_rev); end if;
+  if v_op = 'miss' then v_add := jsonb_build_object('u', 'miss', 'why', case when p ->> 'why' = 'big' then 'big' else 'gone' end);
+  else
+    if coalesce(p ->> 'z', '') !~ '^[1-9]\d{0,8}$' or jsonb_typeof(p -> 'url') is distinct from 'array' or jsonb_array_length(p -> 'url') not between 1 and 5 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+    for n in 1 .. jsonb_array_length(p -> 'url') loop
+      if length(coalesce(p -> 'url' ->> (n - 1), '')) > 1500 or coalesce(p -> 'url' ->> (n - 1), '') !~ ('^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/sign/clip/' || a.id::text || '/' || (c ->> 'i')
+          || case when n > 1 then '-' || n::text else '' end || '\.' || split_part(c ->> 'f', '.', 2) || '\?token=[A-Za-z0-9._-]{20,}$') then raise exception 'ลิงก์คลิปไม่ถูกต้อง' using errcode = 'P0001'; end if;
+    end loop;
+    v_add := jsonb_build_object('u', 'up', 'z', (p ->> 'z')::bigint, 'url', p -> 'url');
+  end if;
+  v_first := v_op = 'up' and not exists (select 1 from jsonb_array_elements(a.clips) x(v) where x.v ->> 'u' = 'up');
+  update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+  update public.scan_ask q set rev = v_rev, exp = case when v_first then now() + interval '7 days' else q.exp end,
+    clips = (select jsonb_agg(case when x.v ->> 'i' = p ->> 'i' then x.v || v_add else x.v end order by x.o) from jsonb_array_elements(q.clips) with ordinality x(v, o)) where q.id = a.id;
+  return team_private.scan_delta(p_rev);
+end $$;
+
+-- ไฟล์ในที่เก็บที่ไม่มีใครใช้แล้ว (หมดอายุ / เอาออก / ส่งค้าง) → [ชื่อไฟล์] ให้หน้าเว็บลบผ่าน Storage API
+create or replace function public.scan_clip_due() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform team_private.scan_me();
+  return coalesce((select jsonb_agg(o.name order by o.name collate "C") from (select x.name from storage.objects x where x.bucket_id = 'clip' and team_private.clip_at(x.name) is null order by x.created_at limit 100) o), '[]'::jsonb);
+end $$;
+
+-- คนที่มีลิงก์เปิดดู (ไม่ต้องล็อกอิน) · p = {seen: เห็นไปแล้วกี่คลิป} หน้าเปิดค้างรอคลิปไม่นับซ้ำ → {so, car, exp, c: [{i, lab, s, t, u, url}]}
+create or replace function public.scan_clip_open(p_token text, p jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a public.scan_ask; n integer; v_rev bigint;
+begin
+  if coalesce(p_token, '') !~ '^[0-9a-f]{64}$' then raise exception 'ลิงก์ไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select * into a from public.scan_ask where tok = p_token;
+  if not found or a.off then raise exception 'ลิงก์นี้ใช้ไม่ได้แล้ว' using errcode = 'P0001'; end if;
+  if a.exp <= now() then raise exception 'ลิงก์นี้หมดอายุแล้ว' using errcode = 'P0001'; end if;
+  select count(*) into n from jsonb_array_elements(a.clips) c where c ->> 'u' = 'up';
+  if n > (case when coalesce(p ->> 'seen', '') ~ '^\d{1,2}$' then (p ->> 'seen')::integer else 0 end) then
+    if a.used_n = 0 then update public.scan_state set rev = rev + 1 where id returning rev into v_rev; end if;                                 -- เปิดครั้งแรกเท่านั้นที่ปลุกเครื่องอื่น
+    update public.scan_ask set used_n = used_n + 1, used_at = case when used_n = 0 then now() else used_at end, rev = coalesce(v_rev, rev) where k = a.k;
+  end if;
+  return jsonb_build_object('car', split_part(a.k, '|', 1), 'so', substr(a.k, length(split_part(a.k, '|', 1)) + 2), 'exp', a.exp,
+    'c', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('i', c.v -> 'i', 'lab', nullif(c.v ->> 'lab', ''), 's', c.v -> 's', 't', c.v -> 't', 'u', c.v -> 'u', 'url', c.v -> 'url')) order by c.o) from jsonb_array_elements(a.clips) with ordinality c(v, o)), '[]'::jsonb));
+end $$;
+revoke execute on function public.scan_clip_ask(jsonb, bigint), public.scan_clip_up(jsonb, bigint), public.scan_clip_due(), public.scan_clip_open(text, jsonb), public.scan_clip_add(text), public.scan_clip_rm(text) from public, anon, authenticated;
+grant execute on function public.scan_clip_ask(jsonb, bigint), public.scan_clip_up(jsonb, bigint), public.scan_clip_due(), public.scan_clip_add(text), public.scan_clip_rm(text) to authenticated;
+grant execute on function public.scan_clip_open(text, jsonb) to anon, authenticated;
+
+-- ที่เก็บส่วนตัว (ฐานทดสอบที่ไม่มี Storage ข้ามส่วนนี้) · อ่าน = คนในทีม · ส่งขึ้น = คลิปที่มีคนขอและยังไม่ขึ้น · ลบ = ไฟล์ที่ไม่มีใครใช้แล้ว · ไม่มีสิทธิ์แก้ / ทับไฟล์
+do $$
+begin
+  if to_regclass('storage.objects') is null or to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('clip', 'clip', false, 52428800, array['video/mp4', 'video/webm']) on conflict (id) do nothing;
+  execute 'drop policy if exists clip_read on storage.objects';
+  execute $q$create policy clip_read on storage.objects for select to authenticated using (bucket_id = 'clip' and (select public.team_role()) is not null)$q$;
+  execute 'drop policy if exists clip_add on storage.objects';
+  execute $q$create policy clip_add on storage.objects for insert to authenticated with check (bucket_id = 'clip' and public.scan_clip_add(name))$q$;
+  execute 'drop policy if exists clip_drop on storage.objects';
+  execute $q$create policy clip_drop on storage.objects for delete to authenticated using (bucket_id = 'clip' and public.scan_clip_rm(name))$q$;
+end $$;
 
 -- ลบข้อมูลลูกค้าทุกคืน 03:15 น. แม้วันนั้นไม่มีใครวางไฟล์ (pg_cron เปิดไว้แล้วใน team-server.sql)
 do $$

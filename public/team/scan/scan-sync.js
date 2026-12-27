@@ -60,7 +60,7 @@
   async function open(o) {
     const api = o.api, box = o.box, clock = o.now || Date.now, wait = o.timer || ((f, ms) => setTimeout(f, ms));
     const base = new Map(), bars = new Map(), told = new Map();
-    let q = [], rev = 0, conf = {}, files = [], inbox = [], tells = false, acks = null, picks = null, net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
+    let q = [], rev = 0, conf = {}, files = [], inbox = [], tells = false, acks = null, picks = null, asks = new Map(), net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
     const db = C().create({ on: add });
 
     /* ── รวมของ ── */
@@ -95,6 +95,7 @@
       if (d.inbox) inbox = d.inbox;
       if (d.notes) { tells = true; if (d.full) told.clear(); d.notes.forEach((n) => told.set(n.b + n.c, n)); }
       if (d.picks) { if (d.full || !picks) picks = new Map(); d.picks.forEach((k) => picks.set(k.id, k)); }
+      if (d.full) asks.clear(); (d.asks || []).forEach((a) => { if (a.c.length) asks.set(a.id, a); else asks.delete(a.id); });
       if (d.acks) acks = Object.assign(d.full || !acks ? {} : acks, d.acks);
       if (d.full) files = d.files || []; else if (d.files && d.files.length) files = d.files.concat(files).slice(0, 5);
       if (d.now) { const k = Date.parse(d.now) - clock(); skew = Math.abs(k) > 3000 ? k : 0; }
@@ -106,7 +107,7 @@
       stm = wait(() => {
         stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
         base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
-        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '' })) }).catch(() => {});
+        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '' })) }).catch(() => {});
       }, 1200);
     }
 
@@ -143,7 +144,7 @@
       const ids = merge(r); batch.forEach((e) => { if (e.l) ids.add(e.l); });
       draw(ids); keepSnap(); if (!q.length) solo = false;
       setNet('on');
-      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || (o.more && o.more(r)) || batch.length) o.change('data');
+      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || (r.asks || []).length || (o.more && o.more(r)) || batch.length) o.change('data');
       const say = why(no.filter((x) => !C().BAD.includes(x.e.k))); if (say.length && o.refuse) o.refuse(say);
       return true;
     }
@@ -174,7 +175,7 @@
     const off = api.onChange ? api.onChange(() => { clearTimeout(ptm); ptm = wait(flush, 180); }) : null;
     const poll = o.poll === 0 ? 0 : setInterval(flush, o.poll || 45000);
 
-    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, notes: tells ? talk() : null, picks: picks ? sheets() : null, acks, rev, bad: badN, bars: Array.from(bars.values()) }),
+    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, notes: tells ? talk() : null, picks: picks ? sheets() : null, asks: Array.from(asks.values()).reduce((l, a) => l.concat(a.c.map((c) => Object.assign({ id: a.id }, c))), []), acks, rev, bad: badN, bars: Array.from(bars.values()) }),
       stop: () => { dead = true; clearInterval(poll); clearTimeout(tm); clearTimeout(ptm); if (off) off(); } };
   }
 

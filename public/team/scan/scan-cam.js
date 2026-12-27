@@ -10,7 +10,7 @@
  * ScanCam.create({box, now, name, label, item, change, clip(ใบ, {f, d, s, b}), beep, scene}) → cam
  *   start('real'|'demo') · stop() · auto() เปิดเองถ้าเคยอนุญาต · feed(เหตุการณ์ของเครื่องนี้, เครื่อง) · canvas()
  *   pick() เลือกโฟลเดอร์ · ask() ขออนุญาตโฟลเดอร์เดิมอีกครั้ง · set({on, dev, h, keep}) · sweep()
- *   st() = {on, src, rec, secs, err, disk: 'ok'|'none'|'ask'|'err', dir, warn} · mem(ใบ) คลิปที่ยังไม่ลงโฟลเดอร์ · file({d, f}) → url | null
+ *   st() = {on, src, rec, secs, err, disk: 'ok'|'none'|'ask'|'err', dir, warn} · mem(ใบ) คลิปที่ยังไม่ลงโฟลเดอร์ · file({d, f}) → url | null · raw({d, f}) → {file} | {no: 'dir' โฟลเดอร์ยังใช้ไม่ได้ | 'gone' ไม่มีไฟล์นี้ในเครื่องนี้}
  */
 (function (G) {
   'use strict';
@@ -200,10 +200,17 @@
       if (p.on === false) halt(); else if (re && src) return start(src);
       say(); return Promise.resolve(true);
     }
-    async function file(x) { if (!dir || disk !== 'ok' || !DAY.test(x.d || '') || !NAME.test(x.f || '')) return null; try { return URL.createObjectURL(await (await (await dir.getDirectoryHandle(x.d)).getFileHandle(x.f)).getFile()); } catch (e) { return null; } }
+    async function raw(x) {
+      if (!dir || disk !== 'ok') return { no: 'dir' }; if (!DAY.test(x.d || '') || !NAME.test(x.f || '')) return { no: 'gone' };
+      try { return { file: await (await (await dir.getDirectoryHandle(x.d)).getFileHandle(x.f)).getFile() }; } catch (e) {
+        if (e && e.name !== 'NotFoundError' && e.name !== 'TypeMismatchError') return { no: 'dir' };
+        try { for await (const h of dir.keys()) { if (h) break; } return { no: 'gone' }; } catch (x2) { return { no: 'dir' }; }      // โฟลเดอร์ทั้งก้อนหาย (ไดรฟ์ถอด) ไม่ใช่ไฟล์ถูกลบ
+      }
+    }
+    async function file(x) { const r = await raw(x); return r.file ? URL.createObjectURL(r.file) : null; }
     const safe = (f) => function () { try { return f.apply(null, arguments); } catch (e) { err = 'กล้องสะดุด'; return undefined; } };
 
-    return { start, stop: safe(halt), auto, feed: safe(feed), canvas: () => cv, pick, ask, set, st, mem: (id) => mem.filter((c) => c.label === id), file, sweep: () => { swept = ''; clean(); }, finish: safe(finish) };
+    return { start, stop: safe(halt), auto, feed: safe(feed), canvas: () => cv, pick, ask, set, st, mem: (id) => mem.filter((c) => c.label === id), file, raw, sweep: () => { swept = ''; clean(); }, finish: safe(finish) };
   }
 
   /** ที่ว่างที่ต้องมี (GB) : ใบละ 40 วิ */

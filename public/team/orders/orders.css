@@ -270,3 +270,8 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
   .od .pk,.od .ft{bottom:calc(84px + env(safe-area-inset-bottom))}.od .pk .pick{width:100%;flex-wrap:wrap;gap:8px;padding:10px 12px}.od .pk .pick b{order:-2;flex:1;padding:0}.od .pk .pick .x{order:-1}.od .pk .pick .btn{flex:1 1 30%;width:auto;padding:0 10px;white-space:nowrap}
   .od .ft{bottom:calc(70px + env(safe-area-inset-bottom));padding:8px 12px;gap:4px 12px}.od .ft .mu{font-size:12.5px}.od .ft .sum b{font-size:15px}.od .toast{bottom:calc(92px + env(safe-area-inset-bottom))}.od .dr{padding-bottom:96px}
 }
+/* วิดีโอตอนแพ็ก (ord-clip.js) */
+.od .cv p{margin:0 0 8px}.od .cv .row{gap:8px;flex-wrap:wrap;margin:0 0 8px;align-items:center}.od .cv p:last-child{margin:0}
+.od .cv-1{margin:0 0 12px}.od .cv-v video{display:block;width:100%;aspect-ratio:16/9;background:#0F172A;border-radius:10px}.od .cv-v a{display:inline-block;padding:8px 0;color:var(--wms-primary-dark);font-weight:600}.od .cv-v p{color:var(--bad)}
+.od .cv-l{border:0;background:none;padding:8px 0;font:inherit;color:var(--wms-primary-dark);text-decoration:underline;cursor:pointer}
+.od .cv-t{display:grid;gap:2px}.od .cv-t .row{gap:10px;align-items:center;border-top:1px solid var(--wms-border);padding:6px 0;margin:0}

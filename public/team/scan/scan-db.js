@@ -19,8 +19,12 @@
  * หน้าออเดอร์ / วางไฟล์ (../orders · ../files · team_v32_orders) คนในทีมหรือบัญชีโลจิสที่ล็อกอิน:
  *   osync(rev, [เหตุการณ์]) → delta + {ords: [{k, car, so, day, at, d, hold}], prints: [{k, s, at, by}], pdfs: [{id, at, by, name, pages}], hist: [{id, at, by, name, n}]}
  *   oload({id, name, dry, edit, labels, names, n, ords}, rev) → delta + {sum} · omark([{k, s}], rev) → delta · opdf({op: put | drop | get, id, name, pages, b}, rev) → delta | {id, name, b}
+ * ขอคลิปแพ็กของ (scan-clip.js · team_v33_scan_clip):
+ *   clipAsk({op: ask | drop, k: ขนส่ง|เลขออเดอร์}, rev) → เหมือน osync · osync มี clips: [{k, id, tok, at, by, exp, seen, c: [{i, l, lab, sn, f, s, t, u: ask | up | miss, url: [ทีละส่วน], why}]} | {k, off}] (โลจิสที่ไม่ได้ติ๊กไม่มีช่องนี้)
+ *   clipUp({op: up, id, i, z, url} | {op: miss, id, i, why}, rev) → delta · clipDue() → [ไฟล์ที่ไม่มีใครใช้แล้ว] · clipOpen(รหัสในลิงก์, {seen}) → {car, so, exp, c}
+ *   files = ที่เก็บคลิปบนเว็บ {put(ชื่อ, ก้อน, ชนิด), sign(ชื่อ, วินาที) → ลิงก์, drop([ชื่อ])}
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
- * delta = {rev, full, now, conf, labels, items: [{s, n, k: อยู่ใบหยิบไหน}], picks: [{id, day, no, kind, x, labs, off, at, by, sn}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
+ * delta = {rev, full, now, conf, labels, items: [{s, n, k: อยู่ใบหยิบไหน}], picks: [{id, day, no, kind, x, labs, off, at, by, sn}], asks: [{id, c: [{i, st, d, f}]}] คลิปที่รอคอมโต๊ะส่งขึ้น, bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
  *   notes: [{b, c: เลข, at, who, own, act: cancel | post | back, to, ids, r, st: on | ask | off, fin, by}]}  เรื่องที่โลจิสแจ้ง
  */
 (function (G) {
@@ -34,10 +38,12 @@
   /* จดไว้อย่างเดียว / ไม่มีอะไรให้เปลี่ยน = rev ของใบไม่ขยับ */
   const QUIET = ['size', 'item', 'over', 'cancel', 'post', 'changed', 'slotbad', 'unlock', 'unknown', 'nolabel', 'clip', 'due', 'pulled', 'keep'];
   const DAY = /^\d{4}-\d\d-\d\d$/;
+  const CLIP = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(\d{1,4})(-[2-5])?\.(mp4|webm)$/, CLIPF = /^SC_[A-Za-z0-9-]{1,60}_\d{6}_\d{1,3}\.(webm|mp4)$/;
 
   /* ══ ของจริง — Supabase ══ */
   function supa(team) {
-    const rpc = (n, a) => team.rpc(n, a);
+    const rpc = (n, a) => team.rpc(n, a), box = () => { if (!team.storage) throw fail('ตัวเชื่อมแอปทีมรุ่นเก่า รีเฟรชหน้านี้'); return team.storage.from('clip'); };
+    const bad = (e) => fail(e.message || 'ส่งคลิปไม่สำเร็จ', String(e.statusCode || e.status || ''));
     return {
       mode: 'live',
       sync: (rev, ev) => rpc('scan_sync', { p_rev: rev || 0, p_ev: ev || [] }),
@@ -58,6 +64,15 @@
       oload: (p, rev) => rpc('ord_load', { p, p_rev: rev || 0 }),
       omark: (m, rev) => rpc('ord_mark', { p: { m }, p_rev: rev || 0 }),
       opdf: (p, rev) => rpc('ord_pdf', { p, p_rev: rev || 0 }),
+      clipAsk: (p, rev) => rpc('scan_clip_ask', { p, p_rev: rev || 0 }),
+      clipUp: (p, rev) => rpc('scan_clip_up', { p, p_rev: rev || 0 }),
+      clipDue: () => rpc('scan_clip_due', {}),
+      files: {
+        /* ชื่อซ้ำ = รอบก่อนขึ้นไปแล้วแต่เน็ตหลุดก่อนได้คำตอบ */
+        put: async (name, blob, type) => { const r = await box().upload(name, blob, { contentType: type, upsert: false, cacheControl: '3600' }); if (r.error && !/exists|duplicate/i.test(r.error.message || '') && String(r.error.statusCode) !== '409') throw bad(r.error); },
+        sign: async (name, secs) => { const r = await box().createSignedUrl(name, secs); if (r.error) throw bad(r.error); return r.data.signedUrl; },
+        drop: async (names) => { const r = await box().remove(names); if (r.error) throw bad(r.error); },
+      },
       account: () => ({ mode: 'live', send: (p) => rpc('scan_send', { p_token: '', p: p || null }), tell: (p) => rpc('scan_tell', { p_token: '', p: p || null }) }),
       onChange: (fn) => (team.onTables ? team.onTables(['scan_state'], fn) : function () {}),
     };
@@ -66,7 +81,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], prune: '' }), pdfs = new Map();
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], prune: '' }), pdfs = new Map();
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -102,11 +117,24 @@
         labels: pick(S.L).filter((l) => v || l.pull || l.chg || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back && d)).map(row),
         items: pick(S.I).map((x) => (x.kind ? { s: x.sku, n: x.name, k: x.kind } : { s: x.sku, n: x.name })),
         picks: picks().filter((k) => k.rev > v && Date.parse(k.at) > now - 3 * 864e5).sort((a, b) => rank(a.at, b.at) || a.no - b.no || rank(a.id, b.id)).map((k) => { const o = clone(k); delete o.rev; if (o.off) delete o.labs; else delete o.off; return o; }),
+        asks: asks().filter((a) => a.rev > v).map((a) => ({ id: a.id, c: alive(a) ? a.clips.filter((c) => c.u === 'ask').map((c) => ({ i: c.i, st: c.st, d: c.d, f: c.f })) : [] })).filter((a) => v || a.c.length),
         bars: pick(S.B).filter((b) => v || b.sku || !b.skip).map((b) => { const o = row(b); delete o.rev; return o; }),
         files: S.F.filter((f) => !v || f.rev > v).slice(-5).reverse().map((f) => ({ at: f.at, by: f.by, name: f.name })), inbox: waiting(now),
         notes: newest(notes().filter((n) => n.rev > v && (v || n.st === 'ask' || Date.parse(n.at) > now - 3 * 864e5 || (n.st === 'on' && !n.ids.length)))).slice(0, 200).map((n) => { const o = clone(n); if (!o.to) delete o.to; delete o.rev; return o; }),
         acks: Object.keys(S.A || {}).filter((k) => S.A[k].rev > v && (v || Date.parse(S.A[k].at) > now - 4 * 864e5)).reduce((o, k) => { o[k] = S.A[k].v; return o; }, {}) };
     }
+    /* ── ขอคลิปแพ็กของ (กติกาเดียวกับ scan_clip_*) ── */
+    const asks = () => { S.AS = S.AS || {}; return Object.keys(S.AS).sort(rank).map((k) => S.AS[k]); }, alive = (a) => !!a && !a.off && Date.parse(a.exp) > clock();
+    const clipSize = (l) => Math.round(l.reduce((n, c) => n + (c.u === 'miss' ? 0 : c.z || c.s * 200000), 0));
+    /** ไฟล์นี้เป็นของคลิปไหน → ask | up | null (ลบได้) */
+    const clipAt = (name) => { const m = CLIP.exec(name), a = m && asks().find((x) => x.id === m[1]), c = alive(a) && a.clips.find((x) => String(x.i) === m[2] && CLIPF.exec(x.f)[1] === m[4]); return c && c.u !== 'miss' ? c.u : null; };
+    const clipMore = (v, own) => ({ clips: asks().filter((a) => a.rev > v && (v || alive(a))).map((a) => {
+      if (!alive(a)) return { k: a.k, off: true }; const o = { k: a.k, id: a.id, tok: a.tok, at: a.at, exp: a.exp, by: own || lgs(a.by) ? a.by : 'คลัง' }; if (a.used_at) o.seen = a.used_at;
+      o.c = a.clips.map((c) => { const x = { i: c.i, l: c.l, s: c.s, t: c.t, u: c.u }; if (c.lab) x.lab = c.lab; if (own) { if (c.sn) x.sn = c.sn; x.f = c.f; } if (c.url) x.url = clone(c.url); if (c.why) x.why = c.why; return x; }); return o;
+    }) });
+    /** เก็บตัวคลิปของโหมดซ้อมในเครื่องนี้ */
+    let shelf = null; const blobs = async () => shelf || (shelf = opts.blobs || (G.ScanBox ? await G.ScanBox.open('wms-team-scan-demo:clips') : { get: async () => null, set: async () => {} }));
+
     /* ── ใบหยิบของ (กติกาเดียวกับ scan_pick_do) ── */
     const picks = () => (S.PK = S.PK || []);
     /** บวก / ลบ ยอดที่ออกใบหยิบแล้วในใบ */
@@ -297,13 +325,13 @@
       why: l.st === 'hold' && ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด'].includes(l.why) ? l.why : undefined, pull: l.pull || undefined, chg: l.chg || undefined, note: ((/ใส่กล่อง [^/]{1,12}/.exec(l.note || '') || [''])[0]).trim() || undefined, con: l.con || undefined, in_at: l.in_at, late_min: l.late_min || undefined, re: bare(l.re) || undefined });
     async function odelta(rev) {
       const w = await team.me().catch(() => ({})), g = w.logis;
-      if (w.member && w.member.active) { const r = Object.assign(delta(rev), { res: [] }); return Object.assign(r, more(r.full ? 0 : rev, true, true)); }
+      if (w.member && w.member.active) { const r = Object.assign(delta(rev), { res: [] }); return Object.assign(r, more(r.full ? 0 : rev, true, true), clipMore(r.full ? 0 : rev, true)); }
       if (!g || !g.active || !g.menus.length) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
       const r = delta(rev), o = { rev: r.rev, full: r.full, now: r.now, res: [], conf: {}, acks: r.acks };
       ['trucks', 'cuts', 'cartons'].forEach((k) => { if (r.conf[k]) o.conf[k] = r.conf[k]; });
       o.labels = r.labels.map((l) => slip(S.L[l.id])); o.items = r.items.map((x) => ({ s: x.s, n: x.n })); o.inbox = r.inbox.map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }));
       o.notes = r.notes.map((n) => { const x = clone(n); delete x.by; if (x.own) x.who = 'คลัง'; return x; });
-      return Object.assign(o, more(r.full ? 0 : rev, false, g.menus.some((x) => CUST.includes(x))));
+      return Object.assign(o, more(r.full ? 0 : rev, false, g.menus.some((x) => CUST.includes(x))), g.menus.includes('clip') ? clipMore(r.full ? 0 : rev, false) : {});
     }
     const pdfKey = (id) => KEY + ':pdf:' + id;
     function pdfSave(id, b) { try { if (store) { store.setItem(pdfKey(id), b); return; } } catch (e) { /* ที่เก็บเต็ม จำในแรมแทน */ } pdfs.set(id, b); }
@@ -315,7 +343,7 @@
         const o = S.O[k], to = Object.keys(S.L).map((i) => S.L[i]).filter((l) => l.st === 'post' && l.to_day && l.car === o.car && (l.so === o.so || l.code === o.so)).reduce((a, l) => (l.to_day > a ? l.to_day : a), o.day);
         if (old(o, 30) || to < last) o.d = null; if (!o.d && (!o.hold || old(o, 30)) && old(o, 1)) delete S.O[k];
       });
-      S.PD = (S.PD || []).filter((f) => { if (old(f, 7)) { pdfDel(f.id); return false; } return true; }); Object.keys(S.PR).forEach((k) => { if (old(S.PR[k], 30)) delete S.PR[k]; });
+      S.PD = (S.PD || []).filter((f) => { if (old(f, 7)) { pdfDel(f.id); return false; } return true; }); Object.keys(S.PR).forEach((k) => { if (old(S.PR[k], 30)) delete S.PR[k]; }); asks().forEach((a) => { if (Date.parse(a.exp) < now - 60 * 864e5) delete S.AS[a.k]; });
     }
 
     const api = {
@@ -345,7 +373,7 @@
         const w = await team.me().catch(() => ({})); ev = ev || [];
         if (!ev.length) { read(); return odelta(rev); }
         if (!w.member || !w.member.active) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
-        const r = await api.sync(rev, ev); return Object.assign(r, more(r.full ? 0 : rev, true, true));
+        const r = await api.sync(rev, ev); return Object.assign(r, more(r.full ? 0 : rev, true, true), clipMore(r.full ? 0 : rev, true));
       },
       oload: async function (p, rev) {
         const m = await ordMe(p.edit ? CUST : ['send']), bad = () => fail('ข้อมูลไม่ครบ'), now = clock(), obj = (v) => v === null || v === undefined || isObj(v); if (!Array.isArray(p.labels) || !Array.isArray(p.ords)) throw bad();
@@ -367,6 +395,44 @@
       omark: async function (list, rev) {
         const m = await ordMe(['tag', 'truck']); if (!Array.isArray(list) || !list.length || list.length > 1000 || list.some((x) => !x || !/^(lab|slip|job|sign|line|diff):.{1,110}$/.test(x.k || '') || String(x.s || '').length > 40)) throw fail('ข้อมูลไม่ครบ');
         read(); S.rev++; S.PR = S.PR || {}; list.forEach((x) => { S.PR[x.k] = { k: x.k, s: String(x.s || ''), at: iso(clock()), by: m.who, rev: S.rev }; }); keep(); fire(); return odelta(rev);
+      },
+      clipAsk: async function (p, rev) {
+        p = p || {}; const k = String(p.k || ''), now = clock(); if (!['ask', 'drop'].includes(p.op) || !/^[^|]{1,40}\|.{1,60}$/.test(k)) throw fail('ข้อมูลไม่ครบ');
+        const m = p.op === 'drop' ? await me() : await ordMe(['clip']); read(); asks(); const a = S.AS[k], live = alive(a);
+        if (p.op === 'drop') { if (live) { S.rev++; Object.assign(a, { off: true, clips: [], rev: S.rev }); keep(); fire(); } return odelta(rev); }
+        const car = k.split('|')[0], so = k.slice(car.length + 1);
+        const all = S.ev.filter((e) => { const l = e.k === 'clip' && S.L[e.l], x = e.x || {}; return !!l && l.car === car && (l.so === so || (!l.so && l.code === so)) && DAY.test(x.d || '') && CLIPF.test(x.f || '') && typeof x.s === 'number' && typeof x.b === 'number'; })
+          .map((e, i) => ({ e, i })).sort((x, y) => rank(x.e.t, y.e.t) || x.i - y.i).slice(-12).map((o) => ({ l: o.e.l, lab: S.L[o.e.l].lab || '', st: o.e.st, sn: o.e.sn, d: o.e.x.d, f: o.e.x.f, s: Math.max(0, Math.min(o.e.x.s, 7200)), t: o.e.x.b }));
+        if (!all.length) throw fail('ออเดอร์นี้ไม่มีคลิป ไม่ได้แพ็กที่โต๊ะที่มีกล้อง');
+        const n = live ? a.clips.reduce((x, c) => Math.max(x, c.i), 0) : 0, l = all.map((x, i) => (live && a.clips.find((c) => c.f === x.f && c.u !== 'miss')) || Object.assign(x, { i: n + i + 1, u: 'ask' }));
+        if (live && l.length === a.clips.length && l.every((c, i) => c === a.clips[i])) return odelta(rev);
+        if (clipSize(l) > 4e8) throw fail('คลิปของออเดอร์นี้ยาวเกินไป ให้ก๊อปจากคอมโต๊ะแทน');
+        const rest = asks().filter((x) => alive(x) && x.k !== k); if (rest.length >= 200 || rest.reduce((x, y) => x + clipSize(y.clips), 0) + clipSize(l) > 7e8) throw fail('ที่เก็บคลิปบนเว็บเต็ม เอาคลิปที่ไม่ใช้แล้วออกก่อน');
+        S.rev++; if (live) Object.assign(a, { clips: l, rev: S.rev }); else S.AS[k] = { k, id: C().uid(), tok: (C().uid() + C().uid()).replace(/-/g, ''), clips: l, at: iso(now), by: m.who, exp: iso(now + 14 * 864e5), off: false, used_n: 0, used_at: null, rev: S.rev };
+        keep(); fire(); return odelta(rev);
+      },
+      clipUp: async function (p, rev) {
+        await me(); p = p || {}; if (!['up', 'miss'].includes(p.op) || !UUID.test(p.id || '') || !/^\d{1,4}$/.test(String(p.i))) throw fail('ข้อมูลไม่ครบ');
+        read(); const a = asks().find((x) => x.id === p.id), c = alive(a) && a.clips.find((x) => x.i === +p.i); if (!c) throw fail('ไม่ต้องส่งคลิปนี้แล้ว'); if (c.u !== 'ask') return delta(rev);
+        const first = p.op === 'up' && !a.clips.some((x) => x.u === 'up');
+        if (p.op === 'up') {
+          if (!/^[1-9]\d{0,8}$/.test(String(p.z)) || !Array.isArray(p.url) || !p.url.length || p.url.length > 5) throw fail('ข้อมูลไม่ครบ'); const ext = CLIPF.exec(c.f)[1];
+          if (p.url.some((u, j) => { const n = a.id + '/' + c.i + (j ? '-' + (j + 1) : '') + '.' + ext; return u !== 'demo:' + n && !new RegExp('^https://[a-z0-9]{20}\\.supabase\\.co/storage/v1/object/sign/clip/' + n.replace('.', '\\.') + '\\?token=[A-Za-z0-9._-]{20,}$').test(String(u)); })) throw fail('ลิงก์คลิปไม่ถูกต้อง');
+          Object.assign(c, { u: 'up', z: +p.z, url: clone(p.url) });
+        } else Object.assign(c, { u: 'miss', why: p.why === 'big' ? 'big' : 'gone' });
+        S.rev++; a.rev = S.rev; if (first) a.exp = iso(clock() + 7 * 864e5); keep(); fire(); return delta(rev);
+      },
+      clipDue: async function () { await me(); read(); return (S.CF || []).filter((n) => !clipAt(n)).sort(rank).slice(0, 100); },
+      clipOpen: async function (token, p) {
+        if (!/^[0-9a-f]{64}$/.test(token || '')) throw fail('ลิงก์ไม่ถูกต้อง'); read(); const a = asks().find((x) => x.tok === token);
+        if (!a || a.off) throw fail('ลิงก์นี้ใช้ไม่ได้แล้ว'); if (!alive(a)) throw fail('ลิงก์นี้หมดอายุแล้ว');
+        if (a.clips.filter((c) => c.u === 'up').length > (/^\d{1,2}$/.test(String((p && p.seen) || '')) ? +p.seen : 0)) { a.used_n++; if (a.used_n === 1) { a.used_at = iso(clock()); S.rev++; a.rev = S.rev; } keep(); if (a.used_n === 1) fire(); }
+        const car = a.k.split('|')[0]; return { car, so: a.k.slice(car.length + 1), exp: a.exp, c: a.clips.map((c) => { const x = { i: c.i, s: c.s, t: c.t, u: c.u }; if (c.lab) x.lab = c.lab; if (c.url) x.url = clone(c.url); return x; }) };
+      },
+      files: {
+        put: async (name, blob) => { await me(); read(); if (clipAt(name) !== 'ask') throw fail('ไม่ต้องส่งคลิปนี้แล้ว', '403'); await (await blobs()).set(name, blob); read(); S.CF = (S.CF || []).filter((n) => n !== name).concat(name); keep(); },
+        sign: async (name) => 'demo:' + name, get: async (name) => (await blobs()).get(name),
+        drop: async (names) => { read(); for (const n of names) if (!clipAt(n)) { await (await blobs()).set(n, null); S.CF = (S.CF || []).filter((x) => x !== n); } keep(); },
       },
       opdf: async function (p, rev) {
         const m = await ordMe(CUST); if (!['put', 'get', 'drop'].includes(p.op) || !UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ'); read(); S.PD = S.PD || []; const f = S.PD.find((x) => x.id === p.id);

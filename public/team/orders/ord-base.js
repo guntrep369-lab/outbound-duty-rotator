@@ -22,17 +22,18 @@
 
   async function open(x, o) {
     const own = x.role !== 'logis', M = own ? [] : G.TeamGate.menus(), has = (m) => own || M.includes(m), staff = ['head', 'lead', 'staff'].includes(x.role), demo = x.db.mode !== 'live';
-    const A = { own, demo, role: x.role, head: x.role === 'head', lead: x.role === 'head' || x.role === 'lead', name: G.TeamGate.name(), ords: new Map(), prints: new Map(), pdfs: [], hist: [], at: 0, ic, esc, btn, $, none };
-    A.can = { send: own ? staff : has('send'), best: own ? staff : has('tag'), bi: own ? staff : has('tag'), van: own ? staff : has('truck'), tell: own ? A.lead : has('tell'), act: own && staff }; A.can.see = own || A.can.send || A.can.best || A.can.van; A.can.fix = A.can.see && (own ? staff : true); A.can.print = A.can.best || A.can.van;
+    const A = { own, demo, role: x.role, head: x.role === 'head', lead: x.role === 'head' || x.role === 'lead', name: G.TeamGate.name(), ords: new Map(), prints: new Map(), pdfs: [], hist: [], clips: null, at: 0, ic, esc, btn, $, none };
+    A.can = { send: own ? staff : has('send'), best: own ? staff : has('tag'), bi: own ? staff : has('tag'), van: own ? staff : has('truck'), tell: own ? A.lead : has('tell'), clip: own ? staff : has('clip'), act: own && staff }; A.can.see = own || A.can.send || A.can.best || A.can.van; A.can.fix = A.can.see && (own ? staff : true); A.can.print = A.can.best || A.can.van;
     A.st = C.station('o-' + C.uid().slice(0, 12), 'หน้าออเดอร์'); A.api = G.ScanDB.open(x.db, undefined, demo ? { seed: () => G.ScanDemo.seed() } : {}); A.box = own ? null : A.api.account();
 
     let memo = null, first = true, miss = '';
     const extra = (d) => {
-      if (d.full) { A.ords.clear(); A.prints.clear(); A.pdfs = []; A.hist = []; }
+      if (d.full) { A.ords.clear(); A.prints.clear(); A.pdfs = []; A.hist = []; A.clips = null; }
+      if (d.clips) { if (!A.clips) A.clips = new Map(); d.clips.forEach((r) => { if (r.off) A.clips.delete(r.k); else A.clips.set(r.k, r); }); }
       (d.ords || []).forEach((r) => A.ords.set(r.k, r)); (d.prints || []).forEach((r) => A.prints.set(r.k, r));
       (d.pdfs || []).forEach((f) => { A.pdfs = A.pdfs.filter((y) => y.id !== f.id); if (!f.gone) A.pdfs.push(f); }); (d.hist || []).slice().reverse().forEach((h) => { A.hist = [h].concat(A.hist.filter((y) => y.id !== h.id)); }); A.at = Date.now(); memo = null;
     };
-    const more = (r) => ['ords', 'prints', 'pdfs', 'hist'].some((k) => (r[k] || []).length > 0);
+    const more = (r) => ['ords', 'prints', 'pdfs', 'hist', 'clips'].some((k) => (r[k] || []).length > 0);
     A.y = await G.ScanSync.open({ api: Object.assign({}, A.api, { sync: async (rev, ev) => { try { const r = await A.api.osync(rev, ev); miss = ''; return r; } catch (e) { miss = none(e) ? 'none' : ''; throw e; } } }), box: G.ScanBox.mem(), poll: own ? 45000 : 30000, extra, more,
       change: (why) => { memo = null; if (first && A.y) first = A.y.st().rev === 0; if (A.y) o.change(why); }, refuse: (l) => A.toast(l[0].t + (l[0].s ? ' ' + l[0].s : ''), null, true) });
     A.db = A.y.db; A.now = A.y.now; A.today = () => C.dayOf(A.now()); A.conf = () => A.y.st().conf || {}; A.cartons = () => { const l = A.conf().cartons; return l && l.length ? l : ['S', 'M', 'L', 'XL']; }; A.notes = () => A.y.st().notes || [];

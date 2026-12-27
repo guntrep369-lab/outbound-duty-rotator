@@ -134,7 +134,7 @@
   /** เน็ตหลุดจำลอง: ทุกคำสั่งไปไม่ถึงฐาน */
   function wire(api) {
     const o = Object.assign({}, api, { off: false });
-    ['sync', 'load', 'match', 'conf', 'story', 'find', 'link', 'inbox'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
+    ['sync', 'load', 'match', 'conf', 'story', 'find', 'link', 'inbox', 'clipUp'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
     return o;
   }
 

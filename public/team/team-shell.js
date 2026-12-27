@@ -24,7 +24,7 @@
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
  *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | orders | files | skill | tasks | announce | team | setup · โลจิส: orders | files
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
- *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat']
+ *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat', 'clip']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
@@ -96,7 +96,7 @@
   ] }];
   // บัญชีโลจิส — for = สิทธิ์ที่หัวหน้าติ๊กให้ (team-db.js LOGIS) มีข้อใดข้อหนึ่งก็เห็นเมนูนี้ · ใช้หน้าเดียวกับทีมคลัง
   var LOGIS = [{ name: 'งานส่งของ', items: [
-    { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', 'for': ['stat', 'send', 'tag', 'truck', 'tell'], tip: 'ใบไหนแพ็กแล้ว · เลื่อน / ยกเลิก · พิมพ์ใบ' },
+    { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', 'for': ['stat', 'send', 'tag', 'truck', 'tell', 'clip'], tip: 'ใบไหนแพ็กแล้ว · เลื่อน / ยกเลิก · พิมพ์ใบ' },
     { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', 'for': ['send', 'tag'], tip: 'วางไฟล์ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);

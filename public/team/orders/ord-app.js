@@ -11,7 +11,7 @@
 
   const C = G.ScanCore, O = G.OrdCore, V = G.ScanView, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60;
   const st = { day: '', car: '', view: 'all', q: '', sel: new Set(), more: STEP, open: '', from: '' };
-  let A = null, P = null, fx = null, job = null, tale = null, found = null, boxed = null, qt = 0;
+  let A = null, P = null, W = null, fx = null, job = null, tale = null, found = null, boxed = null, qt = 0;
 
   const tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', files = (h) => '../files/' + G.TeamGate.q() + (h || ''), by = (k) => A.view().by.get(k), dm = (d) => (d ? C.dm(d) : 'ยังไม่รู้วัน'), left = (m) => (m >= 60 ? Math.floor(m / 60) + ' ชม. ' : '') + (m % 60 || m < 60 ? (m % 60) + ' นาที' : '');
   const its = (l) => l.map((i) => esc(i.n) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · '), day = () => st.day || A.today(), isVan = () => st.car === O.VAN && !st.q && !st.from && A.can.see, ISO = (o, iso) => { const t = Date.parse(iso); return Date.parse(o.in_at) === t || (!!o.hold && Math.abs(Date.parse(o.at0) - t) < 2000); };
@@ -123,7 +123,8 @@
       (o.bx.length ? '<section><h3>' + (o.bx.length > 1 ? o.bx.length + ' กล่อง ต้องไปด้วยกัน' : 'ของในกล่อง') + '</h3>' + o.bx.map(box).join('') + (o.car === O.BI && A.can.fix && o.left && !o.ok && !o.busy ? btn('rebox', 'จัดกล่องใหม่', k) : '') + '</section>' : o.items.length ? '<section><h3>ของ</h3><div class="bx">' + o.items.map((x) => '<p><span>' + esc(x.n) + (x.s ? '<small class="mu c">' + esc(V.cd(x.s)) + '</small>' : '') + '</span><b>' + (x.q ? '×' + x.q : '?') + '</b></p>').join('') + '</div></section>' : '') +
       (c.length ? '<section><h3>ผู้รับ</h3>' + c.map((x) => '<p class="to"><b>' + esc(x.cust || 'ไม่มีชื่อ') + '</b> ' + x.phones.map((t) => '<a href="tel:' + esc(t.replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a>').join(' ') + '<br>' + esc(x.addr || 'ไม่มีที่อยู่') + (x.at ? '<br>นัด ' + esc(x.at) : '') + (x.cod ? '<br><b>เก็บเงินปลายทาง ' + x.cod.toLocaleString('en-US') + ' บาท</b>' : '') + x.pays.concat(x.notes).map((t) => '<br>' + esc(t)).join('') + '</p>').join('') + (A.can.fix && o.live && o.L.length ? btn('addr', 'แก้ผู้รับ', k) : '') + '</section>' : '') +
       (old.length ? '<section><h3>ใบก่อนหน้า</h3>' + old.map((u) => '<p class="to"><span class="c">' + esc(u.code) + '</span> ' + (u.at ? 'แพ็กแล้ว ' + C.dm(C.dayOf(u.at)) + ' ' + C.hm(u.at) : V.status(u)[1]) + '</p>').join('') + '</section>' : '') +
-      '<section style="border:0">' + (tl.length ? '<h3>เรื่องที่เกิดขึ้น</h3>' : '') + '<ul class="tl">' + tl.map((e) => '<li><time>' + (C.dayOf(e.t) === A.today() ? '' : C.dm(C.dayOf(e.t)) + ' ') + C.hm(e.t) + '</time><span>' + e.h + '</span></li>').join('') + '</ul>' + (A.own && tale && tale.k === o.k && tale.clip ? '<a class="btn sm" style="margin-top:10px" href="../scan/' + G.TeamGate.q() + '#story=' + encodeURIComponent(tale.clip) + '">ดูวิดีโอตอนแพ็ก</a> ' : '') + (A.own && done ? '<a class="btn sm" style="margin-top:10px" href="../shiftlog/' + G.TeamGate.q() + '#err=' + encodeURIComponent(o.so) + '">ลูกค้าได้ของผิด จดลงสมุดกะ</a>' : '') + '</section></div>';
+      W.html(o, tale) +
+      '<section style="border:0">' + (tl.length ? '<h3>เรื่องที่เกิดขึ้น</h3>' : '') + '<ul class="tl">' + tl.map((e) => '<li><time>' + (C.dayOf(e.t) === A.today() ? '' : C.dm(C.dayOf(e.t)) + ' ') + C.hm(e.t) + '</time><span>' + e.h + '</span></li>').join('') + '</ul>' + (!A.clips && A.own && tale && tale.k === o.k && tale.clip ? '<a class="btn sm" style="margin-top:10px" href="../scan/' + G.TeamGate.q() + '#story=' + encodeURIComponent(tale.clip) + '">ดูวิดีโอตอนแพ็ก</a> ' : '') + (A.own && done ? '<a class="btn sm" style="margin-top:10px" href="../shiftlog/' + G.TeamGate.q() + '#err=' + encodeURIComponent(o.so) + '">ลูกค้าได้ของผิด จดลงสมุดกะ</a>' : '') + '</section></div>';
   }
   /** ไฟล์เข้า พิมพ์ใบ แจ้งยกเลิก แพ็ก · คลังเห็นทุกครั้งที่ยิง โลจิสเห็นแค่แพ็กเสร็จ ไม่มีชื่อน้อง */
   function story(o) {
@@ -136,7 +137,7 @@
   }
   async function tell(o) {
     const sg = [o.k, o.ok, o.st, o.L.length, o.in_at].join('|'); if (!A.own || !o.L.length || (tale && tale.sg === sg)) return; tale = { k: o.k, sg, ev: null, clip: '' };
-    try { const l = await Promise.all(o.L.slice(0, 8).map((u) => A.api.story(u.id).then((r) => r.ev.map((e) => Object.assign({ l: u.id }, e))))); if (!tale || tale.sg !== sg) return; tale.ev = l.reduce((a, b) => a.concat(b), []).sort((a, b) => Date.parse(a.t) - Date.parse(b.t)); const c = tale.ev.find((e) => e.k === 'clip'); tale.clip = c ? c.l : ''; put('o-dr', drawer()); } catch (e) { /* เน็ตหลุด: โชว์เท่าที่รู้ */ }
+    try { const l = await Promise.all(o.L.slice(0, 8).map((u) => A.api.story(u.id).then((r) => r.ev.map((e) => Object.assign({ l: u.id }, e))))); if (!tale || tale.sg !== sg) return; tale.ev = l.reduce((a, b) => a.concat(b), []).sort((a, b) => Date.parse(a.t) - Date.parse(b.t)); const c = tale.ev.find((e) => e.k === 'clip'); tale.clip = c ? c.l : ''; put('o-dr', drawer()); W.mount(); } catch (e) { /* เน็ตหลุด: โชว์เท่าที่รู้ */ }
   }
 
   /* ══ วาด ══ */
@@ -147,7 +148,7 @@
   }
   function paint() {
     A.state(); if (A.missing()) { put('o-list', '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'); return; } if (!A.ready()) return;
-    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); const r = rows(); days(); put('o-tiles', tiles(base())); put('o-note', notes(r) + vanAsk()); put('o-list', list(r)); put('o-pick', pick()); put('o-dr', drawer()); const o = st.open && by(st.open); if (o) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; P.draw();
+    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); const r = rows(); days(); put('o-tiles', tiles(base())); put('o-note', notes(r) + vanAsk()); put('o-list', list(r)); put('o-pick', pick()); put('o-dr', drawer()); W.mount(); const o = st.open && by(st.open); if (o) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; P.draw();
   }
   function vanAsk() { if (!isVan()) return ''; const l = P.issues().filter((x) => x.l.length && !['phone', 'addr'].includes(x.k)); return l.length ? '<details class="strip wr"><summary><b>รถบริษัท เรื่องที่ควรดู ' + l.length + '</b></summary>' + l.map((x) => '<p>' + esc(x.t) + ' <span class="c" style="white-space:normal">' + x.l.slice(0, 12).map(esc).join(' ') + (x.l.length > 12 ? ' …' : '') + '</span></p>').join('') + '</details>' : ''; }
 
@@ -236,7 +237,7 @@
   function search(v, tick) { st.q = v.trim(); st.more = STEP; found = null; if (!st.q) { paint(); return; } const f = O.find(A.view().list, st.q); if (tick && f && f.many) { st.sel.clear(); f.hit.forEach((o) => { if (o.st !== 'erp') st.sel.add(o.k); }); } paint(); }
   function events() {
     D.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a] || P.act[b.dataset.a]; if (f && b.type !== 'checkbox') f(b.dataset, b); return; }
+      const b = e.target.closest && e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a] || P.act[b.dataset.a] || W.act[b.dataset.a]; if (f && b.type !== 'checkbox') f(b.dataset, b); return; }
       const r = e.target.closest && e.target.closest('tr[data-o]'); if (r && e.target.type !== 'checkbox' && !(e.target.closest('td.k')) && !String(G.getSelection() || '')) ACT.open({ k: r.dataset.o }); else if (r && e.target.closest('td.k') && e.target.type !== 'checkbox') { const c = r.querySelector('input'); if (c) c.click(); }
     });
     D.addEventListener('change', (e) => {
@@ -258,6 +259,7 @@
 
   async function boot(x) {
     A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else if (P) paint(); } }); P = G.OrdDocs.create(A, { day, list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, done: () => { A.stale(); paint(); } });
+    W = G.OrdClip.create(A, { paint, open: (k) => { st.open = k; tale = null; paint(); } }); if (A.can.act) setTimeout(() => G.ScanClip.sweep(A.api), 6000);
     $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); G.addEventListener('hashchange', () => { route(); paint(); });
     if (!A.ready() && !A.missing()) put('o-list', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');
     setInterval(() => { if (!D.hidden) paint(); }, 60000);

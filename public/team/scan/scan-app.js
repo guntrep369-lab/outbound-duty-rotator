@@ -13,7 +13,7 @@
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
   const VIEWS = ['scan', 'pick', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
-  const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
+  const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, send: null, CARS, $, esc };
   const Dev = G.ScanDev; let chk = null, checking = false, safe = false, met = false;      // met = รู้แล้วว่าต่อเน็ตได้หรือไม่ได้
   let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
 
@@ -81,7 +81,8 @@
     if (s.net === 'off' && !s.rev) out.push(['warn', 'ต่อเน็ตไม่ได้ เครื่องนี้ยังไม่มีรายการใบ', '']);
     if (A.view === 'scan' && A.can) {
       if (!Snd.ready()) out.push(['warn', 'เสียงยังไม่เปิด', '<button type="button" class="btn sm" data-act="wake">แตะเพื่อเปิดเสียง</button>']);
-      if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
+      if (A.send && A.send.need()) out.push(['warn', 'มีคนขอคลิปจากคอมนี้', '<button type="button" class="btn sm" data-act="clipdir">' + (c.disk === 'none' ? 'เลือกโฟลเดอร์วิดีโอ' : 'อนุญาตโฟลเดอร์') + '</button>']);
+      else if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
     }
     /* แถบแดงชั่วโมงแรก หลังจากนั้นอยู่ในแท็บต้องจัดการของหน้าออเดอร์ */
     const pl = A.can ? pulls().filter((n) => A.now() - C.ms(n.at) < 36e5) : []; if (pl.length) out.push(['bad', 'โลจิสเพิ่งแจ้งหยุด <b class="sc-code">' + pl.slice(0, 3).map((n) => esc(n.c)).join(', ') + '</b>' + (pl.length > 3 ? ' และอีก ' + (pl.length - 3) : '') + ' <b>ดึงกล่องออก</b>', '<a class="btn sm" href="' + ORD() + '#need">ดู</a>']);
@@ -203,6 +204,7 @@
     many: (b) => askMany(b.dataset.k), tick: (b) => { A.close(); react(C.tick(A.db, A.st, b.dataset.id, b.dataset.k || '', A.now())); }, take: (b) => react(C.take(A.db, A.st, b.dataset.id, A.now())), resume: (b) => { A.close(); byHand(() => react(C.take(A.db, A.st, b.dataset.id, A.now()))); }, pick: (b) => react(C.pick(A.db, A.st, b.dataset.id, A.now())),
     slot: askSlot, lift: (b) => { A.close(); react(C.lift(A.db, A.st, +b.dataset.n, b.dataset.w, A.now())); }, one: (b) => { const u = C.byId(A.db, b.dataset.id); A.go('scan'); if (u && A.st.mode === 'check') A.scan(u.code); }, drop: () => A.scan('CMD-REDO'), match: (b) => head.match(b.dataset.code),
     here: () => { try { G.sessionStorage.setItem('wms:scan:steal', '1'); } catch (e) { /* ไม่มีก็แค่ต้องกดอีกครั้ง */ } G.location.reload(); },
+    clipdir: async () => { await A.cam.ask(); A.send.check(); A.paint(); },
     camon: () => { A.cam.set({ on: true }); ACT.camfix(); },
     camfix: async () => { const c = A.cam.st(); if (!c.src && !await A.cam.start(A.demo ? 'demo' : 'real')) return; const n = A.cam.st(); if (n.disk !== 'ok') await (n.disk === 'ask' ? A.cam.ask() : A.cam.pick()); A.paint(); },
     wide: () => { const on = !root.classList.contains('sc-wide'); root.classList.toggle('sc-wide', on); try { if (on) root.requestFullscreen(); else if (D.fullscreenElement) D.exitFullscreen(); } catch (e) { /* เต็มจอไม่ได้ก็แค่ซ่อนเมนู */ } },
@@ -245,12 +247,15 @@
     A.boxName = 'wms-team-scan' + (A.demo ? '-demo' : '') + ':' + A.st.id;
     const box = A.box = await G.ScanBox.open(A.boxName), size = (k) => C.prod(A.db, k).size || 0;
     A.y = await G.ScanSync.open({ api: A.api, box,
-      change: (why) => { if (!A.y || !A.cam) return; const r = why === 'data' && mine ? C.settle(A.db, A.st, A.now()) : null; if (r) react(r); else A.paint(); },
+      change: (why) => { if (!A.y || !A.cam) return; const r = why === 'data' && mine ? C.settle(A.db, A.st, A.now()) : null; if (r) react(r); else A.paint(); if (why === 'data' && A.send) A.send.check(); },
       refuse: (l) => { notes = l.concat(notes.filter((n) => !l.some((m) => m.id === n.id))).slice(0, 20); keep(); Snd.play('warn'); A.paint(); } });
     notes = (await box.get('notes').catch(() => null)) || [];
     A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { if (A.st.typed && ['open', 'resume', 'take', 'ok'].includes(e.k)) e.x = Object.assign({}, e.x, { typed: 1 }); on(e); bag.push(e); };
-    A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => A.paint(),
+    A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => { A.paint(); if (A.send) A.send.check(); },
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
+    /* มีคนขอคลิปในหน้าออเดอร์: เครื่องที่มีไฟล์ส่งขึ้นเองอยู่ข้างหลัง คนที่แพ็กไม่ต้องทำอะไร */
+    const ok = () => mine && A.can && A.y.st().net === 'on'; A.send = G.ScanClip.sender({ api: A.api, asks: () => A.y.st().asks || [], cam: A.cam, me: () => A.st.id, run: (f) => A.y.run(f), ready: ok, change: () => A.paint() });
+    setInterval(() => A.send.check(), 2e4); setInterval(() => { if (ok()) G.ScanClip.sweep(A.api); }, 108e5);
     head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A);
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
@@ -272,7 +277,7 @@
     Dev.ready().then((ok) => { safe = ok && box.mode === 'idb'; });      // เปิดใหม่ได้แม้ไม่มีเน็ต งานค้างก็อยู่ในเครื่อง = ปิดหน้าได้ไม่ต้องถาม
     setInterval(() => { tick(); lamp.tick(); }, 500);
     if (A.can && !A.st.name && !$('sc-dlg').open) askStation(true);
-    if (mine) A.y.flush().then(() => { met = true; A.paint(); if (A.can && A.y.st().net === 'on') setTimeout(() => Dev.save().then((ok) => { safe = ok && box.mode === 'idb'; }), 3000); if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
+    if (mine) A.y.flush().then(() => { met = true; A.paint(); if (A.can && A.y.st().net === 'on') setTimeout(() => { Dev.save().then((ok) => { safe = ok && box.mode === 'idb'; }); G.ScanClip.sweep(A.api); }, 3000); A.send.check(); if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
     A.cam.auto();
   }
   G.ScanApp = A;

@@ -34,8 +34,8 @@ describe('ทั้งสองหน้า', () => {
     const w = [...src.matchAll(/(local|session)Storage\.setItem\((\w+)/g)].map((m) => m[1] + ':' + m[2]); expect(w).toEqual(['local:SET']); expect(docs).toMatch(/SET = 'wms:team:/); expect(src).not.toMatch(/fetch\(|XMLHttp|sendBeacon/);
   });
   it('ชื่อเมนูที่หัวหน้าติ๊กคุมสิทธิ์ตรงกับประตู · คลังทำได้เองทุกอย่างโดยไม่ต้องรอโลจิส · คนดูอย่างเดียวทำอะไรไม่ได้', () => {
-    expect(base).toContain("send: own ? staff : has('send')"); expect(base).toContain("van: own ? staff : has('truck')"); expect(base).toContain("tell: own ? A.lead : has('tell')"); expect(base).toContain('act: own && staff');
-    const gate = read('team-gate.js'), db = read('team-db.js'), ids = [...db.match(/LOGIS_IDS = \[[^\]]*\];/)[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]); expect(ids.sort()).toEqual(['send', 'stat', 'tag', 'tell', 'truck']); ids.forEach((m) => expect(gate, m).toContain("'" + m + "'"));
+    expect(base).toContain("send: own ? staff : has('send')"); expect(base).toContain("van: own ? staff : has('truck')"); expect(base).toContain("tell: own ? A.lead : has('tell')"); expect(base).toContain('act: own && staff'); expect(base).toContain("clip: own ? staff : has('clip')");
+    const gate = read('team-gate.js'), db = read('team-db.js'), ids = [...db.match(/LOGIS_IDS = \[[^\]]*\];/)[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]); expect(ids.sort()).toEqual(['clip', 'send', 'stat', 'tag', 'tell', 'truck']); ids.forEach((m) => expect(gate, m).toContain("'" + m + "'"));
   });
   it('ไม่มีตัวเลขแยกรายคน · เตือนไม่ทันรถนับทั้งทีม', () => { expect(bare(src)).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); expect(PAGE.orders.js).toContain('p = C.pace(A.db.L, A.now()); if (!p.hour) return o;'); });
 });

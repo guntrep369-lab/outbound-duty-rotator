@@ -2865,7 +2865,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('req-tb').innerHTML = lists.requests.map(function (q) {
       var lgs = !!lists.logis && /โลจิส|logis/i.test(q.name);      // พิมพ์ชื่อมาว่าโลจิส = เลือกให้เลย
       return '<tr data-u="' + esc(q.user_id) + '"' + (lgs ? ' class="lg"' : '') + '><td class="m-nm">' + esc(q.name) + '</td><td class="m-em">' + esc(q.email) + '</td><td class="tm-faint m-act">' + when(q.at) + '</td>' +
-        '<td class="m-emp" data-l="' + (lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ') + '">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + lgTicks(T.LOGIS_IDS) + '</td>' +
+        '<td class="m-emp" data-l="' + (lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ') + '">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + lgTicks(T.LOGIS_IDS.filter(function (k) { return k !== 'clip'; })) + '</td>' +
         '<td data-l="ให้สิทธิ์">' + roleSelect(lgs ? 'logis' : 'staff', 'data-f="role"', !!lists.logis) + '</td>' +
         '<td class="m-ok"><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
     }).join('');

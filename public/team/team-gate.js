@@ -15,7 +15,7 @@
  * window.TeamGate
  *   ready   Promise<{db, role, member, logis}> — ได้เมื่อต่อฐานได้ (TeamSync รอตัวนี้) · logis = {name, menus} เมื่อ role เป็น 'logis'
  *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย" · พนักงาน = ชื่อเล่นในตารางกะ)   role()  head | lead | staff | viewer | logis
- *   menus() สิทธิ์ที่เปิดให้ (โลจิส: stat | send | tag | truck | tell)
+ *   menus() สิทธิ์ที่เปิดให้ (โลจิส: stat | send | tag | truck | tell | clip)
  *   emp()   พนักงาน: ชื่อเต็มในตารางกะ (name ใน roster/employees) · คนที่ไม่ได้ผูก = ''
  *   demo()  โหมดซ้อม   q()  '?team=demo' ในโหมดซ้อมบังคับ ไว้ต่อท้ายลิงก์   signOut()
  */
@@ -23,7 +23,7 @@
   'use strict';
 
   var CACHE = 'wms:team:me';
-  var LOGIS_PAGES = { orders: ['stat', 'send', 'tag', 'truck', 'tell'], files: ['send', 'tag'] };   // หน้า → สิทธิ์ที่เปิดหน้านี้ได้ (มีข้อใดข้อหนึ่ง)
+  var LOGIS_PAGES = { orders: ['stat', 'send', 'tag', 'truck', 'tell', 'clip'], files: ['send', 'tag'] };   // หน้า → สิทธิ์ที่เปิดหน้านี้ได้ (มีข้อใดข้อหนึ่ง)
   var doc = G.document, html = doc.documentElement;
   var script = doc.currentScript;
   var page = (script && script.getAttribute('data-page')) || '', quick = !!(script && script.hasAttribute && script.hasAttribute('data-quick'));

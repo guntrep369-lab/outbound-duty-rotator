@@ -35,8 +35,8 @@
   var ROLES = ['head', 'lead', 'staff', 'viewer'];
   var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
   /** เมนูของบัญชีโลจิส ตามลำดับที่ขึ้น (check ใน team_logis) */
-  var LOGIS = [{ ids: ['stat'], label: 'ดูออเดอร์' }, { ids: ['send'], label: 'วางไฟล์' }, { ids: ['tag', 'truck'], label: 'พิมพ์ใบ' }, { ids: ['tell'], label: 'เลื่อน / ยกเลิก' }];      // ช่องติ๊กของหัวหน้า → สิทธิ์ที่เก็บในฐาน
-  var LOGIS_IDS = ['send', 'tag', 'truck', 'tell', 'stat'];
+  var LOGIS = [{ ids: ['stat'], label: 'ดูออเดอร์' }, { ids: ['send'], label: 'วางไฟล์' }, { ids: ['tag', 'truck'], label: 'พิมพ์ใบ' }, { ids: ['tell'], label: 'เลื่อน / ยกเลิก' }, { ids: ['clip'], label: 'ขอคลิป' }];      // ช่องติ๊กของหัวหน้า → สิทธิ์ที่เก็บในฐาน
+  var LOGIS_IDS = ['send', 'tag', 'truck', 'tell', 'stat', 'clip'];
   /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
   function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
   function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
