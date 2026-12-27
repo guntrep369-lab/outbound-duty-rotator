@@ -409,7 +409,12 @@
         if (r.error) throw fail(thai(r.error));
         return id;
       },
-      session: async function () { var r = await c.auth.getSession(); return sess(r.data && r.data.session); },
+      /** strict: ต่ออายุล็อกอินไม่ได้เพราะเน็ตหลุด = โยนว่าเน็ตหลุด ไม่ใช่ตอบว่ายังไม่ล็อกอิน (team-gate.js) */
+      session: async function (strict) {
+        var r = await c.auth.getSession(), s = sess(r.data && r.data.session);
+        if (!s && strict && r.error && r.error.name === 'AuthRetryableFetchError') throw fail('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง');
+        return s;
+      },
       me: function () { return rpc('team_me'); },
       claimHead: function (name) { return rpc('team_claim_first_head', { p_name: name }); },
       request: function (name) { return rpc('team_request', { p_name: name }); },

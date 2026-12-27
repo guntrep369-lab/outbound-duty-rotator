@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
 <script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<!-- เครื่องที่ใช้ยิงอย่างเดียว (ตั้งในหน้ายิงตรวจ): เปิดแอปแล้วไปหน้ายิงเลย -->
+<script>(function(){try{var q=location.search,d=q==='?team=demo';if((d||!q)&&!location.hash&&localStorage.getItem('wms:team:'+(d?'demo:':'')+'scan:gun')==='1')location.replace('scan/'+q)}catch(e){}})()</script>
 <title>Outbound Team — แอปของทีม</title>
 <!-- แอปทีมมีไอคอนน้องกล่องของตัวเอง (ไม่ใช่โลโก้ WMS) · ติดตั้งบนมือถือได้ด้วย manifest.webmanifest -->
 <link rel="icon" type="image/png" sizes="32x32" href="app-icon-32.png">

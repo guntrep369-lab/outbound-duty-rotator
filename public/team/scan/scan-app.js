@@ -14,13 +14,14 @@
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
   const VIEWS = ['scan', 'pick', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
+  const Dev = G.ScanDev; let chk = null, checking = false, safe = false, met = false;      // met = รู้แล้วว่าต่อเน็ตได้หรือไม่ได้
   let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
 
   /* ══ เล็ก ๆ ══ */
   A.now = () => (A.y ? A.y.now() : Date.now());
   A.today = () => C.dayOf(A.now());
   /** วาดเฉพาะตอนเปลี่ยนจริง */
-  const put = (id, h) => { const e = $(id); if (e.shown !== h) { e.shown = h; e.innerHTML = h; } };
+  const put = (id, h) => { const e = $(id); if (e.shown === h) return false; e.shown = h; e.innerHTML = h; return true; };
   /* นิ้วกดปุ่มค้างอยู่ห้ามวาดทับ ไม่งั้นปุ่มถูกเปลี่ยนตัวก่อนปล่อยนิ้ว การกดหาย · ผลยิงวาดทันทีเสมอ */
   let held = 0, late = false;
   const letGo = () => { if (!held) return; clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 0); };
@@ -45,7 +46,7 @@
   function shelve() { const w = { mode: A.st.mode, slots: C.shelf(A.st) }, s = JSON.stringify(w); if (s === shelved) return; shelved = s; A.box.set('wall', w).catch(() => {}); }
   function busy() { const v = A.st.view || {}; return !!(A.st.wall.some(Boolean) && A.st.mode === 'wall' || A.st.cur || A.st.lock || A.st.hand.length || v.k === 'done' || v.k === 'warn'); }
   function react(r) {
-    shelve();
+    shelve(); lamp.hit();
     if (A.cam) A.cam.feed(bag.splice(0), A.st); else bag = [];
     if (r.stop || !A.st.lock) Snd.hush();
     Snd.play(r.sound, r.step); Snd.say(r.say);
@@ -75,7 +76,7 @@
   function strips() {
     const s = A.y.st(), c = A.cam.st(), out = [];
     if (!mine) out.push(['bad', 'หน้ายิงของเครื่องนี้เปิดอยู่ในแท็บอื่น', '<button type="button" class="btn sm" data-act="here">ใช้แท็บนี้</button>']);
-    if (s.net === 'auth') out.push(['bad', 'หลุดจากระบบ ' + (s.wait ? 'ค้างส่ง ' + s.wait + ' ของยังอยู่ในเครื่อง' : ''), '<a class="btn sm" href="../' + G.TeamGate.q() + '">ล็อกอินใหม่</a>']);
+    if (s.net === 'auth') out.push(['bad', 'หลุดจากระบบ ' + (s.wait ? 'ค้างส่ง ' + s.wait + ' ของยังอยู่ในเครื่อง' : ''), '<a class="btn sm" href="../' + (G.TeamGate.q() || '?') + (G.TeamGate.q() ? '&' : '') + 'next=scan">ล็อกอินใหม่</a>']);
     else if (s.msg) out.push(['warn', esc(s.msg), '']);
     if (s.net === 'off' && !s.rev) out.push(['warn', 'ต่อเน็ตไม่ได้ เครื่องนี้ยังไม่มีรายการใบ', '']);
     if (A.view === 'scan' && A.can) {
@@ -89,7 +90,7 @@
   }
   /** โลจิสแจ้งหยุดใบที่แพ็กไปแล้ว ยังไม่มีใครดึงกล่อง */
   const pulls = () => head.told('pull');
-  function netText() { const s = A.y.st(); return s.net === 'auth' ? ['bad', 'ต้องล็อกอินใหม่'] : s.net === 'off' ? ['warn', s.wait ? 'เน็ตหลุด ค้างส่ง ' + s.wait : 'เน็ตหลุด'] : s.wait > 3 ? ['warn', 'กำลังส่ง ' + s.wait] : ['ok', 'ออนไลน์']; }
+  function netText() { const s = A.y.st(); return !met && s.net === 'on' ? ['warn', 'กำลังต่อเน็ต'] : s.net === 'auth' ? ['bad', 'ต้องล็อกอินใหม่'] : s.net === 'off' ? ['warn', s.wait ? 'เน็ตหลุด ค้างส่ง ' + s.wait : 'เน็ตหลุด'] : s.wait > 3 ? ['warn', 'กำลังส่ง ' + s.wait] : ['ok', 'ออนไลน์']; }
   function side() {
     const conf = A.y.st().conf, all = C.byTruck(C.lanes(A.db, CARS, A.today()), conf.trucks), some = all.filter((x) => x.total || x.old), l = some.length ? some : all, name = A.st.name, ev = [], got = {};
     A.db.ev.slice(-200).reverse().forEach((e) => { if ((e.k === 'done' && !e.no) || e.k === 'hold' || C.BAD.includes(e.k)) { ev.push({ t: C.ms(e.t), k: e.k, l: e.l }); if (e.k === 'done') got[e.l] = 1; } });
@@ -110,6 +111,11 @@
     if (!A.demo) return; const b = $('sc-sim'); b.hidden = false;
     put('sc-sim', '<b>กดแทนการยิง</b>' + G.ScanDemo.sims(A.db, A.st).map((x) => '<button type="button" class="btn sm" data-scan="' + esc(x[1]) + '">' + esc(x[0]) + '</button>').join('') + '<span class="sp"></span><button type="button" class="btn sm" data-act="wire">' + (A.api.off ? 'เน็ตกลับมา' : 'ลองเน็ตหลุด') + '</button><a class="btn sm" target="_blank" rel="noopener" href="?team=demo&amp;stn=' + (A.st.id === 'demo-2' ? 1 : 2) + '">เปิดอีกเครื่อง</a><button type="button" class="btn sm" data-act="fresh">เริ่มข้อมูลใหม่</button>');
   }
+  /** ของยาวเกินจอเล็ก: เพิ่งยิง = ให้เห็นแถว / ช่องที่ยิง · วาดใหม่เพราะเรื่องอื่น = อยู่ที่เดิมที่เลื่อนไว้ */
+  function seat(y) {
+    const b = D.querySelector('#sc-stage .sc-body'), n = b && pop && b.querySelector('.now,.sc-sl.t'); if (!b) return; if (!pop) b.scrollTop = y; if (!n) return;
+    const r = n.getBoundingClientRect(), q = b.getBoundingClientRect(); if (r.bottom > q.bottom) b.scrollTop += r.bottom - q.bottom + 8;
+  }
   /** วาดเฉพาะหน้าที่เปิดอยู่ · งานเดียวที่เรียกหลังทุกอย่างเปลี่ยน */
   A.paint = function (now) {
     if (!A.y || !A.cam) return;
@@ -120,7 +126,7 @@
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');
     strips();
-    if (A.view === 'scan') { if (pop) $('sc-stage').shown = ''; put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length })); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else head.paint(A.view);
+    if (A.view === 'scan') { const o = D.querySelector('#sc-stage .sc-body'), y = o ? o.scrollTop : 0; if (pop) $('sc-stage').shown = ''; if (put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length }))) seat(y); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else head.paint(A.view);
   };
 
   A.go = function (v, keep) {
@@ -141,7 +147,9 @@
     const used = new Set(A.db.L.filter((u) => u.open && u.open !== A.st.id).map((u) => u.open_by));
     A.dlg('เครื่องนี้คือเครื่องไหน', '<div class="sc-pick">' + NAMES.map((n) => '<button type="button" class="btn big" data-stn="' + n + '"' + (n === A.st.name ? ' aria-pressed="true"' : '') + '>' + n + (used.has(n) ? '<small>มีเครื่องอื่นใช้อยู่</small>' : '') + '</button>').join('') + '</div><label class="sc-f">ชื่ออื่น<input class="inp" id="sc-stnx" data-typed maxlength="20" autocomplete="off" value="' + esc(NAMES.includes(A.st.name) ? '' : A.st.name) + '"></label><div class="sc-row"><button type="button" class="btn pri" data-act="stnx">ใช้ชื่อนี้</button></div>' + (first ? '<p class="muted">ชื่อนี้ขึ้นในประวัติใบ ว่าตรวจที่เครื่องไหน เปลี่ยนทีหลังได้</p>' : ''));
   }
-  function setStation(n) { n = String(n || '').trim().slice(0, 20); if (!n) { G.fieldErr('#sc-stnx', 'ใส่ชื่อเครื่อง'); return; } A.st.name = n; if (!A.fixed) store(STN, { id: A.st.id, name: n }); A.close(); A.paint(); if (reader) reader.focus(); }
+  function setStation(n, picked) { n = String(n || '').trim().slice(0, 20); if (!n) { G.fieldErr('#sc-stnx', 'ใส่ชื่อเครื่อง'); return; } A.st.name = n; if (!A.fixed) store(STN, { id: A.st.id, name: n }); A.close(); A.paint(); if (picked && Dev.small() && !Dev.asked()) askGun(); else if (reader) reader.focus(); }
+  /** ถามครั้งเดียวต่อเครื่อง เฉพาะจอเล็ก · เปลี่ยนทีหลังได้ที่ตั้งค่า */
+  function askGun() { A.dlg('เครื่องนี้ใช้ทำอะไร', '<div class="sc-gun1"><button type="button" class="btn big" data-act="gun" data-on="1">ยิงอย่างเดียว<small>เปิดแอปแล้วเข้าหน้ายิงเลย ไม่มีเมนูอื่น</small></button><button type="button" class="btn big" data-act="gun" data-on="">ใช้หน้าอื่นด้วย<small>เช่นมือถือของตัวเอง</small></button></div>'); }
   function askType() { A.dlg('พิมพ์เลขเอง', '<p class="muted">ใช้ตอนบาร์โค้ดขาดหรือเลอะ ต้องพิมพ์ให้ครบทุกตัว</p><form id="sc-tf"><input class="inp sc-code" id="sc-tv" data-typed autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="เลขบนบาร์โค้ด"><div class="sc-row"><button class="btn pri big">ตกลง</button></div></form>'); $('sc-tv').focus(); }
   function askMany(k) {
     const u = C.cur(A.db, A.st); if (!u) return; const r = C.rem(u, k);
@@ -161,6 +169,7 @@
 
   /* ══ ลองเครื่องยิง ══ */
   function drawTest() {
+    drawDev();
     const t = tests[0], bad = t && G.ScanKey.kindOf(t.code) === 'อ่านเพี้ยน', K = G.ScanKey, v = $('t-verd'), r = t && C.resolve(A.db, t.code);
     const is = { label: 'ใบปะหน้าในระบบ', item: 'สินค้าในระบบ', cmd: 'บาร์โค้ดคำสั่ง', carton: 'ขนาดกล่อง', half: 'อ่านไม่ครบ', double: 'อ่านติดกันสองตัว', nolabel: 'หน้าตาเหมือนใบ แต่ไม่อยู่ในไฟล์', unknown: 'ยังไม่รู้จักในระบบ', slot: 'ป้ายช่อง' };
     v.className = 'sc-verd' + (t ? bad ? ' bad' : ' ok' : '');
@@ -173,13 +182,23 @@
       $('t-slots').innerHTML = Array.from({ length: C.SLOTS }, (_, i) => String(i + 1).padStart(2, '0')).map((n) => '<div class="sc-bc slot"><b>' + +n + '</b>' + K.bar('SLOT-' + n) + '<small class="sc-code">SLOT-' + n + '</small></div>').join('');
     }
   }
+  /** เช็กเครื่องนี้: กดครั้งเดียว บอกทุกเรื่องที่ทำให้ยิงไม่ได้ พร้อมวิธีแก้ (กติกาใน scan-dev.js) */
+  async function checkup() {
+    if (checking) return; checking = true; drawDev();
+    try { chk = await Dev.look({ snd: async () => { const ok = await Snd.wake(); if (ok) Snd.play('bad'); return ok; }, net: () => A.y.flush().then(() => A.y.st().net), idb: A.box.mode === 'idb' }); } finally { checking = false; drawDev(); A.paint(); if (reader) reader.focus(); }
+  }
+  function drawDev() {
+    const l = chk && Dev.check(chk), v = l && Dev.tell(l), I = { ok: '✓', warn: '!', bad: '✕' };
+    put('t-dev', '<h3>เช็กเครื่องนี้ <button type="button" class="btn sm pri" data-act="check"' + (checking ? ' disabled' : '') + '>' + (checking ? 'กำลังเช็ก' : l ? 'เช็กอีกครั้ง' : 'เช็กเลย') + '</button></h3>' + (!l ? '<p class="muted pad">กดครั้งเดียว บอกว่าเสียง เน็ต และเบราว์เซอร์ของเครื่องนี้พร้อมไหม จะมีเสียงเตือนดัง 1 ครั้ง</p>' :
+      '<div class="sc-dev"><div class="sc-verd ' + v[0] + '" role="status">' + v[1] + '</div>' + l.slice().sort((a, b) => 'bad warn ok'.indexOf(a[0]) - 'bad warn ok'.indexOf(b[0])).map((x) => '<div class="sc-rw"><i class="' + x[0] + '" aria-hidden="true">' + I[x[0]] + '</i><b>' + x[1] + '</b><span class="tx' + (x[0] === 'ok' ? '' : ' ' + x[0]) + '">' + esc(x[2]) + '</span></div>').join('') + '<p class="muted pad">จอ ' + chk.size + (chk.ver ? ' · Chrome ' + chk.ver : '') + ' · เสียงดังพอไหมกับสั่นไหม ต้องฟังและจับเอง</p></div>'));
+  }
   async function copy(t, ok) { try { await G.navigator.clipboard.writeText(t); A.toast(ok || 'คัดลอกแล้ว'); } catch (e) { A.toast('คัดลอกไม่ได้', true); } }
   A.copy = copy;
 
   /* ══ ปุ่ม ══ */
   const ACT = {
     wake: () => { Snd.wake().then((ok) => { if (ok) Snd.play('open'); A.paint(); }); },
-    menu: () => { peek = true; A.paint(); }, stn: () => askStation(false), stnx: () => setStation($('sc-stnx').value), type: askType, hold: askHold, holds: askHolds, ack: (b) => { notes.splice(+b.dataset.i, 1); keep(); A.paint(); },
+    menu: () => { peek = true; A.paint(); }, stn: () => askStation(false), stnx: () => setStation($('sc-stnx').value, true), gun: (b) => { Dev.setGun(!!b.dataset.on); A.close(); A.paint(); if (reader) reader.focus(); }, check: () => { if (A.view !== 'test') A.go('test'); $('t-dev').scrollIntoView({ block: 'start' }); checkup(); }, bye: (b) => A.sure(b, () => G.TeamGate.signOut()), type: askType, hold: askHold, holds: askHolds, ack: (b) => { notes.splice(+b.dataset.i, 1); keep(); A.paint(); },
     redo: (b) => { const u = C.cur(A.db, A.st); if (u && C.have(u)) A.sure(b, () => A.scan('CMD-REDO')); else A.scan('CMD-REDO'); },
     many: (b) => askMany(b.dataset.k), tick: (b) => { A.close(); react(C.tick(A.db, A.st, b.dataset.id, b.dataset.k || '', A.now())); }, take: (b) => react(C.take(A.db, A.st, b.dataset.id, A.now())), resume: (b) => { A.close(); byHand(() => react(C.take(A.db, A.st, b.dataset.id, A.now()))); }, pick: (b) => react(C.pick(A.db, A.st, b.dataset.id, A.now())),
     slot: askSlot, lift: (b) => { A.close(); react(C.lift(A.db, A.st, +b.dataset.n, b.dataset.w, A.now())); }, one: (b) => { const u = C.byId(A.db, b.dataset.id); A.go('scan'); if (u && A.st.mode === 'check') A.scan(u.code); }, drop: () => A.scan('CMD-REDO'), match: (b) => head.match(b.dataset.code),
@@ -194,7 +213,7 @@
   };
   D.addEventListener('click', (e) => {
     const t = e.target, b = t.closest && t.closest('button,a,[data-story],[data-close]'); if (t.id === 'sc-dlg') { A.close(); return; } if (!b || !A.y) return; const d = b.dataset;
-    if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) A.go(d.page); else if (d.go) A.go(d.go); else if (d.scan) { A.scan(d.scan); } else if (d.stn) setStation(d.stn);
+    if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) A.go(d.page); else if (d.go) A.go(d.go); else if (d.scan) { A.scan(d.scan); } else if (d.stn) setStation(d.stn, true);
     else if (d.why) { A.close(); react(C.hold(A.db, A.st, d.why, A.now())); }
     else if (d.many) { A.close(); const u = C.cur(A.db, A.st); if (u) react(C.add(A.db, A.st, u, d.k, +d.many, A.now(), 'hand')); }
     else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && !sheet.act(d.act, b)) head.act(d.act, b);
@@ -212,9 +231,9 @@
     const lose = () => { mine = false; Snd.hush(); if (A.cam) A.cam.stop(); if (A.y) A.y.stop(); A.paint(); };
     L.request('wms-scan:' + A.st.id, steal ? { steal: true } : { ifAvailable: true }, (l) => (l ? new Promise(() => {}) : (lose(), undefined))).catch(lose);
   }
-  let guard = null;
-  function gesture() { Snd.wake().then((ok) => { if (ok && $('sc-strips').textContent.includes('เสียงยังไม่เปิด')) A.paint(); }); awake(); }
-  function awake() { if (guard || !A.can || !G.navigator.wakeLock || D.hidden) return; G.navigator.wakeLock.request('screen').then((w) => { guard = w; w.addEventListener('release', () => { guard = null; }); }, () => {}); }
+  /* กันจอดับเฉพาะตอนใช้งาน พักนานปล่อยให้เครื่องดับจอเอง */
+  const lamp = Dev.awake({ can: () => A.can, now: () => ({ lock: !!A.st.lock, rec: !!(A.cam && A.cam.st().rec), open: !!A.st.cur }) });
+  function gesture() { Snd.wake().then((ok) => { if (ok && $('sc-strips').textContent.includes('เสียงยังไม่เปิด')) A.paint(); }); lamp.hit(); }
 
   async function boot(x) {
     const old = /^#(all|file|tag|find=.*)$/.exec(G.location.hash);      // ภาพรวม โหลดไฟล์ หาใบ ย้ายไปหน้าออเดอร์ / วางไฟล์ ลิงก์เดิมยังใช้ได้
@@ -245,14 +264,15 @@
     route(at, true);
     G.addEventListener('hashchange', () => route(G.location.hash.slice(1) || 'scan'));
     D.addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 1500); gesture(); }, true); D.addEventListener('pointerup', letGo, true); D.addEventListener('pointercancel', letGo, true); D.addEventListener('keydown', gesture, true);
-    D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (guard === null && Snd.ready()) awake(); } });
+    D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (Snd.ready()) lamp.hit(); } });
     G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (via && !$('sc-dlg').open) { if (G.history.length > 1) G.history.back(); else G.location.replace(ORD()); return; } if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); sheet.closed(); if (reader) setTimeout(reader.focus, 0); });
     D.addEventListener('fullscreenchange', () => { if (!D.fullscreenElement) root.classList.remove('sc-wide'); });
-    G.addEventListener('beforeunload', (e) => { const n = A.y.st(); if (mine && n.wait && n.net !== 'on') { e.preventDefault(); e.returnValue = ''; } });
+    G.addEventListener('beforeunload', (e) => { const n = A.y.st(); if (mine && n.wait && n.net !== 'on' && !safe) { e.preventDefault(); e.returnValue = ''; } });
     G.addEventListener('pagehide', () => { if (A.cam) A.cam.finish(); });
-    setInterval(tick, 500);
+    Dev.ready().then((ok) => { safe = ok && box.mode === 'idb'; });      // เปิดใหม่ได้แม้ไม่มีเน็ต งานค้างก็อยู่ในเครื่อง = ปิดหน้าได้ไม่ต้องถาม
+    setInterval(() => { tick(); lamp.tick(); }, 500);
     if (A.can && !A.st.name && !$('sc-dlg').open) askStation(true);
-    if (mine) A.y.flush().then(() => { if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
+    if (mine) A.y.flush().then(() => { met = true; A.paint(); if (A.can && A.y.st().net === 'on') setTimeout(() => Dev.save().then((ok) => { safe = ok && box.mode === 'idb'; }), 3000); if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
     A.cam.auto();
   }
   G.ScanApp = A;

@@ -50,7 +50,7 @@
     }).filter(Boolean);
   }
 
-  const RETRY = [1500, 3000, 6000, 12000, 25000];
+  const RETRY = [1500, 3000, 6000, 12000, 25000], QUIET = 25000;
   /** รหัสที่ลองใหม่แล้วมีโอกาสผ่าน: เน็ตหลุด · ฐานช้า / เต็ม / กำลังรีสตาร์ท */
   const retry = (c) => !c || none(c) || /^(57|53|40|08|55|58|XX|PGRST00|5\d\d$)/.test(c);
   /** ฐานยังไม่ได้เปิดใช้โมดูลนี้ (ยังไม่มีตาราง / ฟังก์ชัน) — เก็บคิวไว้ ไม่ทิ้ง */
@@ -121,9 +121,12 @@
     function plan(ms) { if (dead) return; clearTimeout(tm); tm = wait(() => { flush(); }, ms); }
     function setNet(v, m) { const was = net + msg; net = v; msg = m || ''; if (was !== net + msg) o.change('net'); }
 
+    /** ต่อติดแต่เงียบ (ไวไฟไม่มีเน็ต / สัญญาณหายกลางทาง) = ถือว่าเน็ตหลุด แล้วลองใหม่ · ส่งซ้ำได้ ฐานนับเลขเหตุการณ์เดิมครั้งเดียว */
+    function slow(p) { let t = 0; return Promise.race([p, new Promise((ok, no) => { t = wait(() => no(new Error('ต่อเน็ตไม่ได้')), QUIET); })]).finally(() => clearTimeout(t)); }
+
     async function once() {
       const batch = q.slice(0, solo ? 1 : 200); let r;
-      try { r = await api.sync(rev, batch.map((e) => { const c = Object.assign({}, e); delete c.no; return c; })); } catch (e) {
+      try { r = await slow(api.sync(rev, batch.map((e) => { const c = Object.assign({}, e); delete c.no; return c; }))); } catch (e) {
         const code = String(e.code || '');
         if (auth(code, e.message)) { fails = Math.max(fails, 4); setNet('auth', e.message); return false; }
         if (retry(code) || !batch.length) { fails++; setNet('off', none(code) ? 'ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า' : ''); return false; }

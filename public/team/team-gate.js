@@ -7,6 +7,7 @@
  * ปิดเนื้อหาไว้จนรู้ว่าเป็นใคร · เมนูข้างแบบ WMS (team-shell.js ลงใน <div data-team-bar>) ขึ้นก่อนเลย
  * ด้วยชื่อที่จำไว้ในเครื่อง เปลี่ยนหน้าแล้วเมนูไม่หาย แล้ววาดใหม่เมื่อเช็คบัญชีเสร็จ
  *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน / ต้องตั้งรหัสใหม่ (pw_temp) → ไปหน้าแอปทีม (team/?next=roster) แล้วกลับมาเอง
+ *   ใส่ data-quick บนแท็กสคริปต์ = หน้าที่ต้องเปิดได้ตอนไม่มีเน็ต (ยิงตรวจ): รอเช็คบัญชีไม่เกิน 3 วิ แล้วเปิดด้วยสิทธิ์ที่จำไว้ เช็คต่อทีหลัง
  *   เน็ตหลุด แต่เครื่องนี้เคยเข้าด้วยบัญชีนี้ → เปิดได้ด้วยสิทธิ์ที่จำไว้ แก้แล้วเก็บในเครื่อง ส่งขึ้นทีหลัง
  * บัญชีโลจิส (อยู่นอกทีม · หัวหน้าติ๊กเมนูให้): เปิดได้แค่หน้าใน LOGIS_PAGES ตามสิทธิ์ที่ได้ หน้าอื่นพากลับไปหน้าแรกของเขา
  * การกันจริงอยู่ที่ฐานข้อมูล (RLS ใน supabase/team.sql) — ตัวนี้แค่ไม่เปิดหน้าให้คนที่ยังไม่ได้ล็อกอิน
@@ -25,7 +26,7 @@
   var LOGIS_PAGES = { orders: ['stat', 'send', 'tag', 'truck', 'tell'], files: ['send', 'tag'] };   // หน้า → สิทธิ์ที่เปิดหน้านี้ได้ (มีข้อใดข้อหนึ่ง)
   var doc = G.document, html = doc.documentElement;
   var script = doc.currentScript;
-  var page = (script && script.getAttribute('data-page')) || '';
+  var page = (script && script.getAttribute('data-page')) || '', quick = !!(script && script.hasAttribute && script.hasAttribute('data-quick'));
   // โฟลเดอร์แอปทีม (…/team/) จากที่อยู่ของไฟล์นี้ — ไม่ผูกกับว่าหน้าอยู่ชั้นไหน
   var TEAM = script && script.src ? new URL('./', script.src).href : '../';
   var LOGO = new URL('../wms-logo.png', new URL(TEAM, G.location.href)).href;
@@ -131,15 +132,21 @@
     cover(errText(e) + ' — ต้องต่อเน็ตครั้งแรกเพื่อเช็คบัญชีทีม', true);
   }
 
+  /** หน้าที่ต้องเปิดได้ตอนไม่มีเน็ต: คนที่เครื่องนี้จำไว้ไม่ต้องรอเน็ตนาน (ตัวล็อกอินลองต่อเองนานเกือบครึ่งนาที) */
+  function soon(p) {
+    if (!quick || done || !who || who.mode !== mode) return p;
+    return Promise.race([p, new Promise(function (y, no) { setTimeout(function () { no(new Error('ต่อเน็ตไม่ได้')); }, (G.navigator || {}).onLine === false ? 400 : 3000); })]);
+  }
+
   async function check() {
     clearTimeout(retry);
     if (!T) return cover('โหลดตัวเชื่อมแอปทีมไม่ได้ — รีเฟรชหน้านี้', true);
     try { if (!db) db = await T.open(G.TEAM_CONFIG); }
     catch (e) { return offline(e, null); }
     var sess = null, me;
-    try { sess = await db.session(); } catch (e) { return offline(e, null); }
+    try { sess = await soon(db.session(true)); } catch (e) { return offline(e, null); }
     if (!sess) { forget(); return toTeam(); }
-    try { me = await db.me(); }
+    try { me = await soon(db.me()); }
     catch (e) {
       if (/ล็อกอิน/.test(errText(e))) { forget(); return toTeam(); }
       return offline(e, sess);

@@ -55,13 +55,14 @@
 
   /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
   const put = (u, s, r, ask) => '<button type="button" class="btn pri big sc-put" data-act="' + (ask ? 'many' : 'tick') + '" data-id="' + esc(u.id) + '" data-k="' + esc(s) + '">ใส่แล้ว' + (r > 1 ? ' ' + r + ' ชิ้น' : '') + '</button>';
+  /** รายการยาว: ตัวที่เพิ่งยิงอยู่บนสุด ต่อด้วยตัวที่ยังขาด ครบแล้วอยู่ท้าย — จอ PDA ไม่ต้องเลื่อนหา */
   function items(db, u, last, pop) {
     const n = u.items.length;
-    return '<div class="sc-its' + (n === 3 ? ' n3' : '') + '">' + u.items.slice().sort((a, b) => (n > 4 ? (C.rem(u, a.s) === 0) - (C.rem(u, b.s) === 0) : 0)).map((i) => {
+    return '<div class="sc-its' + (n === 3 ? ' n3' : '') + '">' + u.items.slice().sort((a, b) => (n > 4 ? (b.s === last) - (a.s === last) || (C.rem(u, a.s) === 0) - (C.rem(u, b.s) === 0) : 0)).map((i) => {
       const g = u.got[i.s] || 0, dn = g >= i.q, by = C.bare(i.s), r = i.q - g;
       const q = by && !dn ? put(u, i.s, r, u.multi && r > 1) : cut(i.q) ? '<div class="sc-cnt">' + g + '<small> / ' + i.q + '</small></div>' : '<div class="sc-pips" role="img" aria-label="ยิงแล้ว ' + g + ' จาก ' + i.q + '">' +
         Array.from({ length: i.q }, (_, k) => '<span class="sc-pip' + (k < g ? ' on' : '') + (last === i.s && k === g - 1 && pop === 'ok' ? ' new' : '') + '">' + ic('ok') + '</span>').join('') + '</div>';
-      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + '"><div class="sc-gl">' + glyph(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + (by ? '<small>ไม่มีบาร์โค้ด</small>' : '') + '</div>' + q + '</div>';
+      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + (last === i.s ? ' now' : '') + '"><div class="sc-gl">' + glyph(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + (by ? '<small>ไม่มีบาร์โค้ด</small>' : '') + '</div>' + q + '</div>';
     }).join('') + '</div>';
   }
   /** ของตัวเดียวกันเยอะ ยิงไปแล้วอย่างน้อย 1 ชิ้น → นับเองที่เหลือได้ */

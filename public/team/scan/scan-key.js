@@ -62,7 +62,8 @@
     const doc = G.document, trap = o.trap, m = machine({ done: o.on });
     const TYPED = '[data-typed],select,textarea,input:not([type=checkbox]):not([type=file])', typed = (t) => !!(t && t !== trap && t.matches && t.matches(TYPED));
     const hot = () => { const a = doc.activeElement; return a && a !== trap && a.matches && a.matches('button,a,summary,input,video,[tabindex]') ? a : null; };
-    const grab = () => !o.grab || o.grab();                                       // หน้าอื่นไม่แย่งโฟกัส (ลากเลือกข้อความได้) แต่ยังได้ยินเครื่องยิง
+    const home = trap.parentNode, touch = () => { try { return G.matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
+    const grab = () => touch() || !o.grab || o.grab();                                       // หน้าอื่นไม่แย่งโฟกัส (ลากเลือกข้อความได้) แต่ยังได้ยินเครื่องยิง
     const dialog = () => doc.querySelector('dialog[open]');
     function key(e) {
       if (!o.live() || e.ctrlKey || e.altKey || e.metaKey || typed(e.target)) return;
@@ -85,9 +86,11 @@
       v.split(/([\r\n])/).forEach((s) => { if (s === '\n' || s === '\r') m.end('Enter'); else if (s) { if (s.length >= 6 && m.size()) m.end('ไม่มี'); m.push(s, s, 'ข้อความ'); } });
     }
     function composed(e) { const v = trap.value || e.data || ''; trap.value = ''; if (v && o.live()) m.set(v, 'ข้อความ'); }
+    /* กล่องถามเปิดอยู่ ของนอกกล่องรับอะไรไม่ได้ → บนจอสัมผัสย้ายช่องรับเข้าไปอยู่ในกล่อง ยิงตอนกล่องเปิดจะได้ไม่หายเงียบ */
     function focus() {
-      const a = doc.activeElement;
-      if (o.live() && grab() && !dialog() && !typed(a)) trap.focus({ preventScroll: true });
+      const a = doc.activeElement, d = dialog(); if (!o.live() || typed(a)) return;
+      if (d) { if (!touch() || d.querySelector(TYPED.replace('input:', 'input:not(#' + trap.id + '):'))) return; if (trap.parentNode !== d) d.append(trap); } else { if (home && trap.parentNode !== home) home.append(trap); if (!grab()) return; }
+      trap.focus({ preventScroll: true });
     }
     const click = (e) => { if (!(e.target.closest && e.target.closest(TYPED))) setTimeout(focus, 0); };
     G.addEventListener('keydown', key, true); trap.addEventListener('input', input); trap.addEventListener('compositionend', composed);

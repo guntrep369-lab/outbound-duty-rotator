@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
 <script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<!-- เครื่องที่ใช้ยิงอย่างเดียว ไม่มีเมนูของแอป (scan-dev.js) -->
+<script>(function(){try{if(localStorage.getItem('wms:team:'+(/[?&]team=demo\b/.test(location.search)?'demo:':'')+'scan:gun')==='1')document.documentElement.classList.add('sc-gun')}catch(e){}})()</script>
 <title>ยิงตรวจสินค้า — Outbound Team</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
@@ -26,7 +28,7 @@ body{margin:0}
 <script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
-<script src="../team-gate.js" data-page="scan"></script>
+<script src="../team-gate.js" data-page="scan" data-quick></script>
 <script src="../team-art.js"></script>
 <script src="../team-tabs.js"></script>
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
@@ -95,6 +97,7 @@ body{margin:0}
 <!-- ═══ ลองเครื่องยิง ═══ -->
 <section id="v-test" class="sc-page" aria-label="ลองเครื่องยิง" hidden>
   <div class="sc-verd" id="t-verd" role="status"></div>
+  <div class="pan no-print" id="t-dev"></div>
   <div class="pan no-print"><div class="sc-over"><table class="sc-t"><thead><tr><th>อ่านได้</th><th>ชนิด</th><th>เวลา</th><th>ตัวปิดท้าย</th><th>ทาง</th><th>แป้นไทย</th></tr></thead><tbody id="t-rows"></tbody></table></div>
     <div class="sc-row pad"><button type="button" class="btn sm" data-act="tcopy">คัดลอกผลทั้งหมด</button><button type="button" class="btn sm" data-act="tclear">ล้าง</button></div></div>
   <div class="pan sc-p1"><h3>แผ่นบาร์โค้ด คำสั่งและสินค้า <button type="button" class="btn sm no-print" data-act="print" data-k="cmd">พิมพ์แผ่นนี้</button></h3><div class="sc-sheet" id="t-sheet"></div></div>
@@ -134,6 +137,7 @@ body{margin:0}
 <script src="scan-pick.js"></script>
 <script src="scan-sheet.js"></script>
 <script src="scan-head.js"></script>
+<script src="scan-dev.js"></script>
 <script src="scan-app.js"></script>
 </body>
 </html>
