@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|truck|send|tell)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|orders|files|logis|truck|send|tell)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -99,7 +99,7 @@ describe('หน้าในแอปทีม', () => {
     // ตารางกะ / สมุดกะ / HR / Logis อยู่ในโฟลเดอร์ของแอปนี้ ไม่ออกไปหน้าเดิมของ WMS
     expect(html).toContain('data-go="roster" href="roster/"');
     expect(html).toContain('data-go="shiftlog" href="shiftlog/"');
-    expect(html).toContain("location.replace(nx[1] === 'send' ? 'scan/' + Q + '#file' : nx[1] === 'tell' ? 'scan/' + Q + '#all' : nx[1] + '/' + Q + at)");
+    expect(html).toContain("({ send: 'files', tell: 'orders', logis: 'orders', truck: 'orders' }[nx[1]] || nx[1]) + '/' + Q + at");
     expect(html).toContain("page: 'roster/hr.html'");
     expect(html).toContain("page: 'shiftlog/logis.html'");
     expect(html).not.toMatch(/['"]\.\.\/(roster|shiftlog)\//);
@@ -402,7 +402,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(t).toMatch(/data-tab="shiftlog">.*?<b class="tsh-badge old">1<\/b><\/a>/);
     expect(t).toContain('class="tsh-tab tsh-mid" data-tsh="menu" aria-haspopup="dialog" aria-expanded="false"');
     // อยู่หน้าไหนก็ตามที่เข้าจากเมนู = ปุ่มเมนูติดไฟ (รวมตารางกะ / เติมน้ำมัน / พาสปอร์ต)
-    for (const active of ['roster', 'pickup', 'scan', 'logis', 'remind', 'store', 'fuel', 'skill', 'announce', 'tasks', 'team', 'setup']) {
+    for (const active of ['roster', 'pickup', 'scan', 'orders', 'files', 'remind', 'store', 'fuel', 'skill', 'announce', 'tasks', 'team', 'setup']) {
       expect(S.tabsHtml({ base: BASE, active }), active).toContain('class="tsh-tab tsh-mid on"');
     }
     expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-mid on');
@@ -448,12 +448,13 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     const sheetHeads = (o) => [...S.sheetHtml({ base: BASE, ...o }).matchAll(/class="tsh-gh">([^<]+)</g)].map((m) => m[1]);
     const sideHeads = (o) => [...S.html({ base: BASE, ...o }).matchAll(/class="tsh-h">([^<]+)</g)].map((m) => m[1]);
     const boss = { role: 'head', head: true }, five = ['งานกะ', 'งานส่งของ', 'ของใช้และรถ', 'ทีม', 'หัวหน้า'];
-    expect(names({ role: 'staff' })).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'ใบงานรถบริษัท', 'งานโลจิส', 'คลังของใช้', 'พาสปอร์ตทักษะ']);
-    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'ใบงานรถบริษัท', 'งานโลจิส', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'งานหัวหน้า', 'ตั้งค่า']);
+    expect(names({ role: 'staff' })).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ออเดอร์', 'วางไฟล์', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ']);
+    expect(names({ role: 'viewer' })).toContain('ออเดอร์'); expect(names({ role: 'viewer' })).not.toContain('วางไฟล์'); expect(names({ role: 'viewer' })).not.toContain('ยิงตรวจสินค้า');
+    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ออเดอร์', 'วางไฟล์', 'ยิงตรวจสินค้า', 'ส่งมอบด่วน', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'งานหัวหน้า', 'ตั้งค่า']);
     expect(sheetHeads(boss)).toEqual(five); expect(sideHeads(boss)).toEqual(five);
     expect(sheetHeads({ role: 'staff' })).toEqual(five.slice(0, 4)); expect(sideHeads({ role: 'staff' })).toEqual(five.slice(0, 4));
     const side = [...S.html({ base: BASE, ...boss }).matchAll(/data-mod="(\w+)"/g)].map((m) => m[1]);
-    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'scan', 'pickup', 'truck', 'logis', 'store', 'fuel', 'skill', 'announce', 'team', 'tasks', 'setup']);
+    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'orders', 'files', 'scan', 'pickup', 'store', 'fuel', 'skill', 'announce', 'team', 'tasks', 'setup']);
     const head = S.sheetHtml({ base: BASE, ...boss }), phone = head + S.tabsHtml({ base: BASE, ...boss });
     for (const id of side) expect(phone, id).toMatch(id === 'home' ? /data-tab="home"/ : new RegExp(id + '/"|#' + id + '"'));
     // รูปในช่องมีไฟล์จริงทุกช่อง
@@ -463,15 +464,15 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
   it('บัญชีโลจิส: เห็นเฉพาะเมนูที่หัวหน้าติ๊ก ทั้งเมนูข้าง แถบล่าง และแผ่นเมนู · ไม่มีเมนูของทีมหลุดมา ไม่มีเลขเตือนของทีม', () => {
     const { S, store } = shell({ employees: [], shiftLog: { a: { open: true, date: '2026-01-01' } } }); store.set('wms:team:store:sum', JSON.stringify({ n: 3, late: 1 }));
     const o = { base: BASE, q: '?team=demo', role: 'logis', menus: ['stat', 'send'], active: '', name: 'โลจิส ก', onSignOut() {} };
-    const side = S.html(o), tabs = S.tabsHtml(o), sheet = S.sheetHtml(o);
-    expect([...side.matchAll(/data-mod="(\w+)"/g)].map((m) => m[1])).toEqual(['send', 'stat']);
-    expect([...tabs.matchAll(/data-tab="(\w+)"|data-tsh="(\w+)"/g)].map((m) => m[1] || m[2])).toEqual(['send', 'stat', 'menu']);
-    expect([...sheet.matchAll(/<\/i><span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['ส่งไฟล์ออเดอร์', 'สถานะออเดอร์']);
+    const side = S.html(o), tabs = S.tabsHtml(o), sheet = S.sheetHtml(o), mods = (menus) => [...S.html({ ...o, menus }).matchAll(/data-mod="(\w+)"/g)].map((m) => m[1]);
+    expect(mods(o.menus)).toEqual(['orders', 'files']);
+    expect([...tabs.matchAll(/data-tab="(\w+)"|data-tsh="(\w+)"/g)].map((m) => m[1] || m[2])).toEqual(['orders', 'files', 'menu']);
+    expect([...sheet.matchAll(/<\/i><span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['ออเดอร์', 'วางไฟล์']);
     for (const h of [side, tabs, sheet]) {
-      expect(h).toContain('href="' + BASE + 'scan/send.html?team=demo"'); expect(h).toContain('href="' + BASE + 'logis/?team=demo#stat"');
-      expect(h).not.toMatch(/roster\/|shiftlog\/|store\/|fuel\/|skill\/|pickup\/|remind\/|announce\/|#team|#setup|#tasks|tell\.html|#tag|tsh-badge/);
+      expect(h).toContain('href="' + BASE + 'orders/?team=demo"'); expect(h).toContain('href="' + BASE + 'files/?team=demo"');
+      expect(h).not.toMatch(/scan\/|roster\/|shiftlog\/|store\/|fuel\/|skill\/|pickup\/|remind\/|announce\/|#team|#setup|#tasks|tsh-badge/);
     }
-    expect(S.html({ ...o, menus: [] })).not.toContain('data-mod=');
+    expect(mods([])).toEqual([]); expect(mods(['stat'])).toEqual(['orders']); expect(mods(['tell'])).toEqual(['orders']); expect(mods(['truck'])).toEqual(['orders']); expect(mods(['tag'])).toEqual(['orders', 'files']);
     for (const m of S.sheetHtml({ ...o, menus: ['send', 'tag', 'truck', 'tell', 'stat'] }).matchAll(/class="tsh-ic"><img src="[^"]*\/art\/([^"]+)"/g)) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', m[1])), m[1]).toBe(true);
   });
 
@@ -605,12 +606,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 13 หน้าของแอปทีม (งานโลจิส ใบงานรถบริษัท ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 13 หน้าของแอปทีม (ออเดอร์ วางไฟล์ ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['announce/index.html', 'fuel/index.html', 'index.html', 'logis/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html', 'truck/index.html']);
+    expect(used.sort()).toEqual(['announce/index.html', 'files/index.html', 'fuel/index.html', 'index.html', 'orders/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

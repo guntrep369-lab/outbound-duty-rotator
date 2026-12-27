@@ -2,7 +2,7 @@
  * @file scan-app.js — หน้ายิงตรวจสินค้า: ต่อทุกอย่างเข้าด้วยกัน (จอยิง กล่องถาม แถบเตือน กล้อง)
  *
  * ลำดับตอนยิง: ScanKey → ScanCore.scan → ScanSnd เสียง → ScanCam ฟังเหตุการณ์ → ScanView วาดจอ → ScanSync ส่งขึ้นฐานเอง
- * ภาพรวม / โหลดไฟล์ / ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
+ * ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · ดูงานทั้งวันกับวางไฟล์อยู่หน้า ../orders/ กับ ../files/ · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
  * แท็บ ตรวจ กับ แยกช่อง คือจอยิงเดียวกัน (A.view = scan) ต่างกันที่ A.st.mode
  * ในเครื่อง: wms:team:scan:stn {id, name} ชื่อเครื่อง · IndexedDB wms-team-scan:<เครื่อง> คิวค้างส่ง + ใบล่าสุด + ใบไหนอยู่ช่องไหน + โฟลเดอร์วิดีโอ
  */
@@ -12,7 +12,7 @@
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
-  const VIEWS = ['scan', 'pick', 'all', 'file', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
+  const VIEWS = ['scan', 'pick', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, CARS, $, esc };
   let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
 
@@ -39,7 +39,8 @@
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(G.localStorage.getItem(k) || 'null'); G.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* จำไม่ได้ก็ใช้รอบนี้ */ } return null; };
 
   /* ══ ยิง ══ */
-  const here = () => (A.st.mode === 'wall' ? 'wall' : 'scan');
+  const here = () => (A.st.mode === 'wall' ? 'wall' : 'scan'), ORD = () => '../orders/' + G.TeamGate.q();
+  let via = false;      // เปิดมาดูประวัติใบจากหน้าออเดอร์: ปิดแล้วกลับไปที่เดิม
   /** ใบไหนอยู่ช่องไหน จำไว้ในเครื่อง — รีเฟรชหรือไฟดับแล้วผนังยังเหมือนเดิม */
   function shelve() { const w = { mode: A.st.mode, slots: C.shelf(A.st) }, s = JSON.stringify(w); if (s === shelved) return; shelved = s; A.box.set('wall', w).catch(() => {}); }
   function busy() { const v = A.st.view || {}; return !!(A.st.wall.some(Boolean) && A.st.mode === 'wall' || A.st.cur || A.st.lock || A.st.hand.length || v.k === 'done' || v.k === 'warn'); }
@@ -62,7 +63,7 @@
   function onCode(code, info) {
     if (A.view === 'test') { tests.unshift(Object.assign({ code }, info)); tests = tests.slice(0, 30); Snd.play('ok', 0); drawTest(); return; }
     const d = $('sc-dlg');
-    if (d.open) { if (sheet.look(code)) return; if (d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } if (head.look(code)) return; A.close(); }
+    if (d.open) { if (sheet.look(code)) return; if (d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } A.close(); }
     if (A.view !== 'scan') A.go(here());                                          // เปิดหน้าอื่นค้างไว้แล้วมีคนยิง → กลับมาจอยิงให้เอง
     A.scan(code);
   }
@@ -81,8 +82,8 @@
       if (!Snd.ready()) out.push(['warn', 'เสียงยังไม่เปิด', '<button type="button" class="btn sm" data-act="wake">แตะเพื่อเปิดเสียง</button>']);
       if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
     }
-    /* แถบแดงชั่วโมงแรก หลังจากนั้นเหลือเลขแดงที่แท็บภาพรวม */
-    const pl = A.can && A.view !== 'all' ? pulls().filter((n) => A.now() - C.ms(n.at) < 36e5) : []; if (pl.length) out.push(['bad', 'โลจิสเพิ่งแจ้งหยุด <b class="sc-code">' + pl.slice(0, 3).map((n) => esc(n.c)).join(', ') + '</b>' + (pl.length > 3 ? ' และอีก ' + (pl.length - 3) : '') + ' <b>ดึงกล่องออก</b>', '<button type="button" class="btn sm" data-go="all">ดู</button>']);
+    /* แถบแดงชั่วโมงแรก หลังจากนั้นอยู่ในแท็บต้องจัดการของหน้าออเดอร์ */
+    const pl = A.can ? pulls().filter((n) => A.now() - C.ms(n.at) < 36e5) : []; if (pl.length) out.push(['bad', 'โลจิสเพิ่งแจ้งหยุด <b class="sc-code">' + pl.slice(0, 3).map((n) => esc(n.c)).join(', ') + '</b>' + (pl.length > 3 ? ' และอีก ' + (pl.length - 3) : '') + ' <b>ดึงกล่องออก</b>', '<a class="btn sm" href="' + ORD() + '#need">ดู</a>']);
     notes.slice(0, 3).forEach((n, i) => out.push([n.bad ? 'bad' : 'warn', '<b class="sc-code">' + esc(C.say(n.id)) + '</b> ไม่ถูกนับ ' + esc(n.t) + (n.s ? ' <b>' + esc(n.s) + '</b>' : ''), '<button type="button" class="btn sm" data-act="ack" data-i="' + i + '">รับทราบ</button>']));
     put('sc-strips', out.map((x) => '<div class="sc-strip ' + x[0] + '"><span>' + x[1] + '</span>' + x[2] + '</div>').join(''));
   }
@@ -114,8 +115,6 @@
     if (!A.y || !A.cam) return;
     if (held && now !== true) { late = true; return; }
     late = false;
-    const ib = A.can ? A.y.st().inbox.length : 0, nb = $('f-nb'); nb.hidden = !ib; nb.textContent = ib;
-    const ask = A.can ? head.told('ask').length + pulls().length + (A.lead ? head.alerts() : 0) : 0, an = $('a-nb'); an.hidden = !ask; an.textContent = ask;
     const more = A.can ? sheet.news() : 0, kn = $('k-nb'); kn.hidden = !more; kn.textContent = more;
     const n = netText(), s = $('sc-state'), b = busy() && !peek && A.view === 'scan'; s.textContent = n[1]; s.className = 'sc-state ' + n[0];
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
@@ -125,7 +124,7 @@
   };
 
   A.go = function (v, keep) {
-    if (!(v === 'wall' || VIEWS.includes(v)) || (!A.can && v !== 'all')) v = A.can ? 'scan' : 'all';
+    if (!(v === 'wall' || VIEWS.includes(v)) || !A.can) v = 'scan';
     if (v === 'wall' || v === 'scan') { const m = v === 'wall' ? 'wall' : 'check'; if (mine && A.st.mode !== m) react(C.mode(A.db, A.st, m, A.now())); v = here(); }      // จอแดงค้างอยู่ = ยังสลับไม่ได้
     if (A.tab === v) { if (!keep) A.paint(); return; }
     const tab = A.tab = v; if (v === 'wall') v = 'scan';
@@ -218,7 +217,8 @@
   function awake() { if (guard || !A.can || !G.navigator.wakeLock || D.hidden) return; G.navigator.wakeLock.request('screen').then((w) => { guard = w; w.addEventListener('release', () => { guard = null; }); }, () => {}); }
 
   async function boot(x) {
-    if (G.location.hash === '#tag') { G.location.replace('../logis/' + G.TeamGate.q() + '#tag'); return; }                    // ใบปะหน้าย้ายไปหน้างานโลจิส ลิงก์เดิมยังใช้ได้
+    const old = /^#(all|file|tag|find=.*)$/.exec(G.location.hash);      // ภาพรวม โหลดไฟล์ หาใบ ย้ายไปหน้าออเดอร์ / วางไฟล์ ลิงก์เดิมยังใช้ได้
+    if (old || (!['head', 'lead', 'staff'].includes(x.role) && !/^#story=/.test(G.location.hash))) { G.location.replace((old && old[1] === 'file' ? '../files/' + G.TeamGate.q() : ORD()) + (old && old[1].indexOf('find=') === 0 ? '#' + old[1] : '')); return; }
     A.role = x.role; A.name = G.TeamGate.name(); A.demo = x.db.mode !== 'live'; A.can = ['head', 'lead', 'staff'].includes(x.role); A.lead = x.role === 'head' || x.role === 'lead'; A.head = x.role === 'head';
     const q = /[?&]stn=(\d)\b/.exec(G.location.search), s = store(STN) || {};
     if (A.demo && q) { A.fixed = true; A.st = C.station('demo-' + q[1], q[1] === '1' ? 'โต๊ะ 1' : 'PDA ' + q[1]); } else { if (!s.id) { s.id = 's-' + C.uid().slice(0, 13); store(STN, s); } A.st = C.station(s.id, s.name || ''); }
@@ -236,23 +236,23 @@
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
     C.adopt(A.db, A.st, shelf);
-    if (!A.can) D.querySelectorAll('#tabs .mod-tab').forEach((b) => { b.hidden = b.dataset.page !== 'all'; });
+    if (!A.can) $('tabs').hidden = true;
     $('sc-stn').hidden = !A.can; $('sc-load').hidden = true;
     reader = A.can ? G.ScanKey.listen({ trap: $('sc-trap'), on: onCode, live: () => true, grab: () => A.view === 'scan' || A.view === 'test', space: () => { if (A.view !== 'scan' || !A.st.lock) return false; A.scan('CMD-GO'); return true; } }) : null;
     if (A.can) claim();
-    const route = (h, keep) => { const m = /^find=(.+)$/.exec(h); if (!m) return A.go(h || here(), keep); A.go('all', keep); try { head.seek(decodeURIComponent(m[1])); } catch (e) { /* ลิงก์เพี้ยน */ } };
+    /** #story=ใบ มาจากหน้าออเดอร์: เปิดประวัติกับวิดีโอของใบนั้นเลย */
+    const route = (h, keep) => { const m = /^story=(.+)$/.exec(h); if (!m) return /^(all|file|tag|find=)/.test(h) ? G.location.reload() : A.go(h || here(), keep); A.go(here(), keep); try { via = !!keep; head.story(decodeURIComponent(m[1])); } catch (e) { /* ลิงก์เพี้ยน */ } };
     route(at, true);
     G.addEventListener('hashchange', () => route(G.location.hash.slice(1) || 'scan'));
     D.addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 1500); gesture(); }, true); D.addEventListener('pointerup', letGo, true); D.addEventListener('pointercancel', letGo, true); D.addEventListener('keydown', gesture, true);
     D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (guard === null && Snd.ready()) awake(); } });
-    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); sheet.closed(); if (reader) setTimeout(reader.focus, 0); });
+    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (via && !$('sc-dlg').open) { if (G.history.length > 1) G.history.back(); else G.location.replace(ORD()); return; } if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); sheet.closed(); if (reader) setTimeout(reader.focus, 0); });
     D.addEventListener('fullscreenchange', () => { if (!D.fullscreenElement) root.classList.remove('sc-wide'); });
     G.addEventListener('beforeunload', (e) => { const n = A.y.st(); if (mine && n.wait && n.net !== 'on') { e.preventDefault(); e.returnValue = ''; } });
     G.addEventListener('pagehide', () => { if (A.cam) A.cam.finish(); });
     setInterval(tick, 500);
-    if (A.can && !A.st.name) askStation(true);
+    if (A.can && !A.st.name && !$('sc-dlg').open) askStation(true);
     if (mine) A.y.flush().then(() => { if (!A.st.cur && !A.st.lock) { C.adopt(A.db, A.st, shelf); shelve(); A.paint(); } });
-    if (A.can && A.view === 'file') A.y.flush().catch(() => {}).then(head.hand);
     A.cam.auto();
   }
   G.ScanApp = A;

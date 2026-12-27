@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.resolve(__dirname, '../../public/team/scan'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !/^scan-tag/.test(f)) /* ใบปะหน้าอยู่หน้า ../logis/ → team-logis-page.test.js */, html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js') + read('scan-sheet.js'), all = JS.map(read).join('\n');
+const JS = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !/^scan-(tag|file)\./.test(f)) /* ใบปะหน้ากับตัวตรวจไฟล์ใช้ที่ ../orders/ ../files/ → team-order-page.test.js */, html = read('index.html'), css = read('scan.css'), app = read('scan-app.js'), head = read('scan-head.js') + read('scan-sheet.js'), all = JS.map(read).join('\n');
 
 describe('หน้าเว็บ', () => {
   it('โหลดสคริปต์ครบทุกไฟล์ ตัวกติกามาก่อนตัวหน้า', () => {
@@ -53,7 +53,7 @@ describe('แยกช่อง', () => {
 describe('หยิบของ', () => {
   const sheet = read('scan-sheet.js');
   it('ใช้กฎหมวดเดียวกับหน้าสรุปหยิบของเดิม ไม่คัดลอกมาเขียนใหม่ · อยู่ถัดจากตรวจกับแยกช่อง', () => {
-    expect(html).toContain('<script src="../../wms-pick.js"></script>'); expect(fs.existsSync(path.join(dir, '../../wms-pick.js'))).toBe(true); expect(read('scan-pick.js')).toContain('W().categoryOf('); expect(html.match(/data-page="(\w+)"/g).slice(1, 5).join(' ')).toBe('data-page="scan" data-page="wall" data-page="pick" data-page="all"');
+    expect(html).toContain('<script src="../../wms-pick.js"></script>'); expect(fs.existsSync(path.join(dir, '../../wms-pick.js'))).toBe(true); expect(read('scan-pick.js')).toContain('W().categoryOf('); expect(html.match(/data-page="(\w+)"/g).slice(1).join(' ')).toBe('data-page="scan" data-page="wall" data-page="pick" data-page="test" data-page="set"');
   });
   it('กดออกใบซ้ำเพราะเน็ตหลุดใช้เลขเดิม · ยกเลิกใบ / คืนของต้องกดยืนยัน · ฐานรุ่นเก่าพิมพ์ได้แต่ไม่จำ', () => {
     expect(sheet).toContain('last.sum !== sum'); expect(sheet).toContain('koff: (b) => A.sure('); expect(sheet).toContain('kback: (b) => A.sure('); expect(sheet).toContain('rec = !whole && picks()'); expect(sheet).toContain("rec ? 'kgo' : 'kraw'");
@@ -65,12 +65,11 @@ describe('หยิบของ', () => {
 });
 
 describe('ดักไฟล์โลจิส', () => {
-  it('ภาพรวมบอกเลขงานขาด ยังไม่มีไฟล์ และออเดอร์ซ้ำ · เลือกได้เฉพาะหัวหน้า / หัวหน้ากะ · แดงขึ้นที่แท็บ', () => {
-    ['nofc', 'nofk', 'gapc', 'gapk', 'reswap', 'slow'].forEach((a) => expect(head, a).toMatch(new RegExp('\\b' + a + ': \\(b\\) =>')));
-    expect(head).toContain("A.lead ? btn('nofk'"); expect(head).toContain("A.lead ? btn('gapk'"); expect(head).toContain("!A.lead ? 'รอหัวหน้า'"); expect(app).toContain('(A.lead ? head.alerts() : 0)');
+  it('เรื่องไฟล์กับออเดอร์ย้ายไปหน้าออเดอร์หมดแล้ว หน้านี้เหลืองานหน้าโต๊ะ · แถบเตือนกับลิงก์เดิมพาไปถูกที่', () => {
+    expect(html).not.toMatch(/id="v-(all|file)"|data-page="(all|file)"|scan-file\.js/); expect(head).not.toMatch(/\b(nofc|nofk|gapc|gapk|reswap|slow): \(/); expect(app).toContain("/^#(all|file|tag|find=.*)$/"); expect(app).toContain("'../files/' + G.TeamGate.q()"); expect(app).toMatch(/ORD\([^)]*\)[^;]{0,12}#need/);
   });
-  it('ไม่มีช่องไหนให้พิมพ์จำนวนออเดอร์ · ฐานรุ่นเก่ายังไม่มีส่วนนี้ หน้าเงียบ ไม่พัง', () => {
-    expect(all + html + read('send.html')).not.toMatch(/ทั้งหมดกี่ออเดอร์|จำนวนออเดอร์ทั้งหมด/); expect(head).toContain('const lost = () => (acks() &&'); expect(head).toContain('const noFile = () => (acks() &&');
+  it('ไม่มีช่องไหนให้พิมพ์จำนวนออเดอร์', () => {
+    expect(all + html + read('send.html')).not.toMatch(/ทั้งหมดกี่ออเดอร์|จำนวนออเดอร์ทั้งหมด/);
   });
 });
 
@@ -82,7 +81,7 @@ describe('ไฟล์สาธารณะ', () => {
   it('ไม่ใช้คำสั่งที่ Android Chrome เก่าใน PDA ไม่รู้จัก (?. กับ ??)', () => { JS.forEach((f) => expect(read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/[\w)\]]\?\.[a-zA-Z[(]|\?\?/)); });
   it('ไม่มีตัวเลขแยกรายคน', () => { expect(all.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/อันดับ|เร็วที่สุด|ใบต่อชั่วโมง|ใบ\/ชม/); });
   it('เปิดใช้ 4 ขนส่ง ชื่อตรงกับที่ตัวอ่านไฟล์ให้ · ความเร็วโชว์เป็นทั้งทีมเท่านั้น', () => { expect(app).toContain("CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(read('scan-read.js')).toContain("const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];"); expect(head).not.toMatch(/\+ (Math\.\w+\()?p\.each/); });
-  it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(html).toContain('href="template.xlsx"'); });
+  it('แบบฟอร์ม Excel อยู่ข้างหน้าเว็บ', () => { expect(fs.statSync(path.join(dir, 'template.xlsx')).size).toBeGreaterThan(20000); expect(read('send.html')).toContain('href="template.xlsx"'); });
 });
 
 describe('หน้าให้ 3PL ส่งไฟล์ (send.html)', () => {
@@ -103,11 +102,11 @@ describe('หน้าให้ 3PL ส่งไฟล์ (send.html)', () => {
 
 describe('หน้าให้โลจิสแจ้งยกเลิก / เลื่อน (tell.html)', () => {
   const s = read('tell.html'), js = s.slice(s.lastIndexOf('<script>'));
-  it('ทุก id ทุกคลาส และสคริปต์ที่ใช้มีจริง · คำทุกสถานะมีครบทั้งหน้าเขาและหน้าเรา', () => {
+  it('ทุก id ทุกคลาส และสคริปต์ที่ใช้มีจริง · คำทุกสถานะมีครบทั้งหน้าเขาและหน้าออเดอร์', () => {
     const ids = new Set([...s.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])); expect([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]).filter((i) => !ids.has(i))).toEqual([]);
     const cls = [...s.matchAll(/class="([^"'<>+]*)/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => /^sc-[\w-]*\w$/.test(c)); expect(cls.length).toBeGreaterThan(8); expect(cls.filter((c) => !css.includes('.' + c))).toEqual([]);
     [...s.matchAll(/<script src="([^"]+)"/g)].forEach((m) => expect(fs.existsSync(path.join(dir, m[1])), m[1]).toBe(true));
-    const now = js.match(/const NOW = \{.*\};/)[0], told = head.match(/const TOLD = \{.*\};/)[0]; ['stop', 'pull', 'out', 'wait', 'sent', 'undo', 'ask', 'took', 'no', 'live', 'none'].forEach((k) => { expect(now, k).toContain(k + ': ['); expect(told, k).toContain(k + ': ['); });
+    const now = js.match(/const NOW = \{.*\};/)[0], said = read('../orders/ord-app.js').match(/const SAID = \{.*\};/)[0]; ['stop', 'pull', 'out', 'wait', 'sent', 'undo', 'ask', 'took', 'no', 'live', 'none'].forEach((k) => expect(now, k).toContain(k + ': [')); ['stop', 'pull', 'wait', 'ask', 'same', 'sent', 'live', 'none'].forEach((k) => expect(said, k).toContain(k + ": '"));
   });
   it('ไม่ให้ค้นเจอ รหัสอยู่หลัง # · ไม่โหลดตัวล็อกอินหรือเมนูทีม · ไม่มีกุญแจ · เปิดในมือถือเก่าได้', () => {
     expect(s).toContain('name="robots" content="noindex,nofollow"'); expect(s).toContain('name="referrer" content="no-referrer"'); expect(js).toContain('location.hash'); expect(js).not.toMatch(/location\.search\)\.get/);

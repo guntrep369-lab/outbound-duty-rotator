@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ออเดอร์ — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<style id="o-page"></style>
+<link rel="stylesheet" href="orders.css">
+<link rel="stylesheet" href="../truck/truck.css"><!-- กระดาษ: ป้าย 100×150 กับ A4 -->
+<link rel="stylesheet" href="../logis/bi.css">
+<!-- ออเดอร์ — ทุกขนส่ง ทุกสถานะ หน้าเดียว ทีมคลังกับบัญชีโลจิสใช้ร่วมกัน พิมพ์ใบทุกแบบจากที่นี่
+     ข้อมูลเข้าออกทาง ord_sync / ord_load / ord_mark / ord_pdf (supabase/team.sql team_v32_orders) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="orders"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="orders">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main od">
+
+  <div class="mod-head">
+    <div class="od-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ew-label.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>ออเดอร์</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ออเดอร์ทุกขนส่งที่เดียว กดแถวดูรายละเอียด ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว ·
+            ช่องค้นหาวางข้อความแชททั้งก้อนได้ ระบบจับเลขออเดอร์แล้วติ๊กให้ · ต้องจัดการ = เรื่องที่รอคนกด ·
+            ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง</p>
+        </div>
+      </div>
+      <select id="o-day" class="day" aria-label="วันที่ส่ง"></select>
+      <label class="find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input id="o-q" type="search" placeholder="ค้นหา หรือวางเลขหลายเลข ทั้งแชทก็ได้" aria-label="ค้นหาออเดอร์" autocomplete="off" spellcheck="false" maxlength="20000"></label>
+      <span class="sp"></span>
+      <span id="o-state" class="od-state"></span>
+      <a id="o-send" class="btn pri" href="../files/" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>วางไฟล์</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <p id="o-load" class="mu">กำลังโหลด…</p>
+    <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-note" class="wrap in" hidden></div><div id="o-list"></div><div id="o-pick" class="pk" hidden></div></div>
+  </div>
+  <div id="o-dr" hidden></div>
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+</div>
+</div>
+<dialog id="o-see" class="od-see" aria-label="ดูใบก่อนพิมพ์"></dialog>
+<div id="o-print" class="tk-print"></div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../logis/bi-read.js"></script>
+<script src="../logis/bi-docs.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-docs.js"></script>
+<script src="ord-core.js"></script>
+<script src="ord-base.js"></script>
+<script src="ord-fix.js"></script>
+<script src="../files/ord-read.js"></script>
+<script src="ord-docs.js"></script>
+<script src="ord-app.js"></script>
+</body>
+</html>

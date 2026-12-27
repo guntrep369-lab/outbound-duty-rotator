@@ -1,13 +1,15 @@
 /**
  * @file truck-read.js — อ่านเทมเพลตรถบริษัทของโลจิส → คันรถ · จุดส่ง · ป้ายติดของ · จุดที่ต้องดูก่อน
  *
- * มีชื่อ เบอร์ ที่อยู่ลูกค้า: ทำในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งขึ้นฐาน ไม่จดลงเครื่องถาวร
+ * มีชื่อ เบอร์ ที่อยู่ลูกค้า: ไม่จดลงเครื่อง · เก็บในฐาน (scan_ord.d) ลบเอง 7 วันหลังวันส่ง เปิดได้เฉพาะคนล็อกอิน
  *
  * TruckRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', day: 'YYYY-MM-DD'}) → {day, days, trucks, groups, issues, sum}  หรือ {err}
  *   groups = งานตามช่อง ชื่อรถ ในไฟล์ [{names, stops: [จุดส่ง]}] · จุดส่ง = {cust, addr, phones, times, pays, cards, notes, door, orders: [ออเดอร์]}
  *     ออเดอร์ = {so, sup, jst, plat, beds: [{s, n, q}], gifts: [{s, n, q}]}
  *   trucks = [{key, no, say: 'คัน 24', who, team: own | extra | '', stops: [{no, at, joint: [คันอื่นที่ไปงานเดียวกัน]} + จุดส่ง]}] เรียงตามเลขคัน
  *   issues = [{k, bad, t: ข้อความ, l: [เลขออเดอร์ / ชื่อคัน]}] ต้องดูก่อนพิมพ์
+ * TruckRead.build(groups, {day, days, W, hid}) → ผลเดียวกับ read จากงานที่แยกไว้แล้ว
+ * TruckRead.flat(groups) → [{so, d: {p: [{n: คัน, i: ลำดับในไฟล์, s: จุดส่ง, u: ออเดอร์}]}}] ออเดอร์ละก้อน เก็บลงฐานได้ · join([d]) → groups (จุดเดียวกันรวมกลับ เรียงตามเวลานัด)
  * TruckRead.labels(groups, {jst}) → [{kind: 'bed' | 'gift', so, at, …}] ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์รวมใบเดียว (เหมือนที่จอยิงรอรับ ดู ScanRead carve)
  * TruckRead.line(คัน, วัน) → ข้อความแจ้งงานคนรถ · TruckRead.sig(ค่า) → ลายนิ้วมือ ไว้บอกว่าข้อมูลเปลี่ยนหลังพิมพ์ / ส่งแล้ว
  * TruckRead.bare(ตาราง) → ตารางเดิมที่ตัดข้อมูลลูกค้าออกแล้ว ไว้ส่งต่อให้หน้ายิงตรวจ
@@ -30,7 +32,7 @@
   const PRIVATE = ['cust', 'p1', 'p2', 'addr', 'time', 'pay', 'note', 'plat', 'card'];
 
   const S = (v) => String(v === null || v === undefined ? '' : v).replace(/\u00a0/g, ' ').trim();
-  const flat = (v) => S(v).toLowerCase().replace(/[\s_.\/\-()]/g, '');
+  const flatKey = (v) => S(v).toLowerCase().replace(/[\s_.\/\-()]/g, '');
   const one = (v) => S(v).replace(/\s+/g, ' ');
   const lines = (v) => S(v).split(/\r\n|\r|\n/).map((x) => x.trim()).filter((x) => x && !/^[-–—]+$/.test(x));
   const push = (a, v) => { if (v && !a.includes(v)) a.push(v); };
@@ -38,7 +40,7 @@
 
   function head(mx) {
     for (let r = 0; r < Math.min(mx.length, 30); r++) {
-      const H = (mx[r] || []).map(flat), col = {}, used = new Set(); if (H.filter(Boolean).length < 4) continue;
+      const H = (mx[r] || []).map(flatKey), col = {}, used = new Set(); if (H.filter(Boolean).length < 4) continue;
       const hit = (f) => Object.keys(COL).forEach((k) => { if (col[k] !== undefined) return; const j = COL[k].map((a) => H.findIndex((h, i) => h && !used.has(i) && f(h, a))).find((i) => i >= 0); if (j !== undefined) { col[k] = j; used.add(j); } });
       hit((h, a) => h === a); hit((h, a) => a.length > 3 && !QTY.test(h) && h.includes(a));
       if (col.so === undefined || (col.truck === undefined && col.cust === undefined)) continue;
@@ -59,7 +61,7 @@
   /** 'คัน24 .ก-ข' → {no: 24, say: 'คัน 24', who: 'ก-ข'} · งานใหญ่ช่องเดียวหลายคันคั่นด้วย / → หลายคัน */
   function carsOf(v) {
     const t = one(v), p = t.split(/\s*[\/\n]\s*/).filter(Boolean), l = p.length > 1 && p.every((x) => /^คัน\s*\d+/.test(x)) ? p : [t];
-    return l.map((x) => { const m = /^คัน\s*(\d+)\s*(.*)$/.exec(x), who = m ? m[2].replace(/^[.\s:\-]+/, '').trim() : ''; return m ? { no: +m[1], say: 'คัน ' + (+m[1]), who, key: +m[1] + '|' + flat(who) } : { no: null, say: x || NOCAR, who: '', key: x || NOCAR }; });
+    return l.map((x) => { const m = /^คัน\s*(\d+)\s*(.*)$/.exec(x), who = m ? m[2].replace(/^[.\s:\-]+/, '').trim() : ''; return m ? { no: +m[1], say: 'คัน ' + (+m[1]), who, key: +m[1] + '|' + flatKey(who) } : { no: null, say: x || NOCAR, who: '', key: x || NOCAR }; });
   }
   const minutes = (t) => { const m = /(\d{1,2})[.:](\d{2})/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
   const clock = (t) => { const m = minutes(t); return m === null ? one(t) : String(Math.floor(m / 60)).padStart(2, '0') + '.' + String(m % 60).padStart(2, '0'); };
@@ -75,11 +77,11 @@
     const day = days.includes(o.day) ? o.day : days.find((d) => d >= o.today) || days[days.length - 1] || o.today;
 
     const cells = new Map(), W = { car: [], phone: [], addr: [], time: [], qty: [], none: [], edc: [], two: [], sort: [] }, where = new Map();
-    body.forEach((r) => {
+    body.forEach((r, i) => {
       if ((dayOf(r) || day) !== day) return;
       const names = carsOf(g(r, 'truck')), ck = names.map((x) => x.key).join('/'), so = one(g(r, 'so')) || 'ไม่มีเลข', cust = one(g(r, 'cust')), addr = one(g(r, 'addr')), sup = one(g(r, 'sup'));
       let c = cells.get(ck); if (!c) cells.set(ck, c = { names, stops: new Map() });
-      const sk = (cust || so) + '|' + flat(addr); let st = c.stops.get(sk); if (!st) c.stops.set(sk, st = { cust: cust || 'ไม่มีชื่อ', addr, phones: [], times: [], pays: [], cards: [], notes: [], orders: [] });
+      const sk = (cust || so) + '|' + flatKey(addr); let st = c.stops.get(sk); if (!st) c.stops.set(sk, st = { i, cust: cust || 'ไม่มีชื่อ', addr, phones: [], times: [], pays: [], cards: [], notes: [], orders: [] });
       ['p1', 'p2'].forEach((k) => push(st.phones, G.WmsPhone.format(g(r, k)))); push(st.times, clock(S(g(r, 'time'))));
       lines(g(r, 'pay')).forEach((x) => push(st.pays, one(x))); push(st.cards, one(g(r, 'card')));
       const nt = g(r, 'note'); push(st.notes, typeof nt === 'number' ? G.ScanRead.dayOf(nt, o.today) || S(nt) : one(nt));
@@ -89,8 +91,12 @@
       if (where.has(so) && where.get(so) !== ck) push(W.two, so); else where.set(so, ck); if (names[0].say === NOCAR) push(W.car, so);
     });
 
-    /* ── คันรถ ── */
-    const groups = Array.from(cells.values()).map((c) => ({ names: c.names, stops: Array.from(c.stops.values()) })), T = new Map();
+    return build(Array.from(cells.values()).map((c) => ({ names: c.names, stops: Array.from(c.stops.values()) })), { day, days, W, hid: (mx.hide || []).filter((i) => i > h.at && mx[i] && mx[i].some((x) => S(x))).length });
+  }
+
+  /* ══ งานตามช่องชื่อรถ → คันรถ + จุดที่ต้องดูก่อน ══ */
+  function build(groups, o) {
+    const day = o.day, days = o.days || [day], W = o.W || { car: [], phone: [], addr: [], time: [], qty: [], none: [], edc: [], two: [], sort: [] }, T = new Map();
     groups.forEach((c) => c.stops.forEach((st) => {
       st.door = st.cards.length > 0 || st.pays.some((x) => DOOR.test(x)); st.at = st.times[0] || '';
       const id = st.orders.map((u) => u.so).join(', ');
@@ -102,7 +108,7 @@
     const trucks = Array.from(T.values()).sort((a, b) => (a.no === null) - (b.no === null) || a.no - b.no || a.say.localeCompare(b.say, 'th', { numeric: true }));
     trucks.forEach((t) => { const m = t.stops.map((s) => minutes(s.at)).filter((x) => x !== null); if (m.some((x, i) => i && x < m[i - 1])) W.sort.push(t.say); });
 
-    const hid = (mx.hide || []).filter((i) => i > h.at && mx[i] && mx[i].some((x) => S(x))).length, issues = [];
+    const hid = o.hid || 0, issues = [];
     const say = (k, bad, t, l) => { if (l.length) issues.push({ k, bad, t, l }); };
     say('car', true, 'ยังไม่ระบุรถ', W.car); say('phone', true, 'ไม่มีเบอร์โทร คนรถโทรหาลูกค้าไม่ได้', W.phone); say('addr', true, 'ไม่มีที่อยู่', W.addr); say('qty', true, 'จำนวนของไม่มี หรือไม่ตรงกับจำนวนบรรทัด', W.qty); say('none', true, 'ไม่มีของในออเดอร์', W.none);
     say('edc', false, 'ต้องรูดบัตรหน้าบ้าน แต่ไฟล์ไม่บอกว่าเอาเครื่องของธนาคารไหน', W.edc); say('two', false, 'ออเดอร์เดียวอยู่สองคัน เช็กว่าแบ่งส่งจริงไหม', W.two); say('time', false, 'ไม่มีเวลานัด', W.time); say('sort', false, 'เวลานัดไม่เรียงจากเช้าไปเย็น เช็กลำดับจุดส่งในไฟล์', W.sort);
@@ -110,6 +116,22 @@
 
     const S1 = groups.reduce((a, c) => a.concat(c.stops), []), U1 = S1.reduce((a, s) => a.concat(s.orders), []);
     return { day, days, trucks, groups, issues, sum: { trucks: trucks.length, stops: S1.length, orders: U1.length, jst: U1.filter((u) => u.jst).length, beds: count(U1, 'beds'), gifts: count(U1, 'gifts'), door: S1.filter((s) => s.door).length } };
+  }
+  /* ══ เก็บเป็นรายออเดอร์ ↔ ประกอบกลับเป็นคันรถ ══ */
+  const CUST = ['cust', 'addr', 'phones', 'times', 'pays', 'cards', 'notes'];
+  function flat(groups) {
+    const M = new Map();
+    groups.forEach((c) => c.stops.forEach((st) => st.orders.forEach((u) => { const s = {}; CUST.forEach((k) => { s[k] = st[k]; }); if (!M.has(u.so)) M.set(u.so, []); M.get(u.so).push({ n: c.names, i: st.i || 0, s, u }); })));
+    return Array.from(M, (x) => ({ so: x[0], d: { p: x[1] } }));
+  }
+  function join(list) {
+    const C1 = new Map(), put = (a, l) => l.forEach((v) => push(a, v));
+    list.reduce((a, d) => a.concat(d.p || []), []).sort((a, b) => a.i - b.i).forEach((p) => {
+      const ck = p.n.map((x) => x.key).join('/'); let c = C1.get(ck); if (!c) C1.set(ck, c = { names: p.n, stops: new Map() });
+      const sk = p.s.cust + '|' + flatKey(p.s.addr); let st = c.stops.get(sk); if (!st) c.stops.set(sk, st = { i: p.i, cust: p.s.cust, addr: p.s.addr, phones: [], times: [], pays: [], cards: [], notes: [], orders: [] });
+      ['phones', 'times', 'pays', 'cards', 'notes'].forEach((k) => put(st[k], p.s[k] || [])); st.orders.push(p.u);
+    });
+    return Array.from(C1.values()).map((c) => { const l = Array.from(c.stops.values()), m = l.map((s) => minutes(s.times[0] || '')); return { names: c.names, stops: m.some((x) => x === null) ? l : l.map((s, i) => [m[i], s.i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]) }; });
   }
   const count = (orders, k) => orders.reduce((a, u) => a + u[k].reduce((b, x) => b + x.q, 0), 0);
   const total = (stops, k) => stops.reduce((a, s) => a + count(s.orders, k), 0);
@@ -151,5 +173,5 @@
     const out = mx.map((r, i) => (i <= h.at ? r : r.map((v, j) => (off.has(j) ? '' : v)))); out.hide = mx.hide || []; return out;
   }
 
-  G.TruckRead = { read, labels, line, machines, spots, total, count, carsOf, sig, bare, say, NOCAR };
+  G.TruckRead = { read, build, flat, join, labels, line, machines, spots, total, count, carsOf, sig, bare, say, NOCAR };
 })(typeof window !== 'undefined' ? window : globalThis);

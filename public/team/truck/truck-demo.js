@@ -16,5 +16,5 @@
       r(W, 'JST', 9000003, BED(5), '', 1, '', '', 'e', '', '', '900003,'), r(W, 'JST', 9000003, '', '', '', PIL, 2, 'e'), r(N, 'Lunio', 'XX-90003', BED(6), 'King', 12, '', '', 'f', 'วางบิล', 'ทุกคันถึงพร้อมกัน ติดต่อฝ่ายอาคาร')];
   }
   function next(day) { return sheet(day).map((r) => r.map((v) => (v === '14.00น' ? '15.30น' : v))); }
-  G.TruckDemo = { sheet, next };
+  G.TruckDemo = { sheet, next, HEAD };
 })(typeof window !== 'undefined' ? window : globalThis);

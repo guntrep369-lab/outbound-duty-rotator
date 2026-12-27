@@ -332,3 +332,43 @@ describe('ด่านไฟล์: ชื่อคล้าย + ชื่อ�
     expect(F.better('แถม - หมอน B', 'หมอน B 5 ฟุต', '')).toBe('หมอน B 5 ฟุต'); expect(F.better('หมอน B', 'แถม - หมอน B', '')).toBe('หมอน B'); expect(F.better('แถม - หมอน C', 'หมอน B', '')).toBe('แถม - หมอน C');
   });
 });
+
+describe('ออเดอร์ที่ข้อมูลไม่ครบ พักไว้แก้ทีหลัง (หน้าวางไฟล์)', () => {
+  const go = (rows, o) => read(rows, { hold: true, cars: R.CARS, ...o }), left = (r) => r.issues.filter((u) => !u.ok).map((u) => u.why);
+  const B = (so, sku, qty, o) => row({ วันที่ส่ง: 46381, ขนส่ง: 'Business Idea', เลขออเดอร์: so, รหัสสินค้า: sku, จำนวน: qty, ชื่อสินค้า: 'ของ ' + sku, ...o });
+  it('ติดแถวเดียว พักทั้งออเดอร์ ออเดอร์อื่นเข้าได้ · อ่านต่อได้จุดเดิม · แก้แล้วได้ใบครบ', () => {
+    const r = go([K('T1', 'FRE9990000001', 1), K('T1', '', 2, { ชื่อสินค้า: 'หมอน ก' }), K('T2', 'FRE9990000001', 1, { เลขออเดอร์: 'SO-2' })]);
+    expect(r.labels.map((l) => l.id)).toEqual(['T2']); expect(r.held).toHaveLength(1); expect(r.held[0]).toMatchObject({ car: 'KEX', so: 'SO-9001', day: '2026-12-25' });
+    const a = R.again(r.held[0].hold, O); expect(a.labels).toEqual([]); expect(left(a)).toEqual(['ขาดรหัสสินค้า']); expect(a.issues[0].name).toBe('หมอน ก');
+    const b = R.again(r.held[0].hold, { ...O, fix: { [a.issues[0].key]: { s: 'FRE9990000009' } } }); expect(left(b)).toEqual([]); expect(b.labels).toMatchObject([{ id: 'T1', so: 'SO-9001', multi: true, items: [{ s: 'FRE9990000001', q: 1 }, { s: 'FRE9990000009', q: 2 }] }]);
+    expect(b.names).toEqual({ FRE9990000001: 'ของ FRE9990000001', FRE9990000009: 'หมอน ก' });
+  });
+  it('หลายกล่อง กล่องเดียวติด = พักทุกกล่อง ไม่งั้นน้องส่งไปไม่ครบ', () => {
+    const r = go([B('SO-1', 'FRE9990000001', 1, { กล่องที่: 1 }), B('SO-1', 'FRE9990000002', '', { กล่องที่: 2 })]); expect(r.labels).toEqual([]);
+    const a = R.again(r.held[0].hold, O), b = R.again(r.held[0].hold, { ...O, fix: { [a.issues[0].key]: { q: '3' } } }); expect(b.labels.map((l) => [l.id, l.lab, l.items])).toEqual([['SO-1', 'กล่อง 1/2', [{ s: 'FRE9990000001', q: 1 }]], ['SO-1#2', 'กล่อง 2/2', [{ s: 'FRE9990000002', q: 3 }]]]);
+  });
+  it('ที่แก้ไปแล้วบางจุดไม่ต้องแก้ซ้ำ · จุดที่เหลือยังถามอยู่ · บรรทัดที่ตัดออกไม่กลับมา', () => {
+    const rows = [K('T1', '', '', { ชื่อสินค้า: 'หมอน ก' }), K('T1', '', 1, { ชื่อสินค้า: 'ถุงคลุมที่นอน' }), K('T1', 'FRE9990000001', 1), K('T1', '', 1, { ชื่อสินค้า: 'ไม่เอา' })];
+    const r = go(rows, { fix: { '2.0': { s: 'FRE9990000005' }, '3.0': { sp: true }, '5.0': { off: true } } }), h = r.held[0].hold; expect(h.mx).toHaveLength(4);
+    const a = R.again(h, O), w = a.issues.filter((u) => !u.ok); expect(w.map((u) => [u.need.q, u.s])).toEqual([[1, 'FRE9990000005']]);
+    const b = R.again(h, { ...O, fix: { [w[0].key]: { q: '2' } } }); expect(left(b)).toEqual([]); expect(b.labels[0].items).toEqual([{ s: 'FRE9990000001', q: 1 }, { s: 'FRE9990000005', q: 2 }, { s: R.bareCode('ถุงคลุมที่นอน'), q: 1 }]);
+  });
+  it('รหัสพิมพ์ตก: ทั้งไฟล์เทียบได้ ออเดอร์เดียวเทียบเองไม่ได้ ต้องยังถามอยู่ · กดยืนยันแล้วผ่าน', () => {
+    const r = go(Array.from({ length: 9 }, (_, i) => K('T' + i, 'FRE999000000' + i, 1, { เลขออเดอร์: 'SO-' + i })).concat([K('T9', 'FRE99900009', 1, { เลขออเดอร์: 'SO-9' })])); expect(r.held.map((h) => [h.so, h.hold.odd])).toEqual([['SO-9', ['FRE99900009']]]);
+    const a = R.again(r.held[0].hold, O); expect(left(a)).toEqual(['รหัสไม่เหมือนตัวอื่น อาจพิมพ์ตก']); expect(R.again(r.held[0].hold, { ...O, fix: { [a.issues[0].key]: { s: 'FRE99900009', y: 'FRE99900009' } } }).labels[0].items).toEqual([{ s: 'FRE99900009', q: 1 }]);
+  });
+  it('หลายรหัสในบรรทัดเดียว ยังมีให้เลือกเหมือนเดิม · จำนวนอ่านไม่ออก บอกของเดิมในไฟล์', () => {
+    const r = go([K('T1', '', 1, { ชื่อสินค้า: 'หมอน (FRE9990000001) (FRE9990000002)' }), K('T1', 'FRE9990000003', '2 โหล')]), a = R.again(r.held[0].hold, O);
+    expect(a.issues[0].two).toEqual(['FRE9990000001', 'FRE9990000002']); expect(a.issues[0].name).toBe('หมอน'); expect(a.issues[1].raw).toBe('2 โหล');
+  });
+  it('Tracking ซ้ำสองออเดอร์ = ถามใหม่ทั้งคู่ · ขาด Tracking มีแค่เลขออเดอร์ก็พักได้ · ไม่มีทั้งสองเลข เข้าไม่ได้', () => {
+    const r = go([K('T1', 'FRE9990000001', 1, { เลขออเดอร์: 'SO-1' }), K('T1', 'FRE9990000001', 1, { เลขออเดอร์: 'SO-2' }), K('', 'FRE9990000001', 1, { เลขออเดอร์: 'SO-3' }), K('', 'FRE9990000001', 1, { เลขออเดอร์: '' })]);
+    expect(r.labels).toEqual([]); expect(r.held.map((h) => h.so)).toEqual(['SO-1', 'SO-2', 'SO-3']); r.held.forEach((h) => expect(left(R.again(h.hold, O))).toEqual(['ขาด Tracking']));
+    expect(r.issues.filter((u) => !u.ok && !u.so && !u.t)).toHaveLength(1);
+  });
+  it('ยกเลิก / เลื่อน / เลขงาน / รถ / ของแถม ติดไปด้วย · ปิดโหมดพัก = เหมือนเดิมทุกอย่าง', () => {
+    const v = row({ วันที่ส่ง: 46381, ขนส่ง: 'รถบริษัท', เลขออเดอร์: 'SO-7', รหัสสินค้า: 'LNO9990000001', จำนวน: 1, ชื่อสินค้า: 'ที่นอน ก 6 ฟุต', ชื่อรถ: 'คัน 1', สถานะ: 'เลื่อนส่ง', เลื่อนไปวันที่: 46383 }), g = row({ วันที่ส่ง: 46381, ขนส่ง: 'รถบริษัท', เลขออเดอร์: 'SO-7', จำนวน: 1, ชื่อสินค้า: 'หมอน', ประเภท: 'ของแถม', ชื่อรถ: 'คัน 1' });
+    const r = go([v, g]); expect(r.held[0]).toMatchObject({ car: 'รถบริษัท', st: 'post', to: '2026-12-27', truck: 'คัน 1' }); const a = R.again(r.held[0].hold, O), b = R.again(r.held[0].hold, { ...O, fix: { [a.issues[0].key]: { s: 'FRE9990000001' } } });
+    expect(b.labels.map((l) => [l.id, l.truck, l.st])).toEqual([['SO-7#T1', 'คัน 1', 'post'], ['SO-7#TG', 'คัน 1', 'post']]); expect(read([v, g], { cars: R.CARS }).held).toEqual([]);
+  });
+});

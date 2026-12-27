@@ -33,7 +33,7 @@
   /** ของน้อยตัวใหญ่ ของเยอะย่อทีละนิดจนพอดี ถึงขนาดที่ยังอ่านออกแล้วยังล้น ให้ชื่อเหลือบรรทัดเดียว รหัสกับจำนวนอยู่ครบเสมอ */
   function fit(root) {
     const tall = root.classList.contains('tall');
-    root.querySelectorAll('.tk-lb .it').forEach((e) => {
+    root.querySelectorAll('.tk-lb:not(.bi) .it').forEach((e) => {
       const one = e.classList.contains('one'), over = () => e.scrollHeight > e.clientHeight + 1, to = (min) => { while (over() && z > min) { z -= 0.5; e.style.fontSize = z + 'pt'; } }; let z = one ? 24 : tall ? 13 : 16;
       e.classList.remove('cut'); e.style.fontSize = z + 'pt'; to(one ? 12 : 8.5); if (over()) { e.classList.add('cut'); to(6); }
     });

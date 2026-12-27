@@ -28,7 +28,7 @@ beforeAll(async () => {
 }, 60000);
 
 /** ตัดของที่ต่างกันได้โดยธรรมชาติ: เวลาของเซิร์ฟเวอร์ · รหัสเหตุการณ์ที่ฐานสร้างเอง */
-const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : ['at', 't', 'used', 'took', 'in_at'].includes(k) && typeof x === 'string' ? 'T' : k === 'late_min' && x ? 'L' : x)));
+const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (['now', 'up_at'].includes(k) ? undefined : ['at', 't', 'used', 'took', 'in_at', 'in'].includes(k) && typeof x === 'string' ? 'T' : k === 'late_min' && x ? 'L' : x)));
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 async function both(f, note) {
   const run = async (api) => { try { return { ok: await f(api) }; } catch (e) { return { err: e.message, code: e.code }; } };
@@ -415,5 +415,42 @@ describe('บัญชีโลจิส (ล็อกอินแทนกา�
   it('บัญชีโลจิสเรียกอย่างอื่นของยิงตรวจไม่ได้เลย', async () => {
     const no = [(a) => a.sync(0, []), (a) => a.sync(0, [ev('open', 'Q901')]), (a) => a.load({ id: C.uid(), name: 'x', labels: [L('Q999', { PIL: 1 })] }, 0), (a) => a.inbox(C.uid()), (a) => a.link(), (a) => a.tellLink(), (a) => a.note({ op: 'undo', b: 'x', c: 'x' }, 0), (a) => a.pick({ op: 'new', sheets: [] }, 0)];
     for (const f of no) expect(await mine(f), String(f)).toMatchObject({ code: '42501' });
+  });
+});
+
+describe('หน้าออเดอร์ + วางไฟล์ (team_v32_orders)', () => {
+  const as = async (u, f) => { uid = u; try { return await f(); } finally { uid = HEAD; } }, get = (rev = 0) => both((api) => api.osync(rev)), BI = 'Business Idea';
+  const oload = (o) => { const id = C.uid(); return both((api) => api.oload({ id, name: 'a.xlsx', labels: [], ords: [], names: { PIL: 'หมอน B' }, n: { cars: { [BI]: 1 }, ords: 1 }, ...o }, 0)); };
+  const bi = (so, items, o) => L(so, items, { so, car: BI, ...o }), ord = (so, o) => ({ car: BI, so, day: '2026-12-27', ...o }), who = { cust: 'คุณ ก', phones: ['081-111-1111'], addr: '1/2 ม.3', cod: 900, notes: [], two: null };
+  const find = (r, so) => r.ords.find((x) => x.so === so);
+  it('เข้าทั้งใบที่ครบและที่ยังขาด · แก้ครบแล้วหายจากที่ค้างเอง · ประวัติไฟล์บอกจำนวน', async () => {
+    const hold = { mx: [['เลขออเดอร์', null], ['ZB2', '']], fix: {} }, d1 = await oload({ dry: true, labels: [bi('ZB1', { PIL: 1 })] }); expect(d1.sum.add).toEqual(['ZB1']);
+    let r = await oload({ labels: [bi('ZB1', { PIL: 1 }, { note: 'ใส่กล่อง M' })], ords: [ord('ZB1', { d: who }), ord('zb2', { d: who, hold }), { car: 'KEX', so: 'ZK1', hold }] });
+    expect(r.sum).toMatchObject({ add: ['ZB1'], hold: 2, ords: 1 }); expect(find(r, 'ZB1').d).toMatchObject({ cust: 'คุณ ก', cod: 900 }); expect(find(r, 'ZB2').hold.mx[0]).toEqual(['เลขออเดอร์', null]); expect(r.hist[0]).toMatchObject({ name: 'a.xlsx', n: { add: 1, hold: 2, cars: { [BI]: 1 } } });
+    r = await oload({ edit: true, labels: [bi('ZB2', { PIL: 2 })] }); expect(find(r, 'ZB2').hold).toBeUndefined(); expect(find(r, 'ZB2').d.addr).toBe('1/2 ม.3'); expect(r.hist[0].n.add).toBe(1);
+    r = await oload({ edit: true, ords: [{ car: 'KEX', so: 'ZK1', hold: null }] }); expect(find(r, 'ZK1')).toBeUndefined(); expect((await get(r.rev - 1)).ords.map((x) => x.k)).toEqual(['KEX|ZK1']);
+    await oload({ ords: [ord('ZB2', { d: { ...who, addr: 'ใหม่' } })] }); expect(find(await get(), 'ZB2').d.addr).toBe('ใหม่');
+    const id = C.uid(), p = { id, name: 'b', labels: [bi('ZB3', { PIL: 1 })], ords: [], n: {} }; r = await both((api) => api.oload(p, 0)); expect((await both((api) => api.oload(p, 0))).sum).toEqual(r.sum);
+    for (const x of [{}, { ords: [ord('')] }, { ords: [ord('ZB9', { d: [1] })] }, { labels: 'x' }, { id: 'x', ords: [ord('ZB9', { d: {} })] }]) expect((await oload(x)).err || (await oload(x)).code).toBeTruthy();
+    expect(find(await get(), 'ZB9')).toBeUndefined();
+  });
+  it('ไฟล์ที่ค้างอยู่ในลิงก์: รับผ่านหน้าใหม่ เวลาเข้าเป็นเวลาที่เขาส่ง · ใบที่ฐานไม่รับ ไม่ลบที่ค้างไว้', async () => {
+    const r = await oload({ labels: [{ ...bi('ZB4', { PIL: 1 }), items: [] }], ords: [ord('ZB4', { hold: { mx: [] } })] }); expect(r.sum).toMatchObject({ bad: ['ZB4'], hold: 1 }); expect(find(await get(), 'ZB4').hold).toEqual({ mx: [] });
+    await oload({ edit: true, labels: [{ ...bi('ZB4', { PIL: 1 }), items: [] }] }); expect(find(await get(), 'ZB4').hold).toEqual({ mx: [] });
+  });
+  it('จดว่าพิมพ์แล้ว · PDF ของ Best เก็บ เปิด เอาออก', async () => {
+    let r = await both((api) => api.omark([{ k: 'lab:ZB1', s: 'a1' }, { k: 'job:2026-12-27:24|กข', s: '' }], 0)); expect(r.prints.map((x) => x.k)).toEqual(['job:2026-12-27:24|กข', 'lab:ZB1']); r = await both((api) => api.omark([{ k: 'lab:ZB1', s: 'a2' }], r.rev)); expect(r.prints).toEqual([expect.objectContaining({ k: 'lab:ZB1', s: 'a2' })]);
+    for (const m of [[], [{ k: 'x:1' }], [{ k: 'lab:' }], 'x']) await both((api) => api.omark(m, 0));
+    const id = C.uid(), put = { op: 'put', id, name: 'User Center.pdf', pages: [{ n: 1, c: '69000000000001', s: ['PIL'] }], b: Buffer.from('%PDF-1.4 x').toString('base64') };
+    r = await both((api) => api.opdf(put, 0)); expect(r.pdfs[0]).toMatchObject({ id, name: 'User Center.pdf', pages: put.pages }); await both((api) => api.opdf(put, 0)); expect(await both((api) => api.opdf({ op: 'get', id }))).toEqual({ id, name: 'User Center.pdf', b: put.b });
+    for (const x of [{ b: 'AAAA' }, { pages: [] }, { op: 'อะไร' }, { id: 'x' }]) await both((api) => api.opdf({ ...put, id: C.uid(), ...x }, 0));
+    r = await both((api) => api.opdf({ op: 'drop', id }, r.rev)); expect(r.pdfs).toEqual([{ id, gone: true }]); expect((await get()).pdfs).toEqual([]); expect((await both((api) => api.opdf({ op: 'get', id }))).err).toMatch(/ถูกลบ/);
+  });
+  it('บัญชีโลจิสได้เหมือนกันทุกช่องทั้งสองทาง · คนนอกไม่ได้ · ยิงผ่านหน้านี้ได้เฉพาะคนในทีม', async () => {
+    const r = await as(LOG, () => get()); expect(r.labels.length).toBeGreaterThan(2); expect(find(r, 'ZB1').d.cust).toBe('คุณ ก'); expect(JSON.stringify(r)).not.toMatch(/น้อง ค|กะเช้า|โต๊ะ 1/); await as(LOG, () => get(r.rev - 3));
+    await as(LOG, () => oload({ labels: [bi('ZB5', { PIL: 1, NEW9: 1 })], names: { PIL: 'ทับชื่อ', NEW9: 'ของใหม่' }, ords: [ord('ZB5', { d: who })] })); expect((await get()).items).toEqual(expect.arrayContaining([expect.objectContaining({ s: 'PIL', n: 'หมอน B' }), expect.objectContaining({ s: 'NEW9', n: 'ของใหม่' })]));
+    await as(LOG, () => both((api) => api.omark([{ k: 'lab:ZB5', s: 'q' }], 0))); expect((await get()).prints.find((x) => x.k === 'lab:ZB5').by).toBe('โลจิส นิด');
+    for (const u of [OUT, VIEW, STAFF]) { await as(u, () => get()); await as(u, () => oload({ labels: [bi('ZB6', { PIL: 1 })] })); const e = ev('open', 'ZB5'); await as(u, () => both((api) => api.osync(0, [e]))); }
+    expect((await as(LOG, () => both((api) => api.osync(0, [ev('open', 'ZB5')])))).code).toBe('42501');
   });
 });

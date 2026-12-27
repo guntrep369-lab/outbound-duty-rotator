@@ -74,19 +74,21 @@ describe('ใบงานคนรถ ใบเซ็นรับ และข�
 });
 
 describe('หน้า', () => {
-  const html = file('truck/index.html'), app = file('truck/truck-app.js'), docs = file('truck/truck-docs.js'), css = file('scan/scan.css'), own = file('truck/truck.css');
-  it('ไฟล์ที่โหลดมีจริง กติกามาก่อนจอ · id ปุ่ม และคลาสที่ใช้มีจริง', () => {
-    const list = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]); list.forEach((f) => expect(fs.existsSync(path.join(team, 'truck', f)), f).toBe(true)); expect(list[list.length - 1]).toBe('truck-app.js'); expect(html).toContain('<script src="../team-gate.js" data-page="truck"></script>');
-    const ids = new Set([...(html + app).matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])), used = new Set([...app.matchAll(/\$\('([\w-]+)'\)|\bput\('([\w-]+)'/g)].map((m) => m[1] || m[2])); expect(used.size).toBeGreaterThan(12); expect([...used].filter((i) => !ids.has(i))).toEqual([]);
-    const acts = new Set([...(html + app).matchAll(/data-act="([a-z]+)"|\b(?:btn|chip)\('([a-z]+)'/g)].map((m) => m[1] || m[2])); expect(acts.size).toBeGreaterThan(15); expect([...acts].filter((k) => !new RegExp('\\b' + k + ': (async )?\\(').test(app))).toEqual([]);
-    const cls = new Set(); (html + app + docs).replace(/class\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^(sc|tk)-[\w-]*\w$/.test(x)) cls.add(x); }); return m; }); expect([...cls].filter((c) => !(css + own).includes('.' + c))).toEqual([]);
-  });
-  it('ข้อมูลลูกค้าไม่ขึ้นฐาน ไม่จดลงเครื่องถาวร ส่งต่อให้ยิงตรวจแบบตัดออกแล้วเท่านั้น', () => {
-    expect(app).not.toMatch(/ScanDB|\.rpc\(|supabase|fetch\(/i); expect([...app.matchAll(/keep\(G\.localStorage, (\w+)/g)].map((m) => m[1]).sort()).toEqual(['DONE', 'DONE', 'SET']); expect(app).toContain('G.ScanFile.hand(R.bare(file.mx), file.name)'); expect(app).not.toMatch(/hand\(file\.mx/);
-    expect(app + docs + file('truck/truck-read.js')).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(|\?\.[a-z(\[]|\?\?/m);
+  const docs = file('truck/truck-docs.js'), css = file('scan/scan.css'), own = file('truck/truck.css');
+  it('คลาสบนกระดาษมีจริง · ไม่มีกล่องเด้ง ไม่ส่งข้อมูลออกเอง · ที่อยู่เดิมพาไปหน้าออเดอร์ช่องรถบริษัท', () => {
+    const cls = new Set(); docs.replace(/class\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^(sc|tk)-[\w-]*\w$/.test(x)) cls.add(x); }); return m; }); expect(cls.size).toBeGreaterThan(1); expect([...cls].filter((c) => !(css + own).includes('.' + c))).toEqual([]);
+    expect(docs + file('truck/truck-read.js')).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(|\?\.[a-z(\[]|\?\?|Storage|fetch\(/m); expect(file('truck/index.html')).toContain("location.replace('../orders/' + location.search + '#car=' + encodeURIComponent('รถบริษัท'))");
   });
   it('กระดาษไม่ใช้สีพื้น (พิมพ์แล้วหายถ้าไม่ได้ติ๊กพื้นหลัง)', () => { own.split('\n').filter((l) => /^\.tk-(lb|a4)|^\.tall/.test(l)).forEach((l) => expect(l).not.toMatch(/background:(?!#fff)/)); });
-  it('หน้ายิงตรวจกับหน้าส่งไฟล์หยิบไฟล์ที่ฝากมา หยิบแล้วลบ', () => {
-    expect(file('scan/scan-app.js')).toContain("A.view === 'file') A.y.flush().catch(() => {}).then(head.hand)"); expect(file('scan/send.html')).toContain('const f = me && F.hand(); if (f) take('); const s = file('scan/scan-file.js'); expect(s).toContain('G.sessionStorage.removeItem(HAND)'); expect(s).toContain('f.mx.hide = f.hide');
+});
+
+describe('เก็บรายออเดอร์แล้วประกอบกลับ (หน้าออเดอร์)', () => {
+  const back = (r, f) => R.build(R.join(R.flat(r.groups).filter(f || (() => true)).map((x) => JSON.parse(JSON.stringify(x.d)))), { day: D });
+  it('ไป-กลับแล้วใบงานคนรถ ข้อความ LINE ใบเซ็นรับ เหมือนเดิมทุกตัวอักษร', () => {
+    const a = read(demo()), b = back(a); expect(b.sum).toEqual(a.sum); expect(b.trucks.map((t) => R.line(t, D))).toEqual(a.trucks.map((t) => R.line(t, D))); expect(b.trucks.map((t) => P.job(t, { day: D, team: 'Checker' }) + P.sign(t, { day: D }))).toEqual(a.trucks.map((t) => P.job(t, { day: D, team: 'Checker' }) + P.sign(t, { day: D }))); expect(R.labels(b.groups, { jst: true })).toEqual(R.labels(a.groups, { jst: true }));
+  });
+  it('ออเดอร์ที่ยกเลิกหลุดจากใบงาน เลขจุดเลื่อนให้เอง · สองออเดอร์จุดเดียวกันยังเป็นจุดเดียว', () => {
+    const b = back(read(demo()), (x) => x.so !== 'XX-90001'); expect(b.trucks[0].stops.map((s) => [s.no, s.orders.map((u) => u.so)])).toEqual([[1, ['9000001']], [2, ['9000002']]]);
+    const r = of({ เลขOrder: 'A1' }, { เลขOrder: 'A2', การเงิน: 'จ่ายแล้ว' }); expect(back(r).trucks[0].stops).toHaveLength(1); expect(back(r).trucks[0].stops[0].orders.map((u) => u.so)).toEqual(['A1', 'A2']);
   });
 });

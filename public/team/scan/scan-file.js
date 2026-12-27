@@ -1,7 +1,7 @@
 /**
  * @file scan-file.js — ด่านไฟล์ออเดอร์: อ่านไฟล์ บอกจุดที่ข้อมูลไม่ครบ แก้ตรงนั้นได้เลย
  *
- * ใช้ร่วมกันสองหน้า: แท็บโหลดไฟล์ (scan-head.js) และลิงก์ที่ 3PL อัปไฟล์เอง (send.html)
+ * ใช้ร่วมกันสองหน้า: หน้าวางไฟล์ (../files/) และลิงก์ที่ 3PL อัปไฟล์เอง (send.html)
  * ใบที่ยังมีจุดติดไม่ผ่านด่าน — น้องคลังไม่มีวันเจอใบที่ยิงไม่ได้เพราะไม่มีรหัส
  *
  * ของไม่มีรหัส: กด ของพิเศษ ไม่มีรหัส ได้เลย ไม่ต้องใส่เลขแทน (จอยิงให้น้องกดว่าใส่แล้ว) · ใส่เลขมั่วไม่ผ่าน · กติกาอยู่ใน scan-read.js
@@ -13,8 +13,7 @@
  *     o.queue(ก้อนที่เปิดอยู่) → ยังมีไฟล์จากลิงก์รอรับอีกกี่ไฟล์ (เลขที่ขาดอาจอยู่ในนั้น)
  *     o.runs() → {known, seen} เลขงานที่เคยส่งมาแล้ว (null = ยังไม่รู้) ดู ScanRead.gaps
  *   left() จุดที่ยังติด (เฉพาะขนส่งที่เปิดใช้) · wait() จำนวนใบที่ยังไม่ผ่าน · message() ข้อความส่งกลับให้ 3PL แก้
- * ScanFile.hand(ตาราง, ชื่อไฟล์) ฝากไฟล์จากหน้าใบงานรถบริษัท (ตัดข้อมูลลูกค้าแล้ว) ข้ามหน้าในแท็บเดียวกัน · hand() หยิบแล้วลบ → {name, mx} | null
- * ScanFile.grids(File) → [ตารางทุกชีต] · near(ชื่อ, {รหัส: ชื่อ}) → [รหัสที่ชื่อคล้าย]
+ * ScanFile.grids(File) → [ตารางทุกชีต] · xlsx() → ตัวอ่าน/เขียน Excel (โหลดเมื่อใช้) · near(ชื่อ, {รหัส: ชื่อ}) → [รหัสที่ชื่อคล้าย]
  */
 (function (G) {
   'use strict';
@@ -191,13 +190,5 @@
   /** ข้อความทวงเลขงานที่หาย */
   const claim = (list) => list.filter((g) => g.miss.length).map((g) => 'เลขงาน ' + R().spell(g.k, g.miss) + ' รวม ' + g.miss.length + ' งาน').join('\n') + '\nคลังยังไม่ได้รับ ช่วยเช็กว่ามีออเดอร์ตกไหม ถ้ามีส่งไฟล์เพิ่มมาได้เลย';
 
-  const HAND = 'wms:team:scan:hand';
-  function hand(mx, name) {
-    try {
-      if (mx) { G.sessionStorage.setItem(HAND, JSON.stringify({ name, mx, hide: mx.hide || [] })); return true; }
-      const f = JSON.parse(G.sessionStorage.getItem(HAND) || 'null'); G.sessionStorage.removeItem(HAND); if (!f || !Array.isArray(f.mx)) return null; f.mx.hide = f.hide; return f;
-    } catch (e) { return mx ? false : null; }
-  }
-
-  G.ScanFile = { create, grids, near, better, claim, hand };
+  G.ScanFile = { create, grids, xlsx, near, better, claim };
 })(typeof window !== 'undefined' ? window : globalThis);

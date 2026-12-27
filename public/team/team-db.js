@@ -35,7 +35,8 @@
   var ROLES = ['head', 'lead', 'staff', 'viewer'];
   var ROLE_LABEL = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
   /** เมนูของบัญชีโลจิส ตามลำดับที่ขึ้น (check ใน team_logis) */
-  var LOGIS = [{ id: 'send', label: 'ส่งไฟล์ออเดอร์' }, { id: 'tag', label: 'ใบปะหน้า' }, { id: 'truck', label: 'ใบงานรถบริษัท' }, { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน' }, { id: 'stat', label: 'สถานะออเดอร์' }];
+  var LOGIS = [{ ids: ['stat'], label: 'ดูออเดอร์' }, { ids: ['send'], label: 'วางไฟล์' }, { ids: ['tag', 'truck'], label: 'พิมพ์ใบ' }, { ids: ['tell'], label: 'เลื่อน / ยกเลิก' }];      // ช่องติ๊กของหัวหน้า → สิทธิ์ที่เก็บในฐาน
+  var LOGIS_IDS = ['send', 'tag', 'truck', 'tell', 'stat'];
   /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
   function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
   function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
@@ -243,7 +244,7 @@
         return Object.keys(S.logis).map(function (k) { return clone(S.logis[k]); }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : a.email < b.email ? -1 : 1; });
       },
       logisSet: async function (u, name, menus, active) {
-        var who = needHead(), nm = String(name == null ? '' : name).trim().slice(0, 40), ids = LOGIS.map(function (x) { return x.id; });
+        var who = needHead(), nm = String(name == null ? '' : name).trim().slice(0, 40), ids = LOGIS_IDS;
         if (S.members[u]) throw fail('บัญชีนี้อยู่ในทีมแล้ว');
         if ((menus || []).some(function (x) { return ids.indexOf(x) < 0; })) throw fail('เมนูไม่ถูกต้อง');
         var g = S.logis[u], q = S.requests[u], m = ids.filter(function (x) { return (menus || []).indexOf(x) >= 0; });
@@ -489,5 +490,5 @@
   }
 
   G.TeamDB = { open: open, mem: mem, supa: supa, thai: thai, configured: configured, pickMode: pickMode,
-    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, LOGIS: LOGIS, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden, stamp: stamp };
+    ROLES: ROLES, ROLE_LABEL: ROLE_LABEL, LOGIS: LOGIS, LOGIS_IDS: LOGIS_IDS, KEY_RE: KEY_RE, SDK: SDK, BACKUP_KIND: BACKUP_KIND, staffKey: staffKey, hidden: hidden, stamp: stamp };
 })(typeof window !== 'undefined' ? window : globalThis);

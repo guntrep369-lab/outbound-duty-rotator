@@ -41,7 +41,7 @@ describe('โลจิสเห็นเท่าที่ให้', () => {
     expect(f.length).toBeGreaterThan(40); const open = {}, dig = (v) => (v === null || v === undefined || v === false || v === '' || v === 0 ? 0 : Array.isArray(v) ? v.reduce((a, x) => a + dig(x), 0) : typeof v === 'object' ? Object.values(v).reduce((a, x) => a + dig(x), 0) : 1);
     for (const x of f) { await pg.as(LOG); await pg.db.exec('begin'); let r; try { r = (await pg.q(`select public.${x.n}(${x.a}) r`))[0]; r = r ? r.r : null; } catch (e) { r = null; } await pg.db.exec('rollback'); if (dig(r)) open[x.n] = r; }
     // ที่ตอบอะไรกลับมาได้มีเท่านี้: ของเมนูโลจิสเอง · ตัวเองเป็นใคร · นาฬิกา
-    expect(Object.keys(open).filter((n) => !['logis_data', 'scan_send', 'scan_tell', 'team_me', 'team_ping'].includes(n))).toEqual([]); expect(open).toHaveProperty('logis_data');
+    expect(Object.keys(open).filter((n) => !['logis_data', 'ord_sync', 'scan_send', 'scan_tell', 'team_me', 'team_ping'].includes(n))).toEqual([]); expect(open).toHaveProperty('logis_data');
     expect(JSON.stringify(open)).not.toMatch(/ลับ|h@x|lead|staff|viewer/);
   });
   it('เรียกด้วยค่าจริงก็ไม่ได้: ข้อมูลทีม ยิงตรวจ ของใช้ น้ำมัน ส่งมอบด่วน จัดการคน', async () => {
@@ -60,5 +60,28 @@ describe('โลจิสเห็นเท่าที่ให้', () => {
   it('วาง team.sql ซ้ำ บัญชีกับเมนูยังอยู่ · ลบบัญชีในระบบล็อกอิน แถวหายตาม', async () => {
     await pg.as('owner'); await pg.db.exec(SQL); expect((await pg.q('select menus, active from public.team_logis where user_id = $1', [LOG]))[0]).toEqual({ menus: ['stat'], active: true });
     await pg.q('delete from auth.users where id = $1', [OFF]); expect((await pg.q('select count(*)::int n from public.team_logis'))[0].n).toBe(1);
+  });
+
+  it('หน้าออเดอร์: อ่านได้ทุกเมนู ไม่มีชื่อคนในทีม · ข้อมูลลูกค้าเฉพาะเมนูที่พิมพ์ / วางไฟล์ · ทำได้เฉพาะที่ติ๊ก', async () => {
+    const menus = (m) => call(HEAD, 'public.team_logis_set($1, $2, $3, true)', [LOG, '', m]), get = () => call(LOG, 'public.ord_sync(0)'), bi = (so, o) => ({ car: 'Business Idea', so, day: '2026-12-27', d: { cust: 'ลูกค้าหนึ่ง', phones: ['080-000-0000'], addr: 'บ้าน' }, ...o });
+    const p = (o) => ({ id: uuid(), name: 'bi.xlsx', labels: [{ id: 'BI-1', code: 'BI-1', so: 'BI-1', car: 'Business Idea', note: 'ใส่กล่อง M / โน้ตลับ', items: [{ s: 'BED5', q: 1 }] }], names: {}, ords: [bi('BI-1')], n: { ords: 1 }, ...o });
+    await call(HEAD, 'public.ord_load($1, 0)', [p()]); await call(HEAD, 'public.ord_mark($1, 0)', [{ m: [{ k: 'lab:BI-1', s: 'x' }] }]);
+    await menus(['stat']); let r = await get(); const s = JSON.stringify(r); expect(s).not.toMatch(/ลับ|ลูกค้าหนึ่ง|080-|"head"|"lead"/); expect(r.labels.find((x) => x.id === 'BI-1')).toMatchObject({ note: 'ใส่กล่อง M' }); expect(r.ords[0].d).toBeUndefined(); expect(r.prints).toEqual([{ k: 'lab:BI-1', s: 'x', at: expect.any(String) }]); expect(r.hist[0]).toMatchObject({ by: 'คลัง', name: 'bi.xlsx' });
+    for (const [q, a] of [['public.ord_load($1, 0)', p()], ['public.ord_load($1, 0)', p({ edit: true })], ['public.ord_mark($1, 0)', { m: [{ k: 'lab:BI-1' }] }], ['public.ord_pdf($1, 0)', { op: 'get', id: uuid() }]]) expect(await fail(LOG, q, [a]), q).toMatch(/^42501/);
+    expect(await fail(LOG, "public.ord_sync(0, '[{}]')")).toMatch(/^42501/);
+    await menus(['tag']); r = await get(); expect(r.ords[0].d.cust).toBe('ลูกค้าหนึ่ง'); expect(await fail(LOG, 'public.ord_load($1, 0)', [p()])).toMatch(/^42501/); await call(LOG, 'public.ord_load($1, 0)', [p({ edit: true })]); await call(LOG, 'public.ord_mark($1, 0)', [{ m: [{ k: 'lab:BI-1', s: 'y' }] }]);
+    await menus(['send']); r = await call(LOG, 'public.ord_load($1, 0)', [p({ names: { BED5: 'ชื่อที่โลจิสตั้ง', NEW1: 'ของใหม่' } })]); expect(r.hist[0].by).toBe('โลจิส'); expect(r.items.find((x) => x.s === 'BED5').n).toBe('ที่นอน'); expect(r.items.find((x) => x.s === 'NEW1').n).toBe('ของใหม่');
+    expect(await fail(LOG, 'public.ord_mark($1, 0)', [{ m: [{ k: 'lab:BI-1' }] }])).toMatch(/^42501/); await menus(['tell']); expect((await get()).ords[0].d).toBeUndefined();
+    expect(await fail(VIEW, 'public.ord_load($1, 0)', [p()])).toMatch(/^42501/); expect((await call(VIEW, 'public.ord_sync(0)')).labels.length).toBe(2); expect(await fail(NEW, 'public.ord_sync(0)')).toMatch(/^42501/); expect(await fail('anon', 'public.ord_sync(0)')).toMatch(/permission denied/);
+    await call(HEAD, 'public.team_logis_set($1, $2, $3, false)', [LOG, '', ['stat']]); expect(await fail(LOG, 'public.ord_sync(0)')).toMatch(/^42501/); await call(HEAD, 'public.team_logis_set($1, $2, $3, true)', [LOG, '', ['stat']]);
+  });
+  it('ข้อมูลลูกค้าลบเอง 7 วันหลังวันส่ง · เลื่อนส่งนับวันใหม่ · ใบที่ยังขาดข้อมูลไม่หายไปด้วย', async () => {
+    const day = (n) => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10), o = (so, d, x) => ({ car: 'Business Idea', so, day: day(d), d: { cust: 'ก' }, ...x }), pdf = uuid();
+    await call(HEAD, 'public.ord_load($1, 0)', [{ id: uuid(), name: 'x', labels: [{ id: 'OLD-2', code: 'OLD-2', so: 'OLD-2', car: 'Business Idea', st: 'post', to: day(3), day: day(-9), items: [{ s: 'BED5', q: 1 }] }], ords: [o('OLD-1', -8), o('OLD-2', -9), o('OLD-3', -8, { hold: { mx: [] } }), o('OLD-4', -7)] }]);
+    await call(HEAD, 'public.ord_pdf($1, 0)', [{ op: 'put', id: pdf, name: 'a.pdf', pages: [{ n: 1, c: '69000000000001' }], b: Buffer.from('%PDF-1.4 ลูกค้า').toString('base64') }]);
+    expect(Buffer.from((await call(STAFF, 'public.ord_pdf($1, 0)', [{ op: 'get', id: pdf }])).b, 'base64').toString()).toBe('%PDF-1.4 ลูกค้า');
+    await pg.as('owner'); await pg.q("update public.scan_ord set at = at - interval '9 days' where so like 'OLD-%'"); await pg.q("update public.scan_pdf set at = at - interval '8 days'"); await pg.q('select team_private.ord_prune()');
+    const r = (await call(HEAD, 'public.ord_sync(0)')).ords.filter((x) => /^OLD/.test(x.so)).map((x) => [x.so, !!x.d, !!x.hold]); expect(r).toEqual([['OLD-2', true, false], ['OLD-3', false, true], ['OLD-4', true, false]]);
+    expect(await fail(HEAD, 'public.ord_pdf($1, 0)', [{ op: 'get', id: pdf }])).toMatch(/ถูกลบ/);
   });
 });

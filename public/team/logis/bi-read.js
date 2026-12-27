@@ -50,7 +50,7 @@
 
   function read(mx, o) {
     const h = head(mx || []); if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย เลขออเดอร์ กับ ชื่อสินค้าหรือรหัสสินค้า' };
-    const col = h.col; if (col.truck !== undefined && (col.gift !== undefined || col.addr !== undefined)) return { err: 'ไฟล์นี้เป็นเทมเพลตรถบริษัท เปิดที่เมนู ใบงานรถบริษัท' };
+    const col = h.col; if (col.truck !== undefined && (col.gift !== undefined || col.addr !== undefined)) return { err: 'ไฟล์นี้เป็นเทมเพลตรถบริษัท วางที่หน้าวางไฟล์' };
     const g = (r, k) => (col[k] === undefined ? '' : r[col[k]]), M = new Map(), people = {}, other = {}, lost = [], hide = new Set(mx.hide || []);
     let last = null, hid = 0, rows = 0;
     mx.slice(h.at + 1).forEach((r, i) => {

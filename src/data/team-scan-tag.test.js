@@ -63,10 +63,10 @@ describe('จัดตาราง', () => {
 });
 
 describe('ความปลอดภัยของข้อมูลลูกค้า', () => {
-  const dir = path.resolve(__dirname, '../../public/team/scan'), rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8'), a = rd('scan-tag.js'), b = rd('scan-tagtab.js');
-  it('ตัวไฟล์ PDF ไม่ถูกส่งออกและไม่ถูกเก็บลงเครื่อง จำเฉพาะเลขที่พิมพ์แล้ว · ตัวอ่านอยู่ในเว็บเราเอง ไม่โหลดจากเว็บอื่น', () => {
-    expect(a + b).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|localStorage|A\.y\.run|api\.|https?:/); expect(b.match(/box\.set\([^)]*\)/g)).toEqual(["box.set('tags', printed)"]);
+  const dir = path.resolve(__dirname, '../../public/team/scan'), rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8'), a = rd('scan-tag.js');
+  it('ตัวประกอบใบไม่ส่งไฟล์ออกและไม่เก็บลงเครื่องเอง · ตัวอ่าน PDF อยู่ในเว็บเราเอง ไม่โหลดจากเว็บอื่น', () => {
+    expect(a).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|localStorage|A\.y\.run|api\.|https?:/);
     ['pdf.min.js', 'pdf.worker.min.js', 'pdf-lib.min.js'].forEach((f) => { expect(a).toContain("at('" + f + "')"); expect(fs.existsSync(path.join(dir, 'lib', f)), f).toBe(true); });
   });
-  it('แผ่น 2 ไม่มีบาร์โค้ด · เลือกทั้งหมดไม่ลากใบที่ของไม่ตรงมาด้วย', () => { expect(a).not.toMatch(/ScanKey|code128/); expect(b).toContain("(r.k === 'ok' || r.k === 'hold') && !printed[r.code]"); });
+  it('แผ่น 2 ไม่มีบาร์โค้ด', () => { expect(a).not.toMatch(/ScanKey|code128/); });
 });

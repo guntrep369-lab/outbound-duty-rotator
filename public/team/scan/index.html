@@ -48,8 +48,9 @@ body{margin:0}
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>ยิงใบปะหน้า แล้วยิงของทุกชิ้นก่อนปิดกล่อง (ยิงของก่อนก็ได้) · ผิดจอแดงและเสียงดังจนกว่าจะเอาออก ·
             เน็ตหลุดยิงต่อได้ ส่งขึ้นเองตอนเน็ตกลับ · พักใบไว้แล้วไปทำต่อเครื่องไหนก็ได้ · ใช้กับ KEX Best Business Idea และรถบริษัท ·
-            หยิบของ: โหลดไฟล์แล้วบอกว่าขนส่งไหนต้องหยิบอะไรกี่ชิ้น ออกใบแยกที่นอนกับของชิ้นเล็ก ·
-            แยกช่อง: หยิบรวมมาหลายใบ ยิงใบเข้าช่องก่อน แล้วยิงของทีละชิ้น จอบอกว่าวางช่องไหน</p>
+            หยิบของ: วางไฟล์แล้วบอกว่าขนส่งไหนต้องหยิบอะไรกี่ชิ้น ออกใบแยกที่นอนกับของชิ้นเล็ก ·
+            แยกช่อง: หยิบรวมมาหลายใบ ยิงใบเข้าช่องก่อน แล้วยิงของทีละชิ้น จอบอกว่าวางช่องไหน ·
+            ดูงานทั้งวัน เลื่อน ยกเลิก พิมพ์ใบ อยู่เมนูออเดอร์</p>
         </div>
       </div>
       <div class="sc-tools">
@@ -62,8 +63,6 @@ body{margin:0}
       <button type="button" class="mod-tab" data-page="scan">ตรวจ</button>
       <button type="button" class="mod-tab" data-page="wall">แยกช่อง</button>
       <button type="button" class="mod-tab" data-page="pick">หยิบของ<span class="sc-nb" id="k-nb" hidden></span></button>
-      <button type="button" class="mod-tab" data-page="all">ภาพรวม<span class="sc-nb" id="a-nb" hidden></span></button>
-      <button type="button" class="mod-tab" data-page="file">โหลดไฟล์<span class="sc-nb" id="f-nb" hidden></span></button>
       <button type="button" class="mod-tab" data-page="test" data-more>ลองเครื่องยิง</button>
       <button type="button" class="mod-tab" data-page="set" data-more>ตั้งค่า</button>
     </nav>
@@ -91,40 +90,6 @@ body{margin:0}
   <div class="pan" id="k-ask"></div>
   <div class="sc-two"><div class="pan" id="k-big"></div><div class="pan" id="k-small"></div></div>
   <div class="sc-two"><div class="pan" id="k-done"></div><div class="pan" id="k-back"></div></div>
-</section>
-
-<!-- ═══ ภาพรวม ═══ -->
-<section id="v-all" class="sc-page" aria-label="ภาพรวม" hidden>
-  <div class="pan" id="a-sum"></div>
-  <div class="sc-two">
-    <div class="pan" id="a-todo"></div>
-    <div class="pan" id="a-chatp" hidden>
-      <h3><label for="a-chat">โลจิสแจ้งในแชท</label></h3>
-      <div class="pad"><textarea class="inp sc-code" id="a-chat" rows="3" placeholder="วางเลขใบ เลขออเดอร์ หรือข้อความทั้งก้อน"></textarea><div id="a-chatr"></div></div>
-      <div id="a-told"></div>
-    </div>
-  </div>
-  <div class="pan">
-    <form class="sc-bar" id="a-find" role="search">
-      <input class="inp" id="a-q" type="search" autocomplete="off" placeholder="หาใบ ออเดอร์ หรือสินค้า ยิงใส่ช่องนี้ก็ได้" aria-label="หาใบ">
-      <div class="chips" id="a-cars"></div>
-      <div class="chips" id="a-chips"></div>
-      <span class="muted" id="a-n"></span>
-      <button type="button" class="btn sm" data-act="acopy">คัดลอกตาราง</button>
-    </form>
-    <table class="sc-t"><thead><tr><th>ใบ</th><th class="w">ขนส่ง</th><th class="so">ออเดอร์</th><th>ของในใบ</th><th>สถานะ</th><th class="w">เวลา</th><th class="w">เครื่อง</th><th class="w">กล่อง</th><th class="w">หมายเหตุ</th></tr></thead><tbody id="a-rows"></tbody></table>
-    <div class="pad"><button type="button" class="btn" id="a-more" data-act="more" hidden></button></div>
-  </div>
-</section>
-
-<!-- ═══ โหลดไฟล์ ═══ -->
-<section id="v-file" class="sc-page" aria-label="โหลดไฟล์" hidden>
-  <div class="pan" id="f-box"></div>
-  <label class="sc-dz" id="f-drop"><b>ลากไฟล์มาวาง กดเลือก หรือกด Ctrl+V</b><span>tem เดิมของ 3PL ชีตรถบริษัท หรือแบบฟอร์มของเรา ข้อมูลไม่ครบจะบอกและแก้ได้ก่อนยืนยัน</span><input type="file" id="f-in" accept=".xlsx,.xls,.csv" aria-label="เลือกไฟล์ออเดอร์"></label>
-  <div class="sc-row"><a class="btn sm" href="template.xlsx" download="แบบฟอร์ม-ยิงตรวจสินค้า.xlsx">แบบฟอร์มเปล่า</a><button type="button" class="btn sm" id="f-demo" data-act="fdemo" hidden>ลองไฟล์ตัวอย่าง</button><button type="button" class="btn sm" id="f-tem" data-act="ftem" hidden>ลอง tem ที่ข้อมูลไม่ครบ</button><button type="button" class="btn sm" id="f-van" data-act="fvan" hidden>ลองชีตรถบริษัท</button></div>
-  <div id="f-gate"></div>
-  <div id="f-out" aria-live="polite"></div>
-  <div class="pan" id="f-last"></div>
 </section>
 
 <!-- ═══ ลองเครื่องยิง ═══ -->
@@ -159,7 +124,6 @@ body{margin:0}
 <script src="../../wms-pick.js"></script><!-- หมวดและลำดับบนใบหยิบ กฎเดียวกับหน้าสรุปหยิบของ -->
 <script src="scan-core.js"></script>
 <script src="scan-read.js"></script>
-<script src="scan-file.js"></script>
 <script src="scan-db.js"></script>
 <script src="scan-sync.js"></script>
 <script src="scan-key.js"></script>

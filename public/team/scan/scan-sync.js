@@ -7,7 +7,7 @@
  *
  * ScanBox.open(ชื่อ) → ที่เก็บในเครื่อง (IndexedDB · ใช้ไม่ได้ = จำในแรม)
  *   get(k) · set(k, v) · add(e) · all() · del([id]) · bad(e) · bads()
- * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}])}) → {db, st(), flush(), pull(), run(f), now(), stop()}
+ * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}]), extra(ก้อนจากฐาน) หน้าออเดอร์รับส่วนของตัวเอง, more(ก้อน) มีของใหม่ในส่วนนั้นไหม}) → {db, st(), flush(), pull(), run(f), now(), stop()}
  *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), notes (ที่โลจิสแจ้ง ใหม่ก่อน · null = ฐานยังไม่มีส่วนนี้), picks (ใบหยิบของ 3 วันล่าสุด ใหม่ก่อน · null เหมือนกัน), acks (เรื่องที่เช็กแล้ว · null เหมือนกัน), bars, rev, bad, msg}
  */
 (function (G) {
@@ -86,6 +86,7 @@
       (d.labels || []).forEach((l) => { base.set(l.id, l); ids.add(l.id); });
       (d.items || []).forEach((i) => C().addProduct(db, i.s, { n: i.n || i.s, k: i.k || '' }));
       (d.bars || []).forEach((b) => bars.set(b.code, b));
+      if (o.extra) o.extra(d);
       if (d.full || (d.bars || []).length) {
         mapped.forEach((c) => { if (!db.P[c]) db.bar.delete(c); }); mapped = [];
         bars.forEach((b) => { if (b.sku) { C().prod(db, b.sku); db.bar.set(b.code, b.sku); mapped.push(b.code); } });
@@ -139,7 +140,7 @@
       const ids = merge(r); batch.forEach((e) => { if (e.l) ids.add(e.l); });
       draw(ids); keepSnap(); if (!q.length) solo = false;
       setNet('on');
-      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || batch.length) o.change('data');
+      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || (o.more && o.more(r)) || batch.length) o.change('data');
       const say = why(no.filter((x) => !C().BAD.includes(x.e.k))); if (say.length && o.refuse) o.refuse(say);
       return true;
     }

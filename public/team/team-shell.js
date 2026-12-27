@@ -7,7 +7,7 @@
  *   "เมนู" เปิดแผ่นจากล่าง: ชื่อ / รูปของฉัน · ช่องรูปให้เลือกหน้า (ทุกหน้าที่ไม่อยู่ในแถบล่าง) · สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
  *   ตารางกะอยู่ในแผ่นเมนู ไม่อยู่แถบล่าง — หัวหน้าใช้เป็นหลัก น้องเห็นกะตัวเองในหน้าวันนี้อยู่แล้ว
  * เมนูแบ่งเป็นหมวด (GROUPS) ใช้ชุดเดียวกันทั้งเมนูข้างกับแผ่นเมนู: งานกะ · งานส่งของ · ของใช้และรถ · ทีม · หัวหน้า — หมวดที่คนนั้นไม่มีเมนูเลยไม่ขึ้นหัวข้อ
- * บัญชีโลจิส (role = 'logis'): เห็นเฉพาะเมนูที่หัวหน้าติ๊กให้ (opts.menus) มือถืออยู่ในแถบล่างครบทุกเมนู · ไม่เห็นหน้าอื่นของทีมเลย
+ * บัญชีโลจิส (role = 'logis'): เห็นแค่ ออเดอร์ กับ วางไฟล์ ตามสิทธิ์ที่หัวหน้าติ๊กให้ (opts.menus) มือถืออยู่ในแถบล่างครบ · ไม่เห็นหน้าอื่นของทีมเลย
  *   ติดตั้งแอป: Chrome / Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ (beforeinstallprompt) · iPhone บอกวิธีกดแชร์
  * สีหน้าจอ อัตโนมัติ / สว่าง / มืด: มือถืออยู่ในแผ่นเมนู (กดวนทีละแบบ) · จอคอมอยู่ท้ายเมนูข้าง (ปุ่มรูปเล็ก 3 ปุ่ม)
  *   เก็บใน wms:team:theme ของเครื่องนี้ (ไม่มี = อัตโนมัติ ตามที่ตั้งในเครื่อง) · สีอยู่ใน team-dark.css
@@ -22,9 +22,9 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | logis | truck | skill | tasks | announce | team | setup · โลจิส: send | tag | truck | tell | stat
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | orders | files | skill | tasks | announce | team | setup · โลจิส: orders | files
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
- *     opts.menus    บัญชีโลจิส: เมนูที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat']
+ *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
@@ -79,10 +79,10 @@
     { id: 'shiftlog', label: 'สมุดกะ', icon: 'notebook', page: 'shiftlog/', tip: 'งานค้าง · ส่งต่อกะ · งานเสร็จ · OT' },
     { id: 'remind', label: 'เตือนปิดกะ', icon: 'bell', page: 'remind/', tip: 'มือถือเด้งเตือนเมื่อใกล้เลิกกะแต่ยังไม่มีใครปิดกะ' },
   ] }, { name: 'งานส่งของ', items: [
-    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · เหลือกี่ใบ · วิดีโอโต๊ะแพ็ก' },
+    { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', tip: 'ทุกขนส่งหน้าเดียว · พิมพ์ใบ · เลื่อน / ยกเลิก · หาออเดอร์' },
+    { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', noView: true, tip: 'KEX · Best · Business Idea · รถบริษัท วางรวมกันได้ทุกไฟล์' },
+    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', noView: true, tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · แยกช่อง · หยิบของ · วิดีโอโต๊ะแพ็ก' },
     { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
-    { id: 'truck', label: 'ใบงานรถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
-    { id: 'logis', label: 'งานโลจิส', icon: 'clip', page: 'logis/', tip: 'ใบปะหน้า Best / Business Idea · สถานะออเดอร์' },
   ] }, { name: 'ของใช้และรถ', items: [
     { id: 'store', label: 'คลังของใช้', icon: 'box', page: 'store/', tip: 'วัสดุสิ้นเปลือง · อุปกรณ์ · เบิก / รับ · สั่งซื้อ' },
     { id: 'fuel', label: 'เติมน้ำมัน', icon: 'fuel', page: 'fuel/', fuel: true, tip: 'น้องกดถึงปั๊ม / กลับคลัง · ตรวจ · เทียบสลิป · เอกสารส่ง HR' },
@@ -94,18 +94,14 @@
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ] }];
-  // บัญชีโลจิส — short = ชื่อในแถบล่างมือถือ
-  var LOGIS = [{ name: 'งานโลจิส', items: [
-    { id: 'send', label: 'ส่งไฟล์ออเดอร์', short: 'ส่งไฟล์', icon: 'up', page: 'scan/send.html', tip: 'ส่ง tem ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
-    { id: 'tag', label: 'ใบปะหน้า', icon: 'tag', page: 'logis/', hash: '#tag', tip: 'Best กับ Business Idea · รายการของอยู่ในใบเดียวกัน' },
-    { id: 'truck', label: 'ใบงานรถบริษัท', short: 'รถบริษัท', icon: 'truck', page: 'truck/', tip: 'ป้ายติดของ · ใบงานคนรถ · ข้อความแจ้งงาน' },
-    { id: 'tell', label: 'แจ้งยกเลิก / เลื่อน', short: 'ยกเลิก', icon: 'ban', page: 'scan/tell.html', tip: 'กดแล้วคลังหยุดให้ทันที' },
-    { id: 'stat', label: 'สถานะออเดอร์', short: 'สถานะ', icon: 'check', page: 'logis/', hash: '#stat', tip: 'ใบไหนแพ็กแล้ว ใบไหนยัง' },
+  // บัญชีโลจิส — for = สิทธิ์ที่หัวหน้าติ๊กให้ (team-db.js LOGIS) มีข้อใดข้อหนึ่งก็เห็นเมนูนี้ · ใช้หน้าเดียวกับทีมคลัง
+  var LOGIS = [{ name: 'งานส่งของ', items: [
+    { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', 'for': ['stat', 'send', 'tag', 'truck', 'tell'], tip: 'ใบไหนแพ็กแล้ว · เลื่อน / ยกเลิก · พิมพ์ใบ' },
+    { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', 'for': ['send', 'tag'], tip: 'วางไฟล์ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', logis: 'ew-label', truck: 'ew-load', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup',
-    send: 'rs-box', tag: 'item-label', tell: 'rs-carrier', stat: 'tk-ship' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', orders: 'ew-label', files: 'rs-box', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
@@ -209,8 +205,8 @@
 
   /** เมนูนี้คนนี้เห็นไหม — ประกาศทีม / งานหัวหน้า / ตั้งค่า เฉพาะหัวหน้า · พนักงานไม่เห็นคลังของใช้กับสมาชิกทีม · เติมน้ำมัน พนักงานเห็นเฉพาะคนในรายชื่อ */
   function shown(it, o) {
-    if (o.role === 'logis') return (o.menus || []).indexOf(it.id) >= 0;
-    return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.fuel && o.role === 'staff' && !fuelMe().listed);
+    if (o.role === 'logis') return it['for'].some(function (m) { return (o.menus || []).indexOf(m) >= 0; });
+    return (!it.head || o.head) && !(it.noStaff && o.role === 'staff') && !(it.noView && o.role === 'viewer') && !(it.fuel && o.role === 'staff' && !fuelMe().listed);
   }
   /** หมวดที่คนนี้เห็น พร้อมเมนูในหมวด — หมวดว่างตัดทิ้ง */
   function groupsOf(o) {

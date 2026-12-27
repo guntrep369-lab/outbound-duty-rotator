@@ -1142,12 +1142,12 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('who-name').textContent = sess ? (m ? (m.name || sess.email) + ' · ' + (m.active ? T.ROLE_LABEL[m.role] : 'ปิดใช้งาน') : me && me.logis ? (me.logis.name || sess.email) + ' · โลจิส' : sess.email) : '';
   }
 
-  /** บัญชีโลจิสไม่มีหน้าในแอปนี้ — ไปเมนูที่มา (next=) ถ้าเปิดให้อยู่ ไม่งั้นเมนูแรกที่หัวหน้าติ๊กไว้ */
+  /** บัญชีโลจิสไม่มีหน้าในแอปนี้ — ไปหน้าออเดอร์ · หน้าวางไฟล์ ถ้ามาจากหน้านั้นหรือได้สิทธิ์วางไฟล์อย่างเดียว */
   function logisHome(lg) {
-    var to = { send: 'scan/send.html' + Q, tag: 'logis/' + Q + '#tag', truck: 'truck/' + Q, tell: 'scan/tell.html' + Q, stat: 'logis/' + Q + '#stat' }, nx = (/[?&]next=(send|truck|tell)(?:&|$)/.exec(location.search) || [])[1];
-    var first = lg.menus.indexOf(nx) >= 0 ? nx : T.LOGIS.map(function (x) { return x.id; }).filter(function (id) { return lg.menus.indexOf(id) >= 0; })[0];
+    var ord = 'orders/' + Q, fil = 'files/' + Q, up = lg.menus.indexOf('send') >= 0 || lg.menus.indexOf('tag') >= 0, nx = (/[?&]next=(files|send)(?:&|$)/.exec(location.search) || [])[1], at = '';
+    try { at = /[?&]next=orders\b/.test(location.search) ? decodeURIComponent((/[?&]at=([^&]+)/.exec(location.search) || [])[1] || '') : ''; } catch (e) {}
     try { localStorage.setItem('wms:team:me', JSON.stringify({ uid: sess.uid, email: sess.email, name: lg.name || sess.email, role: 'logis', menus: lg.menus, mode: db.mode === 'live' ? 'live' : 'demo' })); } catch (e) {}
-    location.replace(to[first]);
+    location.replace(up && (nx || lg.menus.every(function (m) { return m === 'send'; })) ? fil : ord + (at ? '#' + at : ''));
   }
   /** ตัดสินว่าคนนี้ต้องเห็นหน้าไหน — ทุกครั้งที่สถานะอาจเปลี่ยน */
   async function route() {
@@ -1171,10 +1171,10 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|logis|truck|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|orders|files|logis|truck|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
-        location.replace(nx[1] === 'send' ? 'scan/' + Q + '#file' : nx[1] === 'tell' ? 'scan/' + Q + '#all' : nx[1] + '/' + Q + at); return;
+        location.replace(({ send: 'files', tell: 'orders', logis: 'orders', truck: 'orders' }[nx[1]] || nx[1]) + '/' + Q + at); return;
       }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
       show('app'); if (!annWant) intro(myMember()); return openTab(tabFromHash());
@@ -2818,8 +2818,8 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }).join('') + '</select>';
   }
   /** ช่องติ๊กเมนูของบัญชีโลจิส */
-  function lgTicks(on) { return '<span class="lg-m">' + T.LOGIS.map(function (x) { return '<label><input type="checkbox" data-lm="' + x.id + '"' + (on.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>'; }).join('') + '</span>'; }
-  function lgPicked(tr) { return [].filter.call(tr.querySelectorAll('[data-lm]'), function (i) { return i.checked; }).map(function (i) { return i.getAttribute('data-lm'); }); }
+  function lgTicks(on) { return '<span class="lg-m">' + T.LOGIS.map(function (x) { return '<label><input type="checkbox" data-lm="' + x.ids.join(' ') + '"' + (x.ids.some(function (k) { return on.indexOf(k) >= 0; }) ? ' checked' : '') + '> ' + esc(x.label) + '</label>'; }).join('') + '</span>'; }
+  function lgPicked(tr) { return [].filter.call(tr.querySelectorAll('[data-lm]'), function (i) { return i.checked; }).reduce(function (a, i) { return a.concat(i.getAttribute('data-lm').split(' ')); }, []); }
   /** รายชื่อพนักงานในตารางกะ (เครื่องหัวหน้ามีข้อมูลตารางกะอยู่แล้ว) */
   function emps() { var d = localAll(); return (Array.isArray(d.employees) ? d.employees : []).filter(function (p) { return p && typeof p.name === 'string' && p.name; }); }
   function empShort(p) { return p.nick ? p.nick + ' · ' + p.name : p.name; }
@@ -2863,7 +2863,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     $('req-tb').innerHTML = lists.requests.map(function (q) {
       var lgs = !!lists.logis && /โลจิส|logis/i.test(q.name);      // พิมพ์ชื่อมาว่าโลจิส = เลือกให้เลย
       return '<tr data-u="' + esc(q.user_id) + '"' + (lgs ? ' class="lg"' : '') + '><td class="m-nm">' + esc(q.name) + '</td><td class="m-em">' + esc(q.email) + '</td><td class="tm-faint m-act">' + when(q.at) + '</td>' +
-        '<td class="m-emp" data-l="' + (lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ') + '">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + lgTicks(T.LOGIS.map(function (x) { return x.id; })) + '</td>' +
+        '<td class="m-emp" data-l="' + (lgs ? 'เห็นเมนู' : 'เป็นใครในตารางกะ') + '">' + empSelect(guessEmp(q.name), q.user_id, 'data-f="emp"') + lgTicks(T.LOGIS_IDS) + '</td>' +
         '<td data-l="ให้สิทธิ์">' + roleSelect(lgs ? 'logis' : 'staff', 'data-f="role"', !!lists.logis) + '</td>' +
         '<td class="m-ok"><button type="button" class="btn pri" data-act="ok">✓ อนุมัติ</button> <button type="button" class="btn" data-act="no">✕ ไม่รับ</button></td></tr>';
     }).join('');

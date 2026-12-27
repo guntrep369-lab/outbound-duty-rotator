@@ -16,6 +16,9 @@
  *   tellLink(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน · note({op: take | drop | undo, b, c} | {op: add, id, act, to, codes}, rev) → delta
  *   logis(rev, [ไฟล์รอรับที่มีเนื้อในแล้ว]) → {rev, full, now, labels, items, inbox: [{id, at, who, name, n, labels, names}]} หน้างานโลจิส (../logis/) อ่านอย่างเดียว ตามเมนูของบัญชี
  *   send(ก้อน | ไม่ส่ง) · tell(ก้อน | ไม่ส่ง) ของบัญชีโลจิสที่ล็อกอินอยู่ = ใช้ api.account() ได้หน้าตาเดียวกับ outside แต่ไม่ต้องมีรหัสลิงก์
+ * หน้าออเดอร์ / วางไฟล์ (../orders · ../files · team_v32_orders) คนในทีมหรือบัญชีโลจิสที่ล็อกอิน:
+ *   osync(rev, [เหตุการณ์]) → delta + {ords: [{k, car, so, day, at, d, hold}], prints: [{k, s, at, by}], pdfs: [{id, at, by, name, pages}], hist: [{id, at, by, name, n}]}
+ *   oload({id, name, dry, edit, labels, names, n, ords}, rev) → delta + {sum} · omark([{k, s}], rev) → delta · opdf({op: put | drop | get, id, name, pages, b}, rev) → delta | {id, name, b}
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
  * delta = {rev, full, now, conf, labels, items: [{s, n, k: อยู่ใบหยิบไหน}], picks: [{id, day, no, kind, x, labs, off, at, by, sn}], bars: [{code, kind, sku, skip, n, label, sn, at}], files: [{at, by, name}], inbox: [{id, at, who, name, n, old}],
  *   notes: [{b, c: เลข, at, who, own, act: cancel | post | back, to, ids, r, st: on | ask | off, fin, by}]}  เรื่องที่โลจิสแจ้ง
@@ -51,6 +54,10 @@
       tellLink: (k) => rpc('scan_tell_set', k === undefined ? {} : { p_token: k }),
       note: (p, rev) => rpc('scan_note_do', { p, p_rev: rev || 0 }),
       logis: (rev, has) => rpc('logis_data', { p_rev: rev || 0, p_in: has || [] }),
+      osync: (rev, ev) => rpc('ord_sync', { p_rev: rev || 0, p_ev: ev || [] }),
+      oload: (p, rev) => rpc('ord_load', { p, p_rev: rev || 0 }),
+      omark: (m, rev) => rpc('ord_mark', { p: { m }, p_rev: rev || 0 }),
+      opdf: (p, rev) => rpc('ord_pdf', { p, p_rev: rev || 0 }),
       account: () => ({ mode: 'live', send: (p) => rpc('scan_send', { p_token: '', p: p || null }), tell: (p) => rpc('scan_tell', { p_token: '', p: p || null }) }),
       onChange: (fn) => (team.onTables ? team.onTables(['scan_state'], fn) : function () {}),
     };
@@ -59,7 +66,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], prune: '' });
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], prune: '' }), pdfs = new Map();
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -198,6 +205,119 @@
       return Object.keys(m).sort(rank).map((s) => ({ s, q: m[s] }));
     }
 
+    /** ตัวงานของ load / oload (team_private.scan_load_do) · dry = ลองกับสำเนา ไม่ลง · own = คนในทีม → sum */
+    function loadDo(p, who, own, dry) {
+      const now = clock(), d = C().dayOf(now), Z = dry ? clone(S) : S;
+      if (!dry) {
+        Object.keys(p.names || {}).forEach((k) => {
+          const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60) return;
+          if (!S.I[s]) S.I[s] = { sku: s, name: n, rev: S.rev }; else if (n && n !== S.I[s].name && (own || !S.I[s].name)) { S.I[s].name = n; S.I[s].rev = S.rev; }
+        });
+      }
+      const sum = { add: [], can: [], post: [], back: [], chg: [], late: [], pull: [], hand: [], told: [], re: [], slow: [], bad: [], same: 0, gone: [] }, all = new Set(), cars = new Set(), ids = new Set(p.labels.map((x) => C().up(x.id))), sent = (S.X || []).find((b) => b.id === p.id), inAt = sent ? Date.parse(sent.at) : now;
+      p.labels.forEach((x) => {
+        const id = C().up(x.id), items = tidy(x.items), car = String(x.car || '').trim(), code = C().up(x.code), so = C().up(x.so).slice(0, 60), cut = (k, n) => String(x[k] || '').slice(0, n);
+        let st = x.st || 'wait';
+        if (!id || id.length > 60 || !code || code.length > 60 || !items || !['wait', 'cancel', 'post'].includes(st) || !car || car.length > 40 || all.has(id)) { sum.bad.push(id); return; }
+        const day = DAY.test(x.day || '') ? x.day : d; let to = st === 'post' && DAY.test(x.to || '') ? x.to : null;
+        all.add(id); cars.add(car);
+        if (!dry) items.forEach((i) => { if (!S.I[i.s]) S.I[i.s] = { sku: i.s, name: '', rev: S.rev }; });
+        const o = Z.L[id];
+        if (!o) {
+          const w = st === 'wait' ? told([id, code, so], Z.L) : null;                // แจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า
+          const re = st === 'wait' && !w ? twice(Z.L, so, code, items, ids) : null, late = slow(car, day, inAt);
+          sum[w ? 'told' : re ? 're' : st === 'cancel' ? 'can' : st === 'post' ? 'post' : 'add'].push(id); if (w) { st = w.act; to = w.to; } else if (re) st = 'cancel'; if (late && st === 'wait') sum.slow.push(id);
+          if (w && !dry) { w.ids.push(id); w.rev = S.rev; push({ id: C().uid(), l: id, k: 'set-' + st, s: null, n: null, x: to ? { src: 'tell', to } : { src: 'tell' }, st: '', sn: (w.own ? w.who : 'โลจิส ' + w.who).slice(0, 30), by: w.who, t: w.at, no: null }); }
+          if (re && !dry) push({ id: C().uid(), l: id, k: 'again', s: null, n: null, x: { src: 'file', l: re.l }, st: '', sn: '', by: who, t: iso(now), no: null });
+          Z.L[id] = Object.assign(C().mk({ id, code, so, car, lab: cut('lab', 40), truck: cut('truck', 60), day, items, multi: !!x.multi, st, to_day: to, src: w || re ? 'hand' : st === 'wait' ? '' : 'file', note: cut('note', 200), con: conOf(x.con), in_at: iso(inAt), late_min: late, re }), { who: '', chg_no: null, rev: Z.rev, up_at: iso(now) });
+          return;
+        }
+        const was = JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re]), sig = C().sig, clear = () => { o.got = {}; o.boxes = o.multi ? [{}] : null; };
+        let k = null, late = false;
+        if (st !== 'wait') {
+          if (o.st !== st) {
+            k = 'set-' + st; sum[st === 'cancel' ? 'can' : 'post'].push(id);
+            if (o.st === 'done' || C().have(o) > 0) { sum.pull.push(id); o.pull = true; }
+            o.st = st; o.why = ''; o.open = null; o.open_by = '';
+          }
+          o.src = 'file'; o.to_day = to; o.re = null;
+        } else if (C().dead(o)) {
+          if (o.re) sum.re.push(id); else if (o.src === 'hand') sum.hand.push(id);
+          else {
+            sum.back.push(id); k = 'restore'; o.src = ''; o.to_day = null;
+            if (o.pull && o.at) o.st = 'done'; else { o.st = 'wait'; clear(); o.at = null; o.sn = ''; o.who = ''; o.carton = ''; }
+            o.pull = false;
+          }
+        }
+        if (C().dead(o)) { if (!o.at && sig(items) !== sig(o.items)) { o.items = items; clear(); } }
+        else if (sig(items) === sig(o.items)) { o.chg = null; o.chg_no = null; }
+        else if (o.st === 'done') { if (sig(items) !== sig(o.chg_no) && sig(items) !== sig(o.chg)) { late = true; sum.late.push(id); o.chg = items; } }
+        else { sum.chg.push(id); o.items = items; clear(); o.chg = null; o.chg_no = null; k = k || 'items'; }
+        o.day = day; o.note = cut('note', 200); o.lab = cut('lab', 40); o.truck = cut('truck', 60); o.con = conOf(x.con) || o.con || '';
+        if (!k && !late && !sum.hand.includes(id) && !sum.re.includes(id)) sum.same++;
+        if (dry) return;
+        if (was !== JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re])) { o.rev = S.rev; o.up_at = iso(now); }
+        if (k || late) push({ id: C().uid(), l: id, k: k || 'late', s: null, n: null, x: { src: 'file' }, st: '', sn: '', by: who, t: iso(now), no: null });
+      });
+      const from = C().dayOf(now - 7 * 864e5);
+      sum.gone = Object.keys(Z.L).sort(rank).filter((id) => { const l = Z.L[id]; return C().todo(l) && l.day >= from && l.day <= d && cars.has(l.car) && !all.has(id); });
+      if (!dry) {
+        const codes = new Set(Object.keys(S.L).map((k) => S.L[k].code));
+        Object.keys(S.B).forEach((c) => { const b = S.B[c]; if (b.kind === 'label' && !b.skip && codes.has(c)) { b.skip = true; b.rev = S.rev; } });
+      }
+      return sum;
+    }
+    function pruneDay() {
+      const now = clock(), d = C().dayOf(now); if (S.prune === d) return; const cut = now - (S.conf.keep || 90) * 864e5;
+      Object.keys(S.L).forEach((k) => { if (Date.parse(S.L[k].up_at) < cut && !S.L[k].pull) { delete S.L[k]; S.ev = S.ev.filter((e) => e.l !== k); } });
+      S.ev = S.ev.filter((e) => e.l || Date.parse(e.at) >= cut); S.F = S.F.filter((f) => Date.parse(f.at) >= cut);
+      Object.keys(S.B).forEach((k) => { if (!S.B[k].sku && Date.parse(S.B[k].at) < now - 30 * 864e5) delete S.B[k]; });
+      S.prune = d;
+    }
+
+    /* ── หน้าออเดอร์ / วางไฟล์ (กติกาเดียวกับ ord_*) ── */
+    const ANY = ['send', 'tag', 'truck', 'tell', 'stat'], CUST = ['send', 'tag', 'truck'], lgs = (n) => String(n || '').indexOf('โลจิส') === 0;
+    const bare = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v, function (k, x) { return x === null && !Array.isArray(this) ? undefined : x; })));
+    /** คนในทีม หรือบัญชีโลจิสที่มีเมนูใดเมนูหนึ่ง (team_private.ord_me) */
+    async function ordMe(menus) {
+      let w = null; try { w = await team.me(); } catch (e) { w = null; }
+      if (w && w.member && w.member.active) return { own: true, who: (await me()).name };
+      const g = w && w.logis; if (!g || !g.active || !g.menus.some((x) => menus.includes(x))) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
+      return { own: false, who: ('โลจิส ' + g.name.replace(/^โลจิส\s*/, '')).trim().slice(0, 40) };
+    }
+    function more(v, own, cust) {
+      const now = clock(), O = S.O || {}, P = S.PR || {}, by = (n) => (own || lgs(n) ? n : 'คลัง');
+      return { ords: Object.keys(O).sort(rank).map((k) => O[k]).filter((o) => o.rev > v && (v || o.d || o.hold)).map((o) => { const x = { k: o.k, car: o.car, so: o.so, day: o.day, at: o.at }; if (cust && o.d) x.d = bare(o.d); if (o.hold) x.hold = bare(o.hold); return x; }),
+        prints: Object.keys(P).sort(rank).map((k) => P[k]).filter((x) => x.rev > v && Date.parse(x.at) > now - 12 * 864e5).map((x) => (own ? { k: x.k, s: x.s, at: x.at, by: x.by } : { k: x.k, s: x.s, at: x.at })),
+        pdfs: (S.PD || []).filter((f) => f.rev > v && (v || !f.gone)).sort((a, b) => rank(a.at, b.at) || rank(a.id, b.id)).map((f) => (f.gone ? { id: f.id, gone: true } : { id: f.id, at: f.at, by: by(f.by), name: f.name, pages: clone(f.pages) })),
+        hist: S.F.filter((f) => f.rev > v && Date.parse(f.at) > now - 4 * 864e5).sort((a, b) => rank(b.at, a.at) || rank(a.id, b.id)).slice(0, 60).map((f) => { const n = {}; Object.keys(f.n || {}).forEach((k) => { n[k] = Array.isArray(f.n[k]) ? f.n[k].length : clone(f.n[k]); }); return { id: f.id, at: f.at, by: by(f.by), name: f.name, n }; }) };
+    }
+    /** ใบที่โลจิสเห็น: ไม่มีชื่อคน เครื่องที่ยิง ของที่ยิงไปแล้ว · หมายเหตุเหลือแค่ขนาดกล่อง */
+    const slip = (l) => clone({ id: l.id, code: l.code, so: l.so, car: l.car, lab: l.lab || undefined, truck: l.truck || undefined, day: l.day, items: l.items, multi: l.multi || undefined, st: l.st, at: ((l.st === 'done' || l.pull) && l.at) || undefined, to_day: l.to_day || undefined,
+      why: l.st === 'hold' && ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด'].includes(l.why) ? l.why : undefined, pull: l.pull || undefined, chg: l.chg || undefined, note: ((/ใส่กล่อง [^/]{1,12}/.exec(l.note || '') || [''])[0]).trim() || undefined, con: l.con || undefined, in_at: l.in_at, late_min: l.late_min || undefined, re: bare(l.re) || undefined });
+    async function odelta(rev) {
+      const w = await team.me().catch(() => ({})), g = w.logis;
+      if (w.member && w.member.active) { const r = Object.assign(delta(rev), { res: [] }); return Object.assign(r, more(r.full ? 0 : rev, true, true)); }
+      if (!g || !g.active || !g.menus.length) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
+      const r = delta(rev), o = { rev: r.rev, full: r.full, now: r.now, res: [], conf: {}, acks: r.acks };
+      ['trucks', 'cuts', 'cartons'].forEach((k) => { if (r.conf[k]) o.conf[k] = r.conf[k]; });
+      o.labels = r.labels.map((l) => slip(S.L[l.id])); o.items = r.items.map((x) => ({ s: x.s, n: x.n })); o.inbox = r.inbox.map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }));
+      o.notes = r.notes.map((n) => { const x = clone(n); delete x.by; if (x.own) x.who = 'คลัง'; return x; });
+      return Object.assign(o, more(r.full ? 0 : rev, false, g.menus.some((x) => CUST.includes(x))));
+    }
+    const pdfKey = (id) => KEY + ':pdf:' + id;
+    function pdfSave(id, b) { try { if (store) { store.setItem(pdfKey(id), b); return; } } catch (e) { /* ที่เก็บเต็ม จำในแรมแทน */ } pdfs.set(id, b); }
+    const pdfLoad = (id) => pdfs.get(id) || (store && store.getItem(pdfKey(id))) || '', pdfDel = (id) => { pdfs.delete(id); if (store && store.removeItem) store.removeItem(pdfKey(id)); };
+    /** ข้อมูลลูกค้าอยู่ไม่เกิน 7 วันหลังวันส่ง (team_private.ord_prune) */
+    function ordPrune() {
+      const now = clock(), old = (x, n) => Date.parse(x.at) < now - n * 864e5, last = C().dayOf(now - 7 * 864e5); S.O = S.O || {}; S.PR = S.PR || {};
+      Object.keys(S.O).forEach((k) => {
+        const o = S.O[k], to = Object.keys(S.L).map((i) => S.L[i]).filter((l) => l.st === 'post' && l.to_day && l.car === o.car && (l.so === o.so || l.code === o.so)).reduce((a, l) => (l.to_day > a ? l.to_day : a), o.day);
+        if (old(o, 30) || to < last) o.d = null; if (!o.d && (!o.hold || old(o, 30)) && old(o, 1)) delete S.O[k];
+      });
+      S.PD = (S.PD || []).filter((f) => { if (old(f, 7)) { pdfDel(f.id); return false; } return true; }); Object.keys(S.PR).forEach((k) => { if (old(S.PR[k], 30)) delete S.PR[k]; });
+    }
+
     const api = {
       mode: 'demo',
       sync: async function (rev, ev) {
@@ -214,78 +334,48 @@
         return Object.assign(delta(rev), { res });
       },
       load: async function (p, rev) {
-        const m = await me(), now = clock(), d = C().dayOf(now), dry = !!p.dry;
+        const m = await me();
         if (!Array.isArray(p.labels) || !p.labels.length || p.labels.length > 3000) throw fail('ไฟล์ต้องมี 1–3000 ใบ');
-        read(); const Z = dry ? clone(S) : S;                                  // ดูก่อน = ลองกับสำเนา
-        if (!dry) {
-          if (!UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ');
-          S.rev++;
-          const had = S.F.find((f) => f.id === p.id); if (had) { keep(); return Object.assign(delta(rev), { sum: clone(had.n) }); }
-          Object.keys(p.names || {}).forEach((k) => {
-            const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60) return;
-            if (!S.I[s]) S.I[s] = { sku: s, name: n, rev: S.rev }; else if (n && n !== S.I[s].name) { S.I[s].name = n; S.I[s].rev = S.rev; }
-          });
-        }
-        const sum = { add: [], can: [], post: [], back: [], chg: [], late: [], pull: [], hand: [], told: [], re: [], slow: [], bad: [], same: 0, gone: [] }, all = new Set(), cars = new Set(), ids = new Set(p.labels.map((x) => C().up(x.id))), sent = (S.X || []).find((b) => b.id === p.id), inAt = sent ? Date.parse(sent.at) : now;
-        p.labels.forEach((x) => {
-          const id = C().up(x.id), items = tidy(x.items), car = String(x.car || '').trim(), code = C().up(x.code), so = C().up(x.so).slice(0, 60), cut = (k, n) => String(x[k] || '').slice(0, n);
-          let st = x.st || 'wait';
-          if (!id || id.length > 60 || !code || code.length > 60 || !items || !['wait', 'cancel', 'post'].includes(st) || !car || car.length > 40 || all.has(id)) { sum.bad.push(id); return; }
-          const day = DAY.test(x.day || '') ? x.day : d; let to = st === 'post' && DAY.test(x.to || '') ? x.to : null;
-          all.add(id); cars.add(car);
-          if (!dry) items.forEach((i) => { if (!S.I[i.s]) S.I[i.s] = { sku: i.s, name: '', rev: S.rev }; });
-          const o = Z.L[id];
-          if (!o) {
-            const w = st === 'wait' ? told([id, code, so], Z.L) : null;                // แจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า
-            const re = st === 'wait' && !w ? twice(Z.L, so, code, items, ids) : null, late = slow(car, day, inAt);
-            sum[w ? 'told' : re ? 're' : st === 'cancel' ? 'can' : st === 'post' ? 'post' : 'add'].push(id); if (w) { st = w.act; to = w.to; } else if (re) st = 'cancel'; if (late && st === 'wait') sum.slow.push(id);
-            if (w && !dry) { w.ids.push(id); w.rev = S.rev; push({ id: C().uid(), l: id, k: 'set-' + st, s: null, n: null, x: to ? { src: 'tell', to } : { src: 'tell' }, st: '', sn: (w.own ? w.who : 'โลจิส ' + w.who).slice(0, 30), by: w.who, t: w.at, no: null }); }
-            if (re && !dry) push({ id: C().uid(), l: id, k: 'again', s: null, n: null, x: { src: 'file', l: re.l }, st: '', sn: '', by: m.name, t: iso(now), no: null });
-            Z.L[id] = Object.assign(C().mk({ id, code, so, car, lab: cut('lab', 40), truck: cut('truck', 60), day, items, multi: !!x.multi, st, to_day: to, src: w || re ? 'hand' : st === 'wait' ? '' : 'file', note: cut('note', 200), con: conOf(x.con), in_at: iso(inAt), late_min: late, re }), { who: '', chg_no: null, rev: Z.rev, up_at: iso(now) });
-            return;
-          }
-          const was = JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re]), sig = C().sig, clear = () => { o.got = {}; o.boxes = o.multi ? [{}] : null; };
-          let k = null, late = false;
-          if (st !== 'wait') {
-            if (o.st !== st) {
-              k = 'set-' + st; sum[st === 'cancel' ? 'can' : 'post'].push(id);
-              if (o.st === 'done' || C().have(o) > 0) { sum.pull.push(id); o.pull = true; }
-              o.st = st; o.why = ''; o.open = null; o.open_by = '';
-            }
-            o.src = 'file'; o.to_day = to; o.re = null;
-          } else if (C().dead(o)) {
-            if (o.re) sum.re.push(id); else if (o.src === 'hand') sum.hand.push(id);
-            else {
-              sum.back.push(id); k = 'restore'; o.src = ''; o.to_day = null;
-              if (o.pull && o.at) o.st = 'done'; else { o.st = 'wait'; clear(); o.at = null; o.sn = ''; o.who = ''; o.carton = ''; }
-              o.pull = false;
-            }
-          }
-          if (C().dead(o)) { if (!o.at && sig(items) !== sig(o.items)) { o.items = items; clear(); } }
-          else if (sig(items) === sig(o.items)) { o.chg = null; o.chg_no = null; }
-          else if (o.st === 'done') { if (sig(items) !== sig(o.chg_no) && sig(items) !== sig(o.chg)) { late = true; sum.late.push(id); o.chg = items; } }
-          else { sum.chg.push(id); o.items = items; clear(); o.chg = null; o.chg_no = null; k = k || 'items'; }
-          o.day = day; o.note = cut('note', 200); o.lab = cut('lab', 40); o.truck = cut('truck', 60); o.con = conOf(x.con) || o.con || '';
-          if (!k && !late && !sum.hand.includes(id) && !sum.re.includes(id)) sum.same++;
-          if (dry) return;
-          if (was !== JSON.stringify([o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re])) { o.rev = S.rev; o.up_at = iso(now); }
-          if (k || late) push({ id: C().uid(), l: id, k: k || 'late', s: null, n: null, x: { src: 'file' }, st: '', sn: '', by: m.name, t: iso(now), no: null });
+        read(); if (p.dry) return { sum: loadDo(p, m.name, true, true) }; if (!UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ');
+        S.rev++; const had = S.F.find((f) => f.id === p.id); if (had) { keep(); return Object.assign(delta(rev), { sum: clone(had.n) }); }
+        const sum = loadDo(p, m.name, true, false); S.F.push({ id: p.id, at: iso(clock()), by: m.name, name: String(p.name || '').slice(0, 120), n: sum, rev: S.rev });
+        pruneDay(); keep(); fire(); return Object.assign(delta(rev), { sum: clone(sum) });
+      },
+      osync: async function (rev, ev) {
+        const w = await team.me().catch(() => ({})); ev = ev || [];
+        if (!ev.length) { read(); return odelta(rev); }
+        if (!w.member || !w.member.active) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
+        const r = await api.sync(rev, ev); return Object.assign(r, more(r.full ? 0 : rev, true, true));
+      },
+      oload: async function (p, rev) {
+        const m = await ordMe(p.edit ? CUST : ['send']), bad = () => fail('ข้อมูลไม่ครบ'), now = clock(), obj = (v) => v === null || v === undefined || isObj(v); if (!Array.isArray(p.labels) || !Array.isArray(p.ords)) throw bad();
+        const nl = p.labels.length; if (nl > 3000 || p.ords.length > 3000 || nl + p.ords.length === 0) throw fail('ไฟล์ต้องมี 1–3000 ใบ');
+        read(); if (p.dry) return { sum: nl ? loadDo(p, m.who, m.own, true) : {} }; if (!UUID.test(p.id || '') || (p.n && (!isObj(p.n) || JSON.stringify(p.n).length > 2000))) throw bad();
+        const was = clone(S); S.rev++; const had = S.F.find((f) => f.id === p.id); if (had) { keep(); return Object.assign(await odelta(rev), { sum: clone(had.n) }); }
+        let sum = nl ? loadDo(p, m.who, m.own, false) : {}; S.O = S.O || {};
+        p.labels.forEach((l) => { const car = String(l.car || '').trim(), so = C().up(l.so) || C().up(l.code), o = S.O[car + '|' + so]; if (o && o.hold && Object.keys(S.L).some((k) => S.L[k].car === car && (S.L[k].so === so || S.L[k].code === so))) { o.hold = null; o.rev = S.rev; } });
+        p.ords.forEach((x) => {
+          const car = String(x.car || '').trim(), so = C().up(x.so), k = car + '|' + so; if (!car || car.length > 40 || !so || so.length > 60 || !obj(x.d) || !obj(x.hold) || JSON.stringify(x.d || {}).length > 12000 || JSON.stringify(x.hold || {}).length > 30000) { S = was; throw bad(); }
+          const o = S.O[k] || (S.O[k] = { k, car, so, d: null, hold: null, at: iso(now) }); o.day = DAY.test(x.day || '') ? x.day : C().dayOf(now); if (x.d !== undefined) o.d = clone(x.d); if (x.hold !== undefined) o.hold = clone(x.hold); if (!p.edit) o.at = iso(now); o.by = m.who; o.rev = S.rev;
         });
-        const from = C().dayOf(now - 7 * 864e5);
-        sum.gone = Object.keys(Z.L).sort(rank).filter((id) => { const l = Z.L[id]; return C().todo(l) && l.day >= from && l.day <= d && cars.has(l.car) && !all.has(id); });
-        if (dry) return { sum };
-        const codes = new Set(Object.keys(S.L).map((k) => S.L[k].code));
-        Object.keys(S.B).forEach((c) => { const b = S.B[c]; if (b.kind === 'label' && !b.skip && codes.has(c)) { b.skip = true; b.rev = S.rev; } });
-        S.F.push({ id: p.id, at: iso(now), by: m.name, name: String(p.name || '').slice(0, 120), n: sum, rev: S.rev });
-        if (S.prune !== d) {
-          const cut = now - (S.conf.keep || 90) * 864e5;
-          Object.keys(S.L).forEach((k) => { if (Date.parse(S.L[k].up_at) < cut && !S.L[k].pull) { delete S.L[k]; S.ev = S.ev.filter((e) => e.l !== k); } });
-          S.ev = S.ev.filter((e) => e.l || Date.parse(e.at) >= cut); S.F = S.F.filter((f) => Date.parse(f.at) >= cut);
-          Object.keys(S.B).forEach((k) => { if (!S.B[k].sku && Date.parse(S.B[k].at) < now - 30 * 864e5) delete S.B[k]; });
-          S.prune = d;
+        if (!p.edit) {
+          const b = (S.X || []).find((x) => x.id === p.id); sum = Object.assign(sum, { hold: p.ords.filter((x) => isObj(x.hold)).length, in: b ? b.at : iso(now) }, clone(p.n));
+          S.F.push({ id: p.id, at: iso(now), by: m.who, name: String(p.name || '').slice(0, 120), n: sum, rev: S.rev }); pruneDay(); ordPrune();
         }
-        keep(); fire();
-        return Object.assign(delta(rev), { sum: clone(sum) });
+        keep(); fire(); return Object.assign(await odelta(rev), { sum: clone(sum) });
+      },
+      omark: async function (list, rev) {
+        const m = await ordMe(['tag', 'truck']); if (!Array.isArray(list) || !list.length || list.length > 1000 || list.some((x) => !x || !/^(lab|slip|job|sign|line|diff):.{1,110}$/.test(x.k || '') || String(x.s || '').length > 40)) throw fail('ข้อมูลไม่ครบ');
+        read(); S.rev++; S.PR = S.PR || {}; list.forEach((x) => { S.PR[x.k] = { k: x.k, s: String(x.s || ''), at: iso(clock()), by: m.who, rev: S.rev }; }); keep(); fire(); return odelta(rev);
+      },
+      opdf: async function (p, rev) {
+        const m = await ordMe(CUST); if (!['put', 'get', 'drop'].includes(p.op) || !UUID.test(p.id || '')) throw fail('ข้อมูลไม่ครบ'); read(); S.PD = S.PD || []; const f = S.PD.find((x) => x.id === p.id);
+        if (p.op === 'get') { const b = f && !f.gone ? pdfLoad(p.id) : ''; if (!b) throw fail('ไฟล์ใบปะหน้านี้ถูกลบไปแล้ว วางใหม่อีกครั้ง'); return { id: p.id, name: f.name, b }; }
+        if (p.op === 'put' && (!Array.isArray(p.pages) || !p.pages.length || p.pages.length > 1000 || JSON.stringify(p.pages).length > 100000 || !/^JVBERi/.test(p.b || ''))) throw fail('ไฟล์นี้ไม่ใช่ PDF ใบปะหน้า');
+        if (String(p.b || '').length > 10600000) throw fail('ไฟล์ PDF ใหญ่เกิน 8 MB แบ่งเป็นสองไฟล์'); S.rev++;
+        if (p.op === 'drop') { if (f && !f.gone) { Object.assign(f, { gone: true, pages: [], name: '', rev: S.rev }); pdfDel(p.id); } }
+        else if (!f) { S.PD.push({ id: p.id, at: iso(clock()), by: m.who, name: String(p.name || '').slice(0, 120), pages: clone(p.pages), gone: false, rev: S.rev }); pdfSave(p.id, p.b); ordPrune(); }
+        keep(); fire(); return odelta(rev);
       },
       /** เช็กแล้ว ไม่ต้องเตือนอีก */
       ok: async function (k, v, rev) {

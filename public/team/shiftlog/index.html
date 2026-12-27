@@ -3089,7 +3089,7 @@ function errScanDraw(){
           (r.clip?'<br>🎥 วิดีโออยู่ที่คอม '+esc(r.clip.sn)+' <span class="mono">'+esc((r.clip.d?r.clip.d+' / ':'')+r.clip.f)+'</span>':'')+'</div>';}).join('')+
       (p.rows.length>6?'<div class="se-r">อีก '+(p.rows.length-6)+' ใบ</div>':'')+
       '<div class="se-a">'+(same?'':'<button type="button" class="btn-s" onclick="errScanUse()">ใส่วันที่ '+esc(shortDay(w.date))+(w.shift?' '+esc(L.shiftName(w,defs())):'')+'</button>')+
-        '<a href="../scan/'+esc(q)+'#find='+encodeURIComponent(_errPq)+'">ดูประวัติทีละขั้น ›</a></div>';
+        '<a href="../orders/'+esc(q)+'#find='+encodeURIComponent(_errPq)+'">ดูประวัติทีละขั้น ›</a></div>';
   }
   else if(_errPs==='wait')h='📦 กำลังดูในยิงตรวจ…';
   else if(e&&e.scan&&(e.order||'').toUpperCase()===_errPq)h='📦 <b>ยิงตรวจ</b> '+tag(e.scan)+(e.scan.at?' '+esc(shortDay(fd(new Date(e.scan.at))))+' '+hm(e.scan.at):'')+(e.scan.hand?' · นับเอง '+(+e.scan.hand)+' ชิ้น':'')+' <span class="hint">จดไว้ตอนบันทึก</span>';

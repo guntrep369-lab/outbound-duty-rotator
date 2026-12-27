@@ -17,7 +17,7 @@ body{margin:0}
 <link rel="stylesheet" href="scan.css">
 <!--
   ให้ 3PL อัปไฟล์ออเดอร์เอง — เปิดจากลิงก์ที่หัวหน้าสร้างในแท็บตั้งค่าของหน้ายิงตรวจสินค้า · ไม่ต้องล็อกอิน
-  หรือเปิดด้วยบัญชีโลจิสที่ล็อกอินไว้ (ไม่มีรหัสในลิงก์ → ../logis/logis-in.js)
+  ไม่มีรหัสในลิงก์ แต่ล็อกอินไว้ = พาไปหน้าของแอปทีม (../logis/logis-in.js)
   ข้อมูลไม่ครบส่งไม่ได้ · ส่งแล้วไปรอในกล่องไฟล์ ยังไม่เข้าระบบจนกว่าทีม Outbound กดรับ
   ฐาน: scan_send (supabase/team.sql team_v26_scan_send) · ชื่อลูกค้าถูกตัดทิ้งในเครื่องนี้ก่อนส่ง
   คนที่มีลิงก์เห็นแค่ ชื่อสินค้ากับรหัส (ไว้แนะนำรหัสที่ขาด) และรายการไฟล์ที่ส่งแล้ว — ไม่เห็นใบ สต๊อก หรือคนในทีม
@@ -108,12 +108,10 @@ body{margin:0}
 
   async function start() {
     try { $('x-who').value = localStorage.getItem(WHO) || ''; } catch (e) { /* ว่างไว้ */ }
-    const k = token(); let me = null; if (!k) { try { me = await G.LogisIn.open('send'); } catch (e) { $('x-err').innerHTML = strip(e.message); return; } if (!me) { $('x-err').innerHTML = G.LogisIn.lost('send'); return; } }
-    if (me) { $('x-who').value = me.name; $('x-who').closest('label').hidden = true; if (me.menus.includes('tell')) told = 'กดที่เมนู แจ้งยกเลิก / เลื่อน'; }
-    const a = me ? me.api : G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
+    const k = token(); if (!k) { if (!G.LogisIn.go('send')) $('x-err').innerHTML = G.LogisIn.lost('send'); return; }
+    const a = G.ScanDB.outside(k, G.TEAM_CONFIG || {}, DEMO ? () => G.ScanDemo.seed() : null);
     try { got(await a.send()); } catch (e) { $('x-err').innerHTML = strip(e.message); return; }
     api = a; $('x-err').innerHTML = ''; $('x-all').hidden = false; $('x-demo').hidden = !DEMO; $('x-tem').addEventListener('click', () => take(async () => [G.ScanDemo.tem(today())], 'tem-ตัวอย่าง.xlsx'));
-    const f = me && F.hand(); if (f) take(async () => [f.mx], f.name);      // มาจากหน้าใบงานรถบริษัท
   }
   start(); G.addEventListener('hashchange', () => location.reload());
 })(window);

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>วางไฟล์ — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="../orders/orders.css">
+<!-- วางไฟล์ — ไฟล์ออเดอร์ทุกขนส่งเข้าระบบที่หน้านี้ที่เดียว ทีมคลังกับบัญชีโลจิสใช้ร่วมกัน
+     ข้อมูลเข้าออกทาง ord_sync / ord_load / ord_pdf (supabase/team.sql team_v32_orders) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="files"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="files">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main od">
+
+  <div class="mod-head">
+    <div class="od-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/rs-box.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>วางไฟล์</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>วางไฟล์ออเดอร์ของทุกขนส่งที่นี่ที่เดียว ไฟล์ไหนก็ได้ หลายไฟล์พร้อมกันได้ ระบบบอกจุดที่ข้อมูลขาดให้แก้ตรงนี้ ·
+            ข้อมูลที่ยังไม่ครบเอาเข้าไปก่อนได้ แล้วไปแก้ต่อที่หน้าออเดอร์ · ไฟล์ใหม่ไม่ลบออเดอร์เดิม ·
+            ชื่อ ที่อยู่ เบอร์โทรลูกค้า และ PDF ใบปะหน้า เก็บไว้ 7 วันแล้วลบเอง เห็นเฉพาะคนที่ล็อกอิน</p>
+        </div>
+      </div>
+      <span class="sp"></span>
+      <span id="o-state" class="od-state"></span>
+      <a id="f-go" class="btn" href="../orders/">ไปหน้าออเดอร์</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <p id="o-load" class="mu">กำลังโหลด…</p>
+    <div id="f-main" class="wrap in" hidden></div>
+  </div>
+  <input id="f-in" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,.pdf" hidden aria-label="เลือกไฟล์">
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+</div>
+</div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../logis/bi-read.js"></script>
+<script src="../logis/bi-demo.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-demo.js"></script>
+<script src="../orders/ord-core.js"></script>
+<script src="../orders/ord-base.js"></script>
+<script src="../orders/ord-fix.js"></script>
+<script src="ord-read.js"></script>
+<script src="files-app.js"></script>
+</body>
+</html>

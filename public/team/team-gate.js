@@ -8,13 +8,13 @@
  * ด้วยชื่อที่จำไว้ในเครื่อง เปลี่ยนหน้าแล้วเมนูไม่หาย แล้ววาดใหม่เมื่อเช็คบัญชีเสร็จ
  *   ยังไม่ล็อกอิน / ยังไม่อยู่ในทีม / ถูกปิดใช้งาน / ต้องตั้งรหัสใหม่ (pw_temp) → ไปหน้าแอปทีม (team/?next=roster) แล้วกลับมาเอง
  *   เน็ตหลุด แต่เครื่องนี้เคยเข้าด้วยบัญชีนี้ → เปิดได้ด้วยสิทธิ์ที่จำไว้ แก้แล้วเก็บในเครื่อง ส่งขึ้นทีหลัง
- * บัญชีโลจิส (อยู่นอกทีม · หัวหน้าติ๊กเมนูให้): เปิดได้แค่หน้าใน LOGIS_PAGES ที่มีเมนูนั้น หน้าอื่นพากลับไปหน้าแรกของเขา
+ * บัญชีโลจิส (อยู่นอกทีม · หัวหน้าติ๊กเมนูให้): เปิดได้แค่หน้าใน LOGIS_PAGES ตามสิทธิ์ที่ได้ หน้าอื่นพากลับไปหน้าแรกของเขา
  * การกันจริงอยู่ที่ฐานข้อมูล (RLS ใน supabase/team.sql) — ตัวนี้แค่ไม่เปิดหน้าให้คนที่ยังไม่ได้ล็อกอิน
  *
  * window.TeamGate
  *   ready   Promise<{db, role, member, logis}> — ได้เมื่อต่อฐานได้ (TeamSync รอตัวนี้) · logis = {name, menus} เมื่อ role เป็น 'logis'
  *   name()  ชื่อในทีมของคนนี้ (ใช้เป็น "บันทึกโดย" · พนักงาน = ชื่อเล่นในตารางกะ)   role()  head | lead | staff | viewer | logis
- *   menus() เมนูที่เปิดให้ (โลจิส)   at(id)  หน้าที่มีหลายเมนู บอกว่าตอนนี้อยู่เมนูไหน (หน้างานโลจิส: tag / stat)
+ *   menus() สิทธิ์ที่เปิดให้ (โลจิส: stat | send | tag | truck | tell)
  *   emp()   พนักงาน: ชื่อเต็มในตารางกะ (name ใน roster/employees) · คนที่ไม่ได้ผูก = ''
  *   demo()  โหมดซ้อม   q()  '?team=demo' ในโหมดซ้อมบังคับ ไว้ต่อท้ายลิงก์   signOut()
  */
@@ -22,7 +22,7 @@
   'use strict';
 
   var CACHE = 'wms:team:me';
-  var LOGIS_PAGES = { logis: ['tag', 'stat'], truck: ['truck'], send: ['send'], tell: ['tell'] };   // หน้า → เมนูที่เปิดหน้านี้ได้
+  var LOGIS_PAGES = { orders: ['stat', 'send', 'tag', 'truck', 'tell'], files: ['send', 'tag'] };   // หน้า → สิทธิ์ที่เปิดหน้านี้ได้ (มีข้อใดข้อหนึ่ง)
   var doc = G.document, html = doc.documentElement;
   var script = doc.currentScript;
   var page = (script && script.getAttribute('data-page')) || '';
@@ -34,7 +34,7 @@
   var Q = /[?&]team=demo\b/.test(G.location.search) ? '?team=demo' : '';
   var T = G.TeamDB;
   var mode = T ? T.pickMode(G.TEAM_CONFIG, G.location.search) : 'demo';
-  var who = read(), db = null, done = false, net = true, ok, retry = 0, reqN = 0, sub = '';
+  var who = read(), db = null, done = false, net = true, ok, retry = 0, reqN = 0;
   var ready = new Promise(function (res) { ok = res; });
 
   html.classList.add('tg-lock');
@@ -96,7 +96,7 @@
     if (!G.TeamShell) return;
     var w = who && who.mode === mode ? who : null, role = w && w.role;
     G.TeamShell.mount({
-      base: TEAM, q: Q, active: role === 'logis' ? sub || page : page, logo: LOGO, menus: w && w.menus,
+      base: TEAM, q: Q, active: page, logo: LOGO, menus: w && w.menus,
       name: w ? w.name : '', role: role, roleLabel: role === 'logis' ? 'โลจิส' : role && T ? T.ROLE_LABEL[role] : '',
       head: role === 'head', demo: mode === 'demo', offline: !net, requests: reqN,
       onSignOut: w ? signOut : null,
@@ -173,7 +173,6 @@
     role: function () { return who ? who.role : null; },
     emp: function () { return who ? who.emp || '' : ''; },
     menus: function () { return (who && who.menus) || []; },
-    at: function (id) { if (sub !== id) { sub = id; onReady(bar); } },
     demo: function () { return mode === 'demo'; },
     q: function () { return Q; },
     signOut: signOut,
