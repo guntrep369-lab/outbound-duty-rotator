@@ -1,0 +1,20 @@
+// คู่มือแผ่นเดียว 2 ใบ (น้องคลัง / โลจิส) → docs/guide/*.html ภาพใน img/ ถ่ายจากโหมดซ้อม ข้อมูลสมมติทั้งหมด
+// ใช้: node docs/guide/build.mjs แล้วเปิดไฟล์ html ใน Chrome สั่งพิมพ์เป็น PDF (A4 ไม่มีขอบ เปิดพิมพ์พื้นหลัง)
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const D = path.dirname(fileURLToPath(import.meta.url)), W = {}; new Function('window', fs.readFileSync(path.join(D, '../../public/team/team-logo.js'), 'utf8'))(W);
+const mk = (s) => s.replace(/\[(.+?)\]/g, '<i class="k">$1</i>').replace(/\{(.+?)\}/g, '<span class="nb">$1</span>');
+const URL_ = 'https://guntrep369-lab.github.io/outbound-duty-rotator/team/', img = (f, c) => '<img' + (c ? ' class="' + c + '"' : '') + ' src="img/' + f + '.webp" alt="">';
+const page = (title, sub, go, say, body, foot) => '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + title + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&family=Noto+Sans+Thai:wght@400;500;700&display=swap"><link rel="stylesheet" href="guide.css"></head><body><div class="pg">' +
+  '<div class="hd">' + W.TeamLogo.svg() + '<h1>' + title + '<small>' + sub + '</small></h1><div class="qr"><span>' + say + '</span><span id="qr" data-t="' + URL_ + go + '"></span></div></div>' + body + '<div class="ft"><span>' + foot + '</span><span>ภาพตัวอย่าง ข้อมูลสมมติ</span></div></div>' +
+  '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script>(function(){var e=document.getElementById("qr"),h=document.createElement("div"),q=new QRCode(h,{text:e.dataset.t,correctLevel:QRCode.CorrectLevel.M})._oQRCode,n=q.getModuleCount(),p="";for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))p+="M"+c+" "+r+"h1v1h-1z";e.innerHTML=\'<svg viewBox="0 0 \'+n+" "+n+\'" shape-rendering="crispEdges"><path d="\'+p+\'"/></svg>\'})()</script></body></html>';
+const st = (n, t, s, f) => '<div class="st"><div class="cap">' + (n ? '<span class="n">' + n + '</span>' : '') + '<b>' + t + (s ? '<small>' + mk(s) + '</small>' : '') + '</b></div>' + img(f) + '</div>', tr = (a, b) => '<tr><td>' + a + '</td><td>' + mk(b) + '</td></tr>';
+fs.writeFileSync(path.join(D, 'warehouse.html'), page('ยิงตรวจสินค้า', 'ทำ 3 อย่างนี้ทุกกล่อง', 'scan/', 'สแกน<br>เปิดหน้านี้',
+  '<h2>ทำตามนี้</h2><div class="r3 top">' + st(1, 'ยิงใบปะหน้า', '', 'scan-1') + st(2, 'ยิงของทีละชิ้น', 'ช่องติ๊กเขียวเอง', 'scan-2') + st(3, 'จอเขียว ปิดกล่อง', 'แล้วยิงใบต่อไป', 'scan-3') + '</div>' +
+  '<h2>เจอแบบนี้</h2><div class="r3 mid">' + st('', 'จอแดง หยุดก่อน', 'เอาชิ้นนั้นออก แล้วกด [เอาออกแล้ว]', 'scan-red') + st('', 'กล่องที่ 2 ของ KEX', 'ยิงใบเดิมซ้ำ หรือกด [กล่องใหม่]', 'scan-box2') + st('', 'ของไม่มีบาร์โค้ด', 'ใส่กล่อง แล้วกด [ใส่แล้ว]', 'scan-tick') + '</div>' +
+  '<table style="margin-top:5mm">' + tr('จอขึ้น ใบนี้ยกเลิก', '<span class="no">อย่าแพ็ก</span> แยกใบออก') + tr('ยิงใบไม่ติด', 'กด [พิมพ์เลขเอง]') + tr('ของยังไม่ครบ', 'กด [พักไว้] แล้วทำใบอื่นก่อน') + tr('ใบเสียหรือหาย', 'เข้าเมนู [ออเดอร์] ค้นเลข ติ๊ก แล้วกด [พิมพ์] · KEX พิมพ์จากเว็บ KEX') + '</table>', 'ทีม Outbound'));
+const lg = (n, t, p, h) => '<section><div class="t"><span class="n">' + n + '</span><div><b>' + t + '</b><p>' + mk(p) + '</p></div></div><div>' + h + '</div></section>';
+fs.writeFileSync(path.join(D, 'logis.html'), page('ส่งออเดอร์ให้คลัง', 'สำหรับทีมโลจิส เข้าด้วยบัญชีของตัวเอง', 'files/', 'เปิดหน้า<br>วางไฟล์', '<div class="lg">' +
+  lg(1, 'วางไฟล์', 'เข้าเมนู [วางไฟล์] แล้วลากไฟล์มาวาง หลายไฟล์พร้อมกันได้ ใช้ไฟล์แบบเดิมได้', img('file-drop')) +
+  lg(2, 'แก้จุดที่ขาด', 'ระบบโชว์เฉพาะแถวที่มีปัญหา กดเลือกในช่องขวาได้เลย ไม่ต้องกลับไปแก้ใน Excel', img('file-fix')) +
+  lg(3, 'กด เอาเข้าระบบ', 'คลังเห็นในระบบเลย ส่งไฟล์เพิ่มระหว่างวันได้ {ออเดอร์เดิม}ไม่ซ้ำ', img('file-go')) +
+  lg(4, 'ยกเลิก เลื่อนส่ง', 'เข้าเมนู [ออเดอร์] ติ๊กที่ต้องการ แล้วกด [เลื่อนส่ง] หรือ [ยกเลิก] คลังเห็นในระบบเลย', img('order-tick') + img('order-bar', 'bar')) + '</div>', 'ทีม Outbound'));
