@@ -53,4 +53,7 @@ describe('จอและกระดาษ', () => {
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|page)[^{]*\{/g, '').split('}').map((x) => x.split('{')[0].trim()).filter(Boolean); const loose = rules.flatMap((x) => x.split(',')).map((x) => x.trim()).filter((x) => x && !/^(\[hidden\]$|\.od|html|:root|body|#[pv]-|\.od-|#o-|#f-|@)/.test(x)); expect(loose).toEqual([]);
   });
   it('สองหน้าชิดขอบจอ มีชื่อหน้า ปุ่มข้ามคีย์บอร์ดมองเห็น', () => { every.forEach((k) => { expect(PAGE[k].html).toMatch(/<title>[^<]+— Outbound Team<\/title>/); expect(PAGE[k].html).toMatch(/lang="th"/); }); expect(css).toMatch(/:focus-visible/); });
+  it('จอโน้ตบุ๊กเล็ก (เมนูล่างขึ้นตั้งแต่ 1023 ลงมา) แถบปุ่มลอยเหนือเมนู ไม่โดนบัง', () => {
+    const m = read('orders/orders.css').split('@media (min-width:761px) and (max-width:1023px){')[1].split('\n}')[0]; ['.od .pk{bottom:calc(84px', '.od .ft{bottom:calc(68px', '.od .toast{bottom:calc(92px'].forEach((s) => expect(m).toContain(s));
+  });
 });

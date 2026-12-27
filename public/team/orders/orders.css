@@ -258,9 +258,13 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
 .od .rb select.inp{width:108px;flex:none}.od .rb .row{flex-wrap:nowrap}.od .rb .btn{flex:none}
 .od .pl{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;margin-top:10px}.od .pl .btn{justify-content:space-between;text-align:left;height:auto;min-height:42px;white-space:normal}
 .od .car .r.bad{color:var(--bad)}
-@media (min-width:900px){.od tr.q td:last-child .row{flex-wrap:nowrap}.od tr.q td:last-child .btn{flex:none}}
+@media (min-width:1560px){.od tr.q td:last-child .row{flex-wrap:nowrap}.od tr.q td:last-child .btn{flex:none}}
 .od .ft .sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;flex:1 1 300px;min-width:0}.od .ft .sum>*{padding:2px 0}
 .od tr.q small .c{white-space:normal;overflow-wrap:anywhere}
+/* เมนูล่างขึ้นตั้งแต่จอ 1023 ลงมา (โน้ตบุ๊กเล็ก แท็บเล็ต) แถบปุ่มต้องลอยเหนือเมนู */
+@media (min-width:761px) and (max-width:1023px){
+  .od .car .b{gap:4px}.od .car .b .r{font-size:11.5px}.od .pk{bottom:calc(84px + env(safe-area-inset-bottom))}.od .ft{bottom:calc(68px + env(safe-area-inset-bottom))}.od .toast{bottom:calc(92px + env(safe-area-inset-bottom))}.od .dr{padding-bottom:96px;z-index:60}
+}
 @media (max-width:760px){
   .od.wms-main .mod-head .od-headrow{flex-wrap:wrap}.od .od-state.ok{display:none}.od .od-headrow .day{height:38px;min-height:38px}
   .od .pk,.od .ft{bottom:calc(84px + env(safe-area-inset-bottom))}.od .pk .pick{width:100%;flex-wrap:wrap;gap:8px;padding:10px 12px}.od .pk .pick b{order:-2;flex:1;padding:0}.od .pk .pick .x{order:-1}.od .pk .pick .btn{flex:1 1 30%;width:auto;padding:0 10px;white-space:nowrap}
