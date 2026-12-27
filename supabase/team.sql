@@ -95,10 +95,10 @@ language sql stable security definer set search_path = public as $$
   select role from public.team_members where user_id = auth.uid() and active
 $$;
 
--- ก้อนที่พนักงาน (staff) ไม่เห็น: KPI รายคน · รายการงานหัวหน้า · ติ๊กงานหัวหน้า
+-- ก้อนที่พนักงาน (staff) ไม่เห็น: KPI รายคน · รายการงานหัวหน้า · ติ๊กงานหัวหน้า · หน้า KPI ทีม (kpi/… · team_v35_kpi)
 create or replace function public.team_staff_hidden(p_k text) returns boolean
 language sql immutable set search_path = public as $$
-  select p_k like 'roster/kpiData/%' or p_k = 'roster/headTasks' or p_k like 'roster/headDone/%'
+  select p_k like 'roster/kpiData/%' or p_k = 'roster/headTasks' or p_k like 'roster/headDone/%' or p_k like 'kpi/%'
 $$;
 -- ก้อนที่พนักงาน (staff) บันทึกได้: สมุดกะ · OT · OS เสริมที่มาจริง (ของเดือนนั้น)
 create or replace function public.team_staff_key(p_k text) returns boolean
@@ -337,6 +337,10 @@ begin
   -- พาสปอร์ตทักษะ (skill/…) — แสตมป์ / แต้ม / ของรางวัล ให้ได้เฉพาะหัวหน้า
   if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'skill/%') then
     raise exception 'เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้' using errcode = 'P0001';
+  end if;
+  -- KPI ทีม (kpi/…) — เป้า ไฟล์เดิม อุบัติเหตุ แก้ได้เฉพาะหัวหน้า (team_v35_kpi)
+  if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'kpi/%') then
+    raise exception 'เฉพาะหัวหน้าบันทึกหน้า KPI ทีมได้' using errcode = 'P0001';
   end if;
   -- ล็อกก้อนที่จะเขียนตามลำดับชื่อ สองเครื่องส่งพร้อมกันจะได้ไม่ค้างรอกัน
   perform 1 from public.team_kv where k in (select x ->> 'k' from jsonb_array_elements(p_items) x) order by k for update;

@@ -22,7 +22,7 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | orders | files | skill | tasks | announce | team | setup · โลจิส: orders | files
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | orders | files | skill | kpi | tasks | announce | team | setup · โลจิส: orders | files
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
  *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat', 'clip']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
@@ -63,6 +63,7 @@
     fuel: '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
     horn: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     clip: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
     up: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
@@ -92,6 +93,7 @@
     { id: 'announce', label: 'ประกาศทีม', icon: 'horn', page: 'announce/', head: true, tip: 'เขียนประกาศ · ใครอ่านแล้ว · เตือนซ้ำ' },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
   ] }, { name: 'หัวหน้า', items: [
+    { id: 'kpi', label: 'KPI ทีม', icon: 'target', page: 'kpi/', noStaff: true, tip: 'คนพอกับงานไหม · วางตรงวันไหม · ใบส่งเจ้านาย' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
   ] }];
@@ -102,7 +104,7 @@
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', orders: 'ew-label', files: 'rs-box', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', orders: 'ew-label', files: 'rs-box', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}

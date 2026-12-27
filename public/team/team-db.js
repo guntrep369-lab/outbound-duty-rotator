@@ -18,7 +18,7 @@
  *     ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ · ลบรายการสมุดกะได้เฉพาะที่ตัวเองบันทึก
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
- *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) บันทึกได้เฉพาะหัวหน้า
+ *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) และ kpi/… (KPI ทีม public/team/kpi/ · พนักงานไม่เห็น) บันทึกได้เฉพาะหัวหน้า
  *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis / สคริปต์สำรอง / ลิงก์น้อง ('hr' | 'logis' | 'backup' | 'skill', ว่าง = ปิด)
  *   shareState() → {hr, logis, backup, skill} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
  *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์ · ไม่นับเป็นการเปิดลิงก์)
@@ -39,7 +39,7 @@
   var LOGIS_IDS = ['send', 'tag', 'truck', 'tell', 'stat', 'clip'];
   /** ก้อนที่พนักงานบันทึกได้ / ไม่เห็น — ตรงกับ team_staff_key / team_staff_hidden ใน SQL */
   function staffKey(k) { return /^roster\/(shiftLog|ot|osExtra)\/[0-9]{4}-[0-9]{2}$/.test(String(k)); }
-  function hidden(k) { k = String(k); return k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
+  function hidden(k) { k = String(k); return k.indexOf('kpi/') === 0 || k.indexOf('roster/kpiData/') === 0 || k === 'roster/headTasks' || k.indexOf('roster/headDone/') === 0; }
   var KEY_RE = /^[a-z][a-z0-9_-]*(\/[A-Za-z0-9_.:-]+)*$/;
   var DEMO_KEY = 'wms:team:demo';
 
@@ -276,6 +276,7 @@
           by = S.members[me.uid].name || '';
         }
         if (r !== 'head' && items.some(function (it) { return /^skill\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้');
+        if (r !== 'head' && items.some(function (it) { return /^kpi\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกหน้า KPI ทีมได้');
         items.forEach(function (it) { if (typeof it.k !== 'string' || it.k.length > 120 || !KEY_RE.test(it.k)) throw fail('ชื่อก้อนข้อมูลไม่ถูกต้อง'); });
         var bad = items.filter(function (it) { var c = S.kv[it.k]; return c ? c.rev !== (it.base || 0) : (it.base || 0) !== 0; })
           .map(function (it) { return clone(S.kv[it.k]) || { k: it.k, v: null, rev: 0 }; });

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css / kpi.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>KPI ทีม — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="kpi.css">
+<!-- KPI ทีม — คนพอกับงานไหม และวางตรงวันไหม · ตัวเลขจากสมุดกะ + ตารางกะ น้องไม่ต้องกรอกเพิ่ม · หัวหน้าแก้ หัวหน้ากะ / ดูอย่างเดียว เปิดดู
+     เป้า วันเริ่มลดคน ไฟล์เดิม อยู่ในก้อน kpi/* (supabase/team.sql team_v35_kpi) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="kpi"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="kpi">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main kp" id="k-main">
+
+  <div class="mod-head">
+    <div class="hd">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/tab-target.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>KPI ทีม</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ดูสองชั้น: คนรวมทั้งเดือนพอไหม และวางตรงวันไหม แก้คนละแบบกัน ·
+            คน-วัน = 1 คนทำงาน 1 วัน รวม OS ·
+            ที่งานต้องการ = ออเดอร์จริงของแต่ละวัน หารด้วยเป้าออเดอร์ต่อคน ·
+            ตัวเลขมาจากสมุดกะ ตารางกะ และคลังของใช้ น้องไม่ต้องกรอกเพิ่ม ·
+            หัวหน้า หัวหน้ากะ และคนที่ให้ดูอย่างเดียวเห็นหน้านี้ ไม่มีคะแนนรายคน</p>
+        </div>
+      </div>
+      <span class="sp"></span>
+      <span id="k-state" class="state" role="status"></span>
+      <div class="act" id="k-acts" hidden>
+        <div class="seg" id="k-vw"><button type="button" data-v="0" aria-pressed="true">ภาพรวม</button><button type="button" data-v="1" aria-pressed="false">ตาราง</button></div>
+        <button type="button" class="btn lg" data-a="imp" data-head>วางไฟล์เดิม</button>
+        <button type="button" class="btn lg" data-a="goals" data-head>ตั้งเป้า</button>
+        <button type="button" class="btn pri" data-a="out">ส่งเจ้านาย</button>
+      </div>
+    </div>
+  </div>
+  <div id="k-strip" class="strip" hidden></div>
+
+  <div class="wrap" id="k-load">กำลังโหลด…</div>
+  <div class="wrap" id="k-none" hidden></div>
+  <div class="wrap" id="k-v0" hidden>
+    <div class="two"><section class="pan pd" id="k-hero" aria-live="polite"></section><section class="pan pd td" id="k-todo"></section></div>
+    <section class="pan sc" id="k-score"></section>
+    <section class="ev" id="ev"></section>
+  </div>
+  <div class="wrap" id="k-v1" hidden></div>
+
+  <input id="k-in" type="file" accept=".xlsx,.xlsm,.xls" hidden aria-label="เลือกไฟล์ KPI เดิม">
+  <dialog id="dlg"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+</div>
+<div id="kpi-print" aria-hidden="true"></div>
+
+<script src="../../wms-pick.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../team-tasks.js"></script>
+<script src="../shiftlog/shiftlog.js"></script>
+<script src="../shiftlog/request.js"></script>
+<script src="../shiftlog/workload.js"></script>
+<script src="../store/store.js"></script>
+<script src="../store/store-db.js"></script>
+<script src="kpi.js"></script>
+<script src="kpi-file.js"></script>
+<script src="kpi-draw.js"></script>
+<script src="kpi-pic.js"></script>
+<script src="kpi-demo.js"></script>
+<script src="kpi-app.js"></script>
+</body>
+</html>
