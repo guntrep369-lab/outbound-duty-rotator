@@ -4,7 +4,8 @@
  * ทั้งจอบอกเรื่องเดียว: แถบคำสั่งบนสุด (ScanCore view) → ของในใบเป็นรูปไซซ์ + ช่องติ๊ก → เลขใบกับปุ่ม
  *   แยกช่อง: เลขช่องตัวใหญ่ + ผนัง 12 ช่อง ช่องที่ต้องวางขึ้นกรอบ
  *   รูปไซซ์กว้างตามฟุตจริง 6 = ทึบ · 5 = ขาว · 3.5 = ลาย ให้เห็นต่างกันโดยไม่ต้องอ่าน
- * ScanView.stage(db, st, {pop, role, holds}) · glyph(db, รหัส) · ST สถานะใบ · EV ชื่อเหตุการณ์
+ *   มีรูปจริงของสินค้า (scan-pic.js) ใช้รูปจริง + ป้ายไซซ์แทน · จอแดงขีดเฉพาะคำที่ต่างของรุ่นชื่อคล้ายกัน
+ * ScanView.stage(db, st, {pop, role, holds}) · glyph(db, รหัส) รูปวาด · pic(db, รหัส) รูปจริงถ้ามี · ST สถานะใบ · EV ชื่อเหตุการณ์
  */
 (function (G) {
   'use strict';
@@ -41,6 +42,8 @@
       '<rect x="' + (x + 2.5) + '" y="4.5" width="' + (w - 5) + '" height="115" rx="' + (bed ? 9 : 3) + '" fill="' + fill + '" stroke="#1E293B" stroke-width="5"' + (bed ? '' : ' stroke-dasharray="9 5"') + '/>' + (hatch ? '<rect x="38" y="42" width="44" height="42" rx="5" fill="#fff"/>' : '') +
       '<text x="60" y="' + (hatch ? 73 : big === 34 ? 74 : 81) + '" text-anchor="middle" font-size="' + (hatch ? 29 : big) + '" font-weight="700" fill="' + ink + '" font-family="inherit">' + p.size + '</text></svg>';
   }
+  /** รูปจริงถ้ามี ไม่มีใช้รูปวาด (ช่องเล็กบนผนังใช้รูปวาดเสมอ เลขไซซ์อ่านง่ายกว่า) */
+  const pic = (db, s) => (G.ScanPic && G.ScanPic.img(db, s)) || glyph(db, s);
   const I = { ok: '<path d="M5 13l5 5L19 7"/>', box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>' };
   const ic = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[k] + '</svg>';
   const LABEL = '<svg viewBox="0 0 300 200" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><rect x="4" y="4" width="292" height="192" rx="12"/><path d="M4 58h292"/><path d="M24 32h110M230 32h46" stroke-width="9" stroke-linecap="round"/>' +
@@ -55,6 +58,11 @@
   const sku = (s, x) => { s = s && C.plain(s); return !s || C.bare(s) ? '' : '<code class="sc-sku">' + esc(s.slice(0, -4)) + '<var>' + esc(s.slice(-4)) + '</var></code>' + (x || ''); };
   const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (C.src(s) ? ' ' + qt(s) : ''); };
   const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (C.src(s) ? '<br>' + qt(s) : ''); };
+  /** จอแดง สองตัวเทียบกัน: ชื่อคล้ายกันขีดคำที่ต่าง · รุ่นเดียวกันคนละไซซ์ขีดไซซ์ → [ในมือ, ต้องใช้] */
+  function versus(db, a, b) {
+    const x = C.prod(db, a), y = C.prod(db, b), w = G.ScanPic && x.base !== y.base ? G.ScanPic.differ(x.base || x.n, y.base || y.n) : null, z = x.size !== y.size;
+    return [[a, x], [b, y]].map((l, k) => { const p = l[1], s = l[0]; return sku(s) + (w ? w[k] : esc(p.base || p.n)) + (p.size ? '<br>' + (z ? '<mark>' : '') + p.size + ' ' + esc(p.unit) + (z ? '</mark>' : '') : '') + (C.src(s) ? '<br>' + qt(s) : ''); });
+  }
   const cut = (n) => (n > 6);
 
   /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
@@ -66,7 +74,7 @@
       const g = u.got[i.s] || 0, dn = g >= i.q, by = C.bare(i.s), r = i.q - g;
       const q = by && !dn ? put(u, i.s, r, u.multi && r > 1) : cut(i.q) ? '<div class="sc-cnt">' + g + '<small> / ' + i.q + '</small></div>' : '<div class="sc-pips" role="img" aria-label="ยิงแล้ว ' + g + ' จาก ' + i.q + '">' +
         Array.from({ length: i.q }, (_, k) => '<span class="sc-pip' + (k < g ? ' on' : '') + (last === i.s && k === g - 1 && pop === 'ok' ? ' new' : '') + '">' + ic('ok') + '</span>').join('') + '</div>';
-      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + (last === i.s ? ' now' : '') + '"><div class="sc-gl">' + glyph(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + (by ? '<small>ไม่มีบาร์โค้ด</small>' : '') + '</div>' + q + '</div>';
+      return '<div class="sc-itm' + (dn ? ' dn' : '') + (n > 3 ? ' many' : '') + (last === i.s ? ' now' : '') + '"><div class="sc-gl">' + pic(db, i.s) + '</div><div class="sc-nm">' + name2(db, i.s) + (by ? '<small>ไม่มีบาร์โค้ด</small>' : '') + '</div>' + q + '</div>';
     }).join('') + '</div>';
   }
   /** ของตัวเดียวกันเยอะ ยิงไปแล้วอย่างน้อย 1 ชิ้น → นับเองที่เหลือได้ */
@@ -85,7 +93,7 @@
   /** เลขเดียวหลายใบ ยังไม่รู้ว่าใบไหน: ให้เห็นว่ามีใบอะไรบ้าง ยิงของแล้วจอเลือกเอง หรือแตะเลือกก็ได้ */
   function choices(db, ids) {
     const m = new Map(); ids.map((id) => C.byId(db, id)).filter(Boolean).forEach((u) => { const k = u.lab + C.sig(u.items), z = m.get(k); if (z) z.n++; else m.set(k, { u, n: 1 }); });
-    return '<div class="sc-pks">' + Array.from(m.values()).map((z) => '<button type="button" class="sc-pk" data-act="pick" data-id="' + esc(z.u.id) + '"><span class="sc-pg">' + z.u.items.slice(0, 3).map((i) => glyph(db, i.s)).join('') + '</span><span><b>' + esc(z.u.lab || 'ใบ') + (z.n > 1 ? ' ' + z.n + ' ใบ' : '') + '</b>' + z.u.items.slice(0, 4).map((i) => sku(i.s) + esc(nm(db, i.s)) + (i.q > 1 ? ' ×' + i.q : '')).join('<br>') + (z.u.items.length > 4 ? '<br>และอีก ' + (z.u.items.length - 4) + ' อย่าง' : '') + '</span></button>').join('') + '</div>';
+    return '<div class="sc-pks">' + Array.from(m.values()).map((z) => '<button type="button" class="sc-pk" data-act="pick" data-id="' + esc(z.u.id) + '"><span class="sc-pg">' + z.u.items.slice(0, 3).map((i) => pic(db, i.s)).join('') + '</span><span><b>' + esc(z.u.lab || 'ใบ') + (z.n > 1 ? ' ' + z.n + ' ใบ' : '') + '</b>' + z.u.items.slice(0, 4).map((i) => sku(i.s) + esc(nm(db, i.s)) + (i.q > 1 ? ' ×' + i.q : '')).join('<br>') + (z.u.items.length > 4 ? '<br>และอีก ' + (z.u.items.length - 4) + ' อย่าง' : '') + '</span></button>').join('') + '</div>';
   }
   /** ผนังช่อง: ชิ้นที่ยังขาดเห็นชัด ชิ้นที่ลงแล้วจาง · แตะช่อง = ดูของในช่อง / เอาใบออก */
   function wall(db, st, v) {
@@ -100,8 +108,8 @@
     const u = C.cur(db, st), x = v.label && C.byId(db, v.label), note = (t) => (t ? '<div class="sc-note">' + esc(t) + '</div>' : '');
     if (v.k === 'bad') {
       if (v.slotGot) return '<div class="sc-body"><div class="sc-cmp"><div class="no"><em>ยิงป้ายช่อง</em><span class="sc-bign">' + v.slotGot + '</span></div><div class="yes"><em>ต้องวางช่อง</em><span class="sc-bign">' + v.slot + '</span></div></div></div>';
-      if (v.want) return '<div class="sc-body"><div class="sc-cmp"><div class="no"><em>ในมือ</em><span class="x">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div><div class="yes"><em>ต้องใช้</em>' + glyph(db, v.want) + '<p>' + two(db, v.want) + '</p></div></div></div>';
-      if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div class="no"><em>ในมือ</em><span class="x">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
+      if (v.want) { const w = versus(db, v.got, v.want); return '<div class="sc-body"><div class="sc-cmp"><div class="no"><em>ในมือ</em><span class="x">' + pic(db, v.got) + '</span><p>' + w[0] + '</p></div><div class="yes"><em>ต้องใช้</em>' + pic(db, v.want) + '<p>' + w[1] + '</p></div></div></div>'; }
+      if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div class="no"><em>ในมือ</em><span class="x">' + pic(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
       return '<div class="sc-body"><div class="sc-lbl">' + LABEL + '<p class="sc-code">' + esc(x ? x.code : '') + '</p>' + (x && x.so && x.so !== x.code ? '<p>' + esc(x.so) + '</p>' : '') + '</div></div>';
     }
     if (v.k === 'done' && x) {
@@ -110,15 +118,15 @@
       return (st.mode === 'wall' ? note(x.note) : '') + '<div class="sc-body"><div class="sc-fin">' + ic('box') + '<ul>' + li.join('') + '</ul></div></div>' +
         '<div class="sc-ctn"><span>' + (W ? '<b>ต้องใช้กล่อง' + (cs.length ? '' : ' ' + esc(W)) + '</b>' : 'กล่อง') + '</span>' + cs.map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
     }
-    if (v.k === 'ask') return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + glyph(db, v.got) + '</span><p>' + two(db, C.plain(v.got)) + '</p></div></div></div>';
+    if (v.k === 'ask') return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + pic(db, v.got) + '</span><p>' + two(db, C.plain(v.got)) + '</p></div></div></div>';
     if (st.mode === 'wall') { const z = v.slot && C.byId(db, st.wall[v.slot - 1]); return note(z && z.note) + '<div class="sc-body">' + wall(db, st, v) + '</div>'; }
     if (u && v.pick) return '<div class="sc-body">' + choices(db, v.pick) + '</div>';
     if (u) return note(u.note) + '<div class="sc-body">' + items(db, u, v.last, o.pop) + '</div>';
     if (st.hand.length) {
       const m = {}; st.hand.forEach((k) => { m[k] = (m[k] || 0) + 1; });
-      return '<div class="sc-body"><div class="sc-its">' + Object.keys(m).map((k) => '<div class="sc-itm"><div class="sc-gl">' + glyph(db, k) + '</div><div class="sc-nm">' + name2(db, k) + '</div><div class="sc-cnt">' + m[k] + '<small> ในมือ</small></div></div>').join('') + '</div></div>';
+      return '<div class="sc-body"><div class="sc-its">' + Object.keys(m).map((k) => '<div class="sc-itm"><div class="sc-gl">' + pic(db, k) + '</div><div class="sc-nm">' + name2(db, k) + '</div><div class="sc-cnt">' + m[k] + '<small> ในมือ</small></div></div>').join('') + '</div></div>';
     }
-    if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
+    if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + pic(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
     return '<div class="sc-body"><div class="sc-lbl">' + LABEL + (x ? '<p class="sc-code">' + esc(x.code) + '</p>' : '') + '</div></div>';
   }
 
@@ -149,7 +157,7 @@
     const v = st.view || C.base(db, st), u = C.cur(db, st), lk = !!st.lock, x = u || (v.label && C.byId(db, v.label)), w = st.mode === 'wall', big = w && v.slot && ['slot', 'put', 'full'].includes(v.k);
     const t = !big ? v.t : v.k === 'slot' ? 'วางช่องนี้' : v.t.replace(/ช่อง \d+ ?/, 'ช่องนี้');
     const h = '<div class="sc-stage k-' + v.k + (w ? ' w' : '') + (o.pop === 'bad' ? ' pop' : '') + '"><div class="sc-cmd">' + (big ? '<div class="sc-bign">' + v.slot + '</div>' : '') + '<div><b>' + esc(t) + '</b>' + (v.s ? '<span>' + esc(v.s) + '</span>' : '') + '</div>' +
-      (v.k === 'slot' ? '<div class="sc-it2">' + glyph(db, v.got) + '<div>' + two(db, v.got) + '</div></div>' : '') +
+      (v.k === 'slot' ? '<div class="sc-it2">' + pic(db, v.got) + '<div>' + two(db, v.got) + '</div></div>' : '') +
       (lk ? '<div class="sc-goin"><button type="button" class="sc-go" data-scan="CMD-GO">เอาออกแล้ว</button><small>' + (v.slotGot ? 'หรือยิงป้ายช่อง ' + v.slot : 'หรือยิงตัวเดิมซ้ำ') + '</small></div>' : '') + '</div>' + body(db, st, v, o) + (x && v.k !== 'bad' && !v.pick ? ticket(db, x) : '') + buttons(db, st, v, o) + '</div>';
     gid = was; gp = 'sg'; return h;
   }
@@ -158,5 +166,5 @@
   const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : C.plain(s));
   const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : e.k === 'newbox' && e.n ? 'ขึ้นกล่องที่ ' + e.n : EV[e.k] || e.k);
 
-  G.ScanView = { esc, stage, glyph, name2, sku, qt, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
+  G.ScanView = { esc, stage, glyph, pic, name2, sku, qt, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
 })(typeof window !== 'undefined' ? window : globalThis);

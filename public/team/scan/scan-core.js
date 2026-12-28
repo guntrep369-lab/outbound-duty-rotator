@@ -48,8 +48,12 @@
   const KINDS = ['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo', 'carton', 'newbox', 'due', 'pulled'].concat(LEAD, HEAD,
     BAD, ['changed', 'unlock', 'unknown', 'nolabel', 'clip']);
 
-  /** 'ผ้านวม C 6 ฟุต' / 'ผ้าปู 6x6.5 ฟุต' → {base:'ผ้านวม C', size:6, unit:'ฟุต'} (ความกว้าง) — ใช้เทียบว่าหยิบผิดไซซ์หรือผิดชิ้น */
+  /** 'ผ้านวม C 6 ฟุต' / 'ผ้าปู 6x6.5 ฟุต' → {base:'ผ้านวม C', size:6, unit:'ฟุต'} (ความกว้าง) — ใช้เทียบว่าหยิบผิดไซซ์หรือผิดชิ้น
+   *  ชื่อจาก ERP ใส่ไซซ์ไว้กลางชื่อ: 'ที่นอน 6FT รุ่น A' → base 'ที่นอน รุ่น A' */
+  const FT = /(^|[^\d.a-z])(\d+(?:\.\d+)?)(?:\s*[x×*]\s*\d+(?:\.\d+)?)?\s*(?:ฟุต|ft\.?)(?![a-z])/i;
   function parts(name) {
+    const f = FT.exec(name || ''), rest = f ? name.slice(f.index + f[0].length) : '';
+    if (f && !FT.test(rest)) return { base: (name.slice(0, f.index + f[1].length) + ' ' + rest).replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim(), size: +f[2], unit: 'ฟุต' };
     const m = /^(.*?)\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*\d+(?:\.\d+)?)?\s*(ฟุต|ft\.?|นิ้ว|ซม\.?)\s*$/i.exec(name || '');
     return m ? { base: m[1], size: +m[2], unit: m[3] } : { base: name || '', size: null, unit: '' };
   }
@@ -256,6 +260,10 @@
   const sizeSay = (p) => (p.size ? p.size + ' ' + (p.unit || 'ฟุต') : p.base);
   const keep = (db, st, v) => Object.assign({ k: 'warn', back: base(db, st) }, v);
 
+  /** ชื่อรุ่นคล้ายกันแค่ไหน 0–1 (คำแรกคือชนิดของ ต้องเหมือนกัน) · ใช้เลือกตัวมาเทียบบนจอแดงเท่านั้น ไม่มีผลกับถูกผิด */
+  const words = (p) => String(p.base || p.n).toLowerCase().replace(/^แถม\s*-?\s*/, '').split(/\s+/).filter((w) => w && !['-', 'mattress', 'pillow', 'topper'].includes(w));
+  function alike(a, b) { const x = words(a), y = words(b), n = x.filter((w) => y.includes(w)).length; return x[0] === y[0] && n > 1 ? n / Math.max(x.length, y.length) : 0; }
+
   /* ของที่ยิงไม่ใช่ของที่ต้องใช้: ต้องเบิกจาก QA / Return แต่หยิบของใหม่ / เกิน / ผิดไซซ์ / ผิดชิ้น → ล็อกจอจนเอาออก */
   function wrong(db, st, u, r, t, ks) {
     const p = prod(db, r.key), o = { l: u ? u.id : null, s: r.key }, mine = u ? u.items.filter((i) => plain(i.s) === r.key).reduce((n, i) => n + i.q, 0) : 0;
@@ -267,8 +275,8 @@
     if (w) return setLock(db, st, t, 'size', r, { k: 'bad', t: 'ผิดไซซ์', s: '', got: r.key, want: w.s }, 'ผิดไซซ์ ต้อง ' + sizeSay(prod(db, w.s)), Object.assign(o, { x: { want: w.s } }));
     const z = twin(db, r.key) && pool.find((i) => prod(db, i.s).n === p.n);
     if (z) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'คนละรหัส', s: 'ชื่อเหมือนกัน ดูเลขท้ายรหัส', got: r.key, want: z.s }, 'คนละรหัส เอาออก', Object.assign(o, { x: { want: z.s } }));
-    const m = u && u.items.find((i) => rem(u, i.s) > 0);
-    return setLock(db, st, t, 'item', r, { k: 'bad', t: u ? 'ไม่ใช่ของใบนี้' : 'ไม่มีช่องไหนต้องใช้ตัวนี้', s: 'เอาชิ้นนี้ออก', got: r.key }, 'ผิด เอาออก', Object.assign(o, m ? { x: { want: m.s } } : {}));
+    const m = u && u.items.find((i) => rem(u, i.s) > 0), like = pool.filter((i) => !u || rem(u, i.s) > 0).map((i) => ({ s: i.s, v: alike(p, prod(db, i.s)) })).sort((a, b) => b.v - a.v)[0], y = like && like.v >= 0.6 ? like.s : '';
+    return setLock(db, st, t, 'item', r, { k: 'bad', t: u ? 'ไม่ใช่ของใบนี้' : 'ไม่มีช่องไหนต้องใช้ตัวนี้', s: y ? 'ชื่อคล้ายกัน ดูคำที่ขีดสี' : 'เอาชิ้นนี้ออก', got: r.key, want: y || undefined }, 'ผิด เอาออก', Object.assign(o, y || m ? { x: { want: y || m.s } } : {}));
   }
 
   function scan(db, st, raw, t) {

@@ -4088,6 +4088,7 @@ end $$;
 --   • หน้าออเดอร์ / วางไฟล์ ใช้ร่วมกันคลังกับโลจิส (team_v32_orders · ord_*): ใบที่ข้อมูลยังไม่ครบ ข้อมูลไว้พิมพ์ใบ PDF ใบปะหน้า Best และจดว่าพิมพ์แล้ว
 --   • ขอคลิป (team_v33_scan_clip · scan_clip_*): คลิปแพ็กของอยู่ในคอมโต๊ะ ใบที่มีคนขอเท่านั้นที่คอมนั้นส่งขึ้นที่เก็บส่วนตัว 'clip' เปิดได้ 7 วันแล้วลบ
 --   • รายชื่อสินค้า (team_v34_items · scan_item.st = 'ok'): หัวหน้าวางไฟล์จาก ERP หรือกดเพิ่มทีละตัว ชื่อในนี้ชนะชื่อในไฟล์งานเสมอ · เปิดกันรหัสแล้ว (conf.guard) หน้าวางไฟล์แยกออเดอร์ที่มีรหัสนอกรายการไว้ให้หัวหน้ากดเพิ่ม · ไม่เก็บสต๊อก ราคา น้ำหนัก (อยู่ใน ERP) · โลจิสเพิ่มสินค้าเองไม่ได้
+--   • รูปสินค้าบนจอยิง (team_v41_pics · scan_pic): หัวหน้า / หัวหน้ากะใส่ที่หน้าสินค้า รูปเดียวใช้ได้หลายรหัส · เครื่องยิงโหลดครั้งเดียวแล้วเก็บไว้ในเครื่อง ไม่มีเน็ตก็ขึ้น · มีไว้ให้คนดู ถูกหรือผิดยังตัดสินจากบาร์โค้ด
 --   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
@@ -4242,6 +4243,17 @@ alter table public.scan_item add column if not exists st text not null default '
 alter table public.scan_item add column if not exists hand boolean not null default false;
 alter table public.scan_item add column if not exists by text not null default '';
 alter table public.scan_item add column if not exists at timestamptz not null default now();
+-- รูปสินค้า (team_v41_pics) · id = ลายนิ้วมือของรูป รูปเดิมใส่ซ้ำจึงเป็นแถวเดิม · d = data URL รูปย่อแล้ว (หน้าเว็บย่อก่อนส่ง) · ไม่มีสินค้าไหนใช้ = ลบทันที · อ่านผ่าน scan_pics เท่านั้น
+create table if not exists public.scan_pic (
+  id text primary key check (id ~ '^[0-9a-f]{20}$'),
+  d  text not null check (length(d) <= 60000),
+  by text not null default '',
+  at timestamptz not null default now()
+);
+alter table public.scan_pic enable row level security;
+revoke all on public.scan_pic from anon, authenticated;
+alter table public.scan_item add column if not exists pic text references public.scan_pic (id);
+create index if not exists scan_item_pic on public.scan_item (pic) where pic is not null;
 create table if not exists public.scan_pick (
   id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
   day  date not null,
@@ -4328,7 +4340,7 @@ begin
   return jsonb_build_object('rev', s.rev, 'full', v = 0, 'conf', s.conf, 'now', now(),
     'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no' - 'who') order by l.id collate "C") from public.scan_label l
       where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
-    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 'k', nullif(i.kind, ''), 't', nullif(i.st, ''), 'h', nullif(i.hand, false))) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 'k', nullif(i.kind, ''), 't', nullif(i.st, ''), 'h', nullif(i.hand, false), 'p', i.pic)) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
     'bars', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(b) - 'rev') order by b.code collate "C") from public.scan_bar b
       where b.rev > v and (v > 0 or b.sku is not null or not b.skip)), '[]'::jsonb),
     'files', coalesce((select jsonb_agg(jsonb_build_object('at', f.at, 'by', f.by, 'name', f.name) order by f.at desc) from
@@ -5161,18 +5173,52 @@ begin
   return jsonb_build_object('add', v_add, 'chg', v_chg, 'same', v_all - v_add - v_chg, 'bar', v_bar, 'clash', to_jsonb(v_clash));
 end $$;
 
--- หัวหน้า / หัวหน้ากะ · p = {op: put, l: [ดู scan_item_put], hand} | {op: off, s: รหัส} เอาออกจากรายการ | {op: guard, on} กันรหัสนอกรายการตอนวางไฟล์ → scan_delta + {sum}
+-- รูปสินค้า (team_v41_pics) · p = [{s: [รหัส], d: 'data:image/webp;base64,…'} รูปใหม่ | {s, id} ใช้รูปที่มีอยู่แล้ว | {s} เอารูปออก] รหัสเดียวกันหลายแถวใช้แถวหลัง
+--   → {n: กี่รหัสที่เปลี่ยน, miss: [รหัสที่ไม่มีในระบบ]}
+create or replace function team_private.scan_pic_put(p jsonb, p_who text, p_rev bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_n integer; v_miss text[];
+begin
+  if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) not between 1 and 40 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if exists (select 1 from jsonb_array_elements(p) a(v) where case when jsonb_typeof(a.v -> 's') = 'array' then jsonb_array_length(a.v -> 's') not between 1 and 500 else true end) then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if exists (select 1 from jsonb_array_elements(p) a(v) where a.v ? 'd' and (length(coalesce(a.v ->> 'd', '')) not between 100 and 60000 or a.v ->> 'd' !~ '^data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$')) then
+    raise exception 'รูปนี้ใช้ไม่ได้ ลองรูปอื่น' using errcode = 'P0001'; end if;
+  insert into public.scan_pic (id, d, by) select distinct on (z.id) z.id, z.d, p_who from (select left(encode(sha256(convert_to(a.v ->> 'd', 'UTF8')), 'hex'), 20) id, a.v ->> 'd' d from jsonb_array_elements(p) a(v) where a.v ? 'd') z order by z.id on conflict (id) do nothing;
+  if exists (select 1 from jsonb_array_elements(p) a(v) where not a.v ? 'd' and a.v ->> 'id' is not null and not exists (select 1 from public.scan_pic c where c.id = a.v ->> 'id')) then raise exception 'ไม่พบรูปนี้' using errcode = 'P0001'; end if;
+  with z as (
+    select distinct on (y.s) y.s, y.id from (
+      select upper(btrim(k.s)) s, case when a.v ? 'd' then left(encode(sha256(convert_to(a.v ->> 'd', 'UTF8')), 'hex'), 20) else a.v ->> 'id' end id, a.o from jsonb_array_elements(p) with ordinality a(v, o) cross join lateral jsonb_array_elements_text(a.v -> 's') k(s)) y order by y.s, y.o desc
+  ), old as (select i.sku, i.pic from public.scan_item i join z on z.s = i.sku), w as (
+    update public.scan_item i set pic = z.id, rev = p_rev from z where i.sku = z.s and i.pic is distinct from z.id returning 1
+  )
+  select (select count(*) from w), coalesce((select array_agg(left(z.s, 60) order by z.s collate "C") from z where not exists (select 1 from old where old.sku = z.s)), '{}') into v_n, v_miss;
+  delete from public.scan_pic c where not exists (select 1 from public.scan_item i where i.pic = c.id);
+  if (select count(*) from public.scan_pic) > 1000 then raise exception 'เก็บได้ไม่เกิน 1,000 รูป' using errcode = 'P0001'; end if;
+  return jsonb_build_object('n', v_n, 'miss', to_jsonb(v_miss));
+end $$;
+
+-- รูปตามรหัสรูป ครั้งละไม่เกิน 40 → {รหัสรูป: data URL} · ทุกสิทธิ์ในทีม (บัญชีโลจิสไม่ได้)
+create or replace function public.scan_pics(p_ids jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if (select public.team_role()) is null then raise exception 'ยังไม่ได้อยู่ในทีม' using errcode = '42501'; end if;
+  if jsonb_typeof(p_ids) is distinct from 'array' then return '{}'::jsonb; end if;
+  return coalesce((select jsonb_object_agg(c.id, c.d) from public.scan_pic c where c.id in (select x.v from jsonb_array_elements_text(p_ids) x(v) limit 40)), '{}'::jsonb);
+end $$;
+
+-- หัวหน้า / หัวหน้ากะ · p = {op: put, l: [ดู scan_item_put], hand} | {op: off, s: รหัส} เอาออกจากรายการ | {op: pic, l: [ดู scan_pic_put]} | {op: guard, on} กันรหัสนอกรายการตอนวางไฟล์ → scan_delta + {sum}
 create or replace function public.scan_item_do(p jsonb, p_rev bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare m public.team_members := team_private.scan_me(true); v_op text := coalesce(p ->> 'op', ''); v_rev bigint; v_sum jsonb := '{}'::jsonb;
 begin
-  if v_op not in ('put', 'off', 'guard') or (v_op = 'guard' and jsonb_typeof(p -> 'on') is distinct from 'boolean') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op not in ('put', 'off', 'pic', 'guard') or (v_op = 'guard' and jsonb_typeof(p -> 'on') is distinct from 'boolean') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
   if v_op = 'guard' and p -> 'on' = 'true'::jsonb and not exists (select 1 from public.scan_item where st = 'ok') then raise exception 'ยังไม่มีสินค้าในรายการ' using errcode = 'P0001'; end if;
   update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
   if v_op = 'put' then v_sum := team_private.scan_item_put(p -> 'l', m.name, p -> 'hand' is not distinct from 'true'::jsonb, v_rev);
   elsif v_op = 'off' then
     update public.scan_item set st = 'off', by = m.name, at = now(), rev = v_rev where sku = upper(btrim(coalesce(p ->> 's', '')));
     if not found then raise exception 'ไม่พบสินค้านี้' using errcode = 'P0001'; end if;
+  elsif v_op = 'pic' then v_sum := team_private.scan_pic_put(p -> 'l', m.name, v_rev);
   else update public.scan_state set conf = conf || jsonb_build_object('guard', p -> 'on') where id;
   end if;
   return team_private.scan_delta(p_rev) || jsonb_build_object('sum', v_sum);
@@ -5681,6 +5727,8 @@ revoke execute on function public.scan_pick_do(jsonb, bigint) from public, anon;
 grant execute on function public.scan_pick_do(jsonb, bigint) to authenticated;
 revoke execute on function public.scan_item_do(jsonb, bigint) from public, anon;
 grant execute on function public.scan_item_do(jsonb, bigint) to authenticated;
+revoke execute on function public.scan_pics(jsonb) from public, anon;
+grant execute on function public.scan_pics(jsonb) to authenticated;
 revoke execute on function public.scan_ok(text, text, bigint) from public, anon;
 grant execute on function public.scan_ok(text, text, bigint) to authenticated;
 revoke execute on function public.scan_sync(bigint, jsonb), public.scan_load(jsonb, bigint), public.scan_match(text, text, bigint), public.scan_conf(jsonb, bigint),

@@ -10,6 +10,7 @@
  *   load(p, rev) → {sum} (p.dry = ดูก่อน) หรือ delta + {sum}
  *   match(บาร์โค้ด, รหัส | '', rev) · conf(p, rev) → delta
  *   item({op: put, l: [{s, n, k, b}], hand} | {op: off, s} | {op: guard, on}, rev) → delta + {sum} รายชื่อสินค้า (หน้า team/items/) · items ใน delta: {s, n, k, t: ok | off, h: ชื่อแก้เอง}
+ *   item({op: pic, l: [{s: [รหัส], d: data URL รูปใหม่ | id: รูปเดิม | ไม่ส่งทั้งคู่ = เอารูปออก}]}, rev) → delta + {sum: {n, miss}} · items[].p = รหัสรูป · pics([รหัสรูป ไม่เกิน 40]) → {รหัสรูป: data URL} (scan-pic.js เก็บไว้ในเครื่อง)
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
  *   pick({op: new, sn, sheets: [{id, kind: big | small | back, x, labs: {ใบ: {รหัส: ชิ้น}}}]} | {op: off, id} | {op: kind, s, k}, rev) → delta   ใบหยิบของ (scan-pick.js)
  *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
@@ -55,6 +56,7 @@
       match: (code, sku, rev) => rpc('scan_match', { p_code: code, p_sku: sku || null, p_rev: rev || 0 }),
       conf: (p, rev) => rpc('scan_conf', { p, p_rev: rev || 0 }),
       item: (p, rev) => rpc('scan_item_do', { p, p_rev: rev || 0 }),
+      pics: (ids) => rpc('scan_pics', { p_ids: ids }),
       story: (id) => rpc('scan_story', { p_id: id }),
       find: (q) => rpc('scan_find', { p_q: q }),
       day: (a, b) => rpc('scan_day', { p_from: a, p_to: b }),
@@ -85,7 +87,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], IV: [], IL: {}, prune: '' }), pdfs = new Map();
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], IV: [], IL: {}, PX: {}, prune: '' }), pdfs = new Map();
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -119,7 +121,7 @@
       const v = rev > S.rev || !(rev > 0) ? 0 : rev, now = clock(), d = C().dayOf(now), back = C().dayOf(now - 14 * 864e5), pick = (o) => Object.keys(o).sort(rank).map((k) => o[k]).filter((x) => x.rev > v);
       return { rev: S.rev, full: v === 0, conf: clone(S.conf), now: iso(now),
         labels: pick(S.L).filter((l) => v || l.pull || l.chg || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back && d)).map(row),
-        items: pick(S.I).map((x) => { const o = { s: x.sku, n: x.name }; if (x.kind) o.k = x.kind; if (x.st) o.t = x.st; if (x.hand) o.h = true; return o; }),
+        items: pick(S.I).map((x) => { const o = { s: x.sku, n: x.name }; if (x.kind) o.k = x.kind; if (x.st) o.t = x.st; if (x.hand) o.h = true; if (x.pic) o.p = x.pic; return o; }),
         picks: picks().filter((k) => k.rev > v && Date.parse(k.at) > now - 3 * 864e5).sort((a, b) => rank(a.at, b.at) || a.no - b.no || rank(a.id, b.id)).map((k) => { const o = clone(k); delete o.rev; if (o.off) delete o.labs; else delete o.off; return o; }),
         asks: asks().filter((a) => a.rev > v).map((a) => ({ id: a.id, c: alive(a) ? a.clips.filter((c) => c.u === 'ask').map((c) => ({ i: c.i, st: c.st, d: c.d, f: c.f })) : [] })).filter((a) => v || a.c.length),
         bars: pick(S.B).filter((b) => v || b.sku || !b.skip).map((b) => { const o = row(b); delete o.rev; return o; }),
@@ -302,6 +304,19 @@
       return sum;
     }
     /** เพิ่ม / แก้รายชื่อสินค้า (team_private.scan_item_put) */
+    /** รูปสินค้า (team_private.scan_pic_put) */
+    const mark = async (d) => Array.from(new Uint8Array(await G.crypto.subtle.digest('SHA-256', new TextEncoder().encode(d)))).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+    function putPics(list, ids, who) {
+      if (!Array.isArray(list) || !list.length || list.length > 40 || list.some((x) => !x || !Array.isArray(x.s) || !x.s.length || x.s.length > 500)) throw fail('ข้อมูลไม่ครบ');
+      if (list.some((x) => 'd' in x && !(String(x.d).length >= 100 && String(x.d).length <= 60000 && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(x.d)))) throw fail('รูปนี้ใช้ไม่ได้ ลองรูปอื่น');
+      const X = S.PX = S.PX || {}, to = {}, miss = []; let n = 0;
+      list.forEach((x, k) => { if ('d' in x && !X[ids[k]]) X[ids[k]] = { d: x.d, by: who, at: iso(clock()) }; });
+      list.forEach((x, k) => { const id = 'd' in x ? ids[k] : x.id || null; if (id && !X[id]) throw fail('ไม่พบรูปนี้'); x.s.forEach((s) => { to[C().up(s)] = id; }); });
+      Object.keys(to).sort(rank).forEach((s) => { const i = S.I[s]; if (!i) { miss.push(s.slice(0, 60)); return; } if ((i.pic || null) === to[s]) return; if (to[s]) i.pic = to[s]; else delete i.pic; i.rev = S.rev; n++; });
+      const used = new Set(Object.keys(S.I).map((s) => S.I[s].pic)); Object.keys(X).forEach((id) => { if (!used.has(id)) delete X[id]; });
+      if (Object.keys(X).length > 1000) throw fail('เก็บได้ไม่เกิน 1,000 รูป');
+      return { n, miss };
+    }
     function putItems(list, who, hand) {
       const B = (x) => (Array.isArray(x.b) ? x.b.map(C().up).filter((c) => c && c.length <= 60) : []);
       if (!Array.isArray(list) || !list.length || list.length > 1000) throw fail('ข้อมูลไม่ครบ');
@@ -551,12 +566,14 @@
         keep(); fire(); return delta(rev);
       },
       item: async function (p, rev) {
-        const m = await me(true); p = p || {}; if (!['put', 'off', 'guard'].includes(p.op) || (p.op === 'guard' && typeof p.on !== 'boolean')) throw fail('ข้อมูลไม่ครบ'); read();
+        const m = await me(true); p = p || {}; if (!['put', 'off', 'pic', 'guard'].includes(p.op) || (p.op === 'guard' && typeof p.on !== 'boolean')) throw fail('ข้อมูลไม่ครบ');
+        const ids = p.op === 'pic' && Array.isArray(p.l) ? await Promise.all(p.l.map((x) => (x && typeof x.d === 'string' ? mark(x.d) : ''))) : []; read();      // คิดเลขรูปให้เสร็จก่อนเปิดข้อมูล
         if (p.op === 'guard' && p.on && !Object.keys(S.I).some((s) => S.I[s].st === 'ok')) throw fail('ยังไม่มีสินค้าในรายการ');
         const was = clone(S); let sum = {}; S.rev++;
         try {
           if (p.op === 'put') sum = putItems(p.l, m.name, p.hand === true);
           else if (p.op === 'off') { const i = S.I[C().up(p.s)]; if (!i) throw fail('ไม่พบสินค้านี้'); Object.assign(i, { st: 'off', by: m.name, at: iso(clock()), rev: S.rev }); }
+          else if (p.op === 'pic') sum = putPics(p.l, ids, m.name);
           else S.conf.guard = p.on;
         } catch (e) { S = was; throw e; }
         keep(); fire(); return Object.assign(delta(rev), { sum });
@@ -571,6 +588,7 @@
         if (p.keep !== undefined) { if (!/^\d{2,3}$/.test(String(p.keep)) || +p.keep < 30 || +p.keep > 180) throw fail('เก็บได้ 30–180 วัน'); c.keep = +p.keep; }
         read(); S.rev++; Object.assign(S.conf, c); keep(); fire(); return delta(rev);
       },
+      pics: async function (ids) { await member(); read(); const o = {}, X = S.PX || {}; if (Array.isArray(ids)) ids.slice(0, 40).forEach((i) => { if (X[i]) o[i] = X[i].d; }); return o; },
       story: async function (id) {
         await member(); read();
         const strip = (o) => { const r = {}; Object.keys(o).forEach((k) => { if (o[k] !== null && o[k] !== undefined) r[k] = clone(o[k]); }); return r; };

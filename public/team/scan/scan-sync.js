@@ -6,7 +6,7 @@
  *   ทั้งก้อนโดนปฏิเสธ = ส่งทีละตัว แล้วแยกเฉพาะตัวที่เสียเก็บไว้ต่างหาก
  *
  * ScanBox.open(ชื่อ) → ที่เก็บในเครื่อง (IndexedDB · ใช้ไม่ได้ = จำในแรม)
- *   get(k) · set(k, v) · add(e) · all() · del([id]) · bad(e) · bads()
+ *   get(k) · set(k, v) · drop(k) · add(e) · all() · del([id]) · bad(e) · bads()
  * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}]), extra(ก้อนจากฐาน) หน้าออเดอร์รับส่วนของตัวเอง, more(ก้อน) มีของใหม่ในส่วนนั้นไหม}) → {db, st(), flush(), pull(), run(f), now(), stop()}
  *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), notes (ที่โลจิสแจ้ง ใหม่ก่อน · null = ฐานยังไม่มีส่วนนี้), picks (ใบหยิบของ 3 วันล่าสุด ใหม่ก่อน · null เหมือนกัน), acks (เรื่องที่เช็กแล้ว · null เหมือนกัน), bars, rev, bad, msg}
  */
@@ -18,7 +18,7 @@
   /* ══ ที่เก็บในเครื่อง ══ */
   function memBox() {
     const kv = new Map(), q = new Map(), bad = [];
-    return { mode: 'mem', get: async (k) => kv.get(k), set: async (k, v) => { kv.set(k, v); }, add: async (e) => { q.set(e.id, e); }, all: async () => Array.from(q.values()),
+    return { mode: 'mem', get: async (k) => kv.get(k), set: async (k, v) => { kv.set(k, v); }, drop: async (k) => { kv.delete(k); }, add: async (e) => { q.set(e.id, e); }, all: async () => Array.from(q.values()),
       del: async (ids) => { ids.forEach((i) => q.delete(i)); }, bad: async (e) => { bad.push(e); }, bads: async () => bad.slice() };
   }
   function openBox(name) {
@@ -29,7 +29,7 @@
       r.onsuccess = () => {
         const d = r.result, tx = (s, mode, f) => new Promise((yes, no) => { const t = d.transaction(s, mode), q = f(t.objectStore(s)); t.oncomplete = () => yes(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('ที่เก็บในเครื่องเต็ม')); });
         d.onversionchange = () => d.close();
-        ok({ mode: 'idb', get: (k) => tx('kv', 'readonly', (s) => s.get(k)), set: (k, v) => tx('kv', 'readwrite', (s) => s.put(v, k)),
+        ok({ mode: 'idb', get: (k) => tx('kv', 'readonly', (s) => s.get(k)), set: (k, v) => tx('kv', 'readwrite', (s) => s.put(v, k)), drop: (k) => tx('kv', 'readwrite', (s) => s.delete(k)),
           add: (e) => tx('q', 'readwrite', (s) => s.add(e)), all: () => tx('q', 'readonly', (s) => s.getAll()),
           del: (ids) => tx('q', 'readwrite', (s) => { const i = s.index('id'); ids.forEach((id) => { i.getKey(id).onsuccess = (ev) => { if (ev.target.result !== undefined) s.delete(ev.target.result); }; }); }),
           bad: (e) => tx('bad', 'readwrite', (s) => s.add(e)), bads: () => tx('bad', 'readonly', (s) => s.getAll()) });
@@ -84,7 +84,7 @@
         db.L = db.L.filter((u) => base.has(u.id) || now.has(u.id)); C().index(db);
       }
       (d.labels || []).forEach((l) => { base.set(l.id, l); ids.add(l.id); });
-      (d.items || []).forEach((i) => C().addProduct(db, i.s, { n: i.n || i.s, k: i.k || '', t: i.t || '', h: !!i.h }));
+      (d.items || []).forEach((i) => C().addProduct(db, i.s, { n: i.n || i.s, k: i.k || '', t: i.t || '', h: !!i.h, pic: i.p || '' }));
       (d.bars || []).forEach((b) => bars.set(b.code, b));
       if (o.extra) o.extra(d);
       if (d.full || (d.bars || []).length) {
@@ -107,7 +107,7 @@
       stm = wait(() => {
         stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
         base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
-        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '', t: db.P[s].t || '', h: !!db.P[s].h })) }).catch(() => {});
+        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '', t: db.P[s].t || '', h: !!db.P[s].h, p: db.P[s].pic || '' })) }).catch(() => {});
       }, 1200);
     }
 

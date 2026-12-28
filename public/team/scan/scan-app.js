@@ -154,7 +154,7 @@
   function askType() { A.dlg('พิมพ์ทั้งเลข', '<p class="muted">พิมพ์ให้ครบทุกตัว ทั้งตัวอักษรและตัวเลข</p><form id="sc-tf"><input class="inp sc-code" id="sc-tv" data-typed autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="เลขบนบาร์โค้ด"><div class="sc-row"><button class="btn pri big">ตกลง</button></div></form>'); $('sc-tv').focus(); }
   function askMany(k) {
     const u = C.cur(A.db, A.st); if (!u) return; const r = C.rem(u, k);
-    A.dlg(C.bare(k) ? 'ใส่กล่องนี้กี่ชิ้น' : 'นับเอง', '<div class="sc-many"><div class="sc-gl">' + V.glyph(A.db, k) + '</div><div>' + V.sku(k) + '<b>' + esc(V.nm(A.db, k)) + '</b><span>ยังขาด ' + r + ' ชิ้น วางลงกล่องกี่ชิ้น</span></div></div><div class="sc-kp">' + Array.from({ length: Math.min(r, 12) }, (_, i) => r > 12 && i === 11 ? r : i + 1).map((n) => '<button type="button" class="btn big" data-many="' + n + '" data-k="' + esc(k) + '">' + n + '</button>').join('') + '</div>' + (r > 12 ? '<form id="sc-mf" data-k="' + esc(k) + '" class="sc-row"><input class="inp" id="sc-mv" data-typed type="number" inputmode="numeric" min="1" max="' + r + '" aria-label="จำนวนชิ้น"><button class="btn pri">ตกลง</button></form>' : ''));
+    A.dlg(C.bare(k) ? 'ใส่กล่องนี้กี่ชิ้น' : 'นับเอง', '<div class="sc-many"><div class="sc-gl">' + V.pic(A.db, k) + '</div><div>' + V.sku(k) + '<b>' + esc(V.nm(A.db, k)) + '</b><span>ยังขาด ' + r + ' ชิ้น วางลงกล่องกี่ชิ้น</span></div></div><div class="sc-kp">' + Array.from({ length: Math.min(r, 12) }, (_, i) => r > 12 && i === 11 ? r : i + 1).map((n) => '<button type="button" class="btn big" data-many="' + n + '" data-k="' + esc(k) + '">' + n + '</button>').join('') + '</div>' + (r > 12 ? '<form id="sc-mf" data-k="' + esc(k) + '" class="sc-row"><input class="inp" id="sc-mv" data-typed type="number" inputmode="numeric" min="1" max="' + r + '" aria-label="จำนวนชิ้น"><button class="btn pri">ตกลง</button></form>' : ''));
   }
   function askHold() { A.dlg('พักใบนี้ไว้เพราะ', '<div class="sc-why">' + WHY.map((w) => '<button type="button" class="btn big" data-why="' + w + '">' + w + '</button>').join('') + '</div>'); }
   function askHolds() {
@@ -164,7 +164,7 @@
   /** แตะช่อง: ในช่องมีอะไร ขาดอะไร + เอาใบออก (มีของแล้ว = พักไว้ ต้องบอกเหตุผล) */
   function askSlot(b) {
     const n = +b.dataset.n, u = C.byId(A.db, A.st.wall[n - 1]); if (!u || A.st.lock || A.st.ask) return; const lift = (w, t) => '<button type="button" class="btn big" data-act="lift" data-n="' + n + '" data-w="' + w + '">' + t + '</button>';
-    A.dlg('ช่อง ' + n + ' <span class="sc-code">' + esc(u.code) + '</span> ' + esc(u.lab), '<div class="sc-list">' + u.items.map((i) => '<div class="sc-many"><div class="sc-gl">' + V.glyph(A.db, i.s) + '</div><div>' + V.sku(i.s) + '<b>' + esc(V.nm(A.db, i.s)) + '</b><span>' + (C.rem(u, i.s) ? 'ขาด ' + C.rem(u, i.s) + ' จาก ' + i.q : 'ครบ ' + i.q + ' ชิ้น') + '</span></div>' + (C.bare(i.s) && C.rem(u, i.s) ? V.put(u, i.s, C.rem(u, i.s)) : '') + '</div>').join('') + '</div>' +
+    A.dlg('ช่อง ' + n + ' <span class="sc-code">' + esc(u.code) + '</span> ' + esc(u.lab), '<div class="sc-list">' + u.items.map((i) => '<div class="sc-many"><div class="sc-gl">' + V.pic(A.db, i.s) + '</div><div>' + V.sku(i.s) + '<b>' + esc(V.nm(A.db, i.s)) + '</b><span>' + (C.rem(u, i.s) ? 'ขาด ' + C.rem(u, i.s) + ' จาก ' + i.q : 'ครบ ' + i.q + ' ชิ้น') + '</span></div>' + (C.bare(i.s) && C.rem(u, i.s) ? V.put(u, i.s, C.rem(u, i.s)) : '') + '</div>').join('') + '</div>' +
       (C.have(u) ? '<p><b>เอาใบนี้ออกจากช่อง เพราะ</b></p><div class="sc-why">' + WHY.map((w) => lift(w, w)).join('') + '</div>' : '<div class="sc-row">' + lift('', 'เอาใบออกจากช่อง') + '</div>'));
   }
 
@@ -248,10 +248,11 @@
     A.boxName = 'wms-team-scan' + (A.demo ? '-demo' : '') + ':' + A.st.id;
     const box = A.box = await G.ScanBox.open(A.boxName), size = (k) => C.prod(A.db, k).size || 0;
     A.y = await G.ScanSync.open({ api: A.api, box,
-      change: (why) => { if (!A.y || !A.cam) return; const r = why === 'data' && mine ? C.settle(A.db, A.st, A.now()) : null; if (r) react(r); else A.paint(); if (why === 'data' && A.send) A.send.check(); },
+      change: (why) => { if (!A.y || !A.cam) return; const r = why === 'data' && mine ? C.settle(A.db, A.st, A.now()) : null; if (r) react(r); else A.paint(); if (why === 'data' && A.send) A.send.check(); if (A.pics && A.y.st().net === 'on') A.pics.load(); },
       refuse: (l) => { notes = l.concat(notes.filter((n) => !l.some((m) => m.id === n.id))).slice(0, 20); keep(); Snd.play('warn'); A.paint(); } });
     notes = (await box.get('notes').catch(() => null)) || [];
-    A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { on(e); bag.push(e); };
+    A.db = A.y.db; A.pics = G.ScanPic.open({ api: A.api, box: await G.ScanBox.open('wms-team-pic' + (A.demo ? '-demo' : '')), db: A.db, change: () => A.paint() }); A.pics.load();      // รูปที่เคยโหลดแล้วขึ้นได้เลยแม้ไม่มีเน็ต
+    const on = A.db.on; A.db.on = (e) => { on(e); bag.push(e); };
     A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n + (C.src(k) ? ' ของ ' + C.srcn(k) : ''), size, beep: (k) => Snd.play(k), change: () => { A.paint(); if (A.send) A.send.check(); },
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
     /* มีคนขอคลิปในหน้าออเดอร์: เครื่องที่มีไฟล์ส่งขึ้นเองอยู่ข้างหลัง คนที่แพ็กไม่ต้องทำอะไร */

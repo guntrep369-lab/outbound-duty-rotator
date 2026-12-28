@@ -29,6 +29,7 @@ async function both(f, note) {
   expect(clean(b), note).toEqual(clean(a)); return a.err ? a : a.ok;
 }
 const put = (l, hand, rev) => both((api) => api.item({ op: 'put', l, hand }, rev || 0)), it1 = (r, s) => r.items.find((x) => x.s === s), n = (r) => r.sum;
+const img = (k) => 'data:image/webp;base64,' + (k.repeat(8) + 'AB12').repeat(20) + '==';
 const day = C.dayOf(Date.now()), lab = (i, items, o) => ({ id: i, code: i, so: 'SO-' + i, car: 'KEX', day, items, ...o }), load = (o, rev) => { const i = C.uid(); return both((api) => api.oload({ id: i, name: 'a.xlsx', labels: [], names: {}, ords: [], n: {}, ...o }, rev || 0)); };
 const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } };
 
@@ -63,6 +64,16 @@ describe('ฐานจริงกับโหมดซ้อม เรื่อ
     r = await both((api) => api.item({ op: 'off', s: ' pil002 ' }, 0)); expect(it1(r, 'PIL002')).toMatchObject({ t: 'off', n: 'หมอน C' }); r = await put([{ s: 'PIL002' }]); expect(it1(r, 'PIL002')).toMatchObject({ t: 'ok', n: 'หมอน C', k: 'small' }); expect(n(r).add).toBe(1);
     expect((await both((api) => api.item({ op: 'off', s: 'ไม่มี' }, 0))).err).toBe('ไม่พบสินค้านี้');
   });
+  it('รูปสินค้า: รูปเดียวใช้หลายรหัส · ใส่รูปเดิมซ้ำไม่เปลี่ยนอะไร · เปลี่ยน ยืมรูปเดิม เอาออก · รูปที่ไม่มีใครใช้หายเอง', async () => {
+    const A = img('A'), Z = img('Z'), pic = (l) => both((api) => api.item({ op: 'pic', l }, 0)), all = (ids) => both((api) => api.pics(ids)), rows = async () => { await pg.as('owner'); return (await pg.q('select count(*)::int n from public.scan_pic'))[0].n; };
+    let r = await pic([{ s: ['bed001', 'PIL001', 'ไม่มี'], d: A }]); expect(n(r)).toEqual({ n: 2, miss: ['ไม่มี'] }); const a = it1(r, 'BED001').p; expect(a).toMatch(/^[0-9a-f]{20}$/); expect(it1(r, 'PIL001').p).toBe(a); expect(await all([a, 'x', '0'.repeat(20)])).toEqual({ [a]: A }); expect(await rows()).toBe(1);
+    r = await pic([{ s: ['BED001'], d: A }]); expect(n(r).n).toBe(0); r = await pic([{ s: ['BED001'], d: Z }, { s: ['PIL002'], id: a }]); const z = it1(r, 'BED001').p; expect(z).not.toBe(a); expect(it1(r, 'PIL002').p).toBe(a); expect(Object.keys(await all([a, z])).length).toBe(2);
+    r = await pic([{ s: ['BED001'], d: A }, { s: ['BED001'] }]); expect(it1(r, 'BED001').p).toBeUndefined(); expect(await all([z])).toEqual({}); r = await pic([{ s: ['PIL001', 'PIL002'] }]); expect(n(r).n).toBe(2); expect(await rows()).toBe(0);
+    r = await pic([{ s: ['PIL001'], d: A }]); r = await put([{ s: 'PIL001', n: 'หมอน B ใหม่กว่า' }]); expect(it1(r, 'PIL001').p).toBe(a);      // แก้ชื่อ รูปยังอยู่
+    for (const [l, e] of [[undefined, 'ข้อมูลไม่ครบ'], [[], 'ข้อมูลไม่ครบ'], [[{ d: A }], 'ข้อมูลไม่ครบ'], [[{ s: [], d: A }], 'ข้อมูลไม่ครบ'], [[{ s: 'PIL001', d: A }], 'ข้อมูลไม่ครบ'], [Array.from({ length: 41 }, () => ({ s: ['PIL001'], d: A })), 'ข้อมูลไม่ครบ'],
+      [[{ s: ['PIL001'], d: 'https://x.co/a.webp' }], 'รูปนี้ใช้ไม่ได้ ลองรูปอื่น'], [[{ s: ['PIL001'], d: A.replace('webp', 'svg+xml') }], 'รูปนี้ใช้ไม่ได้ ลองรูปอื่น'], [[{ s: ['PIL001'], d: A + 'A'.repeat(60000) }], 'รูปนี้ใช้ไม่ได้ ลองรูปอื่น'], [[{ s: ['PIL001'], id: 'f'.repeat(20) }], 'ไม่พบรูปนี้']]) expect((await pic(l)).err, JSON.stringify(l || '').slice(0, 60)).toBe(e);
+    expect(await all({})).toEqual({}); expect(await rows()).toBe(1);
+  });
   it('ข้อมูลเพี้ยน = ไม่รับ', async () => {
     for (const p of [{ op: 'put' }, { op: 'put', l: [] }, { op: 'put', l: [{ s: '' }] }, { op: 'put', l: [{ n: 'x' }] }, { op: 'put', l: [{ s: 'A1', k: 'huge' }] }, { op: 'put', l: [{ s: 'nosku-1' }] }, { op: 'put', l: [{ s: 'x'.repeat(61) }] }, { op: 'put', l: Array.from({ length: 1001 }, (_, i) => ({ s: 'A' + i })) }, { op: 'guard' }, { op: 'guard', on: 'yes' }, { op: 'off' }, { op: 'drop' }, {}]) {
       const r = await both((api) => api.item(p, 0), JSON.stringify(p).slice(0, 80)); expect(r.err, JSON.stringify(p).slice(0, 80)).toBeTruthy();
@@ -80,6 +91,11 @@ describe('ใครทำอะไรได้', () => {
   it('โลจิสวางไฟล์ที่มีรหัสใหม่ = เข้าได้แต่ยังไม่เป็นสินค้า · รู้ว่ารหัสไหนอยู่ในรายการและกันอยู่ไหม · ไม่เห็นว่าใครเพิ่ม', async () => {
     await both((api) => api.item({ op: 'guard', on: true }, 0)); const r = await as(LOG, () => load({ labels: [lab('TRK6', [{ s: 'LOGI01', q: 1 }])], names: { LOGI01: 'โลจิสพิมพ์', BED001: 'ทับชื่อ' } }));
     expect(it1(r, 'LOGI01')).toEqual({ s: 'LOGI01', n: 'โลจิสพิมพ์' }); expect(it1(r, 'BED001')).toEqual({ s: 'BED001', n: 'ที่นอน A 6 ฟุต', t: 'ok' }); expect(r.conf.guard).toBe(true); expect(JSON.stringify(r.items)).not.toMatch(/หัวหน้า|"by"|"h"/);
+  });
+  it('รูปสินค้า: หัวหน้าและหัวหน้ากะใส่ได้ · ทุกคนในทีมเปิดดูได้ · โลจิส คนนอก คนไม่ล็อกอิน ดูไม่ได้ · อ่านเขียนตารางตรงไม่ได้', async () => {
+    const pic = () => both((api) => api.item({ op: 'pic', l: [{ s: ['BED001'], d: img('Q') }] }, 0)), p = it1(await as(LEAD, pic), 'BED001').p; expect(p).toBeTruthy();
+    for (const u of [STAFF, VIEW, OUT, LOG]) expect((await as(u, pic)).code, u).toBe('42501'); for (const u of [HEAD, LEAD, STAFF, VIEW]) expect(await as(u, () => both((api) => api.pics([p]))), u).toEqual({ [p]: img('Q') }); for (const u of [OUT, LOG]) expect((await as(u, () => both((api) => api.pics([p])))).code, u).toBe('42501');
+    await pg.as(HEAD); await expect(pg.q('select d from public.scan_pic')).rejects.toThrow(/permission denied/); await expect(pg.q("select team_private.scan_pic_put('[]'::jsonb, 'x', 1)")).rejects.toThrow(); await pg.as('anon'); await expect(pg.q("select public.scan_pics('[]'::jsonb)")).rejects.toThrow(/permission denied/);
   });
   it('คนนอกและคนไม่ล็อกอินอ่านตารางสินค้าไม่ได้ · ไม่มีใครเขียนตรงได้', async () => {
     for (const u of [OUT, LOG]) { await pg.as(u); expect((await pg.q('select count(*)::int n from public.scan_item'))[0].n).toBe(0); }

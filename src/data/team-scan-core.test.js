@@ -392,7 +392,9 @@ describe('ตัวเลขของหัวหน้า', () => {
   });
   it('ชื่อสินค้า → ไซซ์', () => {
     expect(C.parts('ผ้าปู X 6x6.5 ฟุต')).toEqual({ base: 'ผ้าปู X', size: 6, unit: 'ฟุต' });
-    expect(C.parts('TOPPER 3.5 FT')).toEqual({ base: 'TOPPER', size: 3.5, unit: 'FT' });
+    expect(C.parts('TOPPER 3.5 FT')).toEqual({ base: 'TOPPER', size: 3.5, unit: 'ฟุต' });
+    expect(C.parts('ที่นอน 6FT รุ่น A Mattress')).toEqual({ base: 'ที่นอน รุ่น A Mattress', size: 6, unit: 'ฟุต' }); expect(C.parts('แถม - ชุดผ้าปู 3.5FT (2 pcs) A สีเทา')).toEqual({ base: 'แถม - ชุดผ้าปู (2 pcs) A สีเทา', size: 3.5, unit: 'ฟุต' });
+    expect(C.parts('ผ้านวม A (5 ฟุต)')).toEqual({ base: 'ผ้านวม A', size: 5, unit: 'ฟุต' }); expect(C.parts('ที่นอน 5FT คู่กับ 6FT').size).not.toBe(5); expect(C.parts('ที่นอน A 20 นิ้ว')).toEqual({ base: 'ที่นอน A', size: 20, unit: 'นิ้ว' }); expect(C.parts('หมอน A2 GIFT 50 ชิ้น').size).toBe(null);
     expect(C.parts('หมอน')).toEqual({ base: 'หมอน', size: null, unit: '' });
   });
 });

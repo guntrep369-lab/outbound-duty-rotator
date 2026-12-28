@@ -3,13 +3,14 @@
  *
  * บนลงล่าง: กันรหัสอยู่ไหม · ไฟล์ ERP ที่เพิ่งวาง (ดูก่อนเอาเข้า) · รหัสใหม่จากไฟล์งานที่รอกดเพิ่ม · รายชื่อทั้งหมด แก้ในช่องได้เลย
  * กติกาอ่านไฟล์อยู่ item-read.js · การกันรหัสและปล่อยออเดอร์ที่รออยู่ ../orders/ord-item.js
+ * รูปสินค้า (ช่องหน้ารหัส + ชุดรูป) อยู่ item-pic.js · โหลดและเก็บรูปในเครื่อง ../scan/scan-pic.js
  * วางไฟล์ ERP ครั้งแรก = เริ่มกันรหัสให้เลย · เริ่มจากรหัสที่เคยเข้ามาในไฟล์งาน = หัวหน้ากดเปิดกันเอง (รายการอาจยังไม่ครบ)
  */
 (function (G) {
   'use strict';
 
   const C = G.ScanCore, R = G.ScanRead, I = G.ItemRead, D = G.document, $ = (id) => D.getElementById(id), PAGE = 200, BATCH = 1000, MAX = 10000;
-  let A = null, f = null, busy = '', err = '', done = '', chip = 'all', q = '', top = PAGE, all = null, open = '';
+  let A = null, f = null, busy = '', err = '', done = '', chip = 'all', q = '', top = PAGE, all = null, open = '', Pc = null, pics = null;
   const esc = (s) => A.esc(s), btn = (a, t, x, c) => A.btn(a, t, x, c), code = (s) => '<span class="c">' + esc(s) + '</span>', num = (n) => Number(n).toLocaleString('en-US'), KIND = { big: 'ที่นอน', small: 'ของชิ้นเล็ก' }, it = () => G.OrdItem.of(A);
   const kindOf = (s, n, k) => G.ScanPick.kindOf(s, n, k), nameOf = (s) => { const p = A.db.P[s]; return p && p.n !== s ? p.n : ''; };
 
@@ -17,10 +18,11 @@
   function rows() {
     const rev = A.y.st().rev; if (all && all.rev === rev) return all;
     const P = A.db.P, by = {}, bars = {}; (A.y.st().bars || []).forEach((b) => { if (b.sku) (bars[b.sku] = bars[b.sku] || []).push(b.code); });
-    const l = Object.keys(P).filter((s) => P[s].t === 'ok').sort().map((s) => { const n = nameOf(s), k = kindOf(s, n, P[s].k), b = (bars[s] || []).sort(); if (n) by[n] = (by[n] || 0) + 1; return { s, n, k: k.k, sure: k.sure, h: P[s].h, b, f: (s + ' ' + n + ' ' + b.join(' ')).toLowerCase() }; });
+    const use = new Set(); A.db.L.forEach((u) => u.items.forEach((i) => use.add(C.plain(i.s))));
+    const l = Object.keys(P).filter((s) => P[s].t === 'ok').sort().map((s) => { const n = nameOf(s), k = kindOf(s, n, P[s].k), b = (bars[s] || []).sort(); if (n) by[n] = (by[n] || 0) + 1; return { s, n, k: k.k, sure: k.sure, h: P[s].h, p: P[s].pic, u: use.has(s), b, f: (s + ' ' + n + ' ' + b.join(' ')).toLowerCase() }; });
     return (all = { rev, l, dup: by });
   }
-  const CHIP = [['all', 'ทั้งหมด', () => true], ['big', 'ที่นอน', (x) => x.k === 'big'], ['small', 'ของชิ้นเล็ก', (x) => x.k === 'small'], ['kind', 'ไม่แน่ใจชนิด', (x) => !x.sure], ['none', 'ยังไม่มีชื่อ', (x) => !x.n], ['dup', 'ชื่อซ้ำหลายรหัส', (x) => all.dup[x.n] > 1]];
+  const CHIP = [['all', 'ทั้งหมด', () => true], ['big', 'ที่นอน', (x) => x.k === 'big'], ['small', 'ของชิ้นเล็ก', (x) => x.k === 'small'], ['kind', 'ไม่แน่ใจชนิด', (x) => !x.sure], ['none', 'ยังไม่มีชื่อ', (x) => !x.n], ['pic', 'อยู่ในออเดอร์ ยังไม่มีรูป', (x) => x.u && !x.p], ['dup', 'ชื่อซ้ำหลายรหัส', (x) => all.dup[x.n] > 1]];
 
   /* ══ กันรหัสอยู่ไหม ══ */
   function strip() {
@@ -81,17 +83,17 @@
   /* ══ รายชื่อทั้งหมด ══ */
   function found() { const t = CHIP.find((c) => c[0] === chip)[2], w = q.toLowerCase().split(/\s+/).filter(Boolean); return rows().l.filter((x) => t(x) && w.every((y) => x.f.includes(y))); }
   function list() {
-    const a = rows(), l = found(), s = ' data-s="'; $('i-list').hidden = !a.l.length || !!f; if ($('i-list').hidden) return;
+    const a = rows(), l = found(), s = ' data-s="'; $('i-list').hidden = !a.l.length || !!f || Pc.on(); if ($('i-list').hidden) return;
     A.put('i-views', CHIP.map((c) => { const n = c[0] === 'all' ? a.l.length : a.l.filter(c[2]).length; return n || c[0] === chip ? '<button type="button" class="v" data-a="chip" data-k="' + c[0] + '" aria-pressed="' + (chip === c[0]) + '">' + c[1] + ' <b>' + num(n) + '</b></button>' : ''; }).join(''));
     $('i-n').textContent = q || chip !== 'all' ? 'เจอ ' + num(l.length) : '';
-    A.put('i-rows', !l.length ? '<div class="emp">ไม่เจอสินค้าที่ค้นหา</div>' : '<table><thead><tr><th style="padding-left:14px;width:auto">รหัส</th><th>ชื่อ</th><th>ชนิด</th><th>บาร์โค้ดอื่น</th><th></th></tr></thead><tbody>' + l.slice(0, top).map((x) => { const k = s + esc(x.s) + '"'; return '<tr class="q"><td class="f1">' + code(x.s) + '</td><td class="nm"><input class="inp" data-n="' + esc(x.s) + '" value="' + esc(x.n) + '" maxlength="160" placeholder="ใส่ชื่อ" aria-label="ชื่อของ ' + esc(x.s) + '"' + (x.h ? ' title="แก้ชื่อเองไว้ ไฟล์ ERP ไม่ทับ"' : '') + '></td><td><span class="seg' + (x.sure ? '' : ' unsure') + '">' + ['big', 'small'].map((y) => '<button type="button" data-a="kind"' + k + ' data-v="' + y + '" aria-pressed="' + (x.sure && x.k === y) + '">' + (y === 'big' ? 'ที่นอน' : 'ชิ้นเล็ก') + '</button>').join('') + '</span></td><td><div class="row bars">' + x.b.map((c) => '<span class="t">' + esc(c) + '<button type="button" data-a="unbar" data-v="' + esc(c) + '" aria-label="เอาบาร์โค้ด ' + esc(c) + ' ออก">' + A.ic('x') + '</button></span>').join('') + btn('bar', 'เพิ่ม', k) + '</div></td><td class="n">' + btn('off', 'เอาออก', k) + '</td></tr>'; }).join('') + '</tbody></table>' + (l.length > top ? '<div class="pad">' + btn('more', 'แสดงเพิ่ม เหลืออีก ' + num(l.length - top)) + '</div>' : ''));
+    A.put('i-rows', !l.length ? '<div class="emp">ไม่เจอสินค้าที่ค้นหา</div>' : '<table><thead><tr><th style="padding-left:14px;width:auto">รหัส</th><th>ชื่อ</th><th>ชนิด</th><th>บาร์โค้ดอื่น</th><th></th></tr></thead><tbody>' + l.slice(0, top).map((x) => { const k = s + esc(x.s) + '"'; return '<tr class="q"><td class="f1">' + Pc.cell(x) + code(x.s) + '</td><td class="nm"><input class="inp" data-n="' + esc(x.s) + '" value="' + esc(x.n) + '" maxlength="160" placeholder="ใส่ชื่อ" aria-label="ชื่อของ ' + esc(x.s) + '"' + (x.h ? ' title="แก้ชื่อเองไว้ ไฟล์ ERP ไม่ทับ"' : '') + '></td><td><span class="seg' + (x.sure ? '' : ' unsure') + '">' + ['big', 'small'].map((y) => '<button type="button" data-a="kind"' + k + ' data-v="' + y + '" aria-pressed="' + (x.sure && x.k === y) + '">' + (y === 'big' ? 'ที่นอน' : 'ชิ้นเล็ก') + '</button>').join('') + '</span></td><td><div class="row bars">' + x.b.map((c) => '<span class="t">' + esc(c) + '<button type="button" data-a="unbar" data-v="' + esc(c) + '" aria-label="เอาบาร์โค้ด ' + esc(c) + ' ออก">' + A.ic('x') + '</button></span>').join('') + btn('bar', 'เพิ่ม', k) + '</div></td><td class="n">' + btn('off', 'เอาออก', k) + '</td></tr>'; }).join('') + '</tbody></table>' + (l.length > top ? '<div class="pad">' + btn('more', 'แสดงเพิ่ม เหลืออีก ' + num(l.length - top)) + '</div>' : ''));
   }
 
   function paint() {
-    A.state(); if (A.missing()) { $('i-main').innerHTML = '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'; return; } if (!A.ready() || !$('i-strip')) return;
+    A.state(); if (A.missing()) { $('i-main').innerHTML = '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'; return; } if (!A.ready() || !Pc || !$('i-strip')) return;
     /* กำลังพิมพ์ในตาราง: ของใหม่เข้ามาไม่วาดทับ */
     const a = D.activeElement, typing = a && a.dataset && a.dataset.n && a.value !== a.defaultValue;
-    A.put('i-strip', strip()); A.put('i-file', file()); A.put('i-new', fresh()); if (!typing) list(); ['i-strip', 'i-file', 'i-new'].forEach((k) => { $(k).hidden = !$(k).innerHTML; });
+    A.put('i-strip', strip()); A.put('i-file', Pc.panel() || file()); A.put('i-new', Pc.on() ? '' : fresh()); if (!typing) list(); ['i-strip', 'i-file', 'i-new'].forEach((k) => { $(k).hidden = !$(k).innerHTML; });
   }
 
   /* ══ ทำงาน ══ */
@@ -123,7 +125,9 @@
   });
   D.addEventListener('input', (e) => { if (e.target.id !== 'i-q') return; q = e.target.value.trim(); top = PAGE; list(); });
   D.addEventListener('keydown', (e) => { const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT') return; if (t.id === 'i-bar') ACT.dobar(); else if (['i-s', 'i-nm', 'i-b'].includes(t.id)) ACT.donew(); else if (t.dataset.n) t.blur(); else if (t.id === 'i-q') { t.value = q = fixed(t.value).toLowerCase() || q; t.select(); list(); } });
-  function read(file1) { if (busy) return; if (!/\.(xlsx|xls|xlsm|csv|tsv|txt)$/i.test(file1.name)) { err = file1.name + ' ไม่ใช่ไฟล์ Excel'; paint(); return; } busy = file1.name; paint(); take(file1.name, () => G.ScanFile.grids(file1)); }
+  function read(file1) {
+    if (busy) return; if (Pc.up()) { Pc.take(file1); return; } if (/\.json$/i.test(file1.name)) { file1.text().then((t) => { Pc.load(t, file1.name); f = null; err = ''; done = ''; paint(); G.scrollTo(0, 0); }).catch((e) => { err = (e && e.message) || 'อ่านไฟล์ไม่ได้'; paint(); }); return; }
+    if (/^image\//.test(file1.type || '')) { A.toast('แตะช่องรูปหน้ารหัสสินค้าก่อน แล้วค่อยวางรูป', null, true); return; } if (!/\.(xlsx|xls|xlsm|csv|tsv|txt)$/i.test(file1.name)) { err = file1.name + ' ไม่ใช่ไฟล์ Excel'; paint(); return; } busy = file1.name; paint(); take(file1.name, () => G.ScanFile.grids(file1)); }
   const over = (v) => { const e = D.querySelector('.dz'); if (e) e.classList.toggle('in', v); };
   D.addEventListener('dragover', (e) => { e.preventDefault(); over(true); }); D.addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
   D.addEventListener('drop', (e) => { e.preventDefault(); over(false); const l = (e.dataTransfer && e.dataTransfer.files) || []; if (A && l.length) read(l[0]); });
@@ -131,7 +135,9 @@
 
   async function boot(x) {
     if (x.role !== 'head' && x.role !== 'lead') { $('o-load').textContent = 'หน้านี้เฉพาะหัวหน้าและหัวหน้ากะ'; D.querySelectorAll('.od-headrow .btn').forEach((b) => { b.hidden = true; }); return; }
-    A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else paint(); } }); $('o-load').hidden = true; $('i-main').hidden = false; await A.y.pull(); paint();
+    A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else { if (pics) pics.load(); paint(); } } });
+    pics = G.ScanPic.open({ api: A.api, box: await G.ScanBox.open('wms-team-pic' + (A.demo ? '-demo' : '')), db: A.db, change: () => paint() }); Pc = G.ItemPic.open(A, { pics, paint }); Object.assign(ACT, Pc.ACT);
+    $('o-load').hidden = true; $('i-main').hidden = false; await A.y.pull(); pics.load(); paint();
     if (!A.ready() && !A.missing()) A.put('i-strip', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');
   }
   G.TeamGate.ready.then((x) => boot(x).catch((e) => { $('o-load').hidden = false; $('o-load').textContent = 'เปิดหน้าไม่สำเร็จ รีเฟรชอีกครั้ง'; if (G.console) G.console.error(e); }));

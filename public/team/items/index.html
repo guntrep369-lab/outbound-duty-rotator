@@ -21,7 +21,7 @@ body{margin:0}
 </style>
 <link rel="stylesheet" href="../orders/orders.css">
 <!-- สินค้า — รายชื่อสินค้ากลาง (รหัส ชื่อ ชนิด บาร์โค้ด) ที่ใช้กันรหัสผิดตอนวางไฟล์งาน · หัวหน้ากับหัวหน้ากะเท่านั้น
-     ข้อมูลเข้าออกทาง ord_sync / scan_item_do (supabase/team.sql team_v34_items) · คู่มือ docs/supabase-team.md -->
+     ข้อมูลเข้าออกทาง ord_sync / scan_item_do (supabase/team.sql team_v34_items · รูป team_v41_pics) · คู่มือ docs/supabase-team.md -->
 <script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
@@ -47,14 +47,15 @@ body{margin:0}
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>รายชื่อสินค้าที่ทีมใช้จริง เก็บแค่ รหัส ชื่อ ชนิด และบาร์โค้ดอื่นที่ใช้แทนกันได้ ·
             วางไฟล์จาก ERP ครั้งเดียว มีของใหม่ค่อยวางซ้ำ ระบบเติมเฉพาะที่เพิ่มหรือเปลี่ยน ·
-            รหัสในไฟล์งานที่ไม่อยู่ในรายการนี้ ออเดอร์นั้นจะรออยู่ที่ ติดอยู่ ออเดอร์อื่นเข้าได้ตามปกติ</p>
+            รหัสในไฟล์งานที่ไม่อยู่ในรายการนี้ ออเดอร์นั้นจะรออยู่ที่ ติดอยู่ ออเดอร์อื่นเข้าได้ตามปกติ ·
+            รูปสินค้าขึ้นบนจอยิงให้น้องเทียบกับของในมือ แตะช่องรูปหน้ารหัสเพื่อใส่หรือเปลี่ยน</p>
         </div>
       </div>
       <span class="sp"></span>
       <span id="o-state" class="od-state"></span>
       <button type="button" class="btn pc" data-a="excel">ดาวน์โหลด Excel</button>
       <button type="button" class="btn" data-a="new">เพิ่มสินค้า</button>
-      <button type="button" class="btn pri" data-a="pick">วางไฟล์จาก ERP</button>
+      <button type="button" class="btn pri" data-a="pick">วางไฟล์ ERP หรือชุดรูป</button>
     </div>
   </div>
 
@@ -71,7 +72,8 @@ body{margin:0}
       </div>
     </div>
   </div>
-  <input id="i-in" type="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt" hidden aria-label="เลือกไฟล์">
+  <input id="i-in" type="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,.json" hidden aria-label="เลือกไฟล์">
+  <input id="ip-in" type="file" accept="image/*" hidden aria-label="เลือกรูปหรือถ่ายรูป">
   <dialog id="dlg"></dialog>
   <div id="toast" class="toast" hidden></div>
 </div>
@@ -85,6 +87,7 @@ body{margin:0}
 <script src="../scan/scan-file.js"></script>
 <script src="../scan/scan-db.js"></script>
 <script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-pic.js"></script>
 <script src="../scan/scan-key.js"></script>
 <script src="../scan/scan-pick.js"></script>
 <script src="../scan/scan-demo.js"></script>
@@ -97,6 +100,7 @@ body{margin:0}
 <script src="../files/ord-read.js"></script>
 <script src="item-read.js"></script>
 <script src="item-demo.js"></script>
+<script src="item-pic.js"></script>
 <script src="items-app.js"></script>
 </body>
 </html>

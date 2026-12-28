@@ -11,6 +11,14 @@
   const BAG = 'ถุงพลาสติกคลุมที่นอน ตัวอย่าง', bag = () => G.ScanRead.bareCode(BAG);      // ของพิเศษ ไม่มีรหัส
   const it = (...a) => a.map((x) => ({ s: x[0], q: x[1] })).sort((a, b) => (a.s < b.s ? -1 : 1));
 
+  /** รูปสมมติ วาดเอง ไม่ใช่สินค้าจริง: กล่องที่นอน ผ้านวมม้วน หมอน · ผ้ารองกันเปื้อนไม่มีรูป ไว้ดูว่าใช้รูปวาดแทนได้ */
+  const DRAW = {
+    aaaa0000aaaa0000aaa1: [[B3, B5, B6], '<path d="M104 26h112v268H104z" fill="#D9B88F"/><path d="M104 26h112v44H104z" fill="#1F6F8B"/><path d="M104 70h112v8H104z" fill="#F2C14E"/><circle cx="160" cy="160" r="34" fill="#1F6F8B"/><path d="M146 160h28M160 146v28" stroke="#fff" stroke-width="8"/><path d="M124 232h72M124 250h50" stroke="#8A6A45" stroke-width="7"/>'],
+    aaaa0000aaaa0000aaa2: [[D5, D6], '<path d="M58 104q102-34 204 0v112q-102 34-204 0z" fill="#CFE3EC"/><path d="M98 95v130M222 95v130" stroke="#1F6F8B" stroke-width="12"/><path d="M58 160q102 30 204 0" fill="none" stroke="#9FBFCD" stroke-width="5"/>'],
+    aaaa0000aaaa0000aaa3: [[PW], '<path d="M42 92q118-30 236 0 18 68 0 136-118 30-236 0-18-68 0-136z" fill="#F4F1EA" stroke="#C9C1B0" stroke-width="6"/><path d="M66 112q94-20 188 0" fill="none" stroke="#C9C1B0" stroke-width="5"/>'],
+  };
+  const art = (h) => 'data:image/svg+xml;base64,' + G.btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">' + h + '</svg>');
+
   /** เลขงานแบบไฟล์จริง: คำนำหน้า + วันเดือนปี พ.ศ. + เลขวิ่ง */
   const con = (k, today, n) => k + today.slice(8, 10) + today.slice(5, 7) + String((+today.slice(0, 4) + 543) % 100).padStart(2, '0') + String(n).padStart(4, '0');
 
@@ -62,13 +70,14 @@
     ev.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const I = {}, B = { 8850000000001: { code: '8850000000001', kind: 'item', sku: null, skip: false, n: 3, label: 'TEST0110020', sn: 'โต๊ะ 2', by: 'ตัวอย่าง', at: iso(now - 24e5), rev: 1 } };
     Object.keys(PR).forEach((k) => { I[k] = { sku: k, name: PR[k], rev: 1 }; }); I[bag()] = { sku: bag(), name: BAG, rev: 1 };
+    const PX = {}; Object.keys(DRAW).forEach((id) => { PX[id] = { d: art(DRAW[id][1]), by: 'ตัวอย่าง', at: iso(now) }; DRAW[id][0].forEach((k) => { I[k].pic = id; }); });
     /* หน้าออเดอร์: ผู้รับ (แต่งขึ้น) · ออเดอร์ที่ข้อมูลไม่ครบ 2 ใบ · JST มีป้ายของระบบบริษัทแล้ว */
     const O = {}, ord = (car, so, d, hold) => { O[car + '|' + so] = { k: car + '|' + so, car, so, day: today, at: iso(now - 36e5), d: d || null, hold: hold || null, by: 'ตัวอย่าง', rev: 1 }; }, who = (n) => ({ cust: 'ลูกค้าตัวอย่าง ' + n, phones: ['080-000-000' + n % 10], addr: '88/' + n + ' หมู่บ้านสมมติ ถ.ตัวอย่าง ต.สมมติ อ.เมือง เชียงใหม่ 50000' });
     for (let j = 1; j <= 7; j++) if (j !== 6) ord('Business Idea', 'XX-7000' + j, Object.assign(who(j), { cod: j === 3 ? 12900 : 0, notes: j === 3 ? ['โทรก่อนส่ง 1 วัน'] : [], two: false }));
     for (let j = 1; j <= 7; j++) { const c = 'รถ ' + (j < 4 ? 1 : j < 6 ? 2 : 3), W = who(j), p = (id) => ({ s: id, n: PR[id], q: 1 }); ord('รถบริษัท', 'XX-6000' + j, { p: [{ n: [{ no: null, say: c, who: '', key: c }], i: j, s: Object.assign({ times: [String(8 + j).padStart(2, '0') + '.00'], pays: [j % 2 ? 'จ่ายแล้ว' : 'ปลายทาง รูดบัตร 9,900 บาท'], cards: j % 2 ? [] : ['KBANK'], notes: [] }, W), u: { so: 'XX-6000' + j, sup: 'Lunio', jst: false, plat: '', beds: [p(B6)], gifts: j % 3 ? [Object.assign(p(PW), { q: 2 })] : [] } }] }); }
     ord('รถบริษัท', '9000001', { p: [{ n: [{ no: null, say: 'รถ 3', who: '', key: 'รถ 3' }], i: 9, s: Object.assign({ times: ['16.30'], pays: ['จ่ายแล้ว'], cards: [], notes: [] }, who(9)), u: { so: '9000001', sup: 'JST', jst: true, plat: '900001', beds: [{ s: B5, n: PR[B5], q: 1 }], gifts: [] } }] });
     if (G.ScanRead) [['KEX', 'XX-90020', 'TEST0009920', PR[PW], '', 2], ['Best', 'XX-90021', '99000000010099', PR[D6], D6, '']].forEach((x) => { const H = G.ScanRead.HEAD.concat('เลขงาน', 'ขนาดกล่อง'), v = { วันที่ส่ง: today, ขนส่ง: x[0], เลขออเดอร์: x[1], Tracking: x[2], ชื่อสินค้า: x[3], รหัสสินค้า: x[4], จำนวน: x[5] }; ord(x[0], x[1], null, { mx: [H, H.map((h) => (v[h] === undefined ? '' : v[h]))], fix: {}, odd: [], raw: {} }); });
-    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cuts: { KEX: C.hm(now - 30 * 6e4), Best: C.hm(now + 20 * 6e4) }, cartons: C.CARTONS.slice() }, L, I, B, ev, O, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
+    return { rev: 1, conf: { trucks: { KEX: at(2.5), Best: at(0.8), รถบริษัท: at(4) }, cuts: { KEX: C.hm(now - 30 * 6e4), Best: C.hm(now + 20 * 6e4) }, cartons: C.CARTONS.slice() }, L, I, PX, B, ev, O, F: [{ id: C.uid(), at: iso(now - 144e5), by: 'ตัวอย่าง', name: 'ออเดอร์-ตัวอย่าง.xlsx', n: {}, rev: 1 }], prune: today };
   }
 
   /** ไฟล์ตัวอย่างรอบสอง: เพิ่ม 2 ยกเลิก 1 เลื่อน 1 ของเปลี่ยน 1 ใบที่ตรวจแล้วของเปลี่ยน 1 — มีคอลัมน์ลูกค้าให้เห็นว่าไม่เก็บ */
@@ -137,7 +146,7 @@
   /** เน็ตหลุดจำลอง: ทุกคำสั่งไปไม่ถึงฐาน */
   function wire(api) {
     const o = Object.assign({}, api, { off: false });
-    ['sync', 'load', 'match', 'conf', 'story', 'find', 'link', 'inbox', 'clipUp'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
+    ['sync', 'load', 'match', 'conf', 'story', 'find', 'link', 'inbox', 'clipUp', 'pics'].forEach((k) => { o[k] = async function () { if (o.off) throw Object.assign(new Error('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'), { code: '' }); return api[k].apply(null, arguments); }; });
     return o;
   }
 
