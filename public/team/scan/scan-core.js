@@ -37,7 +37,9 @@
   const CMD = { 'CMD-GO': 'go', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo', 'CMD-TICK': 'tick' };
   const BAD = ['size', 'item', 'over', 'cancel', 'post', 'slotbad'];        // จับได้ก่อนส่งผิด
   const LEAD = ['set-cancel', 'set-post', 'restore', 'reset', 'keep'];      // เฉพาะหัวหน้า / หัวหน้ากะ
-  const KINDS = ['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo', 'carton', 'newbox', 'due', 'pulled'].concat(LEAD,
+  const HEAD = ['pass'];                                                    // เฉพาะหัวหน้า: ให้ผ่านโดยไม่ยิง
+  const PASS = ['ทดลองระบบ', 'ตรวจด้วยตาแล้ว', 'เครื่องยิงเสีย'];              // เหตุผลที่ให้ผ่าน (เก็บใน why) · ตัวแรกไม่เข้าไฟล์ส่ง Inventory (team_private.inv_list)
+  const KINDS = ['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo', 'carton', 'newbox', 'due', 'pulled'].concat(LEAD, HEAD,
     BAD, ['changed', 'unlock', 'unknown', 'nolabel', 'clip']);
 
   /** 'ผ้านวม C 6 ฟุต' / 'ผ้าปู 6x6.5 ฟุต' → {base:'ผ้านวม C', size:6, unit:'ฟุต'} (ความกว้าง) — ใช้เทียบว่าหยิบผิดไซซ์หรือผิดชิ้น */
@@ -83,6 +85,8 @@
   const need = (u) => u.items.reduce((a, i) => a + i.q, 0);
   const have = (u) => u.items.reduce((a, i) => a + (u.got[i.s] || 0), 0);
   const left = (u) => need(u) - have(u);
+  /** หัวหน้าให้ผ่าน ไม่ได้ยิงครบ · โลจิสไม่ได้ยอดที่ยิงกับชื่อเครื่อง จึงไม่รู้ (เห็นเป็นแพ็กแล้วเฉย ๆ) */
+  const passed = (u) => u.st === 'done' && !!u.sn && left(u) > 0;
   const rem = (u, sku) => { const i = u.items.find((x) => x.s === sku); return i ? i.q - (u.got[sku] || 0) : 0; };
   const bare = (s) => String(s).indexOf('NOSKU-') === 0;
   /** ที่ยิงได้ยิงครบแล้ว เหลือแต่ของไม่มีบาร์โค้ด → [ของที่ต้องกด] · ยังมีของให้ยิง = [] */
@@ -113,7 +117,7 @@
 
   /* ══ กติกาสถานะของใบ — ชุดเดียวกับ scan_sync ในฐาน ══
    * คืน '' = นับ · อย่างอื่น = ไม่นับเพราะ: cancel / post / done (ใบจบไปแล้ว) · held (ไม่ได้ถืออยู่) · over (เกิน) · short (ยังไม่ครบ) · live · bad */
-  function wipe(u) { u.got = {}; u.at = null; u.sn = ''; u.carton = ''; u.boxes = u.multi ? [{}] : null; }
+  function wipe(u) { u.got = {}; u.at = null; u.sn = ''; u.why = ''; u.carton = ''; u.boxes = u.multi ? [{}] : null; }
   function letGo(u) { u.open = null; u.open_by = ''; }
   function apply(u, e) {
     const x = e.x || {}, mine = u.open === e.st;
@@ -144,6 +148,10 @@
         if (!mine) return 'held';
         if (left(u)) { u.st = 'hold'; u.why = 'ของในใบเปลี่ยน ตรวจใหม่'; letGo(u); return 'short'; }
         u.st = 'done'; u.at = e.t; u.sn = e.sn; letGo(u); return '';
+      case 'pass':
+        if (dead(u)) return u.st;
+        if (u.st === 'done') return 'done';
+        u.st = 'done'; u.at = e.t; u.sn = e.sn; u.why = x.why || ''; letGo(u); return '';
       case 'carton':
         if (dead(u)) return u.st;
         if (!mine && u.st !== 'done') return 'held';
@@ -156,7 +164,7 @@
         return '';
       case 'set-cancel': case 'set-post':
         u.pull = u.pull || u.st === 'done' || have(u) > 0;
-        u.st = e.k.slice(4); u.src = 'hand'; u.why = ''; u.re = null; letGo(u);
+        u.st = e.k.slice(4); u.src = 'hand'; if (!u.pull || !u.at) u.why = ''; u.re = null; letGo(u);        // กล่องที่ปิดแล้วยังอยู่ = กลับมาส่งได้เลย เหตุผลที่ให้ผ่านต้องอยู่ด้วย
         u.to_day = (e.k === 'set-post' && x.to) || null; return '';
       case 'restore':
         if (!dead(u)) return 'live';
@@ -276,7 +284,7 @@
     if (u.re && u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้รอหัวหน้าเช็ก', s: u.re.st === 'done' ? 'ออเดอร์นี้เคยส่งแล้ว' + (u.re.at ? ' ' + dm(dayOf(u.re.at)) : '') + ' อย่าเพิ่งแพ็ก' : 'ออเดอร์นี้มีใบเดิมอยู่แล้ว อย่าเพิ่งแพ็ก', label: u.id }, 'ใบนี้รอหัวหน้า', { l: u.id });
     if (u.st === 'cancel') return setLock(db, st, t, 'cancel', r, { k: 'bad', t: 'ใบนี้ยกเลิก', s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'อย่าแพ็ก แยกใบออก', label: u.id }, 'ใบนี้ยกเลิก', { l: u.id });
     if (u.st === 'post') return setLock(db, st, t, 'post', r, { k: 'bad', t: 'เลื่อนส่ง ' + (dm(u.to_day) || 'รอวันใหม่'), s: u.pull ? 'ตรวจไปแล้ว ดึงกล่องออกมา' : 'ยังไม่ต้องแพ็ก แยกใบไว้', label: u.id }, 'ใบนี้เลื่อนส่ง', { l: u.id });
-    if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: 'ใบนี้ตรวจแล้ว', s: (dayOf(u.at) === dayOf(t) ? '' : 'วันที่ ' + dm(dayOf(u.at)) + ' ') + hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
+    if (u.st === 'done') return out(st, 'warn', keep(db, st, { t: passed(u) ? 'หัวหน้าให้ผ่านใบนี้แล้ว' : 'ใบนี้ตรวจแล้ว', s: (dayOf(u.at) === dayOf(t) ? '' : 'วันที่ ' + dm(dayOf(u.at)) + ' ') + hm(u.at) + ' ' + u.sn, label: u.id }), 'ตรวจแล้ว');
     if (u.open && u.open !== st.id) return out(st, 'warn', keep(db, st, { t: u.open_by + ' ถือใบนี้อยู่', s: 'ยิงใบอื่นก่อน หรือเอามาทำต่อที่นี่', label: u.id, take: u.id }), 'เครื่องอื่นตรวจอยู่');
     return null;
   }
@@ -429,7 +437,7 @@
         return out(st, 'bad', v, v.t, { loop: true });
       }
       if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
-      const v = !u ? { t: 'ใบนี้ไม่อยู่ในระบบแล้ว', s: '' } : u.st === 'done' ? { t: 'ใบนี้ตรวจจบแล้วที่ ' + u.sn, s: hm(u.at) } : u.st === 'hold' ? { t: 'ใบนี้ถูกพักไว้', s: u.why }
+      const v = !u ? { t: 'ใบนี้ไม่อยู่ในระบบแล้ว', s: '' } : u.st === 'done' ? (passed(u) ? { t: 'หัวหน้าให้ผ่านใบนี้แล้ว', s: 'ยิงใบถัดไปได้เลย' } : { t: 'ใบนี้ตรวจจบแล้วที่ ' + u.sn, s: hm(u.at) }) : u.st === 'hold' ? { t: 'ใบนี้ถูกพักไว้', s: u.why }
         : u.open ? { t: u.open_by + ' เอาใบนี้ไปทำต่อแล้ว', s: 'ยิงใบถัดไปได้เลย' } : { t: 'ใบนี้ต้องยิงใหม่', s: 'ยิงใบอีกครั้งเพื่อเริ่ม' };
       return out(st, 'warn', Object.assign({ k: 'warn', back: base(db, st), label: id }, v, n ? { t: at + v.t, slot: n } : {}), '', { stop: true });
     }
@@ -566,7 +574,7 @@
   /** ทั้งทีมตรวจได้ชั่วโมงละกี่ใบ จาก 60 นาทีล่าสุด (เพิ่งเริ่มงาน = นับจากใบแรก อย่างน้อย 15 นาที) · ไม่ถึง 5 ใบ = ยังบอกไม่ได้ (hour 0)
    * st = กี่เครื่องที่ยิงอยู่ · each = ต่อเครื่อง ใช้คิดว่าต้องมีกี่เครื่องเท่านั้น ไม่เอาไปโชว์ */
   function pace(L, now) {
-    const a = L.filter((u) => u.st === 'done' && ms(u.at) > now - 36e5 && ms(u.at) <= now).map((u) => ({ t: ms(u.at), sn: u.sn })), st = new Set(a.map((x) => x.sn)).size;
+    const a = L.filter((u) => u.st === 'done' && !passed(u) && ms(u.at) > now - 36e5 && ms(u.at) <= now).map((u) => ({ t: ms(u.at), sn: u.sn })), st = new Set(a.map((x) => x.sn)).size;
     if (a.length < 5) return { n: a.length, st, hour: 0, each: 0 };
     const hour = a.length / Math.max(0.25, Math.min(1, (now - Math.min.apply(null, a.map((x) => x.t))) / 36e5)); return { n: a.length, st, hour, each: hour / st };
   }
@@ -603,5 +611,5 @@
   }
 
   G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits,
-    findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, KINDS, CMD };
+    findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

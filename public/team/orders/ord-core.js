@@ -4,7 +4,7 @@
  * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust, list: รายชื่อสินค้า (ord-item.js) | null}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p})}
  *   db = ของ ScanCore (ใบ + ชื่อสินค้า) · ords / prints = Map จาก scan_ord / scan_print · cust = เห็นข้อมูลลูกค้าไหม (โลจิสที่มีแต่เมนูดูสถานะไม่เห็น = ไม่ฟ้องว่าขาดที่อยู่)
  * ออเดอร์ = {k, car, so, trk: [Tracking], day, days, L: [ใบทั้งหมด], use: [ใบที่ต้องแพ็กรอบนี้], bx: [{u, t: กล่อง 1/2, z: ขนาดกล่อง, soft, items, off}], items: [{s, n, q}], st, at, n, ok: แพ็กแล้วกี่กล่อง, to, who, when,
- *   d, hold, ed: {f, x, log} แก้มือ (ord-edit.js), mod: ตอนนี้ต่างจากไฟล์เพราะมีคนแก้, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
+ *   d, hold, ed: {f, x, log} แก้มือ (ord-edit.js), pass: หัวหน้าให้ผ่านโดยไม่ยิง (เห็นเฉพาะคลัง), pwhy: เพราะ, mod: ตอนนี้ต่างจากไฟล์เพราะมีคนแก้, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
  *   st  = wait ยังไม่แพ็ก · hold พักไว้ · data ข้อมูลไม่ครบ · stop หยุดรอเลือก · done แพ็กแล้ว · post เลื่อน · cancel ยกเลิก · erp (JST มีป้ายของระบบบริษัทแล้ว ไม่นับ)
  *   lab = web (KEX พิมพ์จากเว็บ) · no ยังไม่พิมพ์ · old ของเปลี่ยนหลังพิมพ์ · ok · size ขาดขนาดกล่อง · addr ขาดที่อยู่ · pdf รอไฟล์จาก Best · '' ไม่ต้องพิมพ์
  *   need.k = data size addr tel dup two ask pull chg again hold diff stale — ปุ่มของแต่ละเรื่องอยู่ใน ord-app.js
@@ -74,7 +74,7 @@
       const lk = o.hold ? lack(o.hold, today, S.list || null) : null; if (lk && !use.length) lk.items.forEach(add); o.items = Array.from(I.values());
       o.n = use.length; o.ok = use.filter((u) => u.st === 'done').length; o.at = use.reduce((a, u) => (u.st === 'done' && u.at > a ? u.at : a), ''); o.in_at = use.reduce((a, u) => (u.in_at && u.in_at > a ? u.in_at : a), '') || (use.length ? '' : o.at0);
       o.truck = (use.find((u) => u.truck) || {}).truck || (p0 ? p0.n.map((x) => x.say + (x.who ? ' ' + x.who : '')).join(' / ') : ''); o.appt = p0 ? (p0.s.times || [])[0] || '' : '';
-      o.busy = use.some((u) => u.open); o.to = '';
+      const ps = S.own ? use.filter(C.passed) : []; o.pass = ps.length > 0; o.pwhy = (ps.find((u) => u.why) || {}).why || ''; o.busy = use.some((u) => u.open); o.to = '';
       /* สถานะ */
       const say = T.find((n) => n.act !== 'back' && n.st === 'on'); o.who = ''; o.when = '';
       if (!use.length) { o.st = o.jst ? 'erp' : say ? say.act : 'data'; if (say && !o.jst) o.to = say.to || ''; }

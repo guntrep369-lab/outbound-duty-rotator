@@ -10,7 +10,7 @@
  *   of(r, d)          ยอดของวัน → {so, done, left, qty} หรือ null
  *   hits(r, d)        ที่เครื่องยิงจับได้ในวัน d (ไม่ส่ง = ทั้งช่วง) → {n: กล่องที่หยิบผิด, type, text, over, dead} หรือ null
  *   pairs(r)          คู่ที่หยิบสลับบ่อย → [{a, b, n}] ชื่อสินค้า มากสุดก่อน
- *   proof(ใบ, ประวัติ) → {s: 'all' | 'part' | 'no' | 'off', n, d, at, day, bad, hand, rows}
+ *   proof(ใบ, ประวัติ) → {s: 'all' | 'pass' หัวหน้าให้ผ่าน ไม่ได้ยิงครบ | 'part' | 'no' | 'off', n, d, at, day, bad, hand, rows}
  *   keep(proof)       ก้อนเล็กที่เก็บติดรายการส่งผิด (ยิงตรวจเก็บแค่ 90 วัน) · say(ก้อน) = คำสั้น ๆ [สี, คำ]
  */
 (function (G) {
@@ -103,11 +103,12 @@
       var ev = (E && E[i]) || [], clip = ev.filter(function (e) { return e.k === 'clip' && e.x && e.x.f; }).pop();
       return { id: l.id, code: l.code, lab: l.lab || '', car: l.car, truck: l.truck || '', day: l.day, st: l.st, at: l.at ? ms(l.at) : 0, sn: l.sn || '', items: l.items || [],
         bad: ev.filter(function (e) { return BAD.indexOf(e.k) >= 0 && !e.no; }).length,
+        pass: l.st === 'done' && !!l.got && (l.items || []).some(function (i) { return (l.got[i.s] || 0) < i.q; }),
         hand: ev.reduce(function (s, e) { return s + (e.k === 'hand' && !e.no ? e.n || 1 : 0); }, 0), clip: clip ? { d: clip.x.d || '', f: clip.x.f, sn: clip.sn || '' } : null };
     });
     var on = rows.filter(function (x) { return x.st !== 'cancel' && x.st !== 'post'; }), d = on.filter(function (x) { return x.st === 'done'; });
     var sum = function (k) { return rows.reduce(function (s, x) { return s + x[k]; }, 0); };
-    return { s: !on.length ? 'off' : d.length === on.length ? 'all' : d.length ? 'part' : 'no', n: on.length, d: d.length,
+    return { s: !on.length ? 'off' : d.length === on.length ? (d.some(function (x) { return x.pass; }) ? 'pass' : 'all') : d.length ? 'part' : 'no', n: on.length, d: d.length,
       at: d.reduce(function (s, x) { return Math.max(s, x.at); }, 0), day: (on[0] || rows[0]).day, bad: sum('bad'), hand: sum('hand'), rows: rows };
   }
   function keep(p) {
@@ -119,6 +120,7 @@
     if (!o || !o.s) return ['', ''];
     if (o.s === 'off') return ['bad', 'ใบยกเลิก / เลื่อน'];
     if (o.s === 'no') return ['bad', 'ยังไม่ได้ยิงตรวจ'];
+    if (o.s === 'pass') return ['bad', 'หัวหน้าให้ผ่าน ไม่ได้ยิงครบ'];
     if (o.s === 'part') return ['bad', 'ยิงแล้ว ' + o.d + '/' + o.n + ' กล่อง'];
     return ['ok', 'ยิงครบทุกชิ้น' + (o.n > 1 ? ' ' + o.n + ' กล่อง' : '')];
   }

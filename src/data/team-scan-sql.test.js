@@ -5,7 +5,7 @@ import { teamPg, SQL } from './team-pg.js';
 
 const U = (n) => '00000000-0000-4000-8000-00000000000' + n;
 const HEAD = U(1), LEAD = U(2), STAFF = U(3), VIEW = U(4), OUT = U(5), OFF = U(6);
-const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note', 'scan_ack', 'scan_pick', 'scan_ord', 'scan_print', 'scan_pdf', 'scan_ask'];
+const TABLES = ['scan_state', 'scan_item', 'scan_label', 'scan_ev', 'scan_bar', 'scan_file'], LOCKED = ['scan_link', 'scan_inbox', 'scan_tell_key', 'scan_note', 'scan_ack', 'scan_pick', 'scan_ord', 'scan_print', 'scan_pdf', 'scan_ask', 'scan_inv', 'scan_inv_label'];
 const uuid = () => globalThis.crypto.randomUUID();
 let pg;
 const call = async (who, sql, args = []) => { await pg.as(who); return (await pg.q('select ' + sql + ' r', args.map((a) => (a !== null && typeof a === 'object' ? JSON.stringify(a) : a))))[0].r; };

@@ -143,17 +143,17 @@ it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ �
   let s = 99; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
   const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
   const file = () => ids.filter(() => R(5)).map((id) => L(id, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { code: id.split('#')[0], so: id.startsWith('Z5') ? 'Z5' : 'SO-' + id, car: id.startsWith('Z5') ? 'Business Idea' : id === 'Z4' ? 'Best' : 'KEX', lab: id.startsWith('Z5') ? 'กล่อง ' + (id.split('#')[1] || 1) + '/2' : '', multi: id === 'Z6', st: pick(['wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', '2026-12-01', '2027-01-15']), note: pick(['', 'ก']) }));
-  await load(file()); const seen = {};
+  await load(file()); const seen = {}; let lets = 0;
   for (let i = 0; i < 120; i++) {
     uid = pick([HEAD, HEAD, LEAD, STAFF]);
     if (R(6) === 0) await load(file().concat(L('Z9', { PIL: 1 })));
-    const list = Array.from({ length: 25 }, () => { const [st, sn] = pick(ST), k = pick(K); return ev(k, k === 'unknown' && R(2) ? null : pick(ids), { st, sn, s: pick(sku), n: ['ok', 'hand', 'newbox'].includes(k) ? 1 + R(2) : undefined, x: k === 'carton' ? { c: 'M' } : k === 'set-post' ? { to: '2026-12-01' } : k === 'hold' ? { why: 'ของหมด' } : undefined }); });
+    const list = Array.from({ length: 25 }, () => { const [st, sn] = pick(ST), k = pick(K); return ev(k, k === 'unknown' && R(2) ? null : pick(ids), { st, sn, s: pick(sku), n: ['ok', 'hand', 'newbox'].includes(k) ? 1 + R(2) : undefined, x: k === 'carton' ? { c: 'M' } : k === 'set-post' ? { to: '2026-12-01' } : k === 'hold' ? { why: 'ของหมด' } : k === 'pass' ? { why: C.PASS[1] } : undefined }); });
     const r = await sync(list); r.res.forEach((x) => { seen[x.no || 'นับ'] = (seen[x.no || 'นับ'] || 0) + 1; });
-    for (const id of ids) { const l = lab(r, id); if (!l) continue; expect(l.items.every((x) => (l.got[x.s] || 0) <= x.q)).toBe(true); if (l.st === 'done') expect(C.left(l)).toBe(0); }
+    for (const id of ids) { const l = lab(r, id); if (!l) continue; expect(l.items.every((x) => (l.got[x.s] || 0) <= x.q)).toBe(true); if (l.st === 'done') { if (l.why) lets++; else expect(C.left(l)).toBe(0); } }
     if (i % 8 === 0) await both((a) => a.day(C.dayOf(Date.now() - 5 * 864e5), C.dayOf(Date.now() + 864e5)));
   }
   uid = HEAD; for (const id of ids) await both(async (a) => { const o = await a.story(id); o.ev = o.ev.filter((e) => !(e.x && e.x.src === 'file')).map((e) => [e.k, e.no, e.s, e.n, e.sn]); return o; });
-  expect(Object.keys(seen).sort(), JSON.stringify(seen)).toEqual(['bad', 'cancel', 'done', 'held', 'live', 'nolabel', 'over', 'post', 'role', 'short', 'นับ']);
+  expect(lets).toBeGreaterThan(20); expect(Object.keys(seen).sort(), JSON.stringify(seen)).toEqual(['bad', 'cancel', 'done', 'held', 'live', 'nolabel', 'over', 'post', 'role', 'short', 'นับ']);
 }, 60000);
 
 describe('ลิงก์ให้ 3PL ส่งไฟล์ (โหมดซ้อมเหมือนฐานจริง)', () => {

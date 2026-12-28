@@ -4088,6 +4088,7 @@ end $$;
 --   • หน้าออเดอร์ / วางไฟล์ ใช้ร่วมกันคลังกับโลจิส (team_v32_orders · ord_*): ใบที่ข้อมูลยังไม่ครบ ข้อมูลไว้พิมพ์ใบ PDF ใบปะหน้า Best และจดว่าพิมพ์แล้ว
 --   • ขอคลิป (team_v33_scan_clip · scan_clip_*): คลิปแพ็กของอยู่ในคอมโต๊ะ ใบที่มีคนขอเท่านั้นที่คอมนั้นส่งขึ้นที่เก็บส่วนตัว 'clip' เปิดได้ 7 วันแล้วลบ
 --   • รายชื่อสินค้า (team_v34_items · scan_item.st = 'ok'): หัวหน้าวางไฟล์จาก ERP หรือกดเพิ่มทีละตัว ชื่อในนี้ชนะชื่อในไฟล์งานเสมอ · เปิดกันรหัสแล้ว (conf.guard) หน้าวางไฟล์แยกออเดอร์ที่มีรหัสนอกรายการไว้ให้หัวหน้ากดเพิ่ม · ไม่เก็บสต๊อก ราคา น้ำหนัก (อยู่ใน ERP) · โลจิสเพิ่มสินค้าเองไม่ได้
+--   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -4378,7 +4379,7 @@ begin
       v_t := (e ->> 't')::timestamptz;
       if v_t is null or v_t > now() + interval '5 minutes' or v_t < now() - interval '7 days' then v_t := now(); end if;
       if v_n not between 1 and 999 or v_id is null or v_st = '' or v_k <> all (array['open', 'resume', 'take', 'close', 'ok', 'hand', 'done', 'hold', 'redo',
-        'carton', 'newbox', 'due', 'pulled', 'set-cancel', 'set-post', 'restore', 'reset', 'keep',
+        'carton', 'newbox', 'due', 'pulled', 'set-cancel', 'set-post', 'restore', 'reset', 'keep', 'pass',
         'size', 'item', 'over', 'cancel', 'post', 'changed', 'slotbad', 'unlock', 'unknown', 'nolabel', 'clip']) then
         raise exception 'bad';
       end if;
@@ -4397,7 +4398,7 @@ begin
       if v_no is null and v_l is not null then
         v_dead := r.st in ('cancel', 'post'); v_mine := coalesce(r.open = v_st, false); v_put := true;
         case
-          when v_k in ('set-cancel', 'set-post', 'restore', 'reset', 'keep') and m.role = 'staff' then v_no := 'role'; v_put := false;
+          when (v_k in ('set-cancel', 'set-post', 'restore', 'reset', 'keep') and m.role = 'staff') or (v_k = 'pass' and m.role <> 'head') then v_no := 'role'; v_put := false;
           when v_k in ('open', 'resume', 'take') then
             if v_dead or r.st = 'done' then v_no := r.st;
             elsif r.open is not null and not v_mine and v_k <> 'take' then v_no := 'held';
@@ -4433,29 +4434,33 @@ begin
             elsif team_private.scan_need(r.items) <> team_private.scan_have(r.got) then
               v_no := 'short'; r.st := 'hold'; r.why := 'ของในใบเปลี่ยน ตรวจใหม่'; r.open := null; r.open_by := '';
             else r.st := 'done'; r.at := v_t; r.sn := v_sn; r.who := m.name; r.open := null; r.open_by := ''; end if;
+          when v_k = 'pass' then                                             -- หัวหน้าให้ผ่านโดยไม่ยิง: got คงเท่าที่ยิงจริง เหตุผลอยู่ใน why
+            if v_dead or r.st = 'done' then v_no := r.st;
+            else r.st := 'done'; r.at := v_t; r.sn := v_sn; r.who := m.name; r.why := left(coalesce(v_x ->> 'why', ''), 60); r.open := null; r.open_by := ''; end if;
           when v_k = 'carton' then
             if v_dead then v_no := r.st; elsif not (v_mine or r.st = 'done') then v_no := 'held';
             else r.carton := left(coalesce(v_x ->> 'c', ''), 10); end if;
           when v_k = 'due' then
             if r.st = 'post' and r.to_day <= team_private.bkk(v_t) then
-              r.st := 'wait'; r.to_day := null; r.src := ''; r.pull := false; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
+              r.st := 'wait'; r.why := ''; r.to_day := null; r.src := ''; r.pull := false; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
               r.boxes := case when r.multi then '[{}]'::jsonb end;
             elsif v_dead then v_no := r.st; else v_put := false; end if;
           when v_k = 'pulled' then
             if r.pull then
               r.pull := false;
-              if v_dead then r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := ''; r.boxes := case when r.multi then '[{}]'::jsonb end; end if;
+              if v_dead then r.got := '{}'; r.why := ''; r.at := null; r.sn := ''; r.who := ''; r.carton := ''; r.boxes := case when r.multi then '[{}]'::jsonb end; end if;
             else v_put := false; end if;
           when v_k in ('set-cancel', 'set-post') then
             r.pull := r.pull or r.st = 'done' or team_private.scan_have(r.got) > 0;
-            r.st := substr(v_k, 5); r.src := 'hand'; r.why := ''; r.open := null; r.open_by := ''; r.re := null;      -- เลือกแล้ว
+            r.st := substr(v_k, 5); r.src := 'hand'; r.open := null; r.open_by := ''; r.re := null;      -- เลือกแล้ว
+            if not r.pull or r.at is null then r.why := ''; end if;            -- กล่องที่ปิดแล้วยังอยู่ = กลับมาส่งได้เลย เหตุผลที่ให้ผ่านต้องอยู่ด้วย
             r.to_day := case when v_k = 'set-post' and coalesce(v_x ->> 'to', '') ~ '^\d{4}-\d\d-\d\d$' then (v_x ->> 'to')::date end;
           when v_k = 'restore' then
             if v_dead then r.re := null; end if;
             if not v_dead then v_no := 'live';
             elsif r.pull and r.at is not null then r.st := 'done'; r.pull := false; r.to_day := null; r.src := '';      -- กล่องยังไม่ถูกดึง = ใช้ได้เลย
             else
-              r.st := 'wait'; r.pull := false; r.to_day := null; r.src := ''; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
+              r.st := 'wait'; r.why := ''; r.pull := false; r.to_day := null; r.src := ''; r.got := '{}'; r.at := null; r.sn := ''; r.who := ''; r.carton := '';
               r.boxes := case when r.multi then '[{}]'::jsonb end;
             end if;
           when v_k = 'reset' then
@@ -4570,7 +4575,7 @@ begin
         v_new := 'set-' || v_st;
         if v_st = 'cancel' then a_can := a_can || v_id; else a_post := a_post || v_id; end if;
         if o.st = 'done' or team_private.scan_have(o.got) > 0 then a_pull := a_pull || v_id; o.pull := true; end if;
-        o.st := v_st; o.why := ''; o.open := null; o.open_by := '';
+        o.st := v_st; if not o.pull or o.at is null then o.why := ''; end if; o.open := null; o.open_by := '';
       end if;
       o.src := 'file'; o.to_day := v_to; o.re := null;
     elsif o.st in ('cancel', 'post') then
@@ -4579,7 +4584,7 @@ begin
       else
         a_back := a_back || v_id; v_new := 'restore'; o.src := ''; o.to_day := null;
         if o.pull and o.at is not null then o.st := 'done';
-        else o.st := 'wait'; o.got := '{}'; o.at := null; o.sn := ''; o.who := ''; o.carton := ''; o.boxes := case when o.multi then '[{}]'::jsonb end; end if;
+        else o.st := 'wait'; o.why := ''; o.got := '{}'; o.at := null; o.sn := ''; o.who := ''; o.carton := ''; o.boxes := case when o.multi then '[{}]'::jsonb end; end if;
         o.pull := false;
       end if;
     end if;
@@ -4887,7 +4892,7 @@ begin
         continue; end if;
       v_new := true; l.pull := l.pull or l.st = 'done' or team_private.scan_have(l.got) > 0; v_pull := v_pull or l.pull;
       if p_rev is not null then
-        update public.scan_label set st = p_act, src = 'hand', pull = l.pull, re = null, why = '', open = null, open_by = '', to_day = p_to, rev = p_rev, up_at = now() where id = l.id;
+        update public.scan_label set st = p_act, src = 'hand', pull = l.pull, re = null, why = case when l.pull and l.at is not null then why else '' end, open = null, open_by = '', to_day = p_to, rev = p_rev, up_at = now() where id = l.id;
         insert into public.scan_ev (id, label, k, x, sn, by, t)
           values (gen_random_uuid(), l.id, 'set-' || p_act, jsonb_strip_nulls(jsonb_build_object('src', 'tell', 'to', p_to)), left(case when p_own then p_who else 'โลจิส ' || p_who end, 30), p_who, now());
       end if;
@@ -5293,6 +5298,7 @@ begin
   delete from public.scan_pdf where at < now() - interval '7 days';
   delete from public.scan_print where at < now() - interval '30 days';
   delete from public.scan_ask where exp < now() - interval '60 days';                                                                        -- ตัวคลิปบนเว็บลบไปแล้วตั้งแต่หมดอายุ (scan_clip_due)
+  delete from public.scan_inv where at < now() - interval '60 days';
 end $$;
 
 -- รวมที่แก้มือเข้ากับของเดิม · p = {f, x, t} (คนเรียกคิด f กับ x มาให้ครบ แทนของเดิม) · t ไม่ว่าง = จดประวัติเพิ่ม 1 บรรทัด
@@ -5569,6 +5575,99 @@ begin
   execute 'drop policy if exists clip_drop on storage.objects';
   execute $q$create policy clip_drop on storage.objects for delete to authenticated using (bucket_id = 'clip' and public.scan_clip_rm(name))$q$;
 end $$;
+
+-- ── ไฟล์ส่ง Inventory ไปตัดสต๊อก (team_v38_order_inv) ───────────────────────────
+--   ออเดอร์ที่แพ็กครบทุกกล่องแล้วเข้าไฟล์ครั้งเดียว ทำหลายไฟล์ในวันเดียวได้ ของไม่ซ้ำ · JST ไม่อยู่ในตารางนี้จึงไม่อยู่ในไฟล์ · ไม่มีข้อมูลลูกค้า
+--   ใบที่เคยแจ้งแล้วของจริงเปลี่ยนทีหลัง (ยกเลิกและดึงกล่องออกแล้ว / แก้ของแล้วแพ็กใหม่) = แถว "แก้ไฟล์ก่อนหน้า" ในไฟล์ถัดไป
+create table if not exists public.scan_inv (
+  id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ไฟล์เดิม
+  day  date not null,                                                 -- งานของวันไหน (ถึงตี 5 = ของวันก่อน)
+  no   integer not null,                                              -- ครั้งที่เท่าไรของวัน
+  at   timestamptz not null default now(),
+  by   text not null default '',
+  n    integer not null default 0,                                    -- กี่ออเดอร์
+  q    integer not null default 0,                                    -- กี่ชิ้น
+  list jsonb not null check (jsonb_typeof(list) = 'array'),           -- [{d: วันที่ส่ง, c: ขนส่ง, o: ออเดอร์, s: รหัส, n: ชื่อ, q}]
+  fix  jsonb not null default '[]'::jsonb check (jsonb_typeof(fix) = 'array'),      -- [{d, c, o, s, n, w: เคยแจ้ง, q: ที่ถูก}]
+  unique (day, no)
+);
+-- ใบไหนแจ้ง Inventory ไปแล้ว แจ้งว่าอะไร · items = [] คือแจ้งไปแล้วว่าไม่ได้ส่ง
+create table if not exists public.scan_inv_label (
+  label text primary key references public.scan_label (id) on delete cascade,
+  day   date not null,                                                -- วันที่ที่ลงในไฟล์
+  items jsonb not null check (jsonb_typeof(items) = 'array'),
+  at    timestamptz not null default now()
+);
+do $$
+declare t text;
+begin
+  foreach t in array array['scan_inv', 'scan_inv_label'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- ใบที่แพ็กแล้วหรือเคยแจ้งแล้ว มองจากไฟล์ส่ง Inventory · it = ของจริงตอนนี้ · was = ที่เคยแจ้ง
+--   k = new เข้าไฟล์นี้ | next แพ็กล่วงหน้า รอวันส่ง | chg รอหัวหน้าเลือก | test ให้ผ่านเพราะทดลองระบบ (วันนี้) | part กล่องอื่นของออเดอร์ยังไม่ครบ (ของก่อนเริ่มใช้ไฟล์แรก และของทดลองวันก่อน ไม่ออกมา)
+--     | fix เคยแจ้งแล้วของจริงเปลี่ยน | same เคยแจ้งแล้วเหมือนเดิม แต่ใบอื่นของออเดอร์เดียวกันเปลี่ยน (เอาไว้รวมยอด)
+--   เลขใบเดิมส่งอีกรอบ (ไฟล์เลื่อนวันส่งมาวันหลัง แล้วแพ็กใหม่ โดยไม่ได้ยกเลิก / เลื่อนรอบแรก) = ของชุดใหม่ ไม่ใช่การแก้
+create or replace function team_private.inv_list() returns table (id text, car text, so text, d date, k text, it jsonb, was jsonb)
+language sql stable security definer set search_path = '' as $$
+  with z as (select ((now() at time zone 'UTC') + interval '2 hours')::date t, team_private.bkk(now()) b),
+    a0 as (select coalesce((select min(f.day) from public.scan_inv f), (select z.t from z)) d),
+    o as materialized (select l.car, coalesce(nullif(l.so, ''), l.code) so, max(l.day) d from public.scan_label l, z where l.st in ('wait', 'hold') or (l.st = 'post' and l.to_day <= z.b) group by 1, 2),
+    a as (select l.id, l.car, coalesce(nullif(l.so, ''), l.code) so, l.st, l.chg, l.why, l.items, greatest(l.day, ((l.at at time zone 'UTC') + interval '2 hours')::date) d, t.day td, t.items was,
+        case when l.st in ('cancel', 'post') and not l.pull then '[]'::jsonb when l.st = 'done' and l.chg is null then l.items else t.items end it,
+        t.label is null or (l.st = 'done' and (t.items = '[]'::jsonb or (l.day > t.day and team_private.bkk(l.at) > t.day
+          and not exists (select 1 from public.scan_ev e where e.label = l.id and e.k in ('set-cancel', 'set-post') and e.no is null and e.at > t.at)))) fresh
+      from public.scan_label l left join public.scan_inv_label t on t.label = l.id cross join z where (l.st = 'done' and t.label is null) or t.day > z.t - 45),
+    b as (select a.*, case when not a.fresh then case when a.it = a.was then 'same' else 'fix' end when a.d < a0.d or (a.why = 'ทดลองระบบ' and a.d < z.t) then 'old' when a.why = 'ทดลองระบบ' then 'test' when a.chg is not null then 'chg'
+        when a.d > z.t then 'next' when exists (select 1 from o where o.car = a.car and o.so = a.so and a.d >= o.d) then 'part' else 'new' end k from a, a0, z)
+  select r.id, r.car, r.so, r.d, r.k, r.it, r.was from (select b.id, b.car, b.so, case when b.fresh then b.d else b.td end d, b.k, case when b.fresh then b.items else b.it end it, case when b.fresh then '[]'::jsonb else b.was end was,
+      bool_or(b.k = 'fix') over (partition by b.car, b.so, b.td) hit from b where b.k <> 'old') r where r.k <> 'same' or r.hit
+$$;
+
+-- p = {op: see ดูก่อน | make ทำไฟล์ {id} | get โหลดไฟล์เดิมอีกครั้ง {id} | skip ของก่อนวันนี้แจ้งทางอื่นไปแล้ว ไม่ต้องรวม (หัวหน้า / หัวหน้ากะ)}
+--   see, skip → {day, no: ครั้งที่ถัดไป, list, fix, n: {new, next, chg, test, part} จำนวนออเดอร์, files: [{id, day, no, at, by, n, q, f: แถวที่แก้}]} · make, get → {id, day, no, at, by, n, q, list, fix}
+create or replace function public.ord_inv(p jsonb default '{"op": "see"}'::jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_op text := coalesce(p ->> 'op', ''); m public.team_members; v_id uuid; v_day date := ((now() at time zone 'UTC') + interval '2 hours')::date; v_all jsonb; v_list jsonb; v_fix jsonb; f public.scan_inv;
+begin
+  m := team_private.scan_me(v_op = 'skip');
+  if v_op not in ('see', 'make', 'get', 'skip') or (v_op in ('make', 'get') and coalesce(p ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op in ('make', 'get') then v_id := (p ->> 'id')::uuid; end if;
+  if v_op in ('make', 'skip') then perform 1 from public.scan_state where id for update; end if;      -- ทีละคน และไม่มีใครยิงหรือยกเลิกแทรกระหว่างทำไฟล์
+  if v_op = 'skip' then
+    insert into public.scan_inv_label (label, day, items) select x.id, x.d, x.it from team_private.inv_list() x where x.k = 'new' and x.d < v_day
+      on conflict (label) do update set day = excluded.day, items = excluded.items, at = now();
+  end if;
+  if v_op = 'get' or (v_op = 'make' and exists (select 1 from public.scan_inv i where i.id = v_id)) then
+    select * into f from public.scan_inv i where i.id = v_id;
+    if not found then raise exception 'ไฟล์นี้ถูกลบไปแล้ว' using errcode = 'P0001'; end if;
+  else
+    v_all := coalesce((select jsonb_agg(to_jsonb(x)) from team_private.inv_list() x), '[]'::jsonb);      -- อ่านครั้งเดียว ทุกส่วนของไฟล์มาจากภาพเดียวกัน
+    select coalesce(jsonb_agg(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', r.s, 'n', r.n, 'q', r.q) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_list from (
+      select x.d, x.car, x.so, i.v ->> 's' s, coalesce(t.name, '') n, sum((i.v ->> 'q')::integer) q from jsonb_to_recordset(v_all) x(car text, so text, d date, k text, it jsonb) cross join lateral jsonb_array_elements(x.it) i(v) left join public.scan_item t on t.sku = i.v ->> 's'
+        where x.k = 'new' group by 1, 2, 3, 4, 5) r;
+    select coalesce(jsonb_agg(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', r.s, 'n', r.n, 'w', r.w, 'q', r.q) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_fix from (
+      select x.d, x.car, x.so, i.s, coalesce(t.name, '') n, sum(i.w) w, sum(i.q) q from jsonb_to_recordset(v_all) x(car text, so text, d date, k text, it jsonb, was jsonb)
+        cross join lateral (select v ->> 's' s, (v ->> 'q')::integer w, 0 q from jsonb_array_elements(x.was) v union all select v ->> 's', 0, (v ->> 'q')::integer from jsonb_array_elements(x.it) v) i left join public.scan_item t on t.sku = i.s
+        where x.k in ('fix', 'same') group by 1, 2, 3, 4, 5 having sum(i.w) <> sum(i.q)) r;
+    if v_op <> 'make' then
+      return jsonb_build_object('day', v_day, 'no', (select coalesce(max(i.no), 0) + 1 from public.scan_inv i where i.day = v_day), 'list', v_list, 'fix', v_fix,
+        'n', '{"new": 0, "next": 0, "chg": 0, "test": 0, "part": 0}'::jsonb || coalesce((select jsonb_object_agg(y.k, y.c) from (select x.k, count(distinct (x.car, x.so)) c from jsonb_to_recordset(v_all) x(car text, so text, k text) where x.k in ('new', 'next', 'chg', 'test', 'part') group by x.k) y), '{}'::jsonb),
+        'files', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'day', i.day, 'no', i.no, 'at', i.at, 'by', i.by, 'n', i.n, 'q', i.q, 'f', jsonb_array_length(i.fix)) order by i.day desc, i.no desc) from (select * from public.scan_inv x order by x.day desc, x.no desc limit 20) i), '[]'::jsonb));
+    end if;
+    if v_list = '[]'::jsonb and v_fix = '[]'::jsonb then raise exception 'ยังไม่มีของใหม่ให้ส่ง' using errcode = 'P0001'; end if;
+    insert into public.scan_inv (id, day, no, by, n, q, list, fix) values (v_id, v_day, (select coalesce(max(i.no), 0) + 1 from public.scan_inv i where i.day = v_day), m.name,
+      (select count(distinct (v ->> 'c', v ->> 'o')) from jsonb_array_elements(v_list) v), (select coalesce(sum((v ->> 'q')::integer), 0) from jsonb_array_elements(v_list) v), v_list, v_fix) returning * into f;
+    insert into public.scan_inv_label (label, day, items) select x.id, x.d, x.it from jsonb_to_recordset(v_all) x(id text, d date, k text, it jsonb) where x.k in ('new', 'fix')
+      on conflict (label) do update set day = excluded.day, items = excluded.items, at = now();
+  end if;
+  return jsonb_build_object('id', f.id, 'day', f.day, 'no', f.no, 'at', f.at, 'by', f."by", 'n', f.n, 'q', f.q, 'list', f.list, 'fix', f.fix);
+end $$;
+revoke execute on function public.ord_inv(jsonb) from public, anon;
+grant execute on function public.ord_inv(jsonb) to authenticated;
 
 -- ลบข้อมูลลูกค้าทุกคืน 03:15 น. แม้วันนั้นไม่มีใครวางไฟล์ (pg_cron เปิดไว้แล้วใน team-server.sql)
 do $$

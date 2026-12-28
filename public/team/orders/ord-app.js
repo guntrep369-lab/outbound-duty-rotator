@@ -4,14 +4,15 @@
  * บนลงล่าง: ขนส่ง 4 เจ้า เหลือกี่ออเดอร์ รถมากี่โมง → แท็บตามสถานะ → ตาราง 1 ออเดอร์ 1 แถว · กดแถว = แผ่นรายละเอียด · ติ๊กหลายแถว = แถบทำทีเดียว
  * ช่องค้นหารับทั้งเลขเดียว ชื่อ เบอร์ และวางข้อความแชททั้งก้อน (จับเลขเอง ติ๊กให้) · ไม่มีใครต้องพิมพ์เลขออเดอร์เอง
  * แท็บ ต้องจัดการ: เรื่องของฝั่งตัวเองขึ้นก่อน ปุ่มอยู่ในแถว · คลังทำแทนโลจิสได้ทุกเรื่อง (ไม่ต้องรอใคร)
- * ลิงก์: #need · #find=เลข · #in=เวลาที่ไฟล์เข้า · #car=ขนส่ง
+ * จบงาน: ปุ่ม ส่ง Inventory = ไฟล์ตัดสต๊อก (ord-inv.js) · หัวหน้าให้ออเดอร์ผ่านโดยไม่ยิงได้ (ผ่านเลย)
+ * ลิงก์: #need · #inv · #find=เลข · #in=เวลาที่ไฟล์เข้า · #car=ขนส่ง
  */
 (function (G) {
   'use strict';
 
   const C = G.ScanCore, O = G.OrdCore, E = G.OrdEdit, V = G.ScanView, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60;
   const st = { day: '', car: '', view: 'all', q: '', sel: new Set(), more: STEP, open: '', from: '' };
-  let A = null, P = null, W = null, Fm = null, fx = null, job = null, tale = null, found = null, qt = 0;
+  let A = null, P = null, W = null, Fm = null, Iv = null, fx = null, job = null, tale = null, found = null, qt = 0;
 
   const tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', files = (h) => '../files/' + G.TeamGate.q() + (h || ''), by = (k) => A.view().by.get(k), dm = (d) => (d ? C.dm(d) : 'ยังไม่รู้วัน'), left = (m) => (m >= 60 ? Math.floor(m / 60) + ' ชม. ' : '') + (m % 60 || m < 60 ? (m % 60) + ' นาที' : '');
   const its = (l) => l.map((i) => esc(i.n) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '')).join(' · '), day = () => st.day || A.today(), isVan = () => st.car === O.VAN && !st.q && !st.from && A.can.see, ISO = (o, iso) => { const t = Date.parse(iso); return Date.parse(o.in_at) === t || (!!o.hold && Math.abs(Date.parse(o.at0) - t) < 2000); };
@@ -39,7 +40,7 @@
   function stat(o) {
     if (o.live && o.mod && o.ed.f.i && o.need.some((n) => n.k === 'chg')) return ['wr', 'แก้หลังแพ็ก รอหัวหน้าคลัง', '']; const why = o.need.length && o.live ? o.need[0].t : '', w = o.who ? o.who + (o.when ? ' ' + o.when : '') : '';
     switch (o.st) {
-      case 'done': return ['ok', 'แพ็กแล้ว ' + (C.dayOf(o.at) === A.today() ? '' : C.dm(C.dayOf(o.at)) + ' ') + C.hm(o.at), why]; case 'cancel': return [o.need.some((n) => n.k === 'pull') ? 'bad' : '', o.ghost ? 'แจ้งยกเลิกไว้ก่อน' : 'ยกเลิก', w]; case 'post': return ['wr', (o.ghost ? 'แจ้งเลื่อนไว้ก่อน ' : 'เลื่อนไป ') + dm(o.to), w];
+      case 'done': return ['ok', (o.pass ? 'หัวหน้าให้ผ่าน ' : 'แพ็กแล้ว ') + (C.dayOf(o.at) === A.today() ? '' : C.dm(C.dayOf(o.at)) + ' ') + C.hm(o.at), why || o.pwhy]; case 'cancel': return [o.need.some((n) => n.k === 'pull') ? 'bad' : '', o.ghost ? 'แจ้งยกเลิกไว้ก่อน' : 'ยกเลิก', w]; case 'post': return ['wr', (o.ghost ? 'แจ้งเลื่อนไว้ก่อน ' : 'เลื่อนไป ') + dm(o.to), w];
       case 'hold': return ['bad', 'พักไว้', why]; case 'stop': return ['bad', 'หยุดรอเลือก', why]; case 'data': return ['bad', 'ข้อมูลไม่ครบ', o.need.length ? o.need[0].t : '']; case 'erp': return ['', 'JST', 'ขึ้นใบงานคนรถ'];
       default: return o.part ? ['cu', 'แพ็กแล้ว ' + o.ok + '/' + o.n, why] : o.busy ? ['cu', 'กำลังแพ็ก', why] : o.over ? ['wr', 'ค้างจาก ' + C.dm(o.day), why] : ['', 'ยังไม่แพ็ก', why];
     }
@@ -111,16 +112,16 @@
   const chosen = () => Array.from(st.sel).map(by).filter(Boolean);
   function pick() {
     const s = chosen(); if (!s.length) return ''; const b = (a, t, n, c) => (n ? btn(a, t + (n < s.length ? ' ' + n : ''), '', 'sm' + (c || '')) : '');
-    return '<div class="pick" role="region" aria-label="ออเดอร์ที่เลือก"><b>เลือก ' + s.length + ' ออเดอร์</b>' + (A.can.print ? b('print', ic('print') + 'พิมพ์', s.filter((o) => o.live && o.car !== 'KEX' && o.lab.k).length, ' pri') : '') + (A.can.tell ? b('post', 'เลื่อนส่ง', s.filter(canPost).length) + b('cancel', 'ยกเลิก', s.filter(canCancel).length) + b('back', A.own ? 'กลับมาส่ง' : 'ขอกลับมาส่ง', s.filter(canBack).length) : '') + (A.can.fix ? b('car2', 'เปลี่ยนรถ', s.filter(car1).length) : '') + btn('copy', 'คัดลอกเลข') + '<button type="button" class="x" data-a="clear" aria-label="เลิกเลือก">' + ic('x') + '</button></div>';
+    return '<div class="pick" role="region" aria-label="ออเดอร์ที่เลือก"><b>เลือก ' + s.length + ' ออเดอร์</b>' + (A.can.print ? b('print', ic('print') + 'พิมพ์', s.filter((o) => o.live && o.car !== 'KEX' && o.lab.k).length, ' pri') : '') + (A.can.tell ? b('post', 'เลื่อนส่ง', s.filter(canPost).length) + b('cancel', 'ยกเลิก', s.filter(canCancel).length) + b('back', A.own ? 'กลับมาส่ง' : 'ขอกลับมาส่ง', s.filter(canBack).length) : '') + (A.can.fix ? b('car2', 'เปลี่ยนรถ', s.filter(car1).length) : '') + b('pass', 'ผ่านเลย', s.filter(canPass).length) + btn('copy', 'คัดลอกเลข') + '<button type="button" class="x" data-a="clear" aria-label="เลิกเลือก">' + ic('x') + '</button></div>';
   }
-  const canPost = (o) => o.st !== 'cancel' && o.st !== 'erp' && !o.ghost && o.st !== 'stop', canCancel = (o) => o.st !== 'cancel' && o.st !== 'erp' && !o.ghost, canBack = (o) => (o.st === 'cancel' || o.st === 'post') && (A.own || !o.need.some((n) => n.k === 'ask'));
+  const canPost = (o) => o.st !== 'cancel' && o.st !== 'erp' && !o.ghost && o.st !== 'stop', canCancel = (o) => o.st !== 'cancel' && o.st !== 'erp' && !o.ghost, canBack = (o) => (o.st === 'cancel' || o.st === 'post') && (A.own || !o.need.some((n) => n.k === 'ask')), canPass = (o) => A.head && o.left && o.st !== 'stop' && o.st !== 'data';
 
   /* ══ แผ่นรายละเอียด ══ */
   function drawer() {
     const o = st.open && by(st.open); if (!o) return ''; if (Fm.on(o.k)) return Fm.html(); const s = stat(o), k = ' data-k="' + esc(o.k) + '"', c = A.can.see ? O.cust(o) : [], old = o.L.filter((u) => !o.use.includes(u) && !(u.st === 'cancel' && o.use.some((v) => v.code === u.code))), done = o.L.some((u) => u.st === 'done'), tl = story(o), ce = E.can(o), log = ((o.ed && o.ed.log) || []).slice().reverse();
-    const box = (b, i) => '<div class="bx"><div class="row"><b style="font-weight:600">' + (b.t ? esc(b.t) : '1 กล่อง') + '</b><span class="mu">' + (b.z ? 'ใส่กล่อง ' + esc(b.z) : '') + (b.u.st === 'done' ? ' <span class="ok">แพ็กแล้ว ' + C.hm(b.u.at) + '</span>' : b.u.open ? ' กำลังแพ็ก' : '') + (b.u.carton ? ' ใช้กล่อง ' + esc(b.u.carton) : '') + '</span></div>' + b.items.map((x) => '<p><span>' + esc(x.n) + '<small class="mu c">' + esc(V.cd(x.s)) + '</small></span><b>×' + x.q + '</b></p>').join('') + (o.trk.length > 1 ? '<small class="mu c">' + esc(b.u.code) + '</small>' : '') + '</div>';
+    const box = (b, i) => '<div class="bx"><div class="row"><b style="font-weight:600">' + (b.t ? esc(b.t) : '1 กล่อง') + '</b><span class="mu">' + (b.z ? 'ใส่กล่อง ' + esc(b.z) : '') + (b.u.st === 'done' ? ' <span class="ok">' + (A.own && C.passed(b.u) ? 'ผ่าน ไม่ได้ยิง ' : 'แพ็กแล้ว ') + C.hm(b.u.at) + '</span>' : b.u.open ? ' กำลังแพ็ก' : '') + (b.u.carton ? ' ใช้กล่อง ' + esc(b.u.carton) : '') + '</span></div>' + b.items.map((x) => '<p><span>' + esc(x.n) + '<small class="mu c">' + esc(V.cd(x.s)) + '</small></span><b>×' + x.q + '</b></p>').join('') + (o.trk.length > 1 ? '<small class="mu c">' + esc(b.u.code) + '</small>' : '') + '</div>';
     return '<div class="dr" role="dialog" aria-label="ออเดอร์ ' + esc(o.so) + '"><header><div><span class="c">' + esc(o.so) + '</span><br>' + tag(s[0], esc(s[1])) + (edited(o) ? ' ' + tag('', 'แก้แล้ว') : '') + ' <span class="mu">' + esc([o.car, o.truck && (E.show(G.TruckRead.carsOf(o.truck)) || o.truck), o.day !== A.today() && 'ส่ง ' + C.dm(o.day)].filter(Boolean).join(' · ')) + (o.trk.length ? '<br><span class="c">' + esc(o.trk.slice(0, 3).join(' ')) + (o.trk.length > 3 ? ' …' : '') + '</span>' : '') + (o.con ? '<br>เลขงาน ' + esc(o.con) : '') + '</span></div><button type="button" class="x" data-a="shut" aria-label="ปิด">' + ic('x') + '</button></header>' +
-      '<div class="act row">' + (o.live && ['no', 'old', 'ok'].includes(o.lab.k) && (o.car === O.VAN ? A.can.van : A.can.best) ? btn('print1', ic('print') + 'พิมพ์ใบปะหน้า', k, 'sm pri') + btn('look', 'ดูใบ', k) : '') + (A.can.fix && (ce.items || ce.who || ce.truck) ? btn('edit', 'แก้ไข', k) : '') + (A.can.tell ? (canPost(o) ? btn('post', 'เลื่อนส่ง', k) : '') + (canCancel(o) ? btn('cancel', 'ยกเลิก', k) : '') + (canBack(o) ? (o.ghost ? (A.own ? btn('unghost', 'ไม่ต้องจำแล้ว', k) : '') : btn('back', A.own ? 'กลับมาส่ง' : 'ขอกลับมาส่ง', k)) : '') : '') + (A.lead && o.live && (o.part || o.st === 'done') ? btn('reset', 'ให้ตรวจใหม่', k) : '') + '</div>' +
+      '<div class="act row">' + (o.live && ['no', 'old', 'ok'].includes(o.lab.k) && (o.car === O.VAN ? A.can.van : A.can.best) ? btn('print1', ic('print') + 'พิมพ์ใบปะหน้า', k, 'sm pri') + btn('look', 'ดูใบ', k) : '') + (A.can.fix && (ce.items || ce.who || ce.truck) ? btn('edit', 'แก้ไข', k) : '') + (A.can.tell ? (canPost(o) ? btn('post', 'เลื่อนส่ง', k) : '') + (canCancel(o) ? btn('cancel', 'ยกเลิก', k) : '') + (canBack(o) ? (o.ghost ? (A.own ? btn('unghost', 'ไม่ต้องจำแล้ว', k) : '') : btn('back', A.own ? 'กลับมาส่ง' : 'ขอกลับมาส่ง', k)) : '') : '') + (A.lead && o.live && (o.part || o.st === 'done') ? btn('reset', 'ให้ตรวจใหม่', k) : '') + (canPass(o) ? btn('pass', 'ผ่านเลย', k) : '') + '</div>' +
       o.need.map((n) => '<section class="ask"><b class="bad">' + esc(n.t) + '</b><br>' + esc(n.d) + '<div class="row" style="margin-top:8px">' + doit(o, n) + '</div></section>').join('') + (s[2] && !o.need.length ? '<section>' + esc(s[2]) + '</section>' : '') +
       (o.bx.length ? '<section><h3>' + (o.bx.length > 1 ? o.bx.length + ' กล่อง ต้องไปด้วยกัน' : 'ของในกล่อง') + '</h3>' + o.bx.map(box).join('') + '</section>' : o.items.length ? '<section><h3>ของ</h3><div class="bx">' + o.items.map((x) => '<p><span>' + esc(x.n) + (x.s ? '<small class="mu c">' + esc(V.cd(x.s)) + '</small>' : '') + '</span><b>' + (x.q ? '×' + x.q : '?') + '</b></p>').join('') + '</div></section>' : '') +
       (c.length ? '<section><h3>ผู้รับ</h3>' + c.map((x) => '<p class="to"><b>' + esc(x.cust || 'ไม่มีชื่อ') + '</b> ' + x.phones.map((t) => '<a href="tel:' + esc(t.replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a>').join(' ') + '<br>' + esc(x.addr || 'ไม่มีที่อยู่') + (x.at ? '<br>นัด ' + esc(x.at) : '') + (x.cod ? '<br><b>เก็บเงินปลายทาง ' + x.cod.toLocaleString('en-US') + ' บาท</b>' : '') + x.pays.concat(x.notes).map((t) => '<br>' + esc(t)).join('') + '</p>').join('') + '</section>' : '') +
@@ -133,7 +134,7 @@
     const l = [], add = (t, h) => { if (t) l.push({ t, h }); }, at = o.use.length ? o.use.map((u) => u.in_at).sort((a, b) => Date.parse(a) - Date.parse(b))[0] : o.in_at, h = A.hist.find((x) => x.n && Date.parse(x.n.in) === Date.parse(at)), mine = tale && tale.k === o.k && tale.ev;
     if (!o.ghost) add(at, 'เข้าจากไฟล์' + (h ? ' ' + esc(h.name) + (h.by ? ' ' + esc(h.by) : '') : '')); if (o.lab.k === 'ok') add(o.lab.at, 'พิมพ์ใบปะหน้าแล้ว' + (A.own && o.lab.by ? ' ' + esc(o.lab.by) : ''));
     (o.notes || []).forEach((n) => { if (mine && n.ids.length && n.act !== 'back') return; add(n.at, esc(n.own ? (A.own && n.who !== 'คลัง' ? n.who : 'คลัง') : 'โลจิส ' + n.who.replace(/^โลจิส\s*/, '')) + ' แจ้ง' + ({ cancel: 'ยกเลิก', post: 'เลื่อนไป ' + dm(n.to), back: 'ขอกลับมาส่ง' }[n.act] || '') + (n.ids.length ? '' : n.act === 'back' ? '' : ' ก่อนไฟล์เข้า')); });
-    if (mine) { let p = null; mine.forEach((e) => { if (e.k === 'clip' || e.k === 'close' || (e.x && e.x.src === 'edit')) return; if (p && e.k === 'ok' && !e.no && p.k === 'ok' && !p.no && p.s === e.s && p.st === e.st) { p.n += e.n || 1; p.o.h = p.w + ' ×' + p.n; return; } const w = V.what(e) + (e.s && e.k !== 'nolabel' ? ' ' + esc(e.k === 'unknown' ? e.s : V.nm(A.db, e.s)) : '') + (e.x && e.x.to ? ' ' + dm(e.x.to) : '') + (e.sn ? ' <span class="mu">' + esc(e.sn) + '</span>' : ''), x = { t: e.t, h: w }; l.push(x); p = { k: e.k, s: e.s, st: e.st, no: e.no, n: e.n || 1, w, o: x }; }); }
+    if (mine) { let p = null; mine.forEach((e) => { if (e.k === 'clip' || e.k === 'close' || (e.x && e.x.src === 'edit')) return; if (p && e.k === 'ok' && !e.no && p.k === 'ok' && !p.no && p.s === e.s && p.st === e.st) { p.n += e.n || 1; p.o.h = p.w + ' ×' + p.n; return; } const w = V.what(e) + (e.s && e.k !== 'nolabel' ? ' ' + esc(e.k === 'unknown' ? e.s : V.nm(A.db, e.s)) : '') + (e.x && e.x.to ? ' ' + dm(e.x.to) : '') + (e.k === 'pass' && e.x && e.x.why ? ' ' + esc(e.x.why) : '') + (e.sn ? ' <span class="mu">' + esc(e.sn) + '</span>' : ''), x = { t: e.t, h: w }; l.push(x); p = { k: e.k, s: e.s, st: e.st, no: e.no, n: e.n || 1, w, o: x }; }); }
     else o.use.forEach((u, i) => { if (u.st === 'done' && u.at) add(u.at, 'แพ็กเสร็จ' + (o.n > 1 ? ' กล่อง ' + (i + 1) + '/' + o.n : '')); });
     return l.sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   }
@@ -150,7 +151,7 @@
   }
   function paint() {
     A.state(); if (A.missing()) { put('o-list', '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'); return; } if (!A.ready()) return;
-    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); const r = rows(); days(); put('o-tiles', tiles(base())); put('o-note', notes(r) + vanAsk()); put('o-list', list(r)); put('o-pick', pick()); put('o-dr', drawer()); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; P.draw();
+    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); const r = rows(); days(); put('o-tiles', tiles(base())); put('o-note', notes(r) + (st.from || st.q || day() !== A.today() ? '' : Iv.strip()) + vanAsk()); put('o-list', list(r)); put('o-pick', pick()); put('o-dr', drawer()); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; $('o-inv').hidden = !A.can.act; P.draw();
   }
   function vanAsk() { if (!isVan()) return ''; const l = P.issues().filter((x) => x.l.length && !['phone', 'addr'].includes(x.k)); return l.length ? '<details class="strip wr"><summary><b>รถบริษัท เรื่องที่ควรดู ' + l.length + '</b></summary>' + l.map((x) => '<p>' + esc(x.t) + ' <span class="c" style="white-space:normal">' + x.l.slice(0, 12).map(esc).join(' ') + (x.l.length > 12 ? ' …' : '') + '</span></p>').join('') + '</details>' : ''; }
 
@@ -159,6 +160,16 @@
   const plus = (n) => C.dayOf(Date.parse(A.today() + 'T12:00:00+07:00') + n * 864e5);
   function askPost(l, miss) { job = { l, miss: miss || null }; const n = miss ? miss.length : l.length; A.dlg((miss ? 'จำไว้ เลื่อนส่ง ' + n + ' เลข' : 'เลื่อนส่ง ' + n + ' ออเดอร์'), (miss ? '' : codes(l) + packed(l)) + '<div class="row">' + [['พรุ่งนี้ ' + C.dm(plus(1)), plus(1)], ['มะรืน ' + C.dm(plus(2)), plus(2)], ['ยังไม่รู้วัน', '']].map((x) => btn('dopost', x[0], ' data-t="' + x[1] + '"', 'big')).join('') + '</div><label class="row mu" style="margin-top:14px">วันอื่น <input type="date" class="inp" id="o-to" min="' + plus(1) + '" max="' + plus(90) + '"></label>'); }
   function askCancel(l) { job = { l, miss: null }; A.dlg('ยกเลิก ' + l.length + ' ออเดอร์', codes(l) + packed(l) + '<div class="row">' + btn('docancel', 'ยืนยันยกเลิก', '', 'big pri') + btn('dx', 'ไม่ยกเลิก', '', 'big') + '</div>'); }
+  /** หัวหน้าให้ผ่านโดยไม่ยิง · เหตุผลแรก (ทดลองระบบ) ไม่เข้าไฟล์ส่ง Inventory */
+  function askPass(l, skip) {
+    job = { l }; const h = l.filter((o) => o.st === 'hold').length;
+    A.dlg('ให้ผ่าน ' + l.length + ' ออเดอร์ โดยไม่ยิงตรวจ', codes(l) + (h ? '<p class="bad"><b>พักไว้อยู่ ' + h + ' ออเดอร์</b> เช็กว่าของครบแล้ว</p>' : '') + (skip ? '<p class="mu">อีก ' + skip + ' ออเดอร์ข้อมูลยังไม่ครบ หรือรอเลือกใบ ผ่านไม่ได้</p>' : '') + '<p>ขึ้นเป็นแพ็กแล้ว ทุกเครื่องเลิกรอยิง เลือกเหตุผล</p><div class="pl">' + C.PASS.map((w, i) => '<button type="button" class="btn" data-a="dopass" data-w="' + w + '"><span>' + w + '</span><small class="mu">' + (i ? 'อยู่ในไฟล์ส่ง Inventory' : 'ไม่อยู่ในไฟล์ส่ง Inventory') + '</small></button>').join('') + '</div>');
+  }
+  function pass(l, w) {
+    A.shut(); const L = [], back = [];
+    l.forEach((o) => o.use.filter((u) => u.st !== 'done' && u.st !== 'cancel').forEach((u) => { if (u.st === 'post') L.push(['due', u.id]); L.push(['pass', u.id, { x: { why: w } }]); back.push(['reset', u.id]); if (u.st === 'post') back.push(was(u)); if (u.st === 'hold') back.push(['open', u.id], ['hold', u.id, { x: { why: u.why } }]); }));
+    return emit(L, 'ให้ผ่าน ' + l.length + ' ออเดอร์แล้ว', back);
+  }
   const chunk = async (l, f) => { for (let i = 0; i < l.length; i += 100) if (!await f(l.slice(i, i + 100))) return false; return true; };
   const SAID = { stop: 'หยุดทัน', pull: 'แพ็กแล้ว คลังต้องดึงกล่องออก', wait: 'จำไว้ หยุดให้ตอนไฟล์เข้า', ask: 'ขอกลับมาส่งแล้ว รอคลังรับ', same: 'แจ้งไว้แล้ว', sent: 'ส่งไปแล้ว ยกเลิกไม่ทัน', live: 'ยังส่งตามปกติอยู่แล้ว', none: 'ไม่มีในระบบ' };
   /** โลจิสแจ้ง: ฐานตอบทีละเลขว่าหยุดทันไหม */
@@ -207,6 +218,7 @@
     vjob: (d) => { const t = P.vans()[d.k]; if (!t) return; const s = new Set(t.stops.reduce((a, x) => a.concat(x.orders.map((u) => C.up(u.so))), [])); P.ask(base().filter((o) => o.car === O.VAN && s.has(o.so))); }, vline: async (d) => { const M = P.vans(), t = M[d.k]; if (!t || !await P.told(t)) return; paint(); if (!d.n) return; const n = Object.keys(M).find((k) => k !== d.k && !(P.van(M[k]).line || [])[1]); if (n) vanDlg(n); else A.shut(); }, van: (d) => vanDlg(d.k), vsee: (d) => { const t = P.vans()[d.k]; if (t) P.paper(t); },
     copy: () => { const l = chosen(); A.copy(l.map((o) => o.so + (o.trk.length ? '\t' + o.trk.join(' ') : '')).join('\n'), 'คัดลอก ' + l.length + ' เลขแล้ว'); }, copy1: (d) => A.copy(d.k),
     post: (d) => { const l = of(d).filter(canPost); if (l.length) askPost(l); }, cancel: (d) => { const l = of(d).filter(canCancel); if (l.length) askCancel(l); }, back: (d) => back(of(d).filter(canBack)), dopost: (d) => change('post', job.l, d.t, job.miss), docancel: () => change('cancel', job.l, ''),
+    pass: (d) => { const s = of(d), l = s.filter(canPass); if (l.length) askPass(l, s.filter((o) => o.live && (o.st === 'stop' || o.st === 'data')).length); }, dopass: (d) => pass(job.l, d.w),
     later: (d) => { const f = O.find(A.view().list, st.q), l = f ? f.miss.filter((c) => /^[A-Z0-9][A-Z0-9/_.#-]{3,59}$/.test(c)) : []; if (!l.length) return; if (d.k === 'post') askPost([], l); else change('cancel', [], '', l); },
     unghost: (d) => { const n = by(d.k).ghost; note({ op: 'undo', b: n.b, c: n.c }, 'ลบแล้ว ไม่หยุดออเดอร์นี้').then(() => { st.open = ''; A.stale(); paint(); }); },
     car2: (d) => { const g = d.k ? O.vans(base().filter((o) => o.car === O.VAN && (o.live || o.st === 'erp'))).find((x) => x.key === d.k) : null; Fm.askMove((g ? g.list : chosen()).filter(car1), d.k); },
@@ -222,7 +234,7 @@
   function search(v, tick) { st.q = v.trim(); st.more = STEP; found = null; if (!st.q) { paint(); return; } const f = O.find(A.view().list, st.q); if (tick && f && f.many) { st.sel.clear(); f.hit.forEach((o) => { if (o.st !== 'erp') st.sel.add(o.k); }); } paint(); }
   function events() {
     D.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a] || Fm.act[b.dataset.a] || P.act[b.dataset.a] || W.act[b.dataset.a]; if (f && b.type !== 'checkbox') f(b.dataset, b); return; }
+      const b = e.target.closest && e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a] || Fm.act[b.dataset.a] || P.act[b.dataset.a] || W.act[b.dataset.a] || Iv.act[b.dataset.a]; if (f && b.type !== 'checkbox') f(b.dataset, b); return; }
       const r = e.target.closest && e.target.closest('tr[data-o]'); if (r && e.target.type !== 'checkbox' && !(e.target.closest('td.k')) && !String(G.getSelection() || '')) ACT.open({ k: r.dataset.o }); else if (r && e.target.closest('td.k') && e.target.type !== 'checkbox') { const c = r.querySelector('input'); if (c) c.click(); }
     });
     D.addEventListener('change', (e) => {
@@ -239,13 +251,14 @@
     D.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg').open && !$('o-see').open) { if (st.open) ACT.shut(); else if (st.q && D.activeElement === $('o-q')) q0(); } if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !$('dlg').open) { e.preventDefault(); $('o-q').focus(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('#dlg') && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
   }
   function route() {
-    const h = G.location.hash, m = /^#(find|in|car)=(.+)$/.exec(h); if (h === '#need') { st.view = 'need'; st.from = ''; } if (!m) return; const v = decodeURIComponent(m[2]);
+    const h = G.location.hash, m = /^#(find|in|car)=(.+)$/.exec(h); if (h === '#need') { st.view = 'need'; st.from = ''; } if (h === '#inv' && A.can.act) Iv.open(); if (!m) return; const v = decodeURIComponent(m[2]);
     if (m[1] === 'find') { $('o-q').value = v; st.q = v; const f = O.find(A.view().list, v); if (f && f.hit.length === 1) st.open = f.hit[0].k; } else if (m[1] === 'in' && !isNaN(Date.parse(v))) { st.from = v; st.view = 'all'; } else if (m[1] === 'car' && O.CARS.includes(v)) st.car = v;
   }
 
   async function boot(x) {
     A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else if (P) paint(); } }); P = G.OrdDocs.create(A, { day, list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, done: () => { A.stale(); paint(); } });
     Fm = G.OrdForm.create(A, { by, dOf: P.dOf, list: () => A.view().list, paint: (all) => { if (all) st.sel.clear(); A.stale(); paint(); }, show: (k) => { st.open = k; paint(); } });
+    { const n = (k) => { const t = A.today(); return O.tile(A.view().list.filter((o) => O.on(o, t, t)), '')[k]; }; Iv = G.OrdInv.create(A, { left: () => n('left'), done: () => n('done'), paint }); }
     W = G.OrdClip.create(A, { paint, open: (k) => { st.open = k; tale = null; paint(); } }); if (A.can.act) setTimeout(() => G.ScanClip.sweep(A.api), 6000);
     $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); G.addEventListener('hashchange', () => { route(); paint(); });
     if (!A.ready() && !A.missing()) put('o-list', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');

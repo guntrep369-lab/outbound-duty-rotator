@@ -50,13 +50,14 @@ body{margin:0}
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>ออเดอร์ทุกขนส่งที่เดียว กดแถวดูรายละเอียด ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว ·
             ช่องค้นหาวางข้อความแชททั้งก้อนได้ ระบบจับเลขออเดอร์แล้วติ๊กให้ · ต้องจัดการ = เรื่องที่รอคนกด ·
-            ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง</p>
+            ส่ง Inventory = ไฟล์ Excel ของที่แพ็กครบแล้ว กดกี่รอบของก็ไม่ซ้ำ · ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง</p>
         </div>
       </div>
       <select id="o-day" class="day" aria-label="วันที่ส่ง"></select>
       <label class="find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input id="o-q" type="search" placeholder="ค้นหา หรือวางเลขหลายเลข ทั้งแชทก็ได้" aria-label="ค้นหาออเดอร์" autocomplete="off" spellcheck="false" maxlength="20000"></label>
       <span class="sp"></span>
       <span id="o-state" class="od-state"></span>
+      <button type="button" id="o-inv" class="btn" data-a="inv" hidden>ส่ง Inventory</button>
       <a id="o-send" class="btn pri" href="../files/" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>วางไฟล์</a>
     </div>
   </div>
@@ -99,6 +100,7 @@ body{margin:0}
 <script src="ord-docs.js"></script>
 <script src="ord-clip.js"></script>
 <script src="ord-form.js"></script>
+<script src="ord-inv.js"></script>
 <script src="ord-app.js"></script>
 </body>
 </html>

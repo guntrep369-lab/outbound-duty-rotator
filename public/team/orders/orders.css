@@ -298,3 +298,11 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
 /* เมนูล่างบังท้ายแผ่น 96px: ปิดช่องใต้แถบบันทึกไม่ให้ของข้างหลังลอดออกมา */
 @media (max-width:1023px){.od .dr .fd::after{content:'';position:absolute;left:0;right:0;top:100%;height:96px;background:var(--wms-surface)}}
 @media (max-width:760px){.od .btn.sq{width:42px;height:42px}.od .ei .x{width:42px;height:42px}}
+/* ── ไฟล์ส่ง Inventory (ord-inv.js) ── */
+.od .iv{margin:4px 0 10px}.od .iv td{height:34px}.od .iv .n{text-align:right;font-variant-numeric:tabular-nums}.od .iv th:first-child,.od .iv td:first-child{width:auto;padding-left:10px}.od .iv .all td{font-weight:700;border-top:1px solid var(--wms-border2)}
+.od .ivf{margin:10px 0;padding:10px 14px;border:1px solid var(--wms-border);border-radius:10px}.od dialog .ivf p{margin:5px 0 0}
+.od .ivn{list-style:none;margin:10px 0 0;padding:0;font-size:13.5px;line-height:1.7}.od .ivh{font-size:13px;font-weight:600;color:var(--wms-muted);margin:18px 0 2px}.od .ivl .sp small{margin-left:6px}
+@media (max-width:760px){.od .od-headrow .find{flex:1 1 60%}.od .od-headrow #o-inv{order:10}}
+.od .od-headrow .mod-title{flex:none}@media (min-width:761px) and (max-width:1240px){.od .od-headrow .od-state.ok{display:none}}
+@media (max-width:374px){.od .od-headrow .mod-title .ic{display:none}}
+.od .dr header .c{white-space:normal;overflow-wrap:anywhere}

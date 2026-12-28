@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const team = path.resolve(__dirname, '../../public/team'), read = (f) => fs.readFileSync(path.join(team, f), 'utf8'), bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const base = read('orders/ord-base.js'), fix = read('orders/ord-fix.js'), docs = read('orders/ord-docs.js'), css = read('orders/orders.css'), form = read('orders/ord-form.js');
+const base = read('orders/ord-base.js'), fix = read('orders/ord-fix.js'), docs = read('orders/ord-docs.js'), css = read('orders/orders.css'), form = read('orders/ord-form.js'), inv = read('orders/ord-inv.js');
 const PAGE = {
-  orders: { html: read('orders/index.html'), js: read('orders/ord-app.js') + form, all: base + fix + docs + form + read('orders/ord-app.js'), last: 'ord-app.js', first: '../scan/scan-core.js' },
+  orders: { html: read('orders/index.html'), js: read('orders/ord-app.js') + form + inv, all: base + fix + docs + form + inv + read('orders/ord-app.js'), last: 'ord-app.js', first: '../scan/scan-core.js' },
   files: { html: read('files/index.html'), js: read('files/files-app.js'), all: base + fix + read('files/files-app.js'), last: 'files-app.js', first: '../scan/scan-core.js' },
 };
 const every = Object.keys(PAGE), src = base + fix + docs + PAGE.orders.js + PAGE.files.js + read('orders/ord-core.js') + read('orders/ord-edit.js') + read('files/ord-read.js');

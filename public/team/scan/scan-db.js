@@ -22,6 +22,7 @@
  *   oload({id, name, dry, edit, labels, names, n, ords, add: [{s, n}] สินค้าใหม่}, rev) → delta + {sum} · ords[].ed = {f, x, t} · code P0409 = มีคนเพิ่งเปลี่ยนออเดอร์เดียวกัน · omark([{k, s}], rev) → delta · opdf({op: put | drop | get, id, name, pages, b}, rev) → delta | {id, name, b}
  * ขอคลิปแพ็กของ (scan-clip.js · team_v33_scan_clip):
  *   clipAsk({op: ask | drop, k: ขนส่ง|เลขออเดอร์}, rev) → เหมือน osync · osync มี clips: [{k, id, tok, at, by, exp, seen, c: [{i, l, lab, sn, f, s, t, u: ask | up | miss, url: [ทีละส่วน], why}]} | {k, off}] (โลจิสที่ไม่ได้ติ๊กไม่มีช่องนี้)
+ *   inv({op: see | make | get | skip, id}) → ไฟล์ส่ง Inventory ไปตัดสต๊อก (หน้าออเดอร์ · ord-inv.js · ผลดูที่ ord_inv ใน supabase/team.sql) ออเดอร์ที่แพ็กครบเข้าไฟล์ครั้งเดียว
  *   clipUp({op: up, id, i, z, url} | {op: miss, id, i, why}, rev) → delta · clipDue() → [ไฟล์ที่ไม่มีใครใช้แล้ว] · clipOpen(รหัสในลิงก์, {seen}) → {car, so, exp, c}
  *   files = ที่เก็บคลิปบนเว็บ {put(ชื่อ, ก้อน, ชนิด), sign(ชื่อ, วินาที) → ลิงก์, drop([ชื่อ])}
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
@@ -69,6 +70,7 @@
       clipAsk: (p, rev) => rpc('scan_clip_ask', { p, p_rev: rev || 0 }),
       clipUp: (p, rev) => rpc('scan_clip_up', { p, p_rev: rev || 0 }),
       clipDue: () => rpc('scan_clip_due', {}),
+      inv: (p) => rpc('ord_inv', { p }),
       files: {
         /* ชื่อซ้ำ = รอบก่อนขึ้นไปแล้วแต่เน็ตหลุดก่อนได้คำตอบ */
         put: async (name, blob, type) => { const r = await box().upload(name, blob, { contentType: type, upsert: false, cacheControl: '3600' }); if (r.error && !/exists|duplicate/i.test(r.error.message || '') && String(r.error.statusCode) !== '409') throw bad(r.error); },
@@ -83,7 +85,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], prune: '' }), pdfs = new Map();
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], IV: [], IL: {}, prune: '' }), pdfs = new Map();
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -211,11 +213,12 @@
       const E = { id: e.id, k: e.k, s, n, x, st, sn, t: iso(t) };
       if (!no && !l && (e.k === 'unknown' || e.k === 'nolabel') && s) bar(s, { kind: S.B[s] ? S.B[s].kind : e.k === 'nolabel' ? 'label' : 'item', sn, by: m.name, at: E.t }, rev);
       if (!no && u) {
-        if (C().LEAD.includes(e.k) && m.role === 'staff') no = 'role';
+        if ((C().LEAD.includes(e.k) && m.role === 'staff') || (C().HEAD.includes(e.k) && m.role !== 'head')) no = 'role';
         else {
           const was = JSON.stringify(u), old = u.chg;
           no = C().apply(u, E) || null;
-          if (e.k === 'done' && !no) u.who = m.name;
+          if ((e.k === 'done' || e.k === 'pass') && !no) u.who = m.name;
+          if (e.k === 'pass' && !no) u.why = u.why.slice(0, 60);
           if (!u.at) u.who = '';
           if (e.k === 'keep' && old) u.chg_no = old;
           if (e.k === 'reset' && !no) u.chg_no = null;
@@ -269,14 +272,14 @@
           if (o.st !== st) {
             k = 'set-' + st; sum[st === 'cancel' ? 'can' : 'post'].push(id);
             if (o.st === 'done' || C().have(o) > 0) { sum.pull.push(id); o.pull = true; }
-            o.st = st; o.why = ''; o.open = null; o.open_by = '';
+            o.st = st; if (!o.pull || !o.at) o.why = ''; o.open = null; o.open_by = '';
           }
           o.src = 'file'; o.to_day = to; o.re = null;
         } else if (C().dead(o)) {
           if (o.re) sum.re.push(id); else if (o.src === 'hand') sum.hand.push(id);
           else {
             sum.back.push(id); k = 'restore'; o.src = ''; o.to_day = null;
-            if (o.pull && o.at) o.st = 'done'; else { o.st = 'wait'; clear(); o.at = null; o.sn = ''; o.who = ''; o.carton = ''; }
+            if (o.pull && o.at) o.st = 'done'; else { o.st = 'wait'; clear(); o.why = ''; o.at = null; o.sn = ''; o.who = ''; o.carton = ''; }
             o.pull = false;
           }
         }
@@ -321,7 +324,7 @@
     }
     function pruneDay() {
       const now = clock(), d = C().dayOf(now); if (S.prune === d) return; const cut = now - (S.conf.keep || 90) * 864e5;
-      Object.keys(S.L).forEach((k) => { if (Date.parse(S.L[k].up_at) < cut && !S.L[k].pull) { delete S.L[k]; S.ev = S.ev.filter((e) => e.l !== k); } });
+      Object.keys(S.L).forEach((k) => { if (Date.parse(S.L[k].up_at) < cut && !S.L[k].pull) { delete S.L[k]; if (S.IL) delete S.IL[k]; S.ev = S.ev.filter((e) => e.l !== k); } });
       S.ev = S.ev.filter((e) => e.l || Date.parse(e.at) >= cut); S.F = S.F.filter((f) => Date.parse(f.at) >= cut);
       Object.keys(S.B).forEach((k) => { if (!S.B[k].sku && Date.parse(S.B[k].at) < now - 30 * 864e5) delete S.B[k]; });
       S.prune = d;
@@ -373,7 +376,23 @@
         const o = S.O[k], to = Object.keys(S.L).map((i) => S.L[i]).filter((l) => l.st === 'post' && l.to_day && l.car === o.car && (l.so === o.so || l.code === o.so)).reduce((a, l) => (l.to_day > a ? l.to_day : a), o.day);
         if (old(o, 30) || to < last) o.d = null; if (!o.d && (!o.hold || old(o, 30)) && old(o, 1) && (!o.ed || o.day < C().dayOf(now - 30 * 864e5))) delete S.O[k];
       });
-      S.PD = (S.PD || []).filter((f) => { if (old(f, 7)) { pdfDel(f.id); return false; } return true; }); Object.keys(S.PR).forEach((k) => { if (old(S.PR[k], 30)) delete S.PR[k]; }); asks().forEach((a) => { if (Date.parse(a.exp) < now - 60 * 864e5) delete S.AS[a.k]; });
+      S.PD = (S.PD || []).filter((f) => { if (old(f, 7)) { pdfDel(f.id); return false; } return true; }); Object.keys(S.PR).forEach((k) => { if (old(S.PR[k], 30)) delete S.PR[k]; }); asks().forEach((a) => { if (Date.parse(a.exp) < now - 60 * 864e5) delete S.AS[a.k]; }); S.IV = (S.IV || []).filter((f) => !old(f, 60));
+    }
+    /* ── ไฟล์ส่ง Inventory (กติกาเดียวกับ team_private.inv_list) ── */
+    const work = (t) => C().dayOf(t - 5 * 36e5), late = (a, b) => (a > b ? a : b), shift = (d, n) => C().dayOf(Date.parse(d + 'T12:00:00+07:00') + n * 864e5);
+    function invList() {
+      S.IV = S.IV || []; S.IL = S.IL || {}; const now = clock(), t = work(now), today = C().dayOf(now), from = S.IV.reduce((a, f) => (f.day < a ? f.day : a), S.IV.length ? '9999' : t), no = (l) => l.so || l.code, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), open = {}, hit = new Set();
+      const L = Object.keys(S.L).sort(rank).map((k) => S.L[k]); L.forEach((l) => { if (C().todo(l) || (l.st === 'post' && l.to_day && l.to_day <= today)) { const k = l.car + '|' + no(l); open[k] = open[k] && open[k] > l.day ? open[k] : l.day; } });
+      const out = L.map((l) => {
+        const h = S.IL[l.id]; if (h ? h.day <= shift(t, -45) : l.st !== 'done') return null; const d = l.at ? late(l.day, work(Date.parse(l.at))) : l.day, it = (l.st === 'cancel' || l.st === 'post') && !l.pull ? [] : l.st === 'done' && !l.chg ? l.items : h ? h.items : l.items;
+        const fresh = !h || (l.st === 'done' && (!h.items.length || (l.day > h.day && C().dayOf(l.at) > h.day && !S.ev.some((e) => e.l === l.id && (e.k === 'set-cancel' || e.k === 'set-post') && !e.no && e.at > h.at)))), x = { id: l.id, car: l.car, so: no(l), d: fresh ? d : h.day, it: clone(fresh ? l.items : it), was: fresh ? [] : clone(h.items) }, k = x.car + '|' + x.so;
+        x.k = !fresh ? (same(it, h.items) ? 'same' : 'fix') : d < from || (l.why === C().PASS[0] && d < t) ? 'old' : l.why === C().PASS[0] ? 'test' : l.chg ? 'chg' : d > t ? 'next' : open[k] && d >= open[k] ? 'part' : 'new'; x.g = k + '|' + (h ? h.day : ''); if (x.k === 'fix') hit.add(x.g); return x;
+      }).filter(Boolean); return out.filter((x) => x.k !== 'old' && (x.k !== 'same' || hit.has(x.g)));
+    }
+    /** รวมตามวัน ขนส่ง ออเดอร์ รหัส เรียงแบบเดียวกับฐาน */
+    function invSum(L, fix) {
+      const M = {}; L.forEach((x) => { const put = (l, f) => l.forEach((i) => { const k = [x.d, x.car, x.so, i.s].join('|'), r = M[k] || (M[k] = Object.assign({ d: x.d, c: x.car, o: x.so, s: i.s, n: (S.I[i.s] || {}).name || '', q: 0 }, fix ? { w: 0 } : {})); r[f] += i.q; }); if (fix) put(x.was, 'w'); put(x.it, 'q'); });
+      return Object.keys(M).map((k) => M[k]).filter((r) => !fix || r.w !== r.q).sort((a, b) => rank(a.d, b.d) || rank(a.c, b.c) || rank(a.o, b.o) || rank(a.s, b.s));
     }
 
     const api = {
@@ -429,6 +448,14 @@
       omark: async function (list, rev) {
         const m = await ordMe(['tag', 'truck']); if (!Array.isArray(list) || !list.length || list.length > 1000 || list.some((x) => !x || !/^(lab|slip|job|sign|line|diff):.{1,110}$/.test(x.k || '') || String(x.s || '').length > 40)) throw fail('ข้อมูลไม่ครบ');
         read(); S.rev++; S.PR = S.PR || {}; list.forEach((x) => { S.PR[x.k] = { k: x.k, s: String(x.s || ''), at: iso(clock()), by: m.who, rev: S.rev }; }); keep(); fire(); return odelta(rev);
+      },
+      inv: async function (p) {
+        p = p || {}; const m = await me(p.op === 'skip'), day = work(clock()), file = (f) => clone(f); if (!['see', 'make', 'get', 'skip'].includes(p.op) || ((p.op === 'make' || p.op === 'get') && !UUID.test(p.id || ''))) throw fail('ข้อมูลไม่ครบ'); read(); S.IV = S.IV || [];
+        const told = (l) => l.forEach((x) => { S.IL[x.id] = { day: x.d, items: x.it, at: iso(clock()) }; }); if (p.op === 'skip') { told(invList().filter((x) => x.k === 'new' && x.d < day)); keep(); }
+        const had = S.IV.find((f) => f.id === p.id); if (p.op === 'get' && !had) throw fail('ไฟล์นี้ถูกลบไปแล้ว'); if (had && (p.op === 'get' || p.op === 'make')) return file(had);
+        const L = invList(), of = (k) => L.filter((x) => k.includes(x.k)), many = (l) => new Set(l.map((x) => (x.car || x.c) + '|' + (x.so || x.o))).size, list = invSum(of(['new'])), fix = invSum(of(['fix', 'same']), true), no = S.IV.reduce((n, f) => (f.day === day && f.no > n ? f.no : n), 0) + 1;
+        if (p.op !== 'make') { const n = {}; ['new', 'next', 'chg', 'test', 'part'].forEach((k) => { n[k] = many(of([k])); }); return { day, no, list, fix, n, files: S.IV.slice().sort((a, b) => rank(b.day, a.day) || b.no - a.no).slice(0, 20).map((f) => ({ id: f.id, day: f.day, no: f.no, at: f.at, by: f.by, n: f.n, q: f.q, f: f.fix.length })) }; }
+        if (!list.length && !fix.length) throw fail('ยังไม่มีของใหม่ให้ส่ง'); const f = { id: p.id, day, no, at: iso(clock()), by: m.name, n: many(list), q: list.reduce((n, r) => n + r.q, 0), list, fix }; told(of(['new', 'fix'])); S.IV.push(f); keep(); fire(); return file(f);
       },
       clipAsk: async function (p, rev) {
         p = p || {}; const k = String(p.k || ''), now = clock(); if (!['ask', 'drop'].includes(p.op) || !/^[^|]{1,40}\|.{1,60}$/.test(k)) throw fail('ข้อมูลไม่ครบ');

@@ -371,7 +371,7 @@ describe('ตัวเลขของหัวหน้า', () => {
     expect(C.pile(x.db).find((p) => p.sku === 'BED5')).toMatchObject({ need: 3, got: 1, back: 1 });
   });
   it('ความเร็วทั้งทีม: ไม่ถึง 5 ใบยังไม่บอก · เพิ่งเริ่มงานไม่หารด้วยชั่วโมงเต็ม · ของเก่ากว่าชั่วโมงไม่นับ', () => {
-    const now = Date.parse('2026-12-25T05:00:00Z'), D = (n, from, sn) => Array.from({ length: n }, (_, k) => ({ st: 'done', at: new Date(now - (from - k) * 6e4).toISOString(), sn }));
+    const now = Date.parse('2026-12-25T05:00:00Z'), D = (n, from, sn) => Array.from({ length: n }, (_, k) => ({ st: 'done', items: [], got: {}, at: new Date(now - (from - k) * 6e4).toISOString(), sn }));
     expect(C.pace(D(4, 10, 'a'), now)).toMatchObject({ n: 4, hour: 0 }); expect(C.pace([], now)).toMatchObject({ n: 0, hour: 0 });
     expect(C.pace(D(10, 30, 'a').concat(D(10, 29, 'b')), now)).toEqual({ n: 20, st: 2, hour: 40, each: 20 }); expect(C.pace(D(6, 6, 'a'), now).hour).toBe(24);
     expect(C.pace(D(5, 90, 'a').concat(D(6, 60 - 1, 'a')), now).n).toBe(6);
