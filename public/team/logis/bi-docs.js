@@ -28,7 +28,7 @@
     const cod = !u.cod ? '' : n === 1 ? '<div class="cod">เก็บเงินปลายทาง <b>' + baht(u.cod) + '</b> บาท</div>' : '<div class="cod no">เก็บเงินที่กล่อง 1</div>';
     return '<section class="tk-lb bi"><div class="hd">' + logo() + '<div><small>ส่ง' + day(o.day) + '</small><b' + (u.so.length > 12 ? ' class="s"' : '') + '>' + esc(u.so) + '</b><span>' + esc(u.con) + '</span></div><div class="qr">' + (o.qr ? o.qr(p.no && p.no[n - 1] > 1 ? B().qr(u.so, p.no[n - 1], 2) : B().qr(u.so, n, p.n)) : '') + '</div></div>' +
       '<div class="bx"><div class="no"><small>กล่องที่</small><b>' + n + '<i>/' + p.n + '</i></b></div>' + side + '</div>' +
-      '<div class="to"><p><b>' + (esc(u.cust) || 'ไม่มีชื่อผู้รับ') + '</b></p><p class="tl">โทร <b>' + (esc(u.phones.join('  /  ')) || 'ไม่มีเบอร์') + '</b></p><p class="ad">' + (esc(u.addr) || 'ไม่มีที่อยู่ในไฟล์') + '</p></div>' +
+      '<div class="to"><p><b>' + (esc(u.cust) || 'ไม่มีชื่อผู้รับ') + '</b></p>' + (u.phones.length ? '<p class="tl">โทร <b>' + esc(u.phones.join('  /  ')) + '</b></p>' : '') + '<p class="ad">' + (esc(u.addr) || 'ไม่มีที่อยู่ในไฟล์') + '</p></div>' +
       '<div class="it"><table><tr><th>SKU</th><th>รายการ</th><th>จำนวน</th></tr>' + all.map((x) => '<tr><td><code>' + esc(x.s || '–') + '</code></td><td><p>' + esc(x.n) + '</p></td><td>' + (x.q || '?') + '</td></tr>').join('') + '</table></div>' +
       cod + (notes ? '<p class="nt"><b>หมายเหตุ</b> ' + esc(notes) + '</p>' : '') + '<div class="ft">' + (p.n > 1 ? 'ออเดอร์นี้มี ' + p.n + ' กล่อง ต้องไปด้วยกัน' : 'ออเดอร์นี้มีกล่องเดียว') + '</div></section>';
   }

@@ -50,6 +50,10 @@ describe('ใบปะหน้า', () => {
     const r = make(l, { pdfs, ords }); expect(['SO-K1', 'S1', 'S2', 'X1', 'X2', 'X3'].map((k) => lab(r.one(k)))).toEqual(['web', 'pdf', 'no', 'no', 'size', 'addr']); expect([ks(r.one('X2')), ks(r.one('X3'))]).toEqual([['size'], ['addr']]);
     expect(lab(make(l, { pdfs, cust: false }).one('X3'))).toBe('no');                 // ดูสถานะอย่างเดียว ไม่เห็นที่อยู่ = ไม่ฟ้องว่าขาด
   });
+  it('ไม่มีเบอร์โทร: ไฟล์ที่ไม่มีเบอร์ทั้งวันไม่เตือนทีละออเดอร์ · คนอื่นมีเบอร์แต่ใบนี้ไม่มี = เตือน', () => {
+    const l = [bi('X1'), bi('X2'), bi('X3')], no = { ...D, phones: [] }, go = (...d) => make(l, { ords: d.map((x, i) => ORD('Business Idea', 'X' + (i + 1), { d: x })) }).list.map((o) => ks(o).join());
+    expect(go(no, no, no)).toEqual(['', '', '']); expect(go(D, D, no)).toEqual(['', '', 'tel']); expect(go(D, no, no)).toEqual(['', '', '']); expect(lab(make(l, { ords: [ORD('Business Idea', 'X1', { d: no })] }).one('X1'))).toBe('no');
+  });
   it('พิมพ์แล้ว · ของหรือที่อยู่เปลี่ยนหลังพิมพ์ = ต้องพิมพ์ใหม่ · คนที่ไม่เห็นที่อยู่ไม่ฟ้องผิด', () => {
     const l = [bi('X1')], ords = [ORD('Business Idea', 'X1', { d: D })], m = mark(make(l, { ords }), 'X1'), go = (a, b, o) => make(a, { ords: b, prints: [m], ...o }).one('X1');
     expect(go(l, ords).lab).toMatchObject({ k: 'ok', at: m.at }); expect(lab(go([bi('X1', { items: [{ s: PIL, q: 3 }] })], ords))).toBe('old'); const moved = [ORD('Business Idea', 'X1', { d: { ...D, addr: 'ใหม่' } })]; expect(lab(go(l, moved))).toBe('old'); expect(lab(go(l, [], { cust: false }))).toBe('ok');

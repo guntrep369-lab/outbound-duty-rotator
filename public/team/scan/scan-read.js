@@ -441,5 +441,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { read, again, back, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK, NOLIST };
+  G.ScanRead = { items: itemsOf, SOFT, read, again, back, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, like, HEAD, PEOPLE, CARS, BYSO, TRUCK, NOLIST };
 })(typeof window !== 'undefined' ? window : globalThis);

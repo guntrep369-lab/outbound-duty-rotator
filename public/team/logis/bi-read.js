@@ -10,6 +10,10 @@
  * BiRead.issues(รายการ [{u, p}], lost) → [{k, bad, t, l}] · grid(รายการ) → ตารางที่ส่งต่อให้หน้ายิงตรวจ ไม่มีข้อมูลลูกค้า
  * BiRead.fill(ออเดอร์, people) เติมชื่อ เบอร์ ที่อยู่ ที่ขาด จากไฟล์อื่นที่เลขออเดอร์ตรงกัน
  *
+ * Pick List BI (ไฟล์ที่โลจิสใช้ทำใบปะหน้า): ชีตที่นอน กับ ชีตของแถม คนละชีต ออเดอร์เดียวกันอยู่ได้ทั้งสองชีต → ส่งชีตอื่นมาใน mx.more อ่านรวมกัน (ของซ้ำข้ามชีตนับครั้งเดียว ได้ใน dup)
+ *   ของแถมอยู่ช่อง ของแถม + จำนวนช่องหลัง · ขนาดกล่องอยู่ใต้หัว Phone 1 จึงดูจากค่าในช่องแทนหัวตาราง · ชีตที่ไม่มีวันที่กับขนส่ง (Box Nim) = ใช้เติมขนาดกล่องอย่างเดียว
+ *   none = ออเดอร์ที่อ่านแล้วไม่มีของ ต้องบอกคนเสมอ ห้ามหายเงียบ
+ *
  * แยกกล่อง: ไฟล์บอก กล่องที่ = ตามนั้น · ไม่บอก = ที่นอนชิ้นละกล่อง ของอื่นรวมกล่องเดียว (ขนาดกล่องต่างกัน = คนละกล่อง) คนย้ายได้บนจอ
  * QR บนใบ: กล่องเดียว = เลขออเดอร์ · หลายกล่อง = เลขออเดอร์-B2 จอยิงเปิดกล่องนั้นตรงตัว (ScanCore.resolve) ใช้แต่ตัวอักษร เลข ขีด เพราะแป้นไทยไม่ทำเพี้ยน
  */
@@ -29,10 +33,14 @@
   /** คำสั้น / คำกว้าง ต้องตรงทั้งหัว */
   const WHOLE = ['item', 'items', 'รายการ', 'สินค้า', 'product', 'name', 'โทร', 'เขต', 'date', 'note', 'carton', 'order'];
 
+  /** ค่าที่เป็นขนาดกล่องแน่ ๆ: SS S M L L1 L2 XL XL1 */
+  const SIZE = /^(?:X{0,3}S|SS|M|X{0,3}L\d?)$/;
+
   const S = (v) => String(v === null || v === undefined ? '' : v).replace(/\u00a0/g, ' ').trim();
   const one = (v) => S(v).replace(/\s+/g, ' '), U = (v) => one(v).toUpperCase();
   const flat = (v) => S(v).toLowerCase().replace(/[\s_.\/\-()*]/g, '').replace(/^(ยอด)?cod(บาท|thb)$/, 'cod');
-  const blank = (v) => /^[-–—]*$/.test(S(v));
+  /** ว่าง หรือสูตรใน Excel ที่หาค่าไม่เจอ (#N/A) */
+  const blank = (v) => /^[-–—]*$|^#(N\/A|REF!|VALUE!|NAME\?|DIV\/0!|NULL!|NUM!)$/i.test(S(v));
   /** 'กล่อง M' / 'ไซส์ m' → 'M' */
   const sizeOf = (v) => (blank(v) ? '' : R().cartonOf(v));
   function sig(v) { const t = JSON.stringify(v); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
@@ -42,20 +50,39 @@
       const H = (mx[r] || []).map(flat), col = {}, used = new Set(); if (H.filter(Boolean).length < 3) continue;
       const hit = (f) => Object.keys(COL).forEach((k) => { if (col[k] !== undefined) return; const j = COL[k].map((a) => H.findIndex((h, i) => h && !used.has(i) && f(h, a))).find((i) => i >= 0); if (j !== undefined) { col[k] = j; used.add(j); } });
       hit((h, a) => h === a); hit((h, a) => a.length > 3 && !WHOLE.includes(a) && h.includes(a));
-      const goods = col.sku !== undefined || col.name !== undefined, who = col.addr !== undefined || col.p1 !== undefined;
+      if (col.gift !== undefined) {
+        const q = H.map((x, i) => (/^(จำนวน|qty|จน)$/.test(x) ? i : -1)).filter((i) => i >= 0), a = q.filter((i) => i < col.gift), b = q.filter((i) => i > col.gift); delete col.qty; if (a.length) col.qty = a[a.length - 1]; if (b.length) { col.gqty = b[0]; used.add(b[0]); }
+        if (col.carton === undefined && col.so !== undefined) {
+          const j = (mx[r] || []).findIndex((x, i) => { if (used.has(i) && i !== col.p1 && i !== col.p2) return false; const v = mx.slice(r + 1).filter((l) => l && !blank(l[col.so])).map((l) => l[i]).filter((c) => !blank(c)), ok = v.filter((c) => SIZE.test(sizeOf(c))).length; return ok > 0 && ok * 2 >= v.length && !v.some((c) => /\d{4}/.test(S(c))); });
+          if (j >= 0) { col.carton = j; ['p1', 'p2'].forEach((k) => { if (col[k] === j) delete col[k]; }); }
+        }
+      }
+      const goods = col.sku !== undefined || col.name !== undefined || col.gift !== undefined, who = col.addr !== undefined || col.p1 !== undefined;
       if (col.so !== undefined && (goods || who)) return { at: r, col, goods };
     }
     return null;
   }
 
+  const dated = (h) => !!h && (h.col.day !== undefined || h.col.car !== undefined);
+  /** ชีตแบบ Pick List BI (มีช่องของแถม) → 2 = ชีตออเดอร์ · 1 = ชีตขนาดกล่อง · 0 = ไม่ใช่ */
+  const pick = (mx) => { const h = head(mx || []); return !h || h.col.gift === undefined || h.col.truck !== undefined ? 0 : dated(h) ? 2 : 1; };
+
   function read(mx, o) {
-    const h = head(mx || []); if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย เลขออเดอร์ กับ ชื่อสินค้าหรือรหัสสินค้า' };
-    const col = h.col; if (col.truck !== undefined && (col.gift !== undefined || col.addr !== undefined)) return { err: 'ไฟล์นี้เป็นเทมเพลตรถบริษัท วางที่หน้าวางไฟล์' };
-    const g = (r, k) => (col[k] === undefined ? '' : r[col[k]]), M = new Map(), people = {}, other = {}, lost = [], hide = new Set(mx.hide || []);
-    let last = null, hid = 0, rows = 0;
-    mx.slice(h.at + 1).forEach((r, i) => {
-      if (!r || !['so', 'trk', 'sku', 'name', 'cust', 'addr'].some((k) => !blank(g(r, k)))) return;
-      const line = h.at + 2 + i, car = h.col.car === undefined ? NAME : R().carOf(g(r, 'car')) || 'ไม่บอกขนส่ง'; if (h.goods && car !== NAME) { other[car] = (other[car] || 0) + 1; last = null; return; }
+    const P = [mx || []].concat((mx && mx.more) || []).map((m) => ({ m, h: head(m) })).filter((x, i) => !i || x.h), h = P[0].h; if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย เลขออเดอร์ กับ ชื่อสินค้าหรือรหัสสินค้า' };
+    if (P.some(({ h: { col } }) => col.truck !== undefined && (col.gift !== undefined || col.addr !== undefined))) return { err: 'ไฟล์นี้เป็นเทมเพลตรถบริษัท วางที่หน้าวางไฟล์' };
+    const M = new Map(), people = {}, other = {}, lost = [], from = new Map(), dup = new Set(), extra = new Set(), main = P.filter((x) => dated(x.h)), aux = main.length ? P.filter((x) => !dated(x.h) && P.length > 1) : [];
+    let hid = 0, rows = 0;
+    P.filter((x) => !aux.includes(x)).forEach((x, no) => sheet(x.m, x.h, no)); aux.forEach((x) => sizes(x.m, x.h));
+
+    /** ชีตที่มีแค่ขนาดกล่องของแต่ละออเดอร์: เติมให้ของแถมที่ยังไม่บอกขนาด ไม่เพิ่มออเดอร์หรือของ */
+    function sizes(m, { at, col }) {
+      const g = (r, k) => (col[k] === undefined ? '' : r[col[k]]);
+      m.slice(at + 1).forEach((r) => { const so = r ? U(g(r, 'so')) : ''; if (!so || blank(so)) return; const u = M.get(so), z = sizeOf(g(r, 'carton')); if (!u) { extra.add(so); return; } if (z) u.L.forEach((x) => { if (!x.bed && !x.z) x.z = z; }); });
+    }
+    function sheet(m, h, no) { const col = h.col, g = (r, k) => (col[k] === undefined ? '' : r[col[k]]), hide = new Set(m.hide || []), pair = col.gift !== undefined, used = new Set(); let last = null;
+    m.slice(h.at + 1).forEach((r, i) => {
+      if (!r || !['so', 'trk', 'sku', 'name', 'gift', 'cust', 'addr'].some((k) => !blank(g(r, k)))) return;
+      const line = P.length > 1 && m.sheet ? S(m.sheet) + ' ' + (h.at + 2 + i) : h.at + 2 + i, car = h.col.car === undefined ? NAME : R().carOf(g(r, 'car')) || 'ไม่บอกขนส่ง'; if (h.goods && car !== NAME) { other[car] = (other[car] || 0) + 1; last = null; return; }
       let addr = one(g(r, 'addr')); ['tam', 'amp', 'prov', 'zip'].forEach((k) => { const v = one(g(r, k)); if (v && !addr.includes(v)) addr += (addr ? ' ' : '') + v; }); if (blank(addr)) addr = '';
       const cust = blank(g(r, 'cust')) ? '' : one(g(r, 'cust')), con = R().conOf(g(r, 'con')), tel = ['p1', 'p2'].map((k) => G.WmsPhone.format(g(r, k))).filter(Boolean);
       /* ช่องที่ผสานเซลล์ไว้ แถวถัดไปว่าง = ออเดอร์เดิม · มีชื่อหรือที่อยู่แต่ไม่มีเลขออเดอร์ = ไม่เดา */
@@ -67,13 +94,16 @@
       tel.forEach((t) => { if (!u.phones.includes(t)) u.phones.push(t); });
       const cod = +S(g(r, 'cod')).replace(/[,฿\s]|บาท/g, '') || 0; if (cod > u.cod) u.cod = cod; const note = blank(g(r, 'note')) ? '' : one(g(r, 'note')); if (note && !u.notes.includes(note)) u.notes.push(note);
       const st = S(g(r, 'st')); if (/ยกเลิก|cancel/i.test(st)) u.st = 'cancel'; else if (/เลื่อน|postpone/i.test(st) && u.st !== 'cancel') { u.st = 'post'; u.to = R().dayOf(g(r, 'to'), o.today) || u.to; }
-      if (!blank(g(r, 'sku')) || !blank(g(r, 'name'))) R().split((k) => g(r, k)).forEach((x) => u.L.push({ s: x.s, n: x.n.replace(/^แถม\s*[-–]?\s*/, '') || x.n || x.s, q: x.q, b: R().boxOf(g(r, 'box')), z: sizeOf(g(r, 'carton')), bed: R().bed(x.n), bad: !blank(g(r, 'box')) && !R().boxOf(g(r, 'box')) }));
-    });
+      if (['sku', 'name', 'gift'].some((k) => !blank(g(r, k)))) R().items(g, r, col).forEach((x) => {
+        const z = sizeOf(g(r, 'carton')), was = no ? u.L.find((y) => from.get(y) !== no && !used.has(y) && (x.s ? y.s === x.s : y.n === x.n) && y.q === x.q) : null; if (was) { used.add(was); if (!was.z && !was.bed) was.z = z; dup.add(so); return; }
+        const it = { s: x.s, n: x.n.replace(/^แถม\s*[-–]?\s*/, '') || x.n || x.s, q: x.q, b: R().boxOf(g(r, 'box')), z, bed: R().bed(x.n) || (pair && !x.gift && !R().SOFT.test(x.n)), bad: !blank(g(r, 'box')) && !R().boxOf(g(r, 'box')) }; from.set(it, no); u.L.push(it);
+      });
+    }); }
     M.forEach((u) => { if (u.cust || u.addr || u.phones.length) people[u.so] = { cust: u.cust, addr: u.addr, phones: u.phones, cod: u.cod }; });
     if (!h.goods) return M.size ? { people, only: true } : { err: 'ไฟล์นี้ยังไม่มีข้อมูล' };
     const orders = Array.from(M.values()); orders.forEach((u) => { u.day = u.day || o.today; u.k = sig(u.L); });
     if (!orders.length) { const c = Object.keys(other); return { err: c.length ? 'ไฟล์นี้ไม่มีออเดอร์ Business Idea มีแต่ ' + c.map((x) => x + ' ' + other[x] + ' แถว').join(', ') : lost.length ? 'ไม่มีเลขออเดอร์เลยสักแถว' : 'ไฟล์นี้มีแต่หัวตาราง ยังไม่มีออเดอร์' }; }
-    return { orders, days: Array.from(new Set(orders.map((u) => u.day))).sort(), other, lost, people, hid, rows };
+    return { orders, days: Array.from(new Set(orders.map((u) => u.day))).sort(), other, lost, people, hid, rows, dup: Array.from(dup), extra: Array.from(extra), none: orders.filter((u) => !u.L.length && u.st !== 'cancel').map((u) => u.so) };
   }
   function fill(u, people) {
     const p = people && people[u.so]; if (!p) return u; const v = Object.assign({}, u);
@@ -134,5 +164,5 @@
     out.hide = []; return out;
   }
 
-  G.BiRead = { read, fill, pack, move, size, soft, id, qr, issues, grid, sig, sizeOf, NAME };
+  G.BiRead = { read, pick, fill, pack, move, size, soft, id, qr, issues, grid, sig, sizeOf, NAME };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -48,6 +48,8 @@
     const get = (car, so) => { const k = key(car, so); let o = M.get(k); if (!o) M.set(k, o = { k, car, so: up(so), L: [], d: null, hold: null, at0: '' }); return o; };
     db.L.forEach((u) => get(u.car, u.so || u.code).L.push(u));
     S.ords.forEach((x) => { const o = get(x.car, x.so); o.d = x.d || null; o.hold = x.hold || null; o.oday = x.day; o.at0 = x.at; o.ed = x.ed || null; o.mod = !!x.ed && Object.keys(x.ed.f).length > 0; });
+    /* Pick List BI ไม่มีช่องเบอร์โทรเลย: เตือนว่าขาดเบอร์เฉพาะวันที่ออเดอร์ส่วนใหญ่มีเบอร์ ไม่งั้นขึ้นเตือนทุกออเดอร์ทุกวัน */
+    const tels = {}; S.ords.forEach((x) => { if (x.car === BI && x.d) { const t = tels[x.day] || (tels[x.day] = [0, 0]); t[(x.d.phones || []).length ? 0 : 1]++; } }); const telBI = (o) => { const t = tels[o.oday]; return !t || t[0] >= t[1] || t[1] === 1; };
     /* PDF ของ Best: เลขเดียวกันอยู่หลายไฟล์ ใช้ไฟล์ล่าสุด */
     const page = new Map(); (S.pdfs || []).slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach((f) => (f.pages || []).forEach((p) => { if (p.c) page.set(up(p.c), { id: f.id, p }); }));
     const byId = new Map(), byCode = new Map(); notes.forEach((n) => { const put = (m, k) => { if (!m.has(k)) m.set(k, []); m.get(k).push(n); }; n.ids.forEach((i) => put(byId, i)); put(byCode, n.c); });
@@ -107,7 +109,7 @@
       if (o.car === 'KEX') { o.lab = { k: 'web' }; return; }
       const p = printed(o, S.prints, S.cust), todo = o.left, bare = o.car === BI && o.bx.some((b) => b.soft && !b.z), pg = o.car === 'Best' ? o.use.map((u) => page.get(up(u.code))) : [];
       if (bare && todo && p.k !== 'ok') say('size', 'โลจิส', 'ของแถมไม่มีขนาดกล่อง', 'ยังพิมพ์ป้ายไม่ได้');
-      if (doc && S.cust && todo && p.k !== 'ok') { if (!addr) say('addr', 'โลจิส', 'ไม่มีที่อยู่ลูกค้า', 'ยังพิมพ์ป้ายไม่ได้'); else if (!tel.length) say('tel', 'โลจิส', 'ไม่มีเบอร์โทร', 'พิมพ์ได้ แต่คนส่งโทรหาลูกค้าไม่ได้'); }
+      if (doc && S.cust && todo && p.k !== 'ok') { if (!addr) say('addr', 'โลจิส', 'ไม่มีที่อยู่ลูกค้า', 'ยังพิมพ์ป้ายไม่ได้'); else if (!tel.length && (o.car !== BI || telBI(o))) say('tel', 'โลจิส', 'ไม่มีเบอร์โทร', 'พิมพ์ได้ แต่คนส่งโทรหาลูกค้าไม่ได้'); }
       if (o.car === 'Best' && todo && !(o.mod && o.ed.f.i)) { const odd = o.use.filter((u, i) => pg[i] && (pg[i].p.s || []).some((s) => !u.items.some((x) => x.s === up(s))) && !(S.prints.get('diff:' + u.id) || {}).s); if (odd.length) say('diff', 'คลัง', 'ของในใบ Best ไม่ตรงกับไฟล์', 'ใบ Best เขียน ' + pg[o.use.indexOf(odd[0])].p.s.join(', '), { u: odd }); }
       o.lab = p.k === 'ok' ? p : bare ? { k: 'size' } : doc && S.cust && !addr ? { k: 'addr' } : o.car === 'Best' && pg.some((x) => !x) ? { k: 'pdf' } : p;
     }

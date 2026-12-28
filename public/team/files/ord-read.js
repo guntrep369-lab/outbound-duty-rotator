@@ -1,7 +1,7 @@
 /**
  * @file ord-read.js — วางไฟล์ไหนก็ได้ รู้เองว่าเป็นไฟล์อะไร แล้วรวมเป็นออเดอร์ที่พร้อมเข้าระบบ (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต)
  *
- * รู้จัก 5 แบบ: tem 3PL / แบบฟอร์มของเรา · เทมเพลต Business Idea · เทมเพลตรถบริษัท · ไฟล์ที่มีแต่ที่อยู่ · PDF ใบปะหน้า Best (หน้าจออ่านด้วย ScanTag แล้วส่งมา)
+ * รู้จัก 5 แบบ: tem 3PL / แบบฟอร์มของเรา · เทมเพลต Business Idea (รวม Pick List BI ที่ที่นอนกับของแถมอยู่คนละชีต อ่านรวมเป็นชุดเดียว) · เทมเพลตรถบริษัท · ไฟล์ที่มีแต่ที่อยู่ · PDF ใบปะหน้า Best (หน้าจออ่านด้วย ScanTag แล้วส่งมา)
  * วางหลายไฟล์พร้อมกันได้ ทุกชีตที่อ่านออกเอาเข้าให้หมด · ออเดอร์เดียวกันอยู่สองไฟล์ ใช้ไฟล์ที่วางทีหลัง · ข้อมูลไม่ครบไม่ทิ้ง พักไว้แก้ทีหลังได้ (ScanRead hold)
  *
  * OrdRead.create({today(), known(): {รหัส: ชื่อ}, list(): {รหัส: 1} | null รายชื่อสินค้า (null = ยังไม่เปิดกันรหัส), lock(รหัส): ชื่อมาจากรายชื่อสินค้า, labels(): ใบในระบบ, ords(): Map, runs(): {known, seen} เลขงานที่เคยเข้า, boss, code(ข้อความ)}) →
@@ -36,6 +36,7 @@
     function add(name, grids) {
       const f = { id: 'f' + (++seq), name, units: [], err: '' }, bad = [];
       grids.forEach((mx, i) => { const k = kind(mx, o.today()); if (k.kind) f.units.push({ id: f.id + 's' + i, sheet: mx.sheet || '', kind: k.kind, mx, fix: {}, fixB: {}, off: false, old: false }); else if (mx.some((r) => r && r.some((x) => String(x === null || x === undefined ? '' : x).trim()))) bad.push(k.err); });
+      const duo = f.units.filter((u) => (u.kind === 'bi' || u.kind === 'mix') && B.pick(u.mx)); if (duo.length > 1) { const a = duo.find((u) => B.pick(u.mx) === 2) || duo[0], l = duo.filter((u) => u !== a); a.mx.more = l.map((u) => u.mx); a.sheet = [a].concat(l).map((u) => String(u.sheet).trim()).filter(Boolean).join(' + '); l.forEach((u) => { if (u.kind === 'mix') { u.kind = 'tem'; u.mx = rest(u.mx); } }); f.units = f.units.filter((u) => u.kind === 'tem' || !l.includes(u)); }
       if (!f.units.length) f.err = bad[0] || 'ไฟล์นี้ยังไม่มีข้อมูล'; F.push(f); return f;
     }
     function pdf(name, pages, bytes) { const f = { id: 'f' + (++seq), name, units: [], err: '', pdf: { pages, bytes } }; if (!pages.some((p) => p.code)) f.err = (pages[0] && pages[0].bad) || 'ไม่ใช่ใบปะหน้าของ Best'; F.push(f); return f; }
@@ -62,6 +63,9 @@
       if (u.kind === 'bi' || u.kind === 'mix') {
         const b = B.read(u.mx, { today }); out.bi = b.orders.map((x) => ({ u: x, p: B.pack(x, ed[x.so]) })); go('b', B.grid(out.bi), u.fixB); if (b.lost.length) out.warn.push('แถวที่ไม่มีเลขออเดอร์ ' + b.lost.length + ' แถว (' + b.lost.slice(0, 6).join(', ') + ')');
         const two = b.orders.filter((x) => x.two).map((x) => x.so); if (two.length) out.warn.push('เลขออเดอร์เดียวกัน แต่ชื่อผู้รับหรือที่อยู่ไม่เหมือนกัน ' + two.slice(0, 6).join(', '));
+        const some = (l) => l.slice(0, 6).join(', ') + (l.length > 6 ? ' …' : ''); if (b.none.length) out.warn.push('ออเดอร์ที่ไม่มีของ ยังไม่เอาเข้า ' + b.none.length + ' ออเดอร์: ' + some(b.none));
+        if (b.dup.length) out.warn.push('ของเดียวกันอยู่ทั้งสองชีต นับครั้งเดียว: ' + some(b.dup)); if (b.extra.length) out.warn.push('อยู่ในชีตขนาดกล่อง แต่ไม่มีในชีตออเดอร์ ไม่ได้เอาเข้า ' + b.extra.length + ' ออเดอร์: ' + some(b.extra));
+        if (b.orders.length > 1 && b.orders.every((x) => !x.phones.length) && b.orders.some((x) => x.addr)) out.warn.push('ไฟล์ Business Idea นี้ไม่มีเบอร์โทร ป้ายจะมีแค่ชื่อกับที่อยู่');
         if (b.hid) out.warn.push('มีแถวที่ซ่อนอยู่ใน Excel ' + b.hid + ' แถว อ่านเข้ามาด้วย');
         b.orders.forEach((x) => { if (x.st !== 'cancel') out.ords.push({ car: BI, so: x.so, day: x.st === 'post' && x.to ? x.to : x.day, d: { cust: x.cust, phones: x.phones, addr: x.addr, cod: x.cod, notes: x.notes, two: x.two } }); });
       }

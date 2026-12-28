@@ -63,3 +63,32 @@ describe('PDF ของ Best และเลขงาน', () => {
   it('เลขงานขาดนับรวมทุกไฟล์ที่วางพร้อมกัน', () => { const c = (n) => ({ Consign: 1, เลขงาน: 'KEX HRZ 271226' + String(n).padStart(4, '0') }), mk = (...n) => { const m = f1(...n.map((x) => K('S' + x))); m[0] = m[0].concat('เลขงาน'); m.slice(1).forEach((r, i) => r.push(c(n[i]).เลขงาน)); return m; }; const s = open({ runs: () => ({ known: {}, seen: {} }) }); s.add('a.xlsx', [mk(1, 2, 3)]); s.add('b.xlsx', [mk(5, 6)]); expect(s.out().gaps[0].miss).toEqual([4]); s.add('c.xlsx', [mk(4)]); expect(s.out().gaps).toEqual([]); });
   it('ไฟล์จากลิงก์ 3PL ใช้ id เดิมของก้อน', () => { const s = open(); s.box({ id: 'b1', name: 'tem', who: 'นิด', labels: [{ id: 'T1', code: 'T1', so: 'S1', car: 'KEX', day: T, items: [{ s: PIL, q: 1 }], st: 'wait' }], names: { [PIL]: 'หมอน' }, warn: ['x'] }); const z = s.out(); expect([z.box, z.n, z.names[PIL], z.warn[0].t]).toEqual(['b1', 1, 'หมอน', 'x']); });
 });
+
+describe('ไฟล์ Pick List BI ของโลจิส', () => {
+  const pk = () => G.BiDemo.pick(T), box = (z) => z.labels.map((l) => [l.id, l.items.map((i) => i.s + '×' + i.q).join('+'), l.note]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  it('วางทั้งไฟล์: ที่นอนกับของแถมคนละชีตรวมเป็นชุดเดียว ออเดอร์ที่อยู่สองชีตไม่ทับกัน ชีตบิลไม่ขึ้นเป็นข้อผิดพลาด', () => {
+    const s = open({ runs: () => ({ known: [], seen: {} }) }), f = s.add('pick.xlsx', pk()), z = s.out(); expect([f.err, f.units.length, f.units[0].sheet]).toEqual(['', 1, 'ออเดอร์ที่นอน + ออเดอร์ของแถม']);
+    expect(box(z)).toEqual([['XX-70101', BED + '×1', ''], ['XX-70102', 'BED9990000023×1', ''], ['XX-70102#2', PIL + '×2', 'ใส่กล่อง SS'], ['XX-70103', 'FRE9990000060×1', 'ใส่กล่อง L3'], ['XX-70104', 'FRE9990000046×1', '']]);
+    expect([z.n, z.sum['Business Idea'].q, z.days]).toEqual([4, 6, { [T]: 4 }]); expect(z.names['BED9990000023']).toBe('Sample A Mattress 3.5 ฟุต'); expect(z.gaps).toEqual([]);
+  });
+  it('ขนาดกล่องใต้หัว Phone 1 ไม่กลายเป็นเบอร์โทร · #N/A = ยังไม่บอกขนาด ถามให้เลือก · ชื่อที่อยู่ไม่อยู่ในใบ', () => {
+    const s = open(); s.add('pick.xlsx', pk()); const z = s.out(); expect(z.issues.map((i) => [i.k, i.so[0]])).toEqual([['size', 'XX-70104']]); expect(z.ords.every((o) => o.d.addr && o.d.cust && !o.d.phones.length)).toBe(true);
+    expect(z.warn.map((w) => w.t)).toEqual(['ไฟล์ Business Idea นี้ไม่มีเบอร์โทร ป้ายจะมีแค่ชื่อกับที่อยู่']); expect(JSON.stringify(z.labels)).not.toMatch(/ลูกค้าตัวอย่าง|สมมติ/); s.size('XX-70104', 1, 'M'); expect(s.out().issues).toEqual([]);
+  });
+  it('หัว Phone 1 เป็นเบอร์จริงก็ยังเป็นเบอร์ · ขนาดกล่องพิมพ์แปลกแถวเดียว แถวอื่นยังอ่านได้', () => {
+    const a = pk(); a[1][1][14] = '0800000002'; a[1][2][14] = '0800000003'; a[1][3][14] = ''; const s = open(); s.add('p.xlsx', a); const z = s.out(); expect(ord(z, 'XX-70103').d.phones).toEqual(['080-0000003']); expect(z.labels.every((l) => !l.note)).toBe(true);
+    const b = pk(); b[1][2][14] = 'ถุงใหญ่'; b[1][3][14] = 'M'; const t = open(); t.add('p.xlsx', b); expect(t.out().labels.map((l) => l.note).filter(Boolean).sort()).toEqual(['ใส่กล่อง M', 'ใส่กล่อง SS', 'ใส่กล่อง ถุงใหญ่']);
+  });
+  it('Box Nim กรอกไว้: เติมขนาดที่ยังว่าง ไม่เพิ่มของ · ออเดอร์ที่มีแต่ใน Box Nim บอก ไม่หายเงียบ', () => {
+    const a = pk(); a[2].push(['XX-70104', '', '', '', '', 'ผ้านวม', 1, 'L2', '', ''], ['XX-70199', '', '', '', '', 'หมอน', 1, 'M', '', '']); const s = open(); s.add('p.xlsx', a); const z = s.out();
+    expect([z.n, z.issues.length, z.labels.find((l) => l.id === 'XX-70104').note]).toEqual([4, 0, 'ใส่กล่อง L2']); expect(z.warn.some((w) => /ไม่มีในชีตออเดอร์.*XX-70199/.test(w.t))).toBe(true);
+  });
+  it('ของเดียวกันอยู่สองชีตนับครั้งเดียว จำนวนต่างกันนับแยก · แถวไม่มีของต้องบอก', () => {
+    const a = pk(), it = ['Sample A Mattress (BED9990000022)', 'King', 1]; a[1].splice(1, 0, [9, '', a[1][1][2], 'Business Idea HRZ', 'XX-70101', '', '', ...it, '', '', '', '', '']); a[0].push([5, '', a[1][1][2], 'Business Idea HRZ', 'XX-70105', '', '', '', '', '', '', '', 'ลูกค้าตัวอย่าง 5', '88/5 ถ.สมมติ']);
+    const s = open(); s.add('p.xlsx', a); const z = s.out(), w = z.warn.map((x) => x.t).join('|'); expect(z.labels.filter((l) => l.so === 'XX-70101').map((l) => l.items)).toEqual([[{ s: BED, q: 1 }]]); expect(w).toMatch(/นับครั้งเดียว: XX-70101/); expect(w).toMatch(/ไม่มีของ.*XX-70105/);
+  });
+  it('วางไฟล์เดิมซ้ำ ไม่มีใบเพิ่ม · ขนส่งอื่นปนมาแถวเดียว ออเดอร์ที่นอนไม่หาย', () => {
+    const s = open(); s.add('a.xlsx', pk()); const one = s.out().labels, t = open({ labels: one.map((l) => ({ ...l, st: 'wait' })) }); t.add('a.xlsx', pk()); expect(ids(t.out())).toEqual(ids({ labels: one }));
+    const a = pk(); a[1].push([5, '', a[1][1][2], 'KEX', 'S9', '', '', '', '', '', 'หมอน B (FRE9990000039)', 1, '', '']); const u = open(); u.add('p.xlsx', a); expect(ids(u.out())).toEqual(ids({ labels: one }).filter((x) => !/S9/.test(x)));
+  });
+});
