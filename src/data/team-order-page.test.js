@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const team = path.resolve(__dirname, '../../public/team'), read = (f) => fs.readFileSync(path.join(team, f), 'utf8'), bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const base = read('orders/ord-base.js'), fix = read('orders/ord-fix.js'), docs = read('orders/ord-docs.js'), css = read('orders/orders.css');
+const base = read('orders/ord-base.js'), fix = read('orders/ord-fix.js'), docs = read('orders/ord-docs.js'), css = read('orders/orders.css'), form = read('orders/ord-form.js');
 const PAGE = {
-  orders: { html: read('orders/index.html'), js: read('orders/ord-app.js'), all: base + fix + docs + read('orders/ord-app.js'), last: 'ord-app.js', first: '../scan/scan-core.js' },
+  orders: { html: read('orders/index.html'), js: read('orders/ord-app.js') + form, all: base + fix + docs + form + read('orders/ord-app.js'), last: 'ord-app.js', first: '../scan/scan-core.js' },
   files: { html: read('files/index.html'), js: read('files/files-app.js'), all: base + fix + read('files/files-app.js'), last: 'files-app.js', first: '../scan/scan-core.js' },
 };
-const every = Object.keys(PAGE), src = base + fix + docs + PAGE.orders.js + PAGE.files.js + read('orders/ord-core.js') + read('files/ord-read.js');
+const every = Object.keys(PAGE), src = base + fix + docs + PAGE.orders.js + PAGE.files.js + read('orders/ord-core.js') + read('orders/ord-edit.js') + read('files/ord-read.js');
 
 describe.each(every)('หน้า %s', (k) => {
   const p = PAGE[k];
@@ -46,6 +46,18 @@ describe('ต้องจัดการ: เรื่องที่ไม่�
     ['C.noFile(', 's.inbox', 'R.gaps(', 's.bars'].forEach((x) => expect(js, x).toContain(x)); expect(js).toContain("(A.lead ? btn('nofk'"); expect(js).toContain("(A.lead ? (l ? '' : btn('match'"); expect(js).toContain('if (!A.own || day() !== A.today() || st.from || st.q) return [];');
   });
   it('พิมพ์เองกับวางแชทใช้ช่องเดียว · เลื่อน / ยกเลิกมีหน้ายืนยันก่อนเสมอ', () => { expect(js).toMatch(/docancel: /); expect(js).toMatch(/dopost: /); expect(js).toContain("btn('docancel', 'ยืนยันยกเลิก'"); });
+});
+
+describe('แก้ออเดอร์ในหน้าเดียว (ord-form.js)', () => {
+  const app = read('orders/ord-app.js');
+  it('แก้ได้เฉพาะคนที่มีสิทธิ์ · ของ ผู้รับ รถ อยู่ฟอร์มเดียว ไม่มีฟอร์มเก่าเหลือ · แก้ค้างอยู่ปิดไม่ได้โดยไม่รู้ตัว', () => {
+    expect(form).toContain('if (!x || !A.can.fix) return;'); expect(app).toContain("A.can.fix && (ce.items || ce.who || ce.truck) ? btn('edit', 'แก้ไข', k)"); expect(app).not.toMatch(/addrForm|saveAddr|drawBoxes|O\.rebox/);
+    expect(app.match(/if \(!Fm\.leave\(\)\) return;/g)).toHaveLength(2); expect(app).toContain('if (st.open) ACT.shut();'); expect(form).toContain("G.addEventListener('beforeunload'");
+  });
+  it('คำที่ตกลงกับผู้ใช้ไว้ · แก้ชนกันดึงของใหม่แล้วลองให้เอง ทั้งหน้าออเดอร์และหน้าวางไฟล์', () => {
+    ['ยังไม่ได้เปลี่ยนอะไร', 'ไม่มีในรายการสินค้า', 'บันทึกแล้ว น้องคลังเห็นของใหม่ทันที', 'บันทึกแล้ว ใบเก่าใช้ไม่ได้ ต้องพิมพ์ใหม่', 'บันทึกแล้ว เรื่องไปรอที่ ต้องจัดการ ของหัวหน้าคลัง', 'ไม่แก้แล้ว', 'เอากลับ', 'พิมพ์ชื่อหรือรหัส', 'จะเปลี่ยน: '].forEach((t) => expect(form, t).toContain(t)); expect(app).toContain('ประวัติการแก้');
+    expect(form).toContain("e.code !== 'P0409'"); expect(PAGE.files.js).toContain("e.code !== 'P0409'"); expect(PAGE.files.js).toContain("['kept', 'เคยแก้ที่หน้าออเดอร์ คงตามที่แก้', 'ok']");
+  });
 });
 
 describe('จอและกระดาษ', () => {

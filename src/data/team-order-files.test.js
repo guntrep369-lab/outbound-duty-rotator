@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 
 globalThis.window = globalThis;
-for (const f of ['wms-phone.js', 'wms-truck.js', 'team/scan/scan-core.js', 'team/scan/scan-read.js', 'team/scan/scan-file.js', 'team/scan/scan-view.js', 'team/scan/scan-demo.js', 'team/logis/bi-read.js', 'team/logis/bi-demo.js', 'team/truck/truck-read.js', 'team/truck/truck-demo.js', 'team/files/ord-read.js']) await import('../../public/' + f);
+for (const f of ['wms-phone.js', 'wms-truck.js', 'team/scan/scan-core.js', 'team/scan/scan-read.js', 'team/scan/scan-file.js', 'team/scan/scan-view.js', 'team/scan/scan-demo.js', 'team/logis/bi-read.js', 'team/logis/bi-demo.js', 'team/truck/truck-read.js', 'team/truck/truck-demo.js', 'team/orders/ord-core.js', 'team/orders/ord-edit.js', 'team/files/ord-read.js']) await import('../../public/' + f);
 
 const G = globalThis, O = G.OrdRead, R = G.ScanRead, T = '2026-12-27';
 const BED = 'BED9990000022', PIL = 'FRE9990000039', H = R.HEAD, row = (o) => H.map((h) => (o[h] === undefined ? '' : o[h])), f1 = (...l) => [H, ...l.map(row)];

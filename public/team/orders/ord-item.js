@@ -27,10 +27,10 @@
   }
 
   async function settle(A) {
-    const labels = [], names = {}; let n = 0;
-    held(A).forEach((o) => { const S = reader(A); S.hold(o.hold); const z = S.out(); if (!z.labels.length || z.wait || z.issues.some((i) => !i.ok && !i.off)) return; n++; labels.push.apply(labels, z.labels); Object.assign(names, z.names); });
+    const labels = [], names = {}, ords = []; let n = 0;
+    held(A).forEach((o) => { const S = reader(A); S.hold(o.hold); const z = S.out(); if (!z.labels.length || z.wait || z.issues.some((i) => !i.ok && !i.off)) return; n++; labels.push.apply(labels, z.labels); Object.assign(names, z.names); ords.push.apply(ords, z.ords.filter((x) => x.ed).map((x) => ({ car: x.car, so: x.so, day: x.day, ed: x.ed }))); });
     if (!n) return 0;
-    const r = await A.run((api, rev) => api.oload({ edit: true, id: C.uid(), name: 'รหัสครบแล้ว', labels, names, ords: [] }, rev)); A.stale(); return r ? n : 0;
+    const r = await A.run((api, rev) => api.oload({ edit: true, id: C.uid(), name: 'รหัสครบแล้ว', labels, names, ords }, rev)); A.stale(); return r ? n : 0;
   }
   async function add(A, l) {
     const r = await A.run((api, rev) => api.item({ op: 'put', l: l.map((x) => ({ s: x.s, n: x.n || '' })) }, rev)); if (!r) return null; const n = await settle(A);

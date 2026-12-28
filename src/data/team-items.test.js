@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const team = path.resolve(__dirname, '../../public/team'), read = (f) => fs.readFileSync(path.join(team, f), 'utf8'); globalThis.window = globalThis;
-['../wms-phone.js', '../wms-truck.js', '../wms-pick.js', 'scan/scan-core.js', 'scan/scan-read.js', 'scan/scan-file.js', 'scan/scan-db.js', 'scan/scan-pick.js', 'logis/bi-read.js', 'truck/truck-read.js', 'orders/ord-core.js', 'files/ord-read.js', 'items/item-read.js', 'items/item-demo.js', 'orders/ord-item.js'].forEach((f) => (0, eval)(read(f)));
+['../wms-phone.js', '../wms-truck.js', '../wms-pick.js', 'scan/scan-core.js', 'scan/scan-read.js', 'scan/scan-file.js', 'scan/scan-db.js', 'scan/scan-pick.js', 'logis/bi-read.js', 'truck/truck-read.js', 'orders/ord-core.js', 'orders/ord-edit.js', 'files/ord-read.js', 'items/item-read.js', 'items/item-demo.js', 'orders/ord-item.js'].forEach((f) => (0, eval)(read(f)));
 const G = globalThis, C = G.ScanCore, R = G.ScanRead, I = G.ItemRead, T = '2026-12-27';
 const OI = G.OrdItem, kindOf = G.ScanPick.kindOf, one = (mx) => { const o = I.open([mx]); return { o, s: o.sheets[0], r: o.sheets[0] ? I.rows(o.sheets[0].mx, o.sheets[0].at, o.sheets[0].col) : null }; };
 const H = ['วันที่ส่ง', 'ขนส่ง', 'เลขออเดอร์', 'Tracking', 'รหัสสินค้า', 'จำนวน', 'ชื่อสินค้า', 'สถานะ', 'หมายเหตุ'], row = (so, s, q, n, x) => [T, 'KEX', so, 'KEXT' + so, s, q, n, (x || {}).st || '', (x || {}).note || ''];

@@ -4,7 +4,7 @@
  * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust, list: รายชื่อสินค้า (ord-item.js) | null}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p})}
  *   db = ของ ScanCore (ใบ + ชื่อสินค้า) · ords / prints = Map จาก scan_ord / scan_print · cust = เห็นข้อมูลลูกค้าไหม (โลจิสที่มีแต่เมนูดูสถานะไม่เห็น = ไม่ฟ้องว่าขาดที่อยู่)
  * ออเดอร์ = {k, car, so, trk: [Tracking], day, days, L: [ใบทั้งหมด], use: [ใบที่ต้องแพ็กรอบนี้], bx: [{u, t: กล่อง 1/2, z: ขนาดกล่อง, soft, items, off}], items: [{s, n, q}], st, at, n, ok: แพ็กแล้วกี่กล่อง, to, who, when,
- *   d, hold, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
+ *   d, hold, ed: {f, x, log} แก้มือ (ord-edit.js), mod: ตอนนี้ต่างจากไฟล์เพราะมีคนแก้, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
  *   st  = wait ยังไม่แพ็ก · hold พักไว้ · data ข้อมูลไม่ครบ · stop หยุดรอเลือก · done แพ็กแล้ว · post เลื่อน · cancel ยกเลิก · erp (JST มีป้ายของระบบบริษัทแล้ว ไม่นับ)
  *   lab = web (KEX พิมพ์จากเว็บ) · no ยังไม่พิมพ์ · old ของเปลี่ยนหลังพิมพ์ · ok · size ขาดขนาดกล่อง · addr ขาดที่อยู่ · pdf รอไฟล์จาก Best · '' ไม่ต้องพิมพ์
  *   need.k = data size addr tel dup two ask pull chg again hold diff stale — ปุ่มของแต่ละเรื่องอยู่ใน ord-app.js
@@ -47,7 +47,7 @@
     const db = S.db, today = S.today, M = new Map(), me = S.own ? 'คลัง' : 'โลจิส', notes = (S.notes || []).filter((n) => n.fin !== 'new');
     const get = (car, so) => { const k = key(car, so); let o = M.get(k); if (!o) M.set(k, o = { k, car, so: up(so), L: [], d: null, hold: null, at0: '' }); return o; };
     db.L.forEach((u) => get(u.car, u.so || u.code).L.push(u));
-    S.ords.forEach((x) => { const o = get(x.car, x.so); o.d = x.d || null; o.hold = x.hold || null; o.oday = x.day; o.at0 = x.at; });
+    S.ords.forEach((x) => { const o = get(x.car, x.so); o.d = x.d || null; o.hold = x.hold || null; o.oday = x.day; o.at0 = x.at; o.ed = x.ed || null; o.mod = !!x.ed && Object.keys(x.ed.f).length > 0; });
     /* PDF ของ Best: เลขเดียวกันอยู่หลายไฟล์ ใช้ไฟล์ล่าสุด */
     const page = new Map(); (S.pdfs || []).slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach((f) => (f.pages || []).forEach((p) => { if (p.c) page.set(up(p.c), { id: f.id, p }); }));
     const byId = new Map(), byCode = new Map(); notes.forEach((n) => { const put = (m, k) => { if (!m.has(k)) m.set(k, []); m.get(k).push(n); }; n.ids.forEach((i) => put(byId, i)); put(byCode, n.c); });
@@ -72,7 +72,7 @@
       const I = new Map(), add = (x) => { const k = x.s || x.n, y = I.get(k); if (y) y.q += x.q; else I.set(k, { s: x.s, n: x.n, q: x.q }); }; o.bx.forEach((b) => b.items.forEach(add));
       const p0 = o.car === VAN && o.d && o.d.p && o.d.p[0]; if (o.jst) o.d.p.forEach((p) => p.u.beds.concat(p.u.gifts).forEach((x) => add({ s: x.s, n: x.n, q: x.q || 1 })));
       const lk = o.hold ? lack(o.hold, today, S.list || null) : null; if (lk && !use.length) lk.items.forEach(add); o.items = Array.from(I.values());
-      o.n = use.length; o.ok = use.filter((u) => u.st === 'done').length; o.at = use.reduce((a, u) => (u.st === 'done' && u.at > a ? u.at : a), ''); o.in_at = use.reduce((a, u) => (u.in_at && u.in_at > a ? u.in_at : a), '') || o.at0;
+      o.n = use.length; o.ok = use.filter((u) => u.st === 'done').length; o.at = use.reduce((a, u) => (u.st === 'done' && u.at > a ? u.at : a), ''); o.in_at = use.reduce((a, u) => (u.in_at && u.in_at > a ? u.in_at : a), '') || (use.length ? '' : o.at0);
       o.truck = (use.find((u) => u.truck) || {}).truck || (p0 ? p0.n.map((x) => x.say + (x.who ? ' ' + x.who : '')).join(' / ') : ''); o.appt = p0 ? (p0.s.times || [])[0] || '' : '';
       o.busy = use.some((u) => u.open); o.to = '';
       /* สถานะ */
@@ -91,14 +91,14 @@
       const ask = T.find((n) => n.act === 'back' && n.st === 'ask'); if (ask) say('ask', 'คลัง', 'ขอกลับมาส่ง', who(ask) + ' แจ้ง ' + C.hm(ask.at), { n: ask });
       if (re.length) {
         const u = re[0], old = C.byId(db, u.re.l), st = old ? old.st : u.re.st, at = (old && old.at) || u.re.at, two = st === 'wait' || st === 'hold';
-        if (two) say('two', 'โลจิส', 'ออเดอร์นี้มีสองใบ', 'ใบเดิม ' + u.re.c + ' ยังไม่แพ็ก ของเหมือนกัน', { u: re }); else say('dup', 'โลจิส', st === 'done' ? 'ออเดอร์นี้เคยส่งไปแล้ว' + (at ? ' ' + C.dm(C.dayOf(at)) : '') : 'ออเดอร์นี้เคยมีใบเดิม', (u.re.same ? 'ของเหมือนเดิม' : 'มีของซ้ำ') + ' หยุดไว้ก่อน', { u: re });
+        if (two) say('two', 'โลจิส', 'ออเดอร์นี้มีสองใบ', 'ใบเดิม ' + u.re.c + ' ยังไม่แพ็ก ' + (u.re.same ? 'ของเหมือนกัน' : 'ของไม่เหมือนกัน'), { u: re }); else say('dup', 'โลจิส', st === 'done' ? 'ออเดอร์นี้เคยส่งไปแล้ว' + (at ? ' ' + C.dm(C.dayOf(at)) : '') : 'ออเดอร์นี้เคยมีใบเดิม', (u.re.same ? 'ของเหมือนเดิม' : 'มีของซ้ำ') + ' หยุดไว้ก่อน', { u: re });
       }
       const nw = lk && lk.nw.length ? { nw: lk.nw } : null, code = nw && lk.nw.map((x) => x.s).join(', ');
       if (o.hold && o.st === 'data' && nw) say('data', 'คลัง', 'ไม่อยู่ในรายการสินค้า', 'รหัส ' + code, nw);
       else if (o.hold && o.st === 'data' && lk.full) say('data', 'คลัง', 'ข้อมูลครบแล้ว', 'กดเริ่มงานได้เลย', { full: true });
       else if (o.hold && o.st === 'data') say('data', 'โลจิส', lk.why.length ? lk.why.join(' · ') : 'ข้อมูลไม่ครบ', 'ยังพิมพ์และยิงไม่ได้');
       if (o.hold && L.length && live) say('stale', nw ? 'คลัง' : 'โลจิส', 'ไฟล์ล่าสุด' + (nw ? 'มีรหัสที่ไม่อยู่ในรายการสินค้า' : lk.why.join(' · ') || (lk.full ? 'ข้อมูลครบแล้ว' : 'ข้อมูลไม่ครบ')), nw ? 'รหัส ' + code + ' ตอนนี้ใช้ของเดิมอยู่' : 'ตอนนี้ใช้ของเดิมอยู่', Object.assign({ full: lk.full }, nw));
-      const chg = L.filter((u) => u.chg && !C.dead(u)); if (chg.length) say('chg', 'คลัง', 'ของเปลี่ยนหลังแพ็กแล้ว', 'ไฟล์ใหม่เป็น ' + chg[0].chg.map((x) => name(db, x.s) + ' ×' + x.q).join(' · '), { u: chg });
+      const chg = L.filter((u) => u.chg && !C.dead(u)); if (chg.length) say('chg', 'คลัง', 'ของเปลี่ยนหลังแพ็กแล้ว', (o.mod && o.ed.f.i ? 'แก้เป็น ' : 'ไฟล์ใหม่เป็น ') + chg[0].chg.map((x) => name(db, x.s) + ' ×' + x.q).join(' · '), { u: chg });
       const again = o.use.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(C.dayOf(u.at)) >= 2 * 864e5); if (again.length) say('again', 'คลัง', 'แพ็กไปแล้วเมื่อ ' + C.dm(C.dayOf(again[0].at)) + ' แต่อยู่ในไฟล์วันนี้อีก', 'ถ้าต้องส่งใหม่ ให้ตรวจใหม่', { u: again });
       const hold = o.use.filter((u) => u.st === 'hold'); if (hold.length && live) say('hold', 'คลัง', hold[0].why || 'พักไว้', S.own ? 'ขาด ' + hold.reduce((a, u) => a.concat(u.items.filter((i) => C.rem(u, i.s) > 0).map((i) => name(db, i.s) + ' ' + C.rem(u, i.s))), []).join(', ') : 'คลังพักไว้ก่อน', { u: hold });
       /* ใบปะหน้า */
@@ -108,7 +108,7 @@
       const p = printed(o, S.prints, S.cust), todo = o.left, bare = o.car === BI && o.bx.some((b) => b.soft && !b.z), pg = o.car === 'Best' ? o.use.map((u) => page.get(up(u.code))) : [];
       if (bare && todo && p.k !== 'ok') say('size', 'โลจิส', 'ของแถมไม่มีขนาดกล่อง', 'ยังพิมพ์ป้ายไม่ได้');
       if (doc && S.cust && todo && p.k !== 'ok') { if (!addr) say('addr', 'โลจิส', 'ไม่มีที่อยู่ลูกค้า', 'ยังพิมพ์ป้ายไม่ได้'); else if (!tel.length) say('tel', 'โลจิส', 'ไม่มีเบอร์โทร', 'พิมพ์ได้ แต่คนส่งโทรหาลูกค้าไม่ได้'); }
-      if (o.car === 'Best' && todo) { const odd = o.use.filter((u, i) => pg[i] && (pg[i].p.s || []).some((s) => !u.items.some((x) => x.s === up(s))) && !(S.prints.get('diff:' + u.id) || {}).s); if (odd.length) say('diff', 'คลัง', 'ของในใบ Best ไม่ตรงกับไฟล์', 'ใบ Best เขียน ' + pg[o.use.indexOf(odd[0])].p.s.join(', '), { u: odd }); }
+      if (o.car === 'Best' && todo && !(o.mod && o.ed.f.i)) { const odd = o.use.filter((u, i) => pg[i] && (pg[i].p.s || []).some((s) => !u.items.some((x) => x.s === up(s))) && !(S.prints.get('diff:' + u.id) || {}).s); if (odd.length) say('diff', 'คลัง', 'ของในใบ Best ไม่ตรงกับไฟล์', 'ใบ Best เขียน ' + pg[o.use.indexOf(odd[0])].p.s.join(', '), { u: odd }); }
       o.lab = p.k === 'ok' ? p : bare ? { k: 'size' } : doc && S.cust && !addr ? { k: 'addr' } : o.car === 'Best' && pg.some((x) => !x) ? { k: 'pdf' } : p;
     }
     out.forEach((o) => { o.need.sort((a, b) => (a.w === me ? 0 : 1) - (b.w === me ? 0 : 1)); });

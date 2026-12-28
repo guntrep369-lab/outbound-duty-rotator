@@ -45,9 +45,10 @@
   }
 
   /* ══ ไฟล์ที่อ่านแล้ว ══ */
-  const DO = [['pull', 'แพ็กแล้วถูกยกเลิก / เลื่อน ต้องดึงกล่องออก', 'bad'], ['late', 'แพ็กแล้วแต่ของเปลี่ยน', 'bad'], ['re', 'เคยส่งหรือมีใบเดิมอยู่ หยุดไว้ให้เลือก', 'bad'], ['bad', 'ระบบไม่รับ', 'bad'], ['add', 'ใหม่', 'ok'], ['chg', 'ของเปลี่ยน', 'wr'], ['can', 'ยกเลิก', 'wr'], ['post', 'เลื่อน', 'wr'], ['back', 'กลับมาส่ง', 'ok'], ['told', 'แจ้งยกเลิก / เลื่อนไว้ก่อนแล้ว หยุดให้ตามนั้น', 'wr'], ['hand', 'ยกเลิก / เลื่อนไว้แล้ว คงตามเดิม', ''], ['slow', 'มาหลังตัดรอบ', 'wr']];
+  const DO = [['pull', 'แพ็กแล้วถูกยกเลิก / เลื่อน ต้องดึงกล่องออก', 'bad'], ['late', 'แพ็กแล้วแต่ของเปลี่ยน', 'bad'], ['re', 'เคยส่งหรือมีใบเดิมอยู่ หยุดไว้ให้เลือก', 'bad'], ['bad', 'ระบบไม่รับ', 'bad'], ['add', 'ใหม่', 'ok'], ['chg', 'ของเปลี่ยน', 'wr'], ['can', 'ยกเลิก', 'wr'], ['post', 'เลื่อน', 'wr'], ['back', 'กลับมาส่ง', 'ok'], ['told', 'แจ้งยกเลิก / เลื่อนไว้ก่อนแล้ว หยุดให้ตามนั้น', 'wr'], ['hand', 'ยกเลิก / เลื่อนไว้แล้ว คงตามเดิม', ''], ['slow', 'มาหลังตัดรอบ', 'wr'], ['kept', 'เคยแก้ที่หน้าออเดอร์ คงตามที่แก้', 'ok'], ['fresh', 'เคยแก้ไว้ แต่ไฟล์มีข้อมูลใหม่กว่า ใช้ตามไฟล์', 'wr']];
   /** เลขใบ → เลขออเดอร์ ไม่ซ้ำ */
   const orders = (ids) => { const by = {}; (z ? z.labels : []).forEach((l) => { by[l.id] = l.so || l.code; }); return Array.from(new Set((ids || []).map((i) => by[i] || (C.byId(A.db, i) || {}).so || i))); };
+  const said = (k) => (k === 'kept' || k === 'fresh' ? z[k] : orders((sum || {})[k]));
   const todo = () => z.issues.filter((i) => !i.ok && !i.off), all = () => z.n + z.wait;
   const FIXN = { fix: (i) => i.ids.length, size: () => 1, box: () => 1 };
 
@@ -80,7 +81,7 @@
       (w.length ? '<details class="pad"' + (w.length < 4 ? ' open' : '') + '><summary><b>เรื่องที่ควรดู ' + w.length + '</b></summary>' + w.slice(0, 60).map((x) => '<p style="margin-top:4px">' + esc(x.t) + (S.files().length > 1 ? ' <span class="mu">' + esc(x.f) + '</span>' : '') + '</p>').join('') + '</details>' : '');
   }
   function foot() {
-    const s = sum || {}, l = DO.map((d) => [d, orders(s[d[0]])]).filter((x) => x[1].length), n = all(), pg = z.pdfs.reduce((a, f) => a + f.pages.length, 0), adr = !n && z.ords.length;
+    const s = sum || {}, l = DO.map((d) => [d, said(d[0])]).filter((x) => x[1].length), n = all(), pg = z.pdfs.reduce((a, f) => a + f.pages.length, 0), adr = !n && z.ords.length;
     if (!n && !z.ords.length && !pg && !z.labels.length) return '<div class="ft"><span class="mu">ยังไม่มีอะไรให้เอาเข้าระบบ</span><span class="sp"></span>' + btn('no', 'ไม่เอาแล้ว') + '</div>';
     const t = n ? 'เอาเข้าระบบ ' + n + ' ออเดอร์' : z.labels.length ? 'เอาเข้าระบบ ยกเลิก ' + orders(z.labels.map((x) => x.id)).length + ' ออเดอร์' : adr ? 'เอาเข้าระบบ ' + z.ords.length + ' ออเดอร์' : 'เก็บใบปะหน้า ' + pg + ' ใบ';
     return '<div class="ft"><div class="sum">' + (sum || !z.labels.length ? l.map(([d, x]) => '<button type="button" class="lk" data-a="who" data-k="' + d[0] + '"><b class="' + d[2] + '">' + x.length + '</b> ' + d[1] + '</button>').join('') + (s.same ? '<span class="mu"><b>' + s.same + '</b> เหมือนเดิม</span>' : '') : '<span class="mu">กำลังเทียบกับของในระบบ…</span>') + '</div><span class="sp"></span>' + (z.wait ? '<span class="mu">' + z.wait + ' ออเดอร์ที่ยังไม่ครบ แก้ทีหลังได้</span>' : '') + '<button type="button" class="btn big pri" data-a="load"' + (busy || (z.labels.length && !sum) ? ' disabled' : '') + '>' + t + '</button></div>';
@@ -116,9 +117,11 @@
 
   /* ══ อ่าน แก้ ถามฐาน ══ */
   function count() { z = S.files().length ? S.out() : null; if (!z) sum = null; }
+  /** ถามฐาน / เอาเข้าระบบ · มีคนแก้ออเดอร์เดียวกันที่หน้าออเดอร์พอดี (P0409) = ดึงของใหม่ รวมกับไฟล์อีกรอบ แล้วส่งใหม่ให้เอง */
+  async function put1(dry) { for (let i = 0; ; i++) { try { return await A.y.run((api, rev) => api.oload(load1(dry), rev)); } catch (e) { if (!e || e.code !== 'P0409' || i === 3) throw e; await A.y.pull(); A.stale(); count(); } } }
   async function again() {
     count(); const me = ++turn; if (!z || !z.labels.length) { sum = null; draw(); return; } draw();
-    clearTimeout(asked); asked = setTimeout(async () => { try { const r = await A.y.run((api, rev) => api.oload(load1(true), rev)); if (me === turn) { sum = r.sum; err = ''; draw(); } } catch (e) { if (me === turn) { err = A.fail(e); draw(); } } }, sum ? 350 : 0);
+    clearTimeout(asked); asked = setTimeout(async () => { try { const r = await put1(true); if (me === turn) { sum = r.sum; err = ''; draw(); } } catch (e) { if (me === turn) { err = A.fail(e); draw(); } } }, sum ? 350 : 0);
   }
   const base = () => S.files().filter((f) => !f.err && !f.pdf).map((f) => f.name).join(' + ').slice(0, 110);
   const load1 = (dry) => Object.assign({ id: z.box || C.uid(), name: base() || 'วางจาก Excel', labels: z.labels, names: z.names, ords: dry ? [] : z.ords, add: dry || !A.lead ? [] : z.add, n: { t: K(z.sum).filter((c) => z.sum[c].o + z.sum[c].w).map((c) => c + ' ' + (z.sum[c].o + z.sum[c].w)).concat(z.jst ? ['JST ' + z.jst] : [], z.addr.n ? ['ที่อยู่ ' + z.addr.n] : []).join(' · ').slice(0, 300) } }, dry ? { dry: true } : {});
@@ -140,7 +143,7 @@
   async function load() {
     if (busy || !z) return; busy = 'เข้าระบบ'; draw(); const n = all(), w = z.wait, pg = z.pdfs.reduce((a, f) => a + f.pages.length, 0); let s = {}, at = '';
     try {
-      if (z.labels.length || z.ords.length) { const r = await A.y.run((api, rev) => api.oload(load1(false), rev)); s = r.sum || {}; at = s.in || ''; const fine = (f) => f.pdf || f.err; S.files().filter((f) => !fine(f)).forEach((f) => S.drop(f.id)); }
+      if (z.labels.length || z.ords.length) { const r = await put1(false); s = r.sum || {}; at = s.in || ''; const fine = (f) => f.pdf || f.err; S.files().filter((f) => !fine(f)).forEach((f) => S.drop(f.id)); }
       for (const f of z.pdfs) { await A.y.run((api, rev) => api.opdf({ op: 'put', id: C.uid(), name: f.name, pages: f.pages, b: b64(f.bytes) }, rev)); S.drop(f.id); }
       const add = A.lead && z.add.length; S.clear(); if (add) await G.OrdItem.settle(A);      // ออเดอร์เก่าที่รอรหัสเดียวกันเริ่มงานได้ด้วย
       done = { n, w, pg, s, at: n ? at : '', add }; err = '';
@@ -153,7 +156,7 @@
     pick: () => $('f-in').click(), load, no: () => { S.clear(); err = ''; again(); }, drop1: (d) => { S.drop(d.k); again(); }, off: (d) => { const u = S.files().reduce((a, f) => a || f.units.find((x) => x.id === d.k), null); S.off(d.k, !u.off); again(); }, old: (d) => { S.old(d.k, true); again(); },
     nm: (d) => { const x = z.same[d.i], y = x.l[d.j]; S.name(y.s, x.n, y.v === d.v ? '' : d.v); again(); }, hascode: (d) => { S.ask(d.k); again(); },
     say: () => A.copy(say()), gapz: () => A.copy(G.ScanFile.claim(z.gaps)), gap: () => A.copy(G.ScanFile.claim(lost())), gapok: (d, b) => A.sure(b, async () => { for (const g of lost()) if (!await A.run((api, rev) => api.ok('con:' + g.k, String(g.miss[g.miss.length - 1]).padStart(4, '0'), rev))) return; A.toast('จดแล้ว'); }),
-    who: (d) => { const x = DO.find((y) => y[0] === d.k), l = orders(sum[d.k]); A.dlg(x[1] + ' ' + l.length + ' ออเดอร์', '<p class="c" style="white-space:normal;line-height:2">' + l.slice(0, 400).map(esc).join(' &nbsp; ') + '</p><div class="row" style="margin-top:14px">' + btn('codes', 'คัดลอกเลข', ' data-k="' + d.k + '"') + '</div>'); }, codes: (d) => A.copy(orders(sum[d.k]).join('\n')),
+    who: (d) => { const x = DO.find((y) => y[0] === d.k), l = said(d.k); A.dlg(x[1] + ' ' + l.length + ' ออเดอร์', '<p class="c" style="white-space:normal;line-height:2">' + l.slice(0, 400).map(esc).join(' &nbsp; ') + '</p><div class="row" style="margin-top:14px">' + btn('codes', 'คัดลอกเลข', ' data-k="' + d.k + '"') + '</div>'); }, codes: (d) => A.copy(said(d.k).join('\n')),
     askpdf: () => { const t = A.today(), l = A.view().list.filter((o) => o.lab.k === 'pdf' && O.on(o, t, t)).reduce((a, o) => a.concat(o.trk), []); A.copy('ขาดไฟล์ PDF ใบปะหน้า Best ' + l.length + ' ใบ\n' + l.join('\n') + '\nรบกวนส่ง PDF ให้ด้วย'); }, askcar: (d) => A.copy('คลังยังไม่ได้รับไฟล์ ' + d.k + ' ของวันนี้ ตัดรอบ ' + d.t + ' รบกวนส่งให้ด้วย'), nocar: (d, b) => A.sure(b, () => A.run((api, rev) => api.ok('cut:' + d.k + ':' + A.today(), '', rev), 'จดแล้ว วันนี้ไม่เตือนอีก')),
     box: async (d) => { try { S.box(await A.api.inbox(d.k)); err = ''; again(); $('f-rev').scrollIntoView({ block: 'start' }); } catch (e) { err = A.fail(e); draw(); } }, boxno: (d, b) => A.sure(b, async () => { try { await A.api.inbox(d.k, true); await A.y.pull(); A.toast('ลบแล้ว'); } catch (e) { A.toast(A.fail(e), null, true); } }),
     pdfno: (d, b) => A.sure(b, () => A.run((api, rev) => api.opdf({ op: 'drop', id: d.k }, rev), 'ลบใบปะหน้าแล้ว')), dx: () => A.shut(), undo: () => A.undo(),

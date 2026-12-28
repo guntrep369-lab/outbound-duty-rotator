@@ -4501,6 +4501,7 @@ declare
   a_add text[] := '{}'; a_can text[] := '{}'; a_post text[] := '{}'; a_back text[] := '{}'; a_chg text[] := '{}'; a_late text[] := '{}';
   a_pull text[] := '{}'; a_hand text[] := '{}'; a_bad text[] := '{}'; a_all text[] := '{}'; a_car text[] := '{}'; v_same integer := 0; v_new text; v_done jsonb; a_told text[] := '{}'; w public.scan_note; v_so text;
   a_re text[] := '{}'; a_slow text[] := '{}'; q public.scan_label; v_ids text[]; v_in timestamptz := now(); v_cuts jsonb; v_cut text; v_late integer; v_con text; v_re jsonb;
+  v_edit boolean := coalesce((p ->> 'edit')::boolean, false); v_note text;                                                     -- แก้ทีละออเดอร์จากหน้าออเดอร์ (ord_load)
 begin
   if not v_dry then
     insert into public.scan_item as i (sku, name, rev)
@@ -4527,15 +4528,18 @@ begin
       insert into public.scan_item (sku, rev) select i ->> 's', v_rev from jsonb_array_elements(v_items) i on conflict (sku) do nothing;
     end if;
     select * into o from public.scan_label where id = v_id;
-    if not found then
+    -- หมายเหตุ: note = null คงของเดิม (โลจิสไม่เห็นหมายเหตุทั้งหมด จะได้ไม่เผลอลบ) · z = เปลี่ยนเฉพาะขนาดกล่อง
+    v_note := case when o.id is not null and jsonb_typeof(x -> 'note') = 'null' then o.note else left(coalesce(x ->> 'note', ''), 200) end;
+    if x ? 'z' then v_note := left(concat_ws(' / ', 'ใส่กล่อง ' || nullif(left(regexp_replace(coalesce(x ->> 'z', ''), '[/\s]+', ' ', 'g'), 12), ''), nullif(regexp_replace(v_note, '^ใส่กล่อง [^/]+( / )?', ''), '')), 200); end if;
+    if o.id is null then
       v_so := left(upper(btrim(coalesce(x ->> 'so', ''))), 60); w := null; q := null; v_re := null; v_cut := v_cuts ->> v_car;
       -- ส่งของวันนี้หรือก่อนหน้า แต่มาถึงหลังเวลาตัดรอบ (ไฟล์ของพรุ่งนี้ที่ส่งมาเย็นนี้ไม่นับ)
       v_late := case when v_cut is not null and v_day <= team_private.bkk(v_in) then nullif(greatest(floor(extract(epoch from (v_in at time zone 'Asia/Bangkok')::time - v_cut::time) / 60)::integer, 0), 0) end;
       if v_st = 'wait' then w := team_private.scan_told(v_id, upper(btrim(x ->> 'code')), v_so); end if;
-      -- ออเดอร์เดิมในเลขใบใหม่ และใบเดิมไม่ได้อยู่ในไฟล์นี้ด้วย: เคยตรวจส่งไปแล้วและมีของซ้ำกัน · หรือใบเดิมยังรอตรวจและของเหมือนกันทุกชิ้น (เปลี่ยนเลข Tracking?)
+      -- ออเดอร์เดิมในเลขใบใหม่ และใบเดิมไม่ได้อยู่ในไฟล์นี้ด้วย: เคยตรวจส่งไปแล้วและมีของซ้ำกัน · หรือใบเดิมยังรอตรวจและของเหมือนกันทุกชิ้น (เปลี่ยนเลข Tracking?) หรือถูกแก้ของด้วยมือไว้
       if v_st = 'wait' and w.bid is null and v_so <> '' then
         select * into q from public.scan_label l where l.so = v_so and l.code <> upper(btrim(x ->> 'code')) and l.id <> all (v_ids)
-            and ((l.st = 'done' and exists (select 1 from jsonb_array_elements(l.items) i join jsonb_array_elements(v_items) j on i ->> 's' = j ->> 's')) or (l.st in ('wait', 'hold') and l.items = v_items))
+            and ((l.st = 'done' and exists (select 1 from jsonb_array_elements(l.items) i join jsonb_array_elements(v_items) j on i ->> 's' = j ->> 's')) or (l.st in ('wait', 'hold') and (l.items = v_items or exists (select 1 from public.scan_ord e where e.k = v_car || '|' || v_so and e.ed -> 'f' ? 'i'))))
           order by (l.st = 'done') desc, l.at desc nulls last, l.id collate "C" limit 1;
         if q.id is not null then v_re := jsonb_strip_nulls(jsonb_build_object('l', q.id, 'c', q.code, 'st', q.st, 'at', q.at, 'same', q.items = v_items)); end if;
       end if;
@@ -4547,7 +4551,7 @@ begin
         insert into public.scan_label (id, code, so, car, lab, truck, day, items, multi, boxes, st, to_day, src, note, rev, con, in_at, late_min, re)
           values (v_id, upper(btrim(x ->> 'code')), v_so, v_car, left(coalesce(x ->> 'lab', ''), 40), left(coalesce(x ->> 'truck', ''), 60),
             v_day, v_items, coalesce((x ->> 'multi')::boolean, false), case when (x ->> 'multi')::boolean then '[{}]'::jsonb end, v_st, v_to,
-            case when w.bid is not null or v_re is not null then 'hand' when v_st = 'wait' then '' else 'file' end, left(coalesce(x ->> 'note', ''), 200), v_rev, v_con, v_in, v_late, v_re);
+            case when w.bid is not null or v_re is not null then 'hand' when v_st = 'wait' then '' else 'file' end, v_note, v_rev, v_con, v_in, v_late, v_re);
         if v_re is not null then
           insert into public.scan_ev (id, label, k, x, by, t) values (gen_random_uuid(), v_id, 'again', jsonb_build_object('src', 'file', 'l', q.id), p_who, now());
         end if;
@@ -4588,8 +4592,9 @@ begin
     else
       a_chg := a_chg || v_id; o.items := v_items; o.got := '{}'; o.boxes := case when o.multi then '[{}]'::jsonb end; o.chg := null; o.chg_no := null;
       if v_new is null then v_new := 'items'; end if;
+      if v_edit and o.st = 'hold' then o.st := 'wait'; o.why := ''; end if;                                                       -- พักไว้เพราะของหมด แล้วมีคนเปลี่ยนของให้ = กลับมารอแพ็ก
     end if;
-    o.day := v_day; o.note := left(coalesce(x ->> 'note', ''), 200); o.lab := left(coalesce(x ->> 'lab', ''), 40); o.truck := left(coalesce(x ->> 'truck', ''), 60);
+    o.day := v_day; o.note := v_note; o.lab := left(coalesce(x ->> 'lab', ''), 40); o.truck := left(coalesce(x ->> 'truck', ''), 60);
     if v_con <> '' then o.con := v_con; end if;
 
     if v_new is null and v_id <> all (a_late) and v_id <> all (a_hand) and v_id <> all (a_re) then v_same := v_same + 1; end if;
@@ -4599,7 +4604,7 @@ begin
         where l.id = v_id and (l.items, l.got, l.st, l.to_day, l.src, l.pull, l.chg, l.chg_no, l.day, l.note, l.lab, l.truck, l.con, l.re)
           is distinct from (o.items, o.got, o.st, o.to_day, o.src, o.pull, o.chg, o.chg_no, o.day, o.note, o.lab, o.truck, o.con, o.re);
       if v_new is not null or v_id = any (a_late) then
-        insert into public.scan_ev (id, label, k, x, by, t) values (gen_random_uuid(), v_id, coalesce(v_new, 'late'), jsonb_build_object('src', 'file'), p_who, now());
+        insert into public.scan_ev (id, label, k, x, by, t) values (gen_random_uuid(), v_id, coalesce(v_new, 'late'), jsonb_build_object('src', case when v_edit then 'edit' else 'file' end), p_who, now());
       end if;
     end if;
   end loop;
@@ -5186,6 +5191,10 @@ create table if not exists public.scan_ord (
   rev  bigint not null
 );
 create index if not exists scan_ord_rev on public.scan_ord (rev);
+-- แก้มือที่หน้าออเดอร์ (team_v37_order_edit) · ed = {f, x, log} ไม่มีข้อมูลลูกค้า
+--   f   = ลายนิ้วมือของไฟล์ก่อนถูกแก้ เฉพาะช่องที่แก้ {i: ของ, t: รถ, cust, phones, addr, cod, notes, times} → วางไฟล์เดิมซ้ำแล้วเหมือน f = คงที่แก้ไว้ · ไม่เหมือน = ไฟล์มีข้อมูลใหม่ ใช้ตามไฟล์
+--   x   = ใบของออเดอร์หลังแก้ [id] · h ใน f = แถวที่ข้อมูลไม่ครบซึ่งเติมให้แล้ว · log = 15 ครั้งล่าสุด [{at, by, own, t: ข้อความว่าเปลี่ยนอะไร}]
+alter table public.scan_ord add column if not exists ed jsonb check (length(ed::text) <= 12000);
 -- พิมพ์ใบ / แจ้งคนรถแล้ว · k = lab:ใบ | slip:วันที่ | job:วันที่:คัน | sign:… | line:… | diff:ใบ (ของไม่ตรงกับใบของ Best แต่ดูแล้ว) · sig = ลายนิ้วมือของที่พิมพ์ (เปลี่ยนหลังพิมพ์ = เตือน)
 create table if not exists public.scan_print (
   k   text primary key check (k ~ '^(lab|slip|job|sign|line|diff):.{1,110}$'),
@@ -5230,8 +5239,9 @@ end $$;
 create or replace function team_private.ord_more(p_v bigint, p_own boolean, p_cust boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'ords', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k', o.k, 'car', o.car, 'so', o.so, 'day', o.day, 'at', o.at, 'd', case when p_cust then o.d end, 'hold', o.hold)) order by o.k collate "C")
-      from public.scan_ord o where o.rev > p_v and (p_v > 0 or o.d is not null or o.hold is not null)), '[]'::jsonb),
+    'ords', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k', o.k, 'car', o.car, 'so', o.so, 'day', o.day, 'at', o.at, 'd', case when p_cust then o.d end, 'hold', o.hold,
+        'ed', case when p_own or o.ed is null then o.ed else jsonb_set(o.ed, '{log}', coalesce((select jsonb_agg(case when (l.v ->> 'own')::boolean then l.v || '{"by": "คลัง"}'::jsonb else l.v end order by l.n) from jsonb_array_elements(o.ed -> 'log') with ordinality l(v, n)), '[]'::jsonb)) end)) order by o.k collate "C")
+      from public.scan_ord o where o.rev > p_v and (p_v > 0 or o.d is not null or o.hold is not null or o.ed is not null)), '[]'::jsonb),
     'prints', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k', t.k, 's', t.sig, 'at', t.at, 'by', case when p_own then t.by end)) order by t.k collate "C")
       from public.scan_print t where t.rev > p_v and t.at > now() - interval '12 days'), '[]'::jsonb),
     'pdfs', coalesce((select jsonb_agg(case when f.gone then jsonb_build_object('id', f.id, 'gone', true) else jsonb_build_object('id', f.id, 'at', f.at, 'by', case when p_own or f.by like 'โลจิส%' then f.by else 'คลัง' end, 'name', f.name, 'pages', f.pages) end order by f.at, f.id::text)
@@ -5279,14 +5289,28 @@ begin
   select coalesce(array_agg(o.k), '{}') into v from public.scan_ord o where o.at < now() - interval '30 days'
     or greatest(o.day, coalesce((select max(l.to_day) from public.scan_label l where l.st = 'post' and l.car = o.car and (l.so = o.so or l.code = o.so)), o.day)) < team_private.bkk(now()) - 7;
   update public.scan_ord set d = null where k = any (v) and d is not null;
-  delete from public.scan_ord where d is null and (hold is null or at < now() - interval '30 days') and at < now() - interval '1 day';
+  delete from public.scan_ord where d is null and (hold is null or at < now() - interval '30 days') and at < now() - interval '1 day' and (ed is null or day < team_private.bkk(now()) - 30);
   delete from public.scan_pdf where at < now() - interval '7 days';
   delete from public.scan_print where at < now() - interval '30 days';
   delete from public.scan_ask where exp < now() - interval '60 days';                                                                        -- ตัวคลิปบนเว็บลบไปแล้วตั้งแต่หมดอายุ (scan_clip_due)
 end $$;
 
+-- รวมที่แก้มือเข้ากับของเดิม · p = {f, x, t} (คนเรียกคิด f กับ x มาให้ครบ แทนของเดิม) · t ไม่ว่าง = จดประวัติเพิ่ม 1 บรรทัด
+create or replace function team_private.ord_ed(p jsonb, p_old jsonb, p_who text, p_own boolean) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare f jsonb := coalesce(p -> 'f', '{}'::jsonb); v_x jsonb := coalesce(p -> 'x', '[]'::jsonb); v_t text := left(btrim(coalesce(p ->> 't', '')), 240); l jsonb := coalesce(p_old -> 'log', '[]'::jsonb);
+begin
+  if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(f) <> 'object' or jsonb_typeof(v_x) <> 'array' then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if jsonb_array_length(v_x) > 60 or exists (select 1 from jsonb_array_elements(v_x) a(v) where jsonb_typeof(a.v) <> 'string' or length(a.v #>> '{}') not between 1 and 60)
+    or exists (select 1 from jsonb_each(f) e(k, v) where e.k <> all (array['i', 't', 'h', 'cust', 'phones', 'addr', 'cod', 'notes', 'times']) or jsonb_typeof(e.v) <> 'string' or length(e.v #>> '{}') > 40) then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_t <> '' then l := l || jsonb_build_array(jsonb_build_object('at', now(), 'by', p_who, 'own', p_own, 't', v_t)); end if;
+  if jsonb_array_length(l) > 15 then l := l - 0; end if;
+  return jsonb_build_object('f', f, 'x', v_x, 'log', l);
+end $$;
+
 -- เอาไฟล์เข้า / แก้ออเดอร์ · p = {id, name, dry, edit, labels: [แบบ scan_load], names, n: {cars, ords…} ไว้โชว์ในประวัติ, ords: [{car, so, day, d, hold}]}
 --   add: [{s, n}] รหัสใหม่ที่หัวหน้ากดเพิ่มเป็นสินค้าตอนวางไฟล์ (หัวหน้า / หัวหน้ากะ เท่านั้น)
+--   ords[].ed = {f, x, t} แก้มือที่หน้าออเดอร์ (ord_ed) · มีคนอื่นเพิ่งแตะออเดอร์นั้นหลัง p_rev = ไม่ลงทั้งก้อน errcode P0409 (หน้าเว็บดึงของใหม่แล้วให้ดูอีกที) · วางไฟล์ก็เหมือนกันถ้ามีออเดอร์ในไฟล์เพิ่งถูกแก้มือ
 --   ords: ส่งช่อง d / hold มา = แทนของเดิม (null = ลบ) ไม่ส่ง = คงเดิม · ออเดอร์ที่มีใบมาครบใน labels = เลิกค้าง (hold) ให้เอง
 --   dry = ดูก่อน · edit = แก้ทีละออเดอร์จากหน้าออเดอร์ (ไม่ลงประวัติไฟล์) โลจิสที่มีเมนูวางไฟล์หรือพิมพ์ใบทำได้ · → ord_sync + {sum}
 create or replace function public.ord_load(p jsonb, p_rev bigint default 0) returns jsonb
@@ -5303,6 +5327,12 @@ begin
   update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
   select f.n into v_sum from public.scan_file f where f.id = v_id;
   if found then return public.ord_sync(p_rev) || jsonb_build_object('sum', v_sum); end if;
+  if exists (select 1 from jsonb_array_elements(p -> 'ords') a(v) cross join lateral (select btrim(a.v ->> 'car') car, upper(btrim(a.v ->> 'so')) so) y where a.v ? 'ed' and (
+        exists (select 1 from public.scan_ord o where o.k = y.car || '|' || y.so and o.rev > coalesce(p_rev, 0))
+        or (v_edit and exists (select 1 from public.scan_label l where (l.so = y.so or l.code = y.so) and l.car = y.car and l.rev > coalesce(p_rev, 0)))))
+    or (not v_edit and exists (select 1 from public.scan_ord o where o.ed is not null and o.rev > coalesce(p_rev, 0) and o.k in
+        (select btrim(a.v ->> 'car') || '|' || coalesce(nullif(upper(btrim(coalesce(a.v ->> 'so', ''))), ''), upper(btrim(a.v ->> 'code'))) from jsonb_array_elements(p -> 'labels') a(v)))) then
+    raise exception 'มีคนเพิ่งเปลี่ยนออเดอร์เดียวกัน ดูอีกครั้งแล้วกดใหม่' using errcode = 'P0409'; end if;
   if jsonb_typeof(p -> 'add') = 'array' and p -> 'add' <> '[]'::jsonb then
     if coalesce((select public.team_role()), '') not in ('head', 'lead') then raise exception 'เฉพาะหัวหน้าและหัวหน้ากะเพิ่มสินค้าได้' using errcode = '42501'; end if;
     perform team_private.scan_item_put(p -> 'add', m ->> 'who', false, v_rev);
@@ -5316,9 +5346,10 @@ begin
     v_car := btrim(coalesce(x ->> 'car', '')); v_so := upper(btrim(coalesce(x ->> 'so', '')));
     if length(v_car) not between 1 and 40 or length(v_so) not between 1 and 60 or jsonb_typeof(coalesce(x -> 'd', 'null'::jsonb)) not in ('object', 'null') or jsonb_typeof(coalesce(x -> 'hold', 'null'::jsonb)) not in ('object', 'null')
       or length(coalesce(x -> 'd', '{}'::jsonb)::text) > 12000 or length(coalesce(x -> 'hold', '{}'::jsonb)::text) > 30000 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
-    insert into public.scan_ord as o (k, car, so, day, d, hold, by, rev)
-      values (v_car || '|' || v_so, v_car, v_so, case when coalesce(x ->> 'day', '') ~ '^\d{4}-\d\d-\d\d$' then (x ->> 'day')::date else team_private.bkk(now()) end, nullif(x -> 'd', 'null'::jsonb), nullif(x -> 'hold', 'null'::jsonb), m ->> 'who', v_rev)
-      on conflict (k) do update set day = excluded.day, d = case when x ? 'd' then excluded.d else o.d end, hold = case when x ? 'hold' then excluded.hold else o.hold end,
+    insert into public.scan_ord as o (k, car, so, day, d, hold, by, rev, ed)
+      values (v_car || '|' || v_so, v_car, v_so, case when coalesce(x ->> 'day', '') ~ '^\d{4}-\d\d-\d\d$' then (x ->> 'day')::date else team_private.bkk(now()) end, nullif(x -> 'd', 'null'::jsonb), nullif(x -> 'hold', 'null'::jsonb), m ->> 'who', v_rev,
+        case when x ? 'ed' then team_private.ord_ed(x -> 'ed', (select t.ed from public.scan_ord t where t.k = v_car || '|' || v_so), m ->> 'who', (m ->> 'own')::boolean) end)
+      on conflict (k) do update set day = excluded.day, ed = case when x ? 'ed' then excluded.ed else o.ed end, d = case when x ? 'd' then excluded.d else o.d end, hold = case when x ? 'hold' then excluded.hold else o.hold end,
         at = case when v_edit then o.at else excluded.at end, by = excluded.by, rev = excluded.rev;
   end loop;
   if not v_edit then

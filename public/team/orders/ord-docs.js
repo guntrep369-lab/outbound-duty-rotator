@@ -29,9 +29,9 @@
     const vans = () => { const m = {}; trucks().trucks.forEach((t) => { m[t.key] = t; }); return m; }, vk = (w, t) => w + ':' + o.day() + ':' + String(t.key).slice(0, 90), vsig = (w, t) => R.sig(w === 'line' ? R.line(t, o.day()) : t.stops);
     function was(w, t) { const x = A.prints.get(vk(w, t)); return x && x.s ? [C.hm(x.at), x.s === vsig(w, t)] : ''; }
     /** ออเดอร์ → หน้าตาที่ BiDocs ใช้ */
-    const bi = (x) => { const d = x.d || {}; return { o: x, u: { so: x.so, con: x.con || '', cust: d.cust || '', phones: d.phones || [], addr: d.addr || '', cod: d.cod || 0, notes: d.notes || [] }, p: { n: x.bx.length, box: x.bx.map((b) => b.items.map((i) => ({ s: C.bare(i.s) ? '' : i.s, n: i.n, q: i.q, bed: G.ScanRead.bed(i.n) }))), z: x.bx.map((b) => b.z || '') } }; };
+    const bi = (x) => { const d = x.d || {}; return { o: x, u: { so: x.so, con: x.con || '', cust: d.cust || '', phones: d.phones || [], addr: d.addr || '', cod: d.cod || 0, notes: d.notes || [] }, p: { n: x.bx.length, box: x.bx.map((b) => b.items.map((i) => ({ s: C.bare(i.s) ? '' : i.s, n: i.n, q: i.q, bed: G.ScanRead.bed(i.n) }))), z: x.bx.map((b) => b.z || ''), no: x.bx.map((b) => G.OrdEdit.num(b.u.id)) } }; };      // no = เลขกล่องใน QR: แก้ออเดอร์แล้วกล่องกลางหาย เลขบนใบยังต้องตรงกับใบในระบบ
     /** ป้ายรถบริษัทของออเดอร์ที่เลือก → [{x: ป้าย, id: เลขใบ, o}] */
-    function vlabels(l, kinds) { const by = new Map(l.map((x) => [x.so, x])); return R.labels(trucks().groups).filter((x) => by.has(C.up(x.so)) && kinds[x.kind]).map((x) => ({ x, o: by.get(C.up(x.so)), id: C.up(x.so) + (x.kind === 'bed' ? '#T' + x.i : '#TG') })); }
+    function vlabels(l, kinds) { const by = new Map(l.map((x) => [x.so, x])), nth = (x) => { const o1 = by.get(C.up(x.so)), b = o1.bx.filter((v) => /#T\d+$/.test(v.u.id))[x.i - 1]; return b ? b.u.id : C.up(x.so) + '#T' + x.i; }; return R.labels(trucks().groups).filter((x) => by.has(C.up(x.so)) && kinds[x.kind]).map((x) => ({ x, o: by.get(C.up(x.so)), id: x.kind === 'bed' ? nth(x) : C.up(x.so) + '#TG' })); }
     const marks = (l, ids) => l.reduce((a, x) => a.concat(x.bx.map((b, i) => ({ k: 'lab:' + b.u.id, s: O.sig(x, b, i) })).filter((m, i) => !ids || ids.has(x.bx[i].u.id))), []);
 
     /* ══ ถามก่อนพิมพ์ ══ */
