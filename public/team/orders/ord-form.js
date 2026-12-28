@@ -73,14 +73,14 @@
       return 'bad';
     }
     const pack = (r) => ({ labels: r.labels, ords: [r.ord] });
-    function told(k, r) { const x = o.by(k), items = r.items; if (x && x.need.some((n) => n.k === 'chg' || n.k === 'pull')) return A.lead ? 'บันทึกแล้ว ออเดอร์นี้แพ็กไปแล้ว ดูต่อที่ ต้องจัดการ' : 'บันทึกแล้ว เรื่องไปรอที่ ต้องจัดการ ของหัวหน้าคลัง'; if (x && x.lab.k === 'old') return 'บันทึกแล้ว ใบเก่าใช้ไม่ได้ ต้องพิมพ์ใหม่'; return items ? 'บันทึกแล้ว น้องคลังเห็นของใหม่ทันที' : 'บันทึกแล้ว'; }
+    function told(k, r) { const x = o.by(k), items = r.items; if (x && x.need.some((n) => n.k === 'chg' || n.k === 'pull')) return A.lead ? 'บันทึกแล้ว ออเดอร์นี้แพ็กไปแล้ว ดูต่อที่ ติดอยู่' : 'บันทึกแล้ว เรื่องไปรอที่ ติดอยู่ ของหัวหน้าคลัง'; if (x && x.lab.k === 'old') return 'บันทึกแล้ว ใบเก่าใช้ไม่ได้ ต้องพิมพ์ใหม่'; return items ? 'บันทึกแล้ว น้องคลังเห็นของใหม่ทันที' : 'บันทึกแล้ว'; }
     async function save() {
       if (!W || W.busy) return; W.stay = ''; const k = W.k; let r = sum(); if (r.bad) { W.stay = r.bad; err(r.bad); const e = D.querySelector(r.at === 'addr' ? '#o-er [data-ef=addr]' : r.at === 'truck' ? '#o-er [data-en],#o-er [data-et]' : '#o-eq'); if (e) e.focus(); return; } if (!r.say.length) { W.stay = 'ยังไม่ได้เปลี่ยนอะไร'; err(W.stay); return; }
       W.busy = true; $('o-es').disabled = true; $('o-es').textContent = 'กำลังบันทึก';
       const got = await send((i) => { const x = o.by(k); if (!x) return 'stop'; if (i) { const F1 = fresh(x), m = E.merge(W.F0, F1, W.F); if (m.hit) { W.F0 = F1; W.F = m.F; W.v++; W.own = {}; if (E.plan(x, W.F, H).say.length) return 'stop'; } } r = E.plan(x, W.F, H); return r.say.length && !r.bad ? pack(r) : null; });
       W.busy = false; if ($('o-es')) { $('o-es').disabled = false; $('o-es').textContent = 'บันทึก'; } if (got === 'stop') W.stay = CLASH; if (got === 'ok' || got === 'same') { W = null; A.toast(got === 'ok' ? told(k, r) : 'บันทึกแล้ว'); } o.paint();
     }
-    /** ปุ่มขนาดกล่องในแถวต้องจัดการ */
+    /** ปุ่มขนาดกล่องในแถวติดอยู่ */
     async function size(x, z) { const k = x.k; let r = null; const got = await send(() => { const y = o.by(k), F = E.form(y, H); y.bx.forEach((b, i) => { if (b.soft && !F.z[i]) F.z[i] = z; }); r = E.plan(y, F, H); return r.say.length && !r.bad ? pack(r) : null; }); if (got === 'ok') A.toast(x.so + ' ใส่กล่อง ' + z); o.paint(); }
 
     /* ══ ย้ายรถหลายออเดอร์ ══ */

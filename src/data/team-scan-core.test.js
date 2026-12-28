@@ -384,7 +384,7 @@ describe('ตัวเลขของหัวหน้า', () => {
     const l = ['KEX', 'Best', 'Business Idea'].map((car) => ({ car })), by = (x) => C.byTruck(l, x).map((y) => y.car);
     expect(by({ KEX: '16:00', 'Business Idea': '09:30' })).toEqual(['Business Idea', 'KEX', 'Best']); expect(by(undefined)).toEqual(['KEX', 'Best', 'Business Idea']); expect([C.mins('09:30'), C.mins('')]).toEqual([570, null]);
   });
-  it('ออเดอร์เดิมกลับมา (ใช้เลขออเดอร์เป็นเลขใบ) ขึ้นเรื่องต้องจัดการ · ตรวจล่วงหน้าคืนก่อน / KEX ไม่ขึ้น', () => {
+  it('ออเดอร์เดิมกลับมา (ใช้เลขออเดอร์เป็นเลขใบ) ขึ้นเรื่องติดอยู่ · ตรวจล่วงหน้าคืนก่อน / KEX ไม่ขึ้น', () => {
     const D = (code, o) => ({ code, so: code, car: 'Business Idea', day: '2026-12-25', st: 'done', at: '2026-12-20T03:00:00Z', items: i({ PIL: 1 }), ...o });
     const x = mk([D('XX-1'), D('XX-2', { at: '2026-12-24T12:00:00Z' }), D('XX-3', { day: '2026-12-20' }), D('KEX1', { so: 'XX-4', car: 'KEX' })]);
     expect(C.chores(x.db, '2026-12-25').again.map((u) => u.id)).toEqual(['XX-1']); expect(C.chores(x.db).again).toEqual([]);

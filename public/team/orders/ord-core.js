@@ -124,10 +124,9 @@
     return day === today && (!!o.ghost || (o.left && o.day < today) || (o.need.length > 0 && o.day <= today));
   }
   const print = (o) => ['no', 'old'].includes(o.lab.k);                                       // พิมพ์ได้เลย ยังไม่ได้พิมพ์
-  const VIEWS = [['all', 'ทั้งหมด', () => true], ['need', 'ต้องจัดการ', (o) => o.need.length > 0], ['lab', 'ยังไม่พิมพ์ใบ', (o) => print(o) && o.left], ['wait', 'ยังไม่แพ็ก', (o) => !!o.left], ['done', 'แพ็กแล้ว', (o) => o.st === 'done'], ['post', 'เลื่อน', (o) => o.st === 'post'], ['off', 'ยกเลิก', (o) => o.st === 'cancel']];
-  /** ยังไม่เสร็จขึ้นก่อน · มีเรื่องค้างขึ้นก่อน · แล้วเรียงตามรถที่มาก่อน */
+  /** มีเรื่องรอคนกดขึ้นก่อน · ยังไม่แพ็ก · แพ็กแล้ว · ท้ายสุดเลื่อน ยกเลิก · แล้วเรียงตามรถที่มาก่อน */
   function sort(list, o) {
-    const ord = o.cars || CARS, r = (x) => ({ stop: 0, data: 0, hold: 0, wait: 1, done: 3, erp: 4, post: 5, cancel: 5 }[x.st] - (x.need.length && x.live ? 1 : 0)), w = (x) => (o.view === 'need' && x.need.length ? (x.need[0].w === o.me ? 0 : 1) : 0), c = (x) => { const i = ord.indexOf(x.car); return i < 0 ? 9 : i; };
+    const ord = o.cars || CARS, r = (x) => (x.need.length ? 0 : { stop: 0, data: 0, hold: 0, wait: 1, done: 3, erp: 4, post: 5, cancel: 5 }[x.st]), w = (x) => (o.view === 'need' && x.need.length ? (x.need[0].w === o.me ? 0 : 1) : 0), c = (x) => { const i = ord.indexOf(x.car); return i < 0 ? 9 : i; };
     return list.slice().sort((a, b) => w(a) - w(b) || r(a) - r(b) || c(a) - c(b) || (a.st === 'done' && b.st === 'done' ? (a.at < b.at ? 1 : a.at > b.at ? -1 : 0) : 0) || (a.so < b.so ? -1 : a.so > b.so ? 1 : 0));
   }
   /** วันที่ เวลา เบอร์โทร ในข้อความแชท ไม่ใช่เลขออเดอร์ */
@@ -169,5 +168,5 @@
     return out;
   }
 
-  G.OrdCore = { CARS, BI, VAN, VIEWS, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, hash, lack, key };
+  G.OrdCore = { CARS, BI, VAN, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, hash, lack, key };
 })(typeof window !== 'undefined' ? window : globalThis);

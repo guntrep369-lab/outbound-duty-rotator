@@ -84,7 +84,7 @@
       if (A.send && A.send.need()) out.push(['warn', 'มีคนขอคลิปจากคอมนี้', '<button type="button" class="btn sm" data-act="clipdir">' + (c.disk === 'none' ? 'เลือกโฟลเดอร์วิดีโอ' : 'อนุญาตโฟลเดอร์') + '</button>']);
       else if (c.warn) out.push(['warn', 'ไม่ได้อัดวิดีโอ: ' + esc(c.warn), '<button type="button" class="btn sm" data-act="camfix">' + (!c.src ? 'เปิดกล้อง' : c.disk === 'ask' ? 'อนุญาต' : 'เลือกโฟลเดอร์') + '</button>']);
     }
-    /* แถบแดงชั่วโมงแรก หลังจากนั้นอยู่ในแท็บต้องจัดการของหน้าออเดอร์ */
+    /* แถบแดงชั่วโมงแรก หลังจากนั้นอยู่ในแท็บติดอยู่ของหน้าออเดอร์ */
     const pl = A.can ? pulls().filter((n) => A.now() - C.ms(n.at) < 36e5) : []; if (pl.length) out.push(['bad', 'โลจิสเพิ่งแจ้งหยุด <b class="sc-code">' + pl.slice(0, 3).map((n) => esc(n.c)).join(', ') + '</b>' + (pl.length > 3 ? ' และอีก ' + (pl.length - 3) : '') + ' <b>ดึงกล่องออก</b>', '<a class="btn sm" href="' + ORD() + '#need">ดู</a>']);
     notes.slice(0, 3).forEach((n, i) => out.push([n.bad ? 'bad' : 'warn', '<b class="sc-code">' + esc(C.say(n.id)) + '</b> ไม่ถูกนับ ' + esc(n.t) + (n.s ? ' <b>' + esc(n.s) + '</b>' : ''), '<button type="button" class="btn sm" data-act="ack" data-i="' + i + '">รับทราบ</button>']));
     put('sc-strips', out.map((x) => '<div class="sc-strip ' + x[0] + '"><span>' + x[1] + '</span>' + x[2] + '</div>').join(''));

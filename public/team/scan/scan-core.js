@@ -590,7 +590,7 @@
   /** เรียงตามรถที่มาก่อน · ยังไม่ตั้งเวลา = ท้ายแถว ตามลำดับเดิม */
   const mins = (hhmm) => { const m = /^(\d\d):(\d\d)$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : null; };
   const byTruck = (ls, trucks) => { const c = (l) => { const m = mins((trucks || {})[l.car]); return m === null ? 9999 : m; }; return ls.map((l, i) => ({ l, i })).sort((a, b) => c(a.l) - c(b.l) || a.i - b.i).map((x) => x.l); };
-  /** เรื่องที่ต้องจัดการ: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้
+  /** เรื่องที่ติดอยู่: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้
    * re = ออเดอร์เดิมมาในเลขใบใหม่ (ฐานหยุดไว้ให้) รอเลือกว่าส่งซ้ำจริงไหม · again = เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ: ตรวจไว้หลายวันแล้ว แต่ออเดอร์เดิมกลับมาอยู่ในงานวันนี้ (ส่งซ้ำ / เคลม) ต้องมีคนตัดสิน */
   const chores = (db, today) => ({ again: !today ? [] : db.L.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(dayOf(u.at)) >= 2 * 864e5), re: db.L.filter((u) => u.re && u.st === 'cancel'), pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
   /** ใกล้ตัดรอบ (30 นาที) หรือเลยแล้ว แต่วันนี้ยังไม่มีไฟล์ของขนส่งนั้น → [{car, cut, m: เหลือกี่นาที ติดลบ = เลยแล้ว}]

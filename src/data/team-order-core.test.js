@@ -1,4 +1,4 @@
-/** public/team/orders/ord-core.js — 1 ออเดอร์ 1 แถว: สถานะ ใบปะหน้า เรื่องที่ต้องจัดการ ค้นหา (ข้อมูลสมมติทั้งหมด) */
+/** public/team/orders/ord-core.js — 1 ออเดอร์ 1 แถว: สถานะ ใบปะหน้า เรื่องที่ติดอยู่ ค้นหา (ข้อมูลสมมติทั้งหมด) */
 import { describe, it, expect } from 'vitest';
 globalThis.window = globalThis;
 await import('../../public/wms-phone.js'); await import('../../public/wms-truck.js'); await import('../../public/team/scan/scan-core.js'); await import('../../public/team/scan/scan-read.js');
