@@ -1642,6 +1642,7 @@ el('ox-bar').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.tar
 /* 📦 ออเดอร์ของวัน — กะเช้ากรอก เพราะเป็นคนจัดงานรอบ cutoff รอบสุดท้ายของวัน รู้ยอดทั้งวันก่อนใคร
    พิมพ์ออเดอร์แล้วกด Enter หรือแตะที่อื่น = บันทึก · ชิ้นใส่หรือไม่ใส่ก็ได้ · ลบออเดอร์ให้ว่าง = ลบยอดวันนั้น
    กะเช้าเลิกแล้วยังว่าง แถบเป็นสีเหลือง · ย้อนดู 2 วันที่ไม่มีใครกรอก (ลืมกรอก) */
+function dyLink(d){var q=TeamGate.q();return '<a class="btn-s" href="../daily/'+q+(q?'&':'?')+'day='+d+'">วางไฟล์ ERP ให้นับ</a>';}
 function renderOrd(){
   var bar=el('ord-bar'),a=document.activeElement;
   if(a&&a.tagName==='INPUT'&&bar.contains(a))return;   // กำลังพิมพ์อยู่ — ไม่วาดทับ
@@ -1651,11 +1652,11 @@ function renderOrd(){
     var r=s.rec,at=dnAttr(s),num=function(f,v){return '<input type="number" inputmode="numeric" min="0" data-f="'+f+'"'+at+
       ' value="'+(typeof v==='number'?v:'')+'" aria-label="'+(f==='orders'?'ออเดอร์':'ชิ้น')+' '+esc(s.date)+'">';};
     var ins='<label class="oxr-in">ออเดอร์ '+num('orders',r&&r.orders)+'</label><label class="oxr-in">ชิ้น '+num('pieces',r&&r.pieces)+'</label>';
-    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+tsBtn(s)+'</div>';
+    if(s.missing)return '<div class="oxr need miss"><span class="oxr-t">⚠ ลืมกรอกออเดอร์ · '+shortDay(s.date)+'</span>'+ins+tsBtn(s)+dyLink(s.date)+'</div>';
     if(!r){
       var late=L.overMin(hhmm(new Date()),WmsShifts.shift(defs(),s.date,s.shift))>0,o=dayOrders(s.date);
       return '<div class="oxr'+(late?' need':'')+'"><span class="oxr-t">📦 <b>ออเดอร์วันนี้</b> · กรอกหลังจัดงานรอบ cutoff สุดท้าย'+(late?' · <b>ยังไม่กรอก</b>':'')+'</span>'+ins+
-        (o?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+o.orders+','+o.pieces+')" title="ยอดจากออเดอร์ที่เครื่องนี้ดึงไว้วันนี้">ใช้ยอดที่ดึงไว้ '+o.orders+'</button>':'')+tsBtn(s)+'</div>';
+        (o?'<button type="button" class="btn-s" onclick="ordFill('+jsAttr(s.date)+','+jsAttr(s.shift)+','+o.orders+','+o.pieces+')" title="ยอดจากออเดอร์ที่เครื่องนี้ดึงไว้วันนี้">ใช้ยอดที่ดึงไว้ '+o.orders+'</button>':'')+tsBtn(s)+dyLink(s.date)+'</div>';
     }
     var t=tsDay(s.date);
     return '<div class="oxr ok"><span class="oxr-t">✓ <b>ออเดอร์วันนี้</b></span>'+ins+

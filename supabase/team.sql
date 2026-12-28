@@ -342,6 +342,10 @@ begin
   if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'kpi/%') then
     raise exception 'เฉพาะหัวหน้าบันทึกหน้า KPI ทีมได้' using errcode = 'P0001';
   end if;
+  -- อีเมลสรุปรายวัน (daily/…) — ผู้รับ และลิงก์สคริปต์ที่แอปส่งสิทธิ์ล็อกอินไปให้ แก้ได้เฉพาะหัวหน้า (team_v36_daily)
+  if my_role <> 'head' and exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'k' like 'daily/%') then
+    raise exception 'เฉพาะหัวหน้าตั้งค่าอีเมลสรุปได้' using errcode = 'P0001';
+  end if;
   -- ล็อกก้อนที่จะเขียนตามลำดับชื่อ สองเครื่องส่งพร้อมกันจะได้ไม่ค้างรอกัน
   perform 1 from public.team_kv where k in (select x ->> 'k' from jsonb_array_elements(p_items) x) order by k for update;
   for it in select * from jsonb_array_elements(p_items) loop

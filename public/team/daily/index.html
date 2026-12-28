@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>สรุปรายวัน — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="../orders/orders.css">
+<link rel="stylesheet" href="daily.css">
+<!-- สรุปรายวัน — วางไฟล์ export ของ ERP แอปนับรวมกับออเดอร์ในระบบเรา ลงยอดในสมุดกะ และทำอีเมลสรุปของวันให้
+     เก็บในสมุดกะ (roster/shiftLog รหัส daily-<วัน>) · ผู้รับอยู่ในก้อน daily/cfg (team_v36_daily) · ส่งผ่าน apps-script/daily-mail.gs · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="daily"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="daily">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main od dl" id="d-main" role="main" data-main>
+
+  <div class="mod-head">
+    <div class="od-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/tab-report.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>สรุปรายวัน</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>วางไฟล์ export ของ ERP แล้วแอปนับออเดอร์รวมกับ KEX Best Business Idea รถบริษัท และส่งมอบด่วนให้เอง ·
+            ยอดรวมนับทุกออเดอร์ของวัน รวมใบที่ยกเลิก แล้วลงสมุดกะให้ ไม่ต้องพิมพ์ ·
+            อ่านไฟล์ในเครื่องนี้ เก็บแค่ยอดนับ ชื่อและที่อยู่ลูกค้าไม่ถูกส่งไปไหน</p>
+        </div>
+      </div>
+      <span class="sp"></span>
+      <span id="o-state" class="od-state"></span>
+      <input type="date" id="d-day" class="day" aria-label="วันที่ของงาน" hidden>
+      <button type="button" id="d-set" class="btn" data-a="cfg" aria-label="ตั้งค่าอีเมล" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>ตั้งค่าอีเมล</span></button>
+    </div>
+  </div>
+
+  <p id="o-load" class="mu pad">กำลังโหลด…</p>
+  <div id="d-body" class="two" hidden>
+    <section class="lf" aria-label="ยอดของวัน">
+      <div id="d-hot"></div><div id="d-sum"></div><div id="d-msg" role="status"></div><div id="d-drop"></div><div id="d-note"></div><div id="d-acts" class="acts"></div>
+    </section>
+    <section class="rt" aria-label="ตัวอย่างอีเมล">
+      <div class="bar" id="d-bar"></div>
+      <div class="box" id="d-box"><header><b id="d-subj"></b><small id="d-pre"></small></header><iframe id="d-fr" title="ตัวอย่างอีเมล" sandbox="allow-same-origin"></iframe><div class="wait" id="d-wait"></div></div>
+    </section>
+  </div>
+  <input id="d-in" type="file" multiple accept=".xlsx" hidden aria-label="เลือกไฟล์ ERP">
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+</div>
+</div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../logis/bi-read.js"></script>
+<script src="../logis/bi-demo.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-demo.js"></script>
+<script src="../orders/ord-core.js"></script>
+<script src="../orders/ord-item.js"></script>
+<script src="../orders/ord-base.js"></script>
+<script src="../../wms-pick.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../pickup/pickup-db.js"></script>
+<script src="daily-read.js"></script>
+<script src="daily-core.js"></script>
+<script src="daily-mail.js"></script>
+<script src="daily-send.js"></script>
+<script src="daily-demo.js"></script>
+<script src="daily-app.js"></script>
+</body>
+</html>

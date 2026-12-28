@@ -18,7 +18,7 @@
  *     ชื่อคนบันทึกเป็นชื่อบัญชีเสมอ · ลบรายการสมุดกะได้เฉพาะที่ตัวเองบันทึก
  *   kvGet([k…]) → [{k, v, rev, at, by}] เฉพาะก้อนที่ขอ · kvSince(rev) → [{k, v, rev, at, by}] ใหม่กว่า rev · kvSave([{k, v, base}], by) → {revs, rev} | {conflict:[…]}
  *   onChange(fn(row)) → หยุดฟัง
- *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) และ kpi/… (KPI ทีม public/team/kpi/ · พนักงานไม่เห็น) บันทึกได้เฉพาะหัวหน้า
+ *     ก้อน skill/… (พาสปอร์ตทักษะ public/team/skill/) และ kpi/… (KPI ทีม public/team/kpi/ · พนักงานไม่เห็น) กับ daily/… (ผู้รับอีเมลสรุป public/team/daily/) บันทึกได้เฉพาะหัวหน้า
  *   shareSet(kind, token) หัวหน้าตั้งรหัสหน้า HR / Logis / สคริปต์สำรอง / ลิงก์น้อง ('hr' | 'logis' | 'backup' | 'skill', ว่าง = ปิด)
  *   shareState() → {hr, logis, backup, skill} ใคร ตั้งเมื่อไร ใช้ล่าสุดเมื่อไร (used) · backup มี n = ก้อนของครั้งล่าสุด
  *   shareCheck(kind, token) → true | throw — รหัสนี้เปิดหน้านั้นได้ไหม (ปุ่ม 🔗 เช็คก่อนคัดลอกลิงก์ · ไม่นับเป็นการเปิดลิงก์)
@@ -164,6 +164,7 @@
         S.session = me; keep(); return id;
       },
       session: async function () { return clone(me); },
+      token: async function () { return 'demo'; },
       me: async function () {
         if (!me) throw fail('ยังไม่ได้ล็อกอิน');
         var g = S.logis[me.uid];
@@ -277,6 +278,7 @@
         }
         if (r !== 'head' && items.some(function (it) { return /^skill\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกพาสปอร์ตทักษะได้');
         if (r !== 'head' && items.some(function (it) { return /^kpi\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าบันทึกหน้า KPI ทีมได้');
+        if (r !== 'head' && items.some(function (it) { return /^daily\//.test(String(it && it.k)); })) throw fail('เฉพาะหัวหน้าตั้งค่าอีเมลสรุปได้');
         items.forEach(function (it) { if (typeof it.k !== 'string' || it.k.length > 120 || !KEY_RE.test(it.k)) throw fail('ชื่อก้อนข้อมูลไม่ถูกต้อง'); });
         var bad = items.filter(function (it) { var c = S.kv[it.k]; return c ? c.rev !== (it.base || 0) : (it.base || 0) !== 0; })
           .map(function (it) { return clone(S.kv[it.k]) || { k: it.k, v: null, rev: 0 }; });
@@ -415,6 +417,12 @@
         var r = await c.auth.getSession(), s = sess(r.data && r.data.session);
         if (!s && strict && r.error && r.error.name === 'AuthRetryableFetchError') throw fail('ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง');
         return s;
+      },
+      /** บัตรผ่านของคนที่ล็อกอินอยู่ (อายุไม่เกิน 1 ชม.) — ส่งให้สคริปต์ส่งเมลเอาไปถามฐานว่าเป็นคนในทีมจริงไหม (daily/daily-send.js) */
+      token: async function () {
+        var r = await c.auth.getSession(), s = r.data && r.data.session;
+        if (!s || !s.access_token) throw fail('ล็อกอินหมดอายุ รีเฟรชหน้านี้แล้วลองใหม่');
+        return s.access_token;
       },
       me: function () { return rpc('team_me'); },
       claimHead: function (name) { return rpc('team_claim_first_head', { p_name: name }); },

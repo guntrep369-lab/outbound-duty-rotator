@@ -151,6 +151,9 @@
         var me = od && (oe.acc === emp || (!oe.acc && pr.got)), n = od ? Number(oe.orders).toLocaleString('th-TH') + ' ออเดอร์' : '';
         rows.push({ k: 'orders', ic: '📦', label: 'ลงยอดออเดอร์', hint: od ? (me ? 'ลงแล้ว · ' + n : (oe.by || 'มีคน') + ' ลงแล้ว · ' + n) : 'กรอกหลังจัดงานรอบ cutoff สุดท้าย',
           pts: od ? 0 : pr.can, got: me ? pr.got : 0, late: me && pr.late, done: od, due: !od && ms >= fs.endMs - NEAR, href: 'shiftlog/' });
+        // วางไฟล์ ERP ในหน้าสรุปรายวันแล้ว แต่อีเมลยังไม่ออก
+        var de = log['daily-' + d], ds = de && de.kind === 'daily' && de.erp ? (de.sent || []).length : -1;
+        if (ds >= 0) rows.push({ k: 'daily', ic: '✉️', label: 'ส่งอีเมลสรุป', hint: ds ? 'ส่งแล้ว' : 'นับออเดอร์แล้ว เหลือตรวจกับกดส่ง', pts: 0, got: 0, done: ds > 0, due: !ds, href: 'daily/' });
       }
     }
     if (o.fuel) rows.push({ k: 'fuel', ic: '⛽', label: 'เติมน้ำมันรถบริษัท', hint: o.fuel.hint || '', pts: 0, got: 0, done: !!o.fuel.done, due: false, href: '#td-fuel' });

@@ -1173,7 +1173,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }
     if (me.member && me.member.active) {
       // มาจากหน้าตารางกะ / สมุดกะ / พาสปอร์ตทักษะ / เตือนปิดกะ (team-gate.js) — ล็อกอินแล้วพากลับไปหน้านั้น
-      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|orders|files|items|kpi|logis|truck|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
+      var nx = /[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|orders|files|daily|items|kpi|logis|truck|send|tell)(?:&|$)/.exec(location.search), at = /[?&]at=([^&]+)/.exec(location.search);
       if (nx) {
         try { at = at ? '#' + decodeURIComponent(at[1]) : ''; } catch (e) { at = ''; }   // กลับไปตรงที่มา (ป้าย QR ของใช้)
         location.replace(({ send: 'files', tell: 'orders', logis: 'orders', truck: 'orders' }[nx[1]] || nx[1]) + '/' + Q + at); return;
@@ -1711,7 +1711,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     }, function () {});
   }
   function qkBox(d) {
-    var link = qk.k === 'prob' ? ['shiftlog/#add', 'ใส่สินค้าทีละตัว ในสมุดกะ ›'] : qk.k === 'orders' ? null : ['shiftlog/#ot', 'OT ของ OS ลงในสมุดกะ ›'];
+    var link = qk.k === 'prob' ? ['shiftlog/#add', 'ใส่สินค้าทีละตัว ในสมุดกะ ›'] : qk.k === 'orders' ? ['daily/', 'วางไฟล์ ERP ให้แอปนับให้ ›'] : ['shiftlog/#ot', 'OT ของ OS ลงในสมุดกะ ›'];
     return '<form class="qk" id="qk-box" novalidate>' + QK.form(qk.k, d, qkCtx(), qk.f, qk.e) + (link ? '<p class="qk-lk"><a href="' + esc(hmHref(link[0])) + '">' + link[1] + '</a></p>' : '') + '</form>';
   }
   function qkSay(t) { var x = $('qk-toast'); clearTimeout(qkTimer); x.textContent = t; if (t) qkTimer = setTimeout(function () { x.textContent = ''; }, 4000); }
