@@ -44,7 +44,7 @@
   let via = false;      // เปิดมาดูประวัติใบจากหน้าออเดอร์: ปิดแล้วกลับไปที่เดิม
   /** ใบไหนอยู่ช่องไหน จำไว้ในเครื่อง — รีเฟรชหรือไฟดับแล้วผนังยังเหมือนเดิม */
   function shelve() { const w = { mode: A.st.mode, slots: C.shelf(A.st) }, s = JSON.stringify(w); if (s === shelved) return; shelved = s; A.box.set('wall', w).catch(() => {}); }
-  function busy() { const v = A.st.view || {}; return !!(A.st.wall.some(Boolean) && A.st.mode === 'wall' || A.st.cur || A.st.lock || A.st.hand.length || v.k === 'done' || v.k === 'warn'); }
+  function busy() { const v = A.st.view || {}; return !!(A.st.wall.some(Boolean) && A.st.mode === 'wall' || A.st.cur || A.st.lock || A.st.ask || A.st.hand.length || v.k === 'done' || v.k === 'warn'); }
   function react(r) {
     shelve(); lamp.hit();
     if (A.cam) A.cam.feed(bag.splice(0), A.st); else bag = [];
@@ -163,7 +163,7 @@
 
   /** แตะช่อง: ในช่องมีอะไร ขาดอะไร + เอาใบออก (มีของแล้ว = พักไว้ ต้องบอกเหตุผล) */
   function askSlot(b) {
-    const n = +b.dataset.n, u = C.byId(A.db, A.st.wall[n - 1]); if (!u || A.st.lock) return; const lift = (w, t) => '<button type="button" class="btn big" data-act="lift" data-n="' + n + '" data-w="' + w + '">' + t + '</button>';
+    const n = +b.dataset.n, u = C.byId(A.db, A.st.wall[n - 1]); if (!u || A.st.lock || A.st.ask) return; const lift = (w, t) => '<button type="button" class="btn big" data-act="lift" data-n="' + n + '" data-w="' + w + '">' + t + '</button>';
     A.dlg('ช่อง ' + n + ' <span class="sc-code">' + esc(u.code) + '</span> ' + esc(u.lab), '<div class="sc-list">' + u.items.map((i) => '<div class="sc-many"><div class="sc-gl">' + V.glyph(A.db, i.s) + '</div><div>' + V.sku(i.s) + '<b>' + esc(V.nm(A.db, i.s)) + '</b><span>' + (C.rem(u, i.s) ? 'ขาด ' + C.rem(u, i.s) + ' จาก ' + i.q : 'ครบ ' + i.q + ' ชิ้น') + '</span></div>' + (C.bare(i.s) && C.rem(u, i.s) ? V.put(u, i.s, C.rem(u, i.s)) : '') + '</div>').join('') + '</div>' +
       (C.have(u) ? '<p><b>เอาใบนี้ออกจากช่อง เพราะ</b></p><div class="sc-why">' + WHY.map((w) => lift(w, w)).join('') + '</div>' : '<div class="sc-row">' + lift('', 'เอาใบออกจากช่อง') + '</div>'));
   }
@@ -179,7 +179,7 @@
     $('t-rows').innerHTML = tests.map((x) => '<tr><td class="sc-code">' + esc(x.code) + '</td><td>' + K.kindOf(x.code) + '</td><td class="num">' + x.ms + ' ms</td><td>' + x.end + '</td><td>' + x.via + '</td><td>' + (x.th ? 'แปลงให้แล้ว' : '–') + '</td></tr>').join('') || '<tr><td colspan="6" class="muted">ยังไม่มีการยิง</td></tr>';
     const tn = Object.keys(A.db.P).length + Object.keys(A.db.cartons).join(' ');
     if (!$('t-sheet').innerHTML || $('t-sheet').dataset.n !== tn) {
-      const cmd = [['CMD-GO', 'เอาออกแล้ว'], ['CMD-HOLD', 'พักใบนี้'], ['CMD-REDO', 'เริ่มใบนี้ใหม่'], ['CMD-BOX', 'ขึ้นกล่องใหม่'], ['CMD-TICK', 'ใส่ของพิเศษแล้ว']].concat(Object.keys(A.db.cartons).map((k) => [k, 'กล่อง ' + A.db.cartons[k]])), it = Object.keys(A.db.P).filter((k) => !C.bare(k)).slice(0, 9).map((k) => [k, A.db.P[k].n]);
+      const cmd = [['CMD-GO', 'เอาออกแล้ว'], ['CMD-HOLD', 'พักใบนี้'], ['CMD-REDO', 'เริ่มใบนี้ใหม่'], ['CMD-BOX', 'ขึ้นกล่องใหม่'], ['CMD-TICK', 'ใส่ของพิเศษแล้ว'], ['CMD-QA', 'ใช่ ของ QA']].concat(Object.keys(A.db.cartons).map((k) => [k, 'กล่อง ' + A.db.cartons[k]])), it = Object.keys(A.db.P).filter((k) => !C.bare(k)).slice(0, 9).map((k) => [k, A.db.P[k].n]);
       $('t-sheet').dataset.n = tn; $('t-sheet').innerHTML = cmd.concat(it).map((x) => '<div class="sc-bc"><b>' + esc(x[1]) + '</b>' + K.bar(x[0]) + '<small class="sc-code">' + esc(x[0]) + '</small></div>').join('');
       $('t-slots').innerHTML = Array.from({ length: C.SLOTS }, (_, i) => String(i + 1).padStart(2, '0')).map((n) => '<div class="sc-bc slot"><b>' + +n + '</b>' + K.bar('SLOT-' + n) + '<small class="sc-code">SLOT-' + n + '</small></div>').join('');
     }
@@ -202,7 +202,7 @@
     wake: () => { Snd.wake().then((ok) => { if (ok) Snd.play('open'); A.paint(); }); },
     menu: () => { peek = true; A.paint(); }, stn: () => askStation(false), stnx: () => setStation($('sc-stnx').value, true), gun: (b) => { Dev.setGun(!!b.dataset.on); A.close(); A.paint(); if (reader) reader.focus(); }, check: () => { if (A.view !== 'test') A.go('test'); $('t-dev').scrollIntoView({ block: 'start' }); checkup(); }, bye: (b) => A.sure(b, () => G.TeamGate.signOut()), type: askType, miss: () => pad.open(), hold: askHold, holds: askHolds, ack: (b) => { notes.splice(+b.dataset.i, 1); keep(); A.paint(); },
     redo: (b) => { const u = C.cur(A.db, A.st); if (u && C.have(u)) A.sure(b, () => A.scan('CMD-REDO')); else A.scan('CMD-REDO'); },
-    many: (b) => askMany(b.dataset.k), tick: (b) => { A.close(); react(C.tick(A.db, A.st, b.dataset.id, b.dataset.k || '', A.now())); }, take: (b) => react(C.take(A.db, A.st, b.dataset.id, A.now())), resume: (b) => { A.close(); byHand(() => react(C.take(A.db, A.st, b.dataset.id, A.now()))); }, pick: (b) => react(C.pick(A.db, A.st, b.dataset.id, A.now())),
+    many: (b) => askMany(b.dataset.k), tick: (b) => { A.close(); react(C.tick(A.db, A.st, b.dataset.id, b.dataset.k || '', A.now())); }, take: (b) => react(C.take(A.db, A.st, b.dataset.id, A.now())), resume: (b) => { A.close(); byHand(() => react(C.take(A.db, A.st, b.dataset.id, A.now()))); }, pick: (b) => react(C.pick(A.db, A.st, b.dataset.id, A.now())), qa: (b) => react(C.answer(A.db, A.st, !!b.dataset.v, A.now())),
     slot: askSlot, lift: (b) => { A.close(); react(C.lift(A.db, A.st, +b.dataset.n, b.dataset.w, A.now())); }, one: (b) => { const u = C.byId(A.db, b.dataset.id); A.go('scan'); if (u && A.st.mode === 'check') A.scan(u.code); }, drop: () => A.scan('CMD-REDO'), match: (b) => head.match(b.dataset.code),
     here: () => { try { G.sessionStorage.setItem('wms:scan:steal', '1'); } catch (e) { /* ไม่มีก็แค่ต้องกดอีกครั้ง */ } G.location.reload(); },
     clipdir: async () => { await A.cam.ask(); A.send.check(); A.paint(); },
@@ -252,7 +252,7 @@
       refuse: (l) => { notes = l.concat(notes.filter((n) => !l.some((m) => m.id === n.id))).slice(0, 20); keep(); Snd.play('warn'); A.paint(); } });
     notes = (await box.get('notes').catch(() => null)) || [];
     A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { on(e); bag.push(e); };
-    A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => { A.paint(); if (A.send) A.send.check(); },
+    A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n + (C.qa(k) ? ' ของ QA' : ''), size, beep: (k) => Snd.play(k), change: () => { A.paint(); if (A.send) A.send.check(); },
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
     /* มีคนขอคลิปในหน้าออเดอร์: เครื่องที่มีไฟล์ส่งขึ้นเองอยู่ข้างหลัง คนที่แพ็กไม่ต้องทำอะไร */
     const ok = () => mine && A.can && A.y.st().net === 'on'; A.send = G.ScanClip.sender({ api: A.api, asks: () => A.y.st().asks || [], cam: A.cam, me: () => A.st.id, run: (f) => A.y.run(f), ready: ok, change: () => A.paint() });

@@ -7,6 +7,8 @@
  * ออกใบแล้วจำไว้ที่ใบปะหน้า (u.pk = {รหัส: ชิ้น}) → ไฟล์มาเพิ่ม ของเปลี่ยน หรือยกเลิก ก็รู้เองว่าต้องหยิบเพิ่มหรือคืนอะไร
  *   ต้องหยิบ = ในใบ − (ออกใบแล้ว หรือยิงลงกล่องแล้ว แล้วแต่อันไหนมากกว่า) · ใบที่ตรวจจบแล้วไม่ต้องหยิบ
  *   ของเกิน  = ออกใบแล้ว − ในใบ (ใบที่ยกเลิก / เลื่อน = เกินทั้งหมด)
+ *
+ * ของที่ต้องเบิกจากทีม QA (รหัส#QA) อยู่ช่องแยกบนสุดของใบ บอกเลขออเดอร์ ไม่รวมยอดกับของใหม่รหัสเดียวกัน
  */
 (function (G) {
   'use strict';
@@ -28,7 +30,7 @@
     if (SOFA.test(n) || W().PICK_CATS.some((c) => c.re.test(n))) return { k: 'big', sure: true };
     return { k: 'big', sure: false };
   }
-  const kind = (db, s) => { const p = C().prod(db, s); return kindOf(s, p.n === s ? '' : p.n, p.k); };
+  const kind = (db, x) => { const s = C().plain(x), p = C().prod(db, s); return kindOf(s, p.n === s ? '' : p.n, p.k); };
 
   /** หมวดบนใบ → {t: ชื่อหมวด, r: ลำดับ, size: ซอยตามไซซ์} */
   function groupOf(k, sku, name) {
@@ -106,17 +108,20 @@
    * ของชิ้นเล็กแบ่งโซน FRE ก่อน (เก็บอยู่ที่เดียวกัน) · ที่นอนซอยตามไซซ์ ใหญ่ไปเล็ก · จำนวนมากอยู่บน
    */
   function layout(db, rows, k) {
-    const name = (r) => { const n = C().prod(db, r.s).n; return n === r.s ? '' : n; }, by = (a, b) => b.q - a.q || (name(a) + a.s).localeCompare(name(b) + b.s, 'th', { numeric: true });
+    const id = (r) => C().plain(r.s), name = (r) => { const n = C().prod(db, r.s).n; return n === id(r) ? '' : n; }, by = (a, b) => b.q - a.q || (name(a) + a.s).localeCompare(name(b) + b.s, 'th', { numeric: true });
     const cats = (L) => {
-      const M = new Map(); L.forEach((r) => { const g = groupOf(k, r.s, name(r)); if (!M.has(g.t)) M.set(g.t, { t: g.t, r: g.r, size: g.size, rows: [] }); M.get(g.t).rows.push(r); });
+      const M = new Map(); L.forEach((r) => { const g = groupOf(k, id(r), name(r)); if (!M.has(g.t)) M.set(g.t, { t: g.t, r: g.r, size: g.size, rows: [] }); M.get(g.t).rows.push(r); });
       return Array.from(M.values()).sort((a, b) => a.r - b.r).map((g) => {
         const Z = new Map(); g.rows.forEach((r) => { const z = g.size ? W().pickSize(name(r)) : ''; if (!Z.has(z)) Z.set(z, []); Z.get(z).push(r); });
         return { t: g.t, q: sumOf(g.rows), sizes: Array.from(Z.keys()).sort((a, b) => (a === null) - (b === null) || b - a).map((z) => ({ t: z === '' ? '' : z === null ? (Z.size > 1 ? 'ไม่ระบุไซซ์' : '') : z + ' ฟุต', q: sumOf(Z.get(z)), rows: Z.get(z).sort(by) })) };
       });
     };
-    const fre = k === 'small' ? rows.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = rows.filter((r) => !fre.includes(r));
-    return (fre.length && rest.length ? [['โซน FRE', fre], ['นอกโซน FRE', rest]] : [['', rows]]).filter((z) => z[1].length).map((z) => ({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }));
+    const from = rows.filter((r) => C().qa(r.s)), own = rows.filter((r) => !from.includes(r)), fre = k === 'small' ? own.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = own.filter((r) => !fre.includes(r));
+    return [['เบิกจาก QA', from]].concat(fre.length && rest.length ? [['โซน FRE', fre], ['นอกโซน FRE', rest]] : [[from.length ? 'ของปกติ' : '', own]]).filter((z) => z[1].length).map((z) => Object.assign({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }, z[1] === from ? { qa: true } : {}));
   }
+
+  /** ของรหัสนี้ใช้ในออเดอร์ไหนบ้าง · labs = {ใบ: {รหัส: ชิ้น}} → [เลขออเดอร์] */
+  const orders = (db, labs, s) => Array.from(new Set(Object.keys(labs || {}).filter((id) => labs[id][s]).map((id) => { const u = C().byId(db, id); return u ? ordOf(u) : C().say(id); }))).sort(vanSort);
 
   /** ของที่หยิบมาแล้วไม่ใช้ รวมตามสินค้า → [{s, q, why: [{id, st, q}], labs}] */
   function spares(db) {
@@ -126,7 +131,7 @@
   }
 
   /** รหัสที่ชื่อไม่บอกว่าเป็นที่นอนหรือของชิ้นเล็ก */
-  const unsure = (db, list) => Array.from(new Set([].concat.apply([], list.map((x) => x.items.map((i) => i.s))))).filter((s) => !kind(db, s).sure);
+  const unsure = (db, list) => Array.from(new Set([].concat.apply([], list.map((x) => x.items.map((i) => C().plain(i.s)))))).filter((s) => !kind(db, s).sure);
 
-  G.ScanPick = { kindOf, kind, groupOf, open, spare, spares, days, scope, tally, split, rowsOf, sumOf, layout, unsure, ordOf, vanSort };
+  G.ScanPick = { kindOf, kind, groupOf, open, spare, spares, days, scope, tally, split, rowsOf, sumOf, layout, orders, unsure, ordOf, vanSort };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -48,11 +48,13 @@
 
   /* ชื่อซ้ำหลายรหัส (ไฟล์ไม่บอกไซซ์) ต่อเลขท้ายรหัสให้แยกออก */
   const tail = (db, sku) => { const z = C.twin(db, sku); return z ? '…' + z : ''; };
-  const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : ''); };
+  const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : '') + (C.qa(sku) ? ' (ของ QA)' : ''); };
+  /** ของที่ต้องเบิกจากทีม QA บาร์โค้ดเหมือนของใหม่ จึงติดป้ายไว้ทุกที่ที่ขึ้นชื่อ */
+  const qt = (s) => (C.qa(s) ? '<em class="sc-qa">ของ QA</em>' : '');
   /** รหัสสินค้าไว้เทียบกับป้ายบนของ 4 ตัวท้ายตัวหนา · ของพิเศษไม่มีรหัส = '' · x = ต่อท้ายเมื่อมีรหัส */
-  const sku = (s, x) => (!s || C.bare(s) ? '' : '<code class="sc-sku">' + esc(s.slice(0, -4)) + '<var>' + esc(s.slice(-4)) + '</var></code>' + (x || ''));
-  const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : ''); };
-  const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : ''); };
+  const sku = (s, x) => { s = s && C.plain(s); return !s || C.bare(s) ? '' : '<code class="sc-sku">' + esc(s.slice(0, -4)) + '<var>' + esc(s.slice(-4)) + '</var></code>' + (x || ''); };
+  const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (C.qa(s) ? ' ' + qt(s) : ''); };
+  const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (C.qa(s) ? '<br>' + qt(s) : ''); };
   const cut = (n) => (n > 6);
 
   /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
@@ -108,6 +110,7 @@
       return (st.mode === 'wall' ? note(x.note) : '') + '<div class="sc-body"><div class="sc-fin">' + ic('box') + '<ul>' + li.join('') + '</ul></div></div>' +
         '<div class="sc-ctn"><span>' + (W ? '<b>ต้องใช้กล่อง' + (cs.length ? '' : ' ' + esc(W)) + '</b>' : 'กล่อง') + '</span>' + cs.map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
     }
+    if (v.k === 'ask') return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + glyph(db, v.got) + '</span><p>' + two(db, C.plain(v.got)) + '</p></div></div></div>';
     if (st.mode === 'wall') { const z = v.slot && C.byId(db, st.wall[v.slot - 1]); return note(z && z.note) + '<div class="sc-body">' + wall(db, st, v) + '</div>'; }
     if (u && v.pick) return '<div class="sc-body">' + choices(db, v.pick) + '</div>';
     if (u) return note(u.note) + '<div class="sc-body">' + items(db, u, v.last, o.pop) + '</div>';
@@ -123,6 +126,7 @@
   function buttons(db, st, v, o) {
     const u = C.cur(db, st), b = [], btn = (a, t, c) => b.push('<button type="button" class="btn big' + (c ? ' ' + c : '') + '" ' + a + '>' + t + '</button>');
     if (st.lock) return '<div class="sc-btns"><button type="button" class="sc-go" data-scan="CMD-GO">เอาออกแล้ว</button></div>';
+    if (v.k === 'ask') return '<div class="sc-btns ask"><button type="button" class="sc-go" data-act="qa" data-v="1">ใช่ ของ QA</button><button type="button" class="sc-go no" data-act="qa">' + (v.mix ? 'ไม่ใช่ เป็นของใหม่' : 'ไม่ใช่ หยิบผิด') + '</button></div>';
     if (st.pend) { btn('data-scan="CMD-GO"', 'ไม่วางแล้ว'); return '<div class="sc-btns">' + b.join('') + '</div>'; }
     if (v.take) btn('data-act="take" data-id="' + esc(v.take) + '"', 'เอามาทำต่อที่นี่', 'pri');
     if (v.tick) btn('data-act="tick" data-id="' + esc(v.tick) + '"', 'ใส่แล้ว ปิดกล่อง', 'pri');
@@ -151,8 +155,8 @@
   }
 
   /** รหัสที่เอาไปโชว์คน: ของพิเศษไม่โชว์รหัสแทน */
-  const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : s);
+  const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : C.plain(s));
   const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : e.k === 'newbox' && e.n ? 'ขึ้นกล่องที่ ' + e.n : EV[e.k] || e.k);
 
-  G.ScanView = { esc, stage, glyph, name2, sku, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
+  G.ScanView = { esc, stage, glyph, name2, sku, qt, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
 })(typeof window !== 'undefined' ? window : globalThis);

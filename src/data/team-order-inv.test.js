@@ -103,17 +103,21 @@ describe('ไฟล์ส่ง Inventory', () => {
     let r = await see(); expect(r.fix).toEqual([]); expect(r.list.map((x) => [x.o, x.d])).toEqual([['D3', work]]); await make(); expect((await see()).list).toEqual([]);
     await load([Z('E1')]); await pack('E1'); await make(); await age(1); await send([ev('set-post', 'E1', { x: { to: plus(1) } }), ev('pulled', 'E1'), ev('restore', 'E1')]); await load([Z('E1')]); await pack('E1'); r = await see(); expect([r.list, r.fix]).toEqual([[], []]);
   });
+  it('ของที่เบิกจาก QA แยกแถวจากของใหม่รหัสเดียวกัน บอกช่องเบิกจาก · เปลี่ยนที่เบิกหลังแจ้ง = แถวแก้สองแถว', async () => {
+    await wipe(); await load([L('Q1', { PIL: 1, 'PIL#QA': 2 })]); await pack('Q1'); const l = (await see()).list; expect(l.map((r) => [r.s, r.a || '', r.n, r.q])).toEqual([['PIL', '', NM.PIL, 1], ['PIL', 'QA', NM.PIL, 2]]); await make();
+    await load([L('Q1', { PIL: 3 })]); await send([ev('reset', 'Q1')]); await pack('Q1'); expect((await see()).fix.map((r) => [r.s, r.a || '', r.w, r.q])).toEqual([['PIL', '', 1, 3], ['PIL', 'QA', 2, 0]]);
+  });
   it('เริ่มใช้วันแรก: ของก่อนวันนั้นไม่ทะลักเข้าไฟล์แรก · ไฟล์เกิน 60 วันลบเอง', async () => {
     await wipe(); await load([L('F1', { PIL: 1 })]); await pack('F1'); await age(1); await load([L('F2', { PIL: 1 })]); await pack('F2'); expect(rows((await see()).list)).toEqual(['F2 PIL 1']); await make(); expect((await see()).list).toEqual([]);
     await age(61); await load([L('F3', { PIL: 1 })]); expect((await see()).files).toEqual([]); await pack('F3'); expect(rows((await see()).list)).toEqual(['F3 PIL 1']);
   });
   it('สุ่มเดินเรื่อง 60 รอบ: ฐานจริงเท่าโหมดซ้อม และยอดรวมทุกไฟล์ = ของที่แจ้งไว้จริงทีละออเดอร์', async () => {
-    await wipe(); let s = 7; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)], ids = ['R1', 'R2', 'R2#2', 'R3', 'R4', 'R5#T1', 'R5#T2', 'R5#TG'], sku = ['BED', 'PIL', 'DUV'], net = {}; let made = 0, fixed = 0;
+    await wipe(); let s = 7; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)], ids = ['R1', 'R2', 'R2#2', 'R3', 'R4', 'R5#T1', 'R5#T2', 'R5#TG'], sku = ['BED', 'PIL', 'PIL#QA', 'DUV'], net = {}, nk = (r) => r.o + r.s + (r.a ? '#' + r.a : ''); let made = 0, fixed = 0;
     const file = () => ids.filter(() => R(4)).map((i) => L(i, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { car: i[1] === '5' ? 'รถบริษัท' : i[1] === '2' ? 'Best' : 'KEX', st: pick(['wait', 'wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', plus(2)]) })); await load(file());
     for (let i = 0; i < 60; i++) {
       if (!R(5)) await load(file()); const list = [];
       for (let j = 0; j < 7; j++) { const l = pick(ids), u = await lab(l), k = pick(['go', 'go', 'go', 'pass', 'set-cancel', 'set-post', 'pulled', 'pulled', 'restore', 'restore', 'reset', 'reset', 'keep']); if (!u) continue; if (k === 'go') list.push(ev('take', l), ev('redo', l), ...u.items.map((x) => ev('ok', l, { s: x.s, n: x.q })), ev('done', l)); else list.push(ev(k, l, k === 'pass' ? { x: { why: pick(C.PASS) } } : k === 'set-post' ? { x: { to: plus(1) } } : {})); } await send(list);
-      await see(); if (R(3)) continue; const f = await make(); if (f.err) continue; made++; fixed += f.fix.length; f.list.forEach((r) => { net[r.o + r.s] = (net[r.o + r.s] || 0) + r.q; }); f.fix.forEach((r) => { net[r.o + r.s] = (net[r.o + r.s] || 0) + r.q - r.w; }); expect(await see()).toMatchObject({ list: [], fix: [] });
+      await see(); if (R(3)) continue; const f = await make(); if (f.err) continue; made++; fixed += f.fix.length; f.list.forEach((r) => { net[nk(r)] = (net[nk(r)] || 0) + r.q; }); f.fix.forEach((r) => { net[nk(r)] = (net[nk(r)] || 0) + r.q - r.w; }); expect(await see()).toMatchObject({ list: [], fix: [] });
       await pg.as('owner'); const was = await pg.q("select coalesce(nullif(l.so, ''), l.code) || (i ->> 's') k, sum((i ->> 'q')::int)::int q from public.scan_inv_label t join public.scan_label l on l.id = t.label cross join lateral jsonb_array_elements(t.items) i group by 1"); expect(Object.fromEntries(Object.entries(net).filter((x) => x[1]).sort()), 'รอบ ' + i).toEqual(Object.fromEntries(was.map((x) => [x.k, x.q]).sort()));
     }
     expect(made).toBeGreaterThan(8); expect(fixed).toBeGreaterThan(5);
@@ -122,9 +126,9 @@ describe('ไฟล์ส่ง Inventory', () => {
 
 describe('หน้าตาไฟล์ Excel', () => {
   const r = (o, s, q, x) => ({ d: '2026-12-28', c: 'KEX', o, s, n: NM[s] || '', q, ...x }), f = { day: '2026-12-28', no: 1, list: [r('00012', 'PIL', 2), r('B-1', 'BED', 1, { c: 'รถบริษัท' }), r('A-1', 'NOSKU-1', 1, { c: 'Best' })], fix: [] };
-  it('6 ช่องตามที่ขอ เรียงตามขนส่ง · วันที่เป็นวันที่จริง เลขออเดอร์กับ SKU เป็นข้อความ · ของไม่มีรหัส ช่อง SKU ว่าง · ชีตแก้มีเมื่อมีของเปลี่ยน', () => {
-    const s = V.sheets(f); expect(s.map((x) => x.name)).toEqual(['ตัดสต๊อก']); expect(s[0].rows[0]).toEqual(['วันที่', 'ขนส่ง', 'ออเดอร์', 'SKU', 'ชื่อสินค้า', 'จำนวน']); expect(s[0].rows.slice(1).map((x) => x.map((c) => (c && c.t ? c.v : c)))).toEqual([[46384, 'KEX', '00012', 'PIL', NM.PIL, 2], [46384, 'Best', 'A-1', '', NM['NOSKU-1'], 1], [46384, 'รถบริษัท', 'B-1', 'BED', NM.BED, 1]]);
-    expect(s[0].rows[1][0]).toEqual({ t: 'n', v: 46384, z: 'dd/mm/yyyy' }); expect(s[0].rows[1][2].t).toBe('s'); const z = V.sheets({ ...f, list: [], fix: [r('A', 'PIL', 0, { w: 2 })] }); expect(z).toHaveLength(1); expect([z[0].name, z[0].rows[0].slice(5), z[0].rows[1].slice(5)]).toEqual(['แก้ไฟล์ก่อนหน้า', ['เคยแจ้ง', 'ที่ถูก', 'ต่าง'], [2, 0, -2]]);
-    expect([V.name(f), V.name({ ...f, no: 2 })]).toEqual(['Outbound ตัดสต๊อก 2026-12-28.xlsx', 'Outbound ตัดสต๊อก 2026-12-28 ครั้งที่ 2.xlsx']); expect(V.sum(f.list)).toEqual({ n: 3, q: 4, bare: 1, cars: [{ c: 'KEX', n: 1, q: 2 }, { c: 'Best', n: 1, q: 1 }, { c: 'รถบริษัท', n: 1, q: 1 }] });
+  it('6 ช่องตามที่ขอ + เบิกจาก เรียงตามขนส่ง · วันที่เป็นวันที่จริง เลขออเดอร์กับ SKU เป็นข้อความ · ของไม่มีรหัส ช่อง SKU ว่าง · ชีตแก้มีเมื่อมีของเปลี่ยน', () => {
+    const s = V.sheets(f); expect(s.map((x) => x.name)).toEqual(['ตัดสต๊อก']); expect(s[0].rows[0]).toEqual(['วันที่', 'ขนส่ง', 'ออเดอร์', 'SKU', 'ชื่อสินค้า', 'จำนวน', 'เบิกจาก']); expect(s[0].rows.slice(1).map((x) => x.map((c) => (c && c.t ? c.v : c)))).toEqual([[46384, 'KEX', '00012', 'PIL', NM.PIL, 2, ''], [46384, 'Best', 'A-1', '', NM['NOSKU-1'], 1, ''], [46384, 'รถบริษัท', 'B-1', 'BED', NM.BED, 1, '']]);
+    expect(s[0].rows[1][0]).toEqual({ t: 'n', v: 46384, z: 'dd/mm/yyyy' }); expect(s[0].rows[1][2].t).toBe('s'); const z = V.sheets({ ...f, list: [], fix: [r('A', 'PIL', 0, { w: 2 })] }); expect(z).toHaveLength(1); expect([z[0].name, z[0].rows[0].slice(5), z[0].rows[1].slice(5).map((c) => (c && c.t ? c.v : c))]).toEqual(['แก้ไฟล์ก่อนหน้า', ['เคยแจ้ง', 'ที่ถูก', 'ต่าง', 'เบิกจาก'], [2, 0, -2, '']]);
+    expect([V.name(f), V.name({ ...f, no: 2 })]).toEqual(['Outbound ตัดสต๊อก 2026-12-28.xlsx', 'Outbound ตัดสต๊อก 2026-12-28 ครั้งที่ 2.xlsx']); expect(V.sum(f.list)).toMatchObject({ n: 3, q: 4, bare: 1, cars: [{ c: 'KEX', n: 1, q: 2 }, { c: 'Best', n: 1, q: 1 }, { c: 'รถบริษัท', n: 1, q: 1 }] });
   });
 });

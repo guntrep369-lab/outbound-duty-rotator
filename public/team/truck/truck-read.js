@@ -5,14 +5,14 @@
  *
  * TruckRead.read(ตาราง [[ช่อง…]…], {today: 'YYYY-MM-DD', day: 'YYYY-MM-DD'}) → {day, days, trucks, groups, issues, sum}  หรือ {err}
  *   groups = งานตามช่อง ชื่อรถ ในไฟล์ [{names, stops: [จุดส่ง]}] · จุดส่ง = {cust, addr, phones, times, pays, cards, notes, door, orders: [ออเดอร์]}
- *     ออเดอร์ = {so, sup, jst, plat, beds: [{s, n, q}], gifts: [{s, n, q}]}
+ *     ออเดอร์ = {so, sup, jst, plat, beds: [{s, n, q, qa: เบิกจาก QA}], gifts: [เหมือนกัน]}
  *   trucks = [{key, no, say: 'คัน 24', who, team: own | extra | '', stops: [{no, at, joint: [คันอื่นที่ไปงานเดียวกัน]} + จุดส่ง]}] เรียงตามเลขคัน
  *   issues = [{k, bad, t: ข้อความ, l: [เลขออเดอร์ / ชื่อคัน]}] ต้องดูก่อนพิมพ์
  * TruckRead.build(groups, {day, days, W, hid}) → ผลเดียวกับ read จากงานที่แยกไว้แล้ว
  * TruckRead.flat(groups) → [{so, d: {p: [{n: คัน, i: ลำดับในไฟล์, s: จุดส่ง, u: ออเดอร์}]}}] ออเดอร์ละก้อน เก็บลงฐานได้ · join([d]) → groups (จุดเดียวกันรวมกลับ เรียงตามเวลานัด)
  * TruckRead.labels(groups, {jst}) → [{kind: 'bed' | 'gift', so, at, …}] ที่นอนชิ้นละใบ ของแถมทั้งออเดอร์รวมใบเดียว (เหมือนที่จอยิงรอรับ ดู ScanRead carve)
  * TruckRead.line(คัน, วัน) → ข้อความแจ้งงานคนรถ · TruckRead.sig(ค่า) → ลายนิ้วมือ ไว้บอกว่าข้อมูลเปลี่ยนหลังพิมพ์ / ส่งแล้ว
- * TruckRead.bare(ตาราง) → ตารางเดิมที่ตัดข้อมูลลูกค้าออกแล้ว ไว้ส่งต่อให้หน้ายิงตรวจ
+ * TruckRead.bare(ตาราง) → ตารางเดิมที่ตัดข้อมูลลูกค้าออกแล้ว ไว้ส่งต่อให้หน้ายิงตรวจ (หมายเหตุที่บอกให้เบิก QA เหลือแค่คำว่า QA)
  *
  * หาคอลัมน์จากชื่อหัว ไม่ใช่ลำดับ: โลจิสแทรกคอลัมน์แล้วที่อยู่ไม่เลื่อนไปผิดช่อง
  * ออเดอร์เดียวมีหลายแถว ข้อความการเงิน เครื่องรูดบัตร หมายเหตุ อาจอยู่แถวไหนก็ได้ → เก็บทุกแถว (ใบเดิมพิมพ์แค่แถวแรก)
@@ -52,11 +52,13 @@
   }
 
   /** ช่องเดียวมีของได้หลายบรรทัด จำนวนต้องมีเท่ากัน ไม่เท่า = q 0 ให้คนดู ไม่เดา */
-  function items(v, q, size) {
-    const R = G.ScanRead, N = lines(v).reduce((a, x) => { const c = R.codes(x); if (a.length && c.length === 1 && !R.tidy(x, [c[0].x]) && !R.codes(a[a.length - 1]).length) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, []), Q = lines(q);
-    return N.map((x, i) => { const c = R.codes(x), n = R.tidy(x, c.map((y) => y.x), N.length === 1 ? size : ''); return { s: c.length ? c[0].c : '', n: n.replace(/^แถม\s*[-–]?\s*/, '') || x, q: Q.length === N.length ? num(Q[i]) : 0 }; });
+  function items(v, q, size, all) {
+    /* บรรทัดที่มีแต่คำว่า เบิก QA = ของชิ้นบน · อยู่บรรทัดแรกหรือช่องขนาด = ทั้งช่อง (กติกาเดียวกับ ScanRead) */
+    const R = G.ScanRead, Z = R.qaOf(size); let every = !!all || Z.qa;
+    const N = lines(v).map(R.qaOf).reduce((a, x) => { const p = a[a.length - 1]; if (!x.t) { if (p) p.qa = true; else every = true; return a; } const c = R.codes(x.t); if (p && c.length === 1 && !R.tidy(x.t, [c[0].x]) && !R.codes(p.t).length) { p.t += ' ' + x.t; p.qa = p.qa || x.qa; } else a.push(x); return a; }, []), Q = lines(q);
+    return N.map((l, i) => { const x = l.t, c = R.codes(x), n = R.tidy(x, c.map((y) => y.x), N.length === 1 ? Z.t : ''); return Object.assign({ s: c.length ? c[0].c : '', n: n.replace(/^แถม\s*[-–]?\s*/, '') || x, q: Q.length === N.length ? num(Q[i]) : 0 }, every || l.qa ? { qa: true } : {}); });
   }
-  const add = (list, x) => { const y = list.find((i) => i.s === x.s && i.n === x.n); if (y) { y.q += x.q; if (!x.q) y.odd = true; } else list.push(x.q ? x : Object.assign(x, { odd: true })); };
+  const add = (list, x) => { const y = list.find((i) => i.s === x.s && i.n === x.n && !i.qa === !x.qa); if (y) { y.q += x.q; if (!x.q) y.odd = true; } else list.push(x.q ? x : Object.assign(x, { odd: true })); };
 
   /** 'คัน24 .ก-ข' → {no: 24, say: 'คัน 24', who: 'ก-ข'} · งานใหญ่ช่องเดียวหลายคันคั่นด้วย / → หลายคัน */
   function carsOf(v) {
@@ -76,6 +78,7 @@
     const dayOf = (r) => G.ScanRead.dayOf(g(r, 'day'), o.today) || '', days = Array.from(new Set(body.map(dayOf).filter(Boolean))).sort();
     const day = days.includes(o.day) ? o.day : days.find((d) => d >= o.today) || days[days.length - 1] || o.today;
 
+    const side = G.ScanRead.sideOf(mx[h.at], new Set(Object.keys(h.col).filter((k) => !['time', 'pay', 'note', 'plat', 'card'].includes(k)).map((k) => h.col[k])));
     const cells = new Map(), W = { car: [], phone: [], addr: [], time: [], qty: [], none: [], edc: [], two: [], sort: [] }, where = new Map();
     body.forEach((r, i) => {
       if ((dayOf(r) || day) !== day) return;
@@ -87,7 +90,7 @@
       const nt = g(r, 'note'); push(st.notes, typeof nt === 'number' ? G.ScanRead.dayOf(nt, o.today) || S(nt) : one(nt));
       let u = st.orders.find((x) => x.so === so); if (!u) st.orders.push(u = { so, sup, jst: sup.toUpperCase() === 'JST', plat: '', beds: [], gifts: [] });
       if (!u.plat) u.plat = one(g(r, 'plat')).replace(/[,\s]+$/, '');
-      items(g(r, 'bed'), g(r, 'qty'), one(g(r, 'size'))).forEach((x) => add(u.beds, x)); items(g(r, 'gift'), g(r, 'gqty'), '').forEach((x) => add(u.gifts, x));
+      const qa = G.ScanRead.sideQa(r, side); items(g(r, 'bed'), g(r, 'qty'), S(g(r, 'size')), qa).forEach((x) => add(u.beds, x)); items(g(r, 'gift'), g(r, 'gqty'), '', qa).forEach((x) => add(u.gifts, x));
       if (where.has(so) && where.get(so) !== ck) push(W.two, so); else where.set(so, ck); if (names[0].say === NOCAR) push(W.car, so);
     });
 
@@ -170,7 +173,8 @@
 
   function bare(mx) {
     const h = head(mx); if (!h) return mx; const off = new Set(PRIVATE.map((k) => h.col[k]).filter((i) => i !== undefined));
-    const out = mx.map((r, i) => (i <= h.at ? r : r.map((v, j) => (off.has(j) ? '' : v)))); out.hide = mx.hide || []; return out;
+    const who = ['cust', 'p1', 'p2', 'addr'].map((k) => h.col[k]);
+    const out = mx.map((r, i) => (i <= h.at ? r : r.map((v, j) => (!off.has(j) ? v : !who.includes(j) && G.ScanRead.isQa(v) ? 'QA' : '')))); out.hide = mx.hide || []; return out;
   }
 
   G.TruckRead = { read, build, flat, join, labels, line, machines, spots, total, count, carsOf, sig, bare, say, NOCAR };

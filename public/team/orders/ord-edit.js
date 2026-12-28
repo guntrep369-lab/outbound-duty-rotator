@@ -8,6 +8,7 @@
  *
  * form(o, H) → {L: [{s, n, q, b: กล่อง, pc: ใบละชิ้น}], z: [ขนาดกล่อง], S: [{cust, phones, addr, times, cod, notes}] ข้อความในช่อง ทีละจุดส่ง, T: [[รถ]] ทีละจุดส่ง}
  *   H = {name(รหัส), dOf(ออเดอร์) ที่อยู่ของรถบริษัทที่ไฟล์ไม่ได้ให้มา}
+ * ของที่ต้องเบิกจากทีม QA = รหัส#QA (ScanCore.qa) เป็นคนละแถวกับของใหม่รหัสเดียวกัน · flip(F, ลำดับแถว, H, ชิ้นเดียว) สลับแถวนั้น QA ↔ ของใหม่ ทั้งแถวหรือแค่ 1 ชิ้น
  * slots(o) → ใบที่เลือกใส่ของได้ (KEX / Best รวมใบที่เคยถูกเอาออกตอนแก้ เอากลับมาใช้ได้) · tagged(o) ของหรือข้อมูลต่างจากไฟล์เพราะมีคนแก้ (แค่เติมที่ขาดไม่นับ)
  * van(o) → รถทีละจุดส่ง · aim(o, รถใหม่, คันเดิม) → รถทีละจุดหลังย้าย | null ย้ายรวดเดียวไม่ได้ · move(o, รถทีละจุด, H) → plan | null ไม่มีอะไรเปลี่ยน
  * can(o) → {items, who, truck: แก้ได้ไหม, why: แก้ของไม่ได้เพราะ}
@@ -67,6 +68,13 @@
     const y = { s: x.s, n: x.n, q: 1, b: n, pc: o.car === VAN && b }; F.L.push(y); if (F.z.length < n) while (F.z.length < n) F.z.push(''); return y;
   }
 
+  /** แถวที่ชี้ เบิกจาก QA ↔ ของใหม่ · มีแถวแบบเดียวกันอยู่แล้วในกล่องเดียวกัน = รวมกัน */
+  function flip(F, i, H, one) {
+    let x = F.L[i]; if (!x) return; if (one && x.q > 1) { x.q--; F.L.splice(++i, 0, x = Object.assign({}, x, { q: 1, w: x.w ? 1 : 0 })); const r = F.L[i - 1]; if (r.w) r.w--; }
+    const s = C.qa(x.s) ? C.plain(x.s) : x.s + C.QA, y = F.L.find((v) => v !== x && v.s === s && v.b === x.b && v.pc === x.pc);
+    if (y) { y.q += x.q; y.w = (y.w || 0) + (x.w || 0); F.L.splice(i, 1); } else { x.s = s; x.n = H.name(s); }
+  }
+
   /* ══ แตกใบใหม่ ══ */
   const row = (o, u, x) => Object.assign({ id: u ? u.id : '', code: u ? u.code : o.so, so: u ? u.so : o.so, car: o.car, lab: u ? u.lab || '' : '', truck: u ? u.truck || '' : (o.use.find((v) => v.truck) || {}).truck || '', day: u ? u.day : o.day, items: [], multi: !!(u && u.multi), st: u && u.st === 'post' ? 'post' : 'wait', to: u && u.st === 'post' ? u.to_day || '' : '', note: u ? null : '', con: (u && u.con) || o.con || '' }, x), off = (o, u) => row(o, u, { st: 'cancel', to: '', items: tidy(now(u)) });
   const take = (F, f) => tidy(F.L.filter((x) => x.q > 0 && f(x)));
@@ -94,7 +102,12 @@
     const F0 = form(o, H), r = { say: [], bad: '', at: '', labels: [], ord: null }, ok = can(o), ed = o.ed || { f: {}, x: [] }, f = Object.assign({}, ed.f); let x = ed.x || [], items = false, L = null;
     /* ของ */
     if (ok.items) {
-      const a = total(F0.L), b = total(F.L); a.forEach((v, s) => { const w = b.get(s), q = w ? w.q : 0; if (q === v.q) return; r.say.push(q ? v.n + ' ×' + v.q + ' เป็น ×' + q : 'เอา ' + v.n + (v.q > 1 ? ' ×' + v.q : '') + ' ออก'); items = true; }); b.forEach((v, s) => { if (!a.has(s) && v.q) { r.say.push('เพิ่ม ' + v.n + ' ×' + v.q); items = true; } });
+      const a = total(F0.L), b = total(F.L), flips = new Set(), at1 = (m, s) => (m.get(s) || { q: 0 }).q;
+      Array.from(new Set(Array.from(a.keys()).concat(Array.from(b.keys())).map(C.plain))).forEach((s) => {      // จำนวนเท่าเดิม แค่เปลี่ยนที่เบิก
+        const z = s + C.QA, a1 = at1(a, z), b0 = at1(b, s), b1 = at1(b, z), n = H.name(s); if (a1 === b1 || at1(a, s) + a1 !== b0 + b1) return; flips.add(s); items = true;
+        r.say.push(b1 > a1 ? n + ' เบิกจาก QA' + (b0 ? ' ' + b1 + ' ชิ้น' : '') : n + ' ไม่ต้องเบิกจาก QA' + (b1 ? ' เหลือ QA ' + b1 + ' ชิ้น' : ''));
+      });
+      a.forEach((v, s) => { if (flips.has(C.plain(s))) return; const w = b.get(s), q = w ? w.q : 0; if (q === v.q) return; r.say.push(q ? v.n + ' ×' + v.q + ' เป็น ×' + q : 'เอา ' + v.n + (v.q > 1 ? ' ×' + v.q : '') + ' ออก'); items = true; }); b.forEach((v, s) => { if (!a.has(s) && v.q && !flips.has(C.plain(s))) { r.say.push('เพิ่ม ' + v.n + ' ×' + v.q); items = true; } });
       if (!Array.from(b.values()).some((v) => v.q)) { r.bad = 'ต้องเหลือของอย่างน้อย 1 อย่าง ถ้าไม่ส่งแล้วให้กด ยกเลิก ทั้งออเดอร์'; r.at = 'items'; }
       if (!r.bad) {
         L = labels(o, F); const was = boxes(o.use), is = L.out.map((u) => ({ items: u.items, z: u.z || '' })), pack = (l, z) => l.map((v) => norm(v.items) + (z ? '/' + (v.z || '') : '')).sort().join('#');
@@ -167,5 +180,5 @@
   /** จำว่าเติมข้อมูลที่ขาดของไฟล์นี้ไปแล้ว วางไฟล์เดิมซ้ำจะไม่ถามอีก */
   const filled = (o, x) => { const was = (x && x.ed) || o.ed || { f: {}, x: [] }; return { f: Object.assign({}, was.f, { h: was.f.h || O().hash(o.hold.mx) }), x: was.x || [], t: 'ใส่ข้อมูลที่ขาด' }; };
 
-  G.OrdEdit = { WHO, KEYS, can, form, add, plan, slots, tagged, van, aim, move, merge, keep, filled, cars, typed, show, text, isig, num, flat };
+  G.OrdEdit = { WHO, KEYS, can, form, add, flip, plan, slots, tagged, van, aim, move, merge, keep, filled, cars, typed, show, text, isig, num, flat };
 })(typeof window !== 'undefined' ? window : globalThis);

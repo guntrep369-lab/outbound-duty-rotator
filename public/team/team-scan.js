@@ -87,11 +87,13 @@
       text: ks.map(function (k) { return WORD[k] + ' ' + n(by[k]); }).join(' · ') };
   }
   function pairs(r) {
-    var m = {}, nm = (r && r.names) || {};
+    /* ของที่ต้องเบิกจาก QA = รหัส#QA ชื่อเดียวกับของใหม่ ต้องบอกว่าคนละที่ */
+    var m = {}, nm = (r && r.names) || {}, bs = function (s) { return s.replace(/#QA$/, ''); };
+    var say1 = function (s, o) { return (nm[bs(s)] || bs(s)) + (bs(s) !== bs(o) ? '' : bs(s) !== s ? ' ของ QA' : ' ของใหม่'); };
     ((r && r.bad) || []).forEach(function (b) {
       if (WRONG.indexOf(b.k) < 0 || !b.s || !b.w || b.s === b.w) return;
       var p = [b.s, b.w].sort(), k = p.join('|');
-      (m[k] = m[k] || { a: nm[p[0]] || p[0], b: nm[p[1]] || p[1], n: 0 }).n++;
+      (m[k] = m[k] || { a: say1(p[0], p[1]), b: say1(p[1], p[0]), n: 0 }).n++;
     });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n || (a.a < b.a ? -1 : 1); });
   }

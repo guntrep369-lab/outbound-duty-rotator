@@ -6,6 +6,7 @@
  * BiDocs.fit(กล่อง) → ย่อตัวหนังสือให้พอดีใบ เล็กสุด 8.5pt ยังไม่พอ = ยกรายการท้ายไปแผ่นต่อไปเอง ไม่มีรายการไหนถูกตัดหาย
  * ขนาดกระดาษกับเส้นใช้ของใบงานรถบริษัท (truck.css) ที่ต่างอยู่ใน bi.css
  *
+ * ของที่ต้องเบิกจาก QA (qa: true) อยู่บนสุดในกรอบหนา หัวดำ เบิกจาก QA อย่าหยิบของใหม่ · รหัสเหมือนของใหม่ ป้ายต้องบอกเอง · ขึ้นแผ่นต่อไป หัวของช่องตามไปด้วย
  * ป้าย: กล่องที่เท่าไรกับขนาดกล่องที่บังคับตัวใหญ่สุด · ของแถมที่ไฟล์ไม่บอกขนาด = เว้นช่องให้เขียน · รายการเรียง รหัส ชื่อ จำนวน มีเส้นตาราง
  *   แผ่นต่อใช้เลขกล่องและ QR เดิม ไม่พิมพ์ที่อยู่กับยอดเงินซ้ำ · เก็บเงินปลายทางพิมพ์ยอดที่กล่อง 1 กล่องเดียว คนขับจะได้ไม่เก็บซ้ำ
  */
@@ -22,6 +23,10 @@
       '<path fill="' + k + '" fill-rule="evenodd" d="M99 156h5l3.1 12v-12h3.7v23h-4.6l-3.6-14v14H99zM204 156h5.3l3.9 23h-3.9l-.8-4.6h-4l-.8 4.6H200zM205 171h2.9l-1.4-9z"/></svg>';
   }
 
+  /** แถวในตาราง: ของ QA ก่อน แล้วค่อยของปกติ */
+  const head = (qa) => '<tr class="' + (qa ? 'qh' : 'nh') + '"><td colspan="3">' + (qa ? '<b>เบิกจาก QA</b><span>อย่าหยิบของใหม่</span>' : 'ของปกติ') + '</td></tr>', row = (x) => '<tr' + (x.qa ? ' class="q1"' : '') + '><td><code>' + esc(x.s || '–') + '</code></td><td><p>' + esc(x.n) + '</p></td><td>' + (x.q || '?') + '</td></tr>';
+  function rows(l) { const a = l.filter((x) => x.qa), b = l.filter((x) => !x.qa); return (a.length ? head(true) + a.map(row).join('') + (b.length ? head(false) : '') : '') + b.map(row).join(''); }
+
   function label(u, p, n, o) {
     const all = p.box[n - 1], z = p.z[n - 1], soft = B().soft(all), notes = u.notes.join(' / ');
     const side = z ? '<div class="sz"><small>ใส่กล่อง</small><b' + (z.length > 3 ? ' class="s"' : '') + '>' + esc(z) + '</b></div>' : soft ? '<div class="sz no"><small>ใส่กล่อง</small><b></b></div>' : '<div class="sz"><small>กล่องนี้คือ</small><b class="s">ที่นอน</b></div>';
@@ -29,7 +34,7 @@
     return '<section class="tk-lb bi"><div class="hd">' + logo() + '<div><small>ส่ง' + day(o.day) + '</small><b' + (u.so.length > 12 ? ' class="s"' : '') + '>' + esc(u.so) + '</b><span>' + esc(u.con) + '</span></div><div class="qr">' + (o.qr ? o.qr(p.no && p.no[n - 1] > 1 ? B().qr(u.so, p.no[n - 1], 2) : B().qr(u.so, n, p.n)) : '') + '</div></div>' +
       '<div class="bx"><div class="no"><small>กล่องที่</small><b>' + n + '<i>/' + p.n + '</i></b></div>' + side + '</div>' +
       '<div class="to"><p><b>' + (esc(u.cust) || 'ไม่มีชื่อผู้รับ') + '</b></p>' + (u.phones.length ? '<p class="tl">โทร <b>' + esc(u.phones.join('  /  ')) + '</b></p>' : '') + '<p class="ad">' + (esc(u.addr) || 'ไม่มีที่อยู่ในไฟล์') + '</p></div>' +
-      '<div class="it"><table><tr><th>SKU</th><th>รายการ</th><th>จำนวน</th></tr>' + all.map((x) => '<tr><td><code>' + esc(x.s || '–') + '</code></td><td><p>' + esc(x.n) + '</p></td><td>' + (x.q || '?') + '</td></tr>').join('') + '</table></div>' +
+      '<div class="it"><table><tr><th>SKU</th><th>รายการ</th><th>จำนวน</th></tr>' + rows(all) + '</table></div>' +
       cod + (notes ? '<p class="nt"><b>หมายเหตุ</b> ' + esc(notes) + '</p>' : '') + '<div class="ft">' + (p.n > 1 ? 'ออเดอร์นี้มี ' + p.n + ' กล่อง ต้องไปด้วยกัน' : 'ออเดอร์นี้มีกล่องเดียว') + '</div></section>';
   }
 
@@ -38,9 +43,10 @@
     root.querySelectorAll('.tk-lb.bi').forEach((s) => {
       const set = [s]; let e = s.querySelector('.it'); size(e);
       while (over(e)) {
-        const body = e.querySelector('tbody'); if (body.rows.length < 3) { e.classList.add('cut'); break; }
+        const body = e.querySelector('tbody'), mark = (r) => /^[qn]h$/.test(r.className), n = () => Array.from(body.rows).filter((r) => !mark(r)).length - 1; if (n() < 2) { e.classList.add('cut'); break; }
         const x = s.cloneNode(true), to = x.querySelector('tbody'), cod = x.querySelector('.cod'); while (to.rows.length > 1) to.rows[1].remove(); x.querySelectorAll('.tl, .ad, .nt').forEach((v) => v.remove()); if (cod && !cod.classList.contains('no')) { cod.classList.add('no'); cod.textContent = 'เก็บเงินที่แผ่น 1'; }
-        while (over(e) && body.rows.length > 2) to.rows[0].after(body.rows[body.rows.length - 1]);
+        while (over(e) && n() > 1) { to.rows[0].after(body.rows[body.rows.length - 1]); while (mark(body.rows[body.rows.length - 1])) body.rows[body.rows.length - 1].remove(); }
+        const f = to.rows[1]; if (f && !mark(f) && s.querySelector('.qh')) f.insertAdjacentHTML('beforebegin', head(f.className === 'q1'));
         set[set.length - 1].after(x); set.push(x); e = x.querySelector('.it'); size(e);
       }
       if (set.length > 1) set.forEach((x, i) => { x.querySelector('.ft').prepend('แผ่น ' + (i + 1) + '/' + set.length + ' · '); });

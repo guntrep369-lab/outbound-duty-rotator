@@ -152,7 +152,7 @@
     function slow(car, day, at) { const c = C().mins((S.conf.cuts || {})[car]); if (c === null || day > C().dayOf(at)) return null; return Math.max(0, Math.floor((Date.parse(iso(at)) + 7 * 36e5) % 864e5 / 6e4) - c) || null; }
     /** ออเดอร์เดิมในเลขใบใหม่: เคยตรวจส่งแล้วมีของซ้ำกัน · ใบเดิมยังรอและของเหมือนกันทุกชิ้น */
     function twice(L, so, code, items, ids, car) {
-      const sig = C().sig(items), e = (S.O || {})[car + '|' + so], hand = !!e && !!e.ed && 'i' in e.ed.f, a = !so ? [] : Object.keys(L).map((k) => L[k]).filter((l) => l.so === so && l.code !== code && !ids.has(l.id) && (l.st === 'done' ? l.items.some((i) => items.some((j) => j.s === i.s)) : C().todo(l) && (hand || C().sig(l.items) === sig)));
+      const sig = C().sig(items), e = (S.O || {})[car + '|' + so], hand = !!e && !!e.ed && 'i' in e.ed.f, a = !so ? [] : Object.keys(L).map((k) => L[k]).filter((l) => l.so === so && l.code !== code && !ids.has(l.id) && (l.st === 'done' ? l.items.some((i) => items.some((j) => C().plain(j.s) === C().plain(i.s))) : C().todo(l) && (hand || C().sig(l.items) === sig)));
       const l = a.sort((x, y) => (y.st === 'done') - (x.st === 'done') || (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0) || rank(x.id, y.id))[0]; if (!l) return null;
       const o = { l: l.id, c: l.code, st: l.st, same: C().sig(l.items) === sig }; if (l.at) o.at = l.at; return o;
     }
@@ -243,7 +243,7 @@
       const now = clock(), d = C().dayOf(now), Z = dry ? clone(S) : S;
       if (!dry) {
         Object.keys(p.names || {}).forEach((k) => {
-          const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60) return;
+          const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60 || C().qa(s)) return;
           if (!S.I[s]) S.I[s] = { sku: s, name: n, rev: S.rev }; else if (n && n !== S.I[s].name && (!S.I[s].name || (own && S.I[s].st !== 'ok'))) { S.I[s].name = n; S.I[s].rev = S.rev; }
         });
       }
@@ -254,7 +254,7 @@
         if (!id || id.length > 60 || !code || code.length > 60 || !items || !['wait', 'cancel', 'post'].includes(st) || !car || car.length > 40 || all.has(id)) { sum.bad.push(id); return; }
         const day = DAY.test(x.day || '') ? x.day : d; let to = st === 'post' && DAY.test(x.to || '') ? x.to : null;
         all.add(id); cars.add(car);
-        if (!dry) items.forEach((i) => { if (!S.I[i.s]) S.I[i.s] = { sku: i.s, name: '', rev: S.rev }; });
+        if (!dry) items.forEach((i) => { const s = C().plain(i.s); if (!S.I[s]) S.I[s] = { sku: s, name: '', rev: S.rev }; });
         const o = Z.L[id]; let note = o && x.note === null ? o.note : cut('note', 200);
         if (x.z !== undefined) note = [String(x.z || '').replace(/[/\s]+/g, ' ').slice(0, 12), note.replace(/^ใส่กล่อง [^/]+( \/ )?/, '')].map((v, i) => (v && !i ? 'ใส่กล่อง ' + v : v)).filter(Boolean).join(' / ').slice(0, 200);
         if (!o) {
@@ -391,8 +391,8 @@
     }
     /** รวมตามวัน ขนส่ง ออเดอร์ รหัส เรียงแบบเดียวกับฐาน */
     function invSum(L, fix) {
-      const M = {}; L.forEach((x) => { const put = (l, f) => l.forEach((i) => { const k = [x.d, x.car, x.so, i.s].join('|'), r = M[k] || (M[k] = Object.assign({ d: x.d, c: x.car, o: x.so, s: i.s, n: (S.I[i.s] || {}).name || '', q: 0 }, fix ? { w: 0 } : {})); r[f] += i.q; }); if (fix) put(x.was, 'w'); put(x.it, 'q'); });
-      return Object.keys(M).map((k) => M[k]).filter((r) => !fix || r.w !== r.q).sort((a, b) => rank(a.d, b.d) || rank(a.c, b.c) || rank(a.o, b.o) || rank(a.s, b.s));
+      const M = {}; L.forEach((x) => { const put = (l, f) => l.forEach((i) => { const k = [x.d, x.car, x.so, i.s].join('|'), r = M[k] || (M[k] = Object.assign({ d: x.d, c: x.car, o: x.so, s: C().plain(i.s), n: (S.I[C().plain(i.s)] || {}).name || '', q: 0 }, C().qa(i.s) ? { a: 'QA' } : {}, fix ? { w: 0 } : {})); r[f] += i.q; }); if (fix) put(x.was, 'w'); put(x.it, 'q'); });
+      return Object.keys(M).map((k) => M[k]).filter((r) => !fix || r.w !== r.q).sort((a, b) => rank(a.d, b.d) || rank(a.c, b.c) || rank(a.o, b.o) || rank(a.s, b.s) || rank(a.a || '', b.a || ''));
     }
 
     const api = {
@@ -597,7 +597,7 @@
           if (bad[k]) { bad[k].n++; if (o.t < bad[k].t) bad[k].t = o.t; } else bad[k] = o;
         });
         const B = Object.keys(bad).map((k) => bad[k]).sort((x, y) => rank(x.t, y.t) || rank(x.l || '~', y.l || '~') || rank(x.k, y.k) || rank(x.s || '~', y.s || '~')).slice(0, 3000);
-        B.forEach((o) => [o.s, o.w].forEach((s) => { if (s && S.I[s]) names[s] = S.I[s].name; }));
+        B.forEach((o) => [o.s, o.w].forEach((x) => { const s = x && C().plain(x); if (s && S.I[s]) names[s] = S.I[s].name; }));
         return clone({ days: Object.keys(days).sort().map((d) => days[d]), bad: B, names });
       },
       link: async function (k) {

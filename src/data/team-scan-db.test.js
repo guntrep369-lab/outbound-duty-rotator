@@ -142,7 +142,7 @@ describe('เรื่องเดียวกันสองทาง', () => {
 
 it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ จาก 3 เครื่อง + โหลดไฟล์แทรก — ผลเท่ากันทุกก้าว', async () => {
   let s = 99; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
-  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
+  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL', 'PIL#QA'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
   const file = () => ids.filter(() => R(5)).map((id) => L(id, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { code: id.split('#')[0], so: id.startsWith('Z5') ? 'Z5' : 'SO-' + id, car: id.startsWith('Z5') ? 'Business Idea' : id === 'Z4' ? 'Best' : 'KEX', lab: id.startsWith('Z5') ? 'กล่อง ' + (id.split('#')[1] || 1) + '/2' : '', multi: id === 'Z6', st: pick(['wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', '2026-12-01', '2027-01-15']), note: pick(['', 'ก']) }));
   await load(file()); const seen = {}; let lets = 0;
   for (let i = 0; i < 120; i++) {
@@ -289,13 +289,13 @@ describe('ใบหยิบของ (team_v30_scan_pick)', () => {
     expect((await sync([])).rev).toBe(v);
   });
   it('สุ่ม 80 ก้าว: ออกใบ ยกเลิกใบ คืนของ สลับกับตรวจ ยกเลิก โหลดไฟล์ — ผลเท่ากันทุกก้าว และยอดที่ออกไม่เกินของในใบ', async () => {
-    let s = 5; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), ids = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], sku = ['BED5', 'PIL'], hit = {}, mine = [];
+    let s = 5; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), ids = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], sku = ['BED5', 'PIL', 'PIL#QA'], hit = {}, mine = [];
     for (let i = 0; i < 80; i++) {
       uid = [HEAD, LEAD, STAFF][R(3)]; const k = R(6), id = ids[R(5)]; let r;
-      if (!i || k === 0) r = await load(ids.map((x) => L(x, { [sku[R(2)]]: 1 + R(3), [sku[R(2)]]: 1 + R(3) }, { st: R(6) ? 'wait' : 'cancel' })));
+      if (!i || k === 0) r = await load(ids.map((x) => L(x, { [sku[R(3)]]: 1 + R(3), [sku[R(3)]]: 1 + R(3) }, { st: R(6) ? 'wait' : 'cancel' })));
       else if (k < 3) { const cur = await sync([]), l = lab(cur, id), it = l.items[R(l.items.length)], b = !!l.pk && !R(3), q = 1 + R(2), x = sh(b ? 'back' : 'small', { [id]: { [b ? Object.keys(l.pk)[0] : it.s]: q } }); mine.push(x.id); r = await go(x); }
       else if (k === 3 && mine.length) { const z = mine[R(mine.length)]; r = await both((a) => a.pick({ op: 'off', id: z }, 0)); }
-      else r = await sync([ev(['open', 'take', 'ok', 'done', 'set-cancel', 'restore', 'reset'][R(7)], id, { s: sku[R(2)] }), ev('ok', id, { s: sku[R(2)] })]);
+      else r = await sync([ev(['open', 'take', 'ok', 'done', 'set-cancel', 'restore', 'reset'][R(7)], id, { s: sku[R(3)] }), ev('ok', id, { s: sku[R(3)] })]);
       hit[r.err ? 'no' : 'ok'] = (hit[r.err ? 'no' : 'ok'] || 0) + 1; ids.forEach((x) => { const l = r.labels && lab(r, x); if (l && l.pk) expect(Object.values(l.pk).every((n) => n > 0)).toBe(true); });
     }
     uid = HEAD; expect(hit.ok, JSON.stringify(hit)).toBeGreaterThan(40); expect(hit.no).toBeGreaterThan(3);
@@ -453,5 +453,13 @@ describe('หน้าออเดอร์ + วางไฟล์ (team_v32_or
     await as(LOG, () => both((api) => api.omark([{ k: 'lab:ZB5', s: 'q' }], 0))); expect((await get()).prints.find((x) => x.k === 'lab:ZB5').by).toBe('โลจิส นิด');
     for (const u of [OUT, VIEW, STAFF]) { await as(u, () => get()); await as(u, () => oload({ labels: [bi('ZB6', { PIL: 1 })] })); const e = ev('open', 'ZB5'); await as(u, () => both((api) => api.osync(0, [e]))); }
     expect((await as(LOG, () => both((api) => api.osync(0, [ev('open', 'ZB5')])))).code).toBe('42501');
+  });
+});
+
+describe('ของที่ต้องเบิกจากทีม QA (team_v39_qa)', () => {
+  it('ของที่เบิกจาก QA (รหัส#QA): นับแยกจากของใหม่ · ชื่อสินค้าอยู่ที่รหัสเดิม ไม่เกิดสินค้าใหม่ · ออเดอร์เดิมกลับมาในเลขใบใหม่ยังจับได้', async () => {
+    let r = await load([L('KQA1', { PIL: 1, 'pil#qa': 2 }, { so: 'SO-QA' })], { names: { PIL: 'หมอน B', 'BED6#QA': 'ชื่อผิดที่' } }); expect(lab(r, 'KQA1').items).toEqual([{ s: 'PIL', q: 1 }, { s: 'PIL#QA', q: 2 }]); expect(r.items.filter((x) => /#/.test(x.sku))).toEqual([]);
+    r = await sync([ev('open', 'KQA1'), ev('ok', 'KQA1', { s: 'PIL#QA', n: 2 }), ev('ok', 'KQA1', { s: 'PIL#QA' }), ev('ok', 'KQA1', { s: 'PIL' }), ev('done', 'KQA1')]); expect(r.res.map((x) => x.no || '')).toEqual(['', '', 'over', '', '']); expect(lab(r, 'KQA1').got).toEqual({ PIL: 1, 'PIL#QA': 2 });
+    await load([L('KQA2', { PIL: 3 }, { so: 'SO-QA' })]); expect(lab(await sync([]), 'KQA2').re).toMatchObject({ st: 'done' });
   });
 });

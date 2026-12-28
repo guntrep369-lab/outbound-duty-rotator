@@ -53,7 +53,7 @@ describe('ป้ายติดของ', () => {
   });
   it('รหัส ชื่อ จำนวน ครบทุกรายการ · บอกว่ายังมีใบอื่นของออเดอร์เดียวกัน · ตัวอักษรแปลก ๆ ไม่กลายเป็นคำสั่ง', () => {
     const r = read(demo()), cars = Object.fromEntries(r.trucks.map((t) => [t.key, t])), L = R.labels(r.groups), h = (l) => P.label(l, { day: D, cars, qr: (s) => '<svg data-q="' + s + '"></svg>' }), g = h(L.find((x) => x.kind === 'gift')), b = h(L[0]);
-    expect(g).toContain('<code>FRE9990000031</code></td><td><p>หมอน ตัวอย่าง B</p></td><td>4</td>'); expect(g).toContain('มีสินค้าอีก 3 ชิ้น'); expect(g).toContain('data-q="XX-90001"'); expect(b).toContain('<strong>5<small>ฟุต</small></strong>'); expect(b).toContain('ชิ้น 1/3'); expect(b).toContain('มีของแถมอีกใบ'); expect(b).toContain('จุด <strong>2</strong>/3');
+    const txt = (s) => s.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' '); ['FRE9990000031', 'หมอน ตัวอย่าง B', 'มีสินค้าอีก 3 ชิ้น', 'data-q="XX-90001"', '99/2 คอนโดสมมติ ชั้น 8 ถ.ตัวอย่าง เขตสมมติ กรุงเทพฯ 10000'].forEach((s) => expect(g).toContain(s)); L.find((x) => x.kind === 'gift').items.forEach((x) => expect(txt(g)).toContain(x.n)); ['1/3', 'มีของแถมอีกใบ', 'จุดส่ง 2/3'].forEach((s) => expect(txt(b)).toContain(s)); expect(g + b).not.toMatch(/เบิก QA|อย่าหยิบ/);
     expect(h(L.find((x) => x.cars.length > 1))).toContain('3 คันไปด้วยกัน');
     const x = of({ ชื่อลูกค้า: '<img src=x onerror=1>', แบรนด์: 'ที่นอน <b>x</b> (LNO9990000201)', การเงิน: '<script>', หมายเหตุ: '"><i>' }), t = x.trucks[0]; [P.label(R.labels(x.groups)[0], { day: D, cars: { [t.key]: t } }), P.job(t, { day: D, team: '' }), P.sign(t, { day: D, logo: '"><i>' })].forEach((s) => expect(s).not.toMatch(/<img src=x|<b>x<|<script>|"><i>"/));
   });

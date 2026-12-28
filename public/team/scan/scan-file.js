@@ -120,7 +120,7 @@
     }
     /** ของไม่มีรหัสในไฟล์นี้: ให้คลังเห็นก่อนรับ · กดเพื่อกลับไปใส่รหัส */
     function free() {
-      const m = {}; r.labels.forEach((u) => { if (u.st !== 'cancel') u.items.forEach((i) => { if (R().bare(i.s)) m[i.s] = (m[i.s] || 0) + i.q; }); }); const l = Object.keys(m), n = names(); if (!l.length) return '';
+      const m = {}; r.labels.forEach((u) => { if (u.st !== 'cancel') u.items.forEach((i) => { const s = R().base(i.s); if (R().bare(s)) m[s] = (m[s] || 0) + i.q; }); }); const l = Object.keys(m), n = names(); if (!l.length) return '';
       return '<div class="sc-gh free"><b>ของพิเศษ ไม่มีรหัส ' + l.length + ' อย่าง</b><span>น้องกด ใส่แล้ว แทนการยิง' + (box ? '' : ' ถ้าจริง ๆ มีรหัส กดที่ชื่อ') + '</span><span class="chips">' + l.map((s) => (box ? '<span class="sc-tag">' : '<button type="button" class="chip" data-back="' + esc(s) + '">') + esc(n[s] || s) + ' ×' + m[s] + (box ? '</span>' : '</button>')).join('') + '</span></div>';
     }
     /** เลขงานของขนส่งนี้วิ่งครบไหม */

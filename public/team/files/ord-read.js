@@ -52,7 +52,7 @@
       const today = o.today(), out = { parts: [], ords: [], people: null, warn: [], err: '' };
       if (u.ready) {
         const cons = u.ready.labels.filter((l) => l.con).map((l) => ({ c: l.con, car: l.car })), ll = list(), nm = u.ready.names || {}, odd = new Map(), g = (l) => key(l.car, l.so || l.code);
-        if (ll) { u.ready.labels.forEach((l) => { if (l.st !== 'cancel' && l.items.some((i) => !R.bare(i.s) && !ll[i.s])) odd.set(g(l), []); }); if (odd.size) u.ready.labels.forEach((l) => { if (odd.has(g(l))) odd.get(g(l)).push(l); }); }
+        if (ll) { u.ready.labels.forEach((l) => { if (l.st !== 'cancel' && l.items.some((i) => !R.bare(i.s) && !ll[R.base(i.s)])) odd.set(g(l), []); }); if (odd.size) u.ready.labels.forEach((l) => { if (odd.has(g(l))) odd.get(g(l)).push(l); }); }
         out.parts.push({ k: 's', r: { labels: u.ready.labels.filter((l) => !odd.has(g(l))), names: nm, issues: [], held: [], warn: u.ready.warn || [], cons, days: {} } });
         Array.from(odd.values()).forEach((L, i) => { const r = R.again(R.back(L, nm).hold, opt({ fix: u.fixH[i] || (u.fixH[i] = {}) })); if (!r.err) out.parts.push({ k: 'h' + i + '.', r }); }); return out;
       }
@@ -141,7 +141,7 @@
       const by = {}, all = Object.assign({}, known, nm); Object.keys(all).forEach((s) => { if (R.bare(s) || lock(s)) return; const n = own[s] ? names[s] || known[s] : all[s]; if (n) (by[n] = by[n] || []).push(s); });
       return Object.keys(by).filter((n) => !R.hasSize(n) && by[n].length > 1 && by[n].some((s) => names[s] !== undefined)).map((n) => ({ n, l: by[n].sort().map((s) => ({ s, v: (own[s] || '').slice(n.length).trim() })) }));
     }
-    function free(all, names) { const m = {}; all.forEach((l) => { if (l.st !== 'cancel') l.items.forEach((i) => { if (R.bare(i.s)) m[i.s] = (m[i.s] || 0) + i.q; }); }); return Object.keys(m).map((s) => ({ s, n: names[s] || s, q: m[s] })); }
+    function free(all, names) { const m = {}; all.forEach((l) => { if (l.st !== 'cancel') l.items.forEach((i) => { const s = R.base(i.s); if (R.bare(s)) m[s] = (m[s] || 0) + i.q; }); }); return Object.keys(m).map((s) => ({ s, n: names[s] || s, q: m[s] })); }
 
     /* ══ แก้ ══ */
     const unit = (id) => { let u = null; F.forEach((f) => f.units.forEach((x) => { if (x.id === id) u = x; })); return u; };

@@ -7,6 +7,7 @@
 .tk-lb.bi .bx b.s{font-size:22pt;line-height:42pt;overflow:hidden}.tk-lb.bi .sz.no b{height:42pt}
 .tk-lb.bi .to{padding:1.6mm 0;font-size:11pt;line-height:1.3;flex:none}.tk-lb.bi .to b{font-size:14pt;overflow-wrap:anywhere}.tk-lb.bi .to .ad{font-size:12pt;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .tk-lb.bi .it{margin-top:0}
+.tk-lb.bi .it .qh td{background:#000;color:#fff;text-align:left;padding:.7mm 2mm;font-size:12pt;font-weight:700;border:.5mm solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}.tk-lb.bi .it .qh b{font-size:15pt;font-weight:800;margin-right:3mm}.tk-lb.bi .it .q1 td:first-child{border-left:1.2mm solid #000}.tk-lb.bi .it .q1 td:last-child{border-right:1.2mm solid #000}.tk-lb.bi .it .q1:last-child td,.tk-lb.bi .it .q1:has(+.nh) td{border-bottom:1.2mm solid #000}.tk-lb.bi .it .nh td{text-align:left;font-size:10pt;font-weight:700;padding:.5mm 2mm}
 .tk-lb.bi .cod{border:.7mm solid #000;font-size:13pt;font-weight:700;text-align:center;margin-top:1.2mm;padding:.4mm 0;flex:none}.tk-lb.bi .cod b{font-size:19pt;line-height:1.1}.tk-lb.bi .cod.no{border-width:.25mm;font-size:11pt}
 .tk-lb.bi .nt{font-size:10pt;margin-top:1mm;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}
 .tk-lb.bi .ft{border-top:.5mm solid #000;margin-top:1.2mm;padding-top:.8mm;font-size:12pt;font-weight:800;text-align:center;flex:none}

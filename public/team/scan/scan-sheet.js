@@ -23,7 +23,7 @@
     const save = () => { try { G.localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* จำไม่ได้ก็ใช้รอบนี้ */ } };
     A.box.get('ticks').then((t) => { ticks = t || {}; }, () => { ticks = {}; });
 
-    const name = (s) => { const n = C.prod(db(), s).n; return n === s ? 'ไม่มีชื่อในไฟล์' : n; }, picks = () => A.y.st().picks;
+    const name = (s) => { const n = C.prod(db(), s).n; return n === C.plain(s) ? 'ไม่มีชื่อในไฟล์' : n; }, picks = () => A.y.st().picks;
     const order = () => C.byTruck(C.lanes(db(), A.CARS, A.today()), A.y.st().conf.trucks).map((l) => l.car);
     const when = (d) => (d === A.today() ? 'วันนี้' : C.dm(d));
     /** เงื่อนไขที่เลือกอยู่ (ตัดตัวที่ไม่มีงานแล้วออกเอง) */
@@ -32,6 +32,8 @@
       return Object.assign({ day, today, all: whole, cars, trucks: vans, skip }, x);
     }
     const mode = (k, list) => (set.mode[k] === 'van' && !list.some((x) => x.u.truck) ? 'car' : set.mode[k]);
+    /** หัวโซนบนใบ · ของเบิกจาก QA บอกด้วยว่าไปรับที่ไหน และแต่ละแถวเป็นของออเดอร์ไหน */
+    const zone = (z) => (z.qa ? 'เบิกจาก QA <em>ไปรับที่ทีม QA</em>' : z.zone), whoQa = (z, labs, r) => (!z.qa ? '' : ((l) => '<small class="so">ออเดอร์ ' + l.slice(0, 12).map(esc).join(', ') + (l.length > 12 ? ' และอีก ' + (l.length - 12) : '') + '</small>')(P.orders(db(), labs, r.s)));
     const byText = (r, l) => l.filter((c) => r.by[c]).map((c) => '<span class="sc-so">' + esc(c) + ' <b>' + r.by[c] + '</b></span>').join(' · ');
 
     /* ══ จอ ══ */
@@ -52,8 +54,8 @@
     }
     function table(k, t, l) {
       const many = l.length > 1, n = 2 + (many ? l.length : 0), g = (c, h, q) => '<tr class="' + c + '"><td colspan="' + n + '">' + h + ' <span>' + q + ' ชิ้น</span></td></tr>';
-      return '<table class="sc-t sc-k"><thead><tr><th>สินค้า</th>' + (many ? l.map((c) => '<th class="w q1">' + esc(c) + '</th>').join('') : '') + '<th class="q">รวม</th></tr></thead><tbody>' + P.layout(db(), t.rows, k).map((z) => (z.zone ? g('z', z.zone, z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) =>
-        '<tr><td><button type="button" class="sc-kn" data-act="ksku" data-s="' + esc(r.s) + '">' + esc(name(r.s)) + '</button><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + (many ? '<small class="by">' + byText(r, l) + '</small>' : '') + '</td>' + (many ? l.map((x) => '<td class="w q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
+      return '<table class="sc-t sc-k"><thead><tr><th>สินค้า</th>' + (many ? l.map((c) => '<th class="w q1">' + esc(c) + '</th>').join('') : '') + '<th class="q">รวม</th></tr></thead><tbody>' + P.layout(db(), t.rows, k).map((z) => (z.zone ? g('z' + (z.qa ? ' qa' : ''), zone(z), z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) =>
+        '<tr><td><button type="button" class="sc-kn" data-act="ksku" data-s="' + esc(r.s) + '">' + esc(name(r.s)) + '</button><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + whoQa(z, t.labs, r) + (many ? '<small class="by">' + byText(r, l) + '</small>' : '') + '</td>' + (many ? l.map((x) => '<td class="w q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
     }
     function card(k, list) {
       if (!list.length) { put('k-' + k, k === 'big' ? '<p class="muted pad">' + (skip.size ? 'ออเดอร์ที่เหลือถูกเว้นไว้ทั้งหมด' : whole ? 'ไม่มีงานวันที่เลือก' : db().L.some((u) => u.day >= A.today()) ? 'ไม่มีของรอออกใบแล้ว ไฟล์ใหม่เข้ามาจะขึ้นที่นี่เอง' : 'ยังไม่มีงานวันนี้ <a class="btn sm" href="../files/' + G.TeamGate.q() + '">วางไฟล์</a>') + '</p>' : ''); return; }
@@ -71,7 +73,7 @@
     const ST = { cancel: 'ยกเลิก', post: 'เลื่อน', chg: 'ของเปลี่ยน' };
     function backs() {
       const l = picks() ? P.spares(db()) : [];
-      put('k-back', !l.length ? '' : '<h3>ของเกิน คืนที่เก็บ <b>' + l.length + '</b> <span>ออกใบหยิบไปแล้ว แต่ใบไม่ใช้</span></h3>' + l.map((r) => '<div class="sc-rw"><b class="num">' + r.q + ' ชิ้น</b><span class="tx">' + esc(name(r.s)) + '<small>' + r.why.slice(0, 4).map((w) => { const u = C.byId(db(), w.id); return ST[w.st] + ' <button type="button" class="sc-lk sc-code" data-story="' + esc(w.id) + '">' + esc(u.code) + '</button>'; }).join(' · ') + (r.why.length > 4 ? ' และอีก ' + (r.why.length - 4) + ' ใบ' : '') + '</small></span><span class="r">' + btn('kback', 'คืนแล้ว', ' data-s="' + esc(r.s) + '"') + '</span></div>').join(''));
+      put('k-back', !l.length ? '' : '<h3>ของเกิน คืนที่เก็บ <b>' + l.length + '</b> <span>ออกใบหยิบไปแล้ว แต่ใบไม่ใช้</span></h3>' + l.map((r) => '<div class="sc-rw"><b class="num">' + r.q + ' ชิ้น</b><span class="tx">' + esc(name(r.s)) + (C.qa(r.s) ? ' <b class="sc-qa">คืนทีม QA</b>' : '') + '<small>' + r.why.slice(0, 4).map((w) => { const u = C.byId(db(), w.id); return ST[w.st] + ' <button type="button" class="sc-lk sc-code" data-story="' + esc(w.id) + '">' + esc(u.code) + '</button>'; }).join(' · ') + (r.why.length > 4 ? ' และอีก ' + (r.why.length - 4) + ' ใบ' : '') + '</small></span><span class="r">' + btn('kback', 'คืนแล้ว', ' data-s="' + esc(r.s) + '"') + '</span></div>').join(''));
     }
     function paint() { bar(); const l = P.scope(db(), now()); asks(l); card('big', l); card('small', l); made(); backs(); }
 
@@ -88,7 +90,7 @@
       const g = (c, h, q) => '<tr class="' + c + '"><td colspan="' + w + '">' + h + ' <span>' + q + '</span></td></tr>';
       return '<table class="sc-pp"><thead><tr class="t"><td colspan="' + w + '"><div><b>' + NAME[p.kind] + '</b><strong>' + (whose(p) || '–') + '</strong><em>' + (p.no ? 'ใบที่ ' + p.no : 'ยอดรวม') + '</em></div><p>ส่ง ' + C.dm(p.x.day) + ' · <b>' + P.sumOf(rows) + ' ชิ้น</b> · ' + n + ' ใบปะหน้า' + (l.length > 1 ? ' · ' + l.map((c) => esc(c) + ' ' + all[c]).join(' · ') : '') + (p.at ? ' · ออกใบ ' + C.hm(p.at) : '') + '</p></td></tr>' +
         '<tr class="h"><th></th><th>รหัส</th><th>สินค้า</th>' + (cols ? l.map((c) => '<th class="q1">' + esc(c) + '</th>').join('') : '') + '<th class="q">รวม</th></tr></thead><tbody>' +
-        P.layout(db(), rows, p.kind).map((z) => (z.zone ? g('z', z.zone, z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) => '<tr><td class="bx"><i></i></td><td class="cd">' + esc(V.cd(r.s)) + '</td><td>' + esc(name(r.s)) + (l.length > 1 && !cols ? '<small>' + byText(r, l) + '</small>' : '') + '</td>' + (cols ? l.map((x) => '<td class="q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
+        P.layout(db(), rows, p.kind).map((z) => (z.zone ? g('z' + (z.qa ? ' qa' : ''), zone(z), z.q) : '') + z.cats.map((c) => c.sizes.map((s) => g('g', esc(c.t) + (s.t ? ' ' + s.t : ''), s.q) + s.rows.map((r) => '<tr><td class="bx"><i></i></td><td class="cd">' + esc(V.cd(r.s)) + '</td><td>' + esc(name(r.s)) + whoQa(z, p.labs, r) + (l.length > 1 && !cols ? '<small>' + byText(r, l) + '</small>' : '') + '</td>' + (cols ? l.map((x) => '<td class="q1">' + (r.by[x] || '') + '</td>').join('') : '') + '<td class="q">' + r.q + '</td></tr>').join('')).join('')).join('')).join('') + '</tbody></table>';
     }
     function print(list) {
       const p = PAPER[set.paper]; $('k-page').textContent = '@media print{@page{size:' + p[1] + ';margin:' + p[2] + 'mm;@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font-size:' + (p[2] > 5 ? 9 : 6) + 'pt}}}'; $('k-print').className = 'sc-print ' + set.paper; $('k-print').innerHTML = list.map((x) => page(x, P.rowsOf(db(), x), Object.keys(x.labs).length)).join(''); root.dataset.sheet = 'pick'; G.print();
@@ -109,8 +111,8 @@
     /** ใบหยิบในจอ: แตะแถว หรือยิงสินค้า = ติ๊กว่าหยิบแล้ว */
     function open(id) {
       const p = byIds([id])[0]; if (!p) return; const rows = P.rowsOf(db(), p), l = p.x.cars || [], t = (ticks || {})[id] || {};
-      A.dlg(title(p) + ' <small>' + whose(p) + '</small>', '<div class="sc-kh" id="k-n" role="status">' + tickHead(p, rows) + '</div>' + P.layout(db(), rows, p.kind).map((z) => (z.zone ? '<h3 class="sc-kz">' + z.zone + '</h3>' : '') + z.cats.map((c) => c.sizes.map((s) => '<h4 class="sc-kg">' + esc(c.t) + (s.t ? ' ' + s.t : '') + '</h4>' + s.rows.map((r) =>
-        '<button type="button" class="sc-kr" data-act="ktick" data-s="' + esc(r.s) + '" aria-pressed="' + !!t[r.s] + '"><i></i><span><b>' + esc(name(r.s)) + '</b><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + (l.length > 1 ? '<small>' + byText(r, l) + '</small>' : '') + '</span><em>' + r.q + '</em></button>').join('')).join('')).join('')).join('') + '<div class="sc-row">' + btn('kprint', 'พิมพ์', ' data-id="' + id + '"') + '</div>', true);
+      A.dlg(title(p) + ' <small>' + whose(p) + '</small>', '<div class="sc-kh" id="k-n" role="status">' + tickHead(p, rows) + '</div>' + P.layout(db(), rows, p.kind).map((z) => (z.zone ? '<h3 class="sc-kz' + (z.qa ? ' qa' : '') + '">' + zone(z) + '</h3>' : '') + z.cats.map((c) => c.sizes.map((s) => '<h4 class="sc-kg">' + esc(c.t) + (s.t ? ' ' + s.t : '') + '</h4>' + s.rows.map((r) =>
+        '<button type="button" class="sc-kr" data-act="ktick" data-s="' + esc(r.s) + '" aria-pressed="' + !!t[r.s] + '"><i></i><span><b>' + esc(name(r.s)) + '</b><small class="sc-code">' + esc(V.cd(r.s)) + '</small>' + whoQa(z, p.labs, r) + (l.length > 1 ? '<small>' + byText(r, l) + '</small>' : '') + '</span><em>' + r.q + '</em></button>').join('')).join('')).join('')).join('') + '<div class="sc-row">' + btn('kprint', 'พิมพ์', ' data-id="' + id + '"') + '</div>', true);
       on = id;
     }
     function tick(s, v) {
@@ -119,14 +121,15 @@
       const live = (picks() || []).map((x) => x.id); Object.keys(ticks).forEach((i) => { if (!live.includes(i)) delete ticks[i]; }); A.box.set('ticks', ticks).catch(() => {});
     }
     function look(code) {
-      if (!on || !$('k-n')) return false; const r = C.resolve(db(), code), p = byIds([on])[0], row = p && r.type === 'item' && P.rowsOf(db(), p).find((x) => x.s === r.key);
+      if (!on || !$('k-n')) return false; const r = C.resolve(db(), code), p = byIds([on])[0], row = p && r.type === 'item' && P.rowsOf(db(), p).find((x) => x.s === r.key), own = p && !row && r.type === 'item' && P.rowsOf(db(), p).some((x) => x.s === r.key + C.QA);
+      if (own) { Snd.play('warn'); A.toast('ตัวนี้ต้องเบิกจาก QA รับของแล้วแตะติ๊กที่แถวเอง', true); return true; }      // บาร์โค้ดเหมือนของใหม่ การยิงบอกไม่ได้ว่าเป็นของ QA
       if (row) { const was = (ticks[on] || {})[r.key]; tick(r.key, true); Snd.play('ok', 0); A.toast((was ? 'ติ๊กไว้แล้ว ' : 'หยิบ ' + row.q + ' ชิ้น ') + name(r.key)); } else { Snd.play('warn'); A.toast(r.type === 'item' ? 'ไม่อยู่ในใบนี้: ' + name(r.key) : 'ไม่ใช่สินค้าในใบนี้', true); }
       return true;
     }
     /** สินค้านี้มาจากใบไหนบ้าง + ย้ายใบ */
     function askSku(s) {
       const l = P.scope(db(), now()).filter((x) => x.items.some((i) => i.s === s)), k = P.kind(db(), s).k;
-      A.dlg(esc(name(s)), '<p class="sc-code muted">' + esc(s) + '</p>' + (A.lead && picks() ? '<div class="sc-row"><span>อยู่ในใบ</span><div class="chips">' + ['big', 'small'].map((y) => chip('kkind', y === k, NAME[y], ' data-s="' + esc(s) + '" data-k="' + y + '"')).join('') + '</div></div>' : '') +
+      A.dlg(esc(name(s)) + (C.qa(s) ? ' ' + V.qt(s) : ''), '<p class="sc-code muted">' + esc(V.cd(s)) + '</p>' + (A.lead && picks() ? '<div class="sc-row"><span>อยู่ในใบ</span><div class="chips">' + ['big', 'small'].map((y) => chip('kkind', y === k, NAME[y], ' data-s="' + esc(C.plain(s)) + '" data-k="' + y + '"')).join('') + '</div></div>' : '') +
         '<div class="sc-list">' + l.slice(0, 80).map((x) => '<div class="sc-rw"><button type="button" class="sc-lk sc-code" data-story="' + esc(x.u.id) + '">' + esc(x.u.code) + (x.u.lab ? ' ' + esc(x.u.lab) : '') + '</button><span class="tx">' + esc(x.u.car) + (x.u.truck ? ' ' + esc(x.u.truck) : '') + '</span><b class="num">' + x.items.find((i) => i.s === s).q + '</b></div>').join('') + (l.length > 80 ? '<p class="muted">และอีก ' + (l.length - 80) + ' ใบ</p>' : '') + '</div>');
     }
     /** ออเดอร์ในชุดที่เลือกอยู่ (ไม่สนว่าเว้นไว้ไหม) → [{so, car, t: ของในออเดอร์}] */
@@ -134,7 +137,7 @@
     function drawSkip() {
       const s = C.up(find), all = orders(), l = !s ? all : all.filter((o) => C.up(o.so).includes(s) || C.up(o.car).includes(s) || Object.keys(o.i).some((i) => i.includes(s) || C.up(name(i)).includes(s)));
       $('k-sn').textContent = 'หยิบ ' + all.filter((o) => !skip.has(o.so)).length + ' จาก ' + all.length + ' ออเดอร์';
-      $('k-sl').innerHTML = l.slice(0, 120).map((o) => '<label class="sc-ck"><input type="checkbox" data-kso="' + esc(o.so) + '"' + (skip.has(o.so) ? '' : ' checked') + '><span><span class="sc-code">' + esc(o.so) + '</span> ' + esc(o.car) + '<small>' + Object.keys(o.i).map((i) => esc(name(i)) + ' ' + o.i[i]).join(' · ') + '</small></span></label>').join('') + (l.length > 120 ? '<p class="muted">แสดง 120 จาก ' + l.length + ' พิมพ์หาเพื่อดูตัวที่เหลือ</p>' : l.length ? '' : '<p class="muted">ไม่พบ</p>');
+      $('k-sl').innerHTML = l.slice(0, 120).map((o) => '<label class="sc-ck"><input type="checkbox" data-kso="' + esc(o.so) + '"' + (skip.has(o.so) ? '' : ' checked') + '><span><span class="sc-code">' + esc(o.so) + '</span> ' + esc(o.car) + '<small>' + Object.keys(o.i).map((i) => esc(name(i)) + (C.qa(i) ? ' (เบิก QA)' : '') + ' ' + o.i[i]).join(' · ') + '</small></span></label>').join('') + (l.length > 120 ? '<p class="muted">แสดง 120 จาก ' + l.length + ' พิมพ์หาเพื่อดูตัวที่เหลือ</p>' : l.length ? '' : '<p class="muted">ไม่พบ</p>');
     }
     function askSkip() {
       find = ''; A.dlg('หยิบออเดอร์ไหนบ้าง', '<input class="inp" id="k-sq" data-typed type="search" autocomplete="off" placeholder="หาเลขออเดอร์ คันรถ หรือสินค้า" aria-label="หาออเดอร์"><div class="sc-row"><span id="k-sn" role="status"></span><span class="sp"></span>' + btn('kevery', 'เอาทั้งหมด') + btn('knone', 'ไม่เอาเลย') + '</div><div class="sc-list" id="k-sl"></div><div class="sc-row"><button type="button" class="btn pri big" data-close>เสร็จ</button></div>', true); drawSkip();
