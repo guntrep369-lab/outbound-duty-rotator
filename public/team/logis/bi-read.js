@@ -4,7 +4,7 @@
  * มีชื่อ เบอร์ ที่อยู่ลูกค้า: ทำในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งขึ้นฐาน ไม่จดลงเครื่องถาวร
  *
  * BiRead.read(ตาราง [[ช่อง…]…], {today}) → {orders, days, other: {ขนส่งอื่น: แถว}, lost: [แถวที่ไม่มีเลขออเดอร์], people, hid}  หรือ {people, only: true} (ไฟล์มีแต่ที่อยู่)  หรือ {err}
- *   ออเดอร์ = {so, con, day, st: '' | cancel | post, to, cust, phones, addr, cod, notes, two, L: [{s, n, q, b: กล่อง (0 = ไฟล์ไม่บอก), z: ขนาดกล่อง, bed, qa: ต้องเบิกจาก QA}], k: ลายนิ้วมือของรายการ}
+ *   ออเดอร์ = {so, con, day, st: '' | cancel | post, to, cust, phones, addr, cod, notes, two, L: [{s, n, q, b: กล่อง (0 = ไฟล์ไม่บอก), z: ขนาดกล่อง, bed, qa: true = ต้องเบิกจาก QA, 'RT' = จาก Return}], k: ลายนิ้วมือของรายการ}
  * BiRead.pack(ออเดอร์, ที่คนแก้) → {L: [รายการ + กล่อง], n: จำนวนกล่อง, z: [ขนาดกล่องต่อใบ], box: [[ของในกล่อง]], odd, gap, z2}
  * BiRead.move(ออเดอร์, p, ลำดับรายการ, กล่อง | 'each') · size(ออเดอร์, p, กล่อง, ขนาด) → ที่คนแก้ (เก็บคู่กับไฟล์)
  * BiRead.issues(รายการ [{u, p}], lost) → [{k, bad, t, l}] · grid(รายการ) → ตารางที่ส่งต่อให้หน้ายิงตรวจ ไม่มีข้อมูลลูกค้า
@@ -70,7 +70,7 @@
   function read(mx, o) {
     const P = [mx || []].concat((mx && mx.more) || []).map((m) => ({ m, h: head(m) })).filter((x, i) => !i || x.h), h = P[0].h; if (!h) return { err: 'หาหัวตารางไม่เจอ ต้องมีอย่างน้อย เลขออเดอร์ กับ ชื่อสินค้าหรือรหัสสินค้า' };
     if (P.some(({ h: { col } }) => col.truck !== undefined && (col.gift !== undefined || col.addr !== undefined))) return { err: 'ไฟล์นี้เป็นเทมเพลตรถบริษัท วางที่หน้าวางไฟล์' };
-    const M = new Map(), people = {}, other = {}, lost = [], from = new Map(), dup = new Set(), extra = new Set(), main = P.filter((x) => dated(x.h)), aux = main.length ? P.filter((x) => !dated(x.h) && P.length > 1) : [];
+    const M = new Map(), people = {}, other = {}, lost = [], from = new Map(), dup = new Set(), extra = new Set(), odd = new Map(), main = P.filter((x) => dated(x.h)), aux = main.length ? P.filter((x) => !dated(x.h) && P.length > 1) : [];
     let hid = 0, rows = 0;
     P.filter((x) => !aux.includes(x)).forEach((x, no) => sheet(x.m, x.h, no)); aux.forEach((x) => sizes(x.m, x.h));
 
@@ -94,16 +94,16 @@
       tel.forEach((t) => { if (!u.phones.includes(t)) u.phones.push(t); });
       const cod = +S(g(r, 'cod')).replace(/[,฿\s]|บาท/g, '') || 0; if (cod > u.cod) u.cod = cod; const note = blank(g(r, 'note')) ? '' : one(g(r, 'note')); if (note && !u.notes.includes(note)) u.notes.push(note);
       const st = S(g(r, 'st')); if (/ยกเลิก|cancel/i.test(st)) u.st = 'cancel'; else if (/เลื่อน|postpone/i.test(st) && u.st !== 'cancel') { u.st = 'post'; u.to = R().dayOf(g(r, 'to'), o.today) || u.to; }
-      if (['sku', 'name', 'gift'].some((k) => !blank(g(r, k)))) { const its = R().items(g, r, col); R().pull(its, g(r, 'from'), ['note', 'st'].some((k) => R().isQa(g(r, k))) || R().sideQa(r, h.side)); its.forEach((x) => {
-        const z = sizeOf(g(r, 'carton')), was = no ? u.L.find((y) => from.get(y) !== no && !used.has(y) && (x.s ? y.s === x.s : y.n === x.n) && y.q === x.q && !y.qa === !x.qa) : null; if (was) { used.add(was); if (!was.z && !was.bed) was.z = z; dup.add(so); return; }
-        const it = { s: x.s, n: x.n.replace(/^แถม\s*[-–]?\s*/, '') || x.n || x.s, q: x.q, b: R().boxOf(g(r, 'box')), z, bed: R().bed(x.n) || (pair && !x.gift && !R().SOFT.test(x.n)), bad: !blank(g(r, 'box')) && !R().boxOf(g(r, 'box')) }; if (x.qa) it.qa = true; from.set(it, no); u.L.push(it);
+      if (['sku', 'name', 'gift'].some((k) => !blank(g(r, k)))) { const its = R().items(g, r, col), od = S(g(r, 'from')) ? '' : ['name', 'gift', 'size', 'note'].map((k) => g(r, k)).concat(h.side.map((c) => r[c.i])).map(R().unsure).find(Boolean); if (od) { if (!odd.has(od)) odd.set(od, []); if (!odd.get(od).includes(so)) odd.get(od).push(so); } R().pull(its, g(r, 'from'), R().rowQa(g, r, h.side, ['note', 'st'])); its.forEach((x) => {
+        const z = sizeOf(g(r, 'carton')), was = no ? u.L.find((y) => from.get(y) !== no && !used.has(y) && (x.s ? y.s === x.s : y.n === x.n) && y.q === x.q && (y.qa || '') === (x.qa || '')) : null; if (was) { used.add(was); if (!was.z && !was.bed) was.z = z; dup.add(so); return; }
+        const it = { s: x.s, n: x.n.replace(/^แถม\s*[-–]?\s*/, '') || x.n || x.s, q: x.q, b: R().boxOf(g(r, 'box')), z, bed: R().bed(x.n) || (pair && !x.gift && !R().SOFT.test(x.n)), bad: !blank(g(r, 'box')) && !R().boxOf(g(r, 'box')) }; if (x.qa) it.qa = x.qa; from.set(it, no); u.L.push(it);
       }); }
     }); }
     M.forEach((u) => { if (u.cust || u.addr || u.phones.length) people[u.so] = { cust: u.cust, addr: u.addr, phones: u.phones, cod: u.cod }; });
     if (!h.goods) return M.size ? { people, only: true } : { err: 'ไฟล์นี้ยังไม่มีข้อมูล' };
     const orders = Array.from(M.values()); orders.forEach((u) => { u.day = u.day || o.today; u.k = sig(u.L); });
     if (!orders.length) { const c = Object.keys(other); return { err: c.length ? 'ไฟล์นี้ไม่มีออเดอร์ Business Idea มีแต่ ' + c.map((x) => x + ' ' + other[x] + ' แถว').join(', ') : lost.length ? 'ไม่มีเลขออเดอร์เลยสักแถว' : 'ไฟล์นี้มีแต่หัวตาราง ยังไม่มีออเดอร์' }; }
-    return { orders, days: Array.from(new Set(orders.map((u) => u.day))).sort(), other, lost, people, hid, rows, dup: Array.from(dup), extra: Array.from(extra), none: orders.filter((u) => !u.L.length && u.st !== 'cancel').map((u) => u.so) };
+    return { orders, days: Array.from(new Set(orders.map((u) => u.day))).sort(), other, lost, people, hid, rows, dup: Array.from(dup), extra: Array.from(extra), unsure: Array.from(odd, ([t, l]) => ({ t, l })), none: orders.filter((u) => !u.L.length && u.st !== 'cancel').map((u) => u.so) };
   }
   function fill(u, people) {
     const p = people && people[u.so]; if (!p) return u; const v = Object.assign({}, u);
@@ -127,7 +127,7 @@
       a.forEach((b, i) => { const l = Array.from(new Set(L.filter((x) => x.b === i + 1 && x.z).map((x) => x.z))); z[i] = l[0] || ''; if (l.length > 1) z2 = true; });
     }
     const n = L.reduce((m, x) => Math.max(m, x.b), 0), box = Array.from({ length: n }, () => []);
-    L.forEach((x) => { const l = box[x.b - 1], y = l.find((i) => i.s === x.s && i.n === x.n && !i.qa === !x.qa); if (y) y.q = y.q && x.q ? y.q + x.q : 0; else l.push(Object.assign({ s: x.s, n: x.n, q: x.q, bed: x.bed }, x.qa ? { qa: true } : {})); });
+    L.forEach((x) => { const l = box[x.b - 1], y = l.find((i) => i.s === x.s && i.n === x.n && (i.qa || '') === (x.qa || '')); if (y) y.q = y.q && x.q ? y.q + x.q : 0; else l.push(Object.assign({ s: x.s, n: x.n, q: x.q, bed: x.bed }, x.qa ? { qa: x.qa } : {})); });
     return { L, n, z: Array.from({ length: n }, (_, i) => z[i] || ''), box, odd, gap, z2, x: ok ? e.x : [] };
   }
   /** ย้ายรายการ i ไปกล่อง n · n = 'each' แยกรายการนั้นเป็นทีละชิ้นก่อน (ยังอยู่กล่องเดิม) */
@@ -160,7 +160,7 @@
   /** ตารางที่ส่งต่อให้หน้ายิงตรวจ: หัวเดียวกับแบบฟอร์มของเรา ไม่มีชื่อ เบอร์ ที่อยู่ ยอดเงิน หมายเหตุ */
   function grid(list) {
     const H = ['วันที่ส่ง', 'ขนส่ง', 'เลขออเดอร์', 'เลขงาน', 'รหัสสินค้า', 'จำนวน', 'ชื่อสินค้า', 'สถานะ', 'เลื่อนไปวันที่', 'กล่องที่', 'ขนาดกล่อง', 'เบิกจาก'], out = [H];
-    list.forEach(({ u, p }) => p.box.forEach((l, i) => l.forEach((x) => out.push([u.day, NAME, u.so, u.con, x.s, x.q || '', x.n, { cancel: 'ยกเลิก', post: 'เลื่อนส่ง' }[u.st] || '', u.to, p.n > 1 ? i + 1 : '', p.z[i], x.qa ? 'QA' : '-']))));
+    list.forEach(({ u, p }) => p.box.forEach((l, i) => l.forEach((x) => out.push([u.day, NAME, u.so, u.con, x.s, x.q || '', x.n, { cancel: 'ยกเลิก', post: 'เลื่อนส่ง' }[u.st] || '', u.to, p.n > 1 ? i + 1 : '', p.z[i], R().sayOf(x.qa) || '-']))));
     out.hide = []; return out;
   }
 

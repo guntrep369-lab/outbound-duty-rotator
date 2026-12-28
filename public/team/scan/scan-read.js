@@ -29,8 +29,8 @@
  * ชีตรถบริษัทของโลจิส: ชื่อรถ · แบรนด์ + ขนาด + จำนวน 1 = ที่นอน · ของแถม + จำนวน (หลังช่องของแถม) · ช่อง Sup ในชีตนี้คือยี่ห้อ ไม่ใช่ขนส่ง · หมายเหตุเป็นเรื่องของคนรถ ไม่เก็บ
  * tem เดิม: รหัสอยู่ในวงเล็บท้ายชื่อ (คอลัมน์ Item) · ของหลายอย่างอยู่ช่องเดียวกันคนละบรรทัด จำนวนก็คนละบรรทัด · คอลัมน์ Name คือชื่อลูกค้า
  * เทมเพลต Business Idea (logis/bi-template.xlsx): มีช่อง ขนาดกล่อง ไม่มีช่องขนส่ง = Business Idea ทั้งไฟล์ · ขนาดกล่องของแถมไปอยู่ในหมายเหตุของใบ 'ใส่กล่อง M' น้องเห็นตอนยิง (ScanCore.wants)
- * ของที่ต้องเบิกจากทีม QA (รหัสเดียวกับของใหม่): ไฟล์มีคำว่า QA ในแถวนั้น ช่องไหนก็ได้ที่ไม่ใช่ช่องลูกค้า → รหัสในใบต่อท้าย #QA (ScanCore.qa) ส่วน names กับการกันรหัสใช้รหัสเดิม
- *   คำอยู่ที่ชื่อหรือขนาดของชิ้นไหน = ชิ้นนั้น · อยู่ช่องอื่นของแถว = ทุกอย่างในแถว · มีช่อง เบิกจาก และใส่ค่าไว้ = เชื่อช่องนั้นช่องเดียว (QA / อย่างอื่น)
+ * ของที่ต้องเบิกจากทีม QA หรือกอง Return (รหัสเดียวกับของใหม่): ไฟล์มีคำว่า QA / Return ในแถวนั้น ช่องไหนก็ได้ที่ไม่ใช่ช่องลูกค้า → รหัสในใบต่อท้าย #QA / #RT (ScanCore.src) ส่วน names กับการกันรหัสใช้รหัสเดิม
+ *   คำอยู่ที่ชื่อหรือขนาดของชิ้นไหน = ชิ้นนั้น · อยู่ช่องอื่นของแถว = ทุกอย่างในแถว · มีช่อง เบิกจาก และใส่ค่าไว้ = เชื่อช่องนั้นช่องเดียว (QA / Return / อย่างอื่น = ของปกติ)
  * ชื่อ เบอร์ ที่อยู่ลูกค้า ตัดทิ้งตรงนี้ ในเบราว์เซอร์ ก่อนส่งไปไหนทั้งนั้น: หยิบเฉพาะคอลัมน์ใน COL และลบเบอร์โทรที่ปนในหมายเหตุ
  */
 (function (G) {
@@ -93,7 +93,7 @@
       if (col.gift !== undefined) {
         const q = H.map((h, i) => (QTY.test(h) ? i : -1)).filter((i) => i >= 0), a = q.filter((i) => i < col.gift), b = q.filter((i) => i > col.gift);
         used.delete(col.qty); delete col.qty; if (a.length) { col.qty = a[a.length - 1]; used.add(col.qty); } if (b.length) { col.gqty = b[0]; used.add(col.gqty); }
-        if (col.truck !== undefined && col.note !== undefined) { used.delete(col.note); delete col.note; }      // ยังดูแค่ว่ามีคำว่า QA ไหม (side)
+        if (col.truck !== undefined && col.note !== undefined) { used.delete(col.note); delete col.note; }      // ยังดูแค่ว่ามีคำว่า QA / Return ไหม (side)
       }
       if (col.so === undefined || (col.sku === undefined && col.name === undefined && col.gift === undefined)) continue;
       return { at: r, col, side: sideOf(mx[r], used), drop: mx[r].map(S).filter((h, i) => h && !used.has(i)) };
@@ -101,16 +101,34 @@
     return null;
   }
 
-  /* ══ ของที่ต้องเบิกจากทีม QA ══ */
-  const QAW = /(^|[^A-Za-z0-9])Q\.?A\.?(?![A-Za-z0-9]|-\d)/i, NOQA = /ไม่[^\n]{0,14}Q\.?A/i, QAX = /(?:(?:ติดต่อ|เบิก|รับ|หยิบ|เอา|ใช้|ของ|จาก|ที่|กับ|ทีม|แผนก|ฝ่าย|ต้อง|ให้|สินค้า|งาน)\s*)+Q\.?A\.?(?![A-Za-z0-9]|-\d)|(^|[^A-Za-z0-9])Q\.?A\.?(?![A-Za-z0-9]|-\d)/gi;
-  const isQa = (v) => { const t = S(v); return QAW.test(t) && !NOQA.test(t); };
-  /** ข้อความ → {qa, t: ข้อความที่ตัดคำว่า เบิกจาก QA ออกแล้ว} */
-  function qaOf(v) { const t = S(v); return !isQa(t) ? { qa: false, t } : { qa: true, t: t.replace(QAX, (m, a) => a || ' ').replace(/[(\[]\s*[)\]]/g, ' ').replace(/^[\s\-–,/:*·]+|[\s\-–,/:*·]+$/g, '').replace(/ {2,}/g, ' ') }; }
-  /** ช่องที่เหลือในตาราง (ไม่มีหัวก็นับ คนชอบจดข้าง ๆ ตาราง) ไว้ดูว่ามีคำว่า QA ไหมเท่านั้น ไม่เก็บ · ช่องลูกค้าไม่ดู → [{i, qa: หัวคือ QA}] */
-  const sideOf = (row, used) => Array.from({ length: Math.max((row || []).length, 1) + 4 }, (_, i) => i).filter((i) => !used.has(i) && !PEOPLE.test(flat(row[i]))).map((i) => ({ i, qa: isQa(row[i]) }));
-  const sideQa = (r, side) => (side || []).some((c) => { const t = S(r[c.i]); return !!t && t.length <= 200 && (isQa(t) || (c.qa && !/^([-–—0]+|no?|ไม่.*)$/i.test(t))); });
-  /** แถวนี้ต้องเบิกจาก QA ไหม: from = ช่อง เบิกจาก (ใส่ค่าไว้ = เชื่อช่องนี้) · more = ช่องอื่นของแถว → จำนวนของที่ได้จากคำที่ไม่บอกว่าชิ้นไหน */
-  function pull(items, from, more) { const all = !S(from) && more; if (S(from) || all) items.forEach((x) => { const on = all || isQa(from); if (on) x.qa = true; else delete x.qa; }); return all ? items.length : 0; }
+  /* ══ ของที่ต้องเบิกจากทีม QA หรือกอง Return ══
+   * ธง qa ของแต่ละชิ้น: ไม่มี = ของปกติ · true = QA · 'RT' = Return (ใบที่เก็บไว้ก่อนมี Return ใช้ true อยู่แล้ว จึงไม่เปลี่ยนชื่อธง) */
+  const SAY = { QA: 'QA', RT: 'Return' }, keyOf = (f) => (f === true ? 'QA' : f || ''), sayOf = (f) => SAY[keyOf(f)] || '', tail = (f) => (f ? '#' + keyOf(f) : '');
+  const RTN = '(?:return(?:s|ed)?|rtn|รี(?:เทิร์น|เทิน|เทริน)|เบิก\\s*(?:จาก|ที่)?\\s*(?:กอง|ทีม|ของ|สินค้า)+\\s*คืน(?!นี้|วัน|เงิน|ก่อน))', END = '(?![A-Za-z0-9]|-\\d', CUT = 'ติดต่อ|เบิก|รับ|หยิบ|เอา|ใช้|ของ|จาก|ที่|กับ|ทีม|แผนก|ฝ่าย|ต้อง|ให้|สินค้า|งาน';
+  const word = (w, more, lead) => ({ has: new RegExp('(^|[^A-Za-z0-9])' + w + END + more, 'i'), no: new RegExp('ไม่[^\\n]{0,14}' + w, 'i'), cut: new RegExp('(?:(?:' + CUT + lead + ')\\s*)+' + w + END + more + '|(^|[^A-Za-z0-9])' + w + END + more, 'gi') });
+  const WQ = word('Q\\.?A\\.?', ')', ''), WR = word(RTN, '|\\s*(?:to|address|date|no|label|policy)\\b)', '|กอง|โซน|ฝั่ง');
+  /** 'รับ Return กลับ' = คนรถไปรับของคืนจากลูกค้า ไม่ใช่เบิกมาส่ง · 'รับที่ Return' = เบิกมาส่ง */
+  const BACK = new RegExp('(?:รับ|เก็บ)(?![^\\n]{0,10}(?:จาก|ที่))[^\\n]{0,14}' + RTN + '|' + RTN + '[^\\n]{0,14}(?:กลับ|ลูกค้า)', 'i'), DRAW = /เบิก[^\n]{0,14}(?:return|rtn|รี(?:เทิร์น|เทิน|เทริน))/i, back1 = (t) => BACK.test(t) && !DRAW.test(t), on1 = (W, t) => W.has.test(t) && !W.no.test(t);
+  /** ข้อความ → false | true (QA) | 'RT' (Return) */
+  const whence = (v) => { const t = S(v); return on1(WQ, t) || (on1(WR, t) && !back1(t) ? 'RT' : false); };
+  /** ช่อง เบิกจาก: เขียนสั้นได้ (ของคืน / RT) เพราะหัวบอกอยู่แล้ว */
+  const fromOf = (v) => { const t = S(v); return on1(WQ, t) || (on1(WR, t) || (/คืน|^r\.?t\.?$/i.test(t) && !/ไม่/.test(t)) ? 'RT' : false); };
+  /** ข้อความที่เดาไม่ได้ว่าให้เบิกจากไหน → เหตุผลที่บอกคน · อ่านออก = '' */
+  const unsure = (v) => { const t = S(v), r = on1(WR, t); return !r ? '' : on1(WQ, t) ? 'มีทั้งคำว่า QA และ Return นับเป็นของ QA' : back1(t) ? 'เขียนเรื่องรับของ Return กลับ ไม่ได้นับว่าต้องเบิกจาก Return' : ''; };
+  /** คำเดียวที่เหลือไว้แทนข้อความทั้งช่อง (ไฟล์รถตัดข้อมูลลูกค้าก่อนส่งต่อ) อ่านซ้ำแล้วได้ความหมายเดิม */
+  const hint = (v) => (unsure(v) ? (whence(v) ? 'QA / Return' : 'รับ Return กลับ') : sayOf(whence(v)));
+  /** ท้ายรหัสในใบ → ธง (รหัส#QA → true · รหัส#RT → 'RT') */
+  const flagOf = (s) => { const k = /#(QA|RT)$/.exec(S(s)); return !k ? false : k[1] === 'QA' ? true : k[1]; };
+  /** ข้อความ → {qa: ธง, t: ข้อความที่ตัดคำว่า เบิกจาก QA / Return ออกแล้ว} */
+  function qaOf(v) { const t = S(v), f = whence(t); return !f ? { qa: false, t } : { qa: f, t: t.replace((f === true ? WQ : WR).cut, (m, a) => a || ' ').replace(/[(\[]\s*[)\]]/g, ' ').replace(/^[\s\-–,/:*·]+|[\s\-–,/:*·]+$/g, '').replace(/ {2,}/g, ' ') }; }
+  /** ช่องที่เหลือในตาราง (ไม่มีหัวก็นับ คนชอบจดข้าง ๆ ตาราง) ไว้ดูว่ามีคำว่า QA / Return ไหมเท่านั้น ไม่เก็บ · ช่องลูกค้าไม่ดู → [{i, qa: หัวคือ QA / Return}] */
+  const headOf = (v) => { const w = whence(v); return w === 'RT' && !/^(?:เบิก|เบิกจาก|ของ)?(?:returns?|รีเทิร์น)$/i.test(flat(v)) ? false : w; };
+  const sideOf = (row, used) => Array.from({ length: Math.max((row || []).length, 1) + 4 }, (_, i) => i).filter((i) => !used.has(i) && !PEOPLE.test(flat(row[i]))).map((i) => ({ i, qa: headOf(row[i]) }));
+  const sideQa = (r, side) => (side || []).reduce((a, c) => { const t = S(r[c.i]); return a || (!t || t.length > 200 ? false : whence(t) || (c.qa && !/^([-–—0]+|no?|ไม่.*)$/i.test(t) ? c.qa : false)); }, false);
+  /** ทั้งแถวเบิกจากไหน: ดูช่อง keys แล้วค่อยช่องที่เหลือ · ช่องสถานะที่เขียน Return = ของตีกลับ ไม่ใช่ที่เบิก */
+  const rowQa = (g, r, side, keys) => keys.reduce((a, k) => a || ((w) => (k === 'st' && w === 'RT' ? false : w))(whence(g(r, k))), false) || sideQa(r, side);
+  /** ใส่ธงให้ของในแถว: from = ช่อง เบิกจาก (ใส่ค่าไว้ = เชื่อช่องนี้) · more = ธงจากช่องอื่นของแถว → จำนวนของที่ได้จากคำที่ไม่บอกว่าชิ้นไหน */
+  function pull(items, from, more) { const all = S(from) ? false : more; if (S(from) || all) items.forEach((x) => { const f = all || fromOf(from); if (f) x.qa = f; else delete x.qa; }); return all ? items.length : 0; }
 
   const CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   /* เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ */
@@ -142,8 +160,8 @@
   /* ══ ของไม่มีรหัส / เลขมั่ว ══ */
   /** รหัสแทนของพิเศษ (กติกาเดียวกับ ScanCore.bare) */
   const bare = (s) => S(s).indexOf('NOSKU-') === 0;
-  /** รหัสของที่เบิกจาก QA → รหัสเดิม (กติกาเดียวกับ ScanCore.plain) */
-  const QA = '#QA', base = (s) => (S(s).slice(-3) === QA ? S(s).slice(0, -3) : s);
+  /** รหัสของที่เบิกจาก QA / Return → รหัสเดิม · whose = ชื่อกองที่คนอ่าน (กติกาเดียวกับ ScanCore.plain / srcn) */
+  const base = (s) => (/#(QA|RT)$/.test(S(s)) ? S(s).slice(0, -3) : s), whose = (s) => (base(s) === s ? '' : SAY[S(s).slice(-2)]);
   function bareCode(name) {
     const t = flat(S(name).replace(/^แถม\s*-?\s*/, '')); let a = 2166136261, b = 5381; if (!t) return '';
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
@@ -166,10 +184,10 @@
 
   /** ของในแถว: ช่องเดียวมีได้หลายบรรทัด → [{n: ชื่อ, s: รหัส, q, why, need, raw, two}] · จำนวนบรรทัดไม่เท่ากับของ = ไม่เดา ให้คนใส่ */
   function split(get) {
-    /* บรรทัดที่มีแต่คำว่า เบิก QA = ของชิ้นบน ไม่ใช่ของอีกชิ้น · อยู่บรรทัดแรก = ทั้งช่อง */
-    const tag = (k) => lines(get(k)).filter(Boolean).reduce((a, v) => { const x = qaOf(v); if (x.t) a.push(x); else if (a.length) a[a.length - 1].qa = true; else a.qa = true; return a; }, []);
-    const A = tag('sku'), Q0 = lines(get('qty')).map(qaOf), Q = Q0.map((x) => x.t), F = Q.filter(Boolean), raw = F.join(' / '), Z = qaOf(get('size')), one = (l) => ({ t: l.map((x) => x.t).join(' '), qa: l.some((x) => x.qa) });
-    let N = tag('name'); const every = Z.qa || !!A.qa || !!N.qa;
+    /* บรรทัดที่มีแต่คำว่า เบิก QA / Return = ของชิ้นบน ไม่ใช่ของอีกชิ้น · อยู่บรรทัดแรก = ทั้งช่อง */
+    const tag = (k) => lines(get(k)).filter(Boolean).reduce((a, v) => { const x = qaOf(v); if (x.t) a.push(x); else if (a.length) a[a.length - 1].qa = x.qa; else a.qa = x.qa; return a; }, []), first = (l) => l.reduce((f, x) => f || x.qa, false);
+    const A = tag('sku'), Q0 = lines(get('qty')).map(qaOf), Q = Q0.map((x) => x.t), F = Q.filter(Boolean), raw = F.join(' / '), Z = qaOf(get('size')), one = (l) => ({ t: l.map((x) => x.t).join(' '), qa: first(l) });
+    let N = tag('name'); const every = Z.qa || A.qa || N.qa;
     if (A.length <= 1 && (A.length || !N.length)) N = [one(N)];
     else if (!A.length) {                                                     // บรรทัดที่มีแต่รหัส = รหัสของบรรทัดบน
       N = N.reduce((a, x) => { const c = codes(x.t); if (a.length && c.length === 1 && !tidy(x.t, [c[0].x]) && !codes(a[a.length - 1].t).length) a.push(one([a.pop(), x])); else a.push(x); return a; }, []);
@@ -179,7 +197,8 @@
       const m = A.length > 1 && N.length !== n ? null : N[i], name = m ? m.t : '', c = A.length ? [] : codes(name), s = A.length ? U(A[i].t) : c.length === 1 ? c[0].c : '', q = pos ? num(pos[i]) : 0, why = [], need = {};
       if (!s) { need.s = 1; why.push(c.length > 1 ? 'มี ' + c.length + ' รหัสในบรรทัดเดียว' : NOCODE); }
       if (!q) { need.q = 1; why.push(!F.length ? 'ไม่มีจำนวน' : pos ? 'จำนวนไม่ถูกต้อง' : 'ของ ' + n + ' อย่าง แต่มีจำนวน ' + F.length + ' ตัว'); }
-      return Object.assign({ n: tidy(name, c.map((x) => x.x), size), s, q, why, need, raw: need.q ? raw : '', two: c.length > 1 ? c.map((x) => x.c) : null }, every || (m && m.qa) || (A[i] && A[i].qa) || (Q0.length === n ? Q0[i].qa : Q0.some((x) => x.qa)) ? { qa: true } : {});
+      const f = every || (m && m.qa) || (A[i] && A[i].qa) || (Q0.length === n ? Q0[i].qa : first(Q0));
+      return Object.assign({ n: tidy(name, c.map((x) => x.x), size), s, q, why, need, raw: need.q ? raw : '', two: c.length > 1 ? c.map((x) => x.c) : null }, f ? { qa: f } : {});
     });
   }
   /** ของทั้งแถว · ชีตที่มีช่องของแถมแยก: ได้ของแถมต่อท้าย (gift: true) ช่องว่างหรือขีด = ไม่มี */
@@ -277,7 +296,9 @@
       const truck = S(g(r, 'truck')).replace(/\s+/g, ' ').replace(/^[-–—]+$/, '').slice(0, 60), sup = carOf(g(r, 'car')), items = itemsOf(g, r, h.col);
       const car = CARS.includes(sup) || U(sup) === 'JST' ? sup : truck || log ? TRUCK : bi ? 'Business Idea' : h.col.car === undefined ? cars[0] : sup, crt = cartonOf(g(r, 'carton')).replace(/^[-–—]+$/, '');
       if (!items.length) { none.push(line); return; }
-      if (pull(items, g(r, 'from'), ['note', 'st', 'type'].some((k) => isQa(g(r, k))) || sideQa(r, h.side)) > 1) warn.push('แถว ' + line + ' บอกว่าเบิก QA แต่มีของหลายอย่าง นับเป็นของ QA ทุกอย่าง ไม่ใช่ทั้งหมด แก้ได้ที่หน้าออเดอร์');
+      const f = rowQa(g, r, h.side, ['note', 'st', 'type']), od = S(g(r, 'from')) ? '' : ['name', 'gift', 'size', 'note', 'type'].map((k) => g(r, k)).concat(h.side.map((c) => r[c.i])).map(unsure).find(Boolean);
+      if (pull(items, g(r, 'from'), f) > 1) warn.push('แถว ' + line + ' บอกว่าเบิก ' + sayOf(f) + ' แต่มีของหลายอย่าง นับเป็นของ ' + sayOf(f) + ' ทุกอย่าง ไม่ใช่ทั้งหมด แก้ได้ที่หน้าออเดอร์');
+      if (od) warn.push('แถว ' + line + ' ' + od + ' ถ้าไม่ตรง แก้ได้ที่หน้าออเดอร์');
       if ((day || today) >= today) fresh++; if (hide.has(h.at + 1 + i)) hid++;
       R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), crt, say: noPhone(g(r, 'note')), note: [crt && 'ใส่กล่อง ' + crt, noPhone(g(r, 'note'))].filter(Boolean).join(' / '), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
         lost: (typeof raw === 'number' && raw > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk), items });
@@ -359,7 +380,7 @@
           s = u.s; q = u.q;
         } else now.L.push({ x, s, q });
         if (bare(s)) { if (!names[s]) names[s] = noPhone(x.n); } else if (x.n) { if (!names[s] || (/^แถม/.test(names[s]) && !/^แถม/.test(x.n))) names[s] = x.n; } else if (!names[s]) names[s] = '';
-        got.push({ s: s + (x.qa ? QA : ''), q, g: co && (x.gift || (r.gift ? /แถม|gift|free/i.test(r.gift) : /^FRE/.test(s) || /^แถม/.test(x.n))) });
+        got.push({ s: s + tail(x.qa), q, g: co && (x.gift || (r.gift ? /แถม|gift|free/i.test(r.gift) : /^FRE/.test(s) || /^แถม/.test(x.n))) });
       });
       if (trk && stop) broken.add(id); if (stop && car && (r.so || trk)) stuck.add(ok1(car, r, trk));
       if (car && !cars.includes(car)) other[car] = (other[car] || 0) + 1;
@@ -418,7 +439,7 @@
     });
     M.forEach(({ u, s, q, box, gift, z, say }) => {
       const st = u.st === 'cancel' ? 'ยกเลิก' : u.st === 'post' ? 'เลื่อน' : '', sp = bare(s); if (sp) fix[mx.length + 1 + '.0'] = { sp: true };
-      mx.push([u.day || '', u.car, u.so || '', u.code === u.so ? '' : u.code, sp ? '' : base(s), q, names[base(s)] || '', st, u.to || '', box, gift ? 'ของแถม' : co ? 'สินค้า' : '', u.truck || '', say, u.con || '', z, base(s) !== s ? 'QA' : '-']);
+      mx.push([u.day || '', u.car, u.so || '', u.code === u.so ? '' : u.code, sp ? '' : base(s), q, names[base(s)] || '', st, u.to || '', box, gift ? 'ของแถม' : co ? 'สินค้า' : '', u.truck || '', say, u.con || '', z, whose(s) || '-']);
     });
     return { car: a.car, so: a.so || a.code, day: L.reduce((d, u) => ((u.day || '') > d ? u.day : d), ''), st: a.st === 'wait' ? '' : a.st || '', to: a.to || '', con: a.con || '', truck: a.truck || '', hold: { mx, fix, odd: [], raw: {} } };
   }
@@ -430,7 +451,7 @@
       const mx = [HEAD.concat('เลขงาน', 'ขนาดกล่อง', 'เบิกจาก')], fix = {}, odd = [], raw = {}, a = l[0], f = (g) => (l.map(g).find(Boolean) || '');
       l.forEach(({ r, car, trk, box, L }) => L.forEach(({ x, u, s, q, odd: od }) => {
         const line = mx.length + 1, sp = u ? u.sp : bare(s), n = u ? u.q : q, code = sp ? '' : u ? (u.need.s ? x.s : u.s) : s;
-        mx.push([r.day, car, r.so, trk === r.so || clashed.has(trk) ? '' : trk, code, n || '', x.two ? x.n + ' ' + x.two.map((c) => '[' + c + ']').join(' ') : x.n, r.st, r.to, box || r.box, x.gift ? 'ของแถม' : r.gift, r.truck, r.say, r.con, r.crt, x.qa ? 'QA' : '-']);
+        mx.push([r.day, car, r.so, trk === r.so || clashed.has(trk) ? '' : trk, code, n || '', x.two ? x.n + ' ' + x.two.map((c) => '[' + c + ']').join(' ') : x.n, r.st, r.to, box || r.box, x.gift ? 'ของแถม' : r.gift, r.truck, r.say, r.con, r.crt, sayOf(x.qa) || '-']);
         if (sp) fix[line + '.0'] = { sp: true }; else if (u && u.need.s && u.s && u.s !== u.f && !u.no) fix[line + '.0'] = { s: u.s, y: u.s };
         if (od && !odd.includes(x.s)) odd.push(x.s); if (u && !n && u.raw) raw[line] = u.raw;
       }));
@@ -459,5 +480,5 @@
     return out.filter((r) => r.some((x) => x.trim()));
   }
 
-  G.ScanRead = { items: itemsOf, SOFT, read, again, back, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, base, isQa, qaOf, sideOf, sideQa, pull, like, HEAD, PEOPLE, CARS, BYSO, TRUCK, NOLIST };
+  G.ScanRead = { items: itemsOf, SOFT, read, again, back, fit, gaps, spell, runs, conOf, head, paste, dayOf, carOf, noPhone, codes, tidy, split, bed: mustCode, hasSize, boxOf, cartonOf, bare, bareCode, base, SAY, sayOf, tail, flagOf, whence, fromOf, unsure, hint, qaOf, sideOf, sideQa, rowQa, pull, like, HEAD, PEOPLE, CARS, BYSO, TRUCK, NOLIST };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4305,7 +4305,7 @@ create or replace function team_private.scan_have(p jsonb) returns integer
 language sql immutable set search_path = '' as $$ select coalesce(sum(v::integer), 0)::integer from jsonb_each_text(p) g(k, v) $$;
 
 -- รายการของในใบ: รวมรหัสซ้ำ เรียงตามรหัส · ผิดรูปแบบ = null
--- ของที่ต้องเบิกจากทีม QA ใช้รหัสและบาร์โค้ดเดียวกับของใหม่ จึงเก็บเป็น รหัส#QA (team_v39_qa) นับ เทียบ และหยิบแยกจากของใหม่เสมอ · ชื่อสินค้าอยู่ที่รหัสเดิม
+-- ของที่ต้องเบิกจากทีม QA / กอง Return ใช้รหัสและบาร์โค้ดเดียวกับของใหม่ จึงเก็บเป็น รหัส#QA (team_v39_qa) / รหัส#RT (team_v40_return) นับ เทียบ และหยิบแยกจากของใหม่เสมอ · ชื่อสินค้าอยู่ที่รหัสเดิม
 create or replace function team_private.scan_items(p jsonb) returns jsonb
 language plpgsql immutable set search_path = '' as $$
 declare r jsonb;
@@ -4512,7 +4512,7 @@ begin
   if not v_dry then
     insert into public.scan_item as i (sku, name, rev)
       select upper(btrim(n.k)), left(btrim(n.v), 160), v_rev from jsonb_each_text(case when jsonb_typeof(p -> 'names') = 'object' then p -> 'names' else '{}'::jsonb end) n(k, v)
-        where length(btrim(n.k)) between 1 and 60 and upper(btrim(n.k)) not like '%#QA'
+        where length(btrim(n.k)) between 1 and 60 and upper(btrim(n.k)) !~ '#(QA|RT)$'
       on conflict (sku) do update set name = excluded.name, rev = excluded.rev where excluded.name <> '' and excluded.name <> i.name and (i.name = '' or (p_own and i.st <> 'ok'));      -- โลจิสตั้งชื่อของใหม่ได้ แต่ทับชื่อที่คลังใช้อยู่ไม่ได้ · ชื่อในรายการสินค้าไม่มีไฟล์งานไหนทับได้
   end if;
 
@@ -4531,7 +4531,7 @@ begin
     v_con := left(upper(regexp_replace(btrim(coalesce(x ->> 'con', '')), '\s+', ' ', 'g')), 60);
     a_all := a_all || v_id; if v_car <> all (a_car) then a_car := a_car || v_car; end if;
     if not v_dry then
-      insert into public.scan_item (sku, rev) select regexp_replace(i ->> 's', '#QA$', ''), v_rev from jsonb_array_elements(v_items) i on conflict (sku) do nothing;
+      insert into public.scan_item (sku, rev) select regexp_replace(i ->> 's', '#(QA|RT)$', ''), v_rev from jsonb_array_elements(v_items) i on conflict (sku) do nothing;
     end if;
     select * into o from public.scan_label where id = v_id;
     -- หมายเหตุ: note = null คงของเดิม (โลจิสไม่เห็นหมายเหตุทั้งหมด จะได้ไม่เผลอลบ) · z = เปลี่ยนเฉพาะขนาดกล่อง
@@ -4545,7 +4545,7 @@ begin
       -- ออเดอร์เดิมในเลขใบใหม่ และใบเดิมไม่ได้อยู่ในไฟล์นี้ด้วย: เคยตรวจส่งไปแล้วและมีของซ้ำกัน · หรือใบเดิมยังรอตรวจและของเหมือนกันทุกชิ้น (เปลี่ยนเลข Tracking?) หรือถูกแก้ของด้วยมือไว้
       if v_st = 'wait' and w.bid is null and v_so <> '' then
         select * into q from public.scan_label l where l.so = v_so and l.code <> upper(btrim(x ->> 'code')) and l.id <> all (v_ids)
-            and ((l.st = 'done' and exists (select 1 from jsonb_array_elements(l.items) i join jsonb_array_elements(v_items) j on regexp_replace(i ->> 's', '#QA$', '') = regexp_replace(j ->> 's', '#QA$', ''))) or (l.st in ('wait', 'hold') and (l.items = v_items or exists (select 1 from public.scan_ord e where e.k = v_car || '|' || v_so and e.ed -> 'f' ? 'i'))))
+            and ((l.st = 'done' and exists (select 1 from jsonb_array_elements(l.items) i join jsonb_array_elements(v_items) j on regexp_replace(i ->> 's', '#(QA|RT)$', '') = regexp_replace(j ->> 's', '#(QA|RT)$', ''))) or (l.st in ('wait', 'hold') and (l.items = v_items or exists (select 1 from public.scan_ord e where e.k = v_car || '|' || v_so and e.ed -> 'f' ? 'i'))))
           order by (l.st = 'done') desc, l.at desc nulls last, l.id collate "C" limit 1;
         if q.id is not null then v_re := jsonb_strip_nulls(jsonb_build_object('l', q.id, 'c', q.code, 'st', q.st, 'at', q.at, 'same', q.items = v_items)); end if;
       end if;
@@ -4745,7 +4745,7 @@ begin
         and e.t >= (p_from::timestamp - interval '7 hours') at time zone 'UTC' and e.t < (p_to::timestamp + interval '22 hours') at time zone 'UTC'
       group by e.k, e.label, l.so, e.s, e.x ->> 'want' order by 1 limit 3000) z;
   return jsonb_build_object('days', v_days, 'bad', v_bad, 'names', coalesce((select jsonb_object_agg(i.sku, i.name) from public.scan_item i
-    where i.sku in (select regexp_replace(b ->> 's', '#QA$', '') from jsonb_array_elements(v_bad) b union select regexp_replace(b ->> 'w', '#QA$', '') from jsonb_array_elements(v_bad) b)), '{}'::jsonb));
+    where i.sku in (select regexp_replace(b ->> 's', '#(QA|RT)$', '') from jsonb_array_elements(v_bad) b union select regexp_replace(b ->> 'w', '#(QA|RT)$', '') from jsonb_array_elements(v_bad) b)), '{}'::jsonb));
 end $$;
 revoke execute on function public.scan_day(date, date) from public, anon;
 grant execute on function public.scan_day(date, date) to authenticated;
@@ -5588,7 +5588,7 @@ create table if not exists public.scan_inv (
   by   text not null default '',
   n    integer not null default 0,                                    -- กี่ออเดอร์
   q    integer not null default 0,                                    -- กี่ชิ้น
-  list jsonb not null check (jsonb_typeof(list) = 'array'),           -- [{d: วันที่ส่ง, c: ขนส่ง, o: ออเดอร์, s: รหัส, a: 'QA' ถ้าเบิกจาก QA, n: ชื่อ, q}]
+  list jsonb not null check (jsonb_typeof(list) = 'array'),           -- [{d: วันที่ส่ง, c: ขนส่ง, o: ออเดอร์, s: รหัส, a: 'QA' / 'Return' ถ้าไม่ได้เบิกจากของปกติ, n: ชื่อ, q}]
   fix  jsonb not null default '[]'::jsonb check (jsonb_typeof(fix) = 'array'),      -- [{d, c, o, s, n, w: เคยแจ้ง, q: ที่ถูก}]
   unique (day, no)
 );
@@ -5619,7 +5619,7 @@ language sql stable security definer set search_path = '' as $$
     o as materialized (select l.car, coalesce(nullif(l.so, ''), l.code) so, max(l.day) d from public.scan_label l, z where l.st in ('wait', 'hold') or (l.st = 'post' and l.to_day <= z.b) group by 1, 2),
     a as (select l.id, l.car, coalesce(nullif(l.so, ''), l.code) so, l.st, l.chg, l.why, l.items, greatest(l.day, ((l.at at time zone 'UTC') + interval '2 hours')::date) d, t.day td, t.items was,
         case when l.st in ('cancel', 'post') and not l.pull then '[]'::jsonb when l.st = 'done' and l.chg is null then l.items else t.items end it,
-        t.label is null or (l.st = 'done' and (t.items = '[]'::jsonb or (l.day > t.day and team_private.bkk(l.at) > t.day
+        t.label is null or (l.st = 'done' and (t.items = '[]'::jsonb or (l.day > t.day and ((l.at at time zone 'UTC') + interval '2 hours')::date > t.day      -- วันทำงาน (ถึงตี 5) ไม่ใช่วันตามปฏิทิน ไม่งั้นของที่แพ็กหลังเที่ยงคืนถูกแจ้งซ้ำ
           and not exists (select 1 from public.scan_ev e where e.label = l.id and e.k in ('set-cancel', 'set-post') and e.no is null and e.at > t.at)))) fresh
       from public.scan_label l left join public.scan_inv_label t on t.label = l.id cross join z where (l.st = 'done' and t.label is null) or t.day > z.t - 45),
     b as (select a.*, case when not a.fresh then case when a.it = a.was then 'same' else 'fix' end when a.d < a0.d or (a.why = 'ทดลองระบบ' and a.d < z.t) then 'old' when a.why = 'ทดลองระบบ' then 'test' when a.chg is not null then 'chg'
@@ -5647,12 +5647,12 @@ begin
     if not found then raise exception 'ไฟล์นี้ถูกลบไปแล้ว' using errcode = 'P0001'; end if;
   else
     v_all := coalesce((select jsonb_agg(to_jsonb(x)) from team_private.inv_list() x), '[]'::jsonb);      -- อ่านครั้งเดียว ทุกส่วนของไฟล์มาจากภาพเดียวกัน
-    select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', regexp_replace(r.s, '#QA$', ''), 'a', case when r.s like '%#QA' then 'QA' end, 'n', r.n, 'q', r.q)) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_list from (
-      select x.d, x.car, x.so, i.v ->> 's' s, coalesce(t.name, '') n, sum((i.v ->> 'q')::integer) q from jsonb_to_recordset(v_all) x(car text, so text, d date, k text, it jsonb) cross join lateral jsonb_array_elements(x.it) i(v) left join public.scan_item t on t.sku = regexp_replace(i.v ->> 's', '#QA$', '')
+    select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', regexp_replace(r.s, '#(QA|RT)$', ''), 'a', case when r.s like '%#QA' then 'QA' when r.s like '%#RT' then 'Return' end, 'n', r.n, 'q', r.q)) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_list from (
+      select x.d, x.car, x.so, i.v ->> 's' s, coalesce(t.name, '') n, sum((i.v ->> 'q')::integer) q from jsonb_to_recordset(v_all) x(car text, so text, d date, k text, it jsonb) cross join lateral jsonb_array_elements(x.it) i(v) left join public.scan_item t on t.sku = regexp_replace(i.v ->> 's', '#(QA|RT)$', '')
         where x.k = 'new' group by 1, 2, 3, 4, 5) r;
-    select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', regexp_replace(r.s, '#QA$', ''), 'a', case when r.s like '%#QA' then 'QA' end, 'n', r.n, 'w', r.w, 'q', r.q)) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_fix from (
+    select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('d', r.d, 'c', r.car, 'o', r.so, 's', regexp_replace(r.s, '#(QA|RT)$', ''), 'a', case when r.s like '%#QA' then 'QA' when r.s like '%#RT' then 'Return' end, 'n', r.n, 'w', r.w, 'q', r.q)) order by r.d, r.car collate "C", r.so collate "C", r.s collate "C"), '[]'::jsonb) into v_fix from (
       select x.d, x.car, x.so, i.s, coalesce(t.name, '') n, sum(i.w) w, sum(i.q) q from jsonb_to_recordset(v_all) x(car text, so text, d date, k text, it jsonb, was jsonb)
-        cross join lateral (select v ->> 's' s, (v ->> 'q')::integer w, 0 q from jsonb_array_elements(x.was) v union all select v ->> 's', 0, (v ->> 'q')::integer from jsonb_array_elements(x.it) v) i left join public.scan_item t on t.sku = regexp_replace(i.s, '#QA$', '')
+        cross join lateral (select v ->> 's' s, (v ->> 'q')::integer w, 0 q from jsonb_array_elements(x.was) v union all select v ->> 's', 0, (v ->> 'q')::integer from jsonb_array_elements(x.it) v) i left join public.scan_item t on t.sku = regexp_replace(i.s, '#(QA|RT)$', '')
         where x.k in ('fix', 'same') group by 1, 2, 3, 4, 5 having sum(i.w) <> sum(i.q)) r;
     if v_op <> 'make' then
       return jsonb_build_object('day', v_day, 'no', (select coalesce(max(i.no), 0) + 1 from public.scan_inv i where i.day = v_day), 'list', v_list, 'fix', v_fix,

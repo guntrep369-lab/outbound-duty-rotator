@@ -8,7 +8,7 @@
  *   ต้องหยิบ = ในใบ − (ออกใบแล้ว หรือยิงลงกล่องแล้ว แล้วแต่อันไหนมากกว่า) · ใบที่ตรวจจบแล้วไม่ต้องหยิบ
  *   ของเกิน  = ออกใบแล้ว − ในใบ (ใบที่ยกเลิก / เลื่อน = เกินทั้งหมด)
  *
- * ของที่ต้องเบิกจากทีม QA (รหัส#QA) อยู่ช่องแยกบนสุดของใบ บอกเลขออเดอร์ ไม่รวมยอดกับของใหม่รหัสเดียวกัน
+ * ของที่ต้องเบิกจากทีม QA / กอง Return (รหัส#QA / รหัส#RT) อยู่ช่องแยกบนสุดของใบ กองละช่อง บอกเลขออเดอร์ ไม่รวมยอดกับของใหม่รหัสเดียวกัน
  */
 (function (G) {
   'use strict';
@@ -116,8 +116,8 @@
         return { t: g.t, q: sumOf(g.rows), sizes: Array.from(Z.keys()).sort((a, b) => (a === null) - (b === null) || b - a).map((z) => ({ t: z === '' ? '' : z === null ? (Z.size > 1 ? 'ไม่ระบุไซซ์' : '') : z + ' ฟุต', q: sumOf(Z.get(z)), rows: Z.get(z).sort(by) })) };
       });
     };
-    const from = rows.filter((r) => C().qa(r.s)), own = rows.filter((r) => !from.includes(r)), fre = k === 'small' ? own.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = own.filter((r) => !fre.includes(r));
-    return [['เบิกจาก QA', from]].concat(fre.length && rest.length ? [['โซน FRE', fre], ['นอกโซน FRE', rest]] : [[from.length ? 'ของปกติ' : '', own]]).filter((z) => z[1].length).map((z) => Object.assign({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }, z[1] === from ? { qa: true } : {}));
+    const S = C().SRC, from = Object.keys(S).map((k) => ['เบิกจาก ' + S[k], rows.filter((r) => C().src(r.s) === k), S[k]]), own = rows.filter((r) => !C().src(r.s)), fre = k === 'small' ? own.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = own.filter((r) => !fre.includes(r));
+    return from.concat(fre.length && rest.length ? [['โซน FRE', fre], ['นอกโซน FRE', rest]] : [[own.length < rows.length ? 'ของปกติ' : '', own]]).filter((z) => z[1].length).map((z) => Object.assign({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }, z[2] ? { from: z[2] } : {}));
   }
 
   /** ของรหัสนี้ใช้ในออเดอร์ไหนบ้าง · labs = {ใบ: {รหัส: ชิ้น}} → [เลขออเดอร์] */

@@ -243,7 +243,7 @@
       const now = clock(), d = C().dayOf(now), Z = dry ? clone(S) : S;
       if (!dry) {
         Object.keys(p.names || {}).forEach((k) => {
-          const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60 || C().qa(s)) return;
+          const s = C().up(k), n = String(p.names[k]).trim().slice(0, 160); if (!s || s.length > 60 || C().src(s)) return;
           if (!S.I[s]) S.I[s] = { sku: s, name: n, rev: S.rev }; else if (n && n !== S.I[s].name && (!S.I[s].name || (own && S.I[s].st !== 'ok'))) { S.I[s].name = n; S.I[s].rev = S.rev; }
         });
       }
@@ -385,13 +385,13 @@
       const L = Object.keys(S.L).sort(rank).map((k) => S.L[k]); L.forEach((l) => { if (C().todo(l) || (l.st === 'post' && l.to_day && l.to_day <= today)) { const k = l.car + '|' + no(l); open[k] = open[k] && open[k] > l.day ? open[k] : l.day; } });
       const out = L.map((l) => {
         const h = S.IL[l.id]; if (h ? h.day <= shift(t, -45) : l.st !== 'done') return null; const d = l.at ? late(l.day, work(Date.parse(l.at))) : l.day, it = (l.st === 'cancel' || l.st === 'post') && !l.pull ? [] : l.st === 'done' && !l.chg ? l.items : h ? h.items : l.items;
-        const fresh = !h || (l.st === 'done' && (!h.items.length || (l.day > h.day && C().dayOf(l.at) > h.day && !S.ev.some((e) => e.l === l.id && (e.k === 'set-cancel' || e.k === 'set-post') && !e.no && e.at > h.at)))), x = { id: l.id, car: l.car, so: no(l), d: fresh ? d : h.day, it: clone(fresh ? l.items : it), was: fresh ? [] : clone(h.items) }, k = x.car + '|' + x.so;
+        const fresh = !h || (l.st === 'done' && (!h.items.length || (l.day > h.day && work(Date.parse(l.at)) > h.day && !S.ev.some((e) => e.l === l.id && (e.k === 'set-cancel' || e.k === 'set-post') && !e.no && e.at > h.at)))), x = { id: l.id, car: l.car, so: no(l), d: fresh ? d : h.day, it: clone(fresh ? l.items : it), was: fresh ? [] : clone(h.items) }, k = x.car + '|' + x.so;
         x.k = !fresh ? (same(it, h.items) ? 'same' : 'fix') : d < from || (l.why === C().PASS[0] && d < t) ? 'old' : l.why === C().PASS[0] ? 'test' : l.chg ? 'chg' : d > t ? 'next' : open[k] && d >= open[k] ? 'part' : 'new'; x.g = k + '|' + (h ? h.day : ''); if (x.k === 'fix') hit.add(x.g); return x;
       }).filter(Boolean); return out.filter((x) => x.k !== 'old' && (x.k !== 'same' || hit.has(x.g)));
     }
     /** รวมตามวัน ขนส่ง ออเดอร์ รหัส เรียงแบบเดียวกับฐาน */
     function invSum(L, fix) {
-      const M = {}; L.forEach((x) => { const put = (l, f) => l.forEach((i) => { const k = [x.d, x.car, x.so, i.s].join('|'), r = M[k] || (M[k] = Object.assign({ d: x.d, c: x.car, o: x.so, s: C().plain(i.s), n: (S.I[C().plain(i.s)] || {}).name || '', q: 0 }, C().qa(i.s) ? { a: 'QA' } : {}, fix ? { w: 0 } : {})); r[f] += i.q; }); if (fix) put(x.was, 'w'); put(x.it, 'q'); });
+      const M = {}; L.forEach((x) => { const put = (l, f) => l.forEach((i) => { const k = [x.d, x.car, x.so, i.s].join('|'), r = M[k] || (M[k] = Object.assign({ d: x.d, c: x.car, o: x.so, s: C().plain(i.s), n: (S.I[C().plain(i.s)] || {}).name || '', q: 0 }, C().src(i.s) ? { a: C().srcn(i.s) } : {}, fix ? { w: 0 } : {})); r[f] += i.q; }); if (fix) put(x.was, 'w'); put(x.it, 'q'); });
       return Object.keys(M).map((k) => M[k]).filter((r) => !fix || r.w !== r.q).sort((a, b) => rank(a.d, b.d) || rank(a.c, b.c) || rank(a.o, b.o) || rank(a.s, b.s) || rank(a.a || '', b.a || ''));
     }
 

@@ -64,7 +64,7 @@
         const b = B.read(u.mx, { today }); out.bi = b.orders.map((x) => ({ u: x, p: B.pack(x, ed[x.so]) })); go('b', B.grid(out.bi), u.fixB); if (b.lost.length) out.warn.push('แถวที่ไม่มีเลขออเดอร์ ' + b.lost.length + ' แถว (' + b.lost.slice(0, 6).join(', ') + ')');
         const two = b.orders.filter((x) => x.two).map((x) => x.so); if (two.length) out.warn.push('เลขออเดอร์เดียวกัน แต่ชื่อผู้รับหรือที่อยู่ไม่เหมือนกัน ' + two.slice(0, 6).join(', '));
         const some = (l) => l.slice(0, 6).join(', ') + (l.length > 6 ? ' …' : ''); if (b.none.length) out.warn.push('ออเดอร์ที่ไม่มีของ ยังไม่เอาเข้า ' + b.none.length + ' ออเดอร์: ' + some(b.none));
-        if (b.dup.length) out.warn.push('ของเดียวกันอยู่ทั้งสองชีต นับครั้งเดียว: ' + some(b.dup)); if (b.extra.length) out.warn.push('อยู่ในชีตขนาดกล่อง แต่ไม่มีในชีตออเดอร์ ไม่ได้เอาเข้า ' + b.extra.length + ' ออเดอร์: ' + some(b.extra));
+        if (b.dup.length) out.warn.push('ของเดียวกันอยู่ทั้งสองชีต นับครั้งเดียว: ' + some(b.dup)); b.unsure.forEach((x) => out.warn.push(x.t + ' ถ้าไม่ตรง แก้ได้ที่หน้าออเดอร์: ' + some(x.l))); if (b.extra.length) out.warn.push('อยู่ในชีตขนาดกล่อง แต่ไม่มีในชีตออเดอร์ ไม่ได้เอาเข้า ' + b.extra.length + ' ออเดอร์: ' + some(b.extra));
         if (b.orders.length > 1 && b.orders.every((x) => !x.phones.length) && b.orders.some((x) => x.addr)) out.warn.push('ไฟล์ Business Idea นี้ไม่มีเบอร์โทร ป้ายจะมีแค่ชื่อกับที่อยู่');
         if (b.hid) out.warn.push('มีแถวที่ซ่อนอยู่ใน Excel ' + b.hid + ' แถว อ่านเข้ามาด้วย');
         b.orders.forEach((x) => { if (x.st !== 'cancel') out.ords.push({ car: BI, so: x.so, day: x.st === 'post' && x.to ? x.to : x.day, d: { cust: x.cust, phones: x.phones, addr: x.addr, cod: x.cod, notes: x.notes, two: x.two } }); });

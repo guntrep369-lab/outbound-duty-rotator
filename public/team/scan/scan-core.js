@@ -9,12 +9,13 @@
  *   st  = wait รอตรวจ · hold พักไว้ · done ตรวจแล้ว · cancel ยกเลิก · post เลื่อนส่ง
  * เหตุการณ์ = {id, k, l: ใบ, s: รหัส, n: ชิ้น, st: เครื่อง, sn: ชื่อเครื่อง, t: เวลา ISO, x: {…}, no: ไม่นับเพราะ}
  * เครื่อง = station(id, ชื่อ) — โหมด check ถือทีละใบ (cur) · โหมด wall ถือทีละผนัง 12 ช่อง (wall = ใบในแต่ละช่อง) ใบในช่องยังเป็นของเครื่องนี้แม้สลับไปโหมด check
- * scan(db, เครื่อง, เลขที่ยิงได้, เวลา ms) · answer(db, เครื่อง, ใช่ไหม, เวลา) ตอบว่าชิ้นนี้ของ QA ไหม → {sound: ok|open|done|bad|warn|slot|'', say, view, loop, stop, again, step}
+ * scan(db, เครื่อง, เลขที่ยิงได้, เวลา ms) · answer(db, เครื่อง, 'QA' | 'RT' | false, เวลา) ตอบว่าชิ้นนี้มาจากไหน → {sound: ok|open|done|bad|warn|slot|'', say, view, loop, stop, again, step}
  *
  * KEX: 1 ออเดอร์ Tracking เดียว หลายกล่อง (multi) — ยิงใบเดิมซ้ำตอนกล่องนี้มีของแล้ว = ขึ้นกล่องถัดไป
  * ของพิเศษไม่มีบาร์โค้ด (bare: รหัสแทน NOSKU-… จาก scan-read.js): ยิงไม่ได้ คนกด ใส่แล้ว (tick) จดเป็น hand · ยังไม่กด ใบไม่ครบ
  * เลขใบ: KEX / Best = Tracking · Business Idea / รถบริษัท = เลขออเดอร์ (หลายใบใช้เลขเดียวกัน เลือกใบจากของชิ้นแรกที่ยิง — via = เลขที่ยิงมา)
- * ของที่ต้องเบิกจากทีม QA: รหัสและบาร์โค้ดเดียวกับของใหม่ → เก็บเป็นรหัสเดิมต่อท้าย #QA (qa / plain) ทุกที่ที่เทียบของนับของจึงแยกจากของใหม่เอง · ใบ / ช่องไหนยังขาดตัวที่มาจาก QA ยิงแล้วต้องถามคนก่อน (st.ask → answer)
+ * ของที่ต้องเบิกจากทีม QA หรือกอง Return: รหัสและบาร์โค้ดเดียวกับของใหม่ → เก็บเป็นรหัสเดิมต่อท้าย #QA / #RT (src บอกว่ามาจากไหน · tag ต่อท้าย · plain ตัดออก) ทุกที่ที่เทียบของนับของจึงแยกกองกันเอง
+ *   ใบ / ช่องไหนยังขาดตัวที่มาจาก QA หรือ Return ยิงแล้วต้องถามคนก่อน (st.ask → answer)
  * เลขที่ยิงต้องตรงทั้งตัวเท่านั้น ไม่เดา · ไม่รู้จัก = ไม่นับ ส่งให้หัวหน้าจับคู่
  * ยิงไม่ติด: พิมพ์ 4 ตัวท้ายจากป้าย (tailItem / tailLabel) ได้ตัวเลือกมาก่อน แล้วส่งรหัสเต็มเข้า scan เหมือนยิงจริง · st.typed = พิมพ์แทนการยิง จดใน x.typed
  */
@@ -36,10 +37,10 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   };
 
-  /* รหัสของที่เบิกจาก QA · ฐานใช้คำเดียวกัน (#QA ใน supabase/team.sql) */
-  const QA = '#QA', qa = (s) => String(s).slice(-3) === QA, plain = (s) => (qa(s) ? String(s).slice(0, -3) : s);
+  /* ของที่ไม่ได้มาจากกองปกติ {ท้ายรหัส: ชื่อที่คนอ่าน} · ฐานใช้คำเดียวกัน (#QA / #RT ใน supabase/team.sql) */
+  const SRC = { QA: 'QA', RT: 'Return' }, src = (s) => { s = String(s); const k = s.slice(-2); return s.charAt(s.length - 3) === '#' && SRC[k] ? k : ''; }, srcn = (s) => SRC[src(s)] || '', plain = (s) => (src(s) ? String(s).slice(0, -3) : s), tag = (s, k) => plain(s) + (k ? '#' + k : '');
 
-  const CMD = { 'CMD-GO': 'go', 'CMD-QA': 'qa', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo', 'CMD-TICK': 'tick' };
+  const CMD = { 'CMD-GO': 'go', 'CMD-QA': 'QA', 'CMD-RT': 'RT', 'CMD-BOX': 'box', 'CMD-HOLD': 'hold', 'CMD-REDO': 'redo', 'CMD-TICK': 'tick' };
   const BAD = ['size', 'item', 'over', 'cancel', 'post', 'slotbad'];        // จับได้ก่อนส่งผิด
   const LEAD = ['set-cancel', 'set-post', 'restore', 'reset', 'keep'];      // เฉพาะหัวหน้า / หัวหน้ากะ
   const HEAD = ['pass'];                                                    // เฉพาะหัวหน้า: ให้ผ่านโดยไม่ยิง
@@ -94,8 +95,8 @@
   const passed = (u) => u.st === 'done' && !!u.sn && left(u) > 0;
   const rem = (u, sku) => { const i = u.items.find((x) => x.s === sku); return i ? i.q - (u.got[sku] || 0) : 0; };
   const bare = (s) => String(s).indexOf('NOSKU-') === 0;
-  /** ยังขาดกี่ชิ้น นับทั้งของใหม่และของ QA ที่ใช้บาร์โค้ดเดียวกัน */
-  const both = (u, s) => rem(u, s) + rem(u, s + QA), asks = (L, s) => L.some((u) => rem(u, s + QA) > 0);
+  /** both = ยังขาดกี่ชิ้น นับทุกกองที่ใช้บาร์โค้ดเดียวกัน · asks = ใบพวกนี้ยังรอของจากกองไหนบ้างนอกจากของใหม่ → ['QA', 'RT'] */
+  const FROM = Object.keys(SRC), both = (u, s) => rem(u, s) + FROM.reduce((n, k) => n + rem(u, tag(s, k)), 0), asks = (L, s) => FROM.filter((k) => L.some((u) => rem(u, tag(s, k)) > 0));
   /** ที่ยิงได้ยิงครบแล้ว เหลือแต่ของไม่มีบาร์โค้ด → [ของที่ต้องกด] · ยังมีของให้ยิง = [] */
   const tail = (u) => { const l = u.items.filter((i) => rem(u, i.s) > 0); return l.every((i) => bare(i.s)) ? l : []; };
   /** ใบที่แบ่งหลายกล่องโดยใช้เลขเดียวกันทุกกล่อง (KEX) · ใบของแถมรถบริษัทใช้เลขร่วมกับใบที่นอน ยิงซ้ำไม่ได้แปลว่ากล่องใหม่ */
@@ -255,10 +256,10 @@
   const sizeSay = (p) => (p.size ? p.size + ' ' + (p.unit || 'ฟุต') : p.base);
   const keep = (db, st, v) => Object.assign({ k: 'warn', back: base(db, st) }, v);
 
-  /* ของที่ยิงไม่ใช่ของที่ต้องใช้: ต้องเบิกจาก QA แต่หยิบของใหม่ / เกิน / ผิดไซซ์ / ผิดชิ้น → ล็อกจอจนเอาออก */
-  function wrong(db, st, u, r, t, fresh) {
+  /* ของที่ยิงไม่ใช่ของที่ต้องใช้: ต้องเบิกจาก QA / Return แต่หยิบของใหม่ / เกิน / ผิดไซซ์ / ผิดชิ้น → ล็อกจอจนเอาออก */
+  function wrong(db, st, u, r, t, ks) {
     const p = prod(db, r.key), o = { l: u ? u.id : null, s: r.key }, mine = u ? u.items.filter((i) => plain(i.s) === r.key).reduce((n, i) => n + i.q, 0) : 0;
-    if (fresh) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'เอาออก ไปเบิกที่ QA', s: '', got: r.key, want: r.key + QA }, 'เอาออก ไปเบิกที่ QA', Object.assign(o, { x: { want: r.key + QA } }));
+    if (ks && ks.length) { const w = 'เอาออก ไปเบิกที่ ' + ks.map((k) => SRC[k]).join(' หรือ '), z = tag(r.key, ks[0]); return setLock(db, st, t, 'item', r, { k: 'bad', t: w, s: '', got: r.key, want: z }, w, Object.assign(o, { x: { want: z } })); }
     if (mine) return setLock(db, st, t, 'over', r, { k: 'bad', t: 'เกินจำนวน', s: 'ครบ ' + mine + ' ชิ้นแล้ว เอาชิ้นนี้ออก', got: r.key }, 'เกินจำนวน', o);
     const wall = () => st.wall.filter(Boolean).reduce((a, id) => { const w = byId(db, id); return a.concat(w ? w.items.filter((i) => rem(w, i.s) > 0) : []); }, []);
     const pool = u ? u.items.slice().sort((a, b) => (rem(u, b.s) > 0) - (rem(u, a.s) > 0)) : wall();
@@ -280,7 +281,7 @@
       if (st.lock.rtype === r.type && String(st.lock.key) === String(r.key)) return unlock(db, st, t);
       return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
     }
-    if (st.ask) return out(st, 'warn', st.ask.view, 'ของ QA ใช่ไหม');            // ยิงซ้ำไม่ใช่คำตอบ ต้องกดเอง
+    if (st.ask) return again1(st);                                           // ยิงซ้ำไม่ใช่คำตอบ ต้องกดเอง
     if (r.type === 'half') return out(st, 'warn', keep(db, st, { t: 'อ่านไม่ครบ ยิงใหม่', s: r.key, miss: 1 }), 'ยิงใหม่');
     if (r.type === 'double') return out(st, 'warn', keep(db, st, { t: 'อ่านติดกัน 2 ตัว', s: 'ยิงใหม่ทีละชิ้น', miss: 1 }), 'ยิงใหม่');
     if (r.type === 'nolabel') { emit(db, st, t, 'nolabel', null, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ใบนี้ไม่อยู่ในไฟล์', s: r.key + ' แยกใบไว้ก่อน แจ้งหัวหน้าแล้ว', nolabel: r.key }), 'ไม่มีในไฟล์'); }
@@ -330,7 +331,7 @@
     const res = replay(db, st, hand, null, t); if (res) return res;
     const v = curView(db, st, u); return out(st, 'open', v, v.pick ? v.t : left(u) + ' ชิ้น');
   }
-  /** ของที่ยิงไว้ก่อนมีใบ ลงใบทีละชิ้น · เจอตัวที่ต้องถามว่าของ QA ไหม = หยุดถาม ตอบแล้วทำที่เหลือต่อ */
+  /** ของที่ยิงไว้ก่อนมีใบ ลงใบทีละชิ้น · เจอตัวที่ต้องถามว่ามาจากไหน = หยุดถาม ตอบแล้วทำที่เหลือต่อ */
   function replay(db, st, hand, res, t) {
     const l = hand.slice(), ty = (hand.ty || []).slice(), was = st.typed;     // ชิ้นไหนพิมพ์ ชิ้นไหนยิง จดตามจริงทีละชิ้น
     while (l.length && cur(db, st)) {
@@ -340,17 +341,19 @@
     return res;
   }
 
-  /* ══ ของที่ต้องเบิกจาก QA ══ */
-  /** mix = มีใบที่ใช้ของใหม่รหัสนี้ด้วย ตอบ ไม่ใช่ แล้วนับเป็นของใหม่ */
-  function ask(db, st, r, mix) {
-    st.ask = { key: r.key, typed: !!st.typed, view: { k: 'ask', mix: !!mix, t: 'ชิ้นนี้ของ QA ใช่ไหม', s: 'บาร์โค้ดเหมือนของใหม่ ดูที่ตัวของ', got: r.key + QA } };
-    return out(st, 'warn', st.ask.view, 'ของ QA ใช่ไหม');
-  }
-  /** yes = ใช่ ของ QA · ไม่ใช่ = เป็นของใหม่ (ใบนี้ใช้ของใหม่ด้วยก็นับให้ ไม่ใช้ = เอาออก) */
+  /* ══ ของที่ต้องเบิกจาก QA / Return ══ */
+  /** mix = มีใบที่ใช้ของใหม่รหัสนี้ด้วย ตอบ ไม่ใช่ แล้วนับเป็นของใหม่ · src = กองที่เป็นไปได้ กองเดียวถามใช่ไม่ใช่ สองกองให้เลือก */
+  const askView = (key, ks, mix) => ({ k: 'ask', mix: !!mix, src: ks, t: ks.length > 1 ? 'ชิ้นนี้มาจากไหน' : 'ชิ้นนี้ของ ' + SRC[ks[0]] + ' ใช่ไหม', s: 'บาร์โค้ดเหมือนของใหม่ ดูที่ตัวของ', got: ks.length > 1 ? key : tag(key, ks[0]) });
+  const again1 = (st) => out(st, 'warn', st.ask.view, st.ask.view.src.length > 1 ? 'มาจากไหน' : 'ของ ' + SRC[st.ask.view.src[0]] + ' ใช่ไหม');
+  function ask(db, st, r, mix, ks) { st.ask = { key: r.key, typed: !!st.typed, view: askView(r.key, ks, mix) }; return again1(st); }
+  /** ใบในช่องเปลี่ยนระหว่างที่ถามค้างอยู่: ไม่มีใครรอของจากกองนั้นแล้ว = เลิกถาม */
+  function still(st, L) { const ks = asks(L, st.ask.key); if (!ks.length) st.ask = null; else if (ks.join() !== st.ask.view.src.join()) st.ask.view = askView(st.ask.key, ks, st.ask.view.mix); }
+  /** yes = 'QA' / 'RT' (true = กองเดียวที่ถามอยู่) · false = เป็นของใหม่ (ใบนี้ใช้ของใหม่ด้วยก็นับให้ ไม่ใช้ = เอาออก) */
   function answer(db, st, yes, t) {
     if (st.lock) return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
     const a = st.ask; if (!a) return out(st, '', st.view || base(db, st), '');
-    const r = { type: 'item', key: a.key, as: yes ? a.key + QA : a.key }, was = st.typed; st.ask = null; st.typed = a.typed;
+    const k = yes === true && a.view.src.length === 1 ? a.view.src[0] : yes; if (k && !a.view.src.includes(k)) return again1(st);
+    const r = { type: 'item', key: a.key, as: tag(a.key, k) }, was = st.typed; st.ask = null; st.typed = a.typed;
     const res = st.mode === 'wall' ? wallScan(db, st, r, t) : item(db, st, r, t); st.typed = was;
     return a.rest && !st.lock ? replay(db, st, a.rest, res, t) : res;
   }
@@ -379,14 +382,14 @@
       if (st.hand.length && !fits(db, st, [r.key]).length) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'ไม่มีใบที่ใช้ของชุดนี้ด้วยกัน', s: 'เอาชิ้นล่าสุดออก', got: r.key }, 'ผิด เอาออก', { s: r.key });
       st.hand.push(r.key); if (st.typed) (st.hand.ty = st.hand.ty || []).push(r.key); st.last = null; return out(st, 'ok', handView(db, st), 'ยิงใบ', { step: st.hand.length - 1 });
     }
-    const k = r.as || r.key, mate = st.via && have(u) === 0 ? twins(db, st, u).filter(todo) : [], qa1 = asks([u].concat(mate), r.key);
-    if (qa1 && !r.as) return ask(db, st, r, [u].concat(mate).some((x) => rem(x, r.key) > 0));
+    const k = r.as || r.key, mate = st.via && have(u) === 0 ? twins(db, st, u).filter(todo) : [], ks = asks([u].concat(mate), r.key);
+    if (ks.length && !r.as) return ask(db, st, r, [u].concat(mate).some((x) => rem(x, r.key) > 0), ks);
     if (rem(u, k) <= 0) {                                                   // เลขเดียวหลายใบ: เลือกใบจากของที่หยิบ (เฉพาะใบที่ใช้เลขเดียวกัน)
       const a = mate.filter((x) => rem(x, k) > 0), s = a.find((x) => free(x, st)), h = a.find((x) => x.open && x.open !== st.id);
       if (s) u = swap(db, st, u, s, t);
       else if (h) return out(st, 'warn', keep(db, st, { t: h.open_by + ' ถือใบของชิ้นนี้อยู่', s: 'ทำใบอื่นก่อน หรือเอามาทำต่อที่นี่', label: h.id, take: h.id }), 'เครื่องอื่นตรวจอยู่');
     }
-    if (rem(u, k) <= 0) return wrong(db, st, u, r, t, qa1 && k === r.key);
+    if (rem(u, k) <= 0) return wrong(db, st, u, r, t, k === r.key ? ks : null);
     return add(db, st, u, k, 1, t);
   }
   function add(db, st, u, sku, n, t, k) {
@@ -413,8 +416,8 @@
     return out(st, 'warn', p ? p.view : base(db, st), '', { stop: true });
   }
   function command(db, st, c, t) {
-    if (c === 'qa' && !st.lock) return st.ask ? answer(db, st, true, t) : out(st, 'warn', base(db, st), '');
-    if (st.ask && !st.lock && c !== 'go') return out(st, 'warn', st.ask.view, 'ของ QA ใช่ไหม');
+    if (SRC[c] && !st.lock) return st.ask ? answer(db, st, c, t) : out(st, 'warn', base(db, st), '');
+    if (st.ask && !st.lock && c !== 'go') return again1(st);
     if (c === 'go' && !st.lock) {                                             // เอาชิ้นที่ถืออยู่ออก
       st.pend = null; if (st.ask && !st.ask.view.mix) { answer(db, st, false, t); return unlock(db, st, t); } st.ask = null;
     }
@@ -466,7 +469,7 @@
       const u = byId(db, id), ok = u && u.st === 'wait' && u.open === st.id, n = st.wall.indexOf(id) + 1, at = n ? 'ช่อง ' + n + ' ' : '';
       if (ok && sig(u.items) === (n ? st.sigs[id] : st.sig)) continue;
       if (st.pend && st.pend.id === id) { st.pend = null; if (st.lock) st.lock.pend = null; }
-      if (st.ask && (!n || !asks(st.wall.filter((x) => x && x !== id).map((x) => byId(db, x)).concat(ok ? [u] : []).filter(Boolean), st.ask.key))) st.ask = null;
+      if (st.ask && !n) st.ask = null; else if (st.ask) still(st, st.wall.filter((x) => x && x !== id).map((x) => byId(db, x)).concat(ok ? [u] : []).filter(Boolean));
       if (ok) {
         if (n) st.sigs[id] = sig(u.items); else st.sig = sig(u.items);
         const v = { k: 'bad', t: 'ของในใบเพิ่งเปลี่ยน', s: (n ? 'เอาของออกจากช่อง ' + n : 'เอาของออก') + ' แล้วยิงใหม่ทั้งใบ', label: id, slot: n };
@@ -521,7 +524,7 @@
   function lift(db, st, n, why, t) {
     const u = byId(db, st.wall[n - 1]); if (!u || st.lock) return out(st, 'warn', st.lock ? st.lock.view : base(db, st), '');
     const h = have(u) > 0; if (st.pend && st.pend.id === u.id) st.pend = null;
-    st.wall[n - 1] = null; delete st.sigs[u.id]; if (st.ask && !asks(st.wall.map((id) => byId(db, id)).filter(Boolean), st.ask.key)) st.ask = null; emit(db, st, t, h ? 'hold' : 'close', u.id, h ? { x: { why } } : {});
+    st.wall[n - 1] = null; delete st.sigs[u.id]; if (st.ask) still(st, st.wall.map((id) => byId(db, id)).filter(Boolean)); emit(db, st, t, h ? 'hold' : 'close', u.id, h ? { x: { why } } : {});
     return out(st, 'warn', st.pend || st.ask ? base(db, st) : idle(st, 'ช่อง ' + n + ' ว่างแล้ว' + (h ? ' พักใบไว้ให้ เก็บของไว้กับใบ' : '')), h ? 'พักไว้' : '');
   }
   function wallScan(db, st, r, t) {
@@ -542,9 +545,9 @@
     }
     if (r.type === 'item') {
       if (st.pend) return out(st, 'warn', Object.assign({}, st.pend.view, { s: 'ชิ้นก่อนยังไม่ได้ยืนยัน ยิงป้ายช่อง ' + st.pend.slot }), 'ช่อง ' + st.pend.slot);
-      const on = W.map((id) => byId(db, id)).filter(Boolean), qa1 = asks(on, r.key), k = r.as || r.key; if (qa1 && !r.as) return ask(db, st, r, on.some((x) => rem(x, r.key) > 0));
+      const on = W.map((id) => byId(db, id)).filter(Boolean), ks = asks(on, r.key), k = r.as || r.key; if (ks.length && !r.as) return ask(db, st, r, on.some((x) => rem(x, r.key) > 0), ks);
       const c = W.map((id, i) => ({ u: byId(db, id), n: i + 1 })).filter((x) => x.u && rem(x.u, k) > 0).sort((a, b) => left(a.u) - left(b.u) || a.n - b.n)[0];
-      if (!c) return W.some(Boolean) ? wrong(db, st, null, r, t, qa1 && k === r.key) : out(st, 'warn', idle(st, 'ยังไม่มีใบในช่อง ยิงใบก่อน'), 'ยิงใบก่อน');
+      if (!c) return W.some(Boolean) ? wrong(db, st, null, r, t, k === r.key ? ks : null) : out(st, 'warn', idle(st, 'ยังไม่มีใบในช่อง ยิงใบก่อน'), 'ยิงใบก่อน');
       const v = { k: 'slot', t: 'ช่อง ' + c.n, s: 'วางแล้วยิงป้ายช่อง', slot: c.n, got: k };
       st.pend = { sku: k, slot: c.n, id: c.u.id, view: v, typed: !!st.typed }; return out(st, 'slot', v, 'ช่อง ' + c.n);
     }
@@ -681,6 +684,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { QA, qa, plain, CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
+  G.ScanCore = { SRC, src, srcn, plain, tag, CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

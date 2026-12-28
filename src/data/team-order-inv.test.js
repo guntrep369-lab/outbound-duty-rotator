@@ -103,16 +103,16 @@ describe('ไฟล์ส่ง Inventory', () => {
     let r = await see(); expect(r.fix).toEqual([]); expect(r.list.map((x) => [x.o, x.d])).toEqual([['D3', work]]); await make(); expect((await see()).list).toEqual([]);
     await load([Z('E1')]); await pack('E1'); await make(); await age(1); await send([ev('set-post', 'E1', { x: { to: plus(1) } }), ev('pulled', 'E1'), ev('restore', 'E1')]); await load([Z('E1')]); await pack('E1'); r = await see(); expect([r.list, r.fix]).toEqual([[], []]);
   });
-  it('ของที่เบิกจาก QA แยกแถวจากของใหม่รหัสเดียวกัน บอกช่องเบิกจาก · เปลี่ยนที่เบิกหลังแจ้ง = แถวแก้สองแถว', async () => {
-    await wipe(); await load([L('Q1', { PIL: 1, 'PIL#QA': 2 })]); await pack('Q1'); const l = (await see()).list; expect(l.map((r) => [r.s, r.a || '', r.n, r.q])).toEqual([['PIL', '', NM.PIL, 1], ['PIL', 'QA', NM.PIL, 2]]); await make();
-    await load([L('Q1', { PIL: 3 })]); await send([ev('reset', 'Q1')]); await pack('Q1'); expect((await see()).fix.map((r) => [r.s, r.a || '', r.w, r.q])).toEqual([['PIL', '', 1, 3], ['PIL', 'QA', 2, 0]]);
+  it('ของที่เบิกจาก QA / Return แยกแถวจากของใหม่รหัสเดียวกัน บอกช่องเบิกจาก · เปลี่ยนที่เบิกหลังแจ้ง = แถวแก้สองแถว', async () => {
+    await wipe(); await load([L('Q1', { PIL: 1, 'PIL#QA': 2, 'PIL#RT': 1 })]); await pack('Q1'); const l = (await see()).list; expect(l.map((r) => [r.s, r.a || '', r.n, r.q])).toEqual([['PIL', '', NM.PIL, 1], ['PIL', 'QA', NM.PIL, 2], ['PIL', 'Return', NM.PIL, 1]]); await make();
+    await load([L('Q1', { PIL: 3 })]); await send([ev('reset', 'Q1')]); await pack('Q1'); expect((await see()).fix.map((r) => [r.s, r.a || '', r.w, r.q])).toEqual([['PIL', '', 1, 3], ['PIL', 'QA', 2, 0], ['PIL', 'Return', 1, 0]]);
   });
   it('เริ่มใช้วันแรก: ของก่อนวันนั้นไม่ทะลักเข้าไฟล์แรก · ไฟล์เกิน 60 วันลบเอง', async () => {
     await wipe(); await load([L('F1', { PIL: 1 })]); await pack('F1'); await age(1); await load([L('F2', { PIL: 1 })]); await pack('F2'); expect(rows((await see()).list)).toEqual(['F2 PIL 1']); await make(); expect((await see()).list).toEqual([]);
     await age(61); await load([L('F3', { PIL: 1 })]); expect((await see()).files).toEqual([]); await pack('F3'); expect(rows((await see()).list)).toEqual(['F3 PIL 1']);
   });
   it('สุ่มเดินเรื่อง 60 รอบ: ฐานจริงเท่าโหมดซ้อม และยอดรวมทุกไฟล์ = ของที่แจ้งไว้จริงทีละออเดอร์', async () => {
-    await wipe(); let s = 7; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)], ids = ['R1', 'R2', 'R2#2', 'R3', 'R4', 'R5#T1', 'R5#T2', 'R5#TG'], sku = ['BED', 'PIL', 'PIL#QA', 'DUV'], net = {}, nk = (r) => r.o + r.s + (r.a ? '#' + r.a : ''); let made = 0, fixed = 0;
+    await wipe(); let s = 7; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)], ids = ['R1', 'R2', 'R2#2', 'R3', 'R4', 'R5#T1', 'R5#T2', 'R5#TG'], sku = ['BED', 'PIL', 'PIL#QA', 'PIL#RT', 'DUV'], net = {}, nk = (r) => r.o + r.s + (r.a ? '#' + { QA: 'QA', Return: 'RT' }[r.a] : ''); let made = 0, fixed = 0;
     const file = () => ids.filter(() => R(4)).map((i) => L(i, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { car: i[1] === '5' ? 'รถบริษัท' : i[1] === '2' ? 'Best' : 'KEX', st: pick(['wait', 'wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', plus(2)]) })); await load(file());
     for (let i = 0; i < 60; i++) {
       if (!R(5)) await load(file()); const list = [];

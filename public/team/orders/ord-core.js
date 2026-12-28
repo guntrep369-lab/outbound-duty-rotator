@@ -16,7 +16,7 @@
   const C = G.ScanCore, R = () => G.ScanRead, CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'], BI = CARS[2], VAN = CARS[3];
   const up = C.up, key = (car, so) => car + '|' + up(so), num = (id) => (/#TG$/.test(id) ? 999 : +((/#T?(\d+)$/.exec(id) || [])[1] || 1));
   function hash(v) { const t = JSON.stringify(v); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
-  const name = (db, s) => { s = C.plain(s); return db.P[s] ? db.P[s].n : s; }, say1 = (db, s) => name(db, s) + (C.qa(s) ? ' (เบิก QA)' : '');
+  const name = (db, s) => { s = C.plain(s); return db.P[s] ? db.P[s].n : s; }, say1 = (db, s) => name(db, s) + (C.src(s) ? ' (เบิก ' + C.srcn(s) + ')' : '');
 
   /* ══ ลายนิ้วมือของใบที่พิมพ์ = ของในกล่อง . ข้อมูลลูกค้า · คนที่ไม่เห็นข้อมูลลูกค้าเทียบแค่ครึ่งแรก ══ */
   function sig(o, b, i) {
@@ -38,7 +38,7 @@
     if (!r.err) {
       const l = r.issues.filter((u) => !u.ok); l.forEach((u) => { if (!v.why.includes(u.why)) v.why.push(u.why); }); v.full = !l.length;
       if (l.length && l.every((u) => u.nw && Object.keys(u.need).filter((k) => u.need[k]).join() === 's')) l.forEach((u) => { if (!v.nw.some((x) => x.s === u.nw)) v.nw.push({ s: u.nw, n: u.name }); });      // ติดแค่รหัสนอกรายการ หัวหน้ากดเพิ่มทีเดียวจบ
-      const H = hold.mx[0], at = (h) => H.indexOf(h), q = at('จำนวน'), s = at('รหัสสินค้า'), n = at('ชื่อสินค้า'), fr = at('เบิกจาก'); hold.mx.slice(1).forEach((x) => { v.items.push({ s: String(x[s] || '') + (fr >= 0 && R().isQa(x[fr]) ? C.QA : ''), n: String(x[n] || x[s] || ''), q: +x[q] || 0 }); });
+      const H = hold.mx[0], at = (h) => H.indexOf(h), q = at('จำนวน'), s = at('รหัสสินค้า'), n = at('ชื่อสินค้า'), fr = at('เบิกจาก'); hold.mx.slice(1).forEach((x) => { v.items.push({ s: String(x[s] || '') + (fr >= 0 ? R().tail(R().fromOf(x[fr])) : ''), n: String(x[n] || x[s] || ''), q: +x[q] || 0 }); });
     }
     memo.set(hold, v); return v;
   }
@@ -72,7 +72,7 @@
       o.days = Array.from(new Set(use.map((u) => u.day).concat(use.map((u) => u.to_day)).concat(o.L.length ? [] : [o.oday]).filter(Boolean))); o.day = use.reduce((a, u) => (u.day > a ? u.day : a), '') || o.oday || today;
       o.bx = use.map((u, i) => ({ u, z: C.wants(u), soft: u.items.some((x) => !R().bed(name(db, x.s))), t: use.length < 2 ? '' : u.lab || 'กล่อง ' + (i + 1) + '/' + use.length, items: u.items.map((x) => ({ s: x.s, n: name(db, x.s), q: x.q })) }));
       const I = new Map(), add = (x) => { const k = C.plain(x.s) ? x.s : x.n + x.s, y = I.get(k); if (y) y.q += x.q; else I.set(k, { s: x.s, n: x.n, q: x.q }); }; o.bx.forEach((b) => b.items.forEach(add));
-      const p0 = o.car === VAN && o.d && o.d.p && o.d.p[0]; if (o.jst) o.d.p.forEach((p) => p.u.beds.concat(p.u.gifts).forEach((x) => add({ s: x.s + (x.qa ? C.QA : ''), n: x.n, q: x.q || 1 })));
+      const p0 = o.car === VAN && o.d && o.d.p && o.d.p[0]; if (o.jst) o.d.p.forEach((p) => p.u.beds.concat(p.u.gifts).forEach((x) => add({ s: x.s + R().tail(x.qa), n: x.n, q: x.q || 1 })));
       const lk = o.hold ? lack(o.hold, today, S.list || null) : null; if (lk && !use.length) lk.items.forEach(add); o.items = Array.from(I.values());
       o.n = use.length; o.ok = use.filter((u) => u.st === 'done').length; o.at = use.reduce((a, u) => (u.st === 'done' && u.at > a ? u.at : a), ''); o.in_at = use.reduce((a, u) => (u.in_at && u.in_at > a ? u.in_at : a), '') || (use.length ? '' : o.at0);
       o.truck = (use.find((u) => u.truck) || {}).truck || (p0 ? p0.n.map((x) => x.say + (x.who ? ' ' + x.who : '')).join(' / ') : ''); o.appt = p0 ? (p0.s.times || [])[0] || '' : '';

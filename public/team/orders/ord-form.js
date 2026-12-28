@@ -31,10 +31,10 @@
     }
     function items(x) {
       const B = slots(x); return W.F.L.map((r, i) => {
-        const d = ' data-i="' + i + '"', on = C.qa(r.s), n = esc(on ? H.name(C.plain(r.s)) : r.n), cd = C.bare(r.s) ? '' : V.cd(r.s); if (!W.ok.items) return '<div class="r"><span class="nm">' + n + (on ? ' <em class="qa">เบิก QA</em>' : '') + (cd ? '<small class="c">' + esc(cd) + '</small>' : '') + '</span><b>×' + r.q + '</b></div>';
+        const d = ' data-i="' + i + '"', on = C.src(r.s), n = esc(on ? H.name(C.plain(r.s)) : r.n), cd = C.bare(r.s) ? '' : V.cd(r.s); if (!W.ok.items) return '<div class="r"><span class="nm">' + n + (on ? ' <em class="qa">เบิก ' + C.srcn(r.s) + '</em>' : '') + (cd ? '<small class="c">' + esc(cd) + '</small>' : '') + '</span><b>×' + r.q + '</b></div>';
         return '<div class="r' + (r.q ? '' : ' x0') + '"><span class="nm">' + n + '<small><span class="c">' + esc(cd) + '</span>' + (r.w ? '' : ' <b class="ok">เพิ่มใหม่</b>') + '</small></span>' + (!r.q ? btn('eq', 'เอากลับ', d + ' data-d="9"') : btn('eq', '−', d + ' data-d="-1" aria-label="ลด ' + n + '"', 'sm sq') + '<b class="num">' + r.q + '</b>' + btn('eq', '+', d + ' data-d="1" aria-label="เพิ่ม ' + n + '"', 'sm sq') + '<button type="button" class="x" data-a="eq"' + d + ' data-d="0" aria-label="เอา ' + n + ' ออก">' + ic('x') + '</button>') +
           (r.q ? '<span class="bb">' + (B.length ? '<select class="inp" data-eb="' + i + '" aria-label="กล่องของ ' + n + '">' + B.map((t, j) => '<option value="' + (j + 1) + '"' + (r.b === j + 1 ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' + (r.q > 1 ? btn('ecut', 'แยก 1 ชิ้น', d) : '') : '') +
-            btn('eqa', (on ? '✓ ' : '') + 'เบิกจาก QA', d + ' aria-pressed="' + on + '" aria-label="' + n + ' เบิกจาก QA"') + (r.q > 1 && !on ? btn('eqa1', 'QA แค่ 1 ชิ้น', d + ' aria-label="' + n + ' เบิกจาก QA 1 ชิ้น"') : '') + '</span>' : '') + '</div>';
+            '<span class="sr"><small class="mu">เบิกจาก</small><span class="seg two" role="group" aria-label="' + n + ' เบิกจากไหน">' + [''].concat(Object.keys(C.SRC)).map((k) => '<button type="button" data-a="efrom"' + d + ' data-v="' + k + '" aria-pressed="' + (on === k) + '">' + (C.SRC[k] || 'ของใหม่') + '</button>').join('') + '</span></span>' + (r.q > 1 && on ? btn('eone', C.SRC[on] + ' แค่ 1 ชิ้น', d + ' aria-label="' + n + ' เบิกจาก ' + C.SRC[on] + ' แค่ 1 ชิ้น"') : '') + '</span>' : '') + '</div>';
       }).join('');
     }
     function sizes() {
@@ -99,7 +99,7 @@
 
     const act = {
       eq: (d) => { const r = W.F.L[+d.i], v = +d.d; if (!r) return; if (v === 9) r.q = r.w; else if (v === 0) r.q = 0; else r.q = Math.min(999, Math.max(0, r.q + v)); if (!r.q && !r.w) W.F.L.splice(+d.i, 1); W.stay = ''; draw(); },
-      eqa: (d) => { E.flip(W.F, +d.i, H); W.stay = ''; draw(); }, eqa1: (d) => { E.flip(W.F, +d.i, H, true); W.stay = ''; draw(); },
+      efrom: (d) => { E.from(W.F, +d.i, H, d.v); W.stay = ''; draw(); }, eone: (d) => { E.only(W.F, +d.i, H); W.stay = ''; draw(); },
       ecut: (d) => { const r = W.F.L[+d.i], x = me(), n = slots(x).length, to = x.car === O.BI ? Math.max(n, 1) : (r.b % Math.max(n, 1)) + 1; r.q--; W.F.L.splice(+d.i + 1, 0, Object.assign({}, r, { q: 1, w: r.w ? 1 : 0, b: to })); if (r.w) r.w--; W.stay = ''; draw(); },
       ez: (d) => { const z = W.F.z; while (z.length <= +d.i) z.push(''); z[+d.i] = z[+d.i] === d.z ? '' : d.z; W.stay = ''; draw(); },
       eadd: (d) => { const K = G.OrdItem.of(A).known, e = $('o-eq'); E.add(me(), W.F, { s: d.s, n: K[d.s] || H.name(d.s) }); e.value = ''; hits(); W.stay = ''; draw(); e.focus(); },

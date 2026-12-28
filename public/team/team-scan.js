@@ -87,9 +87,9 @@
       text: ks.map(function (k) { return WORD[k] + ' ' + n(by[k]); }).join(' · ') };
   }
   function pairs(r) {
-    /* ของที่ต้องเบิกจาก QA = รหัส#QA ชื่อเดียวกับของใหม่ ต้องบอกว่าคนละที่ */
-    var m = {}, nm = (r && r.names) || {}, bs = function (s) { return s.replace(/#QA$/, ''); };
-    var say1 = function (s, o) { return (nm[bs(s)] || bs(s)) + (bs(s) !== bs(o) ? '' : bs(s) !== s ? ' ของ QA' : ' ของใหม่'); };
+    /* ของที่ต้องเบิกจาก QA / Return = รหัส#QA / รหัส#RT ชื่อเดียวกับของใหม่ ต้องบอกว่าคนละที่ */
+    var m = {}, nm = (r && r.names) || {}, bs = function (s) { return s.replace(/#(QA|RT)$/, ''); };
+    var say1 = function (s, o) { return (nm[bs(s)] || bs(s)) + (bs(s) !== bs(o) ? '' : bs(s) === s ? ' ของใหม่' : s.slice(-2) === 'QA' ? ' ของ QA' : ' ของ Return'); };
     ((r && r.bad) || []).forEach(function (b) {
       if (WRONG.indexOf(b.k) < 0 || !b.s || !b.w || b.s === b.w) return;
       var p = [b.s, b.w].sort(), k = p.join('|');

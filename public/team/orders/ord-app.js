@@ -16,7 +16,7 @@
   let A = null, P = null, W = null, Fm = null, Iv = null, fx = null, job = null, tale = null, found = null, qt = 0, pin = null, FT = {}, seq = [], spot = 0, main = '';      // seq = ออเดอร์ตามที่เรียงบนจอ · spot = ที่ของแถวที่เปิดอยู่ · main = ปุ่มทึบปุ่มเดียวของจอ
 
   const tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', files = (h) => '../files/' + G.TeamGate.q() + (h || ''), by = (k) => A.view().by.get(k), dm = (d) => (d ? C.dm(d) : 'ยังไม่รู้วัน'), left = (m) => (m >= 60 ? Math.floor(m / 60) + ' ชม. ' : '') + (m % 60 || m < 60 ? (m % 60) + ' นาที' : '');
-  const qa = (s) => (C.qa(s) ? '<em class="qa">เบิก QA</em> ' : ''), day = () => st.day || A.today(), isVan = () => st.car === O.VAN && !st.q && !st.from && A.can.see, ISO = (o, iso) => { const t = Date.parse(iso); return Date.parse(o.in_at) === t || (!!o.hold && Math.abs(Date.parse(o.at0) - t) < 2000); };
+  const qa = (s) => (C.src(s) ? '<em class="qa">เบิก ' + C.srcn(s) + '</em> ' : ''), day = () => st.day || A.today(), isVan = () => st.car === O.VAN && !st.q && !st.from && A.can.see, ISO = (o, iso) => { const t = Date.parse(iso); return Date.parse(o.in_at) === t || (!!o.hold && Math.abs(Date.parse(o.at0) - t) < 2000); };
   /* ชื่อหลักกับขนาดตัวหนา ยี่ห้อกับรุ่นตัวปกติ · 2 ชิ้นขึ้นไปมีพื้น เห็นก่อนหยิบ */
   const nm = (i) => '<b>' + esc(i.h) + '</b>' + (i.r ? ' <span>' + esc(i.r) + '</span>' : ''), one1 = (n) => nm(S1.name(n)), gift = '<em class="gf">แถม</em>', qn = (q) => '<span class="qn' + (q > 1 ? ' m' : '') + '">×' + (q || '?') + '</span>';
   function lines(items, max) {

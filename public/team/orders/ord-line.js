@@ -2,7 +2,7 @@
  * @file ord-line.js — 1 ออเดอร์อ่านยังไงให้เร็ว: ชื่อสินค้าแบ่งเป็นชื่อหลักกับยี่ห้อ · ของแถมแยกบรรทัด · สีกับรูปของแต่ละสถานะ · เรียงตามหัวตาราง (ไม่ยุ่งกับหน้าจอ)
  *
  * OrdLine.name(ชื่อสินค้า) → {g: เป็นของแถมไหม, h: ชื่อหลัก + ขนาด (ตัวหนา), r: ยี่ห้อ รุ่น สี}   'แถม - ผ้านวม 6FT ตัวอย่าง Cloud' → {g: true, h: 'ผ้านวม 6FT', r: 'ตัวอย่าง Cloud'}
- * OrdLine.pack(รายการ [{s, n, q}], สูงสุดกี่บรรทัด) → {main, free, more: ซ่อนไปกี่รายการ} ของที่ต้องเบิกจาก QA ขึ้นก่อน
+ * OrdLine.pack(รายการ [{s, n, q}], สูงสุดกี่บรรทัด) → {main, free, more: ซ่อนไปกี่รายการ} ของที่ต้องเบิกจาก QA / Return ขึ้นก่อน
  * OrdLine.qty(ออเดอร์) → รวมกี่ชิ้น
  * OrdLine.look(ออเดอร์) → [สี, รูป] · 1 สี = 1 ความหมาย และทุกสถานะมีรูปของตัวเอง คนตาบอดสีก็แยกได้
  *   no เทา งานปกติ · wr เหลือง ต้องเติมข้อมูลหรือต้องดู · bad แดง หยุดก่อน ห้ามส่งออก · ok เขียว เสร็จ · gy จาง ไม่ส่งวันนี้   (ม่วง = กดได้ หรือกำลังเลือก ห้ามใช้บอกสถานะ)
@@ -12,14 +12,14 @@
 (function (G) {
   'use strict';
 
-  const C = G.ScanCore, N = G.OrdTrack, GIFT = /^[แเ]{1,2}ถม\s*-?\s*/, SIZE = /^.*?\d+(?:\.\d+)?(?:x\d+)*\s?(?:FT|CM|ฟุต)(?![A-Za-z])/i, THAI = /^[\u0E00-\u0E7F][^A-Za-z(]*/;
+  const C = G.ScanCore, N = G.OrdTrack, GIFT = /^[แเ]{1,2}ถม\s*-?\s*/, SIZE = /^.*?\d+(?:\.\d+)?(?:x\d+)*\s?(?:FT|CM|ฟุต)(?![A-Za-z])/i, THAI = /^[\u0E00-\u0E7F][^A-Za-z(]*/, ORD = Object.keys(C.SRC).concat(''), rank = (i) => ORD.indexOf(C.src(i.s));
 
   function name(n) {
     const t = String(n || '').trim(), s = t.replace(GIFT, ''), z = SIZE.exec(s), w = THAI.exec(s), h = z && z[0].length < 45 ? z[0] : w ? w[0] : s;
     return { g: s !== t, h: h.trim(), r: s.slice(h.length).trim() };
   }
   function pack(items, max) {
-    const l = items.map((i) => Object.assign({}, i, name(i.n))).sort((a, b) => C.qa(b.s) - C.qa(a.s)), all = l.filter((i) => !i.g), main = max ? all.slice(0, max) : all, free = l.filter((i) => i.g);
+    const l = items.map((i) => Object.assign({}, i, name(i.n))).sort((a, b) => rank(a) - rank(b)), all = l.filter((i) => !i.g), main = max ? all.slice(0, max) : all, free = l.filter((i) => i.g);
     return { main, free, more: all.length - main.length };
   }
   const qty = (o) => o.items.reduce((a, i) => a + (i.q || 0), 0);

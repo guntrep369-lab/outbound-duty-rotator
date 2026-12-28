@@ -19,13 +19,13 @@
     /* ══ ข้อมูลที่ใบใช้ ══ */
     /** ของบนป้ายกับใบงานเอาจากใบที่น้องยิงจริงเสมอ (ไฟล์แก้ของทีหลัง ป้ายต้องไม่ค้างของเก่า) · ผู้รับ เวลานัด คัน เอาจากไฟล์รถ · ไม่มีไฟล์รถ = เว้นช่องลูกค้าไว้ */
     function van(x) {
-      const l = x.L.filter((u) => !C.dead(u)), it = (i) => paperOf(i, name(i.s)), beds = l.filter((u) => /#T\d+$/.test(u.id)).sort((a, b) => +/\d+$/.exec(a.id)[0] - +/\d+$/.exec(b.id)[0]).map((u) => Object.assign(it(u.items[0]), { q: 1 })).reduce((a, x) => { const y = a[a.length - 1]; if (y && y.s === x.s && y.n === x.n && !y.qa === !x.qa) y.q++; else a.push(x); return a; }, []), gifts = l.filter((u) => /#TG$/.test(u.id)).reduce((a, u) => a.concat(u.items.map(it)), []), own = beds.length + gifts.length > 0;
+      const l = x.L.filter((u) => !C.dead(u)), it = (i) => paperOf(i, name(i.s)), beds = l.filter((u) => /#T\d+$/.test(u.id)).sort((a, b) => +/\d+$/.exec(a.id)[0] - +/\d+$/.exec(b.id)[0]).map((u) => Object.assign(it(u.items[0]), { q: 1 })).reduce((a, x) => { const y = a[a.length - 1]; if (y && y.s === x.s && y.n === x.n && (y.qa || '') === (x.qa || '')) y.q++; else a.push(x); return a; }, []), gifts = l.filter((u) => /#TG$/.test(u.id)).reduce((a, u) => a.concat(u.items.map(it)), []), own = beds.length + gifts.length > 0;
       if (!x.d || !x.d.p) return { p: [{ n: R.carsOf(x.truck), i: 0, s: { cust: '', addr: '', phones: [], times: [], pays: [], cards: [], notes: [] }, u: { so: x.so, sup: '', jst: false, plat: '', beds, gifts } }] };
       if (!own || x.d.p.length > 1) return x.d; const p1 = x.d.p[0]; return { p: [Object.assign({}, p1, { u: Object.assign({}, p1.u, { beds, gifts }) })] };
     }
     const name = (s) => { s = C.plain(s); return A.db.P[s] ? A.db.P[s].n : s; };
-    /** ของในใบ → ที่พิมพ์บนกระดาษ: รหัสจริง + ธง qa (ในฐานคือรหัส#QA) */
-    const paperOf = (i, n) => { const s = C.plain(i.s); return Object.assign({ s: C.bare(s) ? '' : s, n, q: i.q }, C.qa(i.s) ? { qa: true } : {}); };
+    /** ของในใบ → ที่พิมพ์บนกระดาษ: รหัสจริง + ธง qa (ในฐานคือรหัส#QA / #RT) */
+    const paperOf = (i, n) => { const s = C.plain(i.s); return Object.assign({ s: C.bare(s) ? '' : s, n, q: i.q }, C.src(i.s) ? { qa: G.ScanRead.flagOf(i.s) } : {}); };
     /** ทุกคันของวันที่ดูอยู่ รวม JST (ของขึ้นรถคันเดียวกัน) */
     function trucks() { const l = o.list().filter((x) => x.car === O.VAN && (x.live || x.st === 'erp') && (x.L.length || x.d)); if (memo && memo.v === A.view() && memo.d === o.day()) return memo.r; const r = R.build(R.join(l.map(van)), { day: o.day() }); memo = { v: A.view(), d: o.day(), r }; return r; }
     const vans = () => { const m = {}; trucks().trucks.forEach((t) => { m[t.key] = t; }); return m; }, vk = (w, t) => w + ':' + o.day() + ':' + String(t.key).slice(0, 90), vsig = (w, t) => R.sig(w === 'line' ? R.line(t, o.day()) : t.stops);

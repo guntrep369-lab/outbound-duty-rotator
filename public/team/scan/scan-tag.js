@@ -4,7 +4,7 @@
  * เดิมใบ Tracking กับใบรายการเป็นคนละแผ่น น้องจับคู่เอง แปะสลับ ของไปผิดบ้าน — ที่นี่เอาใบจริงของ Best มาทั้งใบ (ไม่วาดใหม่ รหัสคัดแยกออกจาก Best)
  * แล้วพิมพ์ตาราง SKU · ชื่อ · จำนวน ในที่ว่างด้านล่าง · เลข Tracking อ่านจากหน้านั้นเอง ของดึงจากใบในระบบที่เลขเดียวกัน จึงสลับกันไม่ได้
  * ของเยอะ: บีบแถวจนถึงตัวเล็กสุดที่ยังอ่านออก (F0) แล้วค่อยขึ้นแผ่น 2/2 — แผ่น 2 มีเลข Tracking ตัวใหญ่ แต่ไม่มีบาร์โค้ด ขนส่งจะได้ไม่ยิงเป็นอีกชิ้น
- * ของที่ต้องเบิกจาก QA (qa: true) อยู่บนสุดของตาราง ช่อง SKU พื้นดำ เขียน เบิก QA
+ * ของที่ต้องเบิกจาก QA / Return (qa: true / 'RT') อยู่บนสุดของตาราง ช่อง SKU พื้นดำ เขียน เบิก QA / เบิก Return
  * ไฟล์ PDF มีชื่อที่อยู่ลูกค้า: อ่านในเครื่องนี้เท่านั้น ไม่ส่งไปไหน ไม่เก็บลงเครื่อง
  *
  * read(ตัวหนังสือบนหน้า, กว้าง, สูง, มีเลขนี้ในระบบไหม) → {code, sku: [รหัสที่ Best พิมพ์ไว้ ใบตัดเหลือ 2 บรรทัด อาจไม่ครบ], u, x, y, right, cut, top} | {bad: เหตุผล}   หน่วย pt วัดจากบนลงล่าง
@@ -71,7 +71,7 @@
   const need = (n) => Math.max(4.4, Math.min(3, n) * F0 * 1.2 + 0.9);                 // ความสูงน้อยสุดของแถวที่ชื่อยาว n บรรทัด
   /** ยืดแถวให้เต็มที่ โดยแถวเตี้ยโตก่อน จนเท่ากันหรือถึงเพดาน */
   function stretch(h, room) { let a = 0, b = HMAX; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (h.reduce((s, v) => s + Math.max(v, m), 0) <= room) a = m; else b = m; } return h.map((v) => Math.max(v, a)); }
-  const qaRow = 7.6, say = (i) => (i.qa ? i.n + ' (อย่าหยิบของใหม่)' : i.n), qaTop = (l) => l.filter((i) => i.qa).concat(l.filter((i) => !i.qa));
+  const qaRow = 7.6, say = (i) => (i.qa ? i.n + ' (อย่าหยิบของใหม่)' : i.n), qaTop = (l) => [true, 'RT'].reduce((a, k) => a.concat(l.filter((i) => i.qa === k)), []).concat(l.filter((i) => !i.qa));
   function plan(items, first, next, count) {
     items = qaTop(items); const h = items.map((i) => Math.max(need(count(say(i), F0)), i.qa ? qaRow : 0)), out = [], sum = (a) => a.reduce((s, v) => s + v, 0); let i = 0;
     do {
@@ -105,7 +105,7 @@
       for (; f > F0; f -= 0.1) { l = wrap(say(i), NW, (t) => p.wd(t, f, true)); if (l.length <= 3 && l.length * f * 1.2 + 0.9 <= h) break; l = null; }
       if (!l) { f = F0; l = wrap(say(i), NW, (t) => p.wd(t, f, true), Math.max(1, Math.floor((h - 0.8) / (F0 * 1.2)))); }
       const sf = p.fit(i.s, V1 - 3, Math.min(2.8, low * 0.5), true), qf = p.fit(String(i.q), 10, Math.min(6, low * 0.76), true);
-      if (i.qa) { p.box(0, y, V1, h); mid(p, 'เบิก QA', 0, V1, m - 0.3, 3.9, true, true); mid(p, i.s, 0, V1, m + 2.9, Math.min(sf, 2.5), true, true); } else p.text(i.s, 2, m + sf * 0.36, sf, true); mid(p, String(i.q), V2, W, m + qf * 0.36, qf, true);
+      if (i.qa) { p.box(0, y, V1, h); const w = 'เบิก ' + G.ScanRead.sayOf(i.qa); mid(p, w, 0, V1, m - 0.3, p.fit(w, V1 - 2, 3.9, true), true, true); mid(p, i.s, 0, V1, m + 2.9, Math.min(sf, 2.5), true, true); } else p.text(i.s, 2, m + sf * 0.36, sf, true); mid(p, String(i.q), V2, W, m + qf * 0.36, qf, true);
       let ty = m - l.length * f * 0.6 + f * 0.93; l.forEach((t) => { p.text(t, X, ty, f, true); ty += f * 1.2; }); y += h; p.box(0, y - LINE, W, LINE);
     });
     if (foot) { p.box(0, y + 0.5, W, FOOT - 0.5); mid(p, foot, 0, W, y + 0.5 + (FOOT - 0.5) / 2 + 1.25, 3.4, true, true); }

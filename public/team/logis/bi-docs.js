@@ -6,7 +6,7 @@
  * BiDocs.fit(กล่อง) → ย่อตัวหนังสือให้พอดีใบ เล็กสุด 8.5pt ยังไม่พอ = ยกรายการท้ายไปแผ่นต่อไปเอง ไม่มีรายการไหนถูกตัดหาย
  * ขนาดกระดาษกับเส้นใช้ของใบงานรถบริษัท (truck.css) ที่ต่างอยู่ใน bi.css
  *
- * ของที่ต้องเบิกจาก QA (qa: true) อยู่บนสุดในกรอบหนา หัวดำ เบิกจาก QA อย่าหยิบของใหม่ · รหัสเหมือนของใหม่ ป้ายต้องบอกเอง · ขึ้นแผ่นต่อไป หัวของช่องตามไปด้วย
+ * ของที่ต้องเบิกจาก QA / Return (qa: true / 'RT') อยู่บนสุดในกรอบหนา หัวดำ เบิกจาก QA อย่าหยิบของใหม่ · รหัสเหมือนของใหม่ ป้ายต้องบอกเอง · ขึ้นแผ่นต่อไป หัวของช่องตามไปด้วย
  * ป้าย: กล่องที่เท่าไรกับขนาดกล่องที่บังคับตัวใหญ่สุด · ของแถมที่ไฟล์ไม่บอกขนาด = เว้นช่องให้เขียน · รายการเรียง รหัส ชื่อ จำนวน มีเส้นตาราง
  *   แผ่นต่อใช้เลขกล่องและ QR เดิม ไม่พิมพ์ที่อยู่กับยอดเงินซ้ำ · เก็บเงินปลายทางพิมพ์ยอดที่กล่อง 1 กล่องเดียว คนขับจะได้ไม่เก็บซ้ำ
  */
@@ -23,9 +23,9 @@
       '<path fill="' + k + '" fill-rule="evenodd" d="M99 156h5l3.1 12v-12h3.7v23h-4.6l-3.6-14v14H99zM204 156h5.3l3.9 23h-3.9l-.8-4.6h-4l-.8 4.6H200zM205 171h2.9l-1.4-9z"/></svg>';
   }
 
-  /** แถวในตาราง: ของ QA ก่อน แล้วค่อยของปกติ */
-  const head = (qa) => '<tr class="' + (qa ? 'qh' : 'nh') + '"><td colspan="3">' + (qa ? '<b>เบิกจาก QA</b><span>อย่าหยิบของใหม่</span>' : 'ของปกติ') + '</td></tr>', row = (x) => '<tr' + (x.qa ? ' class="q1"' : '') + '><td><code>' + esc(x.s || '–') + '</code></td><td><p>' + esc(x.n) + '</p></td><td>' + (x.q || '?') + '</td></tr>';
-  function rows(l) { const a = l.filter((x) => x.qa), b = l.filter((x) => !x.qa); return (a.length ? head(true) + a.map(row).join('') + (b.length ? head(false) : '') : '') + b.map(row).join(''); }
+  /** แถวในตาราง: ของ QA ก่อน ต่อด้วยของ Return แล้วค่อยของปกติ */
+  const head = (qa) => '<tr class="' + (qa ? 'qh' : 'nh') + '"><td colspan="3">' + (qa ? '<b>เบิกจาก ' + G.ScanRead.sayOf(qa) + '</b><span>อย่าหยิบของใหม่</span>' : 'ของปกติ') + '</td></tr>', row = (x) => '<tr' + (x.qa ? ' class="q1"' : '') + '><td><code>' + esc(x.s || '–') + '</code></td><td><p>' + esc(x.n) + '</p></td><td>' + (x.q || '?') + '</td></tr>';
+  function rows(l) { const a = [true, 'RT'].map((k) => [k, l.filter((x) => x.qa === k)]).filter((g) => g[1].length), b = l.filter((x) => !x.qa); return a.map((g) => head(g[0]) + g[1].map(row).join('')).join('') + (a.length && b.length ? head(false) : '') + b.map(row).join(''); }
 
   function label(u, p, n, o) {
     const all = p.box[n - 1], z = p.z[n - 1], soft = B().soft(all), notes = u.notes.join(' / ');

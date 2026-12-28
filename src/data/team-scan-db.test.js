@@ -142,7 +142,7 @@ describe('เรื่องเดียวกันสองทาง', () => {
 
 it('สุ่ม 120 รอบ รอบละ 25 เหตุการณ์ จาก 3 เครื่อง + โหลดไฟล์แทรก — ผลเท่ากันทุกก้าว', async () => {
   let s = 99; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), pick = (a) => a[R(a.length)];
-  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL', 'PIL#QA'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
+  const ids = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z5#2'], sku = ['BED5', 'BED6', 'PIL', 'PIL#QA', 'PIL#RT'], K = C.KINDS.concat('ok ok ok ok ok ok open open open done done done take take hand hand restore restore reset'.split(' ')), ST = [['a', 'โต๊ะ 1'], ['b', 'PDA 2'], ['c', 'PDA 3']];
   const file = () => ids.filter(() => R(5)).map((id) => L(id, { [pick(sku)]: 1 + R(2), [pick(sku)]: 1 + R(2) }, { code: id.split('#')[0], so: id.startsWith('Z5') ? 'Z5' : 'SO-' + id, car: id.startsWith('Z5') ? 'Business Idea' : id === 'Z4' ? 'Best' : 'KEX', lab: id.startsWith('Z5') ? 'กล่อง ' + (id.split('#')[1] || 1) + '/2' : '', multi: id === 'Z6', st: pick(['wait', 'wait', 'wait', 'cancel', 'post']), to: pick(['', '2026-12-01', '2027-01-15']), note: pick(['', 'ก']) }));
   await load(file()); const seen = {}; let lets = 0;
   for (let i = 0; i < 120; i++) {
@@ -289,7 +289,7 @@ describe('ใบหยิบของ (team_v30_scan_pick)', () => {
     expect((await sync([])).rev).toBe(v);
   });
   it('สุ่ม 80 ก้าว: ออกใบ ยกเลิกใบ คืนของ สลับกับตรวจ ยกเลิก โหลดไฟล์ — ผลเท่ากันทุกก้าว และยอดที่ออกไม่เกินของในใบ', async () => {
-    let s = 5; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), ids = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], sku = ['BED5', 'PIL', 'PIL#QA'], hit = {}, mine = [];
+    let s = 5; const R = (n) => Math.floor((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 * n), ids = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'], sku = ['BED5', 'PIL', 'PIL#QA', 'PIL#RT'], hit = {}, mine = [];
     for (let i = 0; i < 80; i++) {
       uid = [HEAD, LEAD, STAFF][R(3)]; const k = R(6), id = ids[R(5)]; let r;
       if (!i || k === 0) r = await load(ids.map((x) => L(x, { [sku[R(3)]]: 1 + R(3), [sku[R(3)]]: 1 + R(3) }, { st: R(6) ? 'wait' : 'cancel' })));
@@ -456,10 +456,15 @@ describe('หน้าออเดอร์ + วางไฟล์ (team_v32_or
   });
 });
 
-describe('ของที่ต้องเบิกจากทีม QA (team_v39_qa)', () => {
+describe('ของที่ต้องเบิกจากทีม QA / กอง Return (team_v39_qa, team_v40_return)', () => {
   it('ของที่เบิกจาก QA (รหัส#QA): นับแยกจากของใหม่ · ชื่อสินค้าอยู่ที่รหัสเดิม ไม่เกิดสินค้าใหม่ · ออเดอร์เดิมกลับมาในเลขใบใหม่ยังจับได้', async () => {
     let r = await load([L('KQA1', { PIL: 1, 'pil#qa': 2 }, { so: 'SO-QA' })], { names: { PIL: 'หมอน B', 'BED6#QA': 'ชื่อผิดที่' } }); expect(lab(r, 'KQA1').items).toEqual([{ s: 'PIL', q: 1 }, { s: 'PIL#QA', q: 2 }]); expect(r.items.filter((x) => /#/.test(x.sku))).toEqual([]);
     r = await sync([ev('open', 'KQA1'), ev('ok', 'KQA1', { s: 'PIL#QA', n: 2 }), ev('ok', 'KQA1', { s: 'PIL#QA' }), ev('ok', 'KQA1', { s: 'PIL' }), ev('done', 'KQA1')]); expect(r.res.map((x) => x.no || '')).toEqual(['', '', 'over', '', '']); expect(lab(r, 'KQA1').got).toEqual({ PIL: 1, 'PIL#QA': 2 });
     await load([L('KQA2', { PIL: 3 }, { so: 'SO-QA' })]); expect(lab(await sync([]), 'KQA2').re).toMatchObject({ st: 'done' });
+  });
+  it('ของที่เบิกจาก Return (รหัส#RT): กติกาเดียวกัน · รหัสเดียวกันสามกองในใบเดียวไม่ปนกัน · หยิบของใหม่มาแทนลงบันทึกแล้วรู้ชื่อ', async () => {
+    let r = await load([L('KRT1', { PIL: 1, 'pil#rt': 2, 'PIL#QA': 1 }, { so: 'SO-RT' })], { names: { 'BED6#RT': 'ชื่อผิดที่' } }); expect(lab(r, 'KRT1').items).toEqual([{ s: 'PIL', q: 1 }, { s: 'PIL#QA', q: 1 }, { s: 'PIL#RT', q: 2 }]); expect(r.items.filter((x) => /#/.test(x.sku))).toEqual([]);
+    r = await sync([ev('open', 'KRT1'), ev('item', 'KRT1', { s: 'PIL', x: { want: 'PIL#RT' } }), ev('ok', 'KRT1', { s: 'PIL#RT', n: 2 }), ev('ok', 'KRT1', { s: 'PIL#RT' }), ev('ok', 'KRT1', { s: 'PIL#QA' }), ev('ok', 'KRT1', { s: 'PIL' }), ev('done', 'KRT1')]); expect(r.res.map((x) => x.no || '')).toEqual(['', '', '', 'over', '', '', '']); expect(lab(r, 'KRT1').got).toEqual({ PIL: 1, 'PIL#QA': 1, 'PIL#RT': 2 });
+    await load([L('KRT2', { PIL: 4 }, { so: 'SO-RT' })]); expect(lab(await sync([]), 'KRT2').re).toMatchObject({ st: 'done' });
   });
 });

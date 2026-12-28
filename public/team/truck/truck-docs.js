@@ -5,7 +5,7 @@
  * TruckDocs.qr(ข้อความ) → SVG ของ QR (ต้องโหลด QRCode แล้ว) · TruckDocs.fit(กล่อง) ย่อตัวหนังสือในป้ายให้พอดีใบ ไม่มีรายการไหนถูกตัดหาย
  *
  * ป้าย: หน้าตาเหมือน Picklist ของแอปเดิม (transport-docs/) น้องหยิบมาชินแล้ว ทุกอย่างอยู่ที่เดิม · QR = เลขออเดอร์ (จอยิงตรวจเลือกใบจากของชิ้นแรกเอง)
- *   ต่างจากเดิมแค่: ตัวหนังสือของรายการใหญ่จนเต็มใบ · เลขชิ้นนับทั้งออเดอร์ · บอกจุดส่งกับใบอื่นของออเดอร์เดียวกัน · ที่อยู่ไม่ถูกตัด · ของที่ต้องเบิกจาก QA (qa: true) มีป้ายในแถวและแถบดำท้ายใบ
+ *   ต่างจากเดิมแค่: ตัวหนังสือของรายการใหญ่จนเต็มใบ · เลขชิ้นนับทั้งออเดอร์ · บอกจุดส่งกับใบอื่นของออเดอร์เดียวกัน · ที่อยู่ไม่ถูกตัด · ของที่ต้องเบิกจาก QA / Return (qa: true / 'RT') มีป้ายในแถวและแถบดำท้ายใบ
  * ใบงานคนรถ: 1 คัน 1 ชุด หัวใบซ้ำทุกแผ่น แผ่นหลุดก็ยังรู้ว่าของคันไหน · ชื่อทีมเป็นกรอบหนา ไม่ใช่พื้นดำ (พื้นดำหายเมื่อไม่ได้ติ๊กพิมพ์พื้นหลัง)
  * ใบเซ็นรับ: ไม่มีเบอร์กับที่อยู่ เพราะลูกค้าทุกบ้านเห็นใบเดียวกันตอนเซ็น
  */
@@ -21,17 +21,18 @@
 
   /** ชื่อรถเขียนเหมือนในไฟล์ของโลจิส: คัน5 .ชื่อคนขับ */
   const carText = (c) => (c.no === null ? c.say : 'คัน' + c.no + (c.who ? ' .' + c.who : '')), dmy = (d) => d.split('-').reverse().join('/');
-  /** แถบดำท้ายป้าย: รหัสกับบาร์โค้ดของ QA เหมือนของใหม่ทุกตัว ป้ายต้องบอกเอง */
-  const band = () => '<div class="qb"><b>มีของเบิกจาก QA</b><span>อย่าหยิบของใหม่</span></div>';
+  const from = (f) => G.ScanRead.sayOf(f);
+  /** แถบดำท้ายป้าย: รหัสกับบาร์โค้ดของ QA / Return เหมือนของใหม่ทุกตัว ป้ายต้องบอกเอง */
+  const band = (L) => '<div class="qb"><b>มีของเบิกจาก ' + [true, 'RT'].filter((k) => L.some((x) => x.qa === k)).map(from).join(' และ ') + '</b><span>อย่าหยิบของใหม่</span></div>';
 
   function label(l, o) {
     const cars = l.cars.map((k) => o.cars[k]).filter(Boolean), t = cars[0], stop = cars.length === 1 ? t.stops.find((s) => s.orders.some((u) => u.so === l.so)) : null, bed = l.kind === 'bed', L = bed ? [l.item] : l.items;
     const kind = !bed ? 'ของแถม' : isBed(l.item.n) ? 'ที่นอน' : 'สินค้า', more = [cars.length > 1 && cars.length + ' คันไปด้วยกัน', stop && 'จุดส่ง ' + stop.no + '/' + t.stops.length, bed ? l.gifts && 'มีของแถมอีกใบ' : l.beds && 'มีสินค้าอีก ' + l.beds + ' ชิ้น'].filter(Boolean);
-    const row = (x) => { const z = bed ? sized(x.n) : { n: x.n, z: '' }; return '<div class="r"><p><span>' + esc(z.n) + '</span>' + (x.s ? ' <code>(' + esc(x.s) + ')</code>' : '') + (z.z ? ' <em>' + z.z + ' ฟุต</em>' : '') + '</p>' + (x.qa ? '<i>เบิก QA</i>' : '') + '<b>×' + (bed ? 1 : x.q || '?') + '</b></div>'; };
+    const row = (x) => { const z = bed ? sized(x.n) : { n: x.n, z: '' }; return '<div class="r"><p><span>' + esc(z.n) + '</span>' + (x.s ? ' <code>(' + esc(x.s) + ')</code>' : '') + (z.z ? ' <em>' + z.z + ' ฟุต</em>' : '') + '</p>' + (x.qa ? '<i>เบิก ' + from(x.qa) + '</i>' : '') + '<b>×' + (bed ? 1 : x.q || '?') + '</b></div>'; };
     return '<section class="tk-lb pl ' + l.kind + '"><div class="tp"><div class="nm"><small>Picklist ' + kind + '</small><b>' + esc(cars.length ? cars.map(carText).join(' / ') : 'ไม่ระบุรถ') + '</b></div><em>' + (bed ? 'BED' : 'GIFT') + '</em><div class="qr">' + (o.qr ? o.qr(l.so) : '') + '</div>' +
       '<div class="so"><b>Order: ' + esc(l.so) + '</b>' + (l.n > 1 ? '<i>' + l.i + '/' + l.n + '</i>' : '') + '<strong>' + esc(l.at) + (/^\d{2}\.\d{2}$/.test(l.at) ? 'น' : '') + '</strong></div><div class="sb">' + dmy(o.day) + (l.sup ? ' | Sup: ' + esc(l.sup) : '') + more.map((x) => ' <b>' + esc(x) + '</b>').join('') + '</div></div>' +
       '<div class="cu"><div><span>ลูกค้า</span><b>' + esc(l.cust) + '</b></div><div><span>ที่อยู่</span><b>' + esc(l.addr) + '</b></div></div>' +
-      '<div class="it' + (bed ? ' one' : '') + '"><small>' + (bed ? 'รายการสินค้า' : 'ของแถม') + '</small>' + L.map(row).join('') + '</div>' + (L.some((x) => x.qa) ? band() : '') + (o.no ? '<div class="no">#' + String(o.no).padStart(4, '0') + '</div>' : '') + '</section>';
+      '<div class="it' + (bed ? ' one' : '') + '"><small>' + (bed ? 'รายการสินค้า' : 'ของแถม') + '</small>' + L.map(row).join('') + '</div>' + (L.some((x) => x.qa) ? band(L) : '') + (o.no ? '<div class="no">#' + String(o.no).padStart(4, '0') + '</div>' : '') + '</section>';
   }
 
   /** ของน้อยตัวใหญ่ ของเยอะย่อทีละนิดจนพอดี ถึงขนาดที่ยังอ่านออกแล้วยังล้น ให้ชื่อเหลือบรรทัดเดียว รหัสกับจำนวนอยู่ครบเสมอ */
@@ -50,7 +51,7 @@
   function job(t, o) {
     const R = T(), edc = R.machines(t), door = R.spots(t, (s) => s.door), box = (h, v) => '<div><small>' + h + '</small><b>' + v + '</b></div>';
     const rows = (s) => { let n = 0; const all = s.orders.reduce((a, u) => a.concat(u.beds.map((x) => ({ x, u })), u.gifts.map((x) => ({ x, u, g: true }))), []);
-      return all.map((r) => '<tr' + (r.g ? ' class="g"' : '') + '><td class="r">' + (++n) + '</td><td class="c">' + esc(r.u.so) + '</td><td class="c">' + esc(r.x.s || '–') + '</td><td>' + (r.g ? 'แถม ' : '') + esc(r.x.n) + (r.x.qa ? ' <b class="qa">เบิก QA</b>' : '') + '</td><td class="q">' + (r.x.q || '?') + '</td><td class="k"><i></i></td><td class="k"><i></i></td></tr>').join(''); };
+      return all.map((r) => '<tr' + (r.g ? ' class="g"' : '') + '><td class="r">' + (++n) + '</td><td class="c">' + esc(r.u.so) + '</td><td class="c">' + esc(r.x.s || '–') + '</td><td>' + (r.g ? 'แถม ' : '') + esc(r.x.n) + (r.x.qa ? ' <b class="qa">เบิก ' + from(r.x.qa) + '</b>' : '') + '</td><td class="q">' + (r.x.q || '?') + '</td><td class="k"><i></i></td><td class="k"><i></i></td></tr>').join(''); };
     return '<table class="tk-a4">' + top(t, o, 'ใบงานคนรถ') + '<tbody><tr><td><div class="sum">' + box('สินค้า', R.total(t.stops, 'beds') + ' ชิ้น') + box('ของแถม', R.total(t.stops, 'gifts') + ' ชิ้น') + box('เก็บเงินหน้าบ้าน', door.length ? 'จุด ' + door.join(', ') : 'ไม่มี') + box('เบิกเครื่องรูดบัตร', edc.length ? edc.map((x) => esc(x.c) + ' (จุด ' + x.at.join(', ') + ')').join(' · ') : 'ไม่มี') + '</div></td></tr>' +
       t.stops.map((s) => '<tr class="st"><td><div class="sh"><i>' + s.no + '</i><b>' + esc(s.cust) + '</b><strong>' + (s.at ? esc(s.at) + ' น.' : 'ไม่มีเวลานัด') + '</strong></div>' + (s.joint.length ? '<p class="jt">ไปด้วยกันกับ ' + esc(s.joint.join(', ')) + '</p>' : '') +
         '<p class="ph">โทร <b>' + (esc(s.phones.join('  /  ')) || 'ไม่มีเบอร์') + '</b></p><p>' + (esc(s.addr) || 'ไม่มีที่อยู่') + '</p>' +

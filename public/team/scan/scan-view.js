@@ -48,13 +48,13 @@
 
   /* ชื่อซ้ำหลายรหัส (ไฟล์ไม่บอกไซซ์) ต่อเลขท้ายรหัสให้แยกออก */
   const tail = (db, sku) => { const z = C.twin(db, sku); return z ? '…' + z : ''; };
-  const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : '') + (C.qa(sku) ? ' (ของ QA)' : ''); };
-  /** ของที่ต้องเบิกจากทีม QA บาร์โค้ดเหมือนของใหม่ จึงติดป้ายไว้ทุกที่ที่ขึ้นชื่อ */
-  const qt = (s) => (C.qa(s) ? '<em class="sc-qa">ของ QA</em>' : '');
+  const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : '') + (C.src(sku) ? ' (ของ ' + C.srcn(sku) + ')' : ''); };
+  /** ของที่ต้องเบิกจากทีม QA / กอง Return บาร์โค้ดเหมือนของใหม่ จึงติดป้ายไว้ทุกที่ที่ขึ้นชื่อ */
+  const qt = (s) => (C.src(s) ? '<em class="sc-qa">ของ ' + C.srcn(s) + '</em>' : '');
   /** รหัสสินค้าไว้เทียบกับป้ายบนของ 4 ตัวท้ายตัวหนา · ของพิเศษไม่มีรหัส = '' · x = ต่อท้ายเมื่อมีรหัส */
   const sku = (s, x) => { s = s && C.plain(s); return !s || C.bare(s) ? '' : '<code class="sc-sku">' + esc(s.slice(0, -4)) + '<var>' + esc(s.slice(-4)) + '</var></code>' + (x || ''); };
-  const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (C.qa(s) ? ' ' + qt(s) : ''); };
-  const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (C.qa(s) ? '<br>' + qt(s) : ''); };
+  const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (C.src(s) ? ' ' + qt(s) : ''); };
+  const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (C.src(s) ? '<br>' + qt(s) : ''); };
   const cut = (n) => (n > 6);
 
   /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
@@ -126,7 +126,7 @@
   function buttons(db, st, v, o) {
     const u = C.cur(db, st), b = [], btn = (a, t, c) => b.push('<button type="button" class="btn big' + (c ? ' ' + c : '') + '" ' + a + '>' + t + '</button>');
     if (st.lock) return '<div class="sc-btns"><button type="button" class="sc-go" data-scan="CMD-GO">เอาออกแล้ว</button></div>';
-    if (v.k === 'ask') return '<div class="sc-btns ask"><button type="button" class="sc-go" data-act="qa" data-v="1">ใช่ ของ QA</button><button type="button" class="sc-go no" data-act="qa">' + (v.mix ? 'ไม่ใช่ เป็นของใหม่' : 'ไม่ใช่ หยิบผิด') + '</button></div>';
+    if (v.k === 'ask') { const two = v.src.length > 1; return '<div class="sc-btns ask' + (two ? ' t3' : '') + '">' + v.src.map((k) => '<button type="button" class="sc-go" data-act="qa" data-v="' + k + '">' + (two ? '' : 'ใช่ ') + 'ของ ' + C.SRC[k] + '</button>').join('') + '<button type="button" class="sc-go no' + (v.mix ? ' nw' : '') + '" data-act="qa">' + (v.mix ? (two ? 'ของใหม่' : 'ไม่ใช่ เป็นของใหม่') : two ? 'ไม่ใช่ทั้งสอง หยิบผิด' : 'ไม่ใช่ หยิบผิด') + '</button></div>'; }
     if (st.pend) { btn('data-scan="CMD-GO"', 'ไม่วางแล้ว'); return '<div class="sc-btns">' + b.join('') + '</div>'; }
     if (v.take) btn('data-act="take" data-id="' + esc(v.take) + '"', 'เอามาทำต่อที่นี่', 'pri');
     if (v.tick) btn('data-act="tick" data-id="' + esc(v.tick) + '"', 'ใส่แล้ว ปิดกล่อง', 'pri');

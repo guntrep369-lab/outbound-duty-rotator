@@ -165,15 +165,20 @@ describe('แก้ชนกัน และใครแก้ได้', () => 
   it('ข้อมูลแก้มือผิดรูป ฐานไม่รับทั้งก้อน', async () => { for (const ed of [{ f: { bad: 'x' }, x: [] }, { f: { i: 'x'.repeat(41) }, x: [] }, { f: {}, x: [1] }, 'x', { f: [], x: [] }]) expect((await oload({ edit: true, ords: [{ car: 'KEX', so: 'E4', day, ed }] })).err, JSON.stringify(ed)).toBeTruthy(); });
 });
 
-describe('เบิกจาก QA: กดที่หน้าออเดอร์ (โลจิสไม่ได้พิมพ์มาในไฟล์)', () => {
-  const Q = '#QA', at = (F, s) => F.L.findIndex((x) => x.s === s), H2 = { ...H, name: (s) => H.name(C.plain(s)) + (C.qa(s) ? ' (ของ QA)' : '') }, tap = (s, one) => (F) => E.flip(F, at(F, s), H2, one);
+describe('เบิกจาก QA / Return: เลือกที่หน้าออเดอร์ (โลจิสไม่ได้พิมพ์มาในไฟล์)', () => {
+  const Q = '#QA', RT = '#RT', at = (F, s) => F.L.findIndex((x) => x.s === s), H2 = { ...H, name: (s) => H.name(C.plain(s)) + (C.src(s) ? ' (ของ ' + C.srcn(s) + ')' : '') };
+  const tap = (s, one, k = 'QA') => (F) => { E.from(F, at(F, s), H2, C.src(s) === k ? '' : k); if (one) E.only(F, at(F, C.tag(s, k)), H2); };
   it('KEX: ทั้งแถวหรือแค่ 1 ชิ้น บอกก่อนบันทึก · วางไฟล์เดิมซ้ำคงที่กด · ไฟล์พิมพ์ QA มาเองตรงกัน = ไม่ต้องจำต่อ · กดเอาออกได้', async () => {
     const F0 = tem(K('Q1', BED, 1), K('Q1', PIL, 3)); await drop(F0); let p = await save('Q1', (F) => { tap(BED)(F); tap(PIL, true)(F); }); expect(p.say).toEqual([N[BED] + ' เบิกจาก QA', N[PIL] + ' เบิกจาก QA 1 ชิ้น']); expect(its('Q1')).toEqual([[BED + Q, 1], [PIL + Q, 1], [PIL, 2]]);
     expect(Object.keys(S.P).filter((k) => /#/.test(k))).toEqual([]); let r = await drop(F0); expect([r.z.kept, r.s.chg]).toEqual([['Q1'], []]); expect(its('Q1')).toEqual([[BED + Q, 1], [PIL + Q, 1], [PIL, 2]]);
-    r = await drop(tem(K('Q1', BED, 1, { หมายเหตุ: 'เบิก QA' }), K('Q1', PIL, 2), K('Q1', PIL, 1, { หมายเหตุ: 'QA' }))); expect([r.z.kept, r.z.fresh, get('Q1').mod]).toEqual([[], [], false]); p = await save('Q1', tap(PIL + Q)); expect(p.say).toEqual([N[PIL] + ' ไม่ต้องเบิกจาก QA']); expect(its('Q1')).toEqual([[BED + Q, 1], [PIL, 3]]);
+    r = await drop(tem(K('Q1', BED, 1, { หมายเหตุ: 'เบิก QA' }), K('Q1', PIL, 2), K('Q1', PIL, 1, { หมายเหตุ: 'QA' }))); expect([r.z.kept, r.z.fresh, get('Q1').mod]).toEqual([[], [], false]); p = await save('Q1', tap(PIL + Q)); expect(p.say).toEqual([N[PIL] + ' ใช้ของใหม่ ไม่ต้องเบิกจาก QA']); expect(its('Q1')).toEqual([[BED + Q, 1], [PIL, 3]]);
+  });
+  it('Return ใช้ได้เหมือน QA · ย้ายจาก QA ไป Return · รหัสเดียวกันเบิกทั้งสองกอง · ไฟล์เดิมซ้ำคงที่เลือก', async () => {
+    const F0 = tem(K('Q5', BED, 1, { หมายเหตุ: 'เบิก QA' }), K('Q5', PIL, 3)); await drop(F0); let p = await save('Q5', tap(BED + Q, false, 'RT')); expect(p.say).toEqual([N[BED] + ' เบิกจาก Return']); expect(its('Q5')).toEqual([[BED + RT, 1], [PIL, 3]]);
+    p = await save('Q5', (F) => { tap(PIL, true)(F); tap(PIL, true, 'RT')(F); }); expect(p.say).toEqual([N[PIL] + ' เบิกจาก QA 1 ชิ้น และ Return 1 ชิ้น']); expect(its('Q5')).toEqual([[BED + RT, 1], [PIL + Q, 1], [PIL + RT, 1], [PIL, 1]]); expect((await drop(F0)).z.kept).toEqual(['Q5']); expect(its('Q5')).toHaveLength(4);
   });
   it('เปลี่ยนที่เบิกพร้อมแก้จำนวน = บอกเป็นเพิ่มกับลด · แพ็กแล้วกด = รอหัวหน้าเลือก', async () => {
-    await drop(tem(K('Q2', PIL, 2))); expect(plan('Q2', (F) => { tap(PIL, true)(F); F.L[0].q = 4; }).say).toEqual([N[PIL] + ' ×2 เป็น ×4', 'เพิ่ม ' + N[PIL] + ' (ของ QA) ×1']); await pack('TRKQ2'); await save('Q2', tap(PIL)); expect(get('Q2').need.map((n) => n.k)).toEqual(['chg']); expect(its('Q2')).toEqual([[PIL, 2]]);
+    await drop(tem(K('Q2', PIL, 2))); expect(plan('Q2', (F) => { tap(PIL, true)(F); F.L[at(F, PIL)].q = 4; }).say).toEqual([N[PIL] + ' ×2 เป็น ×4', 'เพิ่ม ' + N[PIL] + ' (ของ QA) ×1']); await pack('TRKQ2'); await save('Q2', tap(PIL)); expect(get('Q2').need.map((n) => n.k)).toEqual(['chg']); expect(its('Q2')).toEqual([[PIL, 2]]);
   });
   it('Business Idea อยู่กล่องเดิม ขนาดกล่องเดิม · รถบริษัทเปลี่ยนเฉพาะใบของชิ้นนั้น · วางไฟล์เดิมซ้ำคงที่กด', async () => {
     const b = [BH, bi('Q3', BED, 1), bi('Q3', PIL, 2, 'M')]; await drop(b); await save('Q3', tap(PIL, true)); expect(use('Q3').map((x) => [x[0], S.L.get(x[0]).items.map((i) => i.s + i.q).join('+'), x[2]])).toEqual([['Q3', BED + '1', ''], ['Q3#2', PIL + '1+' + PIL + Q + '1', 'M']]); expect((await drop(b)).z.kept).toEqual(['Q3']); expect(S.L.get('Q3#2').items).toHaveLength(2);
