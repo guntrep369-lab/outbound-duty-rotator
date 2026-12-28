@@ -94,7 +94,7 @@ describe('เทมเพลต Excel', () => {
   it('หัวตารางตรงกับที่ตัวอ่านรู้จักทุกช่อง และเป็นไฟล์เปล่า ไม่มีข้อมูลใคร', () => {
     const z = fs.readFileSync(path.join(dir, 'bi-template.xlsx')), get = (n) => { for (let i = z.lastIndexOf('PK\x01\x02'), at = z.readUInt32LE(z.lastIndexOf('PK\x05\x06') + 16); at <= i;) { const nl = z.readUInt16LE(at + 28), off = z.readUInt32LE(at + 42); if (z.toString('utf8', at + 46, at + 46 + nl) === n) { const s = off + 30 + z.readUInt16LE(off + 26) + z.readUInt16LE(off + 28), b = z.subarray(s, s + z.readUInt32LE(at + 20)); return (z.readUInt16LE(at + 10) ? zlib.inflateRawSync(b) : b).toString('utf8'); } at += 46 + nl + z.readUInt16LE(at + 30) + z.readUInt16LE(at + 32); } return ''; };
     const sheet = get('xl/worksheets/sheet1.xml'), rows = sheet.split('<row ').slice(1), cells = (r) => [...r.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]);
-    expect(get('xl/workbook.xml')).toContain('Business Idea'); expect(cells(rows[0])).toEqual(H); expect(rows.length).toBeGreaterThan(500); expect(rows.slice(1).join('')).not.toMatch(/<v>|<t[ >]/);
+    expect(sheet).toContain('<formula1>"' + globalThis.ScanCore.CARTONS.join(',') + '"</formula1>'); expect(get('xl/workbook.xml')).toContain('Business Idea'); expect(cells(rows[0])).toEqual(H); expect(rows.length).toBeGreaterThan(500); expect(rows.slice(1).join('')).not.toMatch(/<v>|<t[ >]/);
     expect(B.read([H, L('XX-1', PIL, 1, { ขนาดกล่อง: 'M', กล่องที่: 1 })], { today }).orders[0].L[0]).toMatchObject({ b: 1, z: 'M', q: 1 });
   });
 });

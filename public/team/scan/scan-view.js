@@ -49,8 +49,10 @@
   /* ชื่อซ้ำหลายรหัส (ไฟล์ไม่บอกไซซ์) ต่อเลขท้ายรหัสให้แยกออก */
   const tail = (db, sku) => { const z = C.twin(db, sku); return z ? '…' + z : ''; };
   const nm = (db, sku) => { const z = tail(db, sku); return C.prod(db, sku).n + (z ? ' ' + z : ''); };
-  const name2 = (db, sku) => { const p = C.prod(db, sku); return '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : '') + (tail(db, sku) ? ' <i class="sc-code">' + esc(tail(db, sku)) + '</i>' : ''); };
-  const two = (db, sku) => { const p = C.prod(db, sku); return esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : '') + (tail(db, sku) ? '<br><b class="sc-code">' + esc(tail(db, sku)) + '</b>' : ''); };
+  /** รหัสสินค้าไว้เทียบกับป้ายบนของ 4 ตัวท้ายตัวหนา · ของพิเศษไม่มีรหัส = '' · x = ต่อท้ายเมื่อมีรหัส */
+  const sku = (s, x) => (!s || C.bare(s) ? '' : '<code class="sc-sku">' + esc(s.slice(0, -4)) + '<var>' + esc(s.slice(-4)) + '</var></code>' + (x || ''));
+  const name2 = (db, s) => { const p = C.prod(db, s); return sku(s) + '<b>' + esc(p.base || p.n) + '</b>' + (p.size ? ' <i>' + p.size + ' ' + esc(p.unit) + '</i>' : ''); };
+  const two = (db, s) => { const p = C.prod(db, s); return sku(s) + esc(p.base || p.n) + (p.size ? '<br>' + p.size + ' ' + esc(p.unit) : ''); };
   const cut = (n) => (n > 6);
 
   /** ของไม่มีบาร์โค้ด กดแทนการยิง · หลายชิ้นในใบที่แบ่งกล่องได้ ถามก่อนว่าลงกล่องนี้กี่ชิ้น */
@@ -81,7 +83,7 @@
   /** เลขเดียวหลายใบ ยังไม่รู้ว่าใบไหน: ให้เห็นว่ามีใบอะไรบ้าง ยิงของแล้วจอเลือกเอง หรือแตะเลือกก็ได้ */
   function choices(db, ids) {
     const m = new Map(); ids.map((id) => C.byId(db, id)).filter(Boolean).forEach((u) => { const k = u.lab + C.sig(u.items), z = m.get(k); if (z) z.n++; else m.set(k, { u, n: 1 }); });
-    return '<div class="sc-pks">' + Array.from(m.values()).map((z) => '<button type="button" class="sc-pk" data-act="pick" data-id="' + esc(z.u.id) + '"><span class="sc-pg">' + z.u.items.slice(0, 3).map((i) => glyph(db, i.s)).join('') + '</span><span><b>' + esc(z.u.lab || 'ใบ') + (z.n > 1 ? ' ' + z.n + ' ใบ' : '') + '</b>' + z.u.items.slice(0, 4).map((i) => esc(nm(db, i.s)) + (i.q > 1 ? ' ×' + i.q : '')).join('<br>') + (z.u.items.length > 4 ? '<br>และอีก ' + (z.u.items.length - 4) + ' อย่าง' : '') + '</span></button>').join('') + '</div>';
+    return '<div class="sc-pks">' + Array.from(m.values()).map((z) => '<button type="button" class="sc-pk" data-act="pick" data-id="' + esc(z.u.id) + '"><span class="sc-pg">' + z.u.items.slice(0, 3).map((i) => glyph(db, i.s)).join('') + '</span><span><b>' + esc(z.u.lab || 'ใบ') + (z.n > 1 ? ' ' + z.n + ' ใบ' : '') + '</b>' + z.u.items.slice(0, 4).map((i) => sku(i.s) + esc(nm(db, i.s)) + (i.q > 1 ? ' ×' + i.q : '')).join('<br>') + (z.u.items.length > 4 ? '<br>และอีก ' + (z.u.items.length - 4) + ' อย่าง' : '') + '</span></button>').join('') + '</div>';
   }
   /** ผนังช่อง: ชิ้นที่ยังขาดเห็นชัด ชิ้นที่ลงแล้วจาง · แตะช่อง = ดูของในช่อง / เอาใบออก */
   function wall(db, st, v) {
@@ -97,13 +99,14 @@
     if (v.k === 'bad') {
       if (v.slotGot) return '<div class="sc-body"><div class="sc-cmp"><div class="no"><em>ยิงป้ายช่อง</em><span class="sc-bign">' + v.slotGot + '</span></div><div class="yes"><em>ต้องวางช่อง</em><span class="sc-bign">' + v.slot + '</span></div></div></div>';
       if (v.want) return '<div class="sc-body"><div class="sc-cmp"><div class="no"><em>ในมือ</em><span class="x">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div><div class="yes"><em>ต้องใช้</em>' + glyph(db, v.want) + '<p>' + two(db, v.want) + '</p></div></div></div>';
-      if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div class="no"><em>ในมือ</em><span class="x">' + glyph(db, v.got) + '</span><p>' + esc(nm(db, v.got)) + '</p></div></div></div>';
+      if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div class="no"><em>ในมือ</em><span class="x">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
       return '<div class="sc-body"><div class="sc-lbl">' + LABEL + '<p class="sc-code">' + esc(x ? x.code : '') + '</p>' + (x && x.so && x.so !== x.code ? '<p>' + esc(x.so) + '</p>' : '') + '</div></div>';
     }
     if (v.k === 'done' && x) {
-      const N = C.boxes(x), li = N > 1 ? x.boxes.map((b, k) => '<li><b class="bx">กล่อง ' + (k + 1) + '/' + N + '</b> ' + Object.keys(b).map((s) => esc(nm(db, s)) + ' <b>×' + b[s] + '</b>').join(', ') + '</li>') : x.items.map((i) => '<li>' + esc(nm(db, i.s)) + ' <b>×' + i.q + '</b></li>');
+      const N = C.boxes(x), li = N > 1 ? x.boxes.map((b, k) => '<li><b class="bx">กล่อง ' + (k + 1) + '/' + N + '</b> ' + Object.keys(b).map((s) => sku(s, ' ') + esc(nm(db, s)) + ' <b>×' + b[s] + '</b>').join(', ') + '</li>') : x.items.map((i) => '<li>' + sku(i.s, ' ') + esc(nm(db, i.s)) + ' <b>×' + i.q + '</b></li>');
+      const W = C.wants(x), cs = Object.keys(db.cartons).filter((k) => !W || db.cartons[k] === W);                  // ไฟล์บังคับขนาด = เหลือปุ่มขนาดนั้นปุ่มเดียว
       return (st.mode === 'wall' ? note(x.note) : '') + '<div class="sc-body"><div class="sc-fin">' + ic('box') + '<ul>' + li.join('') + '</ul></div></div>' +
-        '<div class="sc-ctn"><span>' + (C.wants(x) ? '<b>ต้องใช้กล่อง ' + esc(C.wants(x)) + '</b>' : 'กล่อง') + '</span>' + Object.keys(db.cartons).map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
+        '<div class="sc-ctn"><span>' + (W ? '<b>ต้องใช้กล่อง' + (cs.length ? '' : ' ' + esc(W)) + '</b>' : 'กล่อง') + '</span>' + cs.map((k) => '<button type="button" data-scan="' + esc(k) + '" aria-pressed="' + (x.carton === db.cartons[k]) + '">' + esc(db.cartons[k]) + '</button>').join('') + '<span class="opt">ไม่กดก็ได้ ยิงใบถัดไปได้เลย</span></div>';
     }
     if (st.mode === 'wall') { const z = v.slot && C.byId(db, st.wall[v.slot - 1]); return note(z && z.note) + '<div class="sc-body">' + wall(db, st, v) + '</div>'; }
     if (u && v.pick) return '<div class="sc-body">' + choices(db, v.pick) + '</div>';
@@ -112,7 +115,7 @@
       const m = {}; st.hand.forEach((k) => { m[k] = (m[k] || 0) + 1; });
       return '<div class="sc-body"><div class="sc-its">' + Object.keys(m).map((k) => '<div class="sc-itm"><div class="sc-gl">' + glyph(db, k) + '</div><div class="sc-nm">' + name2(db, k) + '</div><div class="sc-cnt">' + m[k] + '<small> ในมือ</small></div></div>').join('') + '</div></div>';
     }
-    if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + glyph(db, v.got) + '</span><p>' + esc(nm(db, v.got)) + '</p></div></div></div>';
+    if (v.got) return '<div class="sc-body"><div class="sc-cmp one"><div><span class="x0">' + glyph(db, v.got) + '</span><p>' + two(db, v.got) + '</p></div></div></div>';
     return '<div class="sc-body"><div class="sc-lbl">' + LABEL + (x ? '<p class="sc-code">' + esc(x.code) + '</p>' : '') + '</div></div>';
   }
 
@@ -150,5 +153,5 @@
   const cd = (s) => (C.bare(s) ? 'ไม่มีรหัส' : s);
   const what = (e) => (e.k === 'hand' && C.bare(e.s) ? 'กดใส่แล้ว' : e.k === 'newbox' && e.n ? 'ขึ้นกล่องที่ ' + e.n : EV[e.k] || e.k);
 
-  G.ScanView = { esc, stage, glyph, name2, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
+  G.ScanView = { esc, stage, glyph, name2, sku, status, bulk, put, cd, what, ic, LABEL, EV, NO, nm };
 })(typeof window !== 'undefined' ? window : globalThis);

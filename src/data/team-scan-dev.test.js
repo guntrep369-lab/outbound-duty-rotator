@@ -100,6 +100,20 @@ describe('ใบที่มีของหลายรายการบนจ�
   const V = globalThis.ScanView, K = ['A', 'B', 'C', 'D', 'E', 'F'];
   const draw = (n, last, got) => { const db = C.create({}); K.forEach((k) => C.addProduct(db, k, { n: 'ของ ' + k })); const u = C.mk({ id: 'T1', code: 'T1', car: 'KEX', st: 'open', got: got || {}, items: K.slice(0, n).map((s) => ({ s, q: 2 })) }); db.L.push(u); C.index(db); const st = C.station('s', 'PDA'); st.cur = 'T1'; const h = V.stage(db, st, { pop: 'ok' }), v = st.view; st.view = Object.assign({ k: 'ok', t: 'x', s: '' }, v, { last }); const H = V.stage(db, st, { pop: 'ok' }); return [H.match(/ของ [A-F]/g).map((x) => x.slice(-1)).join(''), H, h]; };
   it('เกิน 4 รายการ: ตัวที่เพิ่งยิงอยู่บนสุด ต่อด้วยตัวที่ยังขาด ครบแล้วอยู่ท้าย · ไม่เกิน 4 อยู่ที่เดิม', () => { expect(draw(6, 'E', { E: 1, B: 2 })[0]).toBe('EACDFB'); expect(draw(6, 'F', { F: 2 })[0]).toBe('FABCDE'); expect(draw(4, 'D', { D: 1 })[0]).toBe('ABCD'); expect(draw(6, 'E', { E: 1 })[1].match(/ now"/g).length).toBe(1); });
+  /* น้องเสริมไม่รู้จักชื่อของ เทียบเลขกับป้ายบนของแทน */
+  const kit = (items, note) => { const db = C.create({ cartons: C.CARTONS }); C.addProduct(db, 'FRE9990000053', { n: 'ผ้ารองกันเปื้อน 5 ฟุต' }); C.addProduct(db, 'FRE9990000060', { n: 'ผ้ารองกันเปื้อน 6 ฟุต' }); C.addProduct(db, 'NOSKU-ABC', { n: 'ถุงคลุม' }); const u = C.mk({ id: 'T1', code: 'T1', car: 'Business Idea', note: note || '', items }); db.L.push(u); C.index(db); const st = C.station('s', 'PDA'); return { db, st, u, go: (...l) => { l.forEach((c) => C.scan(db, st, c, Date.now())); return V.stage(db, st, {}); } }; };
+  const SK = (a, b) => '<code class="sc-sku">' + a + '<var>' + b + '</var></code>';
+  it('ทุกจอที่ขึ้นรายการมีรหัสสินค้า: รายการในใบ ของในมือ ผิดไซซ์ ของเกิน ปิดกล่อง · ของพิเศษไม่โชว์รหัสแทน', () => {
+    const x = kit([{ s: 'FRE9990000053', q: 1 }, { s: 'NOSKU-ABC', q: 1 }]), A = SK('FRE999000', '0053'), Z = SK('FRE999000', '0060'); expect([V.sku('NOSKU-ABC'), V.sku(''), V.sku('AB12', ' ')]).toEqual(['', '', SK('', 'AB12') + ' ']);
+    let h = x.go('FRE9990000060'); expect(h).toContain(Z); x.st.hand = []; x.st.view = null; h = x.go('T1'); expect(h).toContain(A + '<b>'); expect(h).not.toContain('NOSKU-ABC</'); expect(h).not.toContain('>NOSKU');
+    h = x.go('FRE9990000060'); expect(h).toContain('ในมือ'); expect(h.indexOf(Z)).toBeLessThan(h.indexOf(A)); h = x.go('CMD-GO', 'FRE9990000053', 'FRE9990000053'); expect(h).toContain('<p>' + A);
+    C.scan(x.db, x.st, 'CMD-GO', Date.now()); C.tick(x.db, x.st, 'T1', 'NOSKU-ABC', Date.now()); h = V.stage(x.db, x.st, {}); expect(h).toContain('<li>' + A + ' ผ้ารองกันเปื้อน 5 ฟุต');
+  });
+  it('ขนาดกล่อง 9 ขนาดเรียงเล็กไปใหญ่ · ไฟล์บังคับขนาด เหลือปุ่มขนาดนั้นปุ่มเดียว · ขนาดที่ไม่มีในรายการบอกเป็นตัวหนังสือ', () => {
+    const b = (h) => [...h.split('sc-ctn')[1].matchAll(/data-scan="BOX-([A-Z0-9]+)"/g)].map((m) => m[1]), P = [{ s: 'FRE9990000053', q: 1 }]; expect(C.CARTONS).toEqual(['XS', 'S', 'M', 'L', 'L1', 'L2', 'L3', 'XL', 'XL1']);
+    expect(b(kit(P).go('T1', 'FRE9990000053'))).toEqual(C.CARTONS); const x = kit(P, 'ใส่กล่อง L1 / โทรก่อน'), h = x.go('T1', 'FRE9990000053'); expect(b(h)).toEqual(['L1']); expect(h).toContain('<b>ต้องใช้กล่อง</b>'); x.go('BOX-L'); expect(x.u.carton || '').toBe(''); x.go('BOX-L1'); expect(x.u.carton).toBe('L1');
+    const y = kit(P, 'ใส่กล่อง XXL').go('T1', 'FRE9990000053'); expect(b(y)).toEqual([]); expect(y).toContain('ต้องใช้กล่อง XXL');
+  });
   it('เลื่อนเฉพาะรายการ ปุ่มล่างอยู่กับที่ · Chrome เก่าที่ไม่รู้จัก dvh ก็พอดีจอ · วาดใหม่ไม่เด้งกลับบน', () => {
     expect(css).toContain('html[data-sc-view=scan] .wms-main{min-height:0}'); css.split('\n').filter((l) => l.includes('100dvh')).forEach((l) => expect(l).toMatch(/100vh/)); expect(read('scan/scan-dev.js')).toContain("setProperty('--sc-h'"); expect(app).toContain('seat(y)');
   });

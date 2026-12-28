@@ -90,7 +90,7 @@
   }
 
   /* ══ ต้องจัดการ ══ */
-  const seg = (o) => '<span class="seg" role="group" aria-label="ขนาดกล่อง">' + A.cartons().map((z) => '<button type="button" data-a="size" data-k="' + esc(o.k) + '" data-z="' + esc(z) + '">' + esc(z) + '</button>').join('') + '</span>';
+  const seg = (o) => '<span class="seg zz" role="group" aria-label="ขนาดกล่อง">' + A.cartons().map((z) => '<button type="button" data-a="size" data-k="' + esc(o.k) + '" data-z="' + esc(z) + '">' + esc(z) + '</button>').join('') + '</span>';
   function doit(o, n) {
     const k = ' data-k="' + esc(o.k) + '"', b = (a, t, x) => btn(a, t, k + (x || '')), wait = '<span class="mu">รอคลัง</span>', head = A.lead ? '' : A.own ? '<span class="mu">รอหัวหน้า</span>' : wait, say = A.can.tell;
     switch (n.k) {

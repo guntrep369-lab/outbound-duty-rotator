@@ -567,7 +567,7 @@
         const c = {};
         if (p.trucks !== undefined) { if (Object.keys(p.trucks).length > 20 || Object.keys(p.trucks).some((k) => k.length > 40 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.trucks[k]))) throw fail('เวลารถต้องเป็นแบบ 13:00'); c.trucks = clone(p.trucks); }
         if (p.cuts !== undefined) { if (!p.cuts || typeof p.cuts !== 'object' || Array.isArray(p.cuts) || Object.keys(p.cuts).length > 20 || Object.keys(p.cuts).some((k) => k.length > 40 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.cuts[k]))) throw fail('เวลาตัดรอบต้องเป็นแบบ 13:00'); c.cuts = clone(p.cuts); }
-        if (p.cartons !== undefined) { if (!Array.isArray(p.cartons) || p.cartons.length > 8 || p.cartons.some((x) => !/^[A-Z0-9]{1,6}$/.test(x))) throw fail('ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 8 ขนาด'); c.cartons = clone(p.cartons); }
+        if (p.cartons !== undefined) { if (!Array.isArray(p.cartons) || p.cartons.length > 12 || p.cartons.some((x) => !/^[A-Z0-9]{1,6}$/.test(x))) throw fail('ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 12 ขนาด'); c.cartons = clone(p.cartons); }
         if (p.keep !== undefined) { if (!/^\d{2,3}$/.test(String(p.keep)) || +p.keep < 30 || +p.keep > 180) throw fail('เก็บได้ 30–180 วัน'); c.keep = +p.keep; }
         read(); S.rev++; Object.assign(S.conf, c); keep(); fire(); return delta(rev);
       },

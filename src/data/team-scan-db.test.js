@@ -133,7 +133,8 @@ describe('เรื่องเดียวกันสองทาง', () => {
   });
   it('ตั้งค่า ประวัติ ค้นหา', async () => {
     expect((await both((a) => a.conf({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 }, 0))).conf).toEqual({ trucks: { KEX: '13:00' }, cartons: ['S', 'M', 'L'], keep: 60 });
-    for (const bad of [{ trucks: { KEX: '25:00' } }, { cartons: ['ใหญ่'] }, { keep: 5 }, { trucks: { KEX: '' } }]) expect((await both((a) => a.conf(bad, 0))).code).toBe('P0001');
+    expect((await both((a) => a.conf({ cartons: C.CARTONS }, 0))).conf.cartons).toEqual(['XS', 'S', 'M', 'L', 'L1', 'L2', 'L3', 'XL', 'XL1']);
+    for (const bad of [{ trucks: { KEX: '25:00' } }, { cartons: ['ใหญ่'] }, { cartons: Array.from({ length: 13 }, (_, i) => 'B' + i) }, { keep: 5 }, { trucks: { KEX: '' } }]) expect((await both((a) => a.conf(bad, 0))).code).toBe('P0001');
     const s = await both(async (a) => { const o = await a.story('K001'); o.ev.forEach((e) => { if (e.x && e.x.src === 'file') delete e.id; }); return o; }); expect(s.ev.map((e) => e.k)).toContain('late'); expect(s.label.who).toBe('');
     expect((await both((a) => a.find('k00'))).length).toBe(0); expect((await both((a) => a.find('so-001'))).map((l) => l.id)).toEqual(['K001']);
   });

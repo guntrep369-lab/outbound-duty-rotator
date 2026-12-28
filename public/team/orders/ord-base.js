@@ -36,7 +36,7 @@
     const more = (r) => ['ords', 'prints', 'pdfs', 'hist', 'clips'].some((k) => (r[k] || []).length > 0);
     A.y = await G.ScanSync.open({ api: Object.assign({}, A.api, { sync: async (rev, ev) => { try { const r = await A.api.osync(rev, ev); miss = ''; return r; } catch (e) { miss = none(e) ? 'none' : ''; throw e; } } }), box: G.ScanBox.mem(), poll: own ? 45000 : 30000, extra, more,
       change: (why) => { memo = null; if (first && A.y) first = A.y.st().rev === 0; if (A.y) o.change(why); }, refuse: (l) => A.toast(l[0].t + (l[0].s ? ' ' + l[0].s : ''), null, true) });
-    A.db = A.y.db; A.now = A.y.now; A.today = () => C.dayOf(A.now()); A.conf = () => A.y.st().conf || {}; A.cartons = () => { const l = A.conf().cartons; return l && l.length ? l : ['S', 'M', 'L', 'XL']; }; A.notes = () => A.y.st().notes || [];
+    A.db = A.y.db; A.now = A.y.now; A.today = () => C.dayOf(A.now()); A.conf = () => A.y.st().conf || {}; A.cartons = () => { const l = A.conf().cartons; return l && l.length ? l : C.CARTONS; }; A.notes = () => A.y.st().notes || [];
     A.view = () => memo || (memo = G.OrdCore.build({ db: A.db, ords: A.ords, prints: A.prints, pdfs: A.pdfs, notes: A.notes(), today: A.today(), own, cust: A.can.see, list: G.OrdItem.of(A).list })); A.stale = () => { memo = null; };
     A.ready = () => A.y.st().rev > 0 || A.at > 0; A.missing = () => miss === 'none';
     /** รถออกกี่โมง (ไม่ได้ตั้ง = ใช้เวลาตัดรอบ) → [{car, t, m: เหลือกี่นาที}] รถที่ออกก่อนขึ้นก่อน */

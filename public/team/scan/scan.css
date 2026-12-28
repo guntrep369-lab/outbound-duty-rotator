@@ -9,6 +9,8 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg)}
 .pad{padding:10px 14px}p.pad{margin:0}.sp{flex:1}
 .num{font-variant-numeric:tabular-nums}
 .sc-code{font-family:var(--mono);overflow-wrap:anywhere}
+/* รหัสสินค้า: 4 ตัวท้ายหนากว่า เทียบกับป้ายบนของได้เร็ว */
+.sc-sku{font:500 .86em/1.35 var(--mono);overflow-wrap:anywhere}.sc-sku var{font-style:normal;font-weight:800;font-size:1.12em}
 .btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--wms-border2);background:var(--wms-surface);color:var(--wms-text);border-radius:10px;padding:7px 13px;cursor:pointer;min-height:40px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 .btn:hover{border-color:var(--wms-primary)}
 .btn.pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
@@ -79,9 +81,10 @@ textarea.inp{resize:vertical;font-size:15px}
 .sc-gl{display:grid;place-items:center;height:106px}.sc-gl svg{height:102px}
 html.tm-dark .sc-gl svg{background:#E2E8F0;border-radius:10px}
 .sc-nm b{display:block;font-size:27px;line-height:1.3;font-weight:600}.sc-nm i{white-space:nowrap;font-style:normal;font-size:27px;font-weight:700;line-height:1.3}
+.sc-nm .sc-sku,.sc-cmp .sc-sku,.sc-it2 .sc-sku,.sc-pk .sc-sku,.sc-many .sc-sku{display:block}.sc-nm .sc-sku{font-size:23px}
 .sc-nm small{display:block;font-size:15px;color:var(--wms-muted)}.sc-put{white-space:nowrap}
 .sc-itm.dn .sc-gl,.sc-itm.dn .sc-nm{opacity:.4}
-.sc-itm.many{gap:14px;padding:3px 0}.sc-itm.many .sc-gl{height:68px}.sc-itm.many .sc-gl svg{height:64px}.sc-itm.many .sc-nm b,.sc-itm.many .sc-nm i{font-size:21px;display:inline}
+.sc-itm.many{gap:14px;padding:3px 0}.sc-itm.many .sc-gl{height:68px}.sc-itm.many .sc-gl svg{height:64px}.sc-itm.many .sc-nm b,.sc-itm.many .sc-nm i{font-size:21px;display:inline}.sc-itm.many .sc-nm .sc-sku{font-size:18px}
 .sc-pips{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;max-width:330px}
 .sc-pip{width:42px;height:42px;border-radius:7px;border:2.5px solid var(--wms-border2);display:grid;place-items:center;color:transparent}
 .sc-pip svg{width:28px;height:28px}.sc-pip.on{background:var(--ok-s);border-color:var(--ok-s);color:#fff}
@@ -243,7 +246,7 @@ button.sc-sl{cursor:pointer}
 html.sc-wide [data-team-bar]{display:none}
 @media (min-width:1024px) and (max-height:800px){
   .sc-cmd{padding:10px 26px 8px}.sc-cmd b{font-size:38px}.sc-cmp svg{height:140px}.sc-fin>svg{width:110px;height:110px}
-  .sc-gl{height:88px}.sc-gl svg{height:84px}.n3 .sc-itm{padding:3px 0}.n3 .sc-gl{height:72px}.n3 .sc-gl svg{height:68px}.n3 .sc-nm b,.n3 .sc-nm i{font-size:23px;display:inline}.n3 .sc-pip{width:36px;height:36px}
+  .sc-gl{height:88px}.sc-gl svg{height:84px}.n3 .sc-itm{padding:3px 0}.n3 .sc-gl{height:72px}.n3 .sc-gl svg{height:68px}.n3 .sc-nm b,.n3 .sc-nm i{font-size:23px;display:inline}.n3 .sc-nm .sc-sku{font-size:19px}.n3 .sc-pip{width:36px;height:36px}
   .sc-btns .btn.big{min-height:44px;font-size:15px}.sc-stage.w .sc-cmd{min-height:148px}.sc-bign{font-size:124px!important}.sc-it2 svg{height:88px}.sc-sl{min-height:112px}.sc-tk{padding:7px 26px}
 }
 /* ── มือถือ / PDA ── */
@@ -265,7 +268,7 @@ html.sc-wide [data-team-bar]{display:none}
   .sc-scan{padding:0;gap:0}.sc-stage{border:0;border-radius:0}
   .sc-cmd{padding:10px 14px 8px;gap:10px}.sc-cmd b{font-size:29px}.sc-cmd span{font-size:16px}.sc-goin{display:none}
   .sc-body{padding:2px 14px 6px}.sc-note{margin:0 14px 4px;font-size:15px;padding:6px 10px}
-  .sc-itm{grid-template-columns:70px minmax(0,1fr) auto;gap:11px;padding:6px 0}.sc-gl{height:74px}.sc-gl svg{height:70px}.sc-nm b{font-size:17px}.sc-nm i{font-size:21px}
+  .sc-itm{grid-template-columns:70px minmax(0,1fr) auto;gap:11px;padding:6px 0}.sc-gl{height:74px}.sc-gl svg{height:70px}.sc-nm b{font-size:17px}.sc-nm i{font-size:21px}.sc-nm .sc-sku,.sc-itm.many .sc-nm .sc-sku{font-size:15px}
   .sc-itm.many .sc-gl{height:48px}.sc-itm.many .sc-gl svg{height:45px}.sc-itm.many .sc-nm b,.sc-itm.many .sc-nm i{font-size:16px}
   .sc-pips{max-width:104px;gap:5px}.sc-pip{width:30px;height:30px}.sc-pip svg{width:20px;height:20px}.sc-cnt{font-size:25px}.sc-cnt small{font-size:15px}
   .sc-cmp{gap:10px}.sc-cmp>div{min-width:0;width:min(160px,43vw);padding:9px 6px 11px;border-radius:12px}.sc-cmp.one>div{width:200px}.sc-cmp svg{height:128px}.sc-cmp p{font-size:15.5px}.sc-cmp em{font-size:16px;margin-bottom:3px}

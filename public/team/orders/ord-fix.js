@@ -12,7 +12,7 @@
 
   function create(o) {
     const { A, S } = o, tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>';
-    const seg = (n, a, l, v) => '<span class="seg" role="group">' + l.map((q) => '<button type="button" data-a="' + a + '" data-i="' + n + '" data-v="' + esc(q) + '"' + (String(v) === String(q) ? ' aria-pressed="true"' : '') + '>' + esc(q) + '</button>').join('') + '</span>';
+    const seg = (n, a, l, v) => '<span class="seg' + (a === 'size' ? ' zz' : '') + '" role="group">' + l.map((q) => '<button type="button" data-a="' + a + '" data-i="' + n + '" data-v="' + esc(q) + '"' + (String(v) === String(q) ? ' aria-pressed="true"' : '') + '>' + esc(q) + '</button>').join('') + '</span>';
     const inp = (n, f, w, t, v) => '<input class="inp' + (f === 'q' ? ' num' : ' c') + '" style="width:' + w + 'px" data-i="' + n + '" data-f="' + f + '" value="' + esc(v || '') + '" placeholder="' + t + '" aria-label="' + t + '" autocomplete="off" spellcheck="false"' + (f === 'q' ? ' inputmode="numeric"' : '') + '>';
     function cell(i, n) {
       if (i.k === 'size') return seg(n, 'size', A.cartons());

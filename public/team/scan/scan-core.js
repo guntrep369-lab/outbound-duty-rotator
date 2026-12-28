@@ -105,6 +105,8 @@
     for (let k = 3; k < sku.length; k++) { const z = sku.slice(-k); if (Array.from(N).every((x) => x === sku || !x.endsWith(z))) return z; }
     return sku;
   }
+  /** ขนาดกล่องของคลัง เล็กไปใหญ่ · ใช้เมื่อหัวหน้ายังไม่ได้ตั้งเอง */
+  const CARTONS = ['XS', 'S', 'M', 'L', 'L1', 'L2', 'L3', 'XL', 'XL1'];
   /** ขนาดกล่องที่ไฟล์บังคับ (ของแถม Business Idea) · ไม่บังคับ = '' */
   const wants = (u) => { const m = /ใส่กล่อง ([^/]+?)(?= \/ |$)/.exec((u && u.note) || ''); return m ? up(m[1]) : ''; };
   const dead = (u) => u.st === 'cancel' || u.st === 'post';
@@ -610,6 +612,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits,
+  G.ScanCore = { CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

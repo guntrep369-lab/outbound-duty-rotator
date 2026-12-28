@@ -38,7 +38,7 @@
     }
     function sizes() {
       const L = W.F.L.filter((r) => r.q), n = Math.max.apply(null, [0].concat(L.map((r) => r.b)));
-      return Array.from({ length: n }, (_, j) => { const l = L.filter((r) => r.b === j + 1); return !l.length ? '' : '<div class="row"><b class="gn">กล่อง ' + (j + 1) + '</b>' + (l.some((r) => !G.ScanRead.bed(r.n)) ? '<span class="seg" role="group" aria-label="ขนาดกล่อง ' + (j + 1) + '">' + A.cartons().map((z) => '<button type="button" data-a="ez" data-i="' + j + '" data-z="' + esc(z) + '" aria-pressed="' + (W.F.z[j] === z) + '">' + esc(z) + '</button>').join('') + '</span>' : '<span class="mu">ที่นอน ไม่ต้องใส่กล่อง</span>') + '</div>'; }).join('');
+      return Array.from({ length: n }, (_, j) => { const l = L.filter((r) => r.b === j + 1); return !l.length ? '' : '<div class="row"><b class="gn">กล่อง ' + (j + 1) + '</b>' + (l.some((r) => !G.ScanRead.bed(r.n)) ? '<span class="seg zz" role="group" aria-label="ขนาดกล่อง ' + (j + 1) + '">' + A.cartons().map((z) => '<button type="button" data-a="ez" data-i="' + j + '" data-z="' + esc(z) + '" aria-pressed="' + (W.F.z[j] === z) + '">' + esc(z) + '</button>').join('') + '</span>' : '<span class="mu">ที่นอน ไม่ต้องใส่กล่อง</span>') + '</div>'; }).join('');
     }
     function who(x) {
       const cars = W.F.T.length ? fleet(x) : [], n = W.F.S.length, f = (i, k, t, more) => '<label class="f"><span>' + t + '</span>' + (more === 'area' ? '<textarea class="inp" rows="3" data-ef="' + k + '" data-i="' + i + '">' + esc(W.F.S[i][k]) + '</textarea>' : '<input class="inp" autocomplete="off" data-ef="' + k + '" data-i="' + i + '" value="' + esc(W.F.S[i][k]) + '"' + (more || '') + '>') + '</label>';

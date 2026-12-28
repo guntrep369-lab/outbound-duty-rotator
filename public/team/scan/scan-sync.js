@@ -91,7 +91,7 @@
         mapped.forEach((c) => { if (!db.P[c]) db.bar.delete(c); }); mapped = [];
         bars.forEach((b) => { if (b.sku) { C().prod(db, b.sku); db.bar.set(b.code, b.sku); mapped.push(b.code); } });
       }
-      if (d.conf) { conf = d.conf; db.cartons = {}; (conf.cartons || ['S', 'M', 'L']).forEach((c) => { db.cartons['BOX-' + c] = c; }); }
+      if (d.conf) { conf = d.conf; db.cartons = {}; (conf.cartons || C().CARTONS).forEach((c) => { db.cartons['BOX-' + c] = c; }); }
       if (d.inbox) inbox = d.inbox;
       if (d.notes) { tells = true; if (d.full) told.clear(); d.notes.forEach((n) => told.set(n.b + n.c, n)); }
       if (d.picks) { if (d.full || !picks) picks = new Map(); d.picks.forEach((k) => picks.set(k.id, k)); }

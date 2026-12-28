@@ -150,6 +150,9 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
 .od .seg{display:inline-flex;border:1px solid var(--wms-border2);border-radius:9px;overflow:hidden}
 .od .seg button{border:0;background:var(--wms-surface);height:30px;min-width:36px;padding:0 9px;font-weight:600;border-left:1px solid var(--wms-border2)}
 .od .seg button:first-child{border-left:0}
+/* ขนาดกล่องมีหลายขนาด: เป็นปุ่มแยก ขึ้นบรรทัดใหม่ได้ */
+.od .seg.zz{flex-wrap:wrap;gap:4px;border:0;border-radius:0;overflow:visible}.od .seg.zz button,.od .seg.zz button:first-child{border:1px solid var(--wms-border2);border-radius:7px;min-width:36px;padding:0 6px}
+@media (min-width:1200px){.od .tb .seg.zz{flex-wrap:nowrap}}
 .od .seg button:hover{background:var(--wms-primary-light)}
 .od .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0F172A;color:#fff;border-radius:11px;padding:10px 12px 10px 18px;display:flex;gap:14px;align-items:center;z-index:40;box-shadow:0 12px 30px rgba(15,23,42,.3);max-width:94vw}
 .od .toast button{border:0;background:#334155;color:#fff;border-radius:7px;height:30px;padding:0 12px;font-weight:600}
@@ -283,7 +286,7 @@ body{font-family:var(--wms-font);color:var(--wms-text);background:var(--wms-bg);
 .od .im .bars{gap:5px}.od .im .bars .t{display:inline-flex;align-items:center;gap:2px;font-family:var(--mono);padding-right:2px}.od .im .bars .t button{border:0;background:none;padding:4px;display:grid;place-items:center}.od .im .bars .t svg{width:12px;height:12px}
 .od .im .seg.unsure{border-color:var(--wrn)}
 @media (max-width:760px){
-  .od .pc{display:none}.od .im .cols{grid-template-columns:1fr 1fr}.od .im .nm{width:auto}.od .im .nm .inp{border-color:var(--wms-border2);margin:4px 0;font-size:16px;min-height:42px}.od .im .seg button{height:38px;min-width:76px}.od .im .bars .t{font-size:13px;min-height:36px}.od .im .bars .t button{padding:10px}
+  .od .pc{display:none}.od .im .cols{grid-template-columns:1fr 1fr}.od .im .nm{width:auto}.od .im .nm .inp{border-color:var(--wms-border2);margin:4px 0;font-size:16px;min-height:42px}.od .im .seg button{height:38px;min-width:76px}.od .im .seg.zz button{min-width:48px}.od .im .bars .t{font-size:13px;min-height:36px}.od .im .bars .t button{padding:10px}
   .od .im .row.end{justify-content:flex-start}.od .im .mini tr{display:block;padding:8px 14px}.od .im .mini td,.od .im .mini td:first-child{display:block;width:auto;height:auto;padding:0;border:0}.od .im .mini tr+tr{border-top:1px solid var(--wms-border)}
 }
 .od .im+.im{margin-top:12px}

@@ -4690,9 +4690,9 @@ begin
     c := c || jsonb_build_object('cuts', p -> 'cuts');
   end if;
   if p ? 'cartons' then
-    if jsonb_typeof(p -> 'cartons') <> 'array' or jsonb_array_length(p -> 'cartons') > 8
+    if jsonb_typeof(p -> 'cartons') <> 'array' or jsonb_array_length(p -> 'cartons') > 12
       or exists (select 1 from jsonb_array_elements_text(p -> 'cartons') t(v) where v !~ '^[A-Z0-9]{1,6}$') then
-      raise exception 'ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 8 ขนาด' using errcode = 'P0001'; end if;
+      raise exception 'ขนาดกล่องใช้ตัวอังกฤษหรือเลข ไม่เกิน 12 ขนาด' using errcode = 'P0001'; end if;
     c := c || jsonb_build_object('cartons', p -> 'cartons');
   end if;
   if p ? 'keep' then
