@@ -233,6 +233,25 @@ button.sc-sl{cursor:pointer}
 .sc-outm{width:100%;box-sizing:border-box;max-width:1120px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom));display:grid;gap:12px}.sc-outm>div:empty{display:none}.sc-outm #x-all{display:grid;gap:12px}.sc-outm #x-all>div:empty{display:none}
 .sc-cut{margin:0;font-size:14px;color:var(--wms-muted)}.sc-cut:empty{display:none}.sc-cut b{color:var(--wms-text)}.sc-cut b.bad{color:var(--bad)}.sc-sendb .sc-warn{padding:0 0 6px}.sc-who{margin:0;max-width:320px}.sc-sendb{position:sticky;bottom:0;z-index:5;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:10px 14px}.sc-sendb .sc-row{margin:0}
 .sc-help{border:1px solid var(--wms-border);border-radius:12px}.sc-help ul{margin:0;padding:0 14px 4px 34px;line-height:1.7}.sc-help p{margin:0;padding:6px 14px 12px}
+
+/* ── แป้น ยิงไม่ติด ── ปุ่มใหญ่พอสำหรับนิ้วโป้ง ทั้งแผ่นพอดีจอ PDA ไม่ต้องเลื่อน */
+.sc-pad{touch-action:manipulation;outline:0;display:grid;gap:10px}
+.sc-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:12px;background:var(--wms-bg)}
+.sc-seg button{font:inherit;font-weight:600;font-size:16px;border:0;border-radius:9px;background:none;color:var(--wms-muted);min-height:42px;cursor:pointer}
+.sc-seg button[aria-pressed=true]{background:var(--wms-surface);color:var(--wms-text);box-shadow:0 1px 3px rgba(15,23,42,.18)}
+.sc-p4{display:flex;align-items:center;justify-content:space-between;gap:12px}.sc-p4 span{font-size:16px;font-weight:600;line-height:1.35;text-wrap:balance}.sc-p4 b{display:flex;gap:6px;flex:none}
+.sc-p4 i{font:700 30px/50px var(--wms-font);font-style:normal;width:44px;height:54px;text-align:center;border:2px solid var(--wms-border2);border-radius:10px}
+.sc-p4 i.on{border-color:var(--wms-text)}.sc-p4 i.at{border-color:var(--wms-primary);box-shadow:0 0 0 3px var(--wms-primary-light)}
+.sc-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sc-num .btn{font-size:27px;font-weight:600;min-height:60px;padding:0}.sc-num .btn.x,.sc-ph .btn.x{font-size:17px;color:var(--wms-muted)}.sc-num .btn:active{background:var(--wms-primary-light)}
+.sc-pad .sc-many .sc-sku{font-size:19px}
+.sc-pf{display:flex;gap:8px;margin-top:10px}.sc-pf .btn{flex:1;min-height:46px;padding:4px 8px;white-space:normal;line-height:1.3;text-wrap:balance}
+.sc-pb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}.sc-pb .btn{min-height:60px}.sc-pb .btn.pri{grid-column-end:span 1}
+.sc-din .sc-pq{margin:2px 0 10px;font-size:16px;color:var(--wms-muted)}.sc-pq b{display:block;font-size:21px;color:var(--wms-text)}
+.sc-ph{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.sc-ph .btn{font:700 24px var(--mono);min-height:64px}.sc-ph .btn.x{font:600 17px var(--wms-font)}.sc-ph.long{grid-template-columns:1fr}.sc-ph.long .btn{font-size:20px;min-height:52px}
+.sc-pr{border-radius:14px;padding:18px 16px;color:#fff;background:var(--bad-s)}.sc-pr.warn{background:var(--wrn-s)}.sc-pr b{display:block;font-size:25px;line-height:1.3}.sc-pr span{font-size:17px}
+.sc-pl{display:grid;gap:8px;max-height:46vh;overflow:auto}.sc-pl button{font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;border:1.5px solid var(--wms-border2);border-radius:12px;background:var(--wms-surface);color:inherit;padding:9px 14px;min-height:62px;cursor:pointer}
+.sc-pl button:hover{border-color:var(--wms-primary)}.sc-pl .sc-sku{font-size:20px}.sc-pl small{grid-row:2;color:var(--wms-muted);font-size:14px}.sc-pl .sc-tag{grid-row:1/3;grid-column:2}
+.sc-seg button:focus-visible,.sc-pl button:focus-visible{outline:2px solid var(--wms-primary);outline-offset:2px}
 .sc-toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:1200;max-width:92vw;padding:10px 18px;border-radius:12px;background:#0F172A;color:#fff;font-weight:600;opacity:0;visibility:hidden;transition:opacity .15s,transform .15s}
 .sc-toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.sc-toast.bad{background:var(--bad-s);color:#fff}
 /* จอโน้ตบุ๊กเล็กที่มีเมนูซ้าย: ชื่อของอยู่บน เลขใบอยู่ใต้ชื่อ ช่องชื่อจะได้ไม่แคบ */
@@ -276,11 +295,11 @@ html.sc-wide [data-team-bar]{display:none}
   .sc-fin{font-size:17px;gap:8px 20px}.sc-fin>svg{width:92px;height:92px}
   .sc-pks{grid-template-columns:minmax(0,1fr);gap:8px}.sc-pk{flex-direction:row;align-items:center;padding:8px 10px;gap:10px;font-size:15px}.sc-pk b{font-size:18px}.sc-pg svg{height:54px}.sc-pg svg+svg{height:32px}
   .sc-bign{font-size:104px!important}.sc-stage.w .sc-cmd{min-height:124px}.sc-cmp .sc-bign{font-size:96px!important}
-  .sc-it2{padding:6px 9px;font-size:14.5px;gap:4px;flex-direction:column;text-align:center;max-width:122px}.sc-it2 svg{height:58px}
+  .sc-it2{padding:6px 7px;font-size:14.5px;gap:4px;flex-direction:column;text-align:center;max-width:122px}.sc-it2 .sc-sku{font-size:13px;white-space:nowrap}.sc-it2 svg{height:58px}
   .sc-wall{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px 3px}.sc-sl{min-height:86px;padding:6px}.sc-sl .h span{display:none}.sc-sl .h b{font-size:23px}.sc-sl i{width:16px;height:21px}.sc-sl i svg{height:20px}.sc-sl em{font-size:13px;margin-left:0}
   .sc-ctn{padding:8px 14px}.sc-ctn button{min-width:46px;padding:0 11px}.sc-ctn .opt{font-size:14px}
   .sc-tk{padding:6px 14px;font-size:14px;gap:2px 9px}.sc-tk .sc-code{font-size:17px}.sc-tk .sc-car{font-size:16px;padding:1px 9px}.sc-tk .sib{display:none}
-  .sc-btns{padding:8px 10px;flex-wrap:nowrap}.sc-btns .btn{flex:1;min-width:0;padding:4px 6px;font-size:16px;white-space:normal;text-wrap:balance;line-height:1.25}.sc-btns:empty{display:none}
+  .sc-btns{padding:8px 10px;flex-wrap:nowrap}.sc-btns .btn{flex:1;min-width:0;padding:4px 6px;font-size:16px;white-space:normal;text-wrap:balance;line-height:1.25}.sc-btns:empty{display:none}.sc-btns:has(.btn:nth-child(5)){flex-wrap:wrap}.sc-btns:has(.btn:nth-child(5)) .btn{flex:1 0 30%;min-height:46px}
   .k-bad .sc-btns{display:flex;background:none!important}.sc-btns .sc-go{flex:1;min-height:70px}
   .k-done .sc-btns{background:none}
   .sc-sim{flex-wrap:nowrap;overflow-x:auto;border-radius:0;border-width:1px 0 0;padding:6px 8px}.sc-sim b{display:none}.sc-sim .btn{flex-shrink:0}

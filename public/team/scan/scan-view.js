@@ -128,14 +128,15 @@
     if (v.tick) btn('data-act="tick" data-id="' + esc(v.tick) + '"', 'ใส่แล้ว ปิดกล่อง', 'pri');
     if (v.one) btn('data-act="one" data-id="' + esc(v.one) + '"', 'ตรวจใบนี้เลย', 'pri');
     if (v.code && o.role !== 'staff') btn('data-act="match" data-code="' + esc(v.code) + '"', 'จับคู่บาร์โค้ดนี้', 'pri');
+    const miss = () => btn('data-act="miss"', 'ยิงไม่ติด', v.miss && !(v.code && o.role !== 'staff') ? 'pri' : '');
     if (u && v.pick) { if (!b.length) return ''; }
     else if (u) {
-      const k = bulk(u);
+      const k = !v.miss && bulk(u); if (!C.tail(u).length) miss();
       if (k) btn('data-act="many" data-k="' + esc(k.s) + '"', 'นับเอง');
-      if (u.multi && C.need(u) > 1) btn('data-scan="CMD-BOX"', 'กล่องใหม่');
-      btn('data-act="redo"', 'เริ่มใบนี้ใหม่'); btn('data-act="hold"', 'พักไว้');
-    } else if (st.hand.length) btn('data-act="drop"', 'วางของคืน เริ่มใหม่');
-    else { if (st.mode === 'wall' && v.k === 'done') btn('data-scan="CMD-GO"', 'ดูช่อง'); if (o.holds) btn('data-act="holds"', 'ใบที่พักไว้ ' + o.holds); btn('data-act="type"', 'พิมพ์เลขเอง'); }
+      if (!v.miss && u.multi && C.need(u) > 1) btn('data-scan="CMD-BOX"', 'กล่องใหม่');
+      if (!v.miss) btn('data-act="redo"', 'เริ่มใบนี้ใหม่'); btn('data-act="hold"', 'พักไว้');
+    } else if (st.hand.length) { miss(); btn('data-act="drop"', 'วางของคืน เริ่มใหม่'); }
+    else { if (st.mode === 'wall' && v.k === 'done') btn('data-scan="CMD-GO"', 'ดูช่อง'); if (o.holds) btn('data-act="holds"', 'ใบที่พักไว้ ' + o.holds); miss(); }
     return '<div class="sc-btns">' + b.join('') + '</div>';
   }
 

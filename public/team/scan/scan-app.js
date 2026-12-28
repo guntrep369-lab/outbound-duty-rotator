@@ -2,7 +2,7 @@
  * @file scan-app.js — หน้ายิงตรวจสินค้า: ต่อทุกอย่างเข้าด้วยกัน (จอยิง กล่องถาม แถบเตือน กล้อง)
  *
  * ลำดับตอนยิง: ScanKey → ScanCore.scan → ScanSnd เสียง → ScanCam ฟังเหตุการณ์ → ScanView วาดจอ → ScanSync ส่งขึ้นฐานเอง
- * ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · ดูงานทั้งวันกับวางไฟล์อยู่หน้า ../orders/ กับ ../files/ · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
+ * ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · แป้นพิมพ์แทนการยิงอยู่ใน scan-pad.js · ดูงานทั้งวันกับวางไฟล์อยู่หน้า ../orders/ กับ ../files/ · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
  * แท็บ ตรวจ กับ แยกช่อง คือจอยิงเดียวกัน (A.view = scan) ต่างกันที่ A.st.mode
  * ในเครื่อง: wms:team:scan:stn {id, name} ชื่อเครื่อง · IndexedDB wms-team-scan:<เครื่อง> คิวค้างส่ง + ใบล่าสุด + ใบไหนอยู่ช่องไหน + โฟลเดอร์วิดีโอ
  */
@@ -11,11 +11,11 @@
 
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
-  const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'รอหัวหน้า', 'ไปพัก'];
+  const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'ป้ายอ่านไม่ออก', 'รอหัวหน้า', 'ไปพัก'];
   const VIEWS = ['scan', 'pick', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, send: null, CARS, $, esc };
   const Dev = G.ScanDev; let chk = null, checking = false, safe = false, met = false;      // met = รู้แล้วว่าต่อเน็ตได้หรือไม่ได้
-  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, lastSay = '', tests = [], shelved = '';
+  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, pad = null, lastSay = '', tests = [], shelved = '';
 
   /* ══ เล็ก ๆ ══ */
   A.now = () => (A.y ? A.y.now() : Date.now());
@@ -60,11 +60,11 @@
   A.scan = function (code) { if (!mine || !A.can) return null; return react(C.scan(A.db, A.st, code, A.now())); };
   /** พิมพ์เลขเอง (บาร์โค้ดขาด / เลอะ) — จดไว้ในประวัติว่าไม่ได้ยิง */
   function byHand(f) { A.st.typed = true; try { return f(); } finally { A.st.typed = false; } }
-  const typed = (code) => byHand(() => A.scan(code));
+  A.typed = (code) => byHand(() => A.scan(code));
   function onCode(code, info) {
     if (A.view === 'test') { tests.unshift(Object.assign({ code }, info)); tests = tests.slice(0, 30); Snd.play('ok', 0); drawTest(); return; }
     const d = $('sc-dlg');
-    if (d.open) { if (sheet.look(code)) return; if (d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } A.close(); }
+    if (d.open) { if (pad.eat(code) || sheet.look(code)) return; if (!pad.on() && d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } A.close(); }
     if (A.view !== 'scan') A.go(here());                                          // เปิดหน้าอื่นค้างไว้แล้วมีคนยิง → กลับมาจอยิงให้เอง
     A.scan(code);
   }
@@ -151,7 +151,7 @@
   function setStation(n, picked) { n = String(n || '').trim().slice(0, 20); if (!n) { G.fieldErr('#sc-stnx', 'ใส่ชื่อเครื่อง'); return; } A.st.name = n; if (!A.fixed) store(STN, { id: A.st.id, name: n }); A.close(); A.paint(); if (picked && Dev.small() && !Dev.asked()) askGun(); else if (reader) reader.focus(); }
   /** ถามครั้งเดียวต่อเครื่อง เฉพาะจอเล็ก · เปลี่ยนทีหลังได้ที่ตั้งค่า */
   function askGun() { A.dlg('เครื่องนี้ใช้ทำอะไร', '<div class="sc-gun1"><button type="button" class="btn big" data-act="gun" data-on="1">ยิงอย่างเดียว<small>เปิดแอปแล้วเข้าหน้ายิงเลย ไม่มีเมนูอื่น</small></button><button type="button" class="btn big" data-act="gun" data-on="">ใช้หน้าอื่นด้วย<small>เช่นมือถือของตัวเอง</small></button></div>'); }
-  function askType() { A.dlg('พิมพ์เลขเอง', '<p class="muted">ใช้ตอนบาร์โค้ดขาดหรือเลอะ ต้องพิมพ์ให้ครบทุกตัว</p><form id="sc-tf"><input class="inp sc-code" id="sc-tv" data-typed autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="เลขบนบาร์โค้ด"><div class="sc-row"><button class="btn pri big">ตกลง</button></div></form>'); $('sc-tv').focus(); }
+  function askType() { A.dlg('พิมพ์ทั้งเลข', '<p class="muted">พิมพ์ให้ครบทุกตัว ทั้งตัวอักษรและตัวเลข</p><form id="sc-tf"><input class="inp sc-code" id="sc-tv" data-typed autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="เลขบนบาร์โค้ด"><div class="sc-row"><button class="btn pri big">ตกลง</button></div></form>'); $('sc-tv').focus(); }
   function askMany(k) {
     const u = C.cur(A.db, A.st); if (!u) return; const r = C.rem(u, k);
     A.dlg(C.bare(k) ? 'ใส่กล่องนี้กี่ชิ้น' : 'นับเอง', '<div class="sc-many"><div class="sc-gl">' + V.glyph(A.db, k) + '</div><div>' + V.sku(k) + '<b>' + esc(V.nm(A.db, k)) + '</b><span>ยังขาด ' + r + ' ชิ้น วางลงกล่องกี่ชิ้น</span></div></div><div class="sc-kp">' + Array.from({ length: Math.min(r, 12) }, (_, i) => r > 12 && i === 11 ? r : i + 1).map((n) => '<button type="button" class="btn big" data-many="' + n + '" data-k="' + esc(k) + '">' + n + '</button>').join('') + '</div>' + (r > 12 ? '<form id="sc-mf" data-k="' + esc(k) + '" class="sc-row"><input class="inp" id="sc-mv" data-typed type="number" inputmode="numeric" min="1" max="' + r + '" aria-label="จำนวนชิ้น"><button class="btn pri">ตกลง</button></form>' : ''));
@@ -200,7 +200,7 @@
   /* ══ ปุ่ม ══ */
   const ACT = {
     wake: () => { Snd.wake().then((ok) => { if (ok) Snd.play('open'); A.paint(); }); },
-    menu: () => { peek = true; A.paint(); }, stn: () => askStation(false), stnx: () => setStation($('sc-stnx').value, true), gun: (b) => { Dev.setGun(!!b.dataset.on); A.close(); A.paint(); if (reader) reader.focus(); }, check: () => { if (A.view !== 'test') A.go('test'); $('t-dev').scrollIntoView({ block: 'start' }); checkup(); }, bye: (b) => A.sure(b, () => G.TeamGate.signOut()), type: askType, hold: askHold, holds: askHolds, ack: (b) => { notes.splice(+b.dataset.i, 1); keep(); A.paint(); },
+    menu: () => { peek = true; A.paint(); }, stn: () => askStation(false), stnx: () => setStation($('sc-stnx').value, true), gun: (b) => { Dev.setGun(!!b.dataset.on); A.close(); A.paint(); if (reader) reader.focus(); }, check: () => { if (A.view !== 'test') A.go('test'); $('t-dev').scrollIntoView({ block: 'start' }); checkup(); }, bye: (b) => A.sure(b, () => G.TeamGate.signOut()), type: askType, miss: () => pad.open(), hold: askHold, holds: askHolds, ack: (b) => { notes.splice(+b.dataset.i, 1); keep(); A.paint(); },
     redo: (b) => { const u = C.cur(A.db, A.st); if (u && C.have(u)) A.sure(b, () => A.scan('CMD-REDO')); else A.scan('CMD-REDO'); },
     many: (b) => askMany(b.dataset.k), tick: (b) => { A.close(); react(C.tick(A.db, A.st, b.dataset.id, b.dataset.k || '', A.now())); }, take: (b) => react(C.take(A.db, A.st, b.dataset.id, A.now())), resume: (b) => { A.close(); byHand(() => react(C.take(A.db, A.st, b.dataset.id, A.now()))); }, pick: (b) => react(C.pick(A.db, A.st, b.dataset.id, A.now())),
     slot: askSlot, lift: (b) => { A.close(); react(C.lift(A.db, A.st, +b.dataset.n, b.dataset.w, A.now())); }, one: (b) => { const u = C.byId(A.db, b.dataset.id); A.go('scan'); if (u && A.st.mode === 'check') A.scan(u.code); }, drop: () => A.scan('CMD-REDO'), match: (b) => head.match(b.dataset.code),
@@ -223,7 +223,7 @@
   });
   D.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
-    if (f.id === 'sc-tf') { const v = $('sc-tv').value.trim(); if (!v) { G.fieldErr('#sc-tv', 'ใส่เลขก่อน'); return; } A.close(); typed(G.ScanKey.fixTh(v)); }
+    if (f.id === 'sc-tf') { const v = $('sc-tv').value.trim(); if (!v) { G.fieldErr('#sc-tv', 'ใส่เลขก่อน'); return; } A.close(); A.typed(G.ScanKey.fixTh(v)); }
     else if (f.id === 'sc-mf') { const n = +$('sc-mv').value, u = C.cur(A.db, A.st); if (!(n > 0) || n % 1) { G.fieldErr('#sc-mv', 'ใส่จำนวนเต็ม'); return; } A.close(); if (u) react(C.add(A.db, A.st, u, f.dataset.k, n, A.now(), 'hand')); }
     else head.submit(f);
   });
@@ -251,13 +251,13 @@
       change: (why) => { if (!A.y || !A.cam) return; const r = why === 'data' && mine ? C.settle(A.db, A.st, A.now()) : null; if (r) react(r); else A.paint(); if (why === 'data' && A.send) A.send.check(); },
       refuse: (l) => { notes = l.concat(notes.filter((n) => !l.some((m) => m.id === n.id))).slice(0, 20); keep(); Snd.play('warn'); A.paint(); } });
     notes = (await box.get('notes').catch(() => null)) || [];
-    A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { if (A.st.typed && ['open', 'resume', 'take', 'ok'].includes(e.k)) e.x = Object.assign({}, e.x, { typed: 1 }); on(e); bag.push(e); };
+    A.db = A.y.db; const on = A.db.on; A.db.on = (e) => { on(e); bag.push(e); };
     A.cam = G.ScanCam.create({ box, now: A.now, name: () => A.st.name, label: (id) => C.byId(A.db, id), item: (k) => C.prod(A.db, k).n, size, beep: (k) => Snd.play(k), change: () => { A.paint(); if (A.send) A.send.check(); },
       clip: (id, c) => { C.emit(A.db, A.st, A.now(), 'clip', id, { x: c }); }, scene: A.demo ? G.ScanDemo.scene() : null, demoDir: A.demo ? G.ScanDemo.dir : null, key: A.demo ? 'wms:team:demo:scan:cam:' + A.st.id : '' });
     /* มีคนขอคลิปในหน้าออเดอร์: เครื่องที่มีไฟล์ส่งขึ้นเองอยู่ข้างหลัง คนที่แพ็กไม่ต้องทำอะไร */
     const ok = () => mine && A.can && A.y.st().net === 'on'; A.send = G.ScanClip.sender({ api: A.api, asks: () => A.y.st().asks || [], cam: A.cam, me: () => A.st.id, run: (f) => A.y.run(f), ready: ok, change: () => A.paint() });
     setInterval(() => A.send.check(), 2e4); setInterval(() => { if (ok()) G.ScanClip.sweep(A.api); }, 108e5);
-    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A);
+    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A); pad = G.ScanPad.create(A);
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
     C.adopt(A.db, A.st, shelf);

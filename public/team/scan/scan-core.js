@@ -15,6 +15,7 @@
  * ของพิเศษไม่มีบาร์โค้ด (bare: รหัสแทน NOSKU-… จาก scan-read.js): ยิงไม่ได้ คนกด ใส่แล้ว (tick) จดเป็น hand · ยังไม่กด ใบไม่ครบ
  * เลขใบ: KEX / Best = Tracking · Business Idea / รถบริษัท = เลขออเดอร์ (หลายใบใช้เลขเดียวกัน เลือกใบจากของชิ้นแรกที่ยิง — via = เลขที่ยิงมา)
  * เลขที่ยิงต้องตรงทั้งตัวเท่านั้น ไม่เดา · ไม่รู้จัก = ไม่นับ ส่งให้หัวหน้าจับคู่
+ * ยิงไม่ติด: พิมพ์ 4 ตัวท้ายจากป้าย (tailItem / tailLabel) ได้ตัวเลือกมาก่อน แล้วส่งรหัสเต็มเข้า scan เหมือนยิงจริง · st.typed = พิมพ์แทนการยิง จดใน x.typed
  */
 (function (G) {
   'use strict';
@@ -188,6 +189,7 @@
     const e = { id: uid(), k, st: st ? st.id : '', sn: st ? st.name : '', t: new Date(t).toISOString() };
     if (l) e.l = l;
     ['s', 'n', 'x'].forEach((f) => { if (o[f] !== undefined && o[f] !== '') e[f] = o[f]; });
+    if (st && st.typed && ['open', 'resume', 'take', 'ok'].includes(k)) e.x = Object.assign({}, e.x, { typed: 1 });
     const u = byId(db, l), no = u ? apply(u, e) : '';
     if (no) e.no = no;
     db.ev.push(e);
@@ -266,14 +268,14 @@
     if (r.type === 'cmd') return command(db, st, r.key, t);
     if (st.lock) {
       const lp = st.lock.pend;
-      if (lp && r.type === 'slot' && r.key === lp.slot) { unlock(db, st, t); st.pend = null; return drop(db, st, byId(db, lp.id), lp.slot, lp.sku, t, true); }
+      if (lp && r.type === 'slot' && r.key === lp.slot) { unlock(db, st, t); st.pend = null; return drop(db, st, lp, t, true); }
       if (st.lock.rtype === r.type && String(st.lock.key) === String(r.key)) return unlock(db, st, t);
       return out(st, 'bad', st.lock.view, '', { loop: true, again: true });
     }
-    if (r.type === 'half') return out(st, 'warn', keep(db, st, { t: 'อ่านไม่ครบ ยิงใหม่', s: r.key }), 'ยิงใหม่');
-    if (r.type === 'double') return out(st, 'warn', keep(db, st, { t: 'อ่านติดกัน 2 ตัว', s: 'ยิงใหม่ทีละชิ้น' }), 'ยิงใหม่');
+    if (r.type === 'half') return out(st, 'warn', keep(db, st, { t: 'อ่านไม่ครบ ยิงใหม่', s: r.key, miss: 1 }), 'ยิงใหม่');
+    if (r.type === 'double') return out(st, 'warn', keep(db, st, { t: 'อ่านติดกัน 2 ตัว', s: 'ยิงใหม่ทีละชิ้น', miss: 1 }), 'ยิงใหม่');
     if (r.type === 'nolabel') { emit(db, st, t, 'nolabel', null, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ใบนี้ไม่อยู่ในไฟล์', s: r.key + ' แยกใบไว้ก่อน แจ้งหัวหน้าแล้ว', nolabel: r.key }), 'ไม่มีในไฟล์'); }
-    if (r.type === 'unknown') { emit(db, st, t, 'unknown', st.cur, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ไม่รู้จักบาร์โค้ดนี้', s: 'ยังไม่นับ ส่งให้หัวหน้าจับคู่แล้ว', code: r.key }), 'ไม่รู้จัก ยังไม่นับ'); }
+    if (r.type === 'unknown') { emit(db, st, t, 'unknown', st.cur, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ไม่รู้จักบาร์โค้ดนี้', s: 'ยังไม่นับ ส่งให้หัวหน้าจับคู่แล้ว', code: r.key, miss: 1 }), 'ไม่รู้จัก ยังไม่นับ'); }
     if (r.type === 'carton') return carton(db, st, r.key, t);
     if (st.mode === 'wall') return wallScan(db, st, r, t);
     if (r.type === 'slot') return out(st, 'warn', keep(db, st, { t: 'นี่คือป้ายช่อง', s: 'ใช้ตอนกดแยกช่องอยู่' }), '');
@@ -317,7 +319,8 @@
     st.cur = u.id; st.last = null; st.sig = sig(u.items); st.via = many || '';
     const hand = st.hand; st.hand = [];
     let res = null;
-    for (const sku of hand) { if (!cur(db, st)) break; res = item(db, st, { type: 'item', key: sku }, t); if (st.lock) return res; }
+    const ty = hand.ty || [], was = st.typed;                               // ชิ้นไหนพิมพ์ ชิ้นไหนยิง จดตามจริงทีละชิ้น
+    for (const sku of hand) { if (!cur(db, st)) break; const i = ty.indexOf(sku); if (i >= 0) ty.splice(i, 1); st.typed = i >= 0; res = item(db, st, { type: 'item', key: sku }, t); st.typed = was; if (st.lock) return res; }
     const v = curView(db, st, u); return res || out(st, 'open', v, v.pick ? v.t : left(u) + ' ชิ้น');
   }
   /** เอาใบที่เครื่องอื่นถืออยู่มาทำต่อที่นี่ (เครื่องนั้นแบตหมด / คนไปพัก) — อีกเครื่องจะขึ้นบอกเอง */
@@ -343,7 +346,7 @@
       const w = db.L.filter((x) => todo(x) && rem(x, r.key) > 0), n = w.length && w.every((x) => st.wall.includes(x.id)) ? st.wall.indexOf(w[0].id) + 1 : 0;
       if (!w.length || n) return out(st, 'warn', keep(db, st, { t: n ? 'ของช่อง ' + n : 'ไม่มีใบที่รอตัวนี้', s: n ? 'กดแยกช่องเพื่อทำต่อ' : prod(db, r.key).n, got: r.key }), n ? 'อยู่ในช่อง' : 'ไม่มีใบที่รอ');
       if (st.hand.length && !fits(db, st, [r.key]).length) return setLock(db, st, t, 'item', r, { k: 'bad', t: 'ไม่มีใบที่ใช้ของชุดนี้ด้วยกัน', s: 'เอาชิ้นล่าสุดออก', got: r.key }, 'ผิด เอาออก', { s: r.key });
-      st.hand.push(r.key); st.last = null; return out(st, 'ok', handView(db, st), 'ยิงใบ', { step: st.hand.length - 1 });
+      st.hand.push(r.key); if (st.typed) (st.hand.ty = st.hand.ty || []).push(r.key); st.last = null; return out(st, 'ok', handView(db, st), 'ยิงใบ', { step: st.hand.length - 1 });
     }
     if (rem(u, r.key) <= 0 && st.via && have(u) === 0) {                    // เลขเดียวหลายใบ: เลือกใบจากของที่หยิบ (เฉพาะใบที่ใช้เลขเดียวกัน)
       const a = twins(db, st, u).filter((x) => todo(x) && rem(x, r.key) > 0), s = a.find((x) => free(x, st)), h = a.find((x) => x.open && x.open !== st.id);
@@ -504,21 +507,48 @@
       const c = W.map((id, i) => ({ u: byId(db, id), n: i + 1 })).filter((x) => x.u && rem(x.u, r.key) > 0).sort((a, b) => left(a.u) - left(b.u) || a.n - b.n)[0];
       if (!c) return W.some(Boolean) ? wrong(db, st, null, r, t) : out(st, 'warn', idle(st, 'ยังไม่มีใบในช่อง ยิงใบก่อน'), 'ยิงใบก่อน');
       const v = { k: 'slot', t: 'ช่อง ' + c.n, s: 'วางแล้วยิงป้ายช่อง', slot: c.n, got: r.key };
-      st.pend = { sku: r.key, slot: c.n, id: c.u.id, view: v }; return out(st, 'slot', v, 'ช่อง ' + c.n);
+      st.pend = { sku: r.key, slot: c.n, id: c.u.id, view: v, typed: !!st.typed }; return out(st, 'slot', v, 'ช่อง ' + c.n);
     }
     if (r.type === 'slot') {
       const p = st.pend;
       if (!p) { const u = byId(db, W[r.key - 1]); return out(st, 'warn', { k: 'warn', t: 'ช่อง ' + r.key, s: u ? (left(u) ? 'ขาดอีก ' + left(u) + ' ชิ้น' : 'ครบแล้ว ยิงใบเพื่อปิดกล่อง') : 'ว่าง', slot: r.key }, ''); }
       if (r.key !== p.slot) { const o = setLock(db, st, t, 'slotbad', r, { k: 'bad', t: 'ผิดช่อง', s: 'ต้องช่อง ' + p.slot + ' ไม่ใช่ช่อง ' + r.key, slot: p.slot, slotGot: r.key }, 'ผิดช่อง ต้องช่อง ' + p.slot, { l: p.id, s: p.sku }); st.lock.pend = p; return o; }
-      st.pend = null; return drop(db, st, byId(db, p.id), p.slot, p.sku, t);
+      st.pend = null; return drop(db, st, p, t);
     }
     return out(st, 'warn', idle(st), '');
   }
-  function drop(db, st, u, n, sku, t, stop) {
-    emit(db, st, t, 'ok', u.id, { s: sku, n: 1, x: { slot: n } });
+  function drop(db, st, p, t, stop) {
+    const u = byId(db, p.id), n = p.slot; emit(db, st, t, 'ok', u.id, { s: p.sku, n: 1, x: p.typed ? { slot: n, typed: 1 } : { slot: n } });
     if (!left(u)) return out(st, 'done', { k: 'full', t: 'ช่อง ' + n + ' ครบ', s: 'ยิงใบในช่องเพื่อปิดกล่อง', slot: n }, 'ช่อง ' + n + ' ครบ', { stop });
     if (tail(u).length) return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' เหลือของพิเศษ', s: 'ยิงใบในช่อง แล้วกดใส่แล้ว', slot: n }, 'ช่อง ' + n + ' เหลือของพิเศษ', { stop });
     return out(st, 'ok', { k: 'put', t: 'ช่อง ' + n + ' ถูกต้อง', s: 'ขาดอีก ' + left(u) + ' ชิ้น', slot: n }, '', { step: have(u) - 1, stop });
+  }
+
+  /* ══ ยิงไม่ติด ══ พิมพ์ 4 ตัวท้ายจากป้าย แทนการยิง · ที่นี่แค่หาว่าเป็นตัวไหนได้บ้าง ยังไม่นับ */
+  const tail4 = (c, d) => { const z = String(c).replace(/\D/g, ''); return z.length >= 4 && z.slice(-4) === d; };
+  /** ของที่ตอนนี้เกี่ยวข้อง: ใบที่เปิดอยู่ / ทุกช่อง / ทุกใบที่รอ (ยิงของก่อน) */
+  function around(db, st) {
+    const u = cur(db, st), l = u ? [u] : st.mode === 'wall' ? st.wall.map((id) => byId(db, id)).filter(Boolean) : db.L.filter((x) => free(x, st));
+    return new Set(l.reduce((a, x) => a.concat(x.items.map((i) => i.s)), []));
+  }
+  const ASK = 5;
+  /** 4 ตัวท้ายซ้ำกันข้ามแบรนด์เยอะ (LNO…0001 กับ NOZ…0001) เจอตัวเดียวในใบจึงยังไม่พอ ต้องเทียบตัวหน้าด้วย
+   * → {k: none ไม่มีสินค้านี้เลย | bad มีแต่ไม่ใช่ของที่ต้องใช้ | one ใช่ตัวเดียวแน่ (sku) | ask ให้เลือกตัวหน้าที่เห็นบนป้าย (list: [{sku, t: คำบนปุ่ม}])} */
+  function tailItem(db, st, d) {
+    const W = around(db, st), hit = new Map(), etc = new Map();
+    db.bar.forEach((sku, code) => { if (bare(sku) || !tail4(code, d)) return; const m = W.has(sku) ? hit : etc; if (!m.has(sku) || code === sku) m.set(sku, code); });
+    if (!hit.size) return { k: etc.size ? 'bad' : 'none' };
+    if (hit.size === 1 && !etc.size) return { k: 'one', sku: Array.from(hit.keys())[0] };
+    const use = new Set(db.L.filter(todo).reduce((a, x) => a.concat(x.items.map((i) => i.s)), [])), az = (a, b) => (a[1] < b[1] ? -1 : 1);
+    const more = Array.from(etc).sort((a, b) => use.has(b[0]) - use.has(a[0]) || az(a, b)), all = Array.from(hit).concat(more.slice(0, Math.max(ASK - hit.size, 1))).sort(az);      // เรียงตามตัวอักษร ตำแหน่งปุ่มไม่ใบ้คำตอบ
+    const head = (c) => { const m = /^([A-Z]+)\d+$/.exec(c); return m ? m[1] : c; }, n = {}; all.forEach((x) => { const h = head(x[1]); n[h] = (n[h] || 0) + 1; });
+    return { k: 'ask', list: all.map((x) => ({ sku: x[0], t: n[head(x[1])] > 1 ? x[1] : head(x[1]) })) };
+  }
+  /** → [{code, u: ใบแรกของเลขนี้, n: กี่ใบ}] ใบที่ใช้ได้ตอนนี้ขึ้นก่อน · เทียบทั้งเลขบนใบและเลขออเดอร์ */
+  function tailLabel(db, st, d) {
+    const m = new Map(), H = st.hand.length ? fits(db, st) : [], rank = (u) => (H.includes(u) || (st.wall.includes(u.id) && !left(u)) ? 0 : todo(u) ? 1 : 2);
+    db.L.forEach((u) => { if (tail4(u.code, d) || tail4(u.so, d)) { const x = m.get(u.code); if (!x) m.set(u.code, { code: u.code, u, n: 1 }); else { x.n++; if (rank(u) < rank(x.u)) x.u = u; } } });
+    return Array.from(m.values()).sort((a, b) => rank(a.u) - rank(b.u) || (a.u.day < b.u.day ? 1 : a.u.day > b.u.day ? -1 : a.code < b.code ? -1 : 1));
   }
 
   /* ══ หัวหน้า ══ */
@@ -612,6 +642,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits,
+  G.ScanCore = { CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);
