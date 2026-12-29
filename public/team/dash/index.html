@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ภาพรวมงานส่งของ — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="../orders/orders.css">
+<link rel="stylesheet" href="dash.css">
+<!-- ภาพรวมงานส่งของ — ดูอย่างเดียว ไม่บันทึกอะไร: ลานแพ็กของแต่ละขนส่ง จะทันรถไหม ติดอยู่กี่ออเดอร์ และจอผนัง (#wall)
+     ตัวเลขมาจากหน้าออเดอร์ / ยิงตรวจ สมุดกะ ตารางกะ และส่งมอบด่วน ไม่มีตารางของตัวเองในฐาน · ไม่ใช้ข้อมูล KPI เพราะพนักงานเห็นหน้านี้ด้วย · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="dash"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="dash">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main od dsh" id="y-main" role="main" data-main>
+
+  <div class="mod-head">
+    <div class="od-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ew-load.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>ภาพรวมงานส่งของ</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ทุกช่องนับเป็นออเดอร์ ความเร็วนับเป็นใบปะหน้า ·
+            เวลาเสร็จคาดจากที่ทั้งทีมแพ็กได้ใน 60 นาทีล่าสุด โดยทำรถที่ออกก่อนให้หมดก่อน สูตรเดียวกับหน้าออเดอร์ หลังพักเที่ยงราวหนึ่งชั่วโมงอาจเตือนเกินจริง ·
+            เวลารถคือเวลาที่ตั้งไว้ แอปไม่รู้ว่ารถออกจริงกี่โมง และเมื่อวานก็เทียบกับเวลาที่ตั้งไว้ตอนนี้ ·
+            ทั้งวันรวม JST นับแบบเดียวกับหน้าสรุปรายวัน รวมใบที่ยกเลิก JST เห็นเท่าที่มีในไฟล์ ไม่ใช่ข้อมูลสด</p>
+        </div>
+      </div>
+      <span class="sp"></span>
+      <span id="o-state" class="od-state"></span>
+      <div class="y-seg" role="group" aria-label="เลือกวัน"><button type="button" data-a="day" data-k="" aria-pressed="true">วันนี้</button><button type="button" data-a="day" data-k="y" aria-pressed="false">เมื่อวาน</button></div>
+      <button type="button" id="y-wallb" class="btn" data-a="wall"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg><span>จอผนัง</span></button>
+    </div>
+  </div>
+
+  <p id="o-load" class="mu pad" role="status">กำลังโหลด…</p>
+  <div class="y-app" id="y-app" hidden><div class="y-pg">
+    <div id="y-warn"></div>
+    <section class="y-hero" aria-label="วันนี้เป็นยังไง"><div class="y-say"><div id="y-h" aria-live="polite"></div><div id="y-p"></div></div><div class="y-nums" id="y-nums"></div></section>
+    <section class="y-pn" aria-labelledby="y-t"><div class="y-pn-h"><h3 id="y-t">ลานแพ็กวันนี้</h3><div class="y-lg" id="y-lg"></div><button type="button" class="btn y-r" id="y-tabb" data-a="tab"></button></div><div class="y-dock" id="y-dock"></div><div class="y-tbw" id="y-tbl" hidden></div></section>
+    <div class="y-low"><div class="y-col y-c1"><section class="y-pn y-o1" id="y-stuck"></section><section class="y-pn y-o3" id="y-more"></section></div><div class="y-col y-c2"><section class="y-pn y-o2" id="y-all"></section><section class="y-pn y-o4" id="y-hist"></section></div></div>
+  </div></div>
+
+  <div class="y-wall" id="y-wall" tabindex="-1" hidden><div class="y-w"><header class="y-w-top"><div class="y-w-ck" id="y-wck"></div><div id="y-wsay"></div></header><div class="y-dock" id="y-wdock"></div><footer class="y-w-bot" id="y-wbot"></footer></div>
+    <div class="y-w-exit"><button type="button" class="btn" data-a="fs">เต็มจอ</button><button type="button" class="btn" data-a="unwall">ออกจากจอผนัง</button></div></div>
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+</div>
+</div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-file.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../logis/bi-read.js"></script>
+<script src="../logis/bi-demo.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-demo.js"></script>
+<script src="../orders/ord-core.js"></script>
+<script src="../orders/ord-track.js"></script>
+<script src="../orders/ord-item.js"></script>
+<script src="../orders/ord-base.js"></script>
+<script src="../../wms-pick.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../pickup/pickup-db.js"></script>
+<script src="../shiftlog/shiftlog.js"></script>
+<script src="../daily/daily-core.js"></script>
+<script src="../team-scan.js"></script>
+<script src="dash-core.js"></script>
+<script src="dash-yard.js"></script>
+<script src="dash-demo.js"></script>
+<script src="dash-app.js"></script>
+</body>
+</html>

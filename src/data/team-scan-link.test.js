@@ -110,6 +110,6 @@ describe('สมุดกะ / แท็บส่งผิด', () => {
   it('ตัวเลขจากเครื่องยิงไม่เข้าไปในความแม่นยำ', () => { expect(read('team/shiftlog/shiftlog.js')).not.toMatch(/TeamScan|scan_/); expect(html).toContain('นับแยก ไม่รวมในความแม่นยำ'); });
   it('ลิงก์ไปกลับใช้คำเดียวกันทั้งสองหน้า', () => {
     const app = read('team/orders/ord-app.js'), head = read('team/scan/scan-head.js');
-    expect(html).toContain("#find='+encodeURIComponent("); expect(app).toContain('/^#(find|in|car)=(.+)$/'); expect(html).toContain('../orders/'); expect(app).toContain('#err='); expect(head).toContain("'#err=' + encodeURIComponent("); expect(html).toContain('/^#err=/.test(location.hash)');
+    expect(html).toContain("#find='+encodeURIComponent("); expect(app).toContain('/^#(find|in|car|left|day)=(.+)$/'); expect(html).toContain('../orders/'); expect(app).toContain('#err='); expect(head).toContain("'#err=' + encodeURIComponent("); expect(html).toContain('/^#err=/.test(location.hash)');
   });
 });
