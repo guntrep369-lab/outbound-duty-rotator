@@ -29,11 +29,11 @@
   }
 
   /* ══ เปิดได้แม้ไม่มีเน็ต ══ */
-  /** ไฟล์ที่ต้องเก็บ: ที่เขียนไว้ในหน้า (src / href) + ที่หน้านี้โหลดจริง (รูป ตัวล็อกอิน ฟอนต์) */
+  /** ไฟล์ที่ต้องเก็บ: ที่เขียนไว้ในหน้า (src / href) + ที่หน้านี้โหลดจริง (รูป เสียงพูด ตัวล็อกอิน ฟอนต์) */
   function files(list, page, sdk, html) {
     const me = page.split(/[?#]/)[0].replace(/index\.html$/, ''), site = new URL('../../', me).href, out = new Set([me]);
     ((html || '').match(/(?:src|href)="[^"#?:]+"/g) || []).map((x) => new URL(x.split('"')[1], me).href).concat(list).forEach((u) => {
-      if (u.indexOf(site) === 0) { const f = u.split(/[?#]/)[0]; if (/\.(js|css|webp|png|jpg|svg|webmanifest)$/.test(f) && !/\/sw\.js$/.test(f)) out.add(f); } else if (u === sdk || u.indexOf(FONT) === 0) out.add(u);
+      if (u.indexOf(site) === 0) { const f = u.split(/[?#]/)[0]; if (/\.(js|css|webp|png|jpg|svg|mp3|webmanifest)$/.test(f) && !/\/sw\.js$/.test(f)) out.add(f); } else if (u === sdk || u.indexOf(FONT) === 0) out.add(u);
     });
     return Array.from(out);
   }
