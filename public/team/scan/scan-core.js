@@ -409,8 +409,8 @@
     n = Math.min(n, rem(u, sku)); if (n <= 0) return out(st, 'warn', openView(u), '');
     emit(db, st, t, k || 'ok', u.id, { s: sku, n });
     if (left(u) === 0) return finish(db, st, u, t);
-    const l = rem(u, sku); if (tail(u).length) return out(st, 'ok', openView(u, sku), 'เหลือของพิเศษ', { step: have(u) - 1 });
-    return out(st, 'ok', openView(u, sku), l ? 'อีก ' + l : 'เหลือ ' + left(u), { step: have(u) - 1 });
+    if (tail(u).length) return out(st, 'ok', openView(u, sku), 'เหลือของพิเศษ', { step: have(u) - 1 });
+    return out(st, 'ok', openView(u, sku), String(left(u)), { step: have(u) - 1 });          // พูดแค่เลขที่เหลือ ตรงกับเลขใหญ่บนจอ — ยาวกว่านี้โดนชิ้นถัดไปตัดก่อนถึงตัวเลข
   }
   /* กล่องที่ปิดแล้วต้องไปกองไหน — บอกทุกใบ */
   const boxes = (u) => (u.multi && u.boxes && u.boxes.length > 1 ? u.boxes.length : 1);
