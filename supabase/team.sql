@@ -4090,6 +4090,7 @@ end $$;
 --   • รายชื่อสินค้า (team_v34_items · scan_item.st = 'ok'): หัวหน้าวางไฟล์จาก ERP หรือกดเพิ่มทีละตัว ชื่อในนี้ชนะชื่อในไฟล์งานเสมอ · เปิดกันรหัสแล้ว (conf.guard) หน้าวางไฟล์แยกออเดอร์ที่มีรหัสนอกรายการไว้ให้หัวหน้ากดเพิ่ม · ไม่เก็บสต๊อก ราคา น้ำหนัก (อยู่ใน ERP) · โลจิสเพิ่มสินค้าเองไม่ได้
 --   • รูปสินค้าบนจอยิง (team_v41_pics · scan_pic): หัวหน้า / หัวหน้ากะใส่ที่หน้าสินค้า รูปเดียวใช้ได้หลายรหัส · เครื่องยิงโหลดครั้งเดียวแล้วเก็บไว้ในเครื่อง ไม่มีเน็ตก็ขึ้น · มีไว้ให้คนดู ถูกหรือผิดยังตัดสินจากบาร์โค้ด
 --   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
+--   • ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see · scan_see · หน้า orders/check.html): วางเลขแล้วเห็นแค่สถานะของเลขนั้น ไม่มีข้อมูลลูกค้า
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -5715,6 +5716,101 @@ begin
 end $$;
 revoke execute on function public.ord_inv(jsonb) from public, anon;
 grant execute on function public.ord_inv(jsonb) to authenticated;
+
+-- ── ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see) ────────────────────────────────
+-- คนที่มีลิงก์ (orders/check.html#k=รหัส) วางเลขออเดอร์หรือ Tracking แล้วเห็นเองว่าถึงไหน · ดูอย่างเดียว ไม่ต้องล็อกอิน
+--   • เห็นเฉพาะเลขที่พิมพ์มาตรงทั้งเลข: ขนส่ง วันส่ง สถานะ เวลาแพ็ก Tracking เวลานัด — ไม่มีของในใบ ชื่อ เบอร์ ที่อยู่ลูกค้า ชื่อคนในทีม และไม่มีทางดูทั้งรายการ
+--   • เก็บรหัสเต็มไว้ (ไม่ใช่ค่าแฮช) เพราะคนในทีมกับโลจิสต้องคัดลอกส่งต่อได้จากทุกเครื่อง · สร้าง เปลี่ยน ปิด = หัวหน้าเท่านั้น เปลี่ยนแล้วลิงก์เดิมใช้ไม่ได้ทันที
+create table if not exists public.scan_see_key (
+  id      boolean primary key default true check (id),
+  tok     text not null check (length(tok) between 24 and 200),
+  at      timestamptz not null default now(),
+  by      text not null default '',
+  used_at timestamptz,
+  day     date,                                                       -- นับของวันไหน
+  n       integer not null default 0,                                 -- วันนั้นมีคนกดเช็กกี่ครั้ง (ไม่นับที่หน้าเว็บดึงใหม่เอง)
+  mn      timestamptz,
+  hit     integer not null default 0                                  -- นาทีนั้นถามไปกี่เลข กันคนไล่ดูดเลข
+);
+alter table public.scan_see_key enable row level security;
+revoke all on public.scan_see_key from anon, authenticated;
+
+-- สถานะของเลขเดียว → [{so, car, k, day, …}] รอบล่าสุดก่อน · ไม่มีในระบบ = []
+--   k: wait รอแพ็ก (ok / n แพ็กไปกี่กล่อง, busy กำลังแพ็ก) · done แพ็กแล้ว (at) · stuck ติดปัญหา (why: ของหมด หาของไม่เจอ ของชำรุด | dup เลขซ้ำ | chg ของเปลี่ยนหลังแพ็ก) · data ข้อมูลไม่ครบ
+--      post เลื่อน (to) · off ยกเลิก · erp JST (มีแค่ใบงานคนรถ) · ask = ขอกลับมาส่งแล้วรอคลังรับ · pre = แจ้งไว้ก่อนไฟล์เข้า
+-- ใบไหนเป็นของรอบนี้ใช้กติกาเดียวกับ OrdCore.build (เทสต์เทียบกัน)
+create or replace function team_private.see_of(p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare d date := team_private.bkk(now()); c text := regexp_replace(p_code, '-B\d{1,2}$', ''); g record; a record; o public.scan_ord; t public.scan_note; k text; v jsonb := '[]'::jsonb;
+begin
+  for g in select y.car, y.so, max(y.day) from (
+      select l.car, coalesce(nullif(l.so, ''), l.code) so, l.day from public.scan_label l where l.code in (p_code, c) or l.so in (p_code, c) or l.id = p_code
+      union all select x.car, x.so, x.day from public.scan_ord x where x.k in ('KEX|' || c, 'Best|' || c, 'Business Idea|' || c, 'รถบริษัท|' || c)
+        and (x.hold is not null or jsonb_path_exists(x.d, '$.p[*].u.jst ? (@ == true)'))) y group by 1, 2 order by 3 desc, 1 limit 5
+  loop
+    with l as (select x.*, x.re is not null and x.st = 'cancel' held, x.st in ('wait', 'hold', 'done') or (x.st = 'post' and x.to_day <= d) live,
+        x.re ->> 'st' in ('wait', 'hold') and exists (select 1 from public.scan_label w where w.id = x.re ->> 'l' and w.st in ('cancel', 'post') and w.re is null) twin      -- ใบคู่ที่รอเลือก แต่ใบเดิมถูกยกเลิก / เลื่อนไปแล้ว
+      from public.scan_label x where x.car = g.car and (x.so = g.so or (x.so = '' and x.code = g.so))),
+    z as (select coalesce(bool_or(live and not held and st <> 'done'), false) open, max(day) filter (where live and not held and st <> 'done') last, coalesce(bool_or(held and twin is not true), false) re from l),
+    u as (select l.*, case when z.re and not z.open then l.held and l.twin is not true else l.live and not l.held and (not z.open or l.st <> 'done' or l.day >= z.last or team_private.bkk(l.at) >= z.last) end use, z.re and not z.open stop from l, z)      -- เคยส่งแล้วมีใบใหม่รอเลือก = พูดถึงใบใหม่
+    select count(*) n0, count(*) filter (where use) n, count(*) filter (where use and st = 'done') ok, coalesce(bool_or(stop), false) stop, coalesce(bool_or(use and open is not null), false) busy, coalesce(bool_or(use and st = 'hold'), false) hold,
+      coalesce(bool_or(use and chg is not null), false) chg, max(at) filter (where use and st = 'done') as at, max(why) filter (where use and st = 'hold' and why in ('ของหมด', 'หาของไม่เจอ', 'ของชำรุด')) why,
+      bool_or(st = 'post' and not held) post, max(to_day) filter (where st = 'post' and not held) to_day, coalesce(max(greatest(day, case when st = 'post' then to_day end)) filter (where use), max(day)) as day,
+      coalesce(array_agg(distinct code) filter (where code <> g.so and (use or not exists (select 1 from u q where q.use))), '{}') trk into a from u;
+    o := null; select * into o from public.scan_ord x where x.k = g.car || '|' || g.so;
+    t := null; select * into t from public.scan_note n where n.code = any (a.trk || g.so) and ((n.act = 'back' and n.st = 'ask') or (n.act <> 'back' and n.st = 'on')) order by n.act = 'back' desc, n.at desc limit 1;
+    k := case when a.n0 = 0 then case when o.hold is null then 'erp' when t.act in ('cancel', 'post') then case t.act when 'post' then 'post' else 'off' end else 'data' end
+      when a.stop then 'stuck' when a.n = 0 then case when a.post then 'post' else 'off' end when a.chg then 'stuck' when a.ok = a.n then 'done' when a.hold then 'stuck' else 'wait' end;
+    v := v || jsonb_strip_nulls(jsonb_build_object('so', g.so, 'car', g.car, 'k', k, 'day', coalesce(a.day, o.day), 'trk', case when cardinality(a.trk) > 0 then to_jsonb(a.trk) end,
+      'at', case when k = 'done' then a.at end, 'to', case when k = 'post' then coalesce(a.to_day, t.to_day) end, 'n', case when k = 'wait' and a.ok > 0 then a.n end, 'ok', case when k = 'wait' and a.ok > 0 then a.ok end, 'busy', case when k = 'wait' and a.busy then true end,
+      'why', case when k <> 'stuck' then null when a.stop then 'dup' when a.chg then 'chg' else a.why end, 'ask', case when k in ('post', 'off') and t.act = 'back' then true end,
+      'appt', case when k in ('wait', 'done', 'erp') and g.car = 'รถบริษัท' then substring(o.d #>> '{p,0,s,times,0}' from '^\d{2}\.\d{2}$') end));
+  end loop;
+  if v = '[]'::jsonb then
+    select * into t from public.scan_note n where n.code in (p_code, c) and n.st = 'on' and n.act <> 'back' and cardinality(n.ids) = 0 order by n.at desc limit 1;
+    if found then v := jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('so', t.code, 'k', case t.act when 'post' then 'post' else 'off' end, 'to', t.to_day, 'pre', true))); end if;
+  end if;
+  return v;
+end $$;
+
+-- คนในทีมกับโลจิสที่ดูสถานะได้ = ดูลิงก์ไว้คัดลอก · ส่งรหัสมา = เปิด / เปลี่ยน · '' = ปิด (หัวหน้าเท่านั้น)
+create or replace function public.scan_see_set(p_token text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v jsonb := team_private.ord_me(array['stat']); v_tok text := btrim(p_token); d date := team_private.bkk(now());
+begin
+  if v_tok is not null then
+    if (select public.team_role()) is distinct from 'head' then raise exception 'เฉพาะหัวหน้า' using errcode = '42501'; end if;
+    if v_tok = '' then delete from public.scan_see_key where id;
+    else
+      if length(v_tok) not between 24 and 200 then raise exception 'รหัสลิงก์สั้นไป' using errcode = 'P0001'; end if;
+      insert into public.scan_see_key (tok, by) values (v_tok, v ->> 'who') on conflict (id) do update set tok = excluded.tok, by = excluded.by, at = now(), used_at = null, day = null, n = 0, mn = null, hit = 0;
+    end if;
+  end if;
+  return coalesce((select jsonb_strip_nulls(jsonb_build_object('tok', s.tok, 'at', s.at, 'used', s.used_at, 'n', case when s.day = d then s.n else 0 end)) from public.scan_see_key s where s.id), '{}'::jsonb);
+end $$;
+
+-- คนที่มีลิงก์ · p ว่าง = เปิดหน้า · p = {codes: [เลข ไม่เกิน 50], auto: หน้าเว็บดึงใหม่เอง} → {now, trucks: เวลารถวันนี้, res: [{c, o: [ผลของ see_of]}]} · ไม่แตะออเดอร์เลย
+create or replace function public.scan_see(p_token text, p jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_tok text; v text[]; d date := team_private.bkk(now()); m timestamptz := date_trunc('minute', now());
+begin
+  select s.tok into v_tok from public.scan_see_key s where s.id;
+  if not found then raise exception 'ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if v_tok <> btrim(coalesce(p_token, '')) then raise exception 'ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound' using errcode = 'P0001'; end if;
+  if p is null then return jsonb_build_object('now', now(), 'res', '[]'::jsonb); end if;
+  v := team_private.scan_codes(p -> 'codes');
+  if v is null or cardinality(v) > 50 then raise exception 'วางเลขได้ครั้งละ 1–50 เลข' using errcode = 'P0001'; end if;
+  update public.scan_see_key s set used_at = case when p -> 'auto' = 'true'::jsonb then s.used_at else now() end, day = d, n = case when s.day = d then s.n else 0 end + case when p -> 'auto' = 'true'::jsonb then 0 else 1 end,
+    mn = m, hit = case when s.mn = m then s.hit else 0 end + cardinality(v) where s.id and (s.mn is distinct from m or s.hit + cardinality(v) <= 1000);      -- เซล 50 คนเปิดค้างไว้พร้อมกันก็ยังไม่ชน
+
+  if not found then raise exception 'ตอนนี้มีคนเช็กพร้อมกันเยอะ รอ 1 นาทีแล้วกดใหม่' using errcode = 'P0001'; end if;
+  return jsonb_build_object('now', now(), 'trucks', coalesce((select s.conf -> 'trucks' from public.scan_state s where s.id), '{}'::jsonb),
+    'res', (select jsonb_agg(jsonb_build_object('c', x.c, 'o', team_private.see_of(x.c)) order by x.i) from unnest(v) with ordinality x(c, i)));
+end $$;
+revoke all on function team_private.see_of(text) from public;
+revoke execute on function public.scan_see_set(text), public.scan_see(text, jsonb) from public, anon, authenticated;
+grant execute on function public.scan_see_set(text) to authenticated;
+grant execute on function public.scan_see(text, jsonb) to anon, authenticated;
 
 -- ลบข้อมูลลูกค้าทุกคืน 03:15 น. แม้วันนั้นไม่มีใครวางไฟล์ (pg_cron เปิดไว้แล้วใน team-server.sql)
 do $$

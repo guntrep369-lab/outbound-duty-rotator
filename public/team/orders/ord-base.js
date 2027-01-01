@@ -3,7 +3,7 @@
  *
  * OrdBase.open(x จาก TeamGate.ready, {change(ทำไม)}) → A
  *   ข้อมูล: A.db (ScanCore) · A.y (ScanSync) · A.ords / A.prints Map · A.pdfs · A.hist · A.view() ออเดอร์ทั้งหมด (OrdCore.build จำไว้จนกว่าข้อมูลเปลี่ยน)
- *   สิทธิ์: A.own คนในทีม · A.lead หัวหน้า / หัวหน้ากะ · A.can = {send วางไฟล์, best พิมพ์ใบ Best, bi, van, tell เลื่อน/ยกเลิก, see เห็นข้อมูลลูกค้า, fix แก้ข้อมูลออเดอร์, act งานของคลัง}
+ *   สิทธิ์: A.own คนในทีม · A.lead หัวหน้า / หัวหน้ากะ · A.can = {send วางไฟล์, best พิมพ์ใบ Best, bi, van, tell เลื่อน/ยกเลิก, see เห็นข้อมูลลูกค้า, fix แก้ข้อมูลออเดอร์, act งานของคลัง, link คัดลอกลิงก์ให้เซลเช็กเอง}
  *   ทำงาน: A.run((api, rev) => …, ข้อความสำเร็จ) → ผล | null · A.emit(k, id, o) · A.toast(t, ย้อน, แดง) · A.copy(t, ข้อความ) · A.dlg(หัว, html, กว้าง) · A.shut() · A.sure(ปุ่ม, f)
  * ชื่อ ที่อยู่ลูกค้าอยู่ในแรมเท่านั้น ไม่จดลงเครื่อง (ScanBox.mem) · โลจิสอ่านตารางตรงไม่ได้ เลยถามฐานทุก 30 วินาที
  */
@@ -24,7 +24,7 @@
   async function open(x, o) {
     const own = x.role !== 'logis', M = own ? [] : G.TeamGate.menus(), has = (m) => own || M.includes(m), staff = ['head', 'lead', 'staff'].includes(x.role), demo = x.db.mode !== 'live';
     const A = { own, demo, role: x.role, head: x.role === 'head', lead: x.role === 'head' || x.role === 'lead', name: G.TeamGate.name(), ords: new Map(), prints: new Map(), pdfs: [], hist: [], clips: null, at: 0, ic, esc, btn, $, none };
-    A.can = { send: own ? staff : has('send'), best: own ? staff : has('tag'), bi: own ? staff : has('tag'), van: own ? staff : has('truck'), tell: own ? A.lead : has('tell'), clip: own ? staff : has('clip'), act: own && staff }; A.can.see = own || A.can.send || A.can.best || A.can.van; A.can.fix = A.can.see && (own ? staff : true); A.can.print = A.can.best || A.can.van;
+    A.can = { send: own ? staff : has('send'), best: own ? staff : has('tag'), bi: own ? staff : has('tag'), van: own ? staff : has('truck'), tell: own ? A.lead : has('tell'), clip: own ? staff : has('clip'), act: own && staff, link: own ? staff : has('stat') }; A.can.see = own || A.can.send || A.can.best || A.can.van; A.can.fix = A.can.see && (own ? staff : true); A.can.print = A.can.best || A.can.van;
     A.st = C.station('o-' + C.uid().slice(0, 12), 'หน้าออเดอร์'); A.api = G.ScanDB.open(x.db, undefined, demo ? { seed: () => G.ScanDemo.seed() } : {}); A.box = own ? null : A.api.account();
 
     let memo = null, first = true, miss = '';

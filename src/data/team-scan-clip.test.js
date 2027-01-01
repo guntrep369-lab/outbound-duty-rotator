@@ -154,7 +154,7 @@ describe('หน้าจอ', () => {
     expect(page).toContain('content="noindex,nofollow"'); expect(page).toContain('content="no-referrer"'); expect(page).not.toMatch(/team-gate|supabase-js/); expect(page).toContain("x.origin === c.origin && x.pathname.indexOf('/storage/v1/object/sign/clip/') === 0"); expect(read('team-share.js')).toContain("clip: 'scan_clip_open'");
   });
   it('การส่งคลิปอยู่ข้างหลัง ไม่อยู่ในทางของการยิง · ไฟล์อยู่ในชุดที่เปิดได้แม้ไม่มีเน็ต', () => {
-    expect(app).toContain("ready: ok, change: () => A.paint()"); expect(app).toContain("if (why === 'data' && A.send) A.send.check();"); expect(read('scan/index.html')).toContain('<script src="scan-clip.js"></script>'); expect(read('orders/index.html')).toMatch(/scan-clip\.js[\s\S]*ord-clip\.js"><\/script>\n<script src="ord-form\.js"><\/script>\n<script src="ord-inv\.js"><\/script>\n<script src="ord-app\.js/);
+    expect(app).toContain("ready: ok, change: () => A.paint()"); expect(app).toContain("if (why === 'data' && A.send) A.send.check();"); expect(read('scan/index.html')).toContain('<script src="scan-clip.js"></script>'); expect(read('orders/index.html')).toMatch(/scan-clip\.js[\s\S]*ord-clip\.js"><\/script>\n<script src="ord-form\.js"><\/script>\n<script src="ord-inv\.js"><\/script>\n<script src="ord-link\.js"><\/script>\n<script src="ord-app\.js/);
   });
   it('หัวหน้าติ๊กสิทธิ์ให้โลจิสได้ · รหัสสิทธิ์ตรงกันทุกที่', () => {
     expect(read('team-db.js')).toContain("{ ids: ['clip'], label: 'ขอคลิป' }"); expect(read('index.html')).toContain("lgTicks(T.LOGIS_IDS.filter(function (k) { return k !== 'clip'; }))");      /* เห็นที่อยู่ลูกค้า จึงไม่ติ๊กให้ตอนอนุมัติ */

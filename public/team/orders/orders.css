@@ -323,6 +323,8 @@ html.tm-dark .od em.qa{background:#F8FAFC;color:#0B1220}
 @media (max-width:760px){.od .od-headrow .find{flex:1 1 60%}.od .od-headrow #o-inv{order:10}}
 .od .od-headrow .mod-title{flex:none}@media (min-width:761px) and (max-width:1240px){.od .od-headrow .od-state.ok{display:none}}
 @media (max-width:374px){.od .od-headrow .mod-title .ic{display:none}}
+/* ลิงก์ให้เซลเช็ก: จอกว้างอยู่บนหัว จอแคบเหลือที่ให้ช่องค้นหา ปุ่มไปอยู่ท้ายรายการ */
+.od .lk2{display:none;margin:12px 0 0;text-align:center}@media (max-width:1100px){.od .od-headrow #o-link{display:none}.od .lk2{display:block}}
 .od .dr header .c{white-space:normal;overflow-wrap:anywhere}
 /* ══ หน้าออเดอร์ (.oo) แบบ 28/12 ══
    1 สี = 1 ความหมาย: เทา งานปกติ · เหลือง ต้องเติมข้อมูลหรือใกล้เวลารถ · แดง หยุดก่อน ห้ามส่งออก · เขียว เสร็จ · ม่วง กดได้หรือกำลังเลือก · ปุ่มทึบมีได้ทีละปุ่ม

@@ -50,7 +50,7 @@ body{margin:0}
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
           <p>ออเดอร์ทุกขนส่งที่เดียว กดแถวดูรายละเอียด แล้วกด ↑ ↓ ไปทีละออเดอร์ · ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว · กดหัวตารางเพื่อเรียง ·
             ติดอยู่ = เรื่องที่รอคนกด · ใบ KEX กับ Best ที่มีรายการของในใบ ต้องวาง PDF ที่หน้าวางไฟล์ก่อน · เส้นประ = KEX ที่ยังไม่ได้วาง PDF ระบบไม่รู้ว่าพิมพ์จากเว็บของเขาหรือยัง ·
-            มีคนถามในแชท ก๊อปทั้งข้อความมาวางในช่องค้นหา ระบบจับเลขเองแล้วทำคำตอบให้ ไม่มีชื่อหรือเบอร์ลูกค้า · หมุดจำแยกแต่ละเครื่อง ·
+            มีคนถามในแชท ก๊อปทั้งข้อความมาวางในช่องค้นหา ระบบจับเลขเองแล้วทำคำตอบให้ ไม่มีชื่อหรือเบอร์ลูกค้า · หรือส่ง <button type="button" class="lk" data-a="lk">ลิงก์ให้เซลเช็กเอง</button> · หมุดจำแยกแต่ละเครื่อง ·
             ส่ง Inventory = ไฟล์ Excel ของที่แพ็กครบแล้ว กดกี่รอบของก็ไม่ซ้ำ · ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง
             <span class="key"><span><b class="no"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><circle class="l" cx="8" cy="8" r="5.6"/></svg></b>งานปกติ</span><span><b class="wr"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="tri" d="M8 1.8 14.8 14H1.2z"/><path class="tm1" d="M8 6v3.6M8 11v1.5"/></svg></b>ต้องเติมข้อมูล หรือใกล้เวลารถ</span><span><b class="bad"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="f" d="M5 .8h6L15.2 5v6L11 15.2H5L.8 11V5z"/><path class="w" d="M8 4v5M8 10.7v1.6"/></svg></b>หยุดก่อน ห้ามส่งออก</span><span><b class="ok"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="m4.9 8.2 2.1 2.1 4.1-4.3"/></svg></b>เสร็จแล้ว</span><span><u></u>กดได้ หรือกำลังเลือกอยู่</span></span></p>
         </div>
@@ -59,6 +59,7 @@ body{margin:0}
       <label class="find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input id="o-q" type="search" placeholder="ค้นหา หรือวางเลขหลายเลข ทั้งแชทก็ได้" aria-label="ค้นหาออเดอร์" autocomplete="off" spellcheck="false" maxlength="20000"></label>
       <span class="sp"></span>
       <span id="o-state" class="od-state"></span>
+      <button type="button" id="o-link" class="btn" data-a="lk" hidden>ลิงก์ให้เซลเช็ก</button>
       <button type="button" id="o-inv" class="btn" data-a="inv" hidden>ส่ง Inventory</button>
       <a id="o-send" class="btn" href="../files/" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>วางไฟล์</a>
     </div>
@@ -66,7 +67,7 @@ body{margin:0}
 
   <div class="wrap">
     <p id="o-load" class="mu">กำลังโหลด…</p>
-    <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-note" class="wrap in" hidden></div><div id="o-duo" class="duo"><div class="lf"><div id="o-list"></div><div id="o-pick" class="pk" hidden></div></div><div id="o-dr" hidden></div></div></div>
+    <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-note" class="wrap in" hidden></div><div id="o-duo" class="duo"><div class="lf"><div id="o-list"></div><p id="o-link2" class="lk2" hidden><button type="button" class="btn" data-a="lk">ลิงก์ให้เซลเช็กสถานะเอง</button></p><div id="o-pick" class="pk" hidden></div></div><div id="o-dr" hidden></div></div></div>
   </div>
   <dialog id="dlg"></dialog>
   <div id="toast" class="toast" hidden></div>
@@ -104,6 +105,7 @@ body{margin:0}
 <script src="ord-clip.js"></script>
 <script src="ord-form.js"></script>
 <script src="ord-inv.js"></script>
+<script src="ord-link.js"></script>
 <script src="ord-app.js"></script>
 </body>
 </html>

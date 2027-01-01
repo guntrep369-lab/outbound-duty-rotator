@@ -63,6 +63,7 @@
       link: (k) => rpc('scan_link_set', k === undefined ? {} : { p_token: k }),
       inbox: (id, drop) => rpc('scan_inbox_get', { p_id: id, p_drop: !!drop }),
       tellLink: (k) => rpc('scan_tell_set', k === undefined ? {} : { p_token: k }),
+      seeLink: (k) => rpc('scan_see_set', k === undefined ? {} : { p_token: k }),
       note: (p, rev) => rpc('scan_note_do', { p, p_rev: rev || 0 }),
       logis: (rev, has) => rpc('logis_data', { p_rev: rev || 0, p_in: has || [] }),
       osync: (rev, ev) => rpc('ord_sync', { p_rev: rev || 0, p_ev: ev || [] }),
@@ -87,7 +88,7 @@
   /* ══ โหมดซ้อม — กฎชุดเดียวกับ scan_* ใน supabase/team.sql ══ opts.now() = นาฬิกา ms · opts.seed() = ข้อมูลตั้งต้น */
   function mem(team, store, opts) {
     opts = opts || {};
-    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], IV: [], IL: {}, PX: {}, prune: '' }), pdfs = new Map();
+    const clock = opts.now || Date.now, subs = [], empty = () => ({ rev: 0, conf: {}, L: {}, I: {}, B: {}, ev: [], F: [], X: [], K: null, T: [], KT: null, A: {}, PK: [], O: {}, PR: {}, PD: [], AS: {}, CF: [], IV: [], IL: {}, PX: {}, SE: null, prune: '' }), pdfs = new Map();
     let S = null;
     function read() {
       if (!store) { S = S || (opts.seed ? opts.seed() : empty()); return S; }
@@ -109,6 +110,8 @@
     const iso = (t) => new Date(t).toISOString();
     const rank = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     const push = (o) => { S.ev.push(Object.assign({ at: iso(clock()) }, o)); };
+    /** เลขที่วางมา ตัดซ้ำ 1–100 เลข · มีตัวที่ไม่ใช่เลข = null (team_private.scan_codes) */
+    const codesOf = (v) => { if (!Array.isArray(v) || !v.length || v.length > 100) return null; const L = v.map((c) => (c === null || c === undefined ? '' : String(c)).trim().toUpperCase()); return L.every((c) => /^[A-Z0-9][A-Z0-9/_.#-]{3,59}$/.test(c)) ? Array.from(new Set(L)) : null; };
 
     /** แถวที่ส่งให้หน้าเว็บ: ตัดช่องว่างออกแบบเดียวกับ jsonb_strip_nulls */
     function row(u) { const o = {}; Object.keys(u).forEach((k) => { if (u[k] !== null && u[k] !== undefined && !['up_at', 'chg_no', 'who'].includes(k)) o[k] = u[k]; }); return clone(o); }
@@ -343,6 +346,25 @@
       S.ev = S.ev.filter((e) => e.l || Date.parse(e.at) >= cut); S.F = S.F.filter((f) => Date.parse(f.at) >= cut);
       Object.keys(S.B).forEach((k) => { if (!S.B[k].sku && Date.parse(S.B[k].at) < now - 30 * 864e5) delete S.B[k]; });
       S.prune = d;
+    }
+
+    /** สถานะของเลขเดียวสำหรับคนที่มีลิงก์ (team_private.see_of) */
+    function seeOf(code, d) {
+      const c = code.replace(/-B\d{1,2}$/, ''), all = Object.keys(S.L).map((i) => S.L[i]), O = S.O || {}, key = (l) => l.car + '|' + (l.so || l.code), G0 = new Map(), put = (k, day) => { if (!(G0.get(k) > day)) G0.set(k, day); };
+      all.forEach((l) => { if (l.code === code || l.code === c || l.so === code || l.so === c || l.id === code) put(key(l), l.day); });
+      ['KEX', 'Best', 'Business Idea', 'รถบริษัท'].forEach((car) => { const o = O[car + '|' + c]; if (o && (o.hold || (o.d && (o.d.p || []).some((p) => p.u.jst === true)))) put(car + '|' + o.so, o.day); });
+      const out = Array.from(G0.keys()).sort((a, b) => rank(G0.get(b), G0.get(a)) || rank(a, b)).slice(0, 5).map((k) => {
+        const i = k.indexOf('|'), car = k.slice(0, i), so = k.slice(i + 1), o = O[k] || {}, L = all.filter((l) => key(l) === k), held = (l) => !!l.re && l.st === 'cancel', due = (l) => l.st === 'post' && !!l.to_day && l.to_day <= d, live = (l) => !held(l) && (C().todo(l) || l.st === 'done' || due(l));
+        const twin = (l) => { const w = S.L[l.re.l]; return ['wait', 'hold'].includes(l.re.st) && !!w && C().dead(w) && !w.re; }, open = L.filter((l) => live(l) && l.st !== 'done'), last = open.reduce((a, l) => (l.day > a ? l.day : a), ''), stop = !open.length && L.some((l) => held(l) && !twin(l)), use = L.filter((l) => (stop ? held(l) && !twin(l) : live(l) && (!open.length || l.st !== 'done' || l.day >= last || C().dayOf(l.at) >= last)));
+        const at = use.reduce((a, l) => (l.st === 'done' && l.at > a ? l.at : a), ''), ok = use.filter((l) => l.st === 'done').length, chg = use.some((l) => l.chg), post = L.filter((l) => l.st === 'post'), trk = Array.from(new Set((use.length ? use : L).map((l) => l.code).filter((x) => x !== so))).sort(rank);
+        const t = newest(notes().filter((n) => (n.c === so || trk.includes(n.c)) && ((n.act === 'back' && n.st === 'ask') || (n.act !== 'back' && n.st === 'on')))).sort((a, b) => (b.act === 'back') - (a.act === 'back'))[0] || {}, max = (l) => l.reduce((a, x) => (x > a ? x : a), '');
+        const st = !L.length ? (!o.hold ? 'erp' : t.act === 'post' ? 'post' : t.act === 'cancel' ? 'off' : 'data') : stop ? 'stuck' : !use.length ? (post.length ? 'post' : 'off') : chg ? 'stuck' : ok === use.length ? 'done' : use.some((l) => l.st === 'hold') ? 'hold' : 'wait', part = st === 'wait' && ok > 0, why = use.filter((l) => l.st === 'hold' && ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด'].includes(l.why)).map((l) => l.why);
+        const appt = ['wait', 'done', 'erp'].includes(st) && car === 'รถบริษัท' && o.d && o.d.p && o.d.p[0] ? (/^\d{2}\.\d{2}$/.exec(((o.d.p[0].s || {}).times || [])[0] || '') || [])[0] : undefined;
+        return clone({ so, car, k: st === 'hold' ? 'stuck' : st, day: max((use.length ? use : L).map((l) => (use.length && l.st === 'post' && l.to_day > l.day ? l.to_day : l.day))) || o.day, trk: trk.length ? trk : undefined, at: st === 'done' ? at : undefined, to: st === 'post' ? max(post.map((l) => l.to_day || '')) || t.to || undefined : undefined,
+          n: part ? use.length : undefined, ok: part ? ok : undefined, busy: (st === 'wait' && use.some((l) => l.open)) || undefined, why: st === 'hold' ? max(why) || undefined : st === 'stuck' ? (stop ? 'dup' : 'chg') : undefined, ask: (['post', 'off'].includes(st) && t.act === 'back') || undefined, appt });
+      });
+      if (!out.length) { const t = newest(notes().filter((n) => (n.c === code || n.c === c) && n.st === 'on' && n.act !== 'back' && !n.ids.length))[0]; if (t) out.push(clone({ so: t.c, k: t.act === 'post' ? 'post' : 'off', to: t.to || undefined, pre: true })); }
+      return out;
     }
 
     /* ── หน้าออเดอร์ / วางไฟล์ (กติกาเดียวกับ ord_*) ── */
@@ -632,6 +654,22 @@
         const m = await me(true); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501'); read();
         if (k !== undefined && k !== null) { k = String(k).trim(); if (k && (k.length < 24 || k.length > 200)) throw fail('รหัสลิงก์สั้นไป'); S.KT = k ? { k, at: iso(clock()), by: m.name, used: null } : null; keep(); }
         return S.KT ? { at: S.KT.at, by: S.KT.by, used: S.KT.used } : {};
+      },
+      /* ── ลิงก์เช็กสถานะให้เซล / แอดมิน (กติกาเดียวกับ scan_see) ── */
+      seeLink: async function (k) {
+        const w = await ordMe(['stat']); read(); const now = clock(), d = C().dayOf(now);
+        if (k !== undefined && k !== null) {
+          const m = w.own ? await me() : null; if (!m || m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501'); k = String(k).trim();
+          if (k && (k.length < 24 || k.length > 200)) throw fail('รหัสลิงก์สั้นไป'); S.SE = k ? { tok: k, at: iso(now), by: m.name, used: null, day: '', n: 0, mn: 0, hit: 0 } : null; keep();
+        }
+        const s = S.SE; return s ? clone({ tok: s.tok, at: s.at, used: s.used || undefined, n: s.day === d ? s.n : 0 }) : {};
+      },
+      see: async function (k, p) {
+        read(); const s = S.SE, now = clock(), d = C().dayOf(now), mn = Math.floor(now / 60000); if (!s) throw fail('ลิงก์นี้ปิดแล้ว ขอลิงก์ใหม่จากทีม Outbound'); if (s.tok !== String(k || '').trim()) throw fail('ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากทีม Outbound');
+        if (!p) return { now: iso(now), res: [] }; const L = codesOf(p.codes); if (!L || L.length > 50) throw fail('วางเลขได้ครั้งละ 1–50 เลข');
+        if (s.mn === mn && s.hit + L.length > 1000) throw fail('ตอนนี้มีคนเช็กพร้อมกันเยอะ รอ 1 นาทีแล้วกดใหม่');
+        s.hit = (s.mn === mn ? s.hit : 0) + L.length; s.mn = mn; s.n = (s.day === d ? s.n : 0) + (p.auto === true ? 0 : 1); s.day = d; if (p.auto !== true) s.used = iso(now); keep();
+        return { now: iso(now), trucks: clone(S.conf.trucks || {}), res: L.map((c) => ({ c, o: seeOf(c, d) })) };
       },
       note: async function (p, rev) {
         const m = await me(true); if (!['take', 'drop', 'undo', 'add'].includes(p.op)) throw fail('ข้อมูลไม่ครบ'); read();
