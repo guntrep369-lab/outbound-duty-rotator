@@ -26,7 +26,7 @@
     if (o.k === 'stuck') return { t: 'พักไว้', s: WHY[o.why] || (o.why ? o.why + ' คลังกำลังจัดการ' : 'คลังกำลังจัดการ'), c: 'wr', i: 'warn' };
     if (o.k === 'data') return { t: 'ข้อมูลไม่ครบ', s: 'รอโลจิสเติมข้อมูล', c: 'wr', i: 'warn' };
     if (o.k === 'post') return { t: 'เลื่อนส่ง', s: (o.to ? 'ไป ' + dm(o.to) : 'ยังไม่รู้วัน') + back + pre, c: 'gy', i: 'post' };
-    if (o.k === 'erp') return { t: 'อยู่ในใบงานคนรถ', s: ['JST', go].filter(Boolean).join(' · '), c: '', i: 'wait' };
+    if (o.k === 'erp') return { t: 'อยู่ในใบคุมรถ', s: ['JST', go].filter(Boolean).join(' · '), c: '', i: 'wait' };
     return { t: 'ยกเลิก', s: (back + pre).replace(/^ · /, ''), c: 'gy', i: 'off' };
   }
   const each = (res, f) => res.reduce((a, r) => a.concat(r.o.length ? r.o.map((o) => f(o, r.c)) : [f(null, r.c)]), []);
@@ -34,7 +34,7 @@
     const s = say(o, x); if (!o) return c + '  ' + s.t; return [o.so, o.car, (s.t === 'รอแพ็ก' ? 'กำลัง' : '') + s.t + (s.s ? ' ' + s.s.replace(/ · /g, ' ') : ''), o.k === 'done' && o.trk ? 'Tracking ' + o.trk.join(' ') : ''].filter(Boolean).join('  ');
   })).join('\n');
   function sum(res) {
-    const N = ['แพ็กแล้ว', 'รอแพ็ก', 'มีปัญหา', 'เลื่อน', 'ยกเลิก', 'ใบงานคนรถ', 'ไม่มีในระบบ'], at = { done: 0, wait: 1, stuck: 2, data: 2, post: 3, off: 4, erp: 5 }, n = N.map(() => 0); each(res, (o) => { n[o ? at[o.k] : 6]++; }); return N.map((t, i) => [t, n[i]]).filter((v) => v[1]);
+    const N = ['แพ็กแล้ว', 'รอแพ็ก', 'มีปัญหา', 'เลื่อน', 'ยกเลิก', 'ใบคุมรถ', 'ไม่มีในระบบ'], at = { done: 0, wait: 1, stuck: 2, data: 2, post: 3, off: 4, erp: 5 }, n = N.map(() => 0); each(res, (o) => { n[o ? at[o.k] : 6]++; }); return N.map((t, i) => [t, n[i]]).filter((v) => v[1]);
   }
   /** เว็บเช็กพัสดุทางการของขนส่ง เปิดแล้วเลขอยู่ในช่องให้เลย (ลองด้วยเลขสมมติ 1 ม.ค. 2027) */
   const WEB = { KEX: 'https://th.kex-express.com/th/track/?track=', Best: 'https://www.best-inc.co.th/track?bills=' };

@@ -59,13 +59,21 @@ describe('ป้ายติดของ', () => {
   });
 });
 
-describe('ใบงานคนรถ ใบเซ็นรับ และข้อความแจ้งงาน', () => {
+describe('ใบคุม ใบเซ็นรับ และข้อความแจ้งงาน', () => {
   const t = read(demo()).trucks[0];
-  it('ใบงานมีเบอร์ทุกเบอร์ เงินทุกบรรทัด เครื่องที่ต้องเบิก ช่องติ๊กทุกรายการ · หัวใบซ้ำทุกแผ่น', () => {
-    const h = P.job(t, { day: D, team: 'Checker' }); ['080-0000002  /  080-0000012', 'มัดจำแล้ว<br>ปลายทางรูดเต็ม 12,900 บาท', 'SCB (จุด 2)', 'จุด 2, 3', 'ใบของทีม <b>Checker</b>', 'เก็บที่นอนเก่า 1 หลัง'].forEach((x) => expect(h).toContain(x));
-    expect(h.match(/<i><\/i>/g)).toHaveLength(2 * t.stops.reduce((a, s) => a + s.orders.reduce((b, u) => b + u.beds.length + u.gifts.length, 0), 0)); expect(h).toMatch(/^<table class="tk-a4"><thead>/); expect(P.job(t, { day: D })).not.toContain('ใบของทีม');
+  const cells = (h) => [...h.matchAll(/<tr><td class="n">(.*?)<\/tr>/g)].map((m) => ('<td>' + m[1]).split(/<td[^>]*>/).slice(1).map((x) => x.replace(/<[^>]+>/g, '').trim()));
+  it('ใบคุมหน้าตาแอปเดิม: ช่องเดิมเรียงเหมือนเดิม · เบอร์ เงิน เครื่องรูดบัตรครบทุกบรรทัด · ชื่อคันท้ายทุกแผ่น', () => {
+    const h = P.job(t, { day: D, team: 'Checker' }); ['📞 080-0000002</span>', '📞 080-0000012</span>', 'มัดจำแล้ว<br>ปลายทางรูดเต็ม 12,900 บาท', '🏧 SCB (ไทยพาณิชย์) จุด 2', 'จุด 2, 3', 'FOR TEAM</span><b>Checker</b>', 'เก็บที่นอนเก่า 1 หลัง', 'ใบนำส่งสินค้า', 'DELIVERY ORDER', 'คัน5 .สมชาย-สมปอง', '26/12/2026', '🕐 11.00น', '<b>5 ชิ้น</b>', '<b>10 ชิ้น</b>'].forEach((x) => expect(h).toContain(x));
+    expect(h.match(/<th>/g)).toHaveLength(9 * t.stops.length); expect(h).toContain('<th>#</th><th>Sup</th><th>Order</th><th>แบรนด์</th><th>ขนาด</th><th>จำนวน</th><th>ของแถม</th><th>จน.แถม</th><th>✓</th>'); expect(h).toMatch(/<tfoot>.*คัน5 \.สมชาย-สมปอง · 26\/12\/2026 · Checker<\/p>/); expect(P.job(t, { day: D })).not.toContain('FOR TEAM');
+    expect(h.match(/class="on"/g)).toHaveLength(2); expect(h).toContain('<em>ไม่มีหมายเหตุ</em>');
   });
-  it('ใบเซ็นรับไม่มีเบอร์ ที่อยู่ หรือเรื่องเงินของบ้านอื่น', () => { const h = P.sign(t, { day: D }); expect(h).toContain('aria-label="HORIZON"'); expect(h).toContain('ลูกค้าตัวอย่าง 3'); expect(h).toContain('ข้าพเจ้ายินยอม'); expect(h).not.toMatch(/080-|สมมติ|บาท|มัดจำ/); });
+  it('ของแถมของที่นอนอันเดียวเริ่มบรรทัดเดียวกัน · มีหลายอันลงต่อท้าย · ทุกชิ้นอยู่บนใบ มีช่องติ๊กทุกบรรทัด', () => {
+    const h = P.job(t, { day: D }), r = cells(h); expect(r.map((c) => [c[0], c[4], c[5], c[7]])).toEqual([['1', '6 ฟุต', '1', '2'], ['2', '', '', '1'], ['1', '5 ฟุต', '2', ''], ['2', '3.5 ฟุต', '1', ''], ['3', '', '', '4'], ['4', '', '', '2'], ['1', '6 ฟุต', '1', '1']]);
+    expect(r[0]).toEqual(['1', 'JST', '9000001', 'ที่นอน ตัวอย่าง A (LNO9990000201)', '6 ฟุต', '1', 'หมอน ตัวอย่าง B (FRE9990000031)', '2', '']); expect(h.match(/<td class="k"><i><\/i><\/td>/g)).toHaveLength(r.length);
+    const g = JSON.parse(JSON.stringify(t)); g.stops[0].orders[0].gifts[0].n = 'แถม - หมอน ตัวอย่าง B'; expect(cells(P.job(g, { day: D }))[0][6]).toBe('หมอน ตัวอย่าง B (FRE9990000031)');
+    const one = (x) => cells(P.job(of(x).trucks[0], { day: D }))[0]; expect(one({ เลขOrder: 'A1', แบรนด์: 'ที่นอน ตัวอย่าง หนา 12 นิ้ว 3.5FT (LNO9990000203)', ของแถม: '' }).slice(3, 5)).toEqual(['ที่นอน ตัวอย่าง หนา 12 นิ้ว (LNO9990000203)', '3.5 ฟุต']);
+  });
+  it('ใบเซ็นรับไม่มีเบอร์ ที่อยู่ หรือเรื่องเงินของบ้านอื่น', () => { const h = P.sign(t, { day: D }); expect(h).toContain('aria-label="HORIZON"'); expect(h).toContain('ลูกค้าตัวอย่าง 3'); expect(h).toContain('PROOF OF DELIVERY'); expect(h.match(/<th>/g)).toHaveLength(8); expect(h).toContain('ข้าพเจ้ายินยอม'); expect(h).not.toMatch(/080-|สมมติ|บาท|มัดจำ/); });
   it('ข้อความ LINE: สรุปอยู่บน แล้วไล่ทีละจุด', () => {
     const l = R.line(t, D).split('\n'); expect(l.slice(0, 4)).toEqual(['🚚 คัน 5 สมชาย-สมปอง', 'ส่งวันเสาร์ 26 ธ.ค. · 3 จุด · สินค้า 5 · ของแถม 10', '💳 เบิกเครื่องรูดบัตร: SCB (จุด 2)', '💰 เก็บเงินหน้าบ้าน: จุด 2, 3']);
     expect(l).toContain('เงิน: จ่ายแล้ว'); expect(l).toContain('💰 ปลายทางรูดเต็ม 12,900 บาท'); expect(R.line(read(demo()).trucks[2], D)).toContain('ไปด้วยกัน: คัน 32, คัน 33');
@@ -79,12 +87,12 @@ describe('หน้า', () => {
     const cls = new Set(); docs.replace(/class\s*=\s*\\?["']([^"'<>+]*)/g, (m, c) => { c.split(/\s+/).forEach((x) => { if (/^(sc|tk)-[\w-]*\w$/.test(x)) cls.add(x); }); return m; }); expect(cls.size).toBeGreaterThan(1); expect([...cls].filter((c) => !(css + own).includes('.' + c))).toEqual([]);
     expect(docs + file('truck/truck-read.js')).not.toMatch(/(^|[^.\w])(alert|confirm|prompt)\(|\?\.[a-z(\[]|\?\?|Storage|fetch\(/m); expect(file('truck/index.html')).toContain("location.replace('../orders/' + location.search + '#car=' + encodeURIComponent('รถบริษัท'))");
   });
-  it('กระดาษไม่ใช้สีพื้น (พิมพ์แล้วหายถ้าไม่ได้ติ๊กพื้นหลัง)', () => { own.split('\n').filter((l) => /^\.tk-(lb|a4)|^\.tall/.test(l)).forEach((l) => expect(l).not.toMatch(/background:(?!#fff)/)); });
+  it('สีพื้นบนกระดาษสั่งพิมพ์เองเสมอ (ไม่งั้นหายเมื่อไม่ได้ติ๊กพื้นหลัง)', () => { const r = own.replace(/\/\*[^]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g).filter((x) => /^\s*\.(tk-(lb|a4)|tall|pl|dn)/.test(x) && /background:(?!#fff)/.test(x)); expect(r.length).toBeGreaterThan(4); r.forEach((x) => expect(x).toMatch(/[;{]print-color-adjust:exact/)); });
 });
 
 describe('เก็บรายออเดอร์แล้วประกอบกลับ (หน้าออเดอร์)', () => {
   const back = (r, f) => R.build(R.join(R.flat(r.groups).filter(f || (() => true)).map((x) => JSON.parse(JSON.stringify(x.d)))), { day: D });
-  it('ไป-กลับแล้วใบงานคนรถ ข้อความ LINE ใบเซ็นรับ เหมือนเดิมทุกตัวอักษร', () => {
+  it('ไป-กลับแล้วใบคุม ข้อความ LINE ใบเซ็นรับ เหมือนเดิมทุกตัวอักษร', () => {
     const a = read(demo()), b = back(a); expect(b.sum).toEqual(a.sum); expect(b.trucks.map((t) => R.line(t, D))).toEqual(a.trucks.map((t) => R.line(t, D))); expect(b.trucks.map((t) => P.job(t, { day: D, team: 'Checker' }) + P.sign(t, { day: D }))).toEqual(a.trucks.map((t) => P.job(t, { day: D, team: 'Checker' }) + P.sign(t, { day: D }))); expect(R.labels(b.groups, { jst: true })).toEqual(R.labels(a.groups, { jst: true }));
   });
   it('ออเดอร์ที่ยกเลิกหลุดจากใบงาน เลขจุดเลื่อนให้เอง · สองออเดอร์จุดเดียวกันยังเป็นจุดเดียว', () => {

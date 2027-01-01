@@ -1,5 +1,5 @@
 /**
- * @file ord-docs.js — พิมพ์ทุกอย่างของทุกขนส่งจากหน้าออเดอร์: สติกเกอร์ 100×150 (Best กับ KEX มีรายการของในใบ · Business Idea กล่องละใบ · รถบริษัท) และ A4 (ใบส่งมอบ · ใบงานคนรถ · ใบเซ็นรับ)
+ * @file ord-docs.js — พิมพ์ทุกอย่างของทุกขนส่งจากหน้าออเดอร์: สติกเกอร์ 100×150 (Best กับ KEX มีรายการของในใบ · Business Idea กล่องละใบ · รถบริษัท) และ A4 (ใบส่งมอบ · ใบคุมรถ · ใบเซ็นรับ)
  *
  * OrdDocs.create(A, {day(): วันที่ดูอยู่, list(): ออเดอร์ของวันนั้น, done()}) → {ask(ออเดอร์ที่เลือก, หัว), act: {ปุ่ม: f}, look(ออเดอร์) ดูใบก่อนพิมพ์, vans(): {คัน → t}, van(t) → {job, sign, line: '' | [เวลา, ยังเหมือนเดิมไหม]}, line(t) ข้อความ LINE, told(t), last() แถบหลังสั่งพิมพ์,
  *   labels([{o: ออเดอร์, u: ใบ}], บอกว่าทำถึงไหน) พิมพ์เฉพาะใบที่บอก (จุดพิมพ์ใน ../pick/) → {n: กี่แผ่น, ids: Set ใบที่ออกจริง} คนเรียกจดเองว่าพิมพ์แล้ว · warm([ใบ]) เปิด PDF รอไว้ก่อน ยิงแล้วออกทันที}
@@ -18,7 +18,7 @@
     let p = null, busy = '', last = null, lib = null, memo = null; const pdf = new Map(), frames = [];
 
     /* ══ ข้อมูลที่ใบใช้ ══ */
-    /** ของบนป้ายกับใบงานเอาจากใบที่น้องยิงจริงเสมอ (ไฟล์แก้ของทีหลัง ป้ายต้องไม่ค้างของเก่า) · ผู้รับ เวลานัด คัน เอาจากไฟล์รถ · ไม่มีไฟล์รถ = เว้นช่องลูกค้าไว้ */
+    /** ของบนป้ายกับใบคุมเอาจากใบที่น้องยิงจริงเสมอ (ไฟล์แก้ของทีหลัง ป้ายต้องไม่ค้างของเก่า) · ผู้รับ เวลานัด คัน เอาจากไฟล์รถ · ไม่มีไฟล์รถ = เว้นช่องลูกค้าไว้ */
     function van(x) {
       const l = x.L.filter((u) => !C.dead(u)), it = (i) => paperOf(i, name(i.s)), beds = l.filter((u) => /#T\d+$/.test(u.id)).sort((a, b) => +/\d+$/.exec(a.id)[0] - +/\d+$/.exec(b.id)[0]).map((u) => Object.assign(it(u.items[0]), { q: 1 })).reduce((a, x) => { const y = a[a.length - 1]; if (y && y.s === x.s && y.n === x.n && (y.qa || '') === (x.qa || '')) y.q++; else a.push(x); return a; }, []), gifts = l.filter((u) => /#TG$/.test(u.id)).reduce((a, u) => a.concat(u.items.map(it)), []), own = beds.length + gifts.length > 0;
       if (!x.d || !x.d.p) return { p: [{ n: R.carsOf(x.truck), i: 0, s: { cust: '', addr: '', phones: [], times: [], pays: [], cards: [], notes: [] }, u: { so: x.so, sup: '', jst: false, plat: '', beds, gifts } }] };
@@ -58,7 +58,7 @@
       if (!p || (!open && !$('dlg').open)) return; const c = count(), g = c.g, v = pick(c), n = v.best + v.kx + v.bi + v.bed + v.gift, slip = c.slip.length && !p.no.slip, a4 = (slip ? 1 : 0) + (c.ts.length && !p.no.job ? c.ts.length * (set.teams.length || 1) : 0) + (c.ts.length && set.sign ? c.ts.length : 0), some = c.best + c.kx + c.bi + c.beds.length + c.gifts.length;
       const h = '<div class="pr"><div><h3>สติกเกอร์ 100×150</h3>' + ck('kx', 'KEX มีรายการของในใบ', c.kx, !p.no.kx) + ck('best', 'Best มีรายการของในใบ', c.best, !p.no.best) + ck('bi', 'Business Idea กล่องละใบ', c.bi, !p.no.bi) + ck('bed', 'รถบริษัท สินค้า ชิ้นละใบ', c.beds.length, set.bed) + ck('gift', 'รถบริษัท ของแถม', c.gifts.length, set.gift) +
         (c.beds.length + c.gifts.length ? '<div class="row mu" style="font-size:13px">กระดาษรถบริษัท ' + chip('ppap', 'wide', set.paper === 'wide', '150×100 แบบเดิม') + chip('ppap', 'tall', set.paper === 'tall', '100×150') + '</div>' : '') + (some ? '<button type="button" class="btn pri" data-a="pgo"' + (n && !busy ? '' : ' disabled') + ' autofocus>' + (busy || 'พิมพ์ ' + n + ' ใบ') + '</button>' : '<p class="mu">ชุดนี้ไม่มีสติกเกอร์ที่พิมพ์ได้</p>') + '</div>' +
-        '<div><h3>กระดาษ A4</h3>' + ck('slip', 'ใบส่งมอบ Business Idea', c.slip.length ? c.slip.length + ' ออเดอร์' : 0, !p.no.slip) + ck('job', 'ใบงานคนรถ', c.ts.length ? c.ts.length + ' คัน' : 0, !p.no.job) + (c.ts.length && !p.no.job ? '<div class="row" style="padding-left:26px">' + TEAMS.map((x) => chip('pteam', x, set.teams.includes(x), x)).join('') + '</div>' : '') + ck('sign', 'ใบเซ็นรับ', c.ts.length ? c.ts.length + ' คัน' : 0, set.sign) +
+        '<div><h3>กระดาษ A4</h3>' + ck('slip', 'ใบส่งมอบ Business Idea', c.slip.length ? c.slip.length + ' ออเดอร์' : 0, !p.no.slip) + ck('job', 'ใบคุมรถ (ใบนำส่งสินค้า)', c.ts.length ? c.ts.length + ' คัน' : 0, !p.no.job) + (c.ts.length && !p.no.job ? '<div class="row" style="padding-left:26px">' + TEAMS.map((x) => chip('pteam', x, set.teams.includes(x), x)).join('') + '</div>' : '') + ck('sign', 'ใบเซ็นรับ', c.ts.length ? c.ts.length + ' คัน' : 0, set.sign) +
         (c.slip.length || c.ts.length ? '<button type="button" class="btn" data-a="pa4"' + (a4 && !busy ? '' : ' disabled') + '>พิมพ์ A4</button>' : '<p class="mu">ชุดนี้ไม่มีใบ A4</p>') + '</div></div>' +
         (g.poor.length ? '<div class="strip wr" style="margin-top:12px"><span><b>ข้อมูลไม่ครบ ' + g.poor.length + ' ออเดอร์</b> ' + esc(g.poor.slice(0, 4).map((x) => x.so).join(', ')) + (g.poor.length > 4 ? ' …' : '') + '</span>' + btn('ppoor', p.poor ? 'ไม่พิมพ์ชุดนี้' : 'พิมพ์ด้วย เว้นช่องให้เขียน') + '</div>' : '') + (g.pdf.length ? '<div class="strip wr" style="margin-top:12px"><span><b>รอ PDF จาก ' + O.pdfCars(g.pdf) + ' ' + g.pdf.length + ' ออเดอร์</b> วางที่หน้าวางไฟล์</span>' + btn('pcopy', 'คัดลอกเลขไปทวง') + '</div>' : '') +
         '<p class="mu" style="margin:12px 0 0;font-size:13px">' + [g.again.length ? 'พิมพ์ไปแล้ว ' + g.again.length + ' ออเดอร์ จะพิมพ์ซ้ำ' : '', g.kex.length ? 'KEX ' + g.kex.length + ' ออเดอร์ ยังไม่มี PDF · วาง PDF ที่หน้าวางไฟล์ จะได้ใบที่มีรายการของ หรือพิมพ์จากเว็บ KEX แบบเดิม' : '', g.jst.length ? 'JST ' + g.jst.length + ' ออเดอร์ มีป้ายของระบบบริษัทแล้ว' : '', g.off.length ? 'ยกเลิก เลื่อน หรือหยุดไว้ ' + g.off.length + ' ออเดอร์ ไม่พิมพ์' : ''].filter(Boolean).join('<br>') + '</p>';
@@ -120,7 +120,7 @@
     async function a4() {
       if (busy || !p) return; const c = count(), M = [], t = []; let h = '';
       if (c.slip.length && !p.no.slip) { const l = c.slip.map(bi); h += B.slip(l, { day: o.day() }); M.push({ k: 'slip:' + o.day(), s: R.sig(l.map((x) => [x.u.so, x.p.n])) }); t.push('ใบส่งมอบ Business Idea'); }
-      if (c.ts.length && !p.no.job) { h += (set.teams.length ? set.teams : ['']).map((team) => c.ts.map((x) => P.job(x, { day: o.day(), team })).join('')).join(''); c.ts.forEach((x) => M.push({ k: vk('job', x), s: vsig('job', x) })); t.push('ใบงาน ' + c.ts.length + ' คัน'); }
+      if (c.ts.length && !p.no.job) { h += (set.teams.length ? set.teams : ['']).map((team) => c.ts.map((x) => P.job(x, { day: o.day(), team })).join('')).join(''); c.ts.forEach((x) => M.push({ k: vk('job', x), s: vsig('job', x) })); t.push('ใบคุม ' + c.ts.length + ' คัน'); }
       if (c.ts.length && set.sign) { h += c.ts.map((x) => P.sign(x, { day: o.day() })).join(''); c.ts.forEach((x) => M.push({ k: vk('sign', x), s: vsig('sign', x) })); t.push('ใบเซ็นรับ ' + c.ts.length + ' คัน'); }
       if (!h) return; A.shut(); await sheet(h, 'a4'); await mark(M, 'ส่งไปหน้าพิมพ์แล้ว A4 ' + t.join(' · '), '', 0);
     }

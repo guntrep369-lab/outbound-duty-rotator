@@ -1,19 +1,20 @@
 /**
- * @file truck-docs.js — หน้าตาใบของรถบริษัท: ป้ายติดของ 150×100 / 100×150 · ใบงานคนรถ A4 · ใบเซ็นรับสินค้า A4
+ * @file truck-docs.js — หน้าตาใบของรถบริษัท: ป้ายติดของ 150×100 / 100×150 · ใบคุม A4 (ใบนำส่งสินค้า + ใบเซ็นรับสินค้า)
  *
- * TruckDocs.label(ป้าย, {day, cars: {key: คัน}, qr, no: ใบที่เท่าไรของชุดที่พิมพ์}) · job(คัน, {day, team}) · sign(คัน, {day, logo}) → HTML (ข้อมูลมาจาก truck-read.js)
+ * TruckDocs.label(ป้าย, {day, cars: {key: คัน}, qr, no: ใบที่เท่าไรของชุดที่พิมพ์}) · job(คัน, {day, team}) · sign(คัน, {day}) → HTML (ข้อมูลมาจาก truck-read.js)
  * TruckDocs.qr(ข้อความ) → SVG ของ QR (ต้องโหลด QRCode แล้ว) · TruckDocs.fit(กล่อง) ย่อตัวหนังสือในป้ายให้พอดีใบ ไม่มีรายการไหนถูกตัดหาย
  *
  * ป้าย: หน้าตาเหมือน Picklist ของแอปเดิม (transport-docs/) น้องหยิบมาชินแล้ว ทุกอย่างอยู่ที่เดิม · QR = เลขออเดอร์ (จอยิงตรวจเลือกใบจากของชิ้นแรกเอง)
  *   ต่างจากเดิมแค่: ตัวหนังสือของรายการใหญ่จนเต็มใบ · เลขชิ้นนับทั้งออเดอร์ · บอกจุดส่งกับใบอื่นของออเดอร์เดียวกัน · ที่อยู่ไม่ถูกตัด · ของที่ต้องเบิกจาก QA / Return (qa: true / 'RT') มีป้ายในแถวและแถบดำท้ายใบ
- * ใบงานคนรถ: 1 คัน 1 ชุด หัวใบซ้ำทุกแผ่น แผ่นหลุดก็ยังรู้ว่าของคันไหน · ชื่อทีมเป็นกรอบหนา ไม่ใช่พื้นดำ (พื้นดำหายเมื่อไม่ได้ติ๊กพิมพ์พื้นหลัง)
+ * ใบคุม: หน้าตาเหมือนใบของแอปเดิม (transport-docs/delivery/) ช่องเดิมที่เดิม
+ *   ต่างจากเดิมแค่: เงินกับเครื่องรูดบัตรครบทุกบรรทัด (ใบเดิมพิมพ์แค่แถวแรกของจุด) · รวมจำนวนชิ้นกับจุดที่ต้องเก็บเงินไว้ใต้หัว · เก็บเงินหน้าบ้านมีกรอบหนา · ของเบิกจาก QA / Return มีป้ายดำ · ท้ายทุกแผ่นบอกคัน วัน ทีม · ตัวหนังสือใหญ่ขึ้นนิดหนึ่ง
  * ใบเซ็นรับ: ไม่มีเบอร์กับที่อยู่ เพราะลูกค้าทุกบ้านเห็นใบเดียวกันตอนเซ็น
  */
 (function (G) {
   'use strict';
 
   const T = () => G.TruckRead, esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  const CO = { n: 'บริษัท ฮอริซอน กรุ๊ป (ประเทศไทย) จำกัด', ok: 'ข้าพเจ้ายินยอมให้ภาพถ่ายที่ทางบริษัทฯได้บันทึกไว้ เป็นลิขสิทธิ์ของทางบริษัทฯในการนำไปใช้ต่อใดๆก็ได้' };
+  const CO = { n: 'บริษัท ฮอริซอน กรุ๊ป (ประเทศไทย) จำกัด', a: 'เลขที่ 540 อาคารเมอร์คิวรี่ ทาวเวอร์ ห้องเลขที่ 401 ชั้น 4 ถนนเพลินจิต แขวงลุมพินี เขตปทุมวัน กรุงเทพมหานคร 10330 | เลขผู้เสียภาษี 0105560110328', ok: 'ข้าพเจ้ายินยอมให้ภาพถ่ายที่ทางบริษัทฯได้บันทึกไว้ เป็นลิขสิทธิ์ของทางบริษัทฯในการนำไปใช้ต่อใดๆก็ได้' };
 
   /** 'ที่นอน … 6 ฟุต' → {n: 'ที่นอน …', z: '6'} */
   function sized(n) { const m = /^(.*?)\s*(\d+(?:\.\d+)?)\s*ฟุต$/.exec(n); return m && m[1] ? { n: m[1], z: m[2] } : { n, z: '' }; }
@@ -44,26 +45,31 @@
     });
   }
 
-  /* ══ ใบงานคนรถ ══ */
-  function top(t, o, title) {
-    return '<thead><tr><td>' + (o.team ? '<div class="team">ใบของทีม <b>' + esc(o.team) + '</b></div>' : '') + '<div class="hd"><div><b>' + title + '</b><span>ส่ง' + esc(T().say(o.day)) + ' · ' + t.stops.length + ' จุด</span></div><strong>' + esc(t.say) + '</strong><em>' + esc(t.who) + '</em></div></td></tr></thead>';
-  }
+  /* ══ ใบคุม A4 ══ */
+  const BANK = [[/kbank|กสิกร|kasikorn/i, 'KBank (กสิกร)'], [/krungsri|กรุงศรี/i, 'Krungsri (กรุงศรี)'], [/ktb|กรุงไทย/i, 'KTB (กรุงไทย)'], [/bbl|กรุงเทพ/i, 'BBL (กรุงเทพ)'], [/scb|ไทยพาณิชย์/i, 'SCB (ไทยพาณิชย์)'], [/ttb|ทหารไทย/i, 'TTB (ทหารไทย)'], [/aeon|อิออน/i, 'AEON (อิออน)']];
+  const bank = (c, at) => '<span class="bk">🏧 ' + esc((BANK.find((x) => x[0].test(c)) || [0, c])[1]) + (at ? ' จุด ' + at.join(', ') : '') + '</span>', hr = (v) => esc(v) + (/^\d{2}\.\d{2}$/.test(v) ? 'น' : '');
+  /** หัวใบ: กรอบเดียวกับแอปเดิม โลโก้ + ชื่อบริษัทซ้าย ชื่อรถตัวใหญ่ขวา */
+  const top = (t, o, th, en) => '<div class="dh"><div class="l"><div class="lg">' + G.TeamLogo.svg() + '<p><b>' + CO.n + '</b>' + CO.a + '</p></div><div class="mt"><p><b>' + th + '</b>' + en + '</p><span>📅 ' + dmy(o.day) + '</span><span>📍 ' + t.stops.length + ' จุดส่ง</span></div></div><div class="tr"><small>รถ / TRUCK</small><b>' + esc(carText(t)) + '</b></div></div>';
+  /** บรรทัดเล็กท้ายทุกแผ่น: แผ่นหลุดจากชุดก็ยังรู้ว่าของคันไหน วันไหน ทีมไหน */
+  const tail = (t, o, n) => '<tfoot><tr><td' + (n ? ' colspan="' + n + '"' : '') + '><p class="ft">' + esc(carText(t)) + ' · ' + dmy(o.day) + (o.team ? ' · ' + esc(o.team) : '') + '</p></td></tr></tfoot>';
+
   function job(t, o) {
-    const R = T(), edc = R.machines(t), door = R.spots(t, (s) => s.door), box = (h, v) => '<div><small>' + h + '</small><b>' + v + '</b></div>';
-    const rows = (s) => { let n = 0; const all = s.orders.reduce((a, u) => a.concat(u.beds.map((x) => ({ x, u })), u.gifts.map((x) => ({ x, u, g: true }))), []);
-      return all.map((r) => '<tr' + (r.g ? ' class="g"' : '') + '><td class="r">' + (++n) + '</td><td class="c">' + esc(r.u.so) + '</td><td class="c">' + esc(r.x.s || '–') + '</td><td>' + (r.g ? 'แถม ' : '') + esc(r.x.n) + (r.x.qa ? ' <b class="qa">เบิก ' + from(r.x.qa) + '</b>' : '') + '</td><td class="q">' + (r.x.q || '?') + '</td><td class="k"><i></i></td><td class="k"><i></i></td></tr>').join(''); };
-    return '<table class="tk-a4">' + top(t, o, 'ใบงานคนรถ') + '<tbody><tr><td><div class="sum">' + box('สินค้า', R.total(t.stops, 'beds') + ' ชิ้น') + box('ของแถม', R.total(t.stops, 'gifts') + ' ชิ้น') + box('เก็บเงินหน้าบ้าน', door.length ? 'จุด ' + door.join(', ') : 'ไม่มี') + box('เบิกเครื่องรูดบัตร', edc.length ? edc.map((x) => esc(x.c) + ' (จุด ' + x.at.join(', ') + ')').join(' · ') : 'ไม่มี') + '</div></td></tr>' +
-      t.stops.map((s) => '<tr class="st"><td><div class="sh"><i>' + s.no + '</i><b>' + esc(s.cust) + '</b><strong>' + (s.at ? esc(s.at) + ' น.' : 'ไม่มีเวลานัด') + '</strong></div>' + (s.joint.length ? '<p class="jt">ไปด้วยกันกับ ' + esc(s.joint.join(', ')) + '</p>' : '') +
-        '<p class="ph">โทร <b>' + (esc(s.phones.join('  /  ')) || 'ไม่มีเบอร์') + '</b></p><p>' + (esc(s.addr) || 'ไม่มีที่อยู่') + '</p>' +
-        '<table class="gd"><tr><th></th><th>Order</th><th>SKU</th><th>รายการ</th><th>จำนวน</th><th>ขึ้นรถ</th><th>ส่ง</th></tr>' + rows(s) + '</table>' +
-        (s.pays.length || s.cards.length ? '<div class="pay' + (s.door ? ' on' : '') + '"><b>' + (s.door ? 'เก็บเงิน' : 'เงิน') + '</b><span>' + s.pays.map(esc).join('<br>') + '</span>' + (s.cards.length ? '<em>เครื่อง ' + esc(s.cards.join(', ')) + '</em>' : '') + '</div>' : '') +
-        (s.notes.length ? '<div class="nt"><b>หมายเหตุ</b><span>' + s.notes.map(esc).join('<br>') + '</span></div>' : '') + '</td></tr>').join('') + '</tbody></table>';
+    const R = T(), edc = R.machines(t), door = R.spots(t, (s) => s.door), name = (x) => (x.s ? ' <code>(' + esc(x.s) + ')</code>' : '') + (x.qa ? ' <i class="qa">เบิก ' + from(x.qa) + '</i>' : '');
+    /* ออเดอร์ที่มีที่นอนอันเดียว ของแถมเริ่มบรรทัดเดียวกับที่นอนเหมือนใบเดิม · มีหลายอัน ของแถมลงต่อท้าย ไม่ให้เข้าใจผิดว่าเป็นของที่นอนอันไหน · ทุกบรรทัดมีช่องติ๊ก */
+    const rows = (s) => { let n = 0; return s.orders.map((u) => { const at = u.beds.length > 1 ? u.beds.length : 0; return Array.from({ length: Math.max(u.beds.length, at + u.gifts.length, 1) }, (_, i) => { const b = u.beds[i], g = u.gifts[i - at], z = b ? sized(b.n.replace(/(\d)\s*ft$/i, '$1 ฟุต')) : null;
+      return '<tr><td class="n">' + (++n) + '</td><td>' + esc(u.sup) + '</td><td>' + esc(u.so) + '</td><td>' + (b ? '<b>' + esc(z.n) + '</b>' + name(b) : '') + '</td><td>' + (z && z.z ? z.z + ' ฟุต' : '') + '</td><td class="q">' + (b ? b.q || '?' : '') + '</td><td>' + (g ? esc(g.n.replace(/^(แ|เเ)ถม\s*[-–]\s*/, '')) + name(g) : '') + '</td><td class="q">' + (g ? g.q || '?' : '') + '</td><td class="k"><i></i></td></tr>'; }).join(''); }).join(''); };
+    const stop = (s) => '<tr class="stp"><td><div class="stop"><div class="sh"><i>' + s.no + '</i><div><b>' + esc(s.cust) + '</b>' + s.orders.map((u) => u.plat).filter(Boolean).map((x) => '<span class="pf">🛒 ' + esc(x) + '</span>').join('') + s.cards.map((c) => bank(c)).join('') + '</div><strong>' + (s.at ? '🕐 ' + hr(s.at) : 'ไม่มีเวลานัด') + '</strong></div>' +
+      '<div class="sa"><span>📍 ' + (esc(s.addr) || 'ไม่มีที่อยู่') + '</span>' + (s.phones.length ? s.phones : ['ไม่มีเบอร์']).map((x) => '<span class="ph">📞 ' + esc(x) + '</span>').join('') + (s.joint.length ? '<span>🚚 ไปด้วยกันกับ ' + esc(s.joint.join(', ')) + '</span>' : '') + '</div>' +
+      '<table class="it"><tr><th>#</th><th>Sup</th><th>Order</th><th>แบรนด์</th><th>ขนาด</th><th>จำนวน</th><th>ของแถม</th><th>จน.แถม</th><th>✓</th></tr>' + rows(s) + '</table>' +
+      '<div class="sf"><div><i>⚠️</i><span>' + (s.notes.map(esc).join('<br>') || '<em>ไม่มีหมายเหตุ</em>') + '</span></div><div' + (s.door ? ' class="on"' : '') + '><i>💰</i><span>' + (s.pays.map(esc).join('<br>') || '<em>ไม่มีข้อมูล</em>') + '</span></div></div></div></td></tr>';
+    return '<table class="tk-a4 dn"><tbody><tr><td>' + (o.team ? '<div class="tm"><span>เอกสารสำหรับทีม / FOR TEAM</span><b>' + esc(o.team) + '</b></div>' : '') + top(t, o, 'ใบนำส่งสินค้า', 'DELIVERY ORDER') +
+      '<div class="bx"><span>สินค้า <b>' + R.total(t.stops, 'beds') + ' ชิ้น</b></span><span>ของแถม <b>' + R.total(t.stops, 'gifts') + ' ชิ้น</b></span><span>เก็บเงินหน้าบ้าน <b>' + (door.length ? 'จุด ' + door.join(', ') : 'ไม่มี') + '</b></span><span>เครื่องรูดบัตรที่ต้องเบิก ' + (edc.map((x) => bank(x.c, x.at)).join(' ') || '<b>ไม่มี</b>') + '</span></div></td></tr>' + t.stops.map(stop).join('') + '</tbody>' + tail(t, o) + '</table>';
   }
 
   function sign(t, o) {
-    return '<table class="tk-a4 sg">' + top(t, o, 'ใบเซ็นรับสินค้า') + '<tbody><tr><td><div class="co">' + G.TeamLogo.svg() + '<b>' + CO.n + '</b></div>' +
-      '<table class="gd"><tr><th></th><th>Order</th><th>ลูกค้า</th><th>เวลานัด</th><th>เวลาส่งจริง</th><th>ผู้รับเซ็น</th><th>หมายเหตุ</th></tr>' +
-      t.stops.map((s) => '<tr><td class="r">' + s.no + '</td><td class="c">' + s.orders.map((u) => esc(u.so) + (u.plat ? '<br><small>' + esc(u.plat) + '</small>' : '')).join('<br>') + '</td><td><b>' + esc(s.cust) + '</b></td><td class="q">' + esc(s.at || '–') + '</td><td></td><td></td><td></td></tr>').join('') + '</table><p class="agr">' + CO.ok + '</p></td></tr></tbody></table>';
+    const br = (s, f) => s.orders.map(f).filter(Boolean).map(esc).join('<br>') || '-', line = '<td class="w"><i></i></td>';
+    return '<div class="tk-a4 dn">' + top(t, o, 'ใบเซ็นรับสินค้า', 'PROOF OF DELIVERY') + '<table class="pod"><thead><tr><th>#</th><th>Order</th><th>Platform ID</th><th>ชื่อลูกค้า</th><th>เวลานัด</th><th>เวลาจัดส่งจริง / ลายเซ็นส่ง</th><th>ลายเซ็นผู้รับ</th><th>หมายเหตุ</th></tr></thead><tbody>' +
+      t.stops.map((s) => '<tr><td>' + s.no + '</td><td>' + br(s, (u) => u.so) + '</td><td>' + br(s, (u) => u.plat) + '</td><td>' + esc(s.cust) + '</td><td>' + (hr(s.at) || '-') + '</td>' + line + line + '<td></td></tr>').join('') + '</tbody>' + tail(t, o, 8) + '</table><p class="agr">' + CO.ok + '</p></div>';
   }
 
   /** ลายจุดของ QR เป็นเส้นคม ๆ ไม่ใช่รูป พิมพ์เล็กก็ยังยิงติด */
