@@ -22,9 +22,9 @@
  *   mount(opts)  วาดเมนูลงทุก [data-team-bar] (เรียกซ้ำได้ เช่นเปลี่ยนแท็บ / รู้ชื่อคนแล้ว)
  *     opts.base     ที่อยู่โฟลเดอร์แอปทีม (…/team/) ลิงก์ทุกตัวคิดจากตรงนี้
  *     opts.q        '?team=demo' ในโหมดซ้อม ไว้ต่อท้ายลิงก์
- *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | orders | files | daily | skill | kpi | tasks | announce | team | setup · โลจิส: orders | files
+ *     opts.active   home | roster | shiftlog | remind | store | fuel | pickup | scan | pick | orders | files | daily | skill | kpi | tasks | announce | team | setup · โลจิส: orders | files | pick
  *     opts.name / opts.roleLabel / opts.role   คนที่ล็อกอิน (ว่าง = ยังไม่รู้ ไม่ขึ้นแถวล่าง)
- *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat', 'clip']
+ *     opts.menus    บัญชีโลจิส: สิทธิ์ที่เปิดให้ ['send', 'tag', 'truck', 'tell', 'stat', 'clip', 'pick']
  *     opts.head     หัวหน้า → มีเมนูงานหัวหน้า (เลข = เลยกำหนด + ถึงวันนี้ จาก team-tasks.js ถ้าหน้าโหลดไว้) + ตั้งค่า
  *     opts.demo / opts.offline   ป้ายใต้ชื่อ
  *     opts.requests จำนวนคำขอเข้าทีมที่รออนุมัติ (ตัวเลขบนเมนูทีม)
@@ -66,6 +66,7 @@
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
     horn: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     clip: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    cart: '<path d="M3 4h2.4l2.2 11h10.6l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
     up: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
@@ -84,7 +85,8 @@
     { id: 'dash', label: 'ภาพรวม', icon: 'gauge', page: 'dash/', tip: 'ลานแพ็กสด · จะทันรถไหม · ติดอยู่กี่ออเดอร์ · จอผนัง' },
     { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', tip: 'ทุกขนส่งหน้าเดียว · พิมพ์ใบ · เลื่อน / ยกเลิก · หาออเดอร์' },
     { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', noView: true, tip: 'KEX · Best · Business Idea · รถบริษัท และ PDF ใบปะหน้า วางรวมกันได้ทุกไฟล์' },
-    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', noView: true, tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · แยกช่อง · หยิบของ · วิดีโอโต๊ะแพ็ก' },
+    { id: 'pick', label: 'หยิบของ', icon: 'cart', page: 'pick/', noView: true, tip: 'เลือกขนส่ง ออกใบหยิบ · ยิงใบหยิบ ใบปะหน้าออกเอง' },
+    { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', noView: true, tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · แยกช่อง · วิดีโอโต๊ะแพ็ก' },
     { id: 'daily', label: 'สรุปรายวัน', icon: 'mail', page: 'daily/', tip: 'วางไฟล์ ERP แอปนับออเดอร์ให้ · ส่งอีเมลสรุปของวัน' },
     { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },
     { id: 'items', label: 'สินค้า', icon: 'tag', page: 'items/', noStaff: true, noView: true, tip: 'รายชื่อสินค้าจาก ERP · กันรหัสผิดในไฟล์งาน' },
@@ -104,10 +106,11 @@
   var LOGIS = [{ name: 'งานส่งของ', items: [
     { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', 'for': ['stat', 'send', 'tag', 'truck', 'tell', 'clip'], tip: 'ใบไหนแพ็กแล้ว · เลื่อน / ยกเลิก · พิมพ์ใบ' },
     { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', 'for': ['send', 'tag'], tip: 'วางไฟล์ให้คลัง ข้อมูลขาดตรงไหนบอกทันที' },
+    { id: 'pick', label: 'หยิบของ', icon: 'cart', page: 'pick/', 'for': ['pick'], tip: 'เลือกขนส่ง แล้วออกใบหยิบให้คลัง' },
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', dash: 'ew-load', orders: 'ew-label', files: 'rs-box', daily: 'tab-report', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', pick: 'sk-pick', dash: 'ew-load', orders: 'ew-label', files: 'rs-box', daily: 'tab-report', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}

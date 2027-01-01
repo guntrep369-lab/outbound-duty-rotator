@@ -256,7 +256,7 @@ describe('เมนูแอปทีม', () => {
     expect(shell).toMatch(/\n {4}bolt: '<path /);
     expect(shell).toContain("var TABS = [item('home'), item('shiftlog')];");
     expect(shell.indexOf("{ id: 'shiftlog'")).toBeLessThan(shell.indexOf("{ id: 'pickup'"));
-    expect(shell).toMatch(/name: 'งานส่งของ', items: \[\s*\{ id: 'dash'.*\n\s*\{ id: 'orders'.*\n\s*\{ id: 'files'.*\n\s*\{ id: 'scan'.*\n\s*\{ id: 'daily'.*\n\s*\{ id: 'pickup'/);
+    expect(shell).toMatch(/name: 'งานส่งของ', items: \[\s*\{ id: 'dash'.*\n\s*\{ id: 'orders'.*\n\s*\{ id: 'files'.*\n\s*\{ id: 'pick'.*\n\s*\{ id: 'scan'.*\n\s*\{ id: 'daily'.*\n\s*\{ id: 'pickup'/);
   });
 });
 

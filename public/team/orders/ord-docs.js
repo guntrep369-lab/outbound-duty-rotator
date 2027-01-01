@@ -1,7 +1,8 @@
 /**
  * @file ord-docs.js — พิมพ์ทุกอย่างของทุกขนส่งจากหน้าออเดอร์: สติกเกอร์ 100×150 (Best กับ KEX มีรายการของในใบ · Business Idea กล่องละใบ · รถบริษัท) และ A4 (ใบส่งมอบ · ใบงานคนรถ · ใบเซ็นรับ)
  *
- * OrdDocs.create(A, {day(): วันที่ดูอยู่, list(): ออเดอร์ของวันนั้น, done()}) → {ask(ออเดอร์ที่เลือก, หัว), act: {ปุ่ม: f}, look(ออเดอร์) ดูใบก่อนพิมพ์, vans(): {คัน → t}, van(t) → {job, sign, line: '' | [เวลา, ยังเหมือนเดิมไหม]}, line(t) ข้อความ LINE, told(t), last() แถบหลังสั่งพิมพ์}
+ * OrdDocs.create(A, {day(): วันที่ดูอยู่, list(): ออเดอร์ของวันนั้น, done()}) → {ask(ออเดอร์ที่เลือก, หัว), act: {ปุ่ม: f}, look(ออเดอร์) ดูใบก่อนพิมพ์, vans(): {คัน → t}, van(t) → {job, sign, line: '' | [เวลา, ยังเหมือนเดิมไหม]}, line(t) ข้อความ LINE, told(t), last() แถบหลังสั่งพิมพ์,
+ *   labels([{o: ออเดอร์, u: ใบ}], บอกว่าทำถึงไหน) พิมพ์เฉพาะใบที่บอก (จุดพิมพ์ใน ../pick/) → {n: กี่แผ่น, ids: Set ใบที่ออกจริง} คนเรียกจดเองว่าพิมพ์แล้ว · warm([ใบ]) เปิด PDF รอไว้ก่อน ยิงแล้วออกทันที}
  * พิมพ์แล้วจดในฐาน (scan_print) เครื่องอื่นเห็นว่าใบไหนพิมพ์แล้ว ลายนิ้วมือของในใบเปลี่ยน = บอกให้พิมพ์ใหม่ · KEX ที่ยังไม่ได้วาง PDF พิมพ์จากเว็บ KEX · JST มีป้ายของระบบบริษัทแล้ว ไม่พิมพ์
  * ใบ Best / KEX: ดึง PDF จริงจากฐาน ทับรายการของในเครื่องนี้ (scan-tag.js) เลข Tracking อ่านจากหน้านั้นเอง ใบกับของไม่มีทางสลับกัน
  */
@@ -14,7 +15,7 @@
   function create(A, o) {
     const R = G.TruckRead, P = G.TruckDocs, B = G.BiDocs, T = G.ScanTag, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const set = Object.assign({ paper: 'wide', bed: true, gift: true, teams: TEAMS.slice(), sign: true }, (() => { try { const v = JSON.parse(G.localStorage.getItem(SET)); if (v && v.v !== 2) delete v.paper; return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })(), { v: 2 }), keep = () => { try { G.localStorage.setItem(SET, JSON.stringify(set)); } catch (e) { /* จำไม่ได้ก็ใช้ค่าเริ่มต้น */ } };
-    let p = null, busy = '', last = null, frame = null, lib = null, memo = null; const pdf = new Map();
+    let p = null, busy = '', last = null, lib = null, memo = null; const pdf = new Map(), frames = [];
 
     /* ══ ข้อมูลที่ใบใช้ ══ */
     /** ของบนป้ายกับใบงานเอาจากใบที่น้องยิงจริงเสมอ (ไฟล์แก้ของทีหลัง ป้ายต้องไม่ค้างของเก่า) · ผู้รับ เวลานัด คัน เอาจากไฟล์รถ · ไม่มีไฟล์รถ = เว้นช่องลูกค้าไว้ */
@@ -75,34 +76,45 @@
       });
     }
     const has = (c, car) => (A.db.code.get(c) || []).some((u) => u.code === c && u.car === (car || 'Best'));
+    async function load(ids, tell) { for (const id of ids) if (!pdf.has(id)) { if (tell) tell('กำลังเปิด PDF ใบปะหน้า'); const r = await A.api.opdf({ op: 'get', id }, 0), s = G.atob(r.b), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); pdf.set(id, { b, pages: await T.open(b.slice(), has) }); } }
+    const warm = (l) => { const pg = A.view().page; return load(Array.from(new Set(l.reduce((a, u) => a.concat((O.sheets(pg.get(C.up(u.code))) || []).map((w) => w.id)), [])))); };
     /** ใบของ Best / KEX ที่มีรายการของ · KEX หลายกล่อง: แบ่งของให้ทีละใบ แบ่งไม่ได้ชัด ๆ พิมพ์รายการทั้งหมดทุกใบ */
-    async function tags(l, tell) {
-      const pg = A.view().page, of = (u) => O.sheets(pg.get(C.up(u.code))) || [], ids = Array.from(new Set(l.reduce((a, x) => a.concat(x.use.reduce((b, u) => b.concat(of(u).map((w) => w.id)), [])), [])));
-      for (const id of ids) if (!pdf.has(id)) { if (tell) tell('กำลังเปิด PDF ใบปะหน้า'); const r = await A.api.opdf({ op: 'get', id }, 0), s = G.atob(r.b), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); pdf.set(id, { b, pages: await T.open(b.slice(), has) }); }
-      const jobs = l.reduce((a, x) => a.concat(x.use.reduce((b, u) => {
+    async function tags(l, tell, only) {
+      const pg = A.view().page, of = (u) => O.sheets(pg.get(C.up(u.code))) || [], use = (x) => x.use.filter((u) => !only || only.has(u.id)), got = new Set(), ids = Array.from(new Set(l.reduce((a, x) => a.concat(use(x).reduce((b, u) => b.concat(of(u).map((w) => w.id)), [])), [])));
+      await load(ids, tell);
+      const jobs = l.reduce((a, x) => a.concat(use(x).reduce((b, u) => {
         const ws = of(u), items = u.items.map((i) => Object.assign(paperOf(i, name(i.s)), { s: G.ScanView.cd(i.s) })), each = T.split(items, ws.length, (i) => G.ScanRead.bed(i.n));
-        ws.forEach((w, i) => { const f = pdf.get(w.id), page = f && f.pages.find((y) => C.up(y.code || '') === C.up(u.code) && (w.p.k !== 'KEX' || y.n === w.p.n)); if (page) b.push({ bytes: f.b, page, items: each ? each[i] : items, part: !!each, so: u.so !== u.code ? u.so : '', sum: C.need(u) }); }); return b;
+        ws.forEach((w, i) => { const f = pdf.get(w.id), page = f && f.pages.find((y) => C.up(y.code || '') === C.up(u.code) && (w.p.k !== 'KEX' || y.n === w.p.n)); if (page) got.add(u.id); if (page) b.push({ bytes: f.b, page, items: each ? each[i] : items, part: !!each, so: u.so !== u.code ? u.so : '', sum: C.need(u) }); }); return b;
       }, [])), []);
-      if (!jobs.length) throw new Error('หาใบปะหน้าในไฟล์ PDF ไม่เจอ วางไฟล์ใหม่ที่หน้าวางไฟล์'); return T.make(jobs, tell ? (n, all) => tell('กำลังทำใบ ' + n + '/' + all) : null);
+      if (!jobs.length) throw new Error('หาใบปะหน้าในไฟล์ PDF ไม่เจอ วางไฟล์ใหม่ที่หน้าวางไฟล์'); return Object.assign(await T.make(jobs, tell ? (n, all) => tell('กำลังทำใบ ' + n + '/' + all) : null), { ids: got });
     }
-    function send(url) {
-      if (frame) frame.remove(); const f = frame = D.createElement('iframe'); f.title = 'ใบที่จะพิมพ์'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
-      f.onload = () => setTimeout(() => { if (frame !== f) return; try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { A.toast('เปิดหน้าพิมพ์ไม่ได้ กด เปิด PDF แล้วพิมพ์จากหน้านั้น', null, true); } }, 400); f.src = url; D.body.append(f);
-    }
+    /** ส่ง PDF เข้าหน้าพิมพ์ จบเมื่อสั่งไปแล้ว · เก็บสองใบก่อนหน้าไว้ก่อน เครื่องพิมพ์อาจยังดึงของอยู่ตอนใบถัดไปมา */
+    const send = (url) => new Promise((ok) => {
+      const f = D.createElement('iframe'); frames.push(f); while (frames.length > 3) frames.shift().remove(); f.title = 'ใบที่จะพิมพ์'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+      f.onload = () => setTimeout(() => { if (!f.isConnected) { ok(); return; } try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { A.toast('เปิดหน้าพิมพ์ไม่ได้ กด เปิด PDF แล้วพิมพ์จากหน้านั้น', null, true); } ok(); }, 400); f.src = url; D.body.append(f);
+    });
     /** จดว่าพิมพ์แล้ว ได้ของเดิมไว้ย้อน */
     async function mark(l, t, url, n) {
       const old = l.map((m) => ({ k: m.k, s: (A.prints.get(m.k) || {}).s || '' })); if (last && last.url && last.url !== url) G.URL.revokeObjectURL(last.url); last = { t, url: url || '', old, n }; o.done();
       for (let i = 0; i < l.length; i += 900) if (!await A.run((api, rev) => api.omark(l.slice(i, i + 900), rev))) return; A.stale(); o.done();
     }
+    /** ทำใบให้ครบก่อน แล้วค่อยส่งเข้าหน้าพิมพ์ทีละกระดาษ · j = {tg: ออเดอร์ KEX / Best, bi: ออเดอร์ Business Idea, vl: ป้ายรถบริษัท, ids: เฉพาะใบเหล่านี้} · ready() = ทำเสร็จ กำลังจะพิมพ์ → {n: กี่แผ่น, url, ids} */
+    async function out(j, say, ready) {
+      const on = (id) => !j.ids || j.ids.has(id), got = new Set(), cars = vans(); if (j.bi.length || j.vl.length) await qrs(); const made = j.tg.length ? await tags(j.tg, say, j.ids) : null; let url = '', n = 0;
+      const bh = j.bi.map((x) => { const { u, p: q } = bi(x); return q.box.map((_, i) => { if (!on(x.bx[i].u.id)) return ''; got.add(x.bx[i].u.id); n++; return B.label(u, q, i + 1, { day: o.day(), qr }); }).join(''); }).join(''), vh = j.vl.map((x, i) => { got.add(x.id); n++; return P.label(x.x, { day: o.day(), cars, qr, no: i + 1 }); }).join(''); if (ready) ready();
+      if (vh && set.paper === 'wide') { if (bh) await sheet(bh, 'tall'); await sheet(vh, 'wide'); } else if (bh || vh) await sheet(bh + vh, 'tall');
+      if (made) { url = G.URL.createObjectURL(new G.Blob([made.bytes], { type: 'application/pdf' })); if (bh || vh) await wait(300); await send(url); n += made.sheets; made.ids.forEach((i) => got.add(i)); }
+      return { n, url, ids: got };
+    }
+    async function labels(l, say) { const seq = l.map((x) => x.u.id), ids = new Set(seq), os = Array.from(new Set(l.map((x) => x.o))), of = (c) => os.filter((x) => x.car === c), r = await out({ tg: of('KEX').concat(of('Best')), bi: of(O.BI), vl: vlabels(of(O.VAN), { bed: true, gift: true }).filter((x) => ids.has(x.id)).sort((a, b) => seq.indexOf(a.id) - seq.indexOf(b.id)), ids }, say); if (r.url) setTimeout(() => G.URL.revokeObjectURL(r.url), 6e5); return r; }
     async function go() {
-      if (busy || !p) return; const c = count(), g = c.g, v = pick(c), say = (t) => { busy = t; draw(); }, M = []; let t = [], url = '', n = 0;
+      if (busy || !p) return; const c = count(), g = c.g, v = pick(c), say = (t) => { busy = t; draw(); }, M = [], t = [];
       try {
-        say('กำลังทำใบ'); await qrs(); const bl = v.bi ? g.bi.map(bi) : [], vl = c.beds.filter(() => set.bed).concat(c.gifts.filter(() => set.gift)), order = R.labels(trucks().groups).map((x) => C.up(x.so) + (x.kind === 'bed' ? '#T' + x.i : '#TG')); vl.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-        const tg = (v.kx ? g.kx : []).concat(v.best ? g.best : []), made = tg.length ? await tags(tg, say) : null, cars = vans(), bh = bl.map(({ u, p: q }) => q.box.map((_, i) => B.label(u, q, i + 1, { day: o.day(), qr })).join('')).join(''), vh = vl.map((x, i) => P.label(x.x, { day: o.day(), cars, qr, no: i + 1 })).join(''); busy = ''; A.shut();
-        if (vh && set.paper === 'wide') { if (bh) await sheet(bh, 'tall'); await sheet(vh, 'wide'); } else if (bh || vh) await sheet(bh + vh, 'tall');
-        if (made) { url = G.URL.createObjectURL(new G.Blob([made.bytes], { type: 'application/pdf' })); if (bh || vh) await wait(300); send(url); M.push.apply(M, marks(tg)); if (v.kx) t.push('KEX ' + v.kx); if (v.best) t.push('Best ' + v.best); n += made.sheets; }
-        if (bh) { M.push.apply(M, marks(g.bi)); t.push('Business Idea ' + v.bi); n += v.bi; } if (vh) { M.push.apply(M, marks(g.van, new Set(vl.map((x) => x.id)))); t.push('รถบริษัท ' + vl.length); n += vl.length; }
-        await mark(M, 'ส่งไปหน้าพิมพ์แล้ว ' + n + ' ใบ (' + t.join(' · ') + ')', url, n);
+        say('กำลังทำใบ'); const vl = c.beds.filter(() => set.bed).concat(c.gifts.filter(() => set.gift)), order = R.labels(trucks().groups).map((x) => C.up(x.so) + (x.kind === 'bed' ? '#T' + x.i : '#TG')); vl.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+        const tg = (v.kx ? g.kx : []).concat(v.best ? g.best : []), bl = v.bi ? g.bi : [], r = await out({ tg, bi: bl, vl }, say, () => { busy = ''; A.shut(); });
+        M.push.apply(M, marks(tg)); if (v.kx) t.push('KEX ' + v.kx); if (v.best) t.push('Best ' + v.best);
+        if (bl.length) { M.push.apply(M, marks(bl)); t.push('Business Idea ' + v.bi); } if (vl.length) { M.push.apply(M, marks(g.van, new Set(vl.map((x) => x.id)))); t.push('รถบริษัท ' + vl.length); }
+        await mark(M, 'ส่งไปหน้าพิมพ์แล้ว ' + r.n + ' ใบ (' + t.join(' · ') + ')', r.url, r.n);
       } catch (e) { busy = ''; if ($('dlg').open) draw(); A.toast(A.fail(e), null, true); }
     }
     async function a4() {
@@ -134,7 +146,7 @@
       lasto: () => { if (last && last.url) G.open(last.url, '_blank', 'noopener'); }, lastx: () => { last = null; o.done(); }, lastu: async () => { const l = last; if (!l || !l.old.length) return; if (await A.run((api, rev) => api.omark(l.old, rev), 'คืนแล้ว ยังไม่นับว่าพิมพ์')) { last = null; A.stale(); o.done(); } },
     };
     const strip = () => (last ? '<div class="strip ok"><span>' + esc(last.t) + '</span>' + (last.url ? btn('lasto', 'เปิด PDF') : '') + btn('lastu', 'ยังไม่ได้พิมพ์') + '<button type="button" class="x" data-a="lastx" aria-label="ปิดแถบนี้">' + ic('x') + '</button></div>' : '');
-    return { ask, act, look, paper, vans, van: (t) => ({ job: was('job', t), sign: was('sign', t), line: was('line', t) }), dOf: van, slip: () => { const x = A.prints.get('slip:' + o.day()); return x && x.s ? C.hm(x.at) : ''; }, line: (t) => R.line(t, o.day()), told, last: strip, issues: () => trucks().issues, draw };
+    return { ask, act, look, labels, warm, paper, vans, van: (t) => ({ job: was('job', t), sign: was('sign', t), line: was('line', t) }), dOf: van, slip: () => { const x = A.prints.get('slip:' + o.day()); return x && x.s ? C.hm(x.at) : ''; }, line: (t) => R.line(t, o.day()), told, last: strip, issues: () => trucks().issues, draw };
   }
 
   G.OrdDocs = { create };

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>หยิบของ — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<style id="o-page"></style>
+<style id="k-page"></style>
+<link rel="stylesheet" href="../orders/orders.css">
+<link rel="stylesheet" href="../truck/truck.css"><!-- กระดาษ: ป้าย 100×150 กับ A4 -->
+<link rel="stylesheet" href="../logis/bi.css">
+<link rel="stylesheet" href="pick.css">
+<!-- หยิบของ — ออกใบหยิบแบบเลือกขนส่งเอง แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง
+     ข้อมูลเข้าออกทาง ord_sync / scan_pick_do / ord_mark / ord_pdf (supabase/team.sql) · กติกาแบ่งใบ ../scan/scan-pick.js · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="pick"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="pick">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main od">
+
+  <div class="mod-head">
+    <div class="od-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ew-pick.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>หยิบของ</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>จิ้มชื่อขนส่งที่ต้องการ แล้วกดออกใบหยิบ ที่นอนกับของชิ้นเล็กเลือกแยกกัน · ทุกใบมีบาร์โค้ดเลขใบหยิบ หยิบครบแล้วยิงที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง ·
+            ออกใบแล้วมีออเดอร์ถูกยกเลิก ใบปะหน้าของออเดอร์นั้นไม่ออก และบอกว่าต้องคืนของอะไร · ใบ KEX กับ Best ต้องวาง PDF ก่อนถึงพิมพ์ได้ ·
+            ยิงเลขเดิมซ้ำไม่พิมพ์ซ้ำ ใบไหนเสียแตะที่ใบนั้น · JST ใช้ป้ายของระบบบริษัท ไม่อยู่ในหน้านี้</p>
+        </div>
+      </div>
+      <span class="sp"></span>
+      <span id="o-state" class="od-state"></span>
+    </div>
+    <nav class="mod-subnav" id="pk-tabs" aria-label="หน้าย่อย" hidden>
+      <button type="button" class="mod-tab" data-page="sheet">ใบหยิบ</button>
+      <button type="button" class="mod-tab" data-page="print">จุดพิมพ์</button>
+    </nav>
+  </div>
+
+  <div class="wrap" role="main" data-main>
+    <p id="pk-load" class="mu">กำลังโหลด…</p>
+    <div id="pk-main" hidden>
+      <div id="v-sheet" class="wrap in" hidden>
+        <div id="pk-bar" class="pk-bar"></div><div id="pk-ask"></div>
+        <div class="pk-two"><section id="pk-big" class="pan"></section><section id="pk-small" class="pan"></section></div>
+        <div id="pk-made"></div><div id="pk-back"></div>
+      </div>
+      <div id="v-print" class="wrap in" hidden>
+        <div class="pk-st">
+          <div class="wrap in">
+            <section class="pan pk-gun">
+              <div id="pk-mode" class="pk-mode"></div><p id="pk-tip"></p>
+              <form id="pk-f" class="pk-in"><input id="pk-in" data-typed autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="ยิงหรือพิมพ์เลขใบหยิบ" aria-label="เลขใบหยิบ"><button type="submit" class="btn">เปิดใบ</button></form>
+              <div id="pk-say" role="status" aria-live="polite"></div>
+            </section>
+            <div id="pk-cur"></div>
+          </div>
+          <aside id="pk-rail" class="pan" aria-label="ใบหยิบของวันนี้"></aside>
+        </div>
+      </div>
+    </div>
+  </div>
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+  <input id="pk-trap" class="pk-trap" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1" aria-label="ช่องรับเครื่องยิง">
+</div>
+</div>
+<dialog id="o-see" class="od-see" aria-label="ดูใบก่อนพิมพ์"></dialog>
+<div id="o-print" class="tk-print"></div>
+<div id="k-print" class="pk-print"></div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../../wms-pick.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-sync.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-snd.js"></script>
+<script src="../scan/scan-view.js"></script>
+<script src="../scan/scan-tag.js"></script>
+<script src="../scan/scan-pick.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../team-logo.js"></script>
+<script src="../logis/bi-read.js"></script>
+<script src="../logis/bi-docs.js"></script>
+<script src="../truck/truck-read.js"></script>
+<script src="../truck/truck-docs.js"></script>
+<script src="../orders/ord-core.js"></script>
+<script src="../orders/ord-edit.js"></script>
+<script src="../orders/ord-item.js"></script>
+<script src="../orders/ord-base.js"></script>
+<script src="../orders/ord-docs.js"></script>
+<script src="pick-core.js"></script>
+<script src="pick-sheet.js"></script>
+<script src="pick-desk.js"></script>
+<script src="pick-app.js"></script>
+</body>
+</html>

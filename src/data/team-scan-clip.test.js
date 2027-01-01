@@ -157,7 +157,7 @@ describe('หน้าจอ', () => {
     expect(app).toContain("ready: ok, change: () => A.paint()"); expect(app).toContain("if (why === 'data' && A.send) A.send.check();"); expect(read('scan/index.html')).toContain('<script src="scan-clip.js"></script>'); expect(read('orders/index.html')).toMatch(/scan-clip\.js[\s\S]*ord-clip\.js"><\/script>\n<script src="ord-form\.js"><\/script>\n<script src="ord-inv\.js"><\/script>\n<script src="ord-link\.js"><\/script>\n<script src="ord-app\.js/);
   });
   it('หัวหน้าติ๊กสิทธิ์ให้โลจิสได้ · รหัสสิทธิ์ตรงกันทุกที่', () => {
-    expect(read('team-db.js')).toContain("{ ids: ['clip'], label: 'ขอคลิป' }"); expect(read('index.html')).toContain("lgTicks(T.LOGIS_IDS.filter(function (k) { return k !== 'clip'; }))");      /* เห็นที่อยู่ลูกค้า จึงไม่ติ๊กให้ตอนอนุมัติ */
+    expect(read('team-db.js')).toContain("{ ids: ['clip'], label: 'ขอคลิป' }"); expect(read('index.html')).toContain("lgTicks(T.LOGIS_IDS.filter(function (k) { return k !== 'clip' && k !== 'pick'; }))");      /* เห็นที่อยู่ลูกค้า จึงไม่ติ๊กให้ตอนอนุมัติ */
     for (const f of ['team-gate.js', 'team-shell.js']) expect(read(f)).toContain("['stat', 'send', 'tag', 'truck', 'tell', 'clip']"); expect(ord).not.toMatch(/\?\.|\?\?/); expect(read('scan/scan-clip.js')).not.toMatch(/\?\.[a-z(]|\?\?/); expect(ord + app + page).not.toMatch(/\b(alert|confirm|prompt)\(/);
   });
 });

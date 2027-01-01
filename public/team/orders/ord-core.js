@@ -23,9 +23,11 @@
     const d = o.d, c = !d ? '' : o.car === BI ? [d.cust, d.phones, d.addr, d.cod, d.notes] : (d.p || []).map((p) => [p.n.map((x) => x.key), p.s.cust, p.s.addr, p.s.phones, p.s.times, p.s.notes]);
     return hash([b.u.items.map((x) => [x.s, x.q]), i, o.bx.length, b.z]) + '.' + (c ? hash(c) : '') + (b.pn > 1 ? '.' + b.pn : '');
   }
+  /** ใบเดียว: no ยังไม่พิมพ์ · old ของเปลี่ยนหลังพิมพ์ · ok */
+  function one(o, b, i, prints, cust) { const p = prints.get('lab:' + b.u.id); if (!p || !p.s) return 'no'; const was = p.s.split('.'), is = sig(o, b, i).split('.'); return was[0] !== is[0] || (cust && was[1] !== is[1]) || (b.pn && (was[2] || '1') !== String(b.pn)) ? 'old' : 'ok'; }
   function printed(o, prints, cust) {
     let at = '', by = '', n = 0, old = false;
-    o.bx.forEach((b, i) => { const p = prints.get('lab:' + b.u.id); if (!p || !p.s) return; const was = p.s.split('.'), is = sig(o, b, i).split('.'); if (was[0] !== is[0] || (cust && was[1] !== is[1]) || (b.pn && (was[2] || '1') !== String(b.pn))) { old = true; return; } n++; if (p.at > at) { at = p.at; by = p.by || ''; } });
+    o.bx.forEach((b, i) => { const k = one(o, b, i, prints, cust), p = prints.get('lab:' + b.u.id); if (k === 'old') old = true; if (k !== 'ok') return; n++; if (p.at > at) { at = p.at; by = p.by || ''; } });
     return n === o.bx.length ? { k: 'ok', at, by } : old ? { k: 'old' } : { k: 'no' };
   }
 
@@ -179,5 +181,5 @@
     return out;
   }
 
-  G.OrdCore = { CARS, BI, VAN, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, hash, lack, key, sheets, ask, pdfCars };
+  G.OrdCore = { CARS, BI, VAN, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, one, hash, lack, key, sheets, ask, pdfCars };
 })(typeof window !== 'undefined' ? window : globalThis);

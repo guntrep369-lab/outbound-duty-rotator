@@ -72,7 +72,7 @@ describe('ปุ่ม ยิงไม่ติด', () => {
 });
 
 describe('แป้นพิมพ์', () => {
-  it('ไม่มีช่องพิมพ์ แป้น Android จึงไม่เด้งมาบัง และยิงติดเมื่อไรก็ยิงต่อได้เลย', () => { expect(pad).not.toMatch(/<input|data-typed/); expect(app).toContain('if (pad.eat(code) || sheet.look(code)) return; if (!pad.on() && '); });
+  it('ไม่มีช่องพิมพ์ แป้น Android จึงไม่เด้งมาบัง และยิงติดเมื่อไรก็ยิงต่อได้เลย', () => { expect(pad).not.toMatch(/<input|data-typed/); expect(app).toContain('if (pad.eat(code)) return; if (!pad.on() && '); });
   it('ป้ายอ่านไม่ออก = พักใบไว้ ไม่มีทางนับผ่าน · เหตุผลเดียวกับในกล่องพักใบ', () => { const w = /data-why="([^"]+)"/.exec(pad)[1]; expect(/WHY = \[([^\]]+)\]/.exec(app)[1]).toContain("'" + w + "'"); expect(pad).not.toContain('C.emit'); expect(pad.match(/A\.typed\(/g)).toHaveLength(1); });
   it('รหัสกับชื่อจากไฟล์ไม่กลายเป็นโค้ดหน้าเว็บ', () => { expect(pad).toContain('data-v="\' + esc(v)'); expect(pad).toContain('esc(V.nm(A.db, got.sku))'); expect(pad).toContain('btn(\'go\', x.sku, esc(x.t))'); });
 });

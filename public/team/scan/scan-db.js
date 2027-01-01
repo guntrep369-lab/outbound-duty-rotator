@@ -368,7 +368,7 @@
     }
 
     /* ── หน้าออเดอร์ / วางไฟล์ (กติกาเดียวกับ ord_*) ── */
-    const ANY = ['send', 'tag', 'truck', 'tell', 'stat'], CUST = ['send', 'tag', 'truck'], lgs = (n) => String(n || '').indexOf('โลจิส') === 0;
+    const CUST = ['send', 'tag', 'truck'], lgs = (n) => String(n || '').indexOf('โลจิส') === 0;
     const bare = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v, function (k, x) { return x === null && !Array.isArray(this) ? undefined : x; })));
     /** คนในทีม หรือบัญชีโลจิสที่มีเมนูใดเมนูหนึ่ง (team_private.ord_me) */
     async function ordMe(menus) {
@@ -393,7 +393,8 @@
       if (!g || !g.active || !g.menus.length) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
       const r = delta(rev), o = { rev: r.rev, full: r.full, now: r.now, res: [], conf: {}, acks: r.acks };
       ['trucks', 'cuts', 'cartons', 'guard'].forEach((k) => { if (r.conf[k] !== undefined) o.conf[k] = r.conf[k]; });
-      o.labels = r.labels.map((l) => slip(S.L[l.id])); o.items = r.items.map((x) => (x.t ? { s: x.s, n: x.n, t: x.t } : { s: x.s, n: x.n })); o.inbox = r.inbox.map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }));
+      const pk = g.menus.includes('pick'); if (pk) o.picks = r.picks.map((k) => { const x = clone(k); delete x.sn; if (!lgs(x.by)) x.by = 'คลัง'; return x; });
+      o.labels = r.labels.map((l) => Object.assign(slip(S.L[l.id]), pk && l.pk ? { pk: l.pk } : {})); o.items = r.items.map((x) => Object.assign({ s: x.s, n: x.n }, x.t ? { t: x.t } : {}, pk && x.k ? { k: x.k } : {})); o.inbox = r.inbox.map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }));
       o.notes = r.notes.map((n) => { const x = clone(n); delete x.by; if (x.own) x.who = 'คลัง'; return x; });
       return Object.assign(o, more(r.full ? 0 : rev, false, g.menus.some((x) => CUST.includes(x))), g.menus.includes('clip') ? clipMore(r.full ? 0 : rev, false) : {});
     }
@@ -550,12 +551,12 @@
         keep(); fire(); return delta(rev);
       },
       pick: async function (p, rev) {
-        const m = await me(p.op === 'kind'), now = clock(), d = C().dayOf(now), sorry = () => fail('ข้อมูลไม่ครบ'); if (!['new', 'off', 'kind'].includes(p.op)) throw sorry(); read();
+        const now = clock(), d = C().dayOf(now), sorry = () => fail('ข้อมูลไม่ครบ'); if (!['new', 'off', 'kind'].includes(p.op)) throw sorry(); let m = { own: true }; if (p.op === 'kind') await me(true); else m = await ordMe(['pick']); read();
         if (p.op === 'kind') {
           const s = C().up(p.s); if (!['', 'big', 'small'].includes(p.k)) throw sorry(); if (!S.I[s]) throw fail('ไม่พบสินค้านี้');
           S.rev++; S.I[s].kind = p.k; S.I[s].rev = S.rev;
         } else if (p.op === 'off') {
-          const k = picks().find((x) => x.id === p.id && Date.parse(x.at) > now - 3 * 864e5); if (!k) throw fail('ไม่พบใบหยิบนี้');
+          const k = picks().find((x) => x.id === p.id && Date.parse(x.at) > now - 3 * 864e5); if (!k) throw fail('ไม่พบใบหยิบนี้'); if (!m.own && !lgs(k.by)) throw fail('ใบนี้คลังเป็นคนออก ให้คลังยกเลิก');
           S.rev++; if (!k.off) { pkAdd(k.labs, k.kind === 'back' ? 1 : -1, S.rev); k.off = true; k.rev = S.rev; }
         } else {
           if (!Array.isArray(p.sheets) || !p.sheets.length || p.sheets.length > 100) throw sorry();
@@ -564,18 +565,18 @@
             S.rev = rv;
             p.sheets.forEach((s) => {
               const x = s.x === undefined ? {} : s.x, back = s.kind === 'back', L = isObj(s.labs) ? Object.keys(s.labs) : [];
-              if (!UUID.test(s.id || '') || !['big', 'small', 'back'].includes(s.kind) || !L.length || !isObj(x) || JSON.stringify(x).length > 3000) throw sorry();
+              if (!UUID.test(s.id || '') || !['big', 'small', 'back'].includes(s.kind) || (back && !m.own) || !L.length || !isObj(x) || JSON.stringify(x).length > 3000) throw sorry();
               if (picks().some((k) => k.id === s.id)) return;                     // กดซ้ำเพราะเน็ตหลุด
               if (L.some((id) => !isObj(s.labs[id]) || !Object.keys(s.labs[id]).length || Object.keys(s.labs[id]).some((i) => !/^[1-9]\d{0,2}$/.test(String(s.labs[id][i]))))) throw sorry();
               const bad = L.some((id) => { const l = S.L[id], pk = (l && l.pk) || {}; return !l || (!back && (l.st === 'done' || C().dead(l))) || Object.keys(s.labs[id]).some((i) => { const n = +s.labs[id][i], w = l.items.find((y) => y.s === i); return back ? (pk[i] || 0) < n : (pk[i] || 0) + n > (w ? w.q : 0); }); });
               if (bad) throw fail('ยอดเพิ่งเปลี่ยน หรือมีเครื่องอื่นออกใบไปแล้ว ดูยอดใหม่แล้วกดอีกครั้ง');
-              picks().push({ id: s.id, day: d, no: back ? 0 : Math.max(0, ...picks().filter((k) => k.day === d).map((k) => k.no)) + 1, kind: s.kind, x: clone(x), labs: clone(s.labs), off: false, at: iso(now), by: m.name, sn: String(p.sn || '').slice(0, 30), rev: rv });
+              picks().push({ id: s.id, day: d, no: back ? 0 : Math.max(0, ...picks().filter((k) => k.day === d).map((k) => k.no)) + 1, kind: s.kind, x: clone(x), labs: clone(s.labs), off: false, at: iso(now), by: m.who, sn: String(p.sn || '').slice(0, 30), rev: rv });
               pkAdd(s.labs, back ? -1 : 1, rv);
             });
           } catch (e) { S = was; throw e; }
           S.PK = picks().filter((k) => Date.parse(k.at) > now - 30 * 864e5);
         }
-        keep(); fire(); return delta(rev);
+        keep(); fire(); return m.own ? delta(rev) : odelta(rev);
       },
       match: async function (code, sku, rev) {
         const m = await me(true), c = C().up(code), k = C().up(sku) || null; read();

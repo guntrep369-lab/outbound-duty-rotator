@@ -419,6 +419,26 @@ describe('บัญชีโลจิส (ล็อกอินแทนกา�
   });
 });
 
+describe('โลจิสออกใบหยิบเอง (team_v43_pick)', () => {
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, mine = (f) => as(LOG, () => both(f)), sh = (kind, labs) => ({ id: C.uid(), kind, x: { cars: ['KEX'], trucks: [], day: '2026-12-27', g: 'ใบทดสอบ' }, labs });
+  const menus = async (m) => { logi.menus = m; logi.active = true; await pg.as('owner'); await pg.q('update public.team_logis set menus = $1, active = true where user_id = $2', [m, LOG]); };
+  it('ติ๊กเมนู ออกใบหยิบ แล้วออกได้ เห็นยอดที่ออกไปแล้ว · ไม่ติ๊ก = ออกไม่ได้และไม่เห็นใบหยิบ · เลขใบเรียงต่อกับของคลัง · ไม่มีชื่อคนในทีม', async () => {
+    await load([L('R501', { PIL: 2 }), L('R502', { BED5: 1 })]); await as(LEAD, () => both((a) => a.pick({ op: 'kind', s: 'PIL', k: 'small' }, 0)));
+    await menus(['stat', 'send']); let r = await mine((a) => a.osync(0)); expect(r.picks).toBeUndefined(); expect(JSON.stringify(r)).not.toMatch(/"pk"|"k":"small"/); expect(await mine((a) => a.pick({ op: 'new', sheets: [sh('small', { R501: { PIL: 1 } })] }, 0))).toMatchObject({ code: '42501' });
+    await menus(['pick']); const a = sh('big', { R502: { BED5: 1 } }), b = sh('small', { R501: { PIL: 1 } }); await as(STAFF, () => both((x) => x.pick({ op: 'new', sn: 'โต๊ะ 9', sheets: [a] }, 0))); r = await mine((x) => x.pick({ op: 'new', sn: 'หน้าหยิบของ', sheets: [b] }, 0));
+    const of = (id) => r.picks.find((p) => p.id === id); expect(of(b.id)).toMatchObject({ by: 'โลจิส นิด', x: { g: 'ใบทดสอบ' } }); expect(of(a.id).by).toBe('คลัง'); expect(of(b.id).no).toBe(of(a.id).no + 1); expect(JSON.stringify(r)).not.toMatch(/"sn"|น้อง ค|โต๊ะ 9/); expect(lab(r, 'R501').pk).toEqual({ PIL: 1 }); expect(r.items.find((i) => i.s === 'PIL').k).toBe('small');
+    expect((await mine((x) => x.osync(r.rev - 1))).picks.map((p) => p.id)).toEqual([b.id]); expect((await sync([])).picks.find((p) => p.id === b.id).by).toBe('โลจิส นิด'); expect((await mine((x) => x.pick({ op: 'new', sheets: [b] }, 0))).picks.filter((p) => p.id === b.id)).toHaveLength(1);
+  });
+  it('ยกเลิกได้เฉพาะใบที่โลจิสออก · คืนของกับเลือกชนิดสินค้าเป็นเรื่องของคลัง · หัวหน้าติ๊กเมนูนี้ได้ รหัสมั่วไม่ได้', async () => {
+    const all = (await mine((x) => x.osync(0))).picks, own = all.find((p) => p.by === 'โลจิส นิด' && !p.off), wh = all.find((p) => p.by === 'คลัง' && !p.off); expect((await mine((x) => x.pick({ op: 'off', id: wh.id }, 0))).err).toMatch(/คลังเป็นคนออก/); expect((await sync([])).picks.find((p) => p.id === wh.id).off).toBeUndefined();
+    expect((await mine((x) => x.pick({ op: 'new', sheets: [sh('back', own.labs)] }, 0))).err).toBe('ข้อมูลไม่ครบ'); expect(await mine((x) => x.pick({ op: 'kind', s: 'PIL', k: 'big' }, 0))).toMatchObject({ code: '42501' });
+    const r = await mine((x) => x.pick({ op: 'off', id: own.id }, 0)); expect(r.picks.find((p) => p.id === own.id)).toMatchObject({ off: true }); expect(lab(r, 'R501').pk).toBeUndefined();
+    for (const u of [VIEW, OUT]) expect(await as(u, () => both((x) => x.pick({ op: 'new', sheets: [sh('small', { R501: { PIL: 1 } })] }, 0))), u).toMatchObject({ code: '42501' });
+    await pg.as(HEAD); await pg.q('select public.team_logis_set($1, $2, $3, $4)', [LOG, '', ['pick', 'stat'], true]); await pg.as('owner'); expect((await pg.q('select menus from public.team_logis where user_id = $1', [LOG]))[0].menus).toEqual(['stat', 'pick']); await pg.as(HEAD); await expect(pg.q('select public.team_logis_set($1, $2, $3, $4)', [LOG, '', ['pack'], true])).rejects.toThrow(/เมนูไม่ถูกต้อง/);
+    await menus(['send', 'tag', 'truck', 'tell', 'stat']);
+  });
+});
+
 describe('หน้าออเดอร์ + วางไฟล์ (team_v32_orders)', () => {
   const as = async (u, f) => { uid = u; try { return await f(); } finally { uid = HEAD; } }, get = (rev = 0) => both((api) => api.osync(rev)), BI = 'Business Idea';
   const oload = (o) => { const id = C.uid(); return both((api) => api.oload({ id, name: 'a.xlsx', labels: [], ords: [], names: { PIL: 'หมอน B' }, n: { cars: { [BI]: 1 }, ords: 1 }, ...o }, 0)); };

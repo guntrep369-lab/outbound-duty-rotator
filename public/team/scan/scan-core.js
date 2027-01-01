@@ -210,6 +210,9 @@
 
   function out(st, sound, view, say, x) { st.view = view; return Object.assign({ sound, say: say || '', view }, x); }
 
+  /** เลขใบหยิบ PK + วันเดือน + ลำดับของวัน (scan-pick.js num) */
+  const SHEET = /^PK(\d\d)(\d\d)-?(\d{2,3})$/;
+
   /* ══ เลขที่ยิงมาคืออะไร — ต้องตรงทั้งตัวเท่านั้น ไม่เดา ══ */
   function resolve(db, raw) {
     const c = up(raw);
@@ -222,6 +225,7 @@
     const m = /^(.+)-B(\d{1,2})$/.exec(c), l = m && (db.code.get(m[1]) || []).filter((u) => u.car === 'Business Idea' && up(u.code) === m[1]);
     if (l && l.length) { const u = l.find((x) => up(x.id) === m[1] + (+m[2] > 1 ? '#' + +m[2] : '')); return { type: 'label', key: m[1], list: u && l.length > 1 ? [u] : db.code.get(m[1]) }; }
     if (m && !db.code.has(m[1]) && m[1].length >= 5 && db.skel.has(skel(m[1]))) return { type: 'nolabel', key: m[1] };
+    if (SHEET.test(c)) return { type: 'sheet', key: c };
     const is = (k) => db.code.has(k) || db.bar.has(k), known = Array.from(db.code.keys()).concat(Array.from(db.bar.keys()));
     if (known.some((k) => c.length > k.length && c.startsWith(k) && is(c.slice(k.length)))) return { type: 'double', key: c };
     if (c.length >= 5 && known.some((k) => k.length > c.length && (k.startsWith(c) || k.endsWith(c)))) return { type: 'half', key: c };
@@ -292,6 +296,7 @@
     if (st.ask) return again1(st);                                           // ยิงซ้ำไม่ใช่คำตอบ ต้องกดเอง
     if (r.type === 'half') return out(st, 'warn', keep(db, st, { t: 'อ่านไม่ครบ ยิงใหม่', s: r.key, miss: 1 }), 'ยิงใหม่');
     if (r.type === 'double') return out(st, 'warn', keep(db, st, { t: 'อ่านติดกัน 2 ตัว', s: 'ยิงใหม่ทีละชิ้น', miss: 1 }), 'ยิงใหม่');
+    if (r.type === 'sheet') return out(st, 'warn', keep(db, st, { t: 'นี่คือเลขใบหยิบ', s: 'ยิงที่คอมจุดพิมพ์ ใบปะหน้าจะออกเอง' }), 'เลขใบหยิบ');
     if (r.type === 'nolabel') { emit(db, st, t, 'nolabel', null, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ใบนี้ไม่อยู่ในไฟล์', s: r.key + ' แยกใบไว้ก่อน แจ้งหัวหน้าแล้ว', nolabel: r.key }), 'ไม่มีในไฟล์'); }
     if (r.type === 'unknown') { emit(db, st, t, 'unknown', st.cur, { s: r.key }); return out(st, 'warn', keep(db, st, { t: 'ไม่รู้จักบาร์โค้ดนี้', s: 'ยังไม่นับ ส่งให้หัวหน้าจับคู่แล้ว', code: r.key, miss: 1 }), 'ไม่รู้จัก ยังไม่นับ'); }
     if (r.type === 'carton') return carton(db, st, r.key, t);
@@ -692,6 +697,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { SRC, src, srcn, plain, tag, CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
+  G.ScanCore = { SHEET, SRC, src, srcn, plain, tag, CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

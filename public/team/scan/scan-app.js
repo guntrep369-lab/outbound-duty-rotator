@@ -2,7 +2,7 @@
  * @file scan-app.js — หน้ายิงตรวจสินค้า: ต่อทุกอย่างเข้าด้วยกัน (จอยิง กล่องถาม แถบเตือน กล้อง)
  *
  * ลำดับตอนยิง: ScanKey → ScanCore.scan → ScanSnd เสียง → ScanCam ฟังเหตุการณ์ → ScanView วาดจอ → ScanSync ส่งขึ้นฐานเอง
- * ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · แป้นพิมพ์แทนการยิงอยู่ใน scan-pad.js · ดูงานทั้งวันกับวางไฟล์อยู่หน้า ../orders/ กับ ../files/ · หยิบของอยู่ใน scan-sheet.js (ใช้ตัว A เดียวกัน)
+ * ตั้งค่า / ประวัติใบ อยู่ใน scan-head.js · แป้นพิมพ์แทนการยิงอยู่ใน scan-pad.js · ดูงานทั้งวันกับวางไฟล์อยู่หน้า ../orders/ กับ ../files/ · ใบหยิบอยู่หน้า ../pick/
  * แท็บ ตรวจ กับ แยกช่อง คือจอยิงเดียวกัน (A.view = scan) ต่างกันที่ A.st.mode
  * ในเครื่อง: wms:team:scan:stn {id, name} ชื่อเครื่อง · IndexedDB wms-team-scan:<เครื่อง> คิวค้างส่ง + ใบล่าสุด + ใบไหนอยู่ช่องไหน + โฟลเดอร์วิดีโอ
  */
@@ -12,10 +12,10 @@
   const D = G.document, C = G.ScanCore, V = G.ScanView, Snd = G.ScanSnd, esc = V.esc;
   const $ = (id) => D.getElementById(id), root = D.documentElement;
   const STN = 'wms:team:scan:stn', NAMES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'PDA 1', 'PDA 2', 'PDA 3'], WHY = ['ของหมด', 'หาของไม่เจอ', 'ของชำรุด', 'ป้ายอ่านไม่ออก', 'รอหัวหน้า', 'ไปพัก'];
-  const VIEWS = ['scan', 'pick', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
+  const VIEWS = ['scan', 'test', 'set'], CARS = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'];
   const A = { view: '', tab: '', role: '', name: '', db: null, st: null, y: null, cam: null, demo: false, can: false, lead: false, head: false, api: null, send: null, CARS, $, esc };
   const Dev = G.ScanDev; let chk = null, checking = false, safe = false, met = false;      // met = รู้แล้วว่าต่อเน็ตได้หรือไม่ได้
-  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, sheet = null, pad = null, lastSay = '', tests = [], shelved = '';
+  let pop = '', fade = 0, peek = false, mine = true, notes = [], bag = [], reader = null, head = null, pad = null, lastSay = '', tests = [], shelved = '';
 
   /* ══ เล็ก ๆ ══ */
   A.now = () => (A.y ? A.y.now() : Date.now());
@@ -64,7 +64,7 @@
   function onCode(code, info) {
     if (A.view === 'test') { tests.unshift(Object.assign({ code }, info)); tests = tests.slice(0, 30); Snd.play('ok', 0); drawTest(); return; }
     const d = $('sc-dlg');
-    if (d.open) { if (pad.eat(code) || sheet.look(code)) return; if (!pad.on() && d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } A.close(); }
+    if (d.open) { if (pad.eat(code)) return; if (!pad.on() && d.querySelector('[data-typed],[data-why],[data-stn],[data-many]')) { Snd.play('warn'); return; } A.close(); }
     if (A.view !== 'scan') A.go(here());                                          // เปิดหน้าอื่นค้างไว้แล้วมีคนยิง → กลับมาจอยิงให้เอง
     A.scan(code);
   }
@@ -122,12 +122,11 @@
     if (!A.y || !A.cam) return;
     if (held && now !== true) { late = true; return; }
     late = false;
-    const more = A.can ? sheet.news() : 0, kn = $('k-nb'); kn.hidden = !more; kn.textContent = more;
     const n = netText(), s = $('sc-state'), b = busy() && !peek && A.view === 'scan'; s.textContent = n[1]; s.className = 'sc-state ' + n[0];
     $('sc-stn').textContent = A.st.name || 'ตั้งชื่อเครื่อง'; root.classList.toggle('sc-busy', b);
     put('sc-mini', '<b>' + esc(A.st.name) + (A.st.mode === 'wall' ? ' แยกช่อง' : '') + '</b><span class="' + n[0] + '">' + n[1] + '</span><button type="button" class="btn sm" data-act="menu">เมนู</button>');
     strips();
-    if (A.view === 'scan') { const o = D.querySelector('#sc-stage .sc-body'), y = o ? o.scrollTop : 0; if (pop) $('sc-stage').shown = ''; if (put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length }))) seat(y); side(); camBox(); sims(); } else if (A.view === 'pick') sheet.paint(); else head.paint(A.view);
+    if (A.view === 'scan') { const o = D.querySelector('#sc-stage .sc-body'), y = o ? o.scrollTop : 0; if (pop) $('sc-stage').shown = ''; if (put('sc-stage', V.stage(A.db, A.st, { pop, role: A.role, holds: A.db.L.filter((u) => u.st === 'hold').length }))) seat(y); side(); camBox(); sims(); } else head.paint(A.view);
   };
 
   A.go = function (v, keep) {
@@ -135,7 +134,7 @@
     if (v === 'wall' || v === 'scan') { const m = v === 'wall' ? 'wall' : 'check'; if (mine && A.st.mode !== m) react(C.mode(A.db, A.st, m, A.now())); v = here(); }      // จอแดงค้างอยู่ = ยังสลับไม่ได้
     if (A.tab === v) { if (!keep) A.paint(); return; }
     const tab = A.tab = v; if (v === 'wall') v = 'scan';
-    A.view = v; root.dataset.scView = v; A.close(); if (v !== 'pick') sheet.off();
+    A.view = v; root.dataset.scView = v; A.close();
     VIEWS.forEach((x) => { $('v-' + x).hidden = x !== v; });
     D.querySelectorAll('#tabs .mod-tab').forEach((b) => { const on = b.dataset.page === tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const h = tab === 'scan' ? '' : '#' + tab; if (G.location.hash !== h) G.history.replaceState(null, '', G.location.pathname + G.location.search + h);
@@ -172,7 +171,7 @@
   function drawTest() {
     drawDev();
     const t = tests[0], bad = t && G.ScanKey.kindOf(t.code) === 'อ่านเพี้ยน', K = G.ScanKey, v = $('t-verd'), r = t && C.resolve(A.db, t.code);
-    const is = { label: 'ใบปะหน้าในระบบ', item: 'สินค้าในระบบ', cmd: 'บาร์โค้ดคำสั่ง', carton: 'ขนาดกล่อง', half: 'อ่านไม่ครบ', double: 'อ่านติดกันสองตัว', nolabel: 'หน้าตาเหมือนใบ แต่ไม่อยู่ในไฟล์', unknown: 'ยังไม่รู้จักในระบบ', slot: 'ป้ายช่อง' };
+    const is = { label: 'ใบปะหน้าในระบบ', item: 'สินค้าในระบบ', cmd: 'บาร์โค้ดคำสั่ง', carton: 'ขนาดกล่อง', half: 'อ่านไม่ครบ', double: 'อ่านติดกันสองตัว', nolabel: 'หน้าตาเหมือนใบ แต่ไม่อยู่ในไฟล์', unknown: 'ยังไม่รู้จักในระบบ', slot: 'ป้ายช่อง', sheet: 'เลขใบหยิบ' };
     v.className = 'sc-verd' + (t ? bad ? ' bad' : ' ok' : '');
     v.innerHTML = !t ? 'ยิงอะไรก็ได้ 1 ครั้ง<small>จะบอกว่าเครื่องยิงใช้ได้ไหม และเลขบนสินค้าคือเลขอะไร หน้านี้ไม่นับยอด</small>' : bad ? 'อ่านเพี้ยน<small>ถ่ายรูปหน้านี้ส่งหัวหน้า</small>' :
       'ใช้ได้ <span class="sc-code">' + esc(t.code) + '</span><small>' + is[r.type] + (r.type === 'item' ? ': ' + (C.up(t.code) === r.key ? '' : V.sku(r.key, ' ')) + esc(V.nm(A.db, r.key)) : '') + ' · ' + (t.th ? 'แป้นพิมพ์เครื่องนี้เป็นภาษาไทย ระบบแปลงกลับให้แล้ว' : t.end === 'ไม่มี' ? 'เครื่องยังไม่ส่ง Enter ปิดท้าย ใช้ได้ แต่ตั้งให้ส่ง Enter จะไวกว่า' : 'พร้อมใช้งาน') + '</small>';
@@ -219,7 +218,7 @@
     if ('close' in d) A.close(); else if (d.page && b.closest('#tabs')) A.go(d.page); else if (d.go) A.go(d.go); else if (d.scan) { A.scan(d.scan); } else if (d.stn) setStation(d.stn, true);
     else if (d.why) { A.close(); react(C.hold(A.db, A.st, d.why, A.now())); }
     else if (d.many) { A.close(); const u = C.cur(A.db, A.st); if (u) react(C.add(A.db, A.st, u, d.k, +d.many, A.now(), 'hand')); }
-    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act && !sheet.act(d.act, b)) head.act(d.act, b);
+    else if (d.story) head.story(d.story); else if (d.act && ACT[d.act]) ACT[d.act](b); else if (d.act) head.act(d.act, b);
   });
   D.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
@@ -239,6 +238,7 @@
   function gesture() { Snd.wake().then((ok) => { if (ok && $('sc-strips').textContent.includes('เสียงยังไม่เปิด')) A.paint(); }); lamp.hit(); }
 
   async function boot(x) {
+    if (G.location.hash === '#pick') { G.location.replace('../pick/' + G.TeamGate.q()); return; } $('t-pick').href = '../pick/' + G.TeamGate.q();
     const old = /^#(all|file|tag|find=.*)$/.exec(G.location.hash);      // ภาพรวม โหลดไฟล์ หาใบ ย้ายไปหน้าออเดอร์ / วางไฟล์ ลิงก์เดิมยังใช้ได้
     if (old || (!['head', 'lead', 'staff'].includes(x.role) && !/^#story=/.test(G.location.hash))) { G.location.replace((old && old[1] === 'file' ? '../files/' + G.TeamGate.q() : ORD()) + (old && old[1].indexOf('find=') === 0 ? '#' + old[1] : '')); return; }
     A.role = x.role; A.name = G.TeamGate.name(); A.demo = x.db.mode !== 'live'; A.can = ['head', 'lead', 'staff'].includes(x.role); A.lead = x.role === 'head' || x.role === 'lead'; A.head = x.role === 'head';
@@ -258,7 +258,7 @@
     /* มีคนขอคลิปในหน้าออเดอร์: เครื่องที่มีไฟล์ส่งขึ้นเองอยู่ข้างหลัง คนที่แพ็กไม่ต้องทำอะไร */
     const ok = () => mine && A.can && A.y.st().net === 'on'; A.send = G.ScanClip.sender({ api: A.api, asks: () => A.y.st().asks || [], cam: A.cam, me: () => A.st.id, run: (f) => A.y.run(f), ready: ok, change: () => A.paint() });
     setInterval(() => A.send.check(), 2e4); setInterval(() => { if (ok()) G.ScanClip.sweep(A.api); }, 108e5);
-    head = G.ScanHead.create(A); sheet = G.ScanSheet.create(A); pad = G.ScanPad.create(A);
+    head = G.ScanHead.create(A); pad = G.ScanPad.create(A);
     const at = G.location.hash.slice(1), wall = (A.can && await box.get('wall').catch(() => null)) || {}, shelf = wall.slots || [];
     if (A.can && (at === 'wall' || (wall.mode === 'wall' && shelf.some(Boolean)))) A.st.mode = 'wall';
     C.adopt(A.db, A.st, shelf);
@@ -272,7 +272,7 @@
     G.addEventListener('hashchange', () => route(G.location.hash.slice(1) || 'scan'));
     D.addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late) A.paint(); }, 1500); gesture(); }, true); D.addEventListener('pointerup', letGo, true); D.addEventListener('pointercancel', letGo, true); D.addEventListener('keydown', gesture, true);
     D.addEventListener('visibilitychange', () => { if (!D.hidden && mine) { A.y.flush(); if (Snd.ready()) lamp.hit(); } });
-    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (via && !$('sc-dlg').open) { if (G.history.length > 1) G.history.back(); else G.location.replace(ORD()); return; } if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); sheet.closed(); if (reader) setTimeout(reader.focus, 0); });
+    G.addEventListener('online', () => A.y.flush()); $('sc-dlg').addEventListener('close', () => { if (via && !$('sc-dlg').open) { if (G.history.length > 1) G.history.back(); else G.location.replace(ORD()); return; } if (A.can && !A.st.name) setStation('เครื่อง ' + A.st.id.slice(-3).toUpperCase()); if ($('sc-dlg').open) return; head.closed(); if (reader) setTimeout(reader.focus, 0); });
     D.addEventListener('fullscreenchange', () => { if (!D.fullscreenElement) root.classList.remove('sc-wide'); });
     G.addEventListener('beforeunload', (e) => { const n = A.y.st(); if (mine && n.wait && n.net !== 'on' && !safe) { e.preventDefault(); e.returnValue = ''; } });
     G.addEventListener('pagehide', () => { if (A.cam) A.cam.finish(); });

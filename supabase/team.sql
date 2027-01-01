@@ -39,19 +39,19 @@ create table if not exists public.team_requests (
   at      timestamptz not null default now()
 );
 
--- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · truck ใบงานรถบริษัท (ทำในเบราว์เซอร์ ฐานไม่มีข้อมูล) · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์ · clip ขอคลิปแพ็กของ (team_v33_scan_clip)
+-- บัญชีโลจิส (team_v31_logis) — ไม่ใช่คนในทีม · menus: send ส่งไฟล์ออเดอร์ · tag ใบปะหน้า Best · truck ใบงานรถบริษัท (ทำในเบราว์เซอร์ ฐานไม่มีข้อมูล) · tell แจ้งยกเลิก / เลื่อน · stat สถานะออเดอร์ · clip ขอคลิปแพ็กของ (team_v33_scan_clip) · pick ออกใบหยิบ (team_v43_pick)
 create table if not exists public.team_logis (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email   text not null,
   name    text not null default '',
-  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip']),
+  menus   text[] not null default '{}' check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip', 'pick']),
   active  boolean not null default true,
   pw_temp boolean not null default false,
   at      timestamptz not null default now(),
   by      text not null default ''
 );
 alter table public.team_logis drop constraint if exists team_logis_menus_check;
-alter table public.team_logis add constraint team_logis_menus_check check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip']);
+alter table public.team_logis add constraint team_logis_menus_check check (menus <@ array['send', 'tag', 'truck', 'tell', 'stat', 'clip', 'pick']);
 alter table public.team_logis enable row level security;
 revoke all on public.team_logis from anon, authenticated;                  -- อ่าน / เขียนผ่านฟังก์ชันเท่านั้น
 
@@ -294,8 +294,8 @@ language plpgsql security definer set search_path = '' as $$
 declare who text := public.team_need_head(); r public.team_requests; nm text := left(btrim(coalesce(p_name, '')), 40); m text[];
 begin
   if exists (select 1 from public.team_members where user_id = p_user) then raise exception 'บัญชีนี้อยู่ในทีมแล้ว' using errcode = 'P0001'; end if;
-  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'truck', 'tell', 'stat', 'clip'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
-  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'truck', 'tell', 'stat', 'clip'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
+  if exists (select 1 from unnest(p_menus) x where x is null or x <> all (array['send', 'tag', 'truck', 'tell', 'stat', 'clip', 'pick'])) then raise exception 'เมนูไม่ถูกต้อง' using errcode = 'P0001'; end if;
+  select coalesce(array_agg(x order by array_position(array['send', 'tag', 'truck', 'tell', 'stat', 'clip', 'pick'], x)), '{}') into m from (select distinct u.x from unnest(p_menus) u(x)) d;
   update public.team_logis g set name = coalesce(nullif(nm, ''), g.name), menus = m, active = coalesce(p_active, g.active), at = now(), by = who where g.user_id = p_user;
   if found then return; end if;
   select * into r from public.team_requests where user_id = p_user;
@@ -4091,6 +4091,7 @@ end $$;
 --   • รูปสินค้าบนจอยิง (team_v41_pics · scan_pic): หัวหน้า / หัวหน้ากะใส่ที่หน้าสินค้า รูปเดียวใช้ได้หลายรหัส · เครื่องยิงโหลดครั้งเดียวแล้วเก็บไว้ในเครื่อง ไม่มีเน็ตก็ขึ้น · มีไว้ให้คนดู ถูกหรือผิดยังตัดสินจากบาร์โค้ด
 --   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
 --   • ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see · scan_see · หน้า orders/check.html): วางเลขแล้วเห็นแค่สถานะของเลขนั้น ไม่มีข้อมูลลูกค้า
+--   • หยิบของ (หน้า team/pick · scan_pick_do + ord_mark): ออกใบหยิบ แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง · โลจิสที่มีเมนู pick ออกใบได้ด้วย (team_v43_pick) ไม่ได้เปิดให้ก็ไม่ติดขัด คลังออกเองได้
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
@@ -5095,14 +5096,16 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- p = {op: new, sn: เครื่อง, sheets: [{id, kind: big | small | back, x: {cars, trucks, day}, labs: {ใบ: {รหัส: ชิ้น}}}]}  ออกใบหยิบทุกใบพร้อมกัน ใบไหนไม่ผ่าน = ไม่ออกเลยสักใบ
---   back = คืนของที่หยิบมาแล้วไม่ใช้ (ใบถูกยกเลิก / ของเปลี่ยน)
+--   back = คืนของที่หยิบมาแล้วไม่ใช้ (ใบถูกยกเลิก / ของเปลี่ยน) · x.g = ชื่อใบ
+--   บัญชีโลจิสที่มีเมนู pick (team_v43_pick): ออกใบได้ ยกเลิกได้เฉพาะใบที่โลจิสออก · คืนของกับเลือกชนิดสินค้าเป็นเรื่องของคลัง
 -- | {op: off, id}  ยกเลิกใบหยิบ = ของกลับไปอยู่ในยอดที่ยังไม่ออกใบ
 -- | {op: kind, s: รหัส, k: big | small | ''}  สินค้านี้อยู่ใบไหน (หัวหน้า / หัวหน้ากะ)
 create or replace function public.scan_pick_do(p jsonb, p_rev bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_op text := coalesce(p ->> 'op', ''); m public.team_members := team_private.scan_me(coalesce(p ->> 'op', '') = 'kind'); d date := team_private.bkk(now()); v_rev bigint; s jsonb; k public.scan_pick; v_back boolean; v_bad integer; v_id uuid;
+declare v_op text := coalesce(p ->> 'op', ''); m jsonb; v_own boolean; d date := team_private.bkk(now()); v_rev bigint; s jsonb; k public.scan_pick; v_back boolean; v_bad integer; v_id uuid;
 begin
   if v_op not in ('new', 'off', 'kind') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op = 'kind' then perform team_private.scan_me(true); v_own := true; else m := team_private.ord_me(array['pick']); v_own := (m ->> 'own')::boolean; end if;
   update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
   if v_op = 'kind' then
     if coalesce(p ->> 'k', '-') not in ('', 'big', 'small') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
@@ -5111,6 +5114,7 @@ begin
   elsif v_op = 'off' then
     select * into k from public.scan_pick t where t.id::text = p ->> 'id' and t.at > now() - interval '3 days';
     if not found then raise exception 'ไม่พบใบหยิบนี้' using errcode = 'P0001'; end if;
+    if not v_own and k."by" not like 'โลจิส%' then raise exception 'ใบนี้คลังเป็นคนออก ให้คลังยกเลิก' using errcode = 'P0001'; end if;
     if not k.off then
       perform team_private.scan_pk(k.labs, case k.kind when 'back' then 1 else -1 end, v_rev);
       update public.scan_pick set off = true, rev = v_rev where id = k.id;
@@ -5118,7 +5122,7 @@ begin
   else
     if jsonb_typeof(p -> 'sheets') is distinct from 'array' or jsonb_array_length(p -> 'sheets') not between 1 and 100 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
     for s in select t.v from jsonb_array_elements(p -> 'sheets') with ordinality t(v, i) order by t.i loop
-      if coalesce(s ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or coalesce(s ->> 'kind', '') not in ('big', 'small', 'back')
+      if coalesce(s ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or coalesce(s ->> 'kind', '') not in ('big', 'small', 'back') or (s ->> 'kind' = 'back' and not v_own)
         or jsonb_typeof(s -> 'labs') is distinct from 'object' or s -> 'labs' = '{}'::jsonb or length((s -> 'labs')::text) > 400000
         or jsonb_typeof(coalesce(s -> 'x', '{}'::jsonb)) <> 'object' or length(coalesce(s -> 'x', '{}'::jsonb)::text) > 3000 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
       v_id := (s ->> 'id')::uuid; v_back := s ->> 'kind' = 'back';
@@ -5130,12 +5134,12 @@ begin
           else coalesce((l.pk ->> i.sk)::integer, 0) + i.q::integer > coalesce((select (t.v ->> 'q')::integer from jsonb_array_elements(l.items) t(v) where t.v ->> 's' = i.sk), 0) end);
       if v_bad > 0 then raise exception 'ยอดเพิ่งเปลี่ยน หรือมีเครื่องอื่นออกใบไปแล้ว ดูยอดใหม่แล้วกดอีกครั้ง' using errcode = 'P0001'; end if;
       insert into public.scan_pick (id, day, no, kind, x, labs, by, sn, rev)
-        values (v_id, d, case when v_back then 0 else (select coalesce(max(t.no), 0) + 1 from public.scan_pick t where t.day = d) end, s ->> 'kind', coalesce(s -> 'x', '{}'::jsonb), s -> 'labs', m.name, left(coalesce(p ->> 'sn', ''), 30), v_rev);
+        values (v_id, d, case when v_back then 0 else (select coalesce(max(t.no), 0) + 1 from public.scan_pick t where t.day = d) end, s ->> 'kind', coalesce(s -> 'x', '{}'::jsonb), s -> 'labs', m ->> 'who', left(coalesce(p ->> 'sn', ''), 30), v_rev);
       perform team_private.scan_pk(s -> 'labs', case when v_back then -1 else 1 end, v_rev);
     end loop;
     delete from public.scan_pick where at < now() - interval '30 days';
   end if;
-  return team_private.scan_delta(p_rev);
+  return case when v_own then team_private.scan_delta(p_rev) else public.ord_sync(p_rev) end;
 end $$;
 
 -- ── รายชื่อสินค้า (team_v34_items · public/team/items/) ─────────────────────────────
@@ -5305,10 +5309,10 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- เหมือน scan_sync แต่ได้ของหน้าออเดอร์ด้วย · บัญชีโลจิส (เมนูไหนก็ได้) อ่านได้อย่างเดียว ส่งเหตุการณ์ไม่ได้
---   ใบที่โลจิสได้: ไม่มีชื่อคน เครื่องที่ยิง ของที่ยิงไปแล้ว และหมายเหตุในใบ (เหลือแค่ขนาดกล่อง)
+--   ใบที่โลจิสได้: ไม่มีชื่อคน เครื่องที่ยิง ของที่ยิงไปแล้ว และหมายเหตุในใบ (เหลือแค่ขนาดกล่อง) · เมนู pick ได้ใบหยิบ กับยอดที่ออกใบไปแล้วในใบ (pk) และชนิดสินค้า (k) เพิ่ม
 create or replace function public.ord_sync(p_rev bigint default 0, p_ev jsonb default '[]'::jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare r jsonb; g public.team_logis; s public.scan_state; v bigint; d date := team_private.bkk(now());
+declare r jsonb; g public.team_logis; s public.scan_state; v bigint; d date := team_private.bkk(now()); v_pick boolean;
 begin
   if (select public.team_role()) is not null then
     r := public.scan_sync(p_rev, p_ev);
@@ -5318,20 +5322,22 @@ begin
   select * into g from public.team_logis where user_id = (select auth.uid()) and active;
   if not found or cardinality(g.menus) = 0 or p_ev is distinct from '[]'::jsonb then raise exception 'หัวหน้ายังไม่ได้เปิดเมนูนี้ให้' using errcode = '42501'; end if;
   select * into s from public.scan_state where id;
-  v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end;
+  v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end; v_pick := 'pick' = any (g.menus);
   return jsonb_build_object('rev', s.rev, 'full', v = 0, 'now', now(), 'res', '[]'::jsonb,
     'conf', jsonb_strip_nulls(jsonb_build_object('trucks', s.conf -> 'trucks', 'cuts', s.conf -> 'cuts', 'cartons', s.conf -> 'cartons', 'guard', s.conf -> 'guard')),
     'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', l.id, 'code', l.code, 'so', l.so, 'car', l.car, 'lab', nullif(l.lab, ''), 'truck', nullif(l.truck, ''), 'day', l.day, 'items', l.items, 'multi', nullif(l.multi, false), 'st', l.st,
         'at', case when l.st = 'done' or l.pull then l.at end, 'to_day', l.to_day, 'why', case when l.st = 'hold' and l.why in ('ของหมด', 'หาของไม่เจอ', 'ของชำรุด') then l.why end, 'pull', nullif(l.pull, false), 'chg', l.chg,
-        'note', btrim(substring(l.note from 'ใส่กล่อง [^/]{1,12}')), 'con', nullif(l.con, ''), 'in_at', l.in_at, 'late_min', l.late_min, 're', l.re)) order by l.id collate "C") from public.scan_label l
+        'note', btrim(substring(l.note from 'ใส่กล่อง [^/]{1,12}')), 'con', nullif(l.con, ''), 'in_at', l.in_at, 'late_min', l.late_min, 're', l.re, 'pk', case when v_pick then l.pk end)) order by l.id collate "C") from public.scan_label l
       where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
-    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 't', nullif(i.st, ''))) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 't', nullif(i.st, ''), 'k', case when v_pick then nullif(i.kind, '') end)) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
     'inbox', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at, 'who', b.who, 'name', b.name, 'n', b.n) order by b.at) from
       (select * from public.scan_inbox i where i.at > now() - interval '3 days' and not exists (select 1 from public.scan_file f where f.id = i.id) order by i.at limit 20) b), '[]'::jsonb),
     'notes', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('b', t.bid, 'c', t.code, 'at', t.at, 'who', case when t.own then 'คลัง' else t.who end, 'own', t.own, 'act', t.act, 'to', t.to_day, 'ids', t.ids, 'r', t.r, 'st', t.st, 'fin', t.fin)) order by t.at desc, t.code collate "C") from
       (select * from public.scan_note n where n.rev > v and (v > 0 or n.st = 'ask' or n.at > now() - interval '3 days' or (n.st = 'on' and cardinality(n.ids) = 0)) order by n.at desc, n.code collate "C" limit 200) t), '[]'::jsonb),
     'acks', coalesce((select jsonb_object_agg(a.k, a.upto) from public.scan_ack a where a.rev > v and (v > 0 or a.at > now() - interval '4 days')), '{}'::jsonb))
-    || team_private.ord_more(v, false, g.menus && array['send', 'tag', 'truck']) || case when 'clip' = any (g.menus) then team_private.clip_more(v, false) else '{}'::jsonb end;
+    || team_private.ord_more(v, false, g.menus && array['send', 'tag', 'truck']) || case when 'clip' = any (g.menus) then team_private.clip_more(v, false) else '{}'::jsonb end
+    || case when v_pick then jsonb_build_object('picks', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', k.id, 'day', k.day, 'no', k.no, 'kind', k.kind, 'x', k.x, 'labs', case when not k.off then k.labs end, 'off', nullif(k.off, false), 'at', k.at,
+        'by', case when k.by like 'โลจิส%' then k.by else 'คลัง' end)) order by k.at, k.no, k.id::text) from public.scan_pick k where k.rev > v and k.at > now() - interval '3 days'), '[]'::jsonb)) else '{}'::jsonb end;
 end $$;
 
 -- ข้อมูลลูกค้าอยู่ไม่เกิน 7 วันหลังวันส่ง · เรียกทุกครั้งที่มีไฟล์เข้า และทุกคืน (pg_cron ข้างล่าง)
