@@ -72,6 +72,7 @@
     ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
     bolt: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    bars: '<path d="M2 21h20"/><path d="M5 21V11"/><path d="M12 21V4"/><path d="M19 21v-7"/>',
     box: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
   };
   // วันนี้อยู่บนสุดไม่มีหัวข้อ ที่เหลือแบ่งหมวดตามเรื่องที่ทำ
@@ -98,6 +99,7 @@
     { id: 'announce', label: 'ประกาศทีม', icon: 'horn', page: 'announce/', head: true, tip: 'เขียนประกาศ · ใครอ่านแล้ว · เตือนซ้ำ' },
     { id: 'team', label: 'สมาชิกทีม', icon: 'users', hash: '#team', noStaff: true, tip: 'อนุมัติคนเข้าทีม · สิทธิ์' },
   ] }, { name: 'หัวหน้า', items: [
+    { id: 'stats', label: 'สถิติยอดส่ง', icon: 'bars', page: 'stats/', noStaff: true, tip: 'ยอดส่งทุกเดือนทุกปี · โปรไหนหนักแค่ไหน · โปรที่กำลังมา' },
     { id: 'kpi', label: 'KPI ทีม', icon: 'target', page: 'kpi/', noStaff: true, tip: 'คนพอกับงานไหม · วางตรงวันไหม · ใบส่งเจ้านาย' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
     { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
@@ -110,7 +112,7 @@
   ] }];
   var ITEMS = GROUPS.reduce(function (a, g) { return a.concat(g.items); }, []);
   // รูปในช่องของแผ่นเมนู (มือถือ) — ชุดเดียวกับหัวหน้าของแต่ละหน้า · โหลดไม่ได้ = ไอคอนเส้นของเมนูนั้น
-  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', pick: 'sk-pick', dash: 'ew-load', orders: 'ew-label', files: 'rs-box', daily: 'tab-report', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
+  var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', pick: 'sk-pick', dash: 'ew-load', orders: 'ew-label', files: 'rs-box', daily: 'tab-report', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', stats: 'tab-chart', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}

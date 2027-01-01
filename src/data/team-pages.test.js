@@ -88,7 +88,7 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|kpi|logis|truck|send|tell)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|stats|kpi|logis|truck|send|tell)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
@@ -402,7 +402,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(t).toMatch(/data-tab="shiftlog">.*?<b class="tsh-badge old">1<\/b><\/a>/);
     expect(t).toContain('class="tsh-tab tsh-mid" data-tsh="menu" aria-haspopup="dialog" aria-expanded="false"');
     // อยู่หน้าไหนก็ตามที่เข้าจากเมนู = ปุ่มเมนูติดไฟ (รวมตารางกะ / เติมน้ำมัน / พาสปอร์ต)
-    for (const active of ['roster', 'pickup', 'scan', 'pick', 'dash', 'orders', 'files', 'daily', 'items', 'remind', 'store', 'fuel', 'skill', 'announce', 'kpi', 'tasks', 'team', 'setup']) {
+    for (const active of ['roster', 'pickup', 'scan', 'pick', 'dash', 'orders', 'files', 'daily', 'items', 'remind', 'store', 'fuel', 'skill', 'announce', 'stats', 'kpi', 'tasks', 'team', 'setup']) {
       expect(S.tabsHtml({ base: BASE, active }), active).toContain('class="tsh-tab tsh-mid on"');
     }
     expect(S.tabsHtml({ base: BASE, active: 'home' })).not.toContain('tsh-mid on');
@@ -450,13 +450,13 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     const boss = { role: 'head', head: true }, five = ['งานกะ', 'งานส่งของ', 'ของใช้และรถ', 'ทีม', 'หัวหน้า'];
     expect(names({ role: 'staff' })).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ภาพรวม', 'ออเดอร์', 'วางไฟล์', 'หยิบของ', 'ยิงตรวจสินค้า', 'สรุปรายวัน', 'ส่งมอบด่วน', 'คลังของใช้', 'พาสปอร์ตทักษะ']);
     // KPI ทีม: หัวหน้า หัวหน้ากะ ดูอย่างเดียว เห็น · พนักงานไม่เห็น
-    for (const role of ['lead', 'viewer']) expect(names({ role }), role).toContain('KPI ทีม');
+    for (const role of ['lead', 'viewer']) { expect(names({ role }), role).toContain('KPI ทีม'); expect(names({ role }), role).toContain('สถิติยอดส่ง'); }
     expect(names({ role: 'viewer' })).toContain('ออเดอร์'); expect(names({ role: 'viewer' })).not.toContain('วางไฟล์'); expect(names({ role: 'viewer' })).not.toContain('ยิงตรวจสินค้า'); expect(names({ role: 'viewer' })).not.toContain('หยิบของ');
-    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ภาพรวม', 'ออเดอร์', 'วางไฟล์', 'หยิบของ', 'ยิงตรวจสินค้า', 'สรุปรายวัน', 'ส่งมอบด่วน', 'สินค้า', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'KPI ทีม', 'งานหัวหน้า', 'ตั้งค่า']);
+    expect(names(boss)).toEqual(['ตารางกะ', 'เตือนปิดกะ', 'ภาพรวม', 'ออเดอร์', 'วางไฟล์', 'หยิบของ', 'ยิงตรวจสินค้า', 'สรุปรายวัน', 'ส่งมอบด่วน', 'สินค้า', 'คลังของใช้', 'เติมน้ำมัน', 'พาสปอร์ตทักษะ', 'ประกาศทีม', 'สมาชิกทีม', 'สถิติยอดส่ง', 'KPI ทีม', 'งานหัวหน้า', 'ตั้งค่า']);
     expect(sheetHeads(boss)).toEqual(five); expect(sideHeads(boss)).toEqual(five);
     expect(sheetHeads({ role: 'staff' })).toEqual(five.slice(0, 4)); expect(sideHeads({ role: 'staff' })).toEqual(five.slice(0, 4));
     const side = [...S.html({ base: BASE, ...boss }).matchAll(/data-mod="(\w+)"/g)].map((m) => m[1]);
-    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'dash', 'orders', 'files', 'pick', 'scan', 'daily', 'pickup', 'items', 'store', 'fuel', 'skill', 'announce', 'team', 'kpi', 'tasks', 'setup']);
+    expect(side).toEqual(['home', 'roster', 'shiftlog', 'remind', 'dash', 'orders', 'files', 'pick', 'scan', 'daily', 'pickup', 'items', 'store', 'fuel', 'skill', 'announce', 'team', 'stats', 'kpi', 'tasks', 'setup']);
     const head = S.sheetHtml({ base: BASE, ...boss }), phone = head + S.tabsHtml({ base: BASE, ...boss });
     for (const id of side) expect(phone, id).toMatch(id === 'home' ? /data-tab="home"/ : new RegExp(id + '/"|#' + id + '"'));
     // รูปในช่องมีไฟล์จริงทุกช่อง
@@ -608,12 +608,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 18 หน้าของแอปทีม (ภาพรวม ออเดอร์ วางไฟล์ หยิบของ ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 19 หน้าของแอปทีม (สถิติยอดส่ง ภาพรวม ออเดอร์ วางไฟล์ หยิบของ ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['announce/index.html', 'daily/index.html', 'dash/index.html', 'files/index.html', 'fuel/index.html', 'index.html', 'items/index.html', 'kpi/index.html', 'orders/index.html', 'pick/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['announce/index.html', 'daily/index.html', 'dash/index.html', 'files/index.html', 'fuel/index.html', 'index.html', 'items/index.html', 'kpi/index.html', 'orders/index.html', 'pick/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'stats/index.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

@@ -4,8 +4,8 @@ import fs from 'fs';
 import path from 'path';
 
 const read = p => fs.readFileSync(path.resolve(__dirname, '../../public/team', p), 'utf8');
-const PAGES = ['index.html', 'roster/index.html', 'roster/hr.html', 'shiftlog/index.html', 'shiftlog/logis.html', 'store/index.html', 'skill/index.html', 'skill/view.html', 'remind/index.html', 'scan/index.html', 'pick/index.html', 'daily/index.html', 'dash/index.html'];
-const MENU_PAGES = ['index.html', 'roster/index.html', 'shiftlog/index.html', 'store/index.html', 'skill/index.html', 'remind/index.html', 'scan/index.html', 'pick/index.html', 'daily/index.html', 'dash/index.html'];
+const PAGES = ['index.html', 'roster/index.html', 'roster/hr.html', 'shiftlog/index.html', 'shiftlog/logis.html', 'store/index.html', 'skill/index.html', 'skill/view.html', 'remind/index.html', 'scan/index.html', 'pick/index.html', 'daily/index.html', 'dash/index.html', 'stats/index.html'];
+const MENU_PAGES = ['index.html', 'roster/index.html', 'shiftlog/index.html', 'store/index.html', 'skill/index.html', 'remind/index.html', 'scan/index.html', 'pick/index.html', 'daily/index.html', 'dash/index.html', 'stats/index.html'];
 
 describe('ทุกหน้าในแอปทีม', () => {
   it('โหลด team-ui.js — กรอกผิดขึ้นข้อความแดงใต้ช่อง + กดปุ่มรัวๆ บนมือถือไม่ซูม', () => {

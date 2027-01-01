@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css / stats.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>สถิติยอดส่ง — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="stats.css">
+<!-- สถิติยอดส่ง — ยอดส่งออกรายเดือนกับยอดช่วงโปร ต่อจากไฟล์ของหัวหน้าเดิม เดือนใหม่รวมจากยอดรายวันในสมุดกะ
+     เลขจริงไม่อยู่ในโค้ด เข้ามาตอนหัวหน้าวางไฟล์ เก็บในก้อน kpi/promo (พนักงานไม่เห็น หัวหน้าแก้คนเดียว) · คู่มือ docs/supabase-team.md -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="stats"></script>
+<script src="../team-art.js"></script>
+<script src="../team-tabs.js"></script>
+<script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="stats">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main hst" id="h-main" role="main" data-main>
+
+  <div class="mod-head">
+    <div class="h-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/tab-chart.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2>สถิติยอดส่ง</h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>นับออเดอร์ที่ส่งออกจริง ต่อจากไฟล์ที่หัวหน้าเดิมเก็บไว้ เดือนใหม่แอปรวมจากยอดรายวันในสมุดกะให้เอง ไม่ต้องกรอก ·
+            ช่วงโปรนับเฉพาะวันที่มีการส่งของ ข้ามวันหยุด: เลขเบิ้ล 4 วันส่งของนับจากวันโปร กลางเดือน 15–16 เงินเดือนออก 25–26 ปลายเดือน 28–30 ·
+            ตัวเลขคาดคือเฉลี่ย 3 ครั้งล่าสุด ·
+            หัวหน้า หัวหน้ากะ และคนที่ให้ดูอย่างเดียวเห็นหน้านี้ แก้เลขได้เฉพาะหัวหน้า</p>
+        </div>
+      </div>
+      <span class="h-sp"></span>
+      <span id="h-state" class="h-state" role="status"></span>
+      <div class="h-seg" id="h-vw" role="group" aria-label="ดูแบบ" data-has hidden><button type="button" data-v="0" aria-pressed="true">ภาพ</button><button type="button" data-v="1" aria-pressed="false">ตาราง</button></div>
+      <button type="button" class="h-btn h-pri" data-a="send" data-has hidden aria-label="ส่งเจ้านาย"><span class="h-w">ส่งเจ้านาย</span><span class="h-p">แชร์</span></button>
+    </div>
+  </div>
+
+  <div class="h-load" id="h-load" role="status">กำลังโหลด…</div>
+  <div class="h-app" id="h-app" hidden><div class="h-pg">
+    <div class="h-sets" id="h-sets" data-has role="group" aria-label="เลือกยอดที่จะดู"></div>
+    <div class="h-picv">
+      <div class="h-top">
+        <section class="h-stg" aria-label="ภูเขากล่อง">
+          <div class="h-say" id="h-say" data-has aria-live="polite"></div>
+          <canvas id="h-cv" tabindex="0" role="img" aria-label="ยอดส่งออกทุกเดือนทุกปีเป็นกองกล่อง ลูกศรซ้ายขวาเลือกเดือน ขึ้นลงเลือกปี ดูเลขทั้งหมดได้ที่ปุ่มตาราง"></canvas>
+          <div class="h-leg" data-has><div class="h-yrs" id="h-yrs" role="group" aria-label="เลือกปี"></div><span class="h-unit" id="h-unit"></span><button type="button" class="h-rot" data-a="rot"><svg class="h-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>ลากหมุนได้</button></div>
+          <div class="h-zero" id="h-zero" hidden>
+            <h2><span class="h-nb">วางไฟล์เดิมครั้งเดียว</span> <span class="h-nb">กองกล่องจะขึ้นเอง</span></h2>
+            <p><span class="h-nb">ใช้ไฟล์ report Promotion</span> <span class="h-nb">ที่หัวหน้าเดิมเก็บไว้</span> <span class="h-nb">หลังจากนั้นแอปนับต่อให้ทุกเดือน</span></p>
+            <button type="button" class="h-btn h-pri" id="h-imp0" data-a="imp">วางไฟล์เดิม</button>
+            <p id="h-wait" hidden>รอหัวหน้าวางไฟล์</p>
+          </div>
+        </section>
+        <section class="h-pn0 h-side" id="h-side" data-has aria-label="เทียบทุกปี"></section>
+      </div>
+      <button type="button" class="h-ob" id="h-ob" data-a="odd" hidden><span></span><b>ดู</b></button>
+      <div class="h-low" data-has><section class="h-pn0" id="h-promo"></section><section class="h-pn0" id="h-yoy"></section><section class="h-pn0" id="h-cum"></section></div>
+    </div>
+    <div class="h-tabv" id="h-tabv"><section class="h-pn0" id="h-tb"></section><section class="h-pn0 h-odds" id="h-odds"></section></div>
+  </div></div>
+
+  <dialog id="h-dlg"></dialog>
+  <div class="h-tip" id="h-tip" hidden></div>
+  <div class="h-toast" id="h-toast" role="status" hidden></div>
+</div>
+</div>
+<div id="h-print" aria-hidden="true"></div>
+
+<script src="../../wms-pick.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="stats-core.js"></script>
+<script src="stats-stage.js"></script>
+<script src="stats-demo.js"></script>
+<script src="stats-app.js"></script>
+</body>
+</html>
