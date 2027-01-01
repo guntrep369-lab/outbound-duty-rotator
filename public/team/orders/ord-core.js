@@ -1,12 +1,12 @@
 /**
  * @file ord-core.js — รวมทุกอย่างของออเดอร์เป็น 1 ออเดอร์ 1 แถว (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต) ใช้ทั้งหน้าออเดอร์และหน้าวางไฟล์
  *
- * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust, list: รายชื่อสินค้า (ord-item.js) | null}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p})}
+ * OrdCore.build({db, ords, prints, pdfs, notes, today, own, cust, list: รายชื่อสินค้า (ord-item.js) | null}) → {list: [ออเดอร์], by: Map(ขนส่ง|เลข → ออเดอร์), page: Map(Tracking → {id, p, l})}   l = ใบ KEX ทุกกล่องของเลขนั้น {กล่องที่: {id, p}}
  *   db = ของ ScanCore (ใบ + ชื่อสินค้า) · ords / prints = Map จาก scan_ord / scan_print · cust = เห็นข้อมูลลูกค้าไหม (โลจิสที่มีแต่เมนูดูสถานะไม่เห็น = ไม่ฟ้องว่าขาดที่อยู่)
  * ออเดอร์ = {k, car, so, trk: [Tracking], day, days, L: [ใบทั้งหมด], use: [ใบที่ต้องแพ็กรอบนี้], bx: [{u, t: กล่อง 1/2, z: ขนาดกล่อง, soft, items, off}], items: [{s (เบิกจาก QA = รหัส#QA), n, q}], st, at, n, ok: แพ็กแล้วกี่กล่อง, to, who, when,
  *   d, hold, ed: {f, x, log} แก้มือ (ord-edit.js), pass: หัวหน้าให้ผ่านโดยไม่ยิง (เห็นเฉพาะคลัง), pwhy: เพราะ, mod: ตอนนี้ต่างจากไฟล์เพราะมีคนแก้, lab: {k, at}, need: [{k, w: คลัง | โลจิส, t, d, u, n}], truck, jst, ghost}
  *   st  = wait ยังไม่แพ็ก · hold พักไว้ · data ข้อมูลไม่ครบ · stop หยุดรอเลือก · done แพ็กแล้ว · post เลื่อน · cancel ยกเลิก · erp (JST มีป้ายของระบบบริษัทแล้ว ไม่นับ)
- *   lab = web (KEX พิมพ์จากเว็บ) · no ยังไม่พิมพ์ · old ของเปลี่ยนหลังพิมพ์ · ok · size ขาดขนาดกล่อง · addr ขาดที่อยู่ · pdf รอไฟล์จาก Best · '' ไม่ต้องพิมพ์
+ *   lab = web (KEX วันที่ยังไม่มี PDF เลย พิมพ์จากเว็บ KEX เอง) · no ยังไม่พิมพ์ · old ของเปลี่ยนหลังพิมพ์ · ok · size ขาดขนาดกล่อง · addr ขาดที่อยู่ · pdf รอไฟล์จาก Best / KEX · '' ไม่ต้องพิมพ์
  *   need.k = data size addr tel dup two ask pull chg again hold diff stale — ปุ่มของแต่ละเรื่องอยู่ใน ord-app.js
  * ออเดอร์ที่แจ้งยกเลิก / เลื่อนไว้ก่อนไฟล์เข้า (ghost) เป็นแถวด้วย จะได้เห็นว่าจำไว้อยู่
  */
@@ -18,14 +18,14 @@
   function hash(v) { const t = JSON.stringify(v); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
   const name = (db, s) => { s = C.plain(s); return db.P[s] ? db.P[s].n : s; }, say1 = (db, s) => name(db, s) + (C.src(s) ? ' (เบิก ' + C.srcn(s) + ')' : '');
 
-  /* ══ ลายนิ้วมือของใบที่พิมพ์ = ของในกล่อง . ข้อมูลลูกค้า · คนที่ไม่เห็นข้อมูลลูกค้าเทียบแค่ครึ่งแรก ══ */
+  /* ══ ลายนิ้วมือของใบที่พิมพ์ = ของในกล่อง . ข้อมูลลูกค้า . ใบ KEX กี่กล่อง (มากกว่า 1) · คนที่ไม่เห็นข้อมูลลูกค้าเทียบแค่ครึ่งแรก ══ */
   function sig(o, b, i) {
     const d = o.d, c = !d ? '' : o.car === BI ? [d.cust, d.phones, d.addr, d.cod, d.notes] : (d.p || []).map((p) => [p.n.map((x) => x.key), p.s.cust, p.s.addr, p.s.phones, p.s.times, p.s.notes]);
-    return hash([b.u.items.map((x) => [x.s, x.q]), i, o.bx.length, b.z]) + '.' + (c ? hash(c) : '');
+    return hash([b.u.items.map((x) => [x.s, x.q]), i, o.bx.length, b.z]) + '.' + (c ? hash(c) : '') + (b.pn > 1 ? '.' + b.pn : '');
   }
   function printed(o, prints, cust) {
     let at = '', by = '', n = 0, old = false;
-    o.bx.forEach((b, i) => { const p = prints.get('lab:' + b.u.id); if (!p || !p.s) return; const was = p.s.split('.'), is = sig(o, b, i).split('.'); if (was[0] !== is[0] || (cust && was[1] !== is[1])) { old = true; return; } n++; if (p.at > at) { at = p.at; by = p.by || ''; } });
+    o.bx.forEach((b, i) => { const p = prints.get('lab:' + b.u.id); if (!p || !p.s) return; const was = p.s.split('.'), is = sig(o, b, i).split('.'); if (was[0] !== is[0] || (cust && was[1] !== is[1]) || (b.pn && (was[2] || '1') !== String(b.pn))) { old = true; return; } n++; if (p.at > at) { at = p.at; by = p.by || ''; } });
     return n === o.bx.length ? { k: 'ok', at, by } : old ? { k: 'old' } : { k: 'no' };
   }
 
@@ -50,8 +50,10 @@
     S.ords.forEach((x) => { const o = get(x.car, x.so); o.d = x.d || null; o.hold = x.hold || null; o.oday = x.day; o.at0 = x.at; o.ed = x.ed || null; o.mod = !!x.ed && Object.keys(x.ed.f).length > 0; });
     /* Pick List BI ไม่มีช่องเบอร์โทรเลย: เตือนว่าขาดเบอร์เฉพาะวันที่ออเดอร์ส่วนใหญ่มีเบอร์ ไม่งั้นขึ้นเตือนทุกออเดอร์ทุกวัน */
     const tels = {}; S.ords.forEach((x) => { if (x.car === BI && x.d) { const t = tels[x.day] || (tels[x.day] = [0, 0]); t[(x.d.phones || []).length ? 0 : 1]++; } }); const telBI = (o) => { const t = tels[o.oday]; return !t || t[0] >= t[1] || t[1] === 1; };
-    /* PDF ของ Best: เลขเดียวกันอยู่หลายไฟล์ ใช้ไฟล์ล่าสุด */
-    const page = new Map(); (S.pdfs || []).slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach((f) => (f.pages || []).forEach((p) => { if (p.c) page.set(up(p.c), { id: f.id, p }); }));
+    /* PDF ใบปะหน้า: เลขเดียวกันอยู่หลายไฟล์ ใช้ไฟล์ล่าสุด · KEX เลขเดียวมีหลายใบ เก็บแยกทีละกล่อง จำนวนกล่องเปลี่ยน = ทิ้งชุดเก่า */
+    const page = new Map(); (S.pdfs || []).slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach((f) => (f.pages || []).forEach((p) => { if (!p.c) return; const k = up(p.c), w = page.get(k), r = { id: f.id, p }; if (p.k === 'KEX') r.l = Object.assign({}, w && w.l && w.p.o === p.o ? w.l : {}, { [p.i]: { id: f.id, p } }); page.set(k, r); }));
+    /* วันไหนมี PDF ของ KEX แล้ว ใบที่ไม่อยู่ใน PDF = ขาด · วันที่ยังไม่มีเลย = พิมพ์จากเว็บ KEX แบบเดิมได้ ไม่ถือว่าค้าง */
+    const kdays = new Set(); if (page.size) db.L.forEach((u) => { if (u.car === 'KEX' && page.has(up(u.code))) kdays.add(u.day); });
     const byId = new Map(), byCode = new Map(); notes.forEach((n) => { const put = (m, k) => { if (!m.has(k)) m.set(k, []); m.get(k).push(n); }; n.ids.forEach((i) => put(byId, i)); put(byCode, n.c); });
     const told = (o) => { const s = new Set(byCode.get(o.so) || []); o.L.forEach((u) => { (byId.get(u.id) || []).concat(byCode.get(up(u.code)) || []).forEach((n) => s.add(n)); }); return Array.from(s).sort((a, b) => (a.at < b.at ? 1 : -1)); };
     const who = (n) => (n.own ? (S.own && n.who !== 'คลัง' ? n.who : 'คลัง') : /^โลจิส/.test(n.who) ? n.who : 'โลจิส ' + n.who), used = new Set(), out = [];
@@ -106,7 +108,10 @@
       /* ใบปะหน้า */
       const d = o.d, addr = !d ? '' : o.car === BI ? d.addr : ((d.p || [])[0] || { s: {} }).s.addr, tel = !d ? [] : (o.car === BI ? d.phones : ((d.p || [])[0] || { s: {} }).s.phones) || [];
       if (!live || o.st === 'stop' || !o.bx.length) { o.lab = { k: '' }; return; }
-      if (o.car === 'KEX') { o.lab = { k: 'web' }; return; }
+      if (o.car === 'KEX') {
+        const l = o.use.map((u) => sheets(page.get(up(u.code)))); o.bx.forEach((b, i) => { b.pn = (l[i] || []).length; }); const p = printed(o, S.prints, S.cust); if (p.k === 'ok' || l.every(Boolean)) { o.lab = p; return; }      // พิมพ์ไปแล้วแม้ PDF ถูกลบตามอายุก็ยังถือว่าพิมพ์แล้ว
+        o.lab = { k: o.left && (o.use.some((u) => kdays.has(u.day)) || o.use.some((u) => page.has(up(u.code)))) ? 'pdf' : 'web' }; return;
+      }
       const p = printed(o, S.prints, S.cust), todo = o.left, bare = o.car === BI && o.bx.some((b) => b.soft && !b.z), pg = o.car === 'Best' ? o.use.map((u) => page.get(up(u.code))) : [];
       if (bare && todo && p.k !== 'ok') say('size', 'โลจิส', 'ของแถมไม่มีขนาดกล่อง', 'ยังพิมพ์ป้ายไม่ได้');
       if (doc && S.cust && todo && p.k !== 'ok') { if (!addr) say('addr', 'โลจิส', 'ไม่มีที่อยู่ลูกค้า', 'ยังพิมพ์ป้ายไม่ได้'); else if (!tel.length && (o.car !== BI || telBI(o))) say('tel', 'โลจิส', 'ไม่มีเบอร์โทร', 'พิมพ์ได้ แต่คนส่งโทรหาลูกค้าไม่ได้'); }
@@ -116,6 +121,12 @@
     out.forEach((o) => { o.need.sort((a, b) => (a.w === me ? 0 : 1) - (b.w === me ? 0 : 1)); });
     return { list: out, by: M, page };
   }
+
+  /** ใบใน PDF ของ Tracking นั้น เรียงตามกล่อง → [{id, p}] · ไม่มี หรือ KEX มาไม่ครบทุกกล่อง = null */
+  function sheets(r) { if (!r) return null; if (!r.l) return [r]; const k = Object.keys(r.l).sort((a, b) => a - b); return k.length === r.p.o ? k.map((i) => r.l[i]) : null; }
+  /** ข้อความทวง PDF ใบปะหน้า แยกขนส่ง */
+  const ask = (l) => ['Best', 'KEX'].map((car) => { const t = l.filter((o) => o.car === car && o.lab.k === 'pdf').reduce((a, o) => a.concat(o.trk), []); return t.length ? 'ขาดไฟล์ PDF ใบปะหน้า ' + car + ' ' + t.length + ' ใบ\n' + t.join('\n') : ''; }).filter(Boolean).concat('รบกวนส่ง PDF ให้ด้วย').join('\n');
+  const pdfCars = (l) => ['Best', 'KEX'].filter((car) => l.some((o) => o.car === car && o.lab.k === 'pdf')).join(' กับ ');
 
   /* ══ เลือกดู ══ */
   /** อยู่ในงานของวันนั้นไหม · วันนี้ = รวมค้างวันก่อน เลื่อนมาถึงแล้ว แพ็กวันนี้ และเรื่องที่ยังไม่จบ */
@@ -168,5 +179,5 @@
     return out;
   }
 
-  G.OrdCore = { CARS, BI, VAN, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, hash, lack, key };
+  G.OrdCore = { CARS, BI, VAN, build, on, print, sort, find, junk, cust, tile, vans, rebox, sig, hash, lack, key, sheets, ask, pdfCars };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,9 +1,9 @@
 /**
- * @file ord-docs.js — พิมพ์ทุกอย่างของทุกขนส่งจากหน้าออเดอร์: สติกเกอร์ 100×150 (Best มีรายการของในใบ · Business Idea กล่องละใบ · รถบริษัท) และ A4 (ใบส่งมอบ · ใบงานคนรถ · ใบเซ็นรับ)
+ * @file ord-docs.js — พิมพ์ทุกอย่างของทุกขนส่งจากหน้าออเดอร์: สติกเกอร์ 100×150 (Best กับ KEX มีรายการของในใบ · Business Idea กล่องละใบ · รถบริษัท) และ A4 (ใบส่งมอบ · ใบงานคนรถ · ใบเซ็นรับ)
  *
  * OrdDocs.create(A, {day(): วันที่ดูอยู่, list(): ออเดอร์ของวันนั้น, done()}) → {ask(ออเดอร์ที่เลือก, หัว), act: {ปุ่ม: f}, look(ออเดอร์) ดูใบก่อนพิมพ์, vans(): {คัน → t}, van(t) → {job, sign, line: '' | [เวลา, ยังเหมือนเดิมไหม]}, line(t) ข้อความ LINE, told(t), last() แถบหลังสั่งพิมพ์}
- * พิมพ์แล้วจดในฐาน (scan_print) เครื่องอื่นเห็นว่าใบไหนพิมพ์แล้ว ลายนิ้วมือของในใบเปลี่ยน = บอกให้พิมพ์ใหม่ · KEX พิมพ์จากเว็บ KEX · JST มีป้ายของระบบบริษัทแล้ว ไม่พิมพ์
- * ใบ Best: ดึง PDF จริงจากฐาน ทับรายการของในเครื่องนี้ (scan-tag.js) เลข Tracking อ่านจากหน้านั้นเอง ใบกับของไม่มีทางสลับกัน
+ * พิมพ์แล้วจดในฐาน (scan_print) เครื่องอื่นเห็นว่าใบไหนพิมพ์แล้ว ลายนิ้วมือของในใบเปลี่ยน = บอกให้พิมพ์ใหม่ · KEX ที่ยังไม่ได้วาง PDF พิมพ์จากเว็บ KEX · JST มีป้ายของระบบบริษัทแล้ว ไม่พิมพ์
+ * ใบ Best / KEX: ดึง PDF จริงจากฐาน ทับรายการของในเครื่องนี้ (scan-tag.js) เลข Tracking อ่านจากหน้านั้นเอง ใบกับของไม่มีทางสลับกัน
  */
 (function (G) {
   'use strict';
@@ -38,29 +38,29 @@
 
     /* ══ ถามก่อนพิมพ์ ══ */
     function sort1(l) {
-      const g = { best: [], bi: [], van: [], kex: [], pdf: [], poor: [], again: [], off: [], jst: [] };
+      const g = { best: [], kx: [], bi: [], van: [], kex: [], pdf: [], poor: [], again: [], off: [], jst: [] };
       l.forEach((x) => {
-        if (x.st === 'erp') { g.jst.push(x); return; } if (!x.live || !x.lab.k) { g.off.push(x); return; } if (x.car === 'KEX') { g.kex.push(x); return; } if (x.lab.k === 'pdf') { g.pdf.push(x); return; }
-        if (x.car === 'Best' ? !A.can.best : x.car === O.BI ? !A.can.bi : !A.can.van) { g.off.push(x); return; }
-        if (x.lab.k === 'size' || x.lab.k === 'addr') { g.poor.push(x); if (!p || !p.poor) return; } if (x.lab.k === 'ok') g.again.push(x); g[x.car === 'Best' ? 'best' : x.car === O.BI ? 'bi' : 'van'].push(x);
+        if (x.st === 'erp') { g.jst.push(x); return; } if (!x.live || !x.lab.k) { g.off.push(x); return; } if (x.lab.k === 'web') { g.kex.push(x); return; } if (x.lab.k === 'pdf') { g.pdf.push(x); return; }
+        if (x.car === 'Best' || x.car === 'KEX' ? !A.can.best : x.car === O.BI ? !A.can.bi : !A.can.van) { g.off.push(x); return; }
+        if (x.lab.k === 'size' || x.lab.k === 'addr') { g.poor.push(x); if (!p || !p.poor) return; } if (x.lab.k === 'ok') g.again.push(x); g[x.car === 'Best' ? 'best' : x.car === 'KEX' ? 'kx' : x.car === O.BI ? 'bi' : 'van'].push(x);
       }); return g;
     }
     function ask(l, whole) { p = { l: l.map((x) => x.k), poor: false, whole: !!whole, no: {} }; draw(true); }
     const mine = () => { const M = A.view().by; return p.l.map((k) => M.get(k)).filter(Boolean); };
     function count() {
       const g = sort1(mine()), beds = vlabels(g.van, { bed: true }), gifts = vlabels(g.van, { gift: true }), vs = trucks().trucks, sos = new Set(mine().filter((x) => x.car === O.VAN && (x.live || x.st === 'erp')).map((x) => x.so)), ts = vs.filter((t) => t.stops.some((s) => s.orders.some((u) => sos.has(C.up(u.so)))));
-      return { g, beds, gifts, ts: A.can.van ? ts : [], best: g.best.reduce((a, x) => a + x.bx.length, 0), bi: g.bi.reduce((a, x) => a + x.bx.length, 0), slip: A.can.bi ? mine().filter((x) => x.car === O.BI && x.live && x.bx.length && x.st !== 'stop') : [] };
+      return { g, beds, gifts, ts: A.can.van ? ts : [], best: g.best.reduce((a, x) => a + x.bx.length, 0), kx: g.kx.reduce((a, x) => x.bx.reduce((n, b) => n + b.pn, a), 0), bi: g.bi.reduce((a, x) => a + x.bx.length, 0), slip: A.can.bi ? mine().filter((x) => x.car === O.BI && x.live && x.bx.length && x.st !== 'stop') : [] };
     }
     const ck = (k, t, n, on) => (n ? '<label><input type="checkbox" data-a="pck" data-k="' + k + '"' + (on ? ' checked' : '') + '><span>' + t + '</span><b class="num">' + n + '</b></label>' : ''), chip = (a, k, on, t) => '<button type="button" class="btn sm" data-a="' + a + '" data-k="' + k + '" aria-pressed="' + on + '">' + t + '</button>';
-    const pick = (c) => ({ best: p.no.best ? 0 : c.best, bi: p.no.bi ? 0 : c.bi, bed: set.bed ? c.beds.length : 0, gift: set.gift ? c.gifts.length : 0 });
+    const pick = (c) => ({ best: p.no.best ? 0 : c.best, kx: p.no.kx ? 0 : c.kx, bi: p.no.bi ? 0 : c.bi, bed: set.bed ? c.beds.length : 0, gift: set.gift ? c.gifts.length : 0 });
     function draw(open) {
-      if (!p || (!open && !$('dlg').open)) return; const c = count(), g = c.g, v = pick(c), n = v.best + v.bi + v.bed + v.gift, slip = c.slip.length && !p.no.slip, a4 = (slip ? 1 : 0) + (c.ts.length && !p.no.job ? c.ts.length * (set.teams.length || 1) : 0) + (c.ts.length && set.sign ? c.ts.length : 0), some = c.best + c.bi + c.beds.length + c.gifts.length;
-      const h = '<div class="pr"><div><h3>สติกเกอร์ 100×150</h3>' + ck('best', 'Best มีรายการของในใบ', c.best, !p.no.best) + ck('bi', 'Business Idea กล่องละใบ', c.bi, !p.no.bi) + ck('bed', 'รถบริษัท สินค้า ชิ้นละใบ', c.beds.length, set.bed) + ck('gift', 'รถบริษัท ของแถม', c.gifts.length, set.gift) +
+      if (!p || (!open && !$('dlg').open)) return; const c = count(), g = c.g, v = pick(c), n = v.best + v.kx + v.bi + v.bed + v.gift, slip = c.slip.length && !p.no.slip, a4 = (slip ? 1 : 0) + (c.ts.length && !p.no.job ? c.ts.length * (set.teams.length || 1) : 0) + (c.ts.length && set.sign ? c.ts.length : 0), some = c.best + c.kx + c.bi + c.beds.length + c.gifts.length;
+      const h = '<div class="pr"><div><h3>สติกเกอร์ 100×150</h3>' + ck('kx', 'KEX มีรายการของในใบ', c.kx, !p.no.kx) + ck('best', 'Best มีรายการของในใบ', c.best, !p.no.best) + ck('bi', 'Business Idea กล่องละใบ', c.bi, !p.no.bi) + ck('bed', 'รถบริษัท สินค้า ชิ้นละใบ', c.beds.length, set.bed) + ck('gift', 'รถบริษัท ของแถม', c.gifts.length, set.gift) +
         (c.beds.length + c.gifts.length ? '<div class="row mu" style="font-size:13px">กระดาษรถบริษัท ' + chip('ppap', 'wide', set.paper === 'wide', '150×100 แบบเดิม') + chip('ppap', 'tall', set.paper === 'tall', '100×150') + '</div>' : '') + (some ? '<button type="button" class="btn pri" data-a="pgo"' + (n && !busy ? '' : ' disabled') + ' autofocus>' + (busy || 'พิมพ์ ' + n + ' ใบ') + '</button>' : '<p class="mu">ชุดนี้ไม่มีสติกเกอร์ที่พิมพ์ได้</p>') + '</div>' +
         '<div><h3>กระดาษ A4</h3>' + ck('slip', 'ใบส่งมอบ Business Idea', c.slip.length ? c.slip.length + ' ออเดอร์' : 0, !p.no.slip) + ck('job', 'ใบงานคนรถ', c.ts.length ? c.ts.length + ' คัน' : 0, !p.no.job) + (c.ts.length && !p.no.job ? '<div class="row" style="padding-left:26px">' + TEAMS.map((x) => chip('pteam', x, set.teams.includes(x), x)).join('') + '</div>' : '') + ck('sign', 'ใบเซ็นรับ', c.ts.length ? c.ts.length + ' คัน' : 0, set.sign) +
         (c.slip.length || c.ts.length ? '<button type="button" class="btn" data-a="pa4"' + (a4 && !busy ? '' : ' disabled') + '>พิมพ์ A4</button>' : '<p class="mu">ชุดนี้ไม่มีใบ A4</p>') + '</div></div>' +
-        (g.poor.length ? '<div class="strip wr" style="margin-top:12px"><span><b>ข้อมูลไม่ครบ ' + g.poor.length + ' ออเดอร์</b> ' + esc(g.poor.slice(0, 4).map((x) => x.so).join(', ')) + (g.poor.length > 4 ? ' …' : '') + '</span>' + btn('ppoor', p.poor ? 'ไม่พิมพ์ชุดนี้' : 'พิมพ์ด้วย เว้นช่องให้เขียน') + '</div>' : '') + (g.pdf.length ? '<div class="strip wr" style="margin-top:12px"><span><b>รอ PDF จาก Best ' + g.pdf.length + ' ใบ</b> วางที่หน้าวางไฟล์</span>' + btn('pcopy', 'คัดลอกเลขไปทวง') + '</div>' : '') +
-        '<p class="mu" style="margin:12px 0 0;font-size:13px">' + [g.again.length ? 'พิมพ์ไปแล้ว ' + g.again.length + ' ออเดอร์ จะพิมพ์ซ้ำ' : '', g.kex.length ? 'KEX ' + g.kex.length + ' ออเดอร์ พิมพ์จากเว็บ KEX' : '', g.jst.length ? 'JST ' + g.jst.length + ' ออเดอร์ มีป้ายของระบบบริษัทแล้ว' : '', g.off.length ? 'ยกเลิก เลื่อน หรือหยุดไว้ ' + g.off.length + ' ออเดอร์ ไม่พิมพ์' : ''].filter(Boolean).join('<br>') + '</p>';
+        (g.poor.length ? '<div class="strip wr" style="margin-top:12px"><span><b>ข้อมูลไม่ครบ ' + g.poor.length + ' ออเดอร์</b> ' + esc(g.poor.slice(0, 4).map((x) => x.so).join(', ')) + (g.poor.length > 4 ? ' …' : '') + '</span>' + btn('ppoor', p.poor ? 'ไม่พิมพ์ชุดนี้' : 'พิมพ์ด้วย เว้นช่องให้เขียน') + '</div>' : '') + (g.pdf.length ? '<div class="strip wr" style="margin-top:12px"><span><b>รอ PDF จาก ' + O.pdfCars(g.pdf) + ' ' + g.pdf.length + ' ออเดอร์</b> วางที่หน้าวางไฟล์</span>' + btn('pcopy', 'คัดลอกเลขไปทวง') + '</div>' : '') +
+        '<p class="mu" style="margin:12px 0 0;font-size:13px">' + [g.again.length ? 'พิมพ์ไปแล้ว ' + g.again.length + ' ออเดอร์ จะพิมพ์ซ้ำ' : '', g.kex.length ? 'KEX ' + g.kex.length + ' ออเดอร์ ยังไม่มี PDF · วาง PDF ที่หน้าวางไฟล์ จะได้ใบที่มีรายการของ หรือพิมพ์จากเว็บ KEX แบบเดิม' : '', g.jst.length ? 'JST ' + g.jst.length + ' ออเดอร์ มีป้ายของระบบบริษัทแล้ว' : '', g.off.length ? 'ยกเลิก เลื่อน หรือหยุดไว้ ' + g.off.length + ' ออเดอร์ ไม่พิมพ์' : ''].filter(Boolean).join('<br>') + '</p>';
       A.dlg('พิมพ์ ' + mine().length + ' ออเดอร์', h);
     }
 
@@ -74,12 +74,16 @@
         let on = true; const end = () => { if (!on) return; on = false; G.removeEventListener('afterprint', end); delete root.dataset.sheet; $('o-page').textContent = ''; e.innerHTML = ''; ok(n); }; G.addEventListener('afterprint', end); setTimeout(end, 12e4); G.print();
       });
     }
-    const has = (c) => (A.db.code.get(c) || []).some((u) => u.code === c && u.car === 'Best');
-    async function best(l, tell) {
-      const pg = A.view().page, ids = Array.from(new Set(l.reduce((a, x) => a.concat(x.use.map((u) => (pg.get(C.up(u.code)) || {}).id)), []).filter(Boolean)));
-      for (const id of ids) if (!pdf.has(id)) { if (tell) tell('กำลังเปิด PDF ของ Best'); const r = await A.api.opdf({ op: 'get', id }, 0), s = G.atob(r.b), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); pdf.set(id, { b, pages: await T.open(b.slice(), has) }); }
-      const jobs = l.reduce((a, x) => a.concat(x.use.map((u) => { const w = pg.get(C.up(u.code)), f = w && pdf.get(w.id), page = f && f.pages.find((y) => C.up(y.code || '') === C.up(u.code)); return page ? { bytes: f.b, page, items: u.items.map((i) => Object.assign(paperOf(i, name(i.s)), { s: G.ScanView.cd(i.s) })), so: u.so !== u.code ? u.so : '', sum: C.need(u) } : null; }).filter(Boolean)), []);
-      if (!jobs.length) throw new Error('หาใบของ Best ในไฟล์ PDF ไม่เจอ วางไฟล์ใหม่ที่หน้าวางไฟล์'); return T.make(jobs, tell ? (n, all) => tell('กำลังทำใบ ' + n + '/' + all) : null);
+    const has = (c, car) => (A.db.code.get(c) || []).some((u) => u.code === c && u.car === (car || 'Best'));
+    /** ใบของ Best / KEX ที่มีรายการของ · KEX หลายกล่อง: แบ่งของให้ทีละใบ แบ่งไม่ได้ชัด ๆ พิมพ์รายการทั้งหมดทุกใบ */
+    async function tags(l, tell) {
+      const pg = A.view().page, of = (u) => O.sheets(pg.get(C.up(u.code))) || [], ids = Array.from(new Set(l.reduce((a, x) => a.concat(x.use.reduce((b, u) => b.concat(of(u).map((w) => w.id)), [])), [])));
+      for (const id of ids) if (!pdf.has(id)) { if (tell) tell('กำลังเปิด PDF ใบปะหน้า'); const r = await A.api.opdf({ op: 'get', id }, 0), s = G.atob(r.b), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); pdf.set(id, { b, pages: await T.open(b.slice(), has) }); }
+      const jobs = l.reduce((a, x) => a.concat(x.use.reduce((b, u) => {
+        const ws = of(u), items = u.items.map((i) => Object.assign(paperOf(i, name(i.s)), { s: G.ScanView.cd(i.s) })), each = T.split(items, ws.length, (i) => G.ScanRead.bed(i.n));
+        ws.forEach((w, i) => { const f = pdf.get(w.id), page = f && f.pages.find((y) => C.up(y.code || '') === C.up(u.code) && (w.p.k !== 'KEX' || y.n === w.p.n)); if (page) b.push({ bytes: f.b, page, items: each ? each[i] : items, part: !!each, so: u.so !== u.code ? u.so : '', sum: C.need(u) }); }); return b;
+      }, [])), []);
+      if (!jobs.length) throw new Error('หาใบปะหน้าในไฟล์ PDF ไม่เจอ วางไฟล์ใหม่ที่หน้าวางไฟล์'); return T.make(jobs, tell ? (n, all) => tell('กำลังทำใบ ' + n + '/' + all) : null);
     }
     function send(url) {
       if (frame) frame.remove(); const f = frame = D.createElement('iframe'); f.title = 'ใบที่จะพิมพ์'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
@@ -94,9 +98,9 @@
       if (busy || !p) return; const c = count(), g = c.g, v = pick(c), say = (t) => { busy = t; draw(); }, M = []; let t = [], url = '', n = 0;
       try {
         say('กำลังทำใบ'); await qrs(); const bl = v.bi ? g.bi.map(bi) : [], vl = c.beds.filter(() => set.bed).concat(c.gifts.filter(() => set.gift)), order = R.labels(trucks().groups).map((x) => C.up(x.so) + (x.kind === 'bed' ? '#T' + x.i : '#TG')); vl.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-        const made = v.best ? await best(g.best, say) : null, cars = vans(), bh = bl.map(({ u, p: q }) => q.box.map((_, i) => B.label(u, q, i + 1, { day: o.day(), qr })).join('')).join(''), vh = vl.map((x, i) => P.label(x.x, { day: o.day(), cars, qr, no: i + 1 })).join(''); busy = ''; A.shut();
+        const tg = (v.kx ? g.kx : []).concat(v.best ? g.best : []), made = tg.length ? await tags(tg, say) : null, cars = vans(), bh = bl.map(({ u, p: q }) => q.box.map((_, i) => B.label(u, q, i + 1, { day: o.day(), qr })).join('')).join(''), vh = vl.map((x, i) => P.label(x.x, { day: o.day(), cars, qr, no: i + 1 })).join(''); busy = ''; A.shut();
         if (vh && set.paper === 'wide') { if (bh) await sheet(bh, 'tall'); await sheet(vh, 'wide'); } else if (bh || vh) await sheet(bh + vh, 'tall');
-        if (made) { url = G.URL.createObjectURL(new G.Blob([made.bytes], { type: 'application/pdf' })); if (bh || vh) await wait(300); send(url); M.push.apply(M, marks(g.best)); t.push('Best ' + v.best); n += made.sheets; }
+        if (made) { url = G.URL.createObjectURL(new G.Blob([made.bytes], { type: 'application/pdf' })); if (bh || vh) await wait(300); send(url); M.push.apply(M, marks(tg)); if (v.kx) t.push('KEX ' + v.kx); if (v.best) t.push('Best ' + v.best); n += made.sheets; }
         if (bh) { M.push.apply(M, marks(g.bi)); t.push('Business Idea ' + v.bi); n += v.bi; } if (vh) { M.push.apply(M, marks(g.van, new Set(vl.map((x) => x.id)))); t.push('รถบริษัท ' + vl.length); n += vl.length; }
         await mark(M, 'ส่งไปหน้าพิมพ์แล้ว ' + n + ' ใบ (' + t.join(' · ') + ')', url, n);
       } catch (e) { busy = ''; if ($('dlg').open) draw(); A.toast(A.fail(e), null, true); }
@@ -113,7 +117,7 @@
     const see = $('o-see'), show = (t, h) => { see.innerHTML = '<div class="h"><h2>' + t + '</h2><button type="button" class="btn sm" data-a="seex">ปิด</button></div><div class="tk-see ' + (h.wide ? 'wide' : 'tall') + '">' + h.html + '</div>'; if (!see.open) see.showModal(); return see.querySelector('.tk-see'); };
     async function look(x) {
       try {
-        if (x.car === 'Best') { const e = show('ใบ ' + esc(x.so), { html: 'กำลังวาดใบ' }), l = await T.show((await best([x])).bytes, 760); if (!see.open) return; e.textContent = ''; l.forEach((y, i) => { y.setAttribute('role', 'img'); y.setAttribute('aria-label', 'แผ่น ' + (i + 1)); e.append(y); }); return; }
+        if (x.car === 'Best' || x.car === 'KEX') { const e = show('ใบ ' + esc(x.so), { html: 'กำลังวาดใบ' }), l = await T.show((await tags([x])).bytes, 760); if (!see.open) return; e.textContent = ''; l.forEach((y, i) => { y.setAttribute('role', 'img'); y.setAttribute('aria-label', 'แผ่น ' + (i + 1)); e.append(y); }); return; }
         await qrs(); if (x.car === O.BI) { const { u, p: q } = bi(x); fit(show('ป้าย ' + esc(x.so), { html: q.box.map((_, i) => B.label(u, q, i + 1, { day: o.day(), qr })).join('') })); return; }
         const cars = vans(), l = vlabels([x], { bed: true, gift: true }); if (!l.length) { A.toast('ออเดอร์นี้ไม่มีป้ายที่ต้องพิมพ์'); return; } fit(show('ป้าย ' + esc(x.so), { wide: set.paper === 'wide', html: l.map((y) => P.label(y.x, { day: o.day(), cars, qr })).join('') }));
       } catch (e) { if (see.open) see.close(); A.toast(A.fail(e), null, true); }
@@ -126,10 +130,10 @@
 
     const act = {
       pck: (d) => { if (d.k === 'bed' || d.k === 'gift' || d.k === 'sign') { set[d.k] = !set[d.k]; keep(); } else p.no[d.k] = !p.no[d.k]; draw(); }, ppap: (d) => { set.paper = d.k; keep(); draw(); }, pteam: (d) => { set.teams = TEAMS.filter((x) => (x === d.k) !== set.teams.includes(x)); keep(); draw(); }, ppoor: () => { p.poor = !p.poor; draw(); },
-      pcopy: () => { const l = sort1(mine()).pdf.reduce((a, x) => a.concat(x.trk), []); A.copy('ขาดไฟล์ PDF ใบปะหน้า Best ' + l.length + ' ใบ\n' + l.join('\n') + '\nรบกวนส่ง PDF ให้ด้วย'); }, pgo: go, pa4: a4,
+      pcopy: () => A.copy(O.ask(sort1(mine()).pdf)), pgo: go, pa4: a4,
       lasto: () => { if (last && last.url) G.open(last.url, '_blank', 'noopener'); }, lastx: () => { last = null; o.done(); }, lastu: async () => { const l = last; if (!l || !l.old.length) return; if (await A.run((api, rev) => api.omark(l.old, rev), 'คืนแล้ว ยังไม่นับว่าพิมพ์')) { last = null; A.stale(); o.done(); } },
     };
-    const strip = () => (last ? '<div class="strip ok"><span>' + esc(last.t) + '</span>' + (last.url ? btn('lasto', 'เปิด PDF ของ Best') : '') + btn('lastu', 'ยังไม่ได้พิมพ์') + '<button type="button" class="x" data-a="lastx" aria-label="ปิดแถบนี้">' + ic('x') + '</button></div>' : '');
+    const strip = () => (last ? '<div class="strip ok"><span>' + esc(last.t) + '</span>' + (last.url ? btn('lasto', 'เปิด PDF') : '') + btn('lastu', 'ยังไม่ได้พิมพ์') + '<button type="button" class="x" data-a="lastx" aria-label="ปิดแถบนี้">' + ic('x') + '</button></div>' : '');
     return { ask, act, look, paper, vans, van: (t) => ({ job: was('job', t), sign: was('sign', t), line: was('line', t) }), dOf: van, slip: () => { const x = A.prints.get('slip:' + o.day()); return x && x.s ? C.hm(x.at) : ''; }, line: (t) => R.line(t, o.day()), told, last: strip, issues: () => trucks().issues, draw };
   }
 

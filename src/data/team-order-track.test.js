@@ -35,6 +35,9 @@ describe('เส้น 3 ขั้น กับคำสั้น ๆ', () => {
     const r = day(); expect(['SO-A', 'SO-C1', 'SO-D', 'X1', 'X2', 'XX-1'].map((s) => road(r.one(s)))).toEqual(['ok,skip,', 'ok,skip,ok', 'ok,skip,bad', 'ok,,', 'ok,bad,', 'ok,wr,']); expect(N.steps(r.one('X3'))[2]).toEqual({ k: 'part', v: 0.5 }); expect(['SO-E', 'SO-F', 'SO-G', '900'].map((s) => N.steps(r.one(s)))).toEqual([null, null, null, null]);
     const row = { วันที่ส่ง: T, ขนส่ง: 'KEX', เลขออเดอร์: 'SO-9', Tracking: 'K9', ชื่อสินค้า: 'หมอน ตัวอย่าง B', จำนวน: 1 }, hold = R.read([R.HEAD, R.HEAD.map((h) => row[h] || '')], { today: T, cars: R.CARS, hold: true }).held[0].hold, o = make([], { ords: [ORD('KEX', 'SO-9', { hold })] }).one('SO-9'); expect([road(o), N.stage(o), N.say(o)]).toEqual(['bad,skip,', 'need', { t: 'ขาดรหัสสินค้า', w: 'โลจิส' }]);
   });
+  it('KEX วันที่วาง PDF แล้ว เดินเหมือนขนส่งอื่น: รอพิมพ์ใบ หรือรอ PDF', () => {
+    const r = make([L('A'), L('B')], { pdfs: [{ id: 'f', at: T, pages: [{ n: 1, c: 'A', s: [], k: 'KEX', i: 1, o: 1 }] }] }); expect(['SO-A', 'SO-B'].map((s) => [road(r.one(s)), N.stage(r.one(s)), N.say(r.one(s)).t])).toEqual([['ok,,', 'lab', 'รอพิมพ์ใบ'], ['ok,wr,', 'lab', 'รอ PDF จาก KEX']]);
+  });
   it('พิมพ์แล้ว = เขียว · ของเปลี่ยนหลังพิมพ์ = ต้องพิมพ์อีกรอบ อยู่ช่องรอพิมพ์ใบ', () => {
     const o = { need: [], live: true, st: 'wait', car: O.BI, n: 1, ok: 0, lab: { k: 'ok' } }; expect([road(o), N.stage(o), N.say(o).t]).toEqual(['ok,ok,', 'wait', 'รอแพ็ก']); o.lab = { k: 'old' }; expect([road(o), N.stage(o), N.say(o).t]).toEqual(['ok,wr,', 'lab', 'ของเปลี่ยน ต้องพิมพ์ใหม่']);
   });

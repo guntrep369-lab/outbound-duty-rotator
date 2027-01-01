@@ -83,7 +83,7 @@
   ] }, { name: 'งานส่งของ', items: [
     { id: 'dash', label: 'ภาพรวม', icon: 'gauge', page: 'dash/', tip: 'ลานแพ็กสด · จะทันรถไหม · ติดอยู่กี่ออเดอร์ · จอผนัง' },
     { id: 'orders', label: 'ออเดอร์', icon: 'clip', page: 'orders/', tip: 'ทุกขนส่งหน้าเดียว · พิมพ์ใบ · เลื่อน / ยกเลิก · หาออเดอร์' },
-    { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', noView: true, tip: 'KEX · Best · Business Idea · รถบริษัท วางรวมกันได้ทุกไฟล์' },
+    { id: 'files', label: 'วางไฟล์', icon: 'up', page: 'files/', noView: true, tip: 'KEX · Best · Business Idea · รถบริษัท และ PDF ใบปะหน้า วางรวมกันได้ทุกไฟล์' },
     { id: 'scan', label: 'ยิงตรวจสินค้า', icon: 'scan', page: 'scan/', noView: true, tip: 'ยิงใบปะหน้า + ของก่อนปิดกล่อง · แยกช่อง · หยิบของ · วิดีโอโต๊ะแพ็ก' },
     { id: 'daily', label: 'สรุปรายวัน', icon: 'mail', page: 'daily/', tip: 'วางไฟล์ ERP แอปนับออเดอร์ให้ · ส่งอีเมลสรุปของวัน' },
     { id: 'pickup', label: 'ส่งมอบด่วน', icon: 'bolt', page: 'pickup/', tip: 'ไรเดอร์แอป / ลูกค้ามารับ · รูป 3 ใบ · ผู้รับเซ็น' },

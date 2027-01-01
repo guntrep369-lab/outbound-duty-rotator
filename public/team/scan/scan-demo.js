@@ -192,5 +192,19 @@
     return d.save();
   }
 
-  G.ScanDemo = { seed, sheet, tem, van, sims, wire, scene, dir, PR, tags };
+  /** PDF ใบ KEX สมมติ วางตำแหน่งเหมือนใบจริง (75×105 มม.) ไม่มีโลโก้ · ใบของไฟล์ tem ตัวอย่าง 2 เลข + เลขที่ไม่มีในระบบ 1 เลข + ใบที่รอแพ็กในเครื่อง เว้นไว้ 1 ใบให้เห็นว่าขาด */
+  async function kex(db, L) {
+    const d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica), b = await d.embedFont(L.StandardFonts.HelveticaBold), M = 72 / 25.4, H = 298, black = L.rgb(0, 0, 0), bed = (s) => G.ScanRead.bed((db.P[s] || {}).n || ''), many = (l) => l.reduce((a, x) => a + x.q, 0);
+    const mine = db.L.filter((u) => u.car === 'KEX' && u.st === 'wait' && u.day === C.dayOf(Date.now())).map((u) => { const n = many(u.items.filter((x) => bed(x.s))), soft = u.items.some((x) => !bed(x.s)); return [u.code, Math.max(1, n + (n && soft ? 1 : 0))]; });
+    [['KEX9900000001', 2], ['KEX9900000010', 1], ['KEX9900000099', 1]].concat(mine.slice(0, -1)).forEach((x) => { for (let i = 1; i <= x[1]; i++) {
+      const p = d.addPage([215, H]), t = (s, a, y, z, k, r) => p.drawText(s, { x: a * M, y: H - y * M, size: z, font: k || f, rotate: L.degrees(r || 0) }), box = (a, y, w, h) => p.drawRectangle({ x: a * M, y: H - (y + h) * M, width: w * M, height: h * M, color: black });
+      t('SAMPLE', 4, 7, 15, b); t('INTL', 50.1, 6, 10, b); box(3.2, 9.3, 69, 0.35); G.ScanKey.bar(x[0]).replace(/<rect x="(\d+)" width="(\d)"/g, (m, a, n) => { box(8 + (a - 10) * 0.34, 10, n * 0.34, 11); });
+      t(x[0], 24, 24.649, 11); box(3.2, 26.6, 69, 0.35); t('TST', 16, 31, 13, b); t('TST000', 32, 31, 13, b); t(i + ' Of ' + x[1], 58.727, 30.579, 8, b); box(3.2, 32.4, 69, 0.35); t('SAMPLE NAME 0800000000', 4, 37, 6); t('1/1 SAMPLE ROAD [10000]', 4, 40, 6); box(48, 37, 18, 18);
+      box(3.2, 60.6, 69, 0.35); t('T00*X0-T00', 8, 68.5, 22, b); box(3.2, 70.3, 69, 0.35); t('Act. Wt:', 18.926, 73.731, 6); t('Dim:', 33.141, 73.731, 6); t('Customer Portal SAMPLE ONLY', 4.586, 101.247, 8); box(3.175, 32.4, 0.35, 71); box(71.975, 32.4, 0.35, 71); box(3.175, 103, 69.15, 0.35);
+      t(x[0], 2.745, 95.821, 7, f, 90); t(x[0], 72.75, 78.098, 7, f, -90);
+    } });
+    return d.save();
+  }
+
+  G.ScanDemo = { seed, sheet, tem, van, sims, wire, scene, dir, PR, tags, kex };
 })(typeof window !== 'undefined' ? window : globalThis);

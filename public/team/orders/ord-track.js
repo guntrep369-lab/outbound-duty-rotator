@@ -2,7 +2,7 @@
  * @file ord-track.js — ออเดอร์ถึงไหนแล้ว: ทางเดินงาน · เส้น 3 ขั้น (ไฟล์ พิมพ์ แพ็ก) · ข้อความตอบคนถาม · หมุด (ไม่ยุ่งกับหน้าจอ)
  *
  * OrdTrack.stage(o) → need ติดอยู่ · lab รอพิมพ์ใบ · wait รอแพ็ก · done แพ็กแล้ว · post เลื่อน · off ยกเลิก · erp JST
- *   1 ออเดอร์อยู่ช่องเดียว ทุกช่องรวมกัน = ทั้งหมด · มีเรื่องรอคนกด = ติดอยู่ เสมอ (แพ็กแล้วหรือยกเลิกแล้วก็ตาม) · KEX พิมพ์จากเว็บของเขา ไม่มีช่องรอพิมพ์ใบ
+ *   1 ออเดอร์อยู่ช่องเดียว ทุกช่องรวมกัน = ทั้งหมด · มีเรื่องรอคนกด = ติดอยู่ เสมอ (แพ็กแล้วหรือยกเลิกแล้วก็ตาม) · KEX วันที่ยังไม่มี PDF พิมพ์จากเว็บของเขา ไม่มีช่องรอพิมพ์ใบ
  * OrdTrack.steps(o) → [{k, v}] 3 ขั้น · k = ok ผ่านแล้ว · bad ติดตรงนี้ · wr ต้องทำอีกรอบ · part ทำไปบางส่วน (v = 0–1) · skip ระบบไม่รู้ · '' ยังไม่ถึง | null = เลื่อน ยกเลิก JST
  * OrdTrack.say(o) → {t: คำสั้น ๆ, w: รอใคร} ใช้คำชุดเดียวกันทั้งตาราง แผ่นรายละเอียด และข้อความตอบ
  * OrdTrack.answer(ออเดอร์, {now, cars: A.cars(), miss}) → ข้อความวางในแชท 1 ออเดอร์ 1 บรรทัด ไม่มีชื่อ เบอร์ ที่อยู่ลูกค้า
@@ -27,7 +27,7 @@
   const AT = { data: 0, stale: 0, dup: 0, two: 0, ask: 0, size: 1, addr: 1, tel: 1, diff: 1, hold: 2, chg: 2, again: 2, pull: 2 };
   function steps(o) {
     if (!o.live) return null; const bad = o.need.map((n) => AT[n.k]), at = (i) => bad.includes(i), done = o.st === 'done', l = o.lab.k;
-    return [{ k: at(0) || o.st === 'data' || o.st === 'stop' ? 'bad' : 'ok' }, { k: at(1) ? 'bad' : l === 'ok' ? 'ok' : o.car === 'KEX' || done ? 'skip' : l === 'old' || l === 'pdf' ? 'wr' : '' },
+    return [{ k: at(0) || o.st === 'data' || o.st === 'stop' ? 'bad' : 'ok' }, { k: at(1) ? 'bad' : l === 'ok' ? 'ok' : l === 'web' || (!l && o.car === 'KEX') || done ? 'skip' : l === 'old' || l === 'pdf' ? 'wr' : '' },
       { k: at(2) || o.st === 'hold' ? 'bad' : done ? 'ok' : o.part || o.busy ? 'part' : '', v: o.n ? o.ok / o.n : 0 }];
   }
 
@@ -35,7 +35,7 @@
   function say(o) {
     const n = o.need[0], k = stage(o), l = o.lab.k; if (n) return { t: n.k === 'hold' && n.t !== 'พักไว้' ? 'พักไว้ ' + n.t : n.t, w: n.w };
     const t = {
-      need: { stop: 'หยุดรอเลือก', data: 'ข้อมูลไม่ครบ', hold: 'พักไว้' }[o.st], lab: { old: 'ของเปลี่ยน ต้องพิมพ์ใหม่', pdf: 'รอ PDF จาก Best' }[l] || 'รอพิมพ์ใบ', wait: o.part ? 'แพ็กแล้ว ' + o.ok + '/' + o.n + ' กล่อง' : o.busy ? 'กำลังแพ็ก' : 'รอแพ็ก',
+      need: { stop: 'หยุดรอเลือก', data: 'ข้อมูลไม่ครบ', hold: 'พักไว้' }[o.st], lab: { old: 'ของเปลี่ยน ต้องพิมพ์ใหม่', pdf: 'รอ PDF จาก ' + o.car }[l] || 'รอพิมพ์ใบ', wait: o.part ? 'แพ็กแล้ว ' + o.ok + '/' + o.n + ' กล่อง' : o.busy ? 'กำลังแพ็ก' : 'รอแพ็ก',
       done: o.pass ? 'หัวหน้าให้ผ่าน' : 'แพ็กแล้ว', post: o.ghost ? 'แจ้งเลื่อนไว้ก่อน ไฟล์ยังไม่เข้า' : o.to ? 'เลื่อนไป ' + dm(o.to) : 'เลื่อน ยังไม่รู้วัน', off: o.ghost ? 'แจ้งยกเลิกไว้ก่อน ไฟล์ยังไม่เข้า' : 'ยกเลิก', erp: 'JST ขึ้นใบงานคนรถ',
     }[k]; return { t, w: '' };
   }

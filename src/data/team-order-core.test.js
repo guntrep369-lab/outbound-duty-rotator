@@ -50,6 +50,20 @@ describe('ใบปะหน้า', () => {
     const r = make(l, { pdfs, ords }); expect(['SO-K1', 'S1', 'S2', 'X1', 'X2', 'X3'].map((k) => lab(r.one(k)))).toEqual(['web', 'pdf', 'no', 'no', 'size', 'addr']); expect([ks(r.one('X2')), ks(r.one('X3'))]).toEqual([['size'], ['addr']]);
     expect(lab(make(l, { pdfs, cust: false }).one('X3'))).toBe('no');                 // ดูสถานะอย่างเดียว ไม่เห็นที่อยู่ = ไม่ฟ้องว่าขาด
   });
+  const kp = (c, i, o, n) => ({ n: n || i, c, s: [], k: 'KEX', i, o }), F = (id, ...pages) => ({ id, at: T + 'T0' + id.length + ':00:00Z', pages });
+  it('KEX วาง PDF แล้ว: ใบครบทุกกล่อง = พิมพ์จากระบบได้ · ขาดกล่อง หรือวันนั้นมี PDF แต่ไม่มีใบนี้ = รอ PDF · วันที่ยังไม่มีเลย กับใบที่แพ็กแล้ว = เว็บ KEX แบบเดิม', () => {
+    const l = [L('K1'), L('K2'), L('K3'), L('K4', done()), L('K5', { day: '2026-12-26' }), L('K6', { day: '2026-12-26' })], go = (...pdfs) => { const r = make(l, { pdfs }); return ['K1', 'K2', 'K3', 'K4', 'K5'].map((k) => lab(r.one('SO-' + k))); };
+    expect(go()).toEqual(['web', 'web', 'web', 'web', 'web']); expect(go(F('a', kp('K1', 1, 1), kp('K2', 1, 2)))).toEqual(['no', 'pdf', 'pdf', 'web', 'web']); expect(go(F('a', kp('K1', 1, 1), kp('K2', 1, 2)), F('bb', kp('K2', 2, 2)))).toEqual(['no', 'no', 'pdf', 'web', 'web']); expect(go(F('a', kp('K6', 1, 1)))).toEqual(['web', 'web', 'web', 'web', 'pdf']);
+    const r = make(l, { pdfs: [F('a', kp('K2', 2, 2, 7), kp('K2', 1, 2, 9))] }); expect(O.sheets(r.page.get('K2')).map((w) => [w.p.i, w.p.n])).toEqual([[1, 9], [2, 7]]); expect(O.sheets(undefined)).toBe(null); expect(ks(r.one('SO-K1'))).toEqual([]);
+  });
+  it('KEX ส่ง PDF มาใหม่: ใช้ใบล่าสุดของแต่ละกล่อง · จำนวนกล่องเปลี่ยน = ใบเก่าใช้ไม่ได้ พิมพ์ไปแล้วต้องพิมพ์ใหม่ · PDF ถูกลบหลังพิมพ์ = ยังนับว่าพิมพ์แล้ว', () => {
+    const l = [L('K1')], one = F('a', kp('K1', 1, 1)), two = F('bb', kp('K1', 1, 2), kp('K1', 2, 2)), at = (r, i) => O.sheets(r.page.get('K1'))[i].id; expect(at(make(l, { pdfs: [F('bb', kp('K1', 1, 1)), one] }), 0)).toBe('bb'); expect(lab(make(l, { pdfs: [F('a', kp('K1', 1, 2), kp('K1', 2, 2)), F('bb', kp('K1', 1, 3))] }).one('SO-K1'))).toBe('pdf');
+    const m1 = mark(make(l, { pdfs: [one] }), 'SO-K1'), m2 = mark(make(l, { pdfs: [two] }), 'SO-K1'), go = (m, ...pdfs) => lab(make(l, { pdfs, prints: [m] }).one('SO-K1')); expect([go(m1, one), go(m1, one, two), go(m2, two), go(m2, two, F('ccc', kp('K1', 1, 1)))]).toEqual(['ok', 'old', 'ok', 'old']); expect([go(m1), go(m2)]).toEqual(['ok', 'ok']);
+    expect(m1.s.length).toBeLessThanOrEqual(40); expect(m2.s.length).toBeLessThanOrEqual(40);
+  });
+  it('ข้อความทวง PDF แยกขนส่ง บอกเฉพาะเลขที่ขาด', () => {
+    const r = make([L('K1'), L('K2'), L('99000000000001', { so: 'S1', car: 'Best' })], { pdfs: [F('a', kp('K1', 1, 1))] }); expect(O.ask(r.list)).toBe('ขาดไฟล์ PDF ใบปะหน้า Best 1 ใบ\n99000000000001\nขาดไฟล์ PDF ใบปะหน้า KEX 1 ใบ\nK2\nรบกวนส่ง PDF ให้ด้วย'); expect(O.pdfCars(r.list)).toBe('Best กับ KEX'); expect(O.ask(r.list.filter((o) => o.car === 'Best'))).toBe('ขาดไฟล์ PDF ใบปะหน้า Best 1 ใบ\n99000000000001\nรบกวนส่ง PDF ให้ด้วย');
+  });
   it('ไม่มีเบอร์โทร: ไฟล์ที่ไม่มีเบอร์ทั้งวันไม่เตือนทีละออเดอร์ · คนอื่นมีเบอร์แต่ใบนี้ไม่มี = เตือน', () => {
     const l = [bi('X1'), bi('X2'), bi('X3')], no = { ...D, phones: [] }, go = (...d) => make(l, { ords: d.map((x, i) => ORD('Business Idea', 'X' + (i + 1), { d: x })) }).list.map((o) => ks(o).join());
     expect(go(no, no, no)).toEqual(['', '', '']); expect(go(D, D, no)).toEqual(['', '', 'tel']); expect(go(D, no, no)).toEqual(['', '', '']); expect(lab(make(l, { ords: [ORD('Business Idea', 'X1', { d: no })] }).one('X1'))).toBe('no');
