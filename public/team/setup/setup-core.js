@@ -227,13 +227,15 @@
     var x = F[k]; if (!x) return ''; if (k.slice(0, 3) === 'on.') return 'เตือน ' + x.t + ' ' + (C[k] ? 'เปิด' : 'ปิด'); if (x.ty === 'sw') return x.t + ' ' + (C[k] ? 'เปิด' : 'ปิด'); if (short && (x.ty === 'text' || x.ty === 'gps')) return NAME[x.sec] + ' แก้' + x.t;
     var p = function (B) { var v = B[k]; return v === '' && x.ty !== 'sel' ? 'ว่าง' : x.ty === 'sel' || x.ty === 'date' ? say(k, B, F) : str(v); }; return x.t + ' ' + p(S) + ' เป็น ' + p(C);
   }
-  function carSt(i, C) { var a = C['cut.' + i], b = C['car.' + i]; return !b ? ['w', 'ยังไม่ตั้งเวลารถ'] : a && a >= b ? ['w', 'ตัดรอบหลังรถออก'] : !a ? ['', 'ไม่เตือนเรื่องไฟล์'] : ['g', 'ใช้ได้']; }
+  /** รถออกเช้าแต่รับไฟล์ถึงบ่าย = ของที่รับวันนี้ไปกับรถพรุ่งนี้เช้า ไม่ใช่ตั้งผิด (กติกาเดียวกับ ScanCore.eve) */
+  function eve(a, b) { return !!a && !!b && b < '12:00' && b < a; }
+  function carSt(i, C) { var a = C['cut.' + i], b = C['car.' + i]; return !b ? ['w', 'ยังไม่ตั้งเวลารถ'] : eve(a, b) ? ['g', 'ไปกับรถพรุ่งนี้เช้า'] : a && a >= b ? ['w', 'ตัดรอบหลังรถออก'] : !a ? ['', 'ไม่เตือนเรื่องไฟล์'] : ['g', 'ใช้ได้']; }
 
   /* ══ ต้องดู ══ [ช่องที่ต้องไปแก้, หัวข้อ, ผลของมัน, ปุ่ม, หมวด] — ขึ้นเมื่อขาดหรือขัดกันจริง ดูจากค่าที่กำลังแก้ด้วย แก้แล้วหายทันที */
   var STALE = 36 * 36e5;
   function needs(D, C, now) {
     var o = [], n = now || Date.now();
-    if (C['car.0'] !== undefined) CARS.forEach(function (c, i) { var a = C['cut.' + i], b = C['car.' + i]; if (!b) o.push(['car.' + i, c + ' ยังไม่ตั้งเวลารถออก', 'ภาพรวมเลยบอกไม่ได้ว่าจะทันรถไหม', 'ตั้งเวลา', 'ship']); else if (a && a >= b) o.push(['cut.' + i, c + ' ตัดรอบ ' + a + ' แต่รถออก ' + b, 'เตือนไฟล์ยังไม่มาจะดังหลังรถออกไปแล้ว', 'แก้เวลา', 'ship']); });
+    if (C['car.0'] !== undefined) CARS.forEach(function (c, i) { var a = C['cut.' + i], b = C['car.' + i]; if (!b) o.push(['car.' + i, c + ' ยังไม่ตั้งเวลารถออก', 'ภาพรวมเลยบอกไม่ได้ว่าจะทันรถไหม', 'ตั้งเวลา', 'ship']); else if (a && a >= b && !eve(a, b)) o.push(['cut.' + i, c + ' ตัดรอบ ' + a + ' แต่รถออก ' + b, 'เตือนไฟล์ยังไม่มาจะดังหลังรถออกไปแล้ว', 'แก้เวลา', 'ship']); });
     if (D.remind === null && !C['on.a.end'] && !C['on.a.late'] && !C['on.a.ot']) o.push(['a.end', 'เตือนปิดกะยังไม่เปิดใช้', 'ลืมปิดกะแล้วไม่มีใครรู้', 'เปิดเตือน', 'alert']);
     if (C.mto !== undefined && !C.mto.trim()) o.push(['mto', 'อีเมลสรุปรายวันยังไม่มีผู้รับ', 'ตอนนี้ต้องพิมพ์ผู้รับเองทุกวัน', 'ใส่อีเมล', 'mail']);
     if (ok(D.fuel) && arr(D.fuel.people).some(function (p) { return p.active !== false; })) { var miss = [['f.name', 'ชื่อปั๊ม'], ['f.s1', 'หัวหน้า Outbound'], ['f.s2', 'หัวหน้า Transport']].filter(function (x) { return !str(C[x[0]]).trim(); }); if (miss.length) o.push([miss[0][0], 'ใบเติมน้ำมันยังขาด' + miss.map(function (x) { return ' ' + x[1]; }).join(''), 'ใบที่พิมพ์ส่ง HR จะเว้นว่างตรงนั้น', 'ใส่ชื่อ', 'fuel']); }
@@ -297,5 +299,5 @@
     return o.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return a[0].r - b[0].r || a[1] - b[1]; }).map(function (x) { return x[0]; }).slice(0, 14);
   }
 
-  G.SetupCore = { CARS: CARS, SEC: SEC, NAME: NAME, USES: USES, AL: AL, LINKS: LINKS, ROLE: ROLE, ok: ok, fields: fields, read: read, people: people, check: check, pack: pack, say: say, what: what, carSt: carSt, needs: needs, sum: sum, hits: hits, away: away, when: when, norm: norm, mth: mth, nextM: nextM, dd: dd, dth: dth, nf: nf };
+  G.SetupCore = { CARS: CARS, SEC: SEC, NAME: NAME, USES: USES, AL: AL, LINKS: LINKS, ROLE: ROLE, ok: ok, fields: fields, read: read, people: people, check: check, pack: pack, say: say, what: what, carSt: carSt, eve: eve, needs: needs, sum: sum, hits: hits, away: away, when: when, norm: norm, mth: mth, nextM: nextM, dd: dd, dth: dth, nf: nf };
 })(typeof window !== 'undefined' ? window : globalThis);

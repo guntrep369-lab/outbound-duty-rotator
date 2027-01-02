@@ -72,7 +72,7 @@
     },
     ship: function () {
       return '<div class="pan"><table class="cards"><thead><tr><th>ขนส่ง</th><th>ตัดรอบรับไฟล์</th><th>รถออก</th><th></th></tr></thead><tbody>' + C0.CARS.map(function (c, i) { return '<tr data-row="cut.' + i + '" data-row2="car.' + i + '"><td><b>' + c + '</b></td><td data-l="ตัดรอบรับไฟล์">' + cell('cut.' + i) + '</td><td data-l="รถออก">' + cell('car.' + i) + '</td><td class="full" data-st="' + i + '">' + carSt(i) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<p class="s-note">ถ้าไฟล์ยังไม่มา แอปเตือน 30 นาทีก่อนตัดรอบ ใช้ร่วมกันทั้งหน้ายิงตรวจ ภาพรวม และออเดอร์</p>' + rows(['cart', 'keep']) + away('ship');
+        '<p class="s-note">ไฟล์เข้าก่อนตัดรอบส่งวันนี้ หลังตัดรอบเป็นของพรุ่งนี้ รถที่ออกก่อนเที่ยงแต่รับไฟล์ถึงบ่าย นับเป็นรถพรุ่งนี้เช้า ถ้าไฟล์ยังไม่มา แอปเตือน 30 นาทีก่อนตัดรอบ</p>' + rows(['cart', 'keep']) + away('ship');
     },
     shift: function () { return away('shift'); },
     fuel: function () {

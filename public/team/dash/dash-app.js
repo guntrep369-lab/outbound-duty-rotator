@@ -31,7 +31,7 @@
     if (s.net === 'auth') add('alert', esc(s.msg || 'บัญชีนี้ดูข้อมูลไม่ได้')); else if (s.net !== 'on') add('off', 'เน็ตหลุด ตัวเลขทั้งหน้าเป็นของ ' + C.hm(A.at) + ' เน็ตกลับมาแล้วจะต่อเอง', '<button type="button" class="btn" data-a="pull">ลองอีกครั้ง</button>');
     if (S.y) return w.join(''); const ib = s.inbox || [];
     if (ib.length) add('up', 'โลจิสส่งไฟล์มาแล้ว ' + nf(ib.reduce((a, b) => a + (+b.n || 0), 0)) + ' ใบ ยังไม่ได้รับเข้าระบบ', link('files', '', 'ไปรับไฟล์'));
-    if (m.n && s.acks) C.noFile(A.db, O.CARS, (s.conf || {}).cuts, A.now(), s.acks, ib.length).forEach((x) => add('up', 'ยังไม่มีไฟล์ ' + esc(x.car) + ' ของวันนี้' + (x.cut ? ' ตัดรอบ ' + x.cut : ''), link('files', '', 'วางไฟล์')));
+    if (m.n && s.acks) C.noFile(A.db, O.CARS, (s.conf || {}).cuts, A.now(), s.acks, ib.length, (s.conf || {}).trucks).forEach((x) => add('up', 'ยังไม่มีไฟล์ ' + esc(x.car) + (x.eve ? ' ของพรุ่งนี้' : ' ของวันนี้') + (x.cut ? ' ตัดรอบ ' + x.cut : ''), link('files', '', 'วางไฟล์')));
     m.lanes.filter((l) => l.cut === null && l.left).forEach((l) => add('clock', esc(l.car) + ' ยังไม่ตั้งเวลารถ เลยบอกไม่ได้ว่าทันไหม', link('cut', '', 'ตั้งเวลา'))); return w.join('');
   }
   const caught = () => { const h = hits[day()]; return h === undefined ? null : h; };
@@ -52,6 +52,7 @@
   }
   function moreHtml(x) {
     const r = [], p = x.ppl, k = x.pick, a = x.acc, f = x.fin;
+    if (!S.y) { const t = A.today(), d = C.nextDay(t); A.cars().filter((c) => c.eve).forEach((c) => { const v = O.tile(A.view().list.filter((o) => O.on(o, d, t)), c.car); if (v.all) r.push(row(url('orders', '#day=' + d), esc(c.car) + 'พรุ่งนี้เช้า', 'รถออก ' + esc(c.t) + ' แพ็กแล้ว ' + nf(v.done) + ' จาก ' + nf(v.all), v.left ? '<small>เหลือ</small> ' + nf(v.left) : 'ครบ')); }); }
     if (p) r.push(row(to('roster'), 'คนตามตารางกะ', (p.hol ? esc(p.hol) + ' ' : '') + p.s.map((s) => esc(s[0]) + ' ' + nf(s[1])).join(' ') + (p.os ? ' (เป็น OS ' + nf(p.os) + ')' : '') + ' เป็นแผน ไม่ใช่คนที่มาจริง', nf(p.n) + ' <small>คน</small>'));
     if (k) r.push(row(to('pickup'), 'ส่งมอบด่วน', k.wait ? 'รอรูป ' + nf(k.wait) + ' คัน' : k.n ? 'รูปครบทุกคัน' : 'ยังไม่มีรถมารับ', nf(k.n) + ' <small>คัน</small>'));
     if (a) r.push(row(to('err'), a.ym === day().slice(0, 7) ? 'ส่งถูกเดือนนี้' : 'ส่งถูกเดือนที่แล้ว', 'ส่งผิด ' + nf(a.bad) + ' จาก ' + nf(a.orders) + ' ออเดอร์' + (a.part ? ' ยังกรอกไม่ครบทุกกะ' : ''), a.pct.toFixed(2) + '<small>%</small>'));

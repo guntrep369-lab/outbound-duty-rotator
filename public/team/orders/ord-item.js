@@ -17,7 +17,7 @@
     all.forEach((s) => { const p = P[s]; if (p.n && p.n !== s && p.t !== 'off' && (!on || list[s] || R.bare(s))) known[s] = p.n; });
     return (A.items = { rev, all: all.length, list, known, n: ok.length, on, seen: all.filter((s) => !P[s].t && !R.bare(s)) });
   }
-  const reader = (A, x) => G.OrdRead.create(Object.assign({ today: A.today, known: () => of(A).known, list: () => of(A).list, lock: (s) => (A.db.P[s] || {}).t === 'ok', labels: () => A.db.L, ords: () => A.ords, runs: () => null, boss: A.own }, x));
+  const reader = (A, x) => G.OrdRead.create(Object.assign({ today: A.today, ship: (car) => C.shipDay(car, A.now(), A.conf().cuts, A.conf().trucks), known: () => of(A).known, list: () => of(A).list, lock: (s) => (A.db.P[s] || {}).t === 'ok', labels: () => A.db.L, ords: () => A.ords, runs: () => null, boss: A.own }, x));
   const held = (A) => Array.from(A.ords.values()).filter((o) => o.hold);
 
   function waits(A) {

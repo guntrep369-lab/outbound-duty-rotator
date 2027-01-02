@@ -644,16 +644,22 @@
   }
   /** เรียงตามรถที่มาก่อน · ยังไม่ตั้งเวลา = ท้ายแถว ตามลำดับเดิม */
   const mins = (hhmm) => { const m = /^(\d\d):(\d\d)$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const nextDay = (day) => dayOf(Date.parse(day + 'T12:00:00+07:00') + 864e5);
+  /** รถออกเช้า (ก่อนเที่ยง) แต่รับไฟล์ถึงบ่าย = ไฟล์ที่รับเย็นนี้ไปกับรถพรุ่งนี้เช้า เช่นรถบริษัท รับไฟล์ถึง 17:00 รถออก 08:00 */
+  const eve = (cut, truck) => { const a = mins(cut), b = mins(truck); return a !== null && b !== null && b < 720 && b < a; };
+  /** ไฟล์ที่ไม่ได้ลงวันที่ รับตอนนี้ได้ไปวันไหน: ก่อนตัดรอบ = วันนี้ ตั้งแต่ตัดรอบ = พรุ่งนี้ · รถออกเช้า ดูเวลารถแทน · ไม่ตั้งเวลา = วันนี้ */
+  function shipDay(car, now, cuts, trucks) { const d = dayOf(now), c = (cuts || {})[car], t = (trucks || {})[car], m = mins(eve(c, t) ? t : c); return m !== null && mins(hm(now)) >= m ? nextDay(d) : d; }
   const byTruck = (ls, trucks) => { const c = (l) => { const m = mins((trucks || {})[l.car]); return m === null ? 9999 : m; }; return ls.map((l, i) => ({ l, i })).sort((a, b) => c(a.l) - c(b.l) || a.i - b.i).map((x) => x.l); };
   /** เรื่องที่ติดอยู่: ดึงกล่องออก · ของเปลี่ยนหลังตรวจ · พักไว้
    * re = ออเดอร์เดิมมาในเลขใบใหม่ (ฐานหยุดไว้ให้) รอเลือกว่าส่งซ้ำจริงไหม · again = เจ้าที่ใช้เลขออเดอร์เป็นเลขใบ: ตรวจไว้หลายวันแล้ว แต่ออเดอร์เดิมกลับมาอยู่ในงานวันนี้ (ส่งซ้ำ / เคลม) ต้องมีคนตัดสิน */
   const chores = (db, today) => ({ again: !today ? [] : db.L.filter((u) => u.st === 'done' && !u.chg && u.code === u.so && u.day >= today && Date.parse(u.day) - Date.parse(dayOf(u.at)) >= 2 * 864e5), re: db.L.filter((u) => u.re && u.st === 'cancel'), pull: db.L.filter((u) => u.pull), chg: db.L.filter((u) => u.chg && !dead(u)), hold: db.L.filter((u) => u.st === 'hold') });
   /** ใกล้ตัดรอบ (30 นาที) หรือเลยแล้ว แต่วันนี้ยังไม่มีไฟล์ของขนส่งนั้น → [{car, cut, m: เหลือกี่นาที ติดลบ = เลยแล้ว}]
-   * มีไฟล์จากลิงก์รอรับอยู่ = ยังไม่เตือน (ไม่รู้ว่าข้างในเป็นเจ้าไหน ให้ไปรับก่อน) · acks['cut:ขนส่ง:วันที่'] = บอกแล้วว่าวันนี้ไม่มี */
-  function noFile(db, cars, cuts, now, acks, inbox) {
+   * eve = รถออกเช้า ต้องมีไฟล์ของพรุ่งนี้ ไม่ใช่ของวันนี้ (day = ไฟล์ของวันไหน)
+   * มีไฟล์จากลิงก์รอรับอยู่ = ยังไม่เตือน (ไม่รู้ว่าข้างในเป็นเจ้าไหน ให้ไปรับก่อน) · acks['cut:ขนส่ง:วันที่'] = บอกแล้วว่าวันนั้นไม่มี */
+  function noFile(db, cars, cuts, now, acks, inbox, trucks) {
     const d = dayOf(now), at = mins(hm(now)); if (inbox || !cuts) return [];
-    return cars.map((car) => ({ car, cut: cuts[car], m: mins(cuts[car]) === null ? 999 : mins(cuts[car]) - at }))
-      .filter((x) => x.m <= 30 && !(('cut:' + x.car + ':' + d) in (acks || {})) && !db.L.some((u) => u.car === x.car && (u.day >= d || (u.in_at && dayOf(u.in_at) === d))));
+    return cars.map((car) => { const e = eve(cuts[car], (trucks || {})[car]); return { car, cut: cuts[car], m: mins(cuts[car]) === null ? 999 : mins(cuts[car]) - at, eve: e, day: e ? nextDay(d) : d }; })
+      .filter((x) => x.m <= 30 && !(('cut:' + x.car + ':' + x.day) in (acks || {})) && !db.L.some((u) => u.car === x.car && (u.day >= x.day || (!x.eve && u.in_at && dayOf(u.in_at) === d))));
   }
   const caught = (ev) => ev.filter((e) => BAD.includes(e.k)).length;
 
@@ -697,6 +703,6 @@
     return Object.values(m).sort((a, b) => prod(db, a.sku).base.localeCompare(prod(db, b.sku).base, 'th') || (prod(db, a.sku).size || 0) - (prod(db, b.sku).size || 0));
   }
 
-  G.ScanCore = { SHEET, SRC, src, srcn, plain, tag, CARTONS, up, hm, ms, dm, dayOf, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
+  G.ScanCore = { SHEET, SRC, src, srcn, plain, tag, CARTONS, up, hm, ms, dm, dayOf, nextDay, eve, shipDay, uid, parts, create, mk, copy, index, addProduct, prod, twin, station, resolve, apply, emit, scan, answer, take, add, hold, command, unlock, tick, bare, tail, settle, adopt, shelf, mode, lift, pick, maybe, boxes, wants, say, trucks, SLOTS, base, idle, fits, tailItem, tailLabel,
     findAll, codesIn, change, noteNow, lanes, byTruck, mins, chores, noFile, caught, pace, queue, mixups, pile, need, have, left, passed, rem, sig, byId, cur, sibs, dead, todo, BAD, LEAD, HEAD, PASS, KINDS, CMD };
 })(typeof window !== 'undefined' ? window : globalThis);

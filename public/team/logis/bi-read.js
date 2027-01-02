@@ -101,7 +101,7 @@
     }); }
     M.forEach((u) => { if (u.cust || u.addr || u.phones.length) people[u.so] = { cust: u.cust, addr: u.addr, phones: u.phones, cod: u.cod }; });
     if (!h.goods) return M.size ? { people, only: true } : { err: 'ไฟล์นี้ยังไม่มีข้อมูล' };
-    const orders = Array.from(M.values()); orders.forEach((u) => { u.day = u.day || o.today; u.k = sig(u.L); });
+    const orders = Array.from(M.values()); orders.forEach((u) => { u.day = u.day || (o.def ? o.def('Business Idea', u.so) : o.today); u.k = sig(u.L); });
     if (!orders.length) { const c = Object.keys(other); return { err: c.length ? 'ไฟล์นี้ไม่มีออเดอร์ Business Idea มีแต่ ' + c.map((x) => x + ' ' + other[x] + ' แถว').join(', ') : lost.length ? 'ไม่มีเลขออเดอร์เลยสักแถว' : 'ไฟล์นี้มีแต่หัวตาราง ยังไม่มีออเดอร์' }; }
     return { orders, days: Array.from(new Set(orders.map((u) => u.day))).sort(), other, lost, people, hid, rows, dup: Array.from(dup), extra: Array.from(extra), unsure: Array.from(odd, ([t, l]) => ({ t, l })), none: orders.filter((u) => !u.L.length && u.st !== 'cancel').map((u) => u.so) };
   }

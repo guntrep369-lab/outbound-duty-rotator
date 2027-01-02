@@ -41,7 +41,7 @@
     A.view = () => memo || (memo = G.OrdCore.build({ db: A.db, ords: A.ords, prints: A.prints, pdfs: A.pdfs, notes: A.notes(), today: A.today(), own, cust: A.can.see, list: G.OrdItem.of(A).list })); A.stale = () => { memo = null; };
     A.ready = () => A.y.st().rev > 0 || A.at > 0; A.missing = () => miss === 'none';
     /** รถออกกี่โมง (ไม่ได้ตั้ง = ใช้เวลาตัดรอบ) → [{car, t, m: เหลือกี่นาที}] รถที่ออกก่อนขึ้นก่อน */
-    A.cars = () => { const c = A.conf(), at = C.mins(C.hm(A.now())); return G.OrdCore.CARS.map((car) => { const t = (c.trucks || {})[car] || '', m = C.mins(t); return { car, t, cut: (c.cuts || {})[car] || '', m: m === null ? null : m - at }; }); };
+    A.cars = () => { const c = A.conf(), at = C.mins(C.hm(A.now())); return G.OrdCore.CARS.map((car) => { const t = (c.trucks || {})[car] || '', m = C.mins(t); return { car, t, cut: (c.cuts || {})[car] || '', eve: C.eve((c.cuts || {})[car], t), m: m === null ? null : m - at }; }); };
     A.order = () => A.cars().map((c, i) => [c.m === null ? 1e4 + i : c.m < 0 ? 5e3 + i : c.m, c.car]).sort((a, b) => a[0] - b[0]).map((c) => c[1]);
 
     /* ══ ทำงาน ══ */

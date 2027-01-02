@@ -355,6 +355,18 @@ describe('ตัวเลขของหัวหน้า', () => {
     expect(go('15:40', { acks: { 'cut:KEX:2026-12-25': '' } })).toEqual([['Best', 20]]); expect(go('15:40', { acks: { 'cut:KEX:2026-12-24': '' } })).toHaveLength(2);
     const y = mk([D('K1', 'KEX', '2026-12-25', '2026-12-24T12:00:00Z'), D('B1', 'Best', '2026-12-24', '2026-12-25T03:00:00Z')]); expect(C.noFile(y.db, cars, cuts, at('17:00'), {}, 0)).toEqual([]);
   });
+  it('รถออกเช้า (รถบริษัท รับไฟล์ถึง 17:00 รถออก 08:00): เตือนหาไฟล์ของพรุ่งนี้ มีแต่ของวันนี้ยังต้องเตือน', () => {
+    const V = 'รถบริษัท', D = (code, day, in_at) => ({ code, car: V, day, in_at, items: i({ PIL: 1 }) }), at = (hm) => Date.parse('2026-12-25T' + hm + ':00+07:00'), cuts = { [V]: '17:00', KEX: '14:00' }, trucks = { [V]: '08:00', KEX: '16:00' };
+    const x = mk([D('V1', '2026-12-25', '2026-12-25T01:00:00Z')]), go = (db, hm, acks, tr) => C.noFile(db, [V], cuts, at(hm), acks || {}, 0, tr === undefined ? trucks : tr).map((y) => [y.m, y.eve, y.day]);
+    expect(go(x.db, '16:29')).toEqual([]); expect(go(x.db, '16:30')).toEqual([[30, true, '2026-12-26']]); expect(go(x.db, '16:30', { ['cut:' + V + ':2026-12-26']: '' })).toEqual([]); expect(go(x.db, '16:30', { ['cut:' + V + ':2026-12-25']: '' })).toHaveLength(1);
+    expect(go(x.db, '16:30', {}, null)).toEqual([]); const y = mk([D('V2', '2026-12-26', '2026-12-25T09:10:00Z')]); expect(go(y.db, '16:59')).toEqual([]);
+    expect([C.eve('17:00', '08:00'), C.eve('14:00', '16:00'), C.eve('17:00', '16:00'), C.eve('07:00', '08:00'), C.eve('', '08:00'), C.eve('17:00', '')]).toEqual([true, false, false, false, false, false]);
+  });
+  it('ไฟล์ไม่ลงวันที่ รับตอนนี้ได้ไปวันไหน: ก่อนตัดรอบวันนี้ ตั้งแต่ตัดรอบพรุ่งนี้ · รถออกเช้าดูเวลารถ', () => {
+    const V = 'รถบริษัท', cuts = { [V]: '17:00', KEX: '14:00' }, trucks = { [V]: '08:00', KEX: '16:00' }, go = (car, t) => C.shipDay(car, Date.parse(t + ':00+07:00'), cuts, trucks);
+    expect([go('KEX', '2026-12-31T13:59'), go('KEX', '2026-12-31T14:00'), go(V, '2026-12-31T07:59'), go(V, '2026-12-31T08:00'), go(V, '2026-12-31T16:30'), go('Best', '2026-12-31T20:00')]).toEqual(['2026-12-31', '2027-01-01', '2026-12-31', '2027-01-01', '2027-01-01', '2026-12-31']);
+    expect(C.shipDay('KEX', Date.parse('2026-12-31T20:00:00+07:00'))).toBe('2026-12-31');
+  });
   it('แถบขนส่งนับใบที่มาหลังตัดรอบ ไม่นับใบที่ยกเลิก', () => {
     const D = (code, o) => ({ code, car: 'KEX', day: '2026-12-25', items: i({ PIL: 1 }), ...o }), x = mk([D('K1', { late_min: 5 }), D('K2', { late_min: 9, st: 'cancel' }), D('K3')]); expect(C.lanes(x.db, ['KEX'], '2026-12-25')[0].slow).toBe(1);
   });

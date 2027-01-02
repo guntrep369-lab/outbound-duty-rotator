@@ -40,7 +40,7 @@
     /* คิวที่รอ: ที่แพ็กได้เลยก่อน ที่ติดอยู่ไว้ท้าย ตามลำดับที่ไฟล์เข้า */
     box.sort((a, b) => (a.p === null) - (b.p === null) || (a.p === null ? a.h - b.h || (a.in < b.in ? -1 : a.in > b.in ? 1 : 0) : a.p - b.p) || (a.id < b.id ? -1 : 1));
     const ok = box.filter((b) => b.p !== null), left = box.length - ok.length;
-    return { car: c.car, t: c.t, cut, n: box.length, ok: ok.length, left, held: box.filter((b) => b.h).length, old: live.filter((o) => o.over && o.day < day).length, last: ok.length ? ok[ok.length - 1].p : null, after: cut === null ? 0 : ok.filter((b) => b.p > cut).length,
+    return { car: c.car, t: c.t, eve: !!c.eve, cut, n: box.length, ok: ok.length, left, held: box.filter((b) => b.h).length, old: live.filter((o) => o.over && o.day < day).length, last: ok.length ? ok[ok.length - 1].p : null, after: cut === null ? 0 : ok.filter((b) => b.p > cut).length,
       short: 0, late: 0, from: null, fin: null, nd: 0, st: '', box, vans: vans(live), off: mine.length > live.length };
   }
 
@@ -54,7 +54,7 @@
       lanes.forEach((l) => {
         const r = R[l.car], wait = l.box.filter((b) => b.p === null); if (r && p.hour) { l.from = r.from; l.fin = r.at; l.nd = r.nd; l.short = r.ok ? 0 : r.short; }
         for (let i = wait.length - 1, k = l.short; i >= 0 && k > 0; i--) { k -= wait[i].r; l.late++; }
-        l.st = !l.n ? (l.off || (x.acks && ('cut:' + l.car + ':' + x.day) in x.acks) ? 'none' : 'nofile') : !l.left ? 'done' : l.cut !== null && at >= l.cut ? 'over' : l.short ? 'risk' : l.held === l.left ? 'stuck' : l.cut === null ? 'nocut' : !r ? 'old' : !p.hour ? 'unk' : 'ok';
+        l.st = !l.n ? (l.off || l.eve || (x.acks && ('cut:' + l.car + ':' + x.day) in x.acks) ? 'none' : 'nofile') : !l.left ? 'done' : l.cut !== null && at >= l.cut ? 'over' : l.short ? 'risk' : l.held === l.left ? 'stuck' : l.cut === null ? 'nocut' : !r ? 'old' : !p.hour ? 'unk' : 'ok';
         if (l.st === 'over') l.late = l.left;
       });
     } else lanes.forEach((l) => { l.st = !l.n ? 'none' : l.left ? 'rest' : 'done'; });

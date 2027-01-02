@@ -7,7 +7,7 @@ for (const f of ['wms-phone.js', 'wms-truck.js', 'team/scan/scan-core.js', 'team
 const G = globalThis, O = G.OrdRead, R = G.ScanRead, T = '2026-12-27';
 const BED = 'BED9990000022', PIL = 'FRE9990000039', H = R.HEAD, row = (o) => H.map((h) => (o[h] === undefined ? '' : o[h])), f1 = (...l) => [H, ...l.map(row)];
 const K = (so, o) => ({ วันที่ส่ง: T, ขนส่ง: 'KEX', เลขออเดอร์: so, Tracking: 'TRK' + so, รหัสสินค้า: PIL, ชื่อสินค้า: 'หมอน ตัวอย่าง B', จำนวน: 1, ...o });
-const open = (o) => { const x = { known: {}, labels: [], ords: new Map(), ...o }; return O.create({ today: () => T, known: () => x.known, labels: () => x.labels, ords: () => x.ords, runs: x.runs, boss: true }); };
+const open = (o) => { const x = { known: {}, labels: [], ords: new Map(), ...o }; return O.create({ today: () => T, known: () => x.known, labels: () => x.labels, ords: () => x.ords, runs: x.runs, ship: x.ship, boss: true }); };
 const ids = (z) => z.labels.map((l) => l.id).sort(), ord = (z, so) => z.ords.find((x) => x.so === so);
 const PEOPLE = (so, o) => [['เลขออเดอร์', 'ชื่อผู้รับ', 'เบอร์โทร', 'ที่อยู่'], [so, 'ลูกค้าตัวอย่าง 9', '0800000009', '99 ถ.สมมติ']];
 
@@ -41,6 +41,29 @@ describe('วางหลายไฟล์ทีเดียว', () => {
     const was = new Map([['Business Idea|X1', { k: 'Business Idea|X1', car: 'Business Idea', so: 'X1', day: T, d: { cust: 'เดิม', phones: [], addr: 'เดิม', cod: 5, notes: [] }, hold: null }]]), s = open({ ords: was, labels: [{ id: 'X1', code: 'X1', so: 'X1', car: 'Business Idea', day: T, st: 'wait', items: [{ s: PIL, q: 1 }] }] });
     s.add('p.xlsx', [PEOPLE('X1')]); s.add('p2.xlsx', [PEOPLE('X9')]); const z = s.out(); expect(z.addr).toEqual({ n: 2, hit: 1 }); expect(ord(z, 'X1').d).toMatchObject({ cust: 'ลูกค้าตัวอย่าง 9', addr: '99 ถ.สมมติ', cod: 5 }); s.clear();
     s.add('b.xlsx', [f1(K('X1', { ขนส่ง: 'Business Idea', Tracking: '' }))]); expect(ord(s.out(), 'X1').d).toMatchObject({ cust: 'เดิม', addr: 'เดิม' });
+  });
+});
+
+describe('ไฟล์ไม่ได้ลงวันที่', () => {
+  const N = '2026-12-28', no = { วันที่ส่ง: '' }, dayOf = (z, so) => z.labels.find((l) => l.so === so).day;
+  it('ก่อนตัดรอบ = วันนี้ หลังตัดรอบ = พรุ่งนี้ บอกจำนวน และกดกลับเป็นวันนี้ได้ · ลงวันที่มาแล้วไม่แตะ', () => {
+    const am = open({ ship: () => T }); am.add('a.xlsx', [f1(K('S1', no))]); expect([dayOf(am.out(), 'S1'), am.out().moved.n]).toEqual([T, 0]);
+    const s = open({ ship: () => N }); s.add('a.xlsx', [f1(K('S1', no), K('S2', no))]); s.add('b.xlsx', [f1(K('S3'))]); let z = s.out(); expect([dayOf(z, 'S1'), dayOf(z, 'S2'), dayOf(z, 'S3')]).toEqual([N, N, T]); expect(z.moved).toEqual({ n: 2, day: N, now: false });
+    s.now(true); z = s.out(); expect([dayOf(z, 'S1'), z.moved.n, z.moved.now]).toEqual([T, 2, true]); s.now(false); expect(dayOf(s.out(), 'S1')).toBe(N); s.now(true); s.clear(); s.add('a.xlsx', [f1(K('S1', no))]); expect(dayOf(s.out(), 'S1')).toBe(N);
+    const old = open(); old.add('a.xlsx', [f1(K('S1', no))]); expect([dayOf(old.out(), 'S1'), old.out().moved.n]).toEqual([T, 0]);
+  });
+  it('แถวว่างวันที่ในออเดอร์ที่ลงวันแล้ว หรือทั้งไฟล์ลงวันเดียว = ตามวันนั้น ไม่ถูกย้าย', () => {
+    const s = open({ ship: () => N }); s.add('a.xlsx', [f1(K('S1'), K('S1', { ...no, รหัสสินค้า: BED, ชื่อสินค้า: 'ที่นอน ตัวอย่าง A 6 ฟุต' }), K('S2', no))]); const z = s.out(); expect([dayOf(z, 'S1'), dayOf(z, 'S2'), z.moved.n]).toEqual([T, T, 0]);
+    const o = open({ ship: () => N }); o.add('a.xlsx', [f1(K('S1', { วันที่ส่ง: '2026-12-20' }), K('S2', no))]); expect(o.out().labels.map((l) => [l.so, l.day])).toEqual([['S2', N]]);
+  });
+  it('วางไฟล์เดิมซ้ำหลังตัดรอบ ออเดอร์ที่มีอยู่แล้วอยู่วันเดิม · ค้างจากเมื่อวาน = วันนี้ ไม่เลื่อนไปพรุ่งนี้', () => {
+    const lab = (so, day) => ({ id: 'TRK' + so, code: 'TRK' + so, so, car: 'KEX', day, st: 'wait', lab: '', truck: '', note: '', con: '', multi: true, items: [{ s: PIL, q: 1 }] }), s = open({ ship: () => N, labels: [lab('S1', T), lab('S2', '2026-12-26')] });
+    s.add('a.xlsx', [f1(K('S1', no), K('S2', no), K('S3', no))]); const z = s.out(); expect([dayOf(z, 'S1'), dayOf(z, 'S2'), dayOf(z, 'S3'), z.moved.n]).toEqual([T, T, N, 1]);
+  });
+  it('Business Idea กับรถบริษัท: ใบ ที่อยู่ และออเดอร์ที่พักไว้ลงวันเดียวกัน', () => {
+    const wipe = (mx) => { const i = mx.findIndex((r) => r.some((x) => /^(date|วันที่)/i.test(String(x)))), c = mx[i].findIndex((x) => /^(date|วันที่)/i.test(String(x))); return mx.map((r, n) => (n > i ? r.map((x, j) => (j === c ? '' : x)) : r)); };
+    [G.BiDemo.sheet(T), G.TruckDemo.sheet(T)].forEach((mx) => { const s = open({ ship: () => N }); s.add('a.xlsx', [wipe(mx)]); const z = s.out(); expect(z.labels.length).toBeGreaterThan(0); expect(new Set(z.labels.map((l) => l.day))).toEqual(new Set([N])); expect(new Set(z.ords.map((x) => x.day))).toEqual(new Set([N])); });
+    const h = open({ ship: () => N }); h.add('a.xlsx', [f1(K('S1', { ...no, รหัสสินค้า: '' }))]); expect(h.out().ords.map((x) => [x.so, x.day, !!x.hold])).toEqual([['S1', N, true]]);
   });
 });
 

@@ -4,7 +4,7 @@
  * รู้จัก 5 แบบ: tem 3PL / แบบฟอร์มของเรา · เทมเพลต Business Idea (รวม Pick List BI ที่ที่นอนกับของแถมอยู่คนละชีต อ่านรวมเป็นชุดเดียว) · เทมเพลตรถบริษัท · ไฟล์ที่มีแต่ที่อยู่ · PDF ใบปะหน้า Best (หน้าจออ่านด้วย ScanTag แล้วส่งมา)
  * วางหลายไฟล์พร้อมกันได้ ทุกชีตที่อ่านออกเอาเข้าให้หมด · ออเดอร์เดียวกันอยู่สองไฟล์ ใช้ไฟล์ที่วางทีหลัง · ข้อมูลไม่ครบไม่ทิ้ง พักไว้แก้ทีหลังได้ (ScanRead hold)
  *
- * OrdRead.create({today(), known(): {รหัส: ชื่อ}, list(): {รหัส: 1} | null รายชื่อสินค้า (null = ยังไม่เปิดกันรหัส), lock(รหัส): ชื่อมาจากรายชื่อสินค้า, labels(): ใบในระบบ, ords(): Map, runs(): {known, seen} เลขงานที่เคยเข้า, boss, code(ข้อความ)}) →
+ * OrdRead.create({today(), ship(ขนส่ง): ไฟล์ที่ไม่ลงวันที่ รับตอนนี้ได้ไปวันไหน (ไม่ส่งมา = วันนี้), known(): {รหัส: ชื่อ}, list(): {รหัส: 1} | null รายชื่อสินค้า (null = ยังไม่เปิดกันรหัส), lock(รหัส): ชื่อมาจากรายชื่อสินค้า, labels(): ใบในระบบ, ords(): Map, runs(): {known, seen} เลขงานที่เคยเข้า, boss, code(ข้อความ)}) →
  *   add(ชื่อไฟล์, [ตารางทุกชีต]) · pdf(ชื่อไฟล์, หน้า, ไบต์) · box(ก้อนจากลิงก์ 3PL) · drop(id) · clear() · files()
  *   out() → {labels, names, ords, kept / fresh: [เลขออเดอร์ที่เคยแก้มือ: คงที่แก้ไว้ / ไฟล์มีข้อมูลใหม่กว่า] (ord-edit.js), sum: {ขนส่ง: {o, q, w}}, issues, days, old, warn, gaps, same, free, pdfs, addr: {n, hit}, n: ออเดอร์ที่พร้อม, wait: ออเดอร์ที่พักไว้, add: [{s, n}] สินค้าใหม่ที่กดเพิ่มไว้}
  *     issues = [{ids: [จุดเดียวกันหลายออเดอร์], k: fix | size | box, why, name, so: [เลข], car, need, ok, off, hints: [{s, n, yes}], …}] · ชื่อเดียวกันไม่มีรหัสหลายออเดอร์ = แถวเดียว แก้ครั้งเดียว
@@ -28,8 +28,10 @@
   function rest(mx) { const h = R.head(mx), c = h.col.car, out = mx.map((r, i) => (i > h.at && r && R.carOf(r[c]) === BI ? [] : r)); out.hide = (mx.hide || []).filter((i) => out[i].length); return out; }
 
   function create(o) {
-    let F = [], own = {}, back = {}, ed = {}, news = {}, seq = 0;
-    const clear = () => { F = []; own = {}; back = {}; ed = {}; news = {}; }, lock = (s) => !!o.lock && o.lock(s);
+    let F = [], own = {}, back = {}, ed = {}, news = {}, seq = 0, now1 = false, was1 = new Map(), moved = new Map();
+    /** ไฟล์ไม่ลงวันที่: ออเดอร์ที่มีอยู่แล้วอยู่วันเดิม (ค้างมา = วันนี้) · ใหม่ = วันที่รับทัน */
+    const def = (car, so) => { const t = o.today(), g = key(car, so), w = was1.get(g); if (w !== undefined) return w > t ? w : t; const d = o.ship ? o.ship(car) : t; if (d > t) moved.set(g, d); return now1 ? t : d; };
+    const clear = () => { F = []; own = {}; back = {}; ed = {}; news = {}; now1 = false; }, lock = (s) => !!o.lock && o.lock(s);
     /** รายชื่อสินค้า + ที่เพิ่งกดเพิ่ม (ยังไม่ลงฐานจนกว่าจะเอาไฟล์เข้า) */
     const list = () => { const l = o.list ? o.list() : null; return l && Object.keys(news).length ? Object.assign({}, l, news) : l; };
 
@@ -47,7 +49,7 @@
     function hold(h) { clear(); const f = { id: 'f' + (++seq), name: '', units: [{ id: 'f' + seq + 's0', sheet: '', kind: 'tem', held: h, off: false, old: true, fix: {}, fixB: {} }], err: '' }; F.push(f); return f; }
 
     /* ══ อ่านทุกชีต ══ */
-    const opt = (x) => Object.assign({ today: o.today(), cars: R.CARS, known: o.known(), list: list(), boss: o.boss, ask: back, hold: true }, x);
+    const opt = (x) => Object.assign({ today: o.today(), def, cars: R.CARS, known: o.known(), list: list(), boss: o.boss, ask: back, hold: true }, x);
     function scan(u) {
       const today = o.today(), out = { parts: [], ords: [], people: null, warn: [], err: '' };
       if (u.ready) {
@@ -61,7 +63,7 @@
       if (u.kind === 'tem') go('s', u.mx, u.fix); if (u.kind === 'mix') go('s', rest(u.mx), u.fix);
       if (u.kind === 'addr') out.people = B.read(u.mx, { today }).people;
       if (u.kind === 'bi' || u.kind === 'mix') {
-        const b = B.read(u.mx, { today }); out.bi = b.orders.map((x) => ({ u: x, p: B.pack(x, ed[x.so]) })); go('b', B.grid(out.bi), u.fixB); if (b.lost.length) out.warn.push('แถวที่ไม่มีเลขออเดอร์ ' + b.lost.length + ' แถว (' + b.lost.slice(0, 6).join(', ') + ')');
+        const b = B.read(u.mx, { today, def }); out.bi = b.orders.map((x) => ({ u: x, p: B.pack(x, ed[x.so]) })); go('b', B.grid(out.bi), u.fixB); if (b.lost.length) out.warn.push('แถวที่ไม่มีเลขออเดอร์ ' + b.lost.length + ' แถว (' + b.lost.slice(0, 6).join(', ') + ')');
         const two = b.orders.filter((x) => x.two).map((x) => x.so); if (two.length) out.warn.push('เลขออเดอร์เดียวกัน แต่ชื่อผู้รับหรือที่อยู่ไม่เหมือนกัน ' + two.slice(0, 6).join(', '));
         const some = (l) => l.slice(0, 6).join(', ') + (l.length > 6 ? ' …' : ''); if (b.none.length) out.warn.push('ออเดอร์ที่ไม่มีของ ยังไม่เอาเข้า ' + b.none.length + ' ออเดอร์: ' + some(b.none));
         if (b.dup.length) out.warn.push('ของเดียวกันอยู่ทั้งสองชีต นับครั้งเดียว: ' + some(b.dup)); b.unsure.forEach((x) => out.warn.push(x.t + ' ถ้าไม่ตรง แก้ได้ที่หน้าออเดอร์: ' + some(x.l))); if (b.extra.length) out.warn.push('อยู่ในชีตขนาดกล่อง แต่ไม่มีในชีตออเดอร์ ไม่ได้เอาเข้า ' + b.extra.length + ' ออเดอร์: ' + some(b.extra));
@@ -71,7 +73,7 @@
       }
       if (u.kind === 'truck') {
         go('s', T.bare(u.mx), u.fix); const one = T.read(u.mx, { today }), by = new Map();
-        one.days.concat(one.days.length ? [] : [one.day]).forEach((d) => { const r = T.read(u.mx, { today, day: d }); T.flat(r.groups).forEach((x) => { if (x.so !== 'ไม่มีเลข') by.set(up(x.so), { car: VAN, so: up(x.so), day: d, d: x.d }); }); r.issues.filter((i) => ['car', 'qty', 'two', 'sort'].includes(i.k)).forEach((i) => out.warn.push((one.days.length > 1 ? C.dm(d) + ' ' : '') + i.t + (i.l.length ? ' ' + i.l.slice(0, 6).join(', ') + (i.l.length > 6 ? ' …' : '') : ''))); });
+        one.days.concat(one.days.length ? [] : [one.day]).forEach((d) => { const r = T.read(u.mx, { today, day: d }); T.flat(r.groups).forEach((x) => { if (x.so !== 'ไม่มีเลข') by.set(up(x.so), { car: VAN, so: up(x.so), day: one.days.length ? d : def(VAN, up(x.so)), d: x.d }); }); r.issues.filter((i) => ['car', 'qty', 'two', 'sort'].includes(i.k)).forEach((i) => out.warn.push((one.days.length > 1 ? C.dm(d) + ' ' : '') + i.t + (i.l.length ? ' ' + i.l.slice(0, 6).join(', ') + (i.l.length > 6 ? ' …' : '') : ''))); });
         out.ords = Array.from(by.values());
       }
       return out;
@@ -79,6 +81,7 @@
 
     function out() {
       const today = o.today(), db = o.labels(), have = new Set(db.map((l) => key(l.car, l.so || l.code))), ords = o.ords(), known = o.known();
+      was1 = new Map(); moved = new Map(); ords.forEach((x, g) => was1.set(g, x.day)); db.forEach((l) => { const g = key(l.car, l.so || l.code); if (l.st !== 'cancel' && !(was1.get(g) > l.day)) was1.set(g, l.day); });
       const L = new Map(), H = new Map(), D = new Map(), names = {}, I = [], warn = [], cons = [], people = {}, old = {}, stop = new Set(); let bis = [];
       F.forEach((f) => f.units.forEach((u) => {
         u.sum = {}; u.oldN = 0; u.jst = 0; u.err = ''; u.has = new Map(); if (u.off) return; const s = scan(u); u.err = s.err; const mine = u.has, skip = new Set(), late = new Set();
@@ -116,7 +119,8 @@
       const nm = {}; Object.keys(names).forEach((s) => { nm[s] = lock(s) && known[s] ? known[s] : G.ScanFile.better(names[s], known[s], own[s]); });
       const pages = []; F.forEach((f) => { if (f.pdf && !f.err) f.pdf.pages.forEach((p) => pages.push(p)); }); const own1 = (p) => p.car || 'Best', tags = new Set(db.concat(all).filter((l) => (l.car === 'Best' || l.car === 'KEX') && l.st !== 'cancel').map((l) => l.car + '|' + up(l.code)));
       const run = o.runs ? o.runs() : null, gaps = run ? R.gaps(cons.map((c) => c.c), run.known, run.seen).filter((g) => g.miss.length) : [];
-      return { labels, kept: K.kept, fresh: K.fresh, names: nm, ords: Array.from(D.values()), sum, days, old: Object.keys(old).length, warn, gaps, cons, issues: group(ask1, nm, known).concat(boxes(bis.filter((x) => !K.quiet.has(key(BI, x.u.so))), H)), same: same(names, known, nm), free: free(all, nm), add: Object.keys(news).filter((s) => names[s] !== undefined).map((s) => ({ s, n: nm[s] || '' })), pdfs: F.filter((f) => f.pdf && !f.err).map((f) => ({ id: f.id, name: f.name, pages: f.pdf.pages.filter((p) => p.code).map((p) => Object.assign({ n: p.n, c: up(p.code), s: p.sku || [] }, p.car === 'KEX' ? { k: 'KEX', i: p.i, o: p.of } : {})), bytes: f.pdf.bytes, bad: f.pdf.pages.filter((p) => !p.code).map((p) => p.n), none: Array.from(new Set(f.pdf.pages.filter((p) => p.code && !tags.has(own1(p) + '|' + up(p.code))).map((p) => up(p.code)))) })), addr: { n: Object.keys(people).length, hit }, n: seen.size, wait: H.size, jst: Array.from(D.values()).filter((x) => x.car === VAN && x.d && x.d.p.every((p) => p.u.jst)).length, box: (F.find((f) => f.box) || {}).box || '' };
+      const mv = Array.from(moved.keys()).filter((g) => seen.has(g) || H.has(g));
+      return { labels, moved: { n: mv.length, day: mv.length ? moved.get(mv[0]) : '', now: now1 }, kept: K.kept, fresh: K.fresh, names: nm, ords: Array.from(D.values()), sum, days, old: Object.keys(old).length, warn, gaps, cons, issues: group(ask1, nm, known).concat(boxes(bis.filter((x) => !K.quiet.has(key(BI, x.u.so))), H)), same: same(names, known, nm), free: free(all, nm), add: Object.keys(news).filter((s) => names[s] !== undefined).map((s) => ({ s, n: nm[s] || '' })), pdfs: F.filter((f) => f.pdf && !f.err).map((f) => ({ id: f.id, name: f.name, pages: f.pdf.pages.filter((p) => p.code).map((p) => Object.assign({ n: p.n, c: up(p.code), s: p.sku || [] }, p.car === 'KEX' ? { k: 'KEX', i: p.i, o: p.of } : {})), bytes: f.pdf.bytes, bad: f.pdf.pages.filter((p) => !p.code).map((p) => p.n), none: Array.from(new Set(f.pdf.pages.filter((p) => p.code && !tags.has(own1(p) + '|' + up(p.code))).map((p) => up(p.code)))) })), addr: { n: Object.keys(people).length, hit }, n: seen.size, wait: H.size, jst: Array.from(D.values()).filter((x) => x.car === VAN && x.d && x.d.p.every((p) => p.u.jst)).length, box: (F.find((f) => f.box) || {}).box || '' };
     }
 
     /* ══ จุดที่ต้องแก้ ══ */
@@ -153,7 +157,7 @@
     function item(s, on) { s = up(s); if (on) news[s] = 1; else delete news[s]; }
     function ask(code) { back[code] = 1; F.forEach((f) => f.units.forEach((u) => [u.fix, u.fixB].concat(Object.keys(u.fixH || {}).map((k) => u.fixH[k])).forEach((M) => Object.keys(M).forEach((k) => { if (M[k].sp) M[k].sp = false; })))); }
 
-    return { add, pdf, box, hold, out, fix, size, move, name, ask, item, clear, files: () => F, drop: (id) => { F = F.filter((f) => f.id !== id); }, off: (id, v) => { const u = unit(id); if (u) u.off = v; }, old: (id, v) => { const u = unit(id); if (u) u.old = v; } };
+    return { add, pdf, box, hold, out, fix, size, move, name, ask, item, clear, now: (v) => { now1 = !!v; }, files: () => F, drop: (id) => { F = F.filter((f) => f.id !== id); }, off: (id, v) => { const u = unit(id); if (u) u.off = v; }, old: (id, v) => { const u = unit(id); if (u) u.old = v; } };
   }
 
   G.OrdRead = { create, kind, KIND };

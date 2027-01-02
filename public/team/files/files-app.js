@@ -21,13 +21,13 @@
 
   /* ══ แต่ละขนส่งได้ไฟล์หรือยัง ══ */
   function cards() {
-    const today = A.today(), V = A.view(), list = V.list.filter((o) => O.on(o, today, today)), acks = A.y.st().acks || {}, cars = A.cars();
+    const today = A.today(), V = A.view(), acks = A.y.st().acks || {}, cars = A.cars();
     return '<div class="need">' + O.CARS.map((car) => {
-      const l = list.filter((o) => o.car === car && o.live && !o.over), at = l.reduce((a, o) => (o.in_at > a ? o.in_at : a), ''), c = cars.find((x) => x.car === car), m = C.mins(c.cut) === null ? null : C.mins(c.cut) - C.mins(C.hm(A.now())), pdf = list.filter((o) => o.car === car && o.lab.k === 'pdf'), skip = ('cut:' + car + ':' + today) in acks, late = !l.length && !skip && m !== null && m <= 30;
+      const c = cars.find((x) => x.car === car), day = c.eve ? C.nextDay(today) : today, dn = c.eve ? 'พรุ่งนี้' : 'วันนี้', list = V.list.filter((o) => O.on(o, day, today)), l = list.filter((o) => o.car === car && o.live && !o.over), at = l.reduce((a, o) => (o.in_at > a ? o.in_at : a), ''), m = C.mins(c.cut) === null ? null : C.mins(c.cut) - C.mins(C.hm(A.now())), pdf = list.filter((o) => o.car === car && o.lab.k === 'pdf'), skip = ('cut:' + car + ':' + day) in acks, late = !l.length && !skip && m !== null && m <= 30;
       const bad = late || pdf.length > 0;
-      return '<div' + (bad ? ' class="no"' : '') + '><b>' + car + '</b>' + (l.length ? (pdf.length ? '<span class="wr">ขาด PDF ใบปะหน้า ' + pdf.length + ' ใบ</span>' : '<span class="ok">ได้แล้ว ' + (at ? when(at) : '') + '</span>') : '<span class="' + (late ? 'wr' : 'mu') + '">' + (skip ? 'วันนี้ไม่มี' : 'ยังไม่ได้ไฟล์ของวันนี้') + '</span>') +
+      return '<div' + (bad ? ' class="no"' : '') + '><b>' + car + '</b>' + (l.length ? (pdf.length ? '<span class="wr">ขาด PDF ใบปะหน้า ' + pdf.length + ' ใบ</span>' : '<span class="ok">' + (c.eve ? 'ของพรุ่งนี้' : '') + 'ได้แล้ว ' + (at ? when(at) : '') + '</span>') : '<span class="' + (late ? 'wr' : 'mu') + '">' + (skip ? dn + 'ไม่มี' : 'ยังไม่ได้ไฟล์ของ' + dn) + '</span>') +
         '<span class="mu">' + (l.length ? l.length + ' ออเดอร์' + (car === O.VAN ? ' ' + O.vans(l).length + ' คัน' : '') : c.cut && !skip ? 'ตัดรอบ ' + c.cut + ' ' + left(m) : '') + '</span>' +
-        (pdf.length ? '<div class="row">' + btn('askpdf', A.own ? 'คัดลอกเลขไปทวง' : 'คัดลอกเลข', ' data-k="' + car + '"') + '</div>' : late ? '<div class="row">' + btn('askcar', 'คัดลอกข้อความทวง', ' data-k="' + car + '" data-t="' + c.cut + '"') + (A.lead ? btn('nocar', 'วันนี้ไม่มี', ' data-k="' + car + '"') : '') + '</div>' : '') + '</div>';
+        (pdf.length ? '<div class="row">' + btn('askpdf', A.own ? 'คัดลอกเลขไปทวง' : 'คัดลอกเลข', ' data-k="' + car + '"') + '</div>' : late ? '<div class="row">' + btn('askcar', 'คัดลอกข้อความทวง', ' data-k="' + car + '" data-t="' + c.cut + '" data-n="' + dn + '"') + (A.lead ? btn('nocar', dn + 'ไม่มี', ' data-k="' + car + '" data-d="' + day + '"') : '') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
   function strips() {
@@ -76,8 +76,9 @@
       l.slice(0, 150).map(X.row).join('') + '</tbody></table>' + (l.length > 150 ? '<p class="mu pad">โชว์ 150 แถวแรก แก้แล้วแถวถัดไปขึ้นมาเอง</p>' : '') + '</div>';
   }
   function gaps() {
-    const g = z.gaps, n = g.reduce((a, x) => a + x.miss.length, 0), days = K(z.days).sort(), far = days.filter((d) => d !== A.today());
-    return (g.length ? '<div class="pad wr"><b>เลขงานขาด ' + n + ' งาน</b> ' + g.map((x) => esc(R.spell(x.k, x.miss))).join(' · ') + ' อาจมีออเดอร์ตกหล่น ' + btn('gapz', A.own ? 'คัดลอกไปทวง' : 'คัดลอกเลข') + '</div>' : '') + (far.length ? '<p class="pad wr">ไม่ใช่ของวันนี้: ' + far.map((d) => 'ส่ง ' + C.dm(d) + ' ' + z.days[d] + ' ออเดอร์').join(', ') + '</p>' : '');
+    const g = z.gaps, n = g.reduce((a, x) => a + x.miss.length, 0), days = K(z.days).sort(), far = days.filter((d) => d !== A.today()), mv = z.moved;
+    return (g.length ? '<div class="pad wr"><b>เลขงานขาด ' + n + ' งาน</b> ' + g.map((x) => esc(R.spell(x.k, x.miss))).join(' · ') + ' อาจมีออเดอร์ตกหล่น ' + btn('gapz', A.own ? 'คัดลอกไปทวง' : 'คัดลอกเลข') + '</div>' : '') + (far.length ? '<p class="pad wr">ไม่ใช่ของวันนี้: ' + far.map((d) => 'ส่ง ' + C.dm(d) + ' ' + z.days[d] + ' ออเดอร์').join(', ') + '</p>' : '') +
+      (mv.n ? '<div class="pad wr">ไฟล์ไม่ได้ลงวันที่ ' + mv.n + ' ออเดอร์ ' + (mv.now ? 'ลงเป็นของวันนี้ ' + btn('today1', 'เป็นของพรุ่งนี้', ' data-k="0"') : 'รับไม่ทันรถวันนี้แล้ว เลยลงเป็นของพรุ่งนี้ ' + C.dm(mv.day) + ' ' + btn('today1', 'เป็นของวันนี้', ' data-k="1"')) + '</div>' : '');
   }
   function extra() {
     const w = z.warn;
@@ -162,7 +163,7 @@
     nm: (d) => { const x = z.same[d.i], y = x.l[d.j]; S.name(y.s, x.n, y.v === d.v ? '' : d.v); again(); }, hascode: (d) => { S.ask(d.k); again(); },
     say: () => A.copy(say()), gapz: () => A.copy(G.ScanFile.claim(z.gaps)), gap: () => A.copy(G.ScanFile.claim(lost())), gapok: (d, b) => A.sure(b, async () => { for (const g of lost()) if (!await A.run((api, rev) => api.ok('con:' + g.k, String(g.miss[g.miss.length - 1]).padStart(4, '0'), rev))) return; A.toast('จดแล้ว'); }),
     who: (d) => { const x = DO.find((y) => y[0] === d.k), l = said(d.k); A.dlg(x[1] + ' ' + l.length + ' ออเดอร์', '<p class="c" style="white-space:normal;line-height:2">' + l.slice(0, 400).map(esc).join(' &nbsp; ') + '</p><div class="row" style="margin-top:14px">' + btn('codes', 'คัดลอกเลข', ' data-k="' + d.k + '"') + '</div>'); }, codes: (d) => A.copy(said(d.k).join('\n')),
-    askpdf: (d) => { const t = A.today(); A.copy(O.ask(A.view().list.filter((o) => o.car === d.k && o.lab.k === 'pdf' && O.on(o, t, t)))); }, askcar: (d) => A.copy('คลังยังไม่ได้รับไฟล์ ' + d.k + ' ของวันนี้ ตัดรอบ ' + d.t + ' รบกวนส่งให้ด้วย'), nocar: (d, b) => A.sure(b, () => A.run((api, rev) => api.ok('cut:' + d.k + ':' + A.today(), '', rev), 'จดแล้ว วันนี้ไม่เตือนอีก')),
+    askpdf: (d) => { const t = A.today(); A.copy(O.ask(A.view().list.filter((o) => o.car === d.k && o.lab.k === 'pdf' && O.on(o, t, t)))); }, askcar: (d) => A.copy('คลังยังไม่ได้รับไฟล์ ' + d.k + ' ของ' + d.n + ' ตัดรอบ ' + d.t + ' รบกวนส่งให้ด้วย'), nocar: (d, b) => A.sure(b, () => A.run((api, rev) => api.ok('cut:' + d.k + ':' + d.d, '', rev), 'จดแล้ว ไม่เตือนอีก')), today1: (d) => { S.now(d.k === '1'); again(); },
     box: async (d) => { try { S.box(await A.api.inbox(d.k)); err = ''; again(); $('f-rev').scrollIntoView({ block: 'start' }); } catch (e) { err = A.fail(e); draw(); } }, boxno: (d, b) => A.sure(b, async () => { try { await A.api.inbox(d.k, true); await A.y.pull(); A.toast('ลบแล้ว'); } catch (e) { A.toast(A.fail(e), null, true); } }),
     pdfno: (d, b) => A.sure(b, () => A.run((api, rev) => api.opdf({ op: 'drop', id: d.k }, rev), 'ลบใบปะหน้าแล้ว')), dx: () => A.shut(), undo: () => A.undo(),
     vantem: async () => { try { const X = await G.ScanFile.xlsx(), w = X.utils.book_new(), ws = X.utils.aoa_to_sheet([G.TruckDemo.HEAD]); ws['!cols'] = G.TruckDemo.HEAD.map((h) => ({ wch: /ที่อยู่|แบรนด์|แถม/.test(h) ? 40 : 14 })); X.utils.book_append_sheet(w, ws, 'รถบริษัท'); X.writeFile(w, 'รถบริษัท-เทมเพลต.xlsx'); } catch (e) { A.toast(A.fail(e), null, true); } },

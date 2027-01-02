@@ -300,10 +300,15 @@
       if (pull(items, g(r, 'from'), f) > 1) warn.push('แถว ' + line + ' บอกว่าเบิก ' + sayOf(f) + ' แต่มีของหลายอย่าง นับเป็นของ ' + sayOf(f) + ' ทุกอย่าง ไม่ใช่ทั้งหมด แก้ได้ที่หน้าออเดอร์');
       if (od) warn.push('แถว ' + line + ' ' + od + ' ถ้าไม่ตรง แก้ได้ที่หน้าออเดอร์');
       if ((day || today) >= today) fresh++; if (hide.has(h.at + 1 + i)) hid++;
-      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || today, st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), crt, say: noPhone(g(r, 'note')), note: [crt && 'ใส่กล่อง ' + crt, noPhone(g(r, 'note'))].filter(Boolean).join(' / '), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
+      R.push({ line, so: U(g(r, 'so')), trk, car, truck, gift: S(g(r, 'type')), day: day || (o.def ? '' : today), st: S(g(r, 'st')), to: dayOf(g(r, 'to'), today), crt, say: noPhone(g(r, 'note')), note: [crt && 'ใส่กล่อง ' + crt, noPhone(g(r, 'note'))].filter(Boolean).join(' / '), con: conOf(g(r, 'con')), box: S(g(r, 'box')),
         lost: (typeof raw === 'number' && raw > 999999999999999) || /^\d(\.\d+)?E\+\d+$/.test(trk), items });
     });
     if (!R.length) return { err: 'ชีตนี้ยังว่างอยู่' };
+    /* แถวที่ไม่ลงวันที่: ตามแถวอื่นของออเดอร์เดียวกัน · ทั้งไฟล์ลงไว้วันเดียวและยังไม่ผ่าน = วันนั้น · ไม่มีเลย = ให้คนเรียกบอก (def) */
+    if (R.some((r) => !r.day)) {
+      const by = new Map(), ds = new Set(), k = (r) => r.so || r.trk; R.forEach((r) => { if (!r.day) return; ds.add(r.day); if (r.day > (by.get(k(r)) || '')) by.set(k(r), r.day); }); const one = ds.size === 1 ? Array.from(ds)[0] : '';
+      R.forEach((r) => { if (!r.day) r.day = by.get(k(r)) || (one >= today ? one : '') || o.def(r.car, k(r)); });
+    }
     R.forEach((r) => { if (boxOf(r.box) > 1 && (!r.car || r.car === 'Business Idea')) many.add(r.so || r.trk); });
 
     /* ── รหัสหน้าตาไม่เหมือนตัวอื่นทั้งไฟล์ = น่าจะพิมพ์ตกหรือเกิน ── */

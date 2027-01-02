@@ -23,6 +23,8 @@ async function open() {
 }
 const state = (C, io) => ({ S: C.read(io.D), M: C.fields(io.D) });
 
+const core = {}; new Function('window', read('team/scan/scan-core.js'))(core); const SC = core.ScanCore;
+
 describe('ช่องตั้งค่า', () => {
   const { C } = box(), D = { today: DAY, roster, members: [{ user_id: 'u1', name: 'เอ', role: 'head', active: true }, { user_id: 'u2', name: 'ดี', role: 'lead', active: true }, { user_id: 'u3', name: 'อี', role: 'staff', active: false }] };
   const M = C.fields(D);
@@ -49,6 +51,12 @@ describe('ช่องตั้งค่า', () => {
     expect(C.pack('scan', ['car.1'], { 'car.1': '' }, { trucks: { Best: '18:00', KEX: '17:00' } }, D)).toEqual({ trucks: { KEX: '17:00' } });
     expect(C.pack('mail', ['mlang'], { mlang: 'th' }, { to: ['a@example.com'], cc: [], lang: 'en', url: 'u' }, D)).toEqual({ v: 1, to: ['a@example.com'], cc: [], lang: 'th', url: 'u' });
     expect(C.pack('ppl', ['w.fuel.สมมติ สอง'], { 'w.fuel.สมมติ สอง': '' }, { people: [{ emp: 'สมมติ สอง', kind: 'main', code: '01' }] }, D)).toEqual([{ emp: 'สมมติ สอง', kind: 'main', fname: '', code: '01', pos: '', active: false }]);
+  });
+  it('รถออกเช้าที่รับไฟล์ถึงเย็น ไม่ใช่ตั้งผิด · กติกาเดียวกับหน้ายิงตรวจ', () => {
+    const t = { 'cut.3': '17:00', 'car.3': '08:00' }; expect(C.carSt(3, t)).toEqual(['g', 'ไปกับรถพรุ่งนี้เช้า']); expect(C.carSt(3, { 'cut.3': '17:00', 'car.3': '16:00' })[0]).toBe('w');
+    const ok = { 'car.0': '16:00', 'cut.0': '14:00', 'car.1': '16:00', 'cut.1': '14:00', 'car.2': '15:00', 'cut.2': '14:00', ...t }; expect(C.needs({ today: DAY }, ok).filter((x) => x[4] === 'ship')).toEqual([]);
+    expect(C.needs({ today: DAY }, { ...ok, 'cut.0': '17:00' }).map((x) => x[0])).toEqual(['cut.0']);
+    [['17:00', '08:00'], ['17:00', '16:00'], ['14:00', '16:00'], ['12:30', '11:59'], ['12:30', '12:00'], ['08:00', '08:00'], ['', '08:00'], ['17:00', '']].forEach(([a, b]) => expect(C.eve(a, b), a + '/' + b).toBe(SC.eve(a, b)));
   });
   it('ต้องดู: เวลารถที่ยังไม่ตั้ง ตัดรอบหลังรถออก ไม่มีผู้รับ ไม่ได้สำรอง · แก้ครบแล้วหาย', () => {
     const bad = { 'car.0': '', 'cut.0': '', 'car.1': '17:00', 'cut.1': '18:00', 'car.2': '17:00', 'cut.2': '16:00', 'car.3': '17:00', 'cut.3': '', mto: '' };
