@@ -61,11 +61,12 @@
   /**
    * ช่องของคน p วัน d ในกะ shift (กลุ่ม g) — ค่าที่เห็น สีของช่อง มาสาย / OT
    * data = {holidays, extraPro, overrides, late, ot} · ต้องโหลด roster-people.js ก่อน
-   * วันที่ p อยู่อีกกลุ่ม (ย้ายกลุ่มกลางคาบ) ได้ {out:true}
+   * วันที่ p อยู่อีกกลุ่ม (ย้ายกลุ่มกลางคาบ) ได้ {out:true} · วันที่ยังไม่เริ่มงาน / ออกไปแล้ว (start / end) ได้ {out:true, gone:true}
    * cls: cSL/cPL/cVL/cAB ลา-ขาด · cOH/cOW แก้เป็นหยุด/ทำงาน · cH หยุด · cL เวลาวันสุดท้าย · cP วันโปรฯ (ไม่ใช่ OS) · cW
    */
   function cell(data, p, d, shift, endS, def, g, isOS) {
     var RP = G.RosterPeople, v = RP.at(p, d);
+    if (!RP.on(p, d)) return { out: true, gone: true, group: v.group, dayOff: v.dayOff };
     if (v.group !== g) return { out: true, group: v.group, dayOff: v.dayOff };
     var k = d + '|' + p.name, ovs = data.overrides || {};
     var hol = isHol(data.holidays, d), off = v.dayOff >= 0 && pd(d).getDay() === v.dayOff;
@@ -229,7 +230,7 @@
     var pa = perAt(data, d);
     if (!pa) return null;
     var v = G.RosterPeople.at(p, d);
-    if (isOS && !(v.dayOff >= 0)) return null;
+    if ((isOS && !(v.dayOff >= 0)) || !G.RosterPeople.on(p, d)) return null;
     return cell(data, p, d, shiftOf(pa.p, v.group), pa.endS, pa.def, v.group, isOS).work;
   }
   function checkAhead(data, from, days) {
@@ -355,7 +356,7 @@
     var who = function (id) { var w = (X[d + '|' + id] || {}).otWho; return w && typeof w === 'object' ? w : {}; };
     [[data.employees, false], [data.outsource, true]].forEach(function (L) {
       (L[0] || []).forEach(function (x) {
-        if (!x || typeof x.name !== 'string') return;
+        if (!x || typeof x.name !== 'string' || !G.RosterPeople.on(x, d)) return;
         var h = Number((data.ot || {})[d + '|' + x.name]) || 0;
         if (h <= 0) return;
         var mine = who(shift)[x.name], other = ids.some(function (id) { return id !== shift && who(id)[x.name]; });

@@ -53,7 +53,7 @@ describe('ตารางกะ', () => {
     expect(html).toContain('[].forEach.call(cells,function(td){td.tabIndex=-1;});');
     expect(html).toContain('(gAt(_gLast[id])||cells[0]).tabIndex=0;');
     // ปิดเมนูแล้วกลับช่องเดิม
-    expect(html).toContain("closeModal('ox-modal');closeModal('ck-modal');gReturn();}");
+    expect(html).toContain("closeModal('ox-modal');closeModal('ck-modal');closeModal('mv-modal');gReturn();}");
     expect(html).toContain("function closeKPIInp(){document.getElementById('kpi-overlay').classList.remove('open');gReturn();}");
     expect(html).toContain('#schedule-out td[onclick]:focus-visible,#kpi-tbody td[onclick]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}');
   });

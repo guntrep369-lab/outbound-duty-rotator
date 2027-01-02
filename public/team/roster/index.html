@@ -327,6 +327,12 @@ button.sh-lk{cursor:pointer}
 .sh-warn{color:var(--hol)}
 .chg-note{font-size:11px;color:var(--txt3);margin-top:2px}
 .chg-note.up{color:var(--primary)}
+.chg-note.gone{color:var(--hol)}
+tr.p-gone>td,.mm-it.p-gone{opacity:.55}
+.life-row label small{font-weight:400;color:var(--txt3)}
+.mv-open{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin:2px 0 14px;text-align:left}
+.mv-open small{font-size:11px;font-weight:400;color:var(--txt3)}
+.mv-who{font-size:13px;font-weight:600;color:var(--txt2);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;margin:-4px 0 12px}
 .modal-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--txt2);margin:-6px 0 10px;cursor:pointer}
 .chg-hist{margin-top:12px;font-size:12px;color:var(--txt2)}
 .chg-hist-t{font-weight:700;margin-bottom:4px}
@@ -675,9 +681,9 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
   .kp-i i{flex-shrink:0;font-style:normal;font-size:12px;font-weight:400;color:var(--wms-muted)}
   .kp-save{grid-column:1/-1;min-height:48px;border:0;border-radius:12px;background:var(--wms-primary);color:#fff;font:700 15px/1.2 var(--wms-font);cursor:pointer}
   /* หน้าต่างแก้ = แผ่นเลื่อนขึ้นจากล่าง */
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal){align-items:flex-end}
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal)>.modal{width:100%;max-width:100%;max-height:90vh;max-height:90dvh;padding:18px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;animation:mm-up .22s cubic-bezier(.2,.9,.3,1)}
-  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal) .modal-btns>*{flex:1;min-height:46px}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal,#mv-modal){align-items:flex-end}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal,#mv-modal)>.modal{width:100%;max-width:100%;max-height:90vh;max-height:90dvh;padding:18px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;animation:mm-up .22s cubic-bezier(.2,.9,.3,1)}
+  :is(#emp-modal,#os-modal,#per-modal,#ev-modal,#ck-modal,#mv-modal) .modal-btns>*{flex:1;min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){.overlay>.modal{animation:none!important}}
 
@@ -783,7 +789,7 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       <span class="leg-item"><span class="leg-dot" style="background:var(--pro-bg);border:1px solid var(--pro-border)"></span>วันโปรฯ (หัววันที่)</span>
       <span class="leg-item"><span class="leg-dot promo" style="height:4px"></span>โปรบริษัท (ขีดใต้วันที่)</span>
       <span class="leg-item" id="leg-last"><span class="leg-dot" style="background:var(--last-bg);border:1px solid var(--last-border)"></span>วันสุดท้ายคาบ <span id="leg-last-t">10-19</span></span>
-      <span class="leg-item"><span class="leg-dot cOut"></span>อยู่อีกกลุ่ม (ย้ายกลางคาบ)</span>
+      <span class="leg-item"><span class="leg-dot cOut"></span>อยู่อีกกลุ่ม / ยังไม่เริ่มงาน / ออกแล้ว</span>
       <span class="leg-item"><span class="leg-dot low"></span>คนไม่ถึงขั้นต่ำ / OS เสริมมาไม่ครบ</span>
       <span class="leg-hint">คลิกช่อง = เลือกเอง หรือใส่มาสาย / OT · เลือกแปรงแล้วแตะ (หรือลากเมาส์) ทาได้ทีละหลายช่อง · คลิกชื่อ = แก้ชื่อ วันหยุด กลุ่ม · คลิกตัวเลข OS เสริม / คนมา = แก้จำนวน</span>
     </div>
@@ -1007,6 +1013,10 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <label class="modal-check"><input type="checkbox" id="em-all" onchange="chgFill('em')"> แก้ย้อนหลังทุกคาบ (ใส่ผิดมาตั้งแต่แรก)</label>
     <div class="modal-hint" id="em-hint"></div>
     <div class="chg-hist" id="em-hist"></div>
+    <div class="ev-dates life-row">
+      <div class="modal-row"><label for="em-start">เริ่มงาน <small>(ว่าง = มาตั้งแต่แรก)</small></label><input id="em-start" type="date"></div>
+      <div class="modal-row"><label for="em-end">วันสุดท้าย <small>(ลาออก)</small></label><input id="em-end" type="date"></div>
+    </div>
     <div class="modal-btns">
       <button type="button" class="btn-cancel danger ph-only" onclick="phDel('emp')">ลบ</button>
       <button type="button" class="btn-cancel" onclick="closeModal('emp-modal')">ยกเลิก</button>
@@ -1035,6 +1045,11 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <label class="modal-check"><input type="checkbox" id="osm-all" onchange="chgFill('osm')"> แก้ย้อนหลังทุกคาบ (ใส่ผิดมาตั้งแต่แรก)</label>
     <div class="modal-hint" id="osm-hint"></div>
     <div class="chg-hist" id="osm-hist"></div>
+    <div class="ev-dates life-row">
+      <div class="modal-row"><label for="osm-start">เริ่มงาน <small>(ว่าง = มาตั้งแต่แรก)</small></label><input id="osm-start" type="date"></div>
+      <div class="modal-row"><label for="osm-end">วันสุดท้าย <small>(ออก / หมดสัญญา)</small></label><input id="osm-end" type="date"></div>
+    </div>
+    <button type="button" class="btn-sec mv-open" onclick="openMove()">👤 ย้ายเป็นพนักงานประจำ…<small>เช่น OS ที่บริษัทรับเข้าเป็นพนักงาน — ประวัติเดิมยังเป็น OS</small></button>
     <div class="modal-btns">
       <button type="button" class="btn-cancel danger ph-only" onclick="phDel('os')">ลบ</button>
       <button type="button" class="btn-cancel" onclick="closeModal('os-modal')">ยกเลิก</button>
@@ -1100,6 +1115,26 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
     <div class="modal-btns">
       <button type="button" class="btn-cancel" onclick="closeModal('ox-modal')">ยกเลิก</button>
       <button type="button" class="btn-ok" onclick="oxSave()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="mv-modal">
+  <div class="modal">
+    <div class="modal-title">👤 ย้าย OS ประจำเป็นพนักงานประจำ</div>
+    <input type="hidden" id="mv-idx">
+    <div class="mv-who" id="mv-who"></div>
+    <div class="modal-row"><label for="mv-from">เป็นพนักงานตั้งแต่วันที่</label><input id="mv-from" type="date"></div>
+    <div class="modal-row"><label for="mv-name">ชื่อ-สกุล (พนักงาน)</label><input id="mv-name" type="text"></div>
+    <div class="modal-row"><label for="mv-nick">ชื่อเล่น</label><input id="mv-nick" type="text"></div>
+    <div class="ev-dates">
+      <div class="modal-row"><label for="mv-grp">กลุ่ม</label><select id="mv-grp"><option value="A">กลุ่ม A</option><option value="B">กลุ่ม B</option></select></div>
+      <div class="modal-row"><label for="mv-off">วันหยุดประจำ</label><select id="mv-off"><option value="0">อาทิตย์</option><option value="1">จันทร์</option><option value="2">อังคาร</option><option value="3">พุธ</option><option value="4">พฤหัส</option><option value="5">ศุกร์</option><option value="6">เสาร์</option></select></div>
+    </div>
+    <div class="modal-hint">ก่อนวันนี้ยังเป็น OS ประจำตามเดิม (ชีต HR · OT · KPI เดือนก่อนไม่เปลี่ยน) · วันลา / สาย / OT ที่ใส่ไว้ตั้งแต่วันนี้ย้ายไปเป็นของพนักงาน · ใช้ชื่อเดิม = ชื่อใน OS เปลี่ยนเป็น "ชื่อ (OS)"</div>
+    <div class="modal-btns">
+      <button type="button" class="btn-cancel" onclick="closeModal('mv-modal')">ยกเลิก</button>
+      <button type="button" class="btn-ok" onclick="saveMove()">ย้ายเป็นพนักงาน</button>
     </div>
   </div>
 </div>
@@ -1720,7 +1755,7 @@ function renderSchedule(){
   var mN=shA==='morning'?'A':'B',eN=shA==='morning'?'B':'A';
   // อยู่กะไหนดูจากกลุ่ม ณ วันนั้น — ย้ายกลุ่มกลางคาบจึงมีชื่อทั้งสองกะ แต่ละกะใช้เฉพาะวันที่อยู่กลุ่มนั้น
   // OS ประจำ อยู่กะเดียวกับกลุ่มของตัวเอง
-  var inGrp=function(list,g){return list.filter(function(x){return dates.some(function(d){return RP.at(x,d).group===g;});});};
+  var inGrp=function(list,g){return list.filter(function(x){return dates.some(function(d){return RP.on(x,d)&&RP.at(x,d).group===g;});});};
   var mG=inGrp(employees,mN),eG=inGrp(employees,eN),mOS=inGrp(outsource,mN),eOS=inGrp(outsource,eN);
   var sd=pd(p.start),ed=pd(endS);
 
@@ -1823,6 +1858,7 @@ function dayVals(p,from,to){
   sp.forEach(function(per){
     var e=perEnd(per,sp),c=per.start>from?per.start:from,last=e<to?e:to,def=defOf(per);
     for(;c<=last;c=addD(c,1)){
+      if(!RP.on(p,c))continue;
       var v=RP.at(p,c),sh=RC.shiftOf(per,v.group),ov=getOv(c,p.name);
       out.push([c,ov!==null?ov:avOf(v,c,sh,e,def)]);
     }
@@ -1850,6 +1886,7 @@ function buildSection(def,shift,g,dates,endS,group,osGroup){
     var out='',offs=[];
     for(var i=0;i<dates.length;i++){
       var d=dates[i],v=RP.at(p,d),wk=pd(d).getDay()===1?' wk-s':'',ty=d===td?' tdy':'';
+      if(!RP.on(p,d)){out+='<td class="cOut'+wk+ty+'" title="'+thd(d)+' · '+(p.start&&d<p.start?'ยังไม่เริ่มงาน (เริ่ม '+thd(p.start)+')':'ไม่อยู่ในทีมแล้ว (วันสุดท้าย '+thd(p.end)+')')+'"></td>';continue;}
       if(v.group!==g){out+='<td class="cOut'+wk+ty+'" title="'+thd(d)+' อยู่กลุ่ม '+esc(v.group)+'"></td>';continue;}
       if(offs.indexOf(v.dayOff)===-1)offs.push(v.dayOff);
       var hol=isHol(d),off=v.dayOff>=0&&pd(d).getDay()===v.dayOff;
@@ -2401,8 +2438,15 @@ function chgText(c){
 }
 function chgNotes(p){
   var t=today();
-  return (p.changes||[]).map(function(c){var up=c.from>t;
+  return lifeNote(p)+(p.changes||[]).map(function(c){var up=c.from>t;
     return '<div class="chg-note'+(up?' up':'')+'">'+(up?'จะเปลี่ยน ':'')+'ตั้งแต่ '+thd(c.from)+': '+esc(chgText(c))+'</div>';}).join('');
+}
+/* วันเริ่มงาน / วันสุดท้ายใต้ชื่อ — ยังไม่เริ่ม / วันสุดท้ายที่จะมาถึงเป็นสีหลัก · ออกแล้วเป็นสีแดง */
+function lifeNote(p){
+  var t=today(),h='';
+  if(p.start)h+='<div class="chg-note'+(p.start>t?' up':'')+'">'+(p.start>t?'จะเริ่มงาน ':'เริ่มงาน ')+thd(p.start)+'</div>';
+  if(p.end)h+='<div class="chg-note'+(p.end<t?' gone':' up')+'">'+(p.end<t?'ไม่อยู่ในทีมแล้ว · วันสุดท้าย ':'วันสุดท้าย ')+thd(p.end)+'</div>';
+  return h;
 }
 /* หน้าต่างแก้ไขทำในร่างก่อน กดบันทึกถึงใช้จริง (ลบประวัติแล้วกดยกเลิกก็ไม่หาย)
    ช่องที่ยังไม่แตะแสดงค่า ณ วันที่เลือก และตอนบันทึกเก็บเฉพาะช่องที่แตะ —
@@ -2456,10 +2500,10 @@ function chgSave(pre){
 function renderEmps(){
   var h='',n=0,t=today();
   ['A','B'].forEach(function(g){
-    var list=employees.filter(function(e){return RP.at(e,t).group===g;}),badge=g==='A'?'ga':'gb';
-    h+='<tr class="grp-hdr"><td colspan="6"><span class="'+badge+'">กลุ่ม '+g+'</span> — '+list.length+' คน</td></tr>';
+    var list=byLife(employees.filter(function(e){return RP.at(e,t).group===g;}),t),badge=g==='A'?'ga':'gb';
+    h+='<tr class="grp-hdr"><td colspan="6"><span class="'+badge+'">กลุ่ม '+g+'</span> — '+lifeCount(list,t)+'</td></tr>';
     list.forEach(function(emp){var j=employees.indexOf(emp);
-      h+='<tr><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(emp.name)+chgNotes(emp)+'</td><td class="e-nk">'+esc(emp.nick)+'</td><td class="e-of">'+DOW_FULL[RP.at(emp,t).dayOff]+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td>';
+      h+='<tr'+(emp.end&&emp.end<t?' class="p-gone"':'')+'><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(emp.name)+chgNotes(emp)+'</td><td class="e-nk">'+esc(emp.nick)+'</td><td class="e-of">'+DOW_FULL[RP.at(emp,t).dayOff]+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td>';
       h+='<td class="no-print acts"><button type="button" class="btn-edit" onclick="editEmp('+j+')">แก้ไข</button> <button type="button" class="btn-del" onclick="delEmp('+j+')">ลบ</button></td></tr>';});
   });
   if(!employees.length)h='<tr><td colspan="6">'+artEmpty('empty-people','<b>ยังไม่มีพนักงาน</b>เพิ่มชื่อด้านบน หรือ ⬆ นำเข้าไฟล์จากโปรแกรมเดิม')+'</td></tr>';
@@ -2472,12 +2516,14 @@ function addEmp(){var n=document.getElementById('ei-name').value.trim();if(!n){f
   document.getElementById('ei-name').value='';document.getElementById('ei-nick').value='';changed();renderEmps();}
 function editEmp(idx,from){var e=employees[idx];
   document.getElementById('em-idx').value=idx;document.getElementById('em-name').value=e.name;
-  document.getElementById('em-nick').value=e.nick;chgOpen('em',e,from);
+  document.getElementById('em-nick').value=e.nick;chgOpen('em',e,from);lifeOpen('em',e);
   document.getElementById('emp-modal').classList.add('open');}
 function saveEdit(){var i=+document.getElementById('em-idx').value,e=employees[i],nm=document.getElementById('em-name').value.trim();
   if(!nm){fieldErr('#em-name','กรุณากรอกชื่อ');return;}
   if(nameTaken(nm,e)){fieldErr('#em-name','มีชื่อ "'+nm+'" อยู่แล้ว');return;}
+  var lf=lifeRead('em');if(!lf)return;
   var d=chgSave('em');if(!d)return;
+  lifeSet(d,lf);
   rename(e.name,nm);
   d.name=nm;d.nick=document.getElementById('em-nick').value.trim();employees[i]=d;
   changed();closeModal('emp-modal');renderEmps();if(curPage==='schedule')renderSchedule();}
@@ -2488,10 +2534,10 @@ function closeModal(id){document.getElementById(id).classList.remove('open');}
 function renderOS(){
   var h='',n=0,t=today();
   ['A','B'].forEach(function(g){
-    var list=outsource.filter(function(o){return RP.at(o,t).group===g;}),badge=g==='A'?'ga':'gb';
-    h+='<tr class="grp-hdr"><td colspan="6"><span class="bo">OS ประจำ</span> <span class="'+badge+'">กลุ่ม '+g+'</span> — '+list.length+' คน</td></tr>';
+    var list=byLife(outsource.filter(function(o){return RP.at(o,t).group===g;}),t),badge=g==='A'?'ga':'gb';
+    h+='<tr class="grp-hdr"><td colspan="6"><span class="bo">OS ประจำ</span> <span class="'+badge+'">กลุ่ม '+g+'</span> — '+lifeCount(list,t)+'</td></tr>';
     list.forEach(function(os){var j=outsource.indexOf(os),off=RP.at(os,t).dayOff;
-      h+='<tr><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(os.name)+chgNotes(os)+'</td><td class="e-nk">'+esc(os.nick)+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td><td class="e-of">'+(off>=0?DOW_FULL[off]:'—')+'</td>';
+      h+='<tr'+(os.end&&os.end<t?' class="p-gone"':'')+'><td class="num">'+(++n)+'</td><td class="e-nm">'+esc(os.name)+chgNotes(os)+'</td><td class="e-nk">'+esc(os.nick)+'</td><td class="e-gp"><span class="'+badge+'">'+g+'</span></td><td class="e-of">'+(off>=0?DOW_FULL[off]:'—')+'</td>';
       h+='<td class="no-print acts"><button type="button" class="btn-edit" onclick="editOS('+j+')">แก้ไข</button> <button type="button" class="btn-del" onclick="delOS('+j+')">ลบ</button></td></tr>';});
   });
   document.getElementById('os-body').innerHTML=h;
@@ -2503,16 +2549,78 @@ function addOS(){var n=document.getElementById('oi-name').value.trim();if(!n){fi
   document.getElementById('oi-name').value='';document.getElementById('oi-nick').value='';changed();renderOS();}
 function editOS(idx,from){var o=outsource[idx];
   document.getElementById('osm-idx').value=idx;document.getElementById('osm-name').value=o.name;
-  document.getElementById('osm-nick').value=o.nick;chgOpen('osm',o,from);
+  document.getElementById('osm-nick').value=o.nick;chgOpen('osm',o,from);lifeOpen('osm',o);
   document.getElementById('os-modal').classList.add('open');}
 function saveOSEdit(){var i=+document.getElementById('osm-idx').value,o=outsource[i],nm=document.getElementById('osm-name').value.trim();
   if(!nm){fieldErr('#osm-name','กรุณากรอกชื่อ');return;}
   if(nameTaken(nm,o)){fieldErr('#osm-name','มีชื่อ "'+nm+'" อยู่แล้ว');return;}
+  var lf=lifeRead('osm');if(!lf)return;
   var d=chgSave('osm');if(!d)return;
+  lifeSet(d,lf);
   rename(o.name,nm);
   d.name=nm;d.nick=document.getElementById('osm-nick').value.trim();outsource[i]=d;
   changed();closeModal('os-modal');renderOS();if(curPage==='schedule')renderSchedule();}
 function delOS(idx){if(!confirm('ลบ "'+outsource[idx].name+'"?'))return;outsource.splice(idx,1);changed();renderOS();}
+
+/* ── วันเริ่มงาน / วันสุดท้าย (start / end) — นอกช่วงนี้ไม่อยู่ในตาราง ไม่นับคน ไม่คิด KPI · ว่าง = ไม่จำกัด
+   รับคนใหม่ใส่วันเริ่ม · คนลาออกใส่วันสุดท้าย (ไม่ต้องลบชื่อ ตารางเดือนก่อนยังนับเขาอยู่) ── */
+function lifeOpen(pre,p){document.getElementById(pre+'-start').value=p.start||'';document.getElementById(pre+'-end').value=p.end||'';}
+function lifeRead(pre){
+  var a=document.getElementById(pre+'-start').value,b=document.getElementById(pre+'-end').value;
+  if(a&&b&&b<a){fieldErr('#'+pre+'-end','วันสุดท้ายต้องไม่ก่อนวันเริ่มงาน');return null;}
+  return {start:a,end:b};
+}
+/* รายชื่อในหน้าพนักงาน / OS: คนที่ออกไปแล้วอยู่ท้ายกลุ่ม · นับเฉพาะคนที่อยู่ในทีมวันนี้ */
+function byLife(list,t){return list.filter(function(p){return !(p.end&&p.end<t);}).concat(list.filter(function(p){return p.end&&p.end<t;}));}
+function lifeCount(list,t){
+  var on=list.filter(function(p){return RP.on(p,t);}).length,gone=list.filter(function(p){return p.end&&p.end<t;}).length,soon=list.length-on-gone;
+  return on+' คน'+(soon?' · จะเริ่ม '+soon:'')+(gone?' · ออกแล้ว '+gone:'');
+}
+function lifeSet(p,lf){if(lf.start)p.start=lf.start;else delete p.start;if(lf.end)p.end=lf.end;else delete p.end;}
+
+/* ═══ 👤 ย้าย OS ประจำเป็นพนักงานประจำ ตั้งแต่วันที่ from
+   OS เดิมจบวันก่อนหน้า (เดือนก่อนยังนับเป็น OS — ชีต HR ช่อง C/D · OT · KPI ไม่เปลี่ยน) + พนักงานใหม่เริ่มวัน from
+   วันลา / สาย / OT ที่ใส่ไว้ตั้งแต่วัน from ย้ายไปชื่อพนักงาน · ใช้ชื่อเดิม → ชื่อใน OS เปลี่ยนเป็น "ชื่อ (OS)" ═══ */
+function openMove(){
+  var i=+document.getElementById('osm-idx').value,o=outsource[i];if(!o)return;
+  var t=today(),from=o.start&&o.start>=t?addD(o.start,1):t,v=RP.at(o,from);
+  closeModal('os-modal');
+  document.getElementById('mv-idx').value=i;
+  document.getElementById('mv-who').textContent='OS ประจำ: '+(o.nick?o.nick+' · ':'')+o.name+' · กลุ่ม '+v.group+(v.dayOff>=0?' · หยุด'+DOW_FULL[v.dayOff]:'');
+  document.getElementById('mv-from').value=from;
+  document.getElementById('mv-name').value=o.name;
+  document.getElementById('mv-nick').value=o.nick||'';
+  document.getElementById('mv-grp').value=v.group==='B'?'B':'A';
+  document.getElementById('mv-off').value=v.dayOff>=0?v.dayOff:0;
+  document.getElementById('mv-modal').classList.add('open');
+  setTimeout(function(){document.getElementById('mv-name').focus();},30);
+}
+/* ช่องของชื่อ a ตั้งแต่วัน from ไปเป็นของชื่อ b (ช่องก่อนวันนั้นอยู่ที่เดิม) */
+function moveFrom(a,b,from){
+  [overrides,late,ot].forEach(function(m){
+    Object.keys(m).forEach(function(k){var i=k.indexOf('|');if(k.slice(i+1)===a&&k.slice(0,i)>=from){m[k.slice(0,i+1)+b]=m[k];delete m[k];}});
+  });
+  Object.keys(osExtra).forEach(function(k){
+    var w=osExtra[k]&&osExtra[k].otWho;if(!w||k.slice(0,k.indexOf('|'))<from||w[a]===undefined)return;
+    w[b]=w[a];delete w[a];
+  });
+}
+function saveMove(){
+  var o=outsource[+document.getElementById('mv-idx').value];if(!o)return;
+  var from=document.getElementById('mv-from').value,nm=document.getElementById('mv-name').value.trim();
+  if(!from){fieldErr('#mv-from','เลือกวันที่เริ่มเป็นพนักงาน');return;}
+  if(o.start&&from<=o.start){fieldErr('#mv-from','ต้องหลังวันเริ่มของ OS ('+thd(o.start)+')');return;}
+  if(!nm){fieldErr('#mv-name','ใส่ชื่อ-สกุล');return;}
+  var same=nm===o.name,osNm=same?o.name+' (OS)':o.name;
+  if(nameTaken(nm,same?o:null)){fieldErr('#mv-name','มีชื่อ "'+nm+'" อยู่แล้ว');return;}
+  if(same&&nameTaken(osNm,o)){fieldErr('#mv-name','มีชื่อ "'+osNm+'" อยู่แล้ว — ใส่ชื่อ-สกุลเต็ม');return;}
+  if(same){rename(o.name,osNm);o.name=osNm;}
+  var last=addD(from,-1);if(!o.end||o.end>last)o.end=last;
+  moveFrom(osNm,nm,from);
+  employees.push({name:nm,nick:document.getElementById('mv-nick').value.trim(),dayOff:+document.getElementById('mv-off').value,
+    group:document.getElementById('mv-grp').value,start:from});
+  changed();closeModal('mv-modal');renderOS();renderEmps();if(curPage==='schedule')renderSchedule();
+}
 
 // ── Periods ──
 function renderPeriods(){
@@ -2740,7 +2848,7 @@ function renderLeave(){
   document.getElementById('lv-thead').innerHTML=th+'<th class="lv-n">รวมลา</th><th class="lv-n">ลาทั้งปี '+(y+543)+'</th>'+
     '<th class="lv-n">ขาดงาน</th><th class="lv-n">มาสาย</th><th class="lv-n">OT</th><th>วันที่ลา / ขาด</th></tr>';
   var h='',n=0,none={SL:0,PL:0,VL:0,AB:0,days:[]},zero={days:0,total:0};
-  [['พนักงานประจำ',employees],['Outsource ประจำ',outsource]].forEach(function(sec){
+  [['พนักงานประจำ',employees],['Outsource ประจำ',outsource]].map(function(sec){return [sec[0],sec[1].filter(function(p){return RP.during(p,from,to);})];}).forEach(function(sec){
     if(!sec[1].length)return;
     h+='<tr class="grp-hdr"><td colspan="12">'+sec[0]+' — '+sec[1].length+' คน</td></tr>';
     sec[1].forEach(function(p){
@@ -2880,7 +2988,8 @@ function renderKPI(){
   var mon=document.getElementById('kpi-month').value;
   if(!mon){mon=monthNow();document.getElementById('kpi-month').value=mon;}
   _kpiMonth=mon;_kpiCx=kpiCtx(mon);
-  var allEmp=employees.concat(outsource.map(function(o){return {name:o.name,nick:o.nick,_os:true};}));
+  var y=+mon.slice(0,4),m=+mon.slice(5,7),mIn=function(p){return RP.during(p,mon+'-01',fd(new Date(y,m,0)));};
+  var allEmp=employees.filter(mIn).concat(outsource.filter(mIn).map(function(o){return {name:o.name,nick:o.nick,_os:true};}));
   renderKPISummary(allEmp,_kpiCx);
 
   var th='<tr><th class="kpi-name-col"><span class="kpi-th-label">ชื่อ-สกุล</span></th>';
@@ -2946,8 +3055,8 @@ function phPut(id,h){document.getElementById(id).innerHTML=h;}
 if(PH6&&PH6.addEventListener)PH6.addEventListener('change',function(){if(curPage!=='schedule')showPage(curPage);});
 function phGroups(list,t){
   var d=today();
-  return ['A','B'].map(function(g){return {title:t+g,list:list.filter(function(p){return RP.at(p,d).group===g;}).map(function(p){
-    var off=RP.at(p,d).dayOff;return {i:list.indexOf(p),name:p.name,nick:p.nick,off:off>=0?DOW_FULL[off]:'',note:chgNotes(p)};})};});
+  return ['A','B'].map(function(g){var l=byLife(list.filter(function(p){return RP.at(p,d).group===g;}),d);return {title:t+g,count:lifeCount(l,d),list:l.map(function(p){
+    var off=RP.at(p,d).dayOff;return {i:list.indexOf(p),name:p.name,nick:p.nick,off:off>=0?DOW_FULL[off]:'',note:chgNotes(p),gone:!!(p.end&&p.end<d)};})};});
 }
 /* ฟอร์มเพิ่ม (พนักงาน / OS / คาบ) พับไว้ใต้ปุ่ม ＋ */
 function phAdd(b){
@@ -3094,7 +3203,7 @@ document.addEventListener('keydown',function(e){
     if(document.getElementById('ipop').style.display==='block')saveInline();
     else if(document.getElementById('kpi-overlay').classList.contains('open'))saveKPIInp();
   }
-  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ev-modal');closeModal('hr-modal');closeModal('ox-modal');closeModal('ck-modal');gReturn();}
+  if(e.key==='Escape'){if(_brush&&!document.querySelector('.overlay.open')&&document.getElementById('cpop').style.display!=='block'&&document.getElementById('ipop').style.display!=='block')setBrush(null);closeInline();closeCell();closeKPIInp();closeModal('emp-modal');closeModal('os-modal');closeModal('per-modal');closeModal('ev-modal');closeModal('hr-modal');closeModal('ox-modal');closeModal('ck-modal');closeModal('mv-modal');gReturn();}
 });
 
 // ── เก็บบนแอปทีม (Supabase ของทีม) — ทุกเครื่องในทีมเห็นชุดเดียวกัน ──

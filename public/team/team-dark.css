@@ -117,7 +117,7 @@ html.tm-dark .cSL{background:#4A3128;color:#FDBA74;box-shadow:inset 0 0 0 2px #F
 html.tm-dark .cPL{background:#1D345E;color:#BFDBFE;box-shadow:inset 0 0 0 2px #3B82F6}
 html.tm-dark .cVL{background:#13414B;color:#99F6E4;box-shadow:inset 0 0 0 2px #14B8A6}
 html.tm-dark .cAB{background:#472748;color:#FBCFE8;box-shadow:inset 0 0 0 2px #EC4899}
-html.tm-dark .cOut{background:repeating-linear-gradient(135deg,#1A2438 0 4px,#2A3447 4px 6px)}
+html.tm-dark .cOut,html.tm-dark .os-row td.cOut{background:repeating-linear-gradient(135deg,#1A2438 0 4px,#2A3447 4px 6px)}
 html.tm-dark .leg-dot.mLate,html.tm-dark .leg-dot.mOT{background-color:var(--wms-surface);border-color:#475569}
 html.tm-dark .leg-dot.cW{border-color:#475569}
 html.tm-dark td.clickable:hover{filter:brightness(1.3)}

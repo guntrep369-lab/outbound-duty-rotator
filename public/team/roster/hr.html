@@ -347,7 +347,7 @@ function cells(p,g,shift,dates,endS,def,isOS){
   var out='',offs=[];
   dates.forEach(function(d){
     var c=RC.cell(D,p,d,shift,endS,def,g,isOS),wk=RC.pd(d).getDay()===1?' wk-s':'';
-    if(c.out){out+='<td class="cOut'+wk+'" title="'+thd(d)+' อยู่กลุ่ม '+esc(c.group)+'"></td>';return;}
+    if(c.out){out+='<td class="cOut'+wk+'" title="'+thd(d)+(c.gone?' · ไม่อยู่ในทีมวันนี้':' อยู่กลุ่ม '+esc(c.group))+'"></td>';return;}
     if(offs.indexOf(c.dayOff)===-1)offs.push(c.dayOff);
     var tt=DOW_FULL[RC.pd(d).getDay()]+' '+thd(d)+' · '+c.text+(c.late>0?' · มาสาย '+c.late+' นาที':'')+(c.ot>0?' · OT '+c.ot+' ชม.':'');
     out+='<td class="'+c.cls+(c.late>0?' mLate':'')+(c.ot>0?' mOT':'')+wk+'" title="'+esc(tt)+'">'+esc(c.label)+'</td>';
@@ -356,7 +356,7 @@ function cells(p,g,shift,dates,endS,def,isOS){
 }
 function section(def,shift,g,dates,endS){
   var sh=def.shifts[shift],lastT=RC.lastOf(def);
-  var inG=function(list){return list.filter(function(x){return match(x)&&dates.some(function(d){return RP.at(x,d).group===g;});});};
+  var inG=function(list){return list.filter(function(x){return match(x)&&dates.some(function(d){return RP.on(x,d)&&RP.at(x,d).group===g;});});};
   var emps=inG(D.employees),oss=inG(D.outsource);
   var title=esc(sh.name)+' '+SH.timeText(sh)+' — กลุ่ม '+g+(sh.last?' | วันสุดท้ายคาบ: '+SH.timeText(sh.last)+(sh.last.skipOff===6?' (ยกเว้นหยุดเสาร์)':''):'');
   var h='<thead><tr><th colspan="'+(4+dates.length)+'" class="'+(shift==='morning'?'sh-morning':'sh-evening')+'">'+title+' · '+(emps.length+oss.length)+' คน</th></tr>';

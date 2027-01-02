@@ -12,6 +12,9 @@
  * ขาดงาน (AB) เก็บแบบเดียวกัน ส่วนมาสายกับ OT เป็นของวันที่มาทำงาน จึงเก็บแยก
  * late['วันที่|ชื่อ'] = นาที · ot['วันที่|ชื่อ'] = ชั่วโมง
  *
+ * start / end (ไม่ใส่ก็ได้) = วันเริ่มงาน / วันสุดท้ายในทีม — นอกช่วงนี้คนนี้ไม่อยู่ในตาราง ไม่นับคน ไม่คิด KPI
+ * รับคนใหม่ / ลาออก / OS ประจำย้ายมาเป็นพนักงาน แล้วตารางเดือนก่อนยังเหมือนเดิม (ไม่ต้องลบชื่อทิ้ง)
+ *
  * โหลดเป็น classic script เปิดเป็น window.RosterPeople
  */
 (function () {
@@ -49,8 +52,13 @@
     return v;
   }
 
-  /** กลุ่มกับวันหยุดของ p ณ วันที่ s (YYYY-MM-DD) */
+  /** กลุ่มกับวันหยุดของ p ณ วันที่ s (YYYY-MM-DD) — ค่าตามแผน ไม่ดูว่าวันนั้นอยู่ในทีมหรือยัง (ดู on) */
   function at(p, s) { return upto(p, s, false); }
+
+  /** วันที่ s อยู่ในช่วงทำงานของ p ไหม (start ≤ s ≤ end · ไม่ใส่ = ไม่จำกัด) */
+  function on(p, s) { return (!p.start || s >= p.start) && (!p.end || s <= p.end); }
+  /** มีวันไหนในช่วง from..to ที่ p อยู่ในทีม */
+  function during(p, from, to) { return (!p.start || p.start <= to) && (!p.end || p.end >= from); }
 
   /** ทิ้งรายการที่ไม่เหลือค่าที่เปลี่ยน แล้วเรียงตามวัน */
   function keep(p, ch) {
@@ -163,7 +171,7 @@
   }
 
   window.RosterPeople = {
-    LEAVE: LEAVE, HOURS: HOURS, isWork: isWork, isLeave: isLeave, at: at, setFrom: setFrom, unset: unset,
+    LEAVE: LEAVE, HOURS: HOURS, isWork: isWork, isLeave: isLeave, at: at, on: on, during: during, setFrom: setFrom, unset: unset,
     tally: tally, sum: sum, attend: attend, firstMark: firstMark,
   };
 })();

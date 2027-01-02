@@ -105,8 +105,8 @@ td.mLate,.leg-dot.mLate{background-image:linear-gradient(135deg,#f59e0b 0 7px,tr
 td.mOT,.leg-dot.mOT{background-image:linear-gradient(225deg,#2563eb 0 7px,transparent 7px)}
 td.mLate.mOT{background-image:linear-gradient(135deg,#f59e0b 0 7px,transparent 7px),linear-gradient(225deg,#2563eb 0 7px,transparent 7px)}
 .leg-dot.mLate,.leg-dot.mOT{background-color:#fff;border:1px solid #ccc}
-/* วันที่คนนี้อยู่อีกกลุ่ม — ย้ายกลุ่มกลางคาบ จึงมีชื่อทั้งสองกะ */
-.cOut{background:repeating-linear-gradient(135deg,#f8fafc 0 4px,#e2e8f0 4px 6px)}
+/* วันที่คนนี้อยู่อีกกลุ่ม (ย้ายกลุ่มกลางคาบ จึงมีชื่อทั้งสองกะ) / ยังไม่เริ่มงาน / ออกไปแล้ว — td. ให้ชนะ .os-row td */
+.cOut,td.cOut{background:repeating-linear-gradient(135deg,#f8fafc 0 4px,#e2e8f0 4px 6px)}
 td.clickable{cursor:pointer;transition:filter .12s}
 td.clickable:hover{filter:brightness(.92)}
 .wk-s{border-left:2px solid var(--border2)!important}

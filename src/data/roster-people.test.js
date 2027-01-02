@@ -157,3 +157,16 @@ describe('ขาด / สาย / OT', () => {
     expect(P.firstMark({}, {}, {})).toEqual({ attend: '', ot: '' });
   });
 });
+
+describe('วันเริ่มงาน / วันสุดท้าย (start / end) — นอกช่วงไม่อยู่ในทีม', () => {
+  it('on: ไม่ใส่ = อยู่ตลอด · ก่อนเริ่ม / หลังวันสุดท้าย = ไม่อยู่ · หัวท้ายนับ', () => {
+    expect(P.on(person(), '2020-01-01')).toBe(true);
+    const p = { ...person(), start: '2027-01-02' }, q = { ...person(), end: '2027-01-01' };
+    expect([P.on(p, '2027-01-01'), P.on(p, '2027-01-02'), P.on(q, '2027-01-01'), P.on(q, '2027-01-02')]).toEqual([false, true, true, false]);
+  });
+  it('during: มีวันไหนในช่วงที่อยู่ในทีม (ใช้เลือกคนของเดือนในหน้าการลา / KPI)', () => {
+    const q = { ...person(), end: '2027-01-01' }, p = { ...person(), start: '2027-01-02' };
+    expect([P.during(q, '2026-12-01', '2026-12-31'), P.during(q, '2027-01-01', '2027-01-31'), P.during(q, '2027-02-01', '2027-02-28')]).toEqual([true, true, false]);
+    expect([P.during(p, '2026-12-01', '2026-12-31'), P.during(p, '2027-01-01', '2027-01-31')]).toEqual([false, true]);
+  });
+});

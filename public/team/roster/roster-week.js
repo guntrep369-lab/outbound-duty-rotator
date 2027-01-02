@@ -61,7 +61,7 @@
     var sections = SH.IDS.map(function (id) {
       var g = RC.groupOf(p, id), sh = def.shifts[id];
       var rowsOf = function (list, isOS) {
-        return (list || []).filter(function (x) { return dates.some(function (d) { return RP.at(x, d).group === g; }); })
+        return (list || []).filter(function (x) { return dates.some(function (d) { return RP.on(x, d) && RP.at(x, d).group === g; }); })
           .map(function (x) {
             var offs = [], cells = dates.map(function (d) {
               var cl = RC.cell(data, x, d, id, endS, def, g, isOS);

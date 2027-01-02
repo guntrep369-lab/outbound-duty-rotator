@@ -40,11 +40,12 @@
     var esc = C.esc;
     function nm(b, sub) { return '<span class="mm-nm"><b>' + b + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>'; }
 
-    /* ── พนักงาน / OS ประจำ ── groups = [{title, list:[{i, name, nick, off, note}]}] · fn = editEmp | editOS */
+    /* ── พนักงาน / OS ประจำ ── groups = [{title, count?, list:[{i, name, nick, off, note, gone?}]}] · fn = editEmp | editOS
+       count = ข้อความจำนวนคน (ไม่ใส่ = "n คน") · gone = ออกไปแล้ว (จางลง) */
     function people(groups, fn) {
       return groups.filter(function (g) { return g.list.length; }).map(function (g) {
-        return '<div class="mm-day">' + g.title + ' · ' + g.list.length + ' คน</div><div class="mm-list">' + g.list.map(function (p) {
-          return '<div class="mm-it"><button type="button" class="mm-tap" onclick="' + fn + '(' + (+p.i) + ')">' +
+        return '<div class="mm-day">' + g.title + ' · ' + (g.count || g.list.length + ' คน') + '</div><div class="mm-list">' + g.list.map(function (p) {
+          return '<div class="mm-it' + (p.gone ? ' p-gone' : '') + '"><button type="button" class="mm-tap" onclick="' + fn + '(' + (+p.i) + ')">' +
             nm(esc(p.nick || p.name), (p.nick ? esc(p.name) : '') + (p.note || '')) +
             '<span class="mm-qt"><span>' + (p.off ? 'หยุด ' + esc(p.off) : 'ไม่มีวันหยุดประจำ') + '</span></span>' + GO + '</button></div>';
         }).join('') + '</div>';

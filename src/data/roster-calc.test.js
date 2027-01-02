@@ -319,6 +319,48 @@ describe('⚠ ตรวจตารางล่วงหน้า (checkAhead) �
     expect(html).toContain('data-cd="\'+shift+\'|\'+d+\'"');
     expect(html).toContain('data-cl="\'+shift+\'"');
     expect(html).toContain('class="\'+cls+\'" data-n="\'+esc(x.name)+\'"');
-    expect(html).toContain("closeModal('ck-modal');gReturn();");
+    expect(html).toContain("closeModal('ck-modal');closeModal('mv-modal');gReturn();");
+  });
+});
+
+describe('👤 OS ประจำย้ายเป็นพนักงาน — OS จบวันก่อน (end) พนักงานเริ่มวันนั้น (start) · เดือนก่อนไม่เปลี่ยน', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  // คาบ 20 ธ.ค. – 16 ม.ค. กลุ่ม A กะเช้า · โอ๊ต OS ประจำถึง 1 ม.ค. แล้วเป็นพนักงาน "นายโอ๊ต ทดสอบ" ตั้งแต่ 2 ม.ค.
+  const D = {
+    employees: [{ name: 'ก', group: 'A', dayOff: 6 }, { name: 'นายโอ๊ต ทดสอบ', nick: 'โอ๊ต', group: 'A', dayOff: 0, start: '2027-01-02' }],
+    outsource: [{ name: 'โอ๊ต (OS)', nick: 'โอ๊ต', group: 'A', dayOff: 0, end: '2027-01-01' }],
+    periods: [{ id: 'p', start: '2026-12-20', groupA: 'morning' }], holidays: [], shiftDefs: [],
+    ot: { '2026-12-30|โอ๊ต (OS)': 2, '2027-01-04|นายโอ๊ต ทดสอบ': 3 }, minStaff: { morning: 1 },
+  };
+  it('ก่อน 2 ม.ค. นับเป็น OS ประจำ · ตั้งแต่ 2 ม.ค. นับเป็นพนักงาน · ไม่นับซ้ำ', () => {
+    expect(B.headcount(D, '2026-12-30', 'morning')).toMatchObject({ staff: 1, os: 1, total: 2 });
+    expect(B.headcount(D, '2027-01-04', 'morning')).toMatchObject({ staff: 2, os: 0, total: 2 });
+    expect(B.cell(D, D.employees[1], '2027-01-01', 'morning', '2027-01-16', w.WmsShifts.at([], '2026-12-20'), 'A', false)).toMatchObject({ out: true, gone: true });
+  });
+  it('ชีต HR: ธ.ค. OT อยู่ช่อง OS (K/L) · ม.ค. อยู่ช่องพนักงาน (I/J)', () => {
+    const dec = B.hrDay(D, '2026-12-30')[0], jan = B.hrDay(D, '2027-01-04')[0];
+    expect([dec.staff, dec.osr, dec.otStaffH, dec.otOsH]).toEqual([1, 1, 0, 2]);
+    expect([jan.staff, jan.osr, jan.otStaffH, jan.otOsH]).toEqual([2, 0, 3, 0]);
+  });
+  it('บอร์ดรายวัน / ตรวจตาราง ไม่เห็นคนนอกช่วง', () => {
+    expect(B.dayBoard(D, '2027-01-04').shifts[0].come.map((x) => x.name)).toEqual(['ก', 'นายโอ๊ต ทดสอบ']);
+    expect(B.dayBoard(D, '2026-12-30').shifts[0].come.map((x) => x.name)).toEqual(['ก', 'โอ๊ต (OS)']);
+    expect(B.checkAhead(D, '2026-12-28', 14).filter((x) => x.k === 'short')).toEqual([]);
+  });
+  it('หน้าตารางกะ: ปุ่มย้ายเป็นพนักงาน · ช่องวันเริ่ม / วันสุดท้าย · ตารางไม่แสดงคนนอกช่วง · การลา / KPI เฉพาะคนของเดือน', () => {
+    const html = read('team/roster/index.html');
+    expect(html).toContain('onclick="openMove()"');
+    expect(html).toContain('<div class="overlay" id="mv-modal">');
+    expect(html).toContain("if(same){rename(o.name,osNm);o.name=osNm;}");
+    expect(html).toContain("var last=addD(from,-1);if(!o.end||o.end>last)o.end=last;");
+    expect(html).toContain('<input id="em-start" type="date">');
+    expect(html).toContain('<input id="osm-end" type="date">');
+    expect(html).toContain('return RP.on(x,d)&&RP.at(x,d).group===g;');
+    expect(html).toContain("if(!RP.on(p,c))continue;");
+    expect(html).toContain('return RP.during(p,from,to);');
+    expect(read('team/roster/hr.html')).toContain('RP.on(x,d)&&RP.at(x,d).group===g');
+    expect(read('team/roster/roster-week.js')).toContain('RP.on(x, d) && RP.at(x, d).group === g');
   });
 });
