@@ -168,7 +168,6 @@ button.sc-sl{cursor:pointer}
 .pan>h3 span,#a-told>h3 span{font-weight:400;color:var(--wms-muted);font-size:13.5px}.pan>h3 .btn{margin-left:auto}
 .sc-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
 .sc-two>#a-todo:last-child,.sc-two>#a-todo:has(+[hidden]){grid-column:1/-1}
-.sc-tms{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 10px;align-items:center}.sc-tms b{font-size:13px;color:var(--wms-muted)}.sc-tms span{font-weight:600;font-size:14px}.sc-tms .inp{min-width:0}
 #a-todo .tx small{display:block;color:var(--wms-muted);font-size:13px}
 .sc-rw{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 14px;border-bottom:1px solid var(--wms-border);font-size:14px}.sc-rw:last-child{border-bottom:0}
 .sc-rw .tx{flex:1 1 160px;min-width:0}.sc-rw .r{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}

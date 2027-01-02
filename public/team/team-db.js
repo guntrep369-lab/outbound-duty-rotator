@@ -459,6 +459,8 @@
       },
       skillShare: function (token) { return rpc('team_share_skill', { p_token: token == null ? '' : String(token) }); },
       backup: function (token) { return rpc('team_backup', { p_token: token == null ? '' : String(token) }); },
+      /** ค่าตั้งของยิงตรวจอย่างเดียว {conf, rev} ไม่ดึงใบงานทั้งคลัง (หน้าตั้งค่า setup/) */
+      scanState: function () { return rows(c.from('scan_state').select('conf,rev')).then(function (r) { return r[0] || { conf: {}, rev: 0 }; }); },
       /** เรียกฟังก์ชันใน SQL ตรง ๆ (คลังของใช้ — public/team/store/store-db.js) */
       rpc: rpc,
       /** ที่เก็บไฟล์ (รูปส่งมอบด่วน — public/team/pickup/pickup-db.js) · ใช้บัญชีที่ล็อกอินอยู่ สิทธิ์ตาม RLS ของ storage.objects */

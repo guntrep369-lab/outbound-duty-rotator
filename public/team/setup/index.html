@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<!-- โหมดมืด: ตั้งคลาสก่อนหน้าขึ้น ไม่ให้กระพริบขาว (ปุ่มเลือก + ตามเครื่องอยู่ใน team-shell.js · สีอยู่ใน team-dark.css / stats.css) -->
+<script>(function(){try{var t=localStorage.getItem('wms:team:theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('tm-dark')}catch(e){}})()</script>
+<title>ตั้งค่า — Outbound Team</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app-icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app-icon-192.png">
+<link rel="apple-touch-icon" href="../app-icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Outbound">
+<link rel="stylesheet" href="../../wms-theme.css">
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="setup.css">
+<!-- ตั้งค่ารวม — ที่แก้ค่าของทุกหน้าในที่เดียว (หัวหน้า) · ค่ายังเก็บที่เดิมของแต่ละหน้า ไม่มีตารางใหม่
+     ช่องทั้งหมดอยู่ใน setup-core.js · โหลด / บันทึก setup-io.js · หน้าจอ setup-app.js
+     โมดูลใหม่ที่มีค่าต้องตั้ง เพิ่มช่องที่นี่ แล้วปุ่ม ⚙ ในหน้าตัวเองลิงก์มา setup/#หมวด หรือ setup/#หมวด/ช่อง -->
+<script src="../team-shell.js"></script>
+<script src="../team-config.js"></script>
+<script src="../team-db.js"></script>
+<script src="../team-gate.js" data-page="setup"></script>
+<script src="../team-tasks.js"></script>
+<script src="../team-ui.js"></script>
+<link rel="stylesheet" href="../team-dark.css"><!-- โหมดมืด ต้องอยู่หลัง CSS ของหน้า -->
+</head>
+<body data-wms-module="setup">
+
+<div class="wms-shell">
+<div data-team-bar></div>
+<div class="wms-main sx home" id="s-app">
+
+  <header class="mod-head">
+    <button type="button" class="s-back" id="s-back" aria-label="กลับไปรายการตั้งค่า">‹</button>
+    <div class="s-headrow">
+      <div class="mod-title">
+        <div class="ic"><img src="../art/ic-setup.webp" alt="" width="38" height="38" onerror="this.remove()"></div>
+        <div>
+          <h2><span id="s-ttl">ตั้งค่า</span></h2>
+          <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
+          <p>ค่าของทุกหน้าอยู่ที่นี่ที่เดียว แก้หลายเรื่องพร้อมกันแล้วกดบันทึกครั้งเดียว เรื่องที่มีรายการยาว เช่น ตารางกะหรือของรางวัล แก้ในหน้าของมัน มีปุ่มเปิดไปให้</p>
+        </div>
+      </div>
+    </div>
+    <div class="s-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="s-q" type="text" inputmode="search" autocomplete="off" placeholder="หาตั้งค่า เช่น รถ ลิงก์ แต้ม" aria-label="หาตั้งค่า"><button type="button" id="s-qx" aria-label="ล้างคำค้น" hidden>✕</button></div>
+    <span class="s-state" id="s-state" role="status"></span>
+  </header>
+
+  <div class="s-body">
+    <nav class="list" id="s-list" aria-label="หมวดตั้งค่า"></nav>
+    <div class="s-main" id="s-main" role="main" data-main tabindex="-1"></div>
+  </div>
+
+  <div class="save" id="s-bar" hidden><div><b id="s-n" role="status"></b><small id="s-t"></small></div><button type="button" class="btn" id="s-x">ยกเลิก</button><button type="button" class="btn pri" id="s-ok">บันทึก</button></div>
+  <div class="s-toast" id="s-toast" role="status" hidden></div>
+</div>
+</div>
+
+<script src="../../wms-phone.js"></script>
+<script src="../../wms-truck.js"></script>
+<script src="../../wms-pick.js"></script>
+<script src="../../wms-shifts.js"></script>
+<script src="../roster/roster-people.js"></script>
+<script src="../roster/roster-calc.js"></script>
+<script src="../roster/roster-sync.js"></script>
+<script src="../team-sync.js"></script>
+<script src="../scan/scan-core.js"></script>
+<script src="../scan/scan-read.js"></script>
+<script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-db.js"></script>
+<script src="../scan/scan-demo.js"></script>
+<script src="../scan/scan-dev.js"></script>
+<script src="../orders/ord-link.js"></script>
+<script src="../fuel/fuel-db.js"></script>
+<script src="../team-remind.js"></script>
+<script src="../team-push.js"></script>
+<script src="../daily/daily-core.js"></script>
+<script src="../daily/daily-send.js"></script>
+<script src="../skill/skill.js"></script>
+<script src="../skill/shop-db.js"></script>
+<script src="../store/store-db.js"></script>
+<script src="../pickup/pickup-db.js"></script>
+<script src="../shiftlog/shiftlog.js"></script>
+<script src="../shiftlog/request.js"></script>
+<script src="../shiftlog/workload.js"></script>
+<script src="../kpi/kpi.js"></script>
+<script src="setup-core.js"></script>
+<script src="setup-io.js"></script>
+<script src="setup-app.js"></script>
+</body>
+</html>

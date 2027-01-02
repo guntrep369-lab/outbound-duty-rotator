@@ -30,6 +30,7 @@
 <script src="../team-tasks.js"></script><!-- เลขงานหัวหน้าบนเมนู (team-shell.js) -->
 <script src="../team-ui.js"></script>
 <script src="../team-remind.js"></script>
+<script src="../team-push.js"></script>
 <!-- เตือนปิดกะบนมือถือ — ฐานข้อมูล team_remind_cfg / team_plan / team_push_* (supabase/team.sql) · ตัวคิด team-remind.js -->
 <style>
 *{box-sizing:border-box}
@@ -77,8 +78,6 @@ html.tm-dark .inp{color-scheme:dark}
 .when li:last-child{border-bottom:0}
 .when .t{font-weight:700;font-variant-numeric:tabular-nums;min-width:48px}
 .when .d{color:var(--wms-muted);font-size:12.5px;white-space:nowrap}
-/* ตั้งค่า */
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 /* ใครเปิดแล้ว */
 .wrap{overflow:auto;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:10px}
@@ -126,18 +125,8 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
     </div>
 
     <div id="head" hidden>
-      <div class="h3">ตั้งค่า <small>หัวหน้าเท่านั้น · ใส่ 0 = ไม่เตือนเรื่องนั้น</small></div>
-      <div class="box">
-        <div class="form">
-          <label class="lbl">เตือนทุกคนในกะ ก่อนเลิกกี่นาที<input class="inp" id="s-before" type="number" min="0" max="120" step="1" inputmode="numeric"></label>
-          <label class="lbl">เตือนหัวหน้ากะ หลังเลิกกี่นาที (ถ้ายังไม่ปิด)<input class="inp" id="s-lead" type="number" min="0" max="240" step="1" inputmode="numeric"></label>
-          <label class="lbl">ถามทุกคนว่ามี OT ไหม หลังเลิกกี่นาที (คนที่ยังไม่ตอบ)<input class="inp" id="s-ot" type="number" min="0" max="240" step="1" inputmode="numeric"></label>
-        </div>
-        <div class="foot">
-          <button type="button" class="btn pri" id="s-save">บันทึกตั้งค่า</button>
-          <span class="err" id="s-err" role="alert"></span>
-        </div>
-      </div>
+      <div class="box"><p class="note" style="margin-top:0">เตือนก่อนเลิกกี่นาที หลังเลิกกี่นาที และเรื่องอื่นที่เด้งบนมือถือ ตั้งที่หน้าตั้งค่า</p>
+        <div class="foot"><a class="btn pri" id="s-go" href="../setup/#alert">ตั้งค่าเตือนบนมือถือ</a></div></div>
 
       <div class="h3">ใครเปิดรับเตือนแล้ว <small id="s-who-n"></small></div>
       <div class="wrap" id="s-who"></div>
@@ -225,62 +214,23 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 
   function render() {
     $('banner').innerHTML = cfgOk && !CFG ? '<div class="banner">' + (isHead()
-      ? 'ยังไม่เปิดใช้ — ตรวจตัวเลขในตั้งค่าด้านล่าง แล้วกด "บันทึกตั้งค่า" ครั้งแรก ระบบจึงเริ่มเตือน'
+      ? 'ยังไม่เปิดใช้ — กดตั้งค่าเตือนบนมือถือด้านล่าง เปิดเรื่องที่อยากให้เตือน แล้วบันทึก'
       : 'หัวหน้ายังไม่เปิดใช้ — เปิดรับไว้ก่อนได้ พอหัวหน้าเปิดแล้วจะเริ่มเตือนเอง') + '</div>' : '';
     renderWhen();
     $('head').hidden = !isHead();
-    if (isHead()) {
-      var c = CFG || RM.DEF;
-      if (document.activeElement !== $('s-before')) $('s-before').value = c.before_end;
-      if (document.activeElement !== $('s-lead')) $('s-lead').value = c.lead_after;
-      if (document.activeElement !== $('s-ot')) $('s-ot').value = c.ot_after == null ? RM.DEF.ot_after : c.ot_after;
-      renderWho();
-    }
+    if (isHead()) { $('s-go').href = '../setup/' + location.search + '#alert'; renderWho(); }
   }
 
   /* ── เครื่องนี้รับเตือนไหม ── */
   var PUSH = { st: null, dev: null, err: '' };
-  function swReady() {
-    return navigator.serviceWorker.register('../sw.js', { scope: '../' }).then(function () {
-      return Promise.race([navigator.serviceWorker.ready, new Promise(function (ok, no) {
-        setTimeout(function () { no(new Error('เปิดตัวรับเตือนไม่สำเร็จ ลองโหลดหน้าใหม่')); }, 10000);
-      })]);
-    });
-  }
-  function unb64(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
-  function b64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function label() { var ua = navigator.userAgent; return /iphone/i.test(ua) ? 'iPhone' : /ipad/i.test(ua) ? 'iPad' : /android/i.test(ua) ? 'Android' : 'คอมพิวเตอร์'; }
-  async function saveSub(sub) {
-    var j = sub.toJSON ? sub.toJSON() : sub;
-    await api.pushSave({ endpoint: j.endpoint, p256dh: j.keys && j.keys.p256dh, auth: j.keys && j.keys.auth, label: label() });
-  }
-  async function pushOn() {
-    if (G.demo()) { await api.pushSave({}); try { localStorage.setItem(RM.DEMO_PUSH, '1'); } catch (e) {} return; }
-    var sup = RM.support(false);
-    if (sup !== 'ok') throw new Error(sup === 'denied' ? 'เครื่องนี้ปิดเตือนของแอปไว้ — เปิดในการตั้งค่าเบราว์เซอร์ก่อน' : 'เครื่องนี้รับเตือนไม่ได้');
-    var key = await api.pushKey();
-    if (!key) throw new Error('ระบบส่งเตือนยังตั้งค่าไม่เสร็จ — บอกหัวหน้า');
-    var perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'ถูกปิดเตือนไว้ — เปิดในการตั้งค่าเบราว์เซอร์ก่อน' : 'ยังไม่ได้กดอนุญาต');
-    var reg = await swReady(), sub = await reg.pushManager.getSubscription();
-    if (sub && sub.options && sub.options.applicationServerKey && b64(sub.options.applicationServerKey) !== key) { await sub.unsubscribe(); sub = null; }
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
-    await saveSub(sub);
-  }
-  async function pushOff() {
-    if (G.demo()) { try { localStorage.removeItem(RM.DEMO_PUSH); } catch (e) {} await api.pushDelete(''); return; }
-    var sub = await RM.device(false, '../');
-    if (!sub || !sub.endpoint) return;
-    var ep = sub.endpoint;
-    await sub.unsubscribe();
-    await api.pushDelete(ep);
-  }
+  /* เปิด / ปิดจริงอยู่ใน team-push.js (หน้าตั้งค่าใช้ตัวเดียวกัน) */
+  function push() { return TeamPush.create(api, G.demo()); }
   async function pushLoad() {
     try {
       PUSH.st = await api.pushStatus();
       PUSH.dev = await RM.device(G.demo(), '../');
       // เครื่องนี้สมัครไว้แล้ว แต่ฐานไม่มี (ล้างไปเพราะส่งไม่ถึง 5 ครั้ง / เปลี่ยนบัญชี) — ส่งขึ้นใหม่เงียบ ๆ
-      if (PUSH.dev && PUSH.dev.endpoint && PUSH.st && !PUSH.st.devices) { await saveSub(PUSH.dev); PUSH.st = await api.pushStatus(); }
+      if (PUSH.dev && PUSH.dev.endpoint && PUSH.st && !PUSH.st.devices) { await push().save(PUSH.dev); PUSH.st = await api.pushStatus(); }
     } catch (e) { PUSH.err = errText(e); }
     renderPush();
   }
@@ -303,8 +253,8 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
     PUSH.err = '';
     busy(b, async function () {
       try {
-        if (b.id === 'push-on') { await pushOn(); toast('✓ เปิดรับเตือนแล้ว'); }
-        else if (b.id === 'push-off') { await pushOff(); toast('ปิดเตือนในเครื่องนี้แล้ว'); }
+        if (b.id === 'push-on') { await push().on(); toast('✓ เปิดรับเตือนแล้ว'); }
+        else if (b.id === 'push-off') { await push().off(); toast('ปิดเตือนในเครื่องนี้แล้ว'); }
         else if (b.id === 'push-test') {
           var ok = await api.pushTest();
           toast(ok ? (G.demo() ? 'โหมดซ้อม — ไม่ส่งจริง' : 'ส่งแล้ว — รอสักครู่ เดี๋ยวเด้ง') : 'เครื่องของคุณยังไม่ได้เปิดรับ', !ok);
@@ -315,20 +265,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
     });
   });
 
-  /* ── ตั้งค่า + ใครเปิดแล้ว (หัวหน้า) ── */
-  $('s-save').addEventListener('click', function () {
-    var b = this, p = {}, f = [['s-before', 'before_end', 120], ['s-lead', 'lead_after', 240], ['s-ot', 'ot_after', 240]];
-    $('s-err').textContent = '';
-    for (var i = 0; i < f.length; i++) {
-      var el = $(f[i][0]), v = el.value === '' ? NaN : Number(el.value);
-      if (!(v >= 0 && v <= f[i][2]) || Math.round(v) !== v) { $('s-err').textContent = '⚠ ' + el.parentNode.firstChild.textContent.trim() + ' ต้องเป็นเลขเต็ม 0–' + f[i][2]; el.focus(); return; }
-      p[f[i][1]] = v;
-    }
-    busy(b, async function () {
-      try { CFG = await api.set(p); toast('✓ บันทึกตั้งค่าแล้ว'); render(); }
-      catch (x) { $('s-err').textContent = '⚠ ' + errText(x); }
-    });
-  });
+  /* ── ใครเปิดแล้ว (หัวหน้า) — เวลาเตือนตั้งที่หน้าตั้งค่า ── */
   var whoBusy = false;
   async function renderWho() {
     if (!isHead() || whoBusy) return;

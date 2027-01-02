@@ -49,6 +49,7 @@
     const bad = (e) => fail(e.message || 'ส่งคลิปไม่สำเร็จ', String(e.statusCode || e.status || ''));
     return {
       mode: 'live',
+      peek: () => { if (!team.scanState) throw fail('ตัวเชื่อมแอปทีมรุ่นเก่า รีเฟรชหน้านี้'); return team.scanState(); },
       sync: (rev, ev) => rpc('scan_sync', { p_rev: rev || 0, p_ev: ev || [] }),
       load: (p, rev) => rpc('scan_load', { p, p_rev: rev || 0 }),
       ok: (k, v, rev) => rpc('scan_ok', { p_k: k, p_v: v || '', p_rev: rev || 0 }),
@@ -601,6 +602,7 @@
         } catch (e) { S = was; throw e; }
         keep(); fire(); return Object.assign(delta(rev), { sum });
       },
+      peek: async function () { await member(); read(); return { conf: clone(S.conf), rev: S.rev }; },
       conf: async function (p, rev) {
         const m = await member(); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501');
         if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('ข้อมูลไม่ครบ');

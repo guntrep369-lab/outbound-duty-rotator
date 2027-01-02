@@ -257,7 +257,6 @@ button.fp-d{cursor:pointer}
   .seg{border-radius:11px} .seg button{min-height:44px;font-size:14px;padding:5px 13px}
   .rv{padding:10px 12px;font-size:14px} .rv .w{min-width:160px}
   .fx{gap:8px} .fx button{min-height:40px;font-size:13.5px;padding:4px 13px}
-  .lbl.gps{grid-column:1/-1} .lbl.gps .btn{width:48px;justify-content:center}
   .cy b{flex:none} .cy .ib{width:44px;height:44px;border-radius:12px}
   .sheet .fd-prev{border:0;border-radius:0;padding:0;margin:0 -16px;max-height:none}                /* ใบลงเวลาพอดีความกว้างจอ (ตอนพิมพ์ยังเป็น A4 เต็ม) */
   .sheet .fd-prev .fd{width:188mm;min-height:0;padding:6mm 4mm;zoom:.54;box-shadow:none}
@@ -842,7 +841,7 @@ button.fp-d{cursor:pointer}
     var sd = pick.filter(function (r) { return r.spot; }).length;
     if (pick.length && sd < pick.length) warn.push(tag('warn', 'เทียบสลิป ' + sd + '/' + pick.length) + ' สุ่มเทียบสลิปในแท็บภาพรวมก่อนเซ็น');
     if (pick.some(function (r) { return r.spot === 'diff'; })) warn.push(tag('bad', 'มีวันไม่ตรงสลิป') + ' แก้เวลาตามสลิปก่อนพิมพ์');
-    if (!L.cfg.head_ob || !L.cfg.head_tp || !L.cfg.station) warn.push(tag('mute', 'ยังไม่ครบ') + ' ชื่อปั๊ม / ชื่อหัวหน้าสองฝ่ายบนเอกสาร — ตั้งใน ⚙ ตั้งค่า');
+    if (!L.cfg.head_ob || !L.cfg.head_tp || !L.cfg.station) warn.push(tag('mute', 'ยังไม่ครบ') + ' ชื่อปั๊ม / ชื่อหัวหน้าสองฝ่ายบนเอกสาร — <a href="../setup/' + esc(location.search) + '#fuel">ไปตั้ง</a>');
     var list = T.list.filter(function (x) { return x.n || x.active; });
     var rows = list.map(function (x) {
       var p = person(x.emp) || {}, m = F.money(x.n, rate);
@@ -881,43 +880,11 @@ button.fp-d{cursor:pointer}
   function printDocs(emps, recs, log, when) { FuelDoc.print(emps.map(function (e) { return docHtml(e, recs, log, when); })); }
 
   /* ════════ ตั้งค่า (หัวหน้า) ════════ */
-  var SET_F = [
-    ['ปั๊ม / คลัง', [['station', 'ชื่อปั๊ม (บนเอกสาร)', 'text', 'ไม่เกิน 80 ตัว'], ['st', 'พิกัดปั๊ม', 'gps', 'ยืนที่ปั๊มแล้วกด 📍 · ว่าง = ไม่เช็คระยะ'],
-      ['wh', 'พิกัดคลัง', 'gps', 'ยืนที่คลังแล้วกด 📍'], ['radius', 'ห่างเกินนี้ = นอกพื้นที่ (เมตร)', 'number', '10–5000 · ปกติ 300']]],
-    ['เวลา', [['open_at', 'เปิดให้กดถึงปั๊ม', 'time', 'ก่อนนี้กดไม่ได้'], ['late_at', 'ถึงปั๊มหลังนี้ = เกินเวลา', 'time', 'น้องต้องบอกเหตุผล'], ['back_at', 'กลับคลังหลังนี้ = เกินเวลา', 'time', 'น้องต้องบอกเหตุผล']]],
-    ['รอบ / ส่ง HR', [['end_day', 'วันปิดรอบ', 'number', '1–28 · ปกติ 20 (รอบ 21–20)'], ['due_day', 'วันส่ง HR', 'number', '1–28 · ปกติ 22'], ['due_at', 'ส่งก่อนเวลา', 'time', 'ปกติ 12:00'],
-      ['due_shift', 'วันส่งตรงวันหยุด', 'shift', 'ส. อา. / วันหยุดในตารางกะ']]],
-    ['เอกสาร', [['company', 'ชื่อบริษัท', 'text', 'ไม่เกิน 120 ตัว'], ['head_ob', 'หัวหน้า Outbound (เซ็น)', 'text', ''], ['head_tp', 'หัวหน้า Transport (เซ็น)', 'text', ''],
-      ['rate', 'ค่าเดินทางต่อวัน (บาท)', 'number', 'ว่าง = เอกสารแสดงแค่จำนวนวัน']]],
-    ['🔔 เตือนบนมือถือ <span class="muted" style="font-weight:400;font-size:12px">ลบเวลาออก = ไม่เตือนเรื่องนั้น · เตือนเฉพาะคนที่ "ใช้งาน" และเปิดรับเตือนในมือถือแล้ว · เรื่องละครั้งต่อวัน</span>',
-      [['rm_arr', 'เวรยังไม่กดถึงปั๊ม', 'time', 'เตือนคนประจำที่เข้ากะ (ไม่มีคนประจำ = คนสำรอง) · มีคนกดแล้วไม่เตือน'],
-        ['rm_ret', 'ยังไม่กดกลับคลัง', 'time', 'เตือนคนที่กดถึงปั๊มแล้วแต่ยังไม่กดกลับ'],
-        ['rm_none', 'ยังไม่มีใครไปเติม', 'time', 'เตือนหัวหน้ากะที่เข้ากะนั้น + หัวหน้า'],
-        ['rm_hr', 'ก่อนวันส่ง HR 1 วันทำการ', 'time', 'เตือนหัวหน้า + คนตรวจ · บอกจำนวนที่ยังรอตรวจ']], pushWhoHtml],
-  ];
-  var CFG_KEYS = ['station', 'st_lat', 'st_lng', 'wh_lat', 'wh_lng', 'radius', 'open_at', 'late_at', 'back_at', 'end_day', 'due_day', 'due_at', 'due_shift',
-    'company', 'head_ob', 'head_tp', 'rate', 'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'];
   var PEOPLE_EDIT = null;
   function renderSet() {
-    var c = L.cfg, h = '<div class="box"><div class="h3" style="margin-top:0">⚙ ค่าตั้งค่า <span class="sp"></span>' + (c.by ? '<span class="muted" style="font-weight:400;font-size:12px">แก้ล่าสุด ' + esc(c.by) + '</span>' : '') + '</div>';
-    SET_F.forEach(function (g) {
-      h += '<div style="font-weight:700;font-size:13px;margin:12px 0 6px">' + g[0] + '</div><div class="form">';
-      g[1].forEach(function (f) {
-        var k = f[0], v = c[k];
-        if (f[2] === 'gps') {
-          h += '<label class="lbl gps">' + f[1] + '<span style="display:flex;gap:6px"><input class="inp" name="' + k + '_lat" inputmode="decimal" placeholder="ละติจูด" value="' + esc(c[k + '_lat'] == null ? '' : c[k + '_lat']) + '">' +
-            '<input class="inp" name="' + k + '_lng" inputmode="decimal" placeholder="ลองจิจูด" value="' + esc(c[k + '_lng'] == null ? '' : c[k + '_lng']) + '">' +
-            '<button type="button" class="btn" data-here="' + k + '" title="ใช้ตำแหน่งตอนนี้">📍</button></span><small>' + f[3] + '</small></label>';
-        } else if (f[2] === 'shift') {
-          h += '<label class="lbl">' + f[1] + '<select class="inp" name="' + k + '"><option value="next"' + (v === 'next' ? ' selected' : '') + '>เลื่อนไปวันทำการถัดไป</option><option value="prev"' + (v === 'prev' ? ' selected' : '') + '>ส่งวันทำการก่อนหน้า</option></select><small>' + f[3] + '</small></label>';
-        } else {
-          h += '<label class="lbl">' + f[1] + '<input class="inp" name="' + k + '" type="' + (f[2] === 'number' ? 'text' : f[2]) + '"' + (f[2] === 'number' ? ' inputmode="decimal"' : '') + ' value="' + esc(v == null ? '' : v) + '"><small>' + f[3] + '</small></label>';
-        }
-      });
-      h += '</div>' + (g[2] ? g[2]() : '');
-    });
-    h += '<div class="err" id="s-err"></div><div class="bar" style="margin:6px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="cfg">บันทึกค่าตั้งค่า</button></div></div>';
-    h += peopleHtml() + bossHtml() +
+    var h = '<div class="box"><div class="h3" style="margin-top:0">⚙ ค่าตั้งค่า</div><p class="note" style="margin-top:0">ปั๊ม เวลา รอบส่ง HR คนตรวจ และเตือนบนมือถือ ตั้งที่หน้าตั้งค่า</p>' +
+      '<a class="btn pri" href="../setup/' + esc(location.search) + '#fuel">ตั้งค่าเติมน้ำมัน</a> <a class="btn" href="../setup/' + esc(location.search) + '#people">คนตรวจ</a> <a class="btn" href="../setup/' + esc(location.search) + '#alert">เตือนบนมือถือ</a></div>';
+    h += peopleHtml() +
       '<div class="box"><div class="h3" style="margin-top:0">📥 ยกข้อมูลจากชีตเดิม</div><p class="note" style="margin-top:0">ชีต Google เดิม (แอปเติมน้ำมันรุ่นแรก) → แท็บ CheckIns → ไฟล์ › ดาวน์โหลด › CSV แล้วเลือกไฟล์ที่นี่เลย <b>ไม่ต้องเปิดใน Excel</b> (Excel แสดงภาษาไทยเพี้ยน ถ้ากดบันทึกจะเสียจริง) · ' +
       'จับคู่คนด้วยรหัสพนักงาน / ชื่อ-สกุลในรายชื่อข้างบน — <b>ใส่รหัสให้ครบทุกคน</b> (ช่อง "ไปแทน" ในชีตเดิมเป็นรหัส) · ประจำ / สำรองต้องตรงกับที่ไปจริง · ' +
       'ยังไม่เปิดใช้ ให้เอาติ๊ก "ใช้งาน" ออกได้ ยกได้เหมือนกัน · วันที่มีรายการอยู่แล้วข้าม ไม่ทับ · ยกซ้ำได้</p>' +
@@ -962,55 +929,19 @@ button.fp-d{cursor:pointer}
       'ไม่ล็อก — คนในรายชื่อกดจากหน้านี้ได้ทุกวัน · คนที่มีรายการแล้วเอาออกไม่ได้ ให้ปิดใช้งานแทน</p></div>';
     return h;
   }
-  function bossHtml() {
-    var ids = (L.boss || []).map(function (b) { return b.user_id; });
-    var ms = (UI.members || []).filter(function (m) { return m.active && (m.role === 'lead' || m.role === 'viewer'); });
-    return '<div class="box"><div class="h3" style="margin-top:0">🔍 คนตรวจเติมน้ำมัน <span class="muted" style="font-weight:400;font-size:12px">หัวหน้าตรวจได้อยู่แล้ว · เพิ่มหัวหน้ากะ / ผู้ดู (เช่น หัวหน้า Transport) ให้ตรวจ แก้ เทียบสลิป พิมพ์เอกสารได้</span></div>' +
-      (ms.length ? '<div class="chips" id="s-boss">' + ms.map(function (m) {
-        return '<label class="chip' + (ids.indexOf(m.user_id) >= 0 ? ' on' : '') + '" style="cursor:pointer"><input type="checkbox" value="' + esc(m.user_id) + '"' + (ids.indexOf(m.user_id) >= 0 ? ' checked' : '') + ' style="display:none">' +
-          esc(m.name) + ' <small style="opacity:.75">' + esc(m.role === 'lead' ? 'หัวหน้ากะ' : 'ผู้ดู') + '</small></label>';
-      }).join('') + '</div><div class="bar" style="margin:10px 0 0"><span class="sp"></span><button type="button" class="btn pri" data-s="boss">บันทึกคนตรวจ</button></div>'
-        : '<p class="note">ยังไม่มีหัวหน้ากะ / ผู้ดูในทีม — ให้หัวหน้า Transport สมัครแอปทีม แล้วอนุมัติเป็น "ผู้ดู" ในหน้าสมาชิกทีม</p>') + '</div>';
-  }
   $('s-body').addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 's-padd' && t.value) { PEOPLE_EDIT.push({ emp: t.value, kind: 'main', fname: '', code: '', pos: '', active: true }); renderSet(); return; }
     if (t.hasAttribute('data-pi')) { var p = PEOPLE_EDIT[+t.getAttribute('data-pi')], k = t.getAttribute('data-pk'); p[k] = k === 'active' ? t.checked : t.value; if (k === 'active') t.closest('tr').classList.toggle('off', !t.checked); }
-    if (t.closest('#s-boss') && t.type === 'checkbox') t.closest('label').classList.toggle('on', t.checked);
   });
   $('s-body').addEventListener('input', function (e) { var t = e.target; if (t.hasAttribute('data-pi') && t.type !== 'checkbox') PEOPLE_EDIT[+t.getAttribute('data-pi')][t.getAttribute('data-pk')] = t.value; });
   $('s-body').addEventListener('click', function (e) {
     var d = e.target.closest('[data-pdel]');
     if (d) { PEOPLE_EDIT.splice(+d.getAttribute('data-pdel'), 1); renderSet(); return; }
-    var hb = e.target.closest('[data-here]');
-    if (hb) {
-      var k = hb.getAttribute('data-here');
-      if (!navigator.geolocation) return toast('เครื่องนี้หาตำแหน่งไม่ได้', true);
-      hb.disabled = true; hb.textContent = '…';
-      navigator.geolocation.getCurrentPosition(function (p) {
-        $('s-body').querySelector('[name="' + k + '_lat"]').value = p.coords.latitude.toFixed(6);
-        $('s-body').querySelector('[name="' + k + '_lng"]').value = p.coords.longitude.toFixed(6);
-        hb.disabled = false; hb.textContent = '📍'; toast('ได้ตำแหน่งแล้ว ±' + Math.round(p.coords.accuracy) + ' ม. — กดบันทึกค่าตั้งค่า');
-      }, function () { hb.disabled = false; hb.textContent = '📍'; toast('หาตำแหน่งไม่ได้ — อนุญาตตำแหน่งให้เบราว์เซอร์ก่อน', true); }, { enableHighAccuracy: true, timeout: 15000 });
-      return;
-    }
     var b = e.target.closest('[data-s]'); if (!b) return;
     var a = b.getAttribute('data-s');
-    if (a === 'cfg') return busy(b, async function () {
-      var o = {}, B = $('s-body');
-      CFG_KEYS.forEach(function (k) {
-        var v = B.querySelector('[name="' + k + '"]').value.trim();
-        o[k] = /_lat$|_lng$|^rate$/.test(k) ? (v === '' ? null : v.replace(/,/g, '')) : v;
-      });
-      try { await api.cfgSave(o); } catch (x) { $('s-err').textContent = '⚠ ' + errText(x); throw x; }
-      $('s-err').textContent = ''; toast('✓ บันทึกค่าตั้งค่าแล้ว'); cyc = null; await load();
-    });
     if (a === 'people') return busy(b, async function () { await api.peopleSave(PEOPLE_EDIT); PEOPLE_EDIT = null; toast('✓ บันทึกรายชื่อแล้ว'); await load(); });
     if (a === 'preset') { PEOPLE_EDIT = null; renderSet(); return; }
-    if (a === 'boss') return busy(b, async function () {
-      var ids = [].map.call($('s-boss').querySelectorAll('input:checked'), function (i) { return i.value; });
-      await api.bossSave(ids); toast('✓ บันทึกคนตรวจแล้ว'); await load();
-    });
     if (a === 'import') return $('f-import').click();
     if (a === 'restore') return $('f-restore').click();
     if (a === 'export') return busy(b, async function () {
@@ -1020,37 +951,22 @@ button.fp-d{cursor:pointer}
       toast('✓ ดาวน์โหลดแล้ว (' + rows.length + ' ก้อน)');
     });
   });
-  async function members() { try { UI.members = await team.members(); } catch (e) { UI.members = []; } if (UI.tab === 'set') renderSet(); }
 
-  /* ── เตือนบนมือถือ: คนในรายชื่อที่เครื่องนี้ยังไม่เปิดรับ = ชวนเปิด · หัวหน้าเห็นว่าใครเปิดแล้ว (ไม่เกินนาทีละครั้ง) ── */
-  var PUSH = { ask: false, who: null, at: 0 };
+  /* ── เตือนบนมือถือ: คนในรายชื่อที่เครื่องนี้ยังไม่เปิดรับ = ชวนเปิด (ไม่เกินนาทีละครั้ง) ── */
+  var PUSH = { ask: false, at: 0 };
   async function pushCheck() {
     var RM = window.TeamRemind;
     if (!RM || !team || !L || Date.now() - PUSH.at < 60000) return;
     PUSH.at = Date.now();
-    var demo = team.mode === 'demo', p = L.me.fuel, ask = false, who = PUSH.who;
+    var demo = team.mode === 'demo', p = L.me.fuel, ask = false;
     try {
       var sup = RM.support(demo);
       if (p && p.active && (sup === 'ok' || sup === 'ios-install')) ask = !(await RM.device(demo, '../'));
     } catch (e) { ask = false; }
-    if (isHead()) { try { who = await RM.open(team).pushWho(); } catch (e) { who = null; } }
-    if (ask !== PUSH.ask || JSON.stringify(who) !== JSON.stringify(PUSH.who)) { PUSH.ask = ask; PUSH.who = who; if (!dlg.open) render(); }
+    if (ask !== PUSH.ask) { PUSH.ask = ask; if (!dlg.open) render(); }
   }
   function pushAsk() {
     return PUSH.ask ? '<a class="rm-ask" href="../remind/' + esc(location.search) + '">🔔 เปิดเตือนบนมือถือ — จะได้ไม่ลืมกดถึงปั๊ม / กลับคลัง</a>' : '';
-  }
-  /** ในตั้งค่า: คนในรายชื่อที่ใช้งานอยู่ เปิดรับเตือนในมือถือแล้วหรือยัง */
-  function pushWhoHtml() {
-    if (!PUSH.who || !UI.members) return '';
-    var on = [], off = [], none = [];
-    L.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
-      var m = UI.members.filter(function (x) { return x.emp === p.emp && x.active; })[0], nk = esc(nick(p.emp) || p.emp);
-      if (!m) none.push(nk); else if (PUSH.who[m.user_id] > 0) on.push(nk); else off.push(nk);
-    });
-    if (!on.length && !off.length && !none.length) return '<p class="note" style="margin:2px 0 0">ยังไม่มีใครในรายชื่อเปิดใช้งาน — ยังไม่เตือนใคร</p>';
-    return '<p class="note" style="margin:2px 0 0">เปิดรับเตือนในมือถือแล้ว: ' + (on.join(' · ') || '—') +
-      (off.length ? ' · <b>ยังไม่เปิด: ' + off.join(' · ') + '</b> (ให้เข้าเมนู 🔔 เตือนปิดกะ แล้วกด "เปิดรับเตือนในเครื่องนี้")' : '') +
-      (none.length ? ' · ไม่มีบัญชีในแอป (ไม่ได้รับเตือน): ' + none.join(' · ') : '') + '</p>';
   }
 
   /* ── ยกข้อมูลจากชีตเดิม (CSV ของแท็บ CheckIns) — อ่าน / ตรวจทุกแถวใน TeamFuel.oldImport ก่อนส่ง ── */
@@ -1147,7 +1063,6 @@ button.fp-d{cursor:pointer}
     }
     await load();
     route();
-    if (role === 'head') members();
     pushCheck();
     if (api.onChange) api.onChange(function () { clearTimeout(reloadT); reloadT = setTimeout(reload, 700); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden && L) { reload(); pushCheck(); if (sync) sync.poll(); } });

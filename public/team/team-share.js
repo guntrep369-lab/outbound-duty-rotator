@@ -1,7 +1,7 @@
 /**
  * @file team-share.js — หน้าให้คนนอก (roster/hr.html, shiftlog/logis.html, skill/view.html) อ่านจากแอปทีม
  *
- * คนนอกไม่มีบัญชีทีม จึงเรียกฟังก์ชันในฐานตรง ๆ ด้วยรหัสที่หัวหน้าตั้งไว้ (แท็บตั้งค่าในแอปทีม)
+ * คนนอกไม่มีบัญชีทีม จึงเรียกฟังก์ชันในฐานตรง ๆ ด้วยรหัสที่หัวหน้าตั้งไว้ (หน้าตั้งค่าในแอปทีม)
  *   team_share_hr(p_token)    → {app:'roster', hr:true, at, data}        ตารางกะแบบ HR (ไม่มี KPI / สมุดกะ)
  *   team_share_logis(p_token) → {app:'roster', view:true, at, shiftDefs, items}  ออเดอร์ติดปัญหา
  *   team_share_skill(p_token) → {app:'skill', at, people, cfg, log}          พาสปอร์ตทักษะของน้อง

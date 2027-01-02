@@ -88,11 +88,12 @@ describe('หน้าในแอปทีม', () => {
 
   it('แอปทีมพากลับหน้าที่มา (?next=) เฉพาะหน้าในแอปทีม (ตารางกะ สมุดกะ พาสปอร์ตทักษะ เช็คอิน) · มีแท็บตั้งค่า ยกข้อมูล + รหัสหน้าคนนอก', () => {
     const html = read('team/index.html');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|stats|kpi|logis|truck|send|tell)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|stats|kpi|logis|truck|setup|send|tell)(?:&|$)/');
     expect(html).toContain('id="t-setup"');
     expect(html).toContain("op: 'load', token: sh.token");
     expect(html).toContain('teamSync().importData(data');
-    expect(html).toContain('db.shareSet(x.kind, code)');
+    // ลิงก์ให้คนนอกย้ายไปหน้าตั้งค่า — หน้านี้อ่านสถานะอย่างเดียว
+    expect(html).not.toContain('id="share-tb"'); expect(html).toContain('db.shareState()'); expect(read('team/setup/setup-io.js')).toContain('shareSet(');
     for (const f of ['team-config.js', 'team-db.js', '../wms-settings.js', '../wms-gas.js', 'roster/roster-sync.js', 'team-sync.js']) {
       expect(html).toContain(`<script src="${f}"></script>`);
     }
@@ -100,8 +101,7 @@ describe('หน้าในแอปทีม', () => {
     expect(html).toContain('data-go="roster" href="roster/"');
     expect(html).toContain('data-go="shiftlog" href="shiftlog/"');
     expect(html).toContain("({ send: 'files', tell: 'orders', logis: 'orders', truck: 'orders' }[nx[1]] || nx[1]) + '/' + Q + at");
-    expect(html).toContain("page: 'roster/hr.html'");
-    expect(html).toContain("page: 'shiftlog/logis.html'");
+    const links = read('team/setup/setup-core.js'); expect(links).toContain("page: 'roster/hr.html'"); expect(links).toContain("page: 'shiftlog/logis.html'");
     expect(html).not.toMatch(/['"]\.\.\/(roster|shiftlog)\//);
   });
 });
@@ -171,7 +171,9 @@ describe('ตารางกะ / สมุดกะ แยกเป็นแอ
     expect(read('team/roster/index.html')).toContain("var HR_KEY='wms:team:hrCode';");
     expect(read('team/shiftlog/index.html')).toContain("var VIEW_KEY='wms:team:logisCode';");
     const app = read('team/index.html');
-    expect(app).toContain("var CODE_KEY = { hr: 'wms:team:hrCode', logis: 'wms:team:logisCode', skill: 'wms:team:skillCode' };");
+    // ลิงก์ให้คนนอกสร้างที่หน้าตั้งค่า เก็บรหัสใต้คีย์เดียวกับที่ปุ่ม 🔗 อ่าน
+    const core = read('team/setup/setup-core.js');
+    for (const k of ['hrCode', 'logisCode', 'skillCode']) expect(core).toContain("'" + k + "'");
     // ยกจาก "เครื่องนี้" = ตารางกะที่ WMS เดิมเก็บในเครื่อง · ยกเสร็จเก็บลงที่ของแอปทีม
     expect(app).toContain("var STORE_KEY = 'wms:team:roster', OLD_KEY = 'wms:roster'");
     expect(app).toContain('function localData() { return readKey(OLD_KEY); }');
@@ -330,14 +332,14 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect(h).not.toContain('data-mod="setup"');
     expect(h).not.toContain('sysbar-user');
     const head = S.html({ base: BASE, q: '', active: 'shiftlog', head: true });
-    expect(head).toContain('href="' + BASE + '#setup" data-mod="setup"');
+    expect(head).toContain('href="' + BASE + 'setup/" data-mod="setup"');
   });
 
-  it('หน้าแรกแอปทีม: ภาพรวม / ทีม / ตั้งค่า เป็นแท็บในหน้า (#) ตารางกะ / สมุดกะ เป็นหน้าใหม่', () => {
+  it('หน้าแรกแอปทีม: ภาพรวม / ทีม เป็นแท็บในหน้า (#) ตารางกะ / สมุดกะ / ตั้งค่า เป็นหน้าใหม่', () => {
     const { S } = shell();
     const h = S.html({ base: BASE, q: '?team=demo', active: 'team', inPage: true, head: true });
     expect(h).toContain('href="#home" data-mod="home"');
-    expect(h).toContain('href="#setup" data-mod="setup"');
+    expect(h).toContain('href="' + BASE + 'setup/?team=demo" data-mod="setup"');
     expect(h).toContain('<a class="sysmod active" aria-current="page" data-mod="team"');
     expect(h).toContain('href="' + BASE + 'roster/?team=demo"');
   });
@@ -430,13 +432,13 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     const s = S.sheetHtml({ base: BASE, q: '', active: 'home', inPage: true, name: 'ก้อง<b>', roleLabel: 'หัวหน้ากะ', role: 'lead', demo: true, onSignOut() {} });
     expect(s).toContain('<b>ก้อง&lt;b&gt;</b><small>หัวหน้ากะ</small>');
     expect(s).toContain('href="#team" data-tsh="go"');
-    expect(s).not.toContain('#setup');
+    expect(s).not.toContain('setup/');
     expect(s).toContain('data-tsh="install"');
     expect(s).toContain('data-tsh="out"');
     expect(s).toContain('>โหมดซ้อม</span>');
     expect(s).toContain('aria-label="ปิดเมนู"');
     const head = S.sheetHtml({ base: BASE, q: '?team=demo', active: 'roster', head: true, requests: 4 });
-    expect(head).toContain('href="' + BASE + '?team=demo#setup" data-tsh="go"');
+    expect(head).toContain('href="' + BASE + 'setup/?team=demo" data-tsh="go"');
     expect(head).toMatch(/#team" data-tsh="go">.*?<b class="tsh-badge">4<\/b><\/a>/);
     expect(head).toContain('href="' + BASE + 'roster/?team=demo" data-tsh="go" aria-current="page"');
     expect(head).not.toContain('data-tsh="out"');
@@ -472,7 +474,7 @@ describe('หน้าตาแบบโปรแกรมบนคอม เห
     expect([...sheet.matchAll(/<\/i><span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['ออเดอร์', 'วางไฟล์']);
     for (const h of [side, tabs, sheet]) {
       expect(h).toContain('href="' + BASE + 'orders/?team=demo"'); expect(h).toContain('href="' + BASE + 'files/?team=demo"');
-      expect(h).not.toMatch(/scan\/|roster\/|shiftlog\/|store\/|fuel\/|skill\/|pickup\/|remind\/|announce\/|#team|#setup|#tasks|tsh-badge/);
+      expect(h).not.toMatch(/scan\/|roster\/|shiftlog\/|store\/|fuel\/|skill\/|pickup\/|remind\/|announce\/|setup\/|#team|#setup|#tasks|tsh-badge/);
     }
     expect(mods([])).toEqual([]); expect(mods(['stat'])).toEqual(['orders']); expect(mods(['tell'])).toEqual(['orders']); expect(mods(['truck'])).toEqual(['orders']); expect(mods(['tag'])).toEqual(['orders', 'files']); expect(mods(['pick'])).toEqual(['pick']); expect(mods(['stat', 'send', 'pick'])).toEqual(['orders', 'files', 'pick']);
     for (const m of S.sheetHtml({ ...o, menus: ['send', 'tag', 'truck', 'tell', 'stat', 'pick'] }).matchAll(/class="tsh-ic"><img src="[^"]*\/art\/([^"]+)"/g)) expect(fs.existsSync(path.resolve(__dirname, '../../public/team/art', m[1])), m[1]).toBe(true);
@@ -608,12 +610,12 @@ describe('โหมดมืด — อัตโนมัติ / สว่า�
       for (const one of splitTop(sel)) expect(one.trim(), one).toMatch(/^html\.tm-dark\b/);
       if (/td|\.c[A-Z]/.test(sel) && /background:/.test(body)) expect(body, sel).not.toMatch(/background:rgba/);
     }
-    // ใช้แค่ 19 หน้าของแอปทีม (สถิติยอดส่ง ภาพรวม ออเดอร์ วางไฟล์ หยิบของ ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
+    // ใช้แค่ 20 หน้าของแอปทีม (ตั้งค่า สถิติยอดส่ง ภาพรวม ออเดอร์ วางไฟล์ หยิบของ ประกาศทีม หน้าแรก ตารางกะ สมุดกะ คลังของใช้ พาสปอร์ตทักษะ ร้านแลกแต้ม เตือนปิดกะ เติมน้ำมัน ส่งมอบด่วน ยิงตรวจสินค้า) — หน้า WMS / HR / Logis / หน้าน้อง ไม่โหลด
     const used = [];
     for (const f of fs.readdirSync(path.resolve(__dirname, '../../public/team'), { recursive: true })) {
       if (String(f).endsWith('.html') && read('team/' + String(f).replace(/\\/g, '/')).includes('team-dark.css')) used.push(String(f).replace(/\\/g, '/'));
     }
-    expect(used.sort()).toEqual(['announce/index.html', 'daily/index.html', 'dash/index.html', 'files/index.html', 'fuel/index.html', 'index.html', 'items/index.html', 'kpi/index.html', 'orders/index.html', 'pick/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'stats/index.html', 'store/index.html']);
+    expect(used.sort()).toEqual(['announce/index.html', 'daily/index.html', 'dash/index.html', 'files/index.html', 'fuel/index.html', 'index.html', 'items/index.html', 'kpi/index.html', 'orders/index.html', 'pick/index.html', 'pickup/index.html', 'remind/index.html', 'roster/index.html', 'scan/index.html', 'setup/index.html', 'shiftlog/index.html', 'skill/index.html', 'skill/shop.html', 'stats/index.html', 'store/index.html']);
   });
 
   it('จุดสีในคำอธิบายตารางกะใช้คลาสเดียวกับช่อง (ไม่มีสีตายตัว) — โหมดมืดเปลี่ยนตามช่อง', () => {

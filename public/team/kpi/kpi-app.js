@@ -166,32 +166,6 @@
     } catch (e) { bad(errText(e)); }
   }
 
-  /* ตั้งเป้า */
-  function why() {
-    var best = null, l = C.late(c.D, '', C.tg(c.t, 'load', c.m)), r = c.R[c.m];
-    c.MS.forEach(function (m) { if (c.R[m].n >= C.FEW && (!best || c.R[m].fit > c.R[best].fit)) best = m; });
-    return { fit: best ? C.name(best) + ' ทำได้ดีสุด ' + nf(c.R[best].fit) : '', load: l.of ? 'เกินนี้เลิกช้า ' + l.late + ' จาก ' + l.of + ' คืน' : '', fin: r.fin === null ? '' : C.name(c.m) + ' ทำได้ ' + nf(r.fin), ot: '8 ชม. เท่ากับ 1 คนทำงาน 1 วัน', ont: 'คลังกลุ่มบนสุด 20% ทำได้ 99.5', acc: 'คลังกลุ่มบนสุด 20% ทำได้ 99.7', cost: 'ตั้งหลังเก็บครบ 1 เดือน' };
-  }
-  var GOALS = [['fit', 'วันที่คนพอดีกับงาน', '% ของวัน ขึ้นไป'], ['load', 'ออเดอร์ต่อคนต่อวัน', ''], ['fin', 'กะสุดท้ายเลิกตรงเวลา', '% ของคืน ขึ้นไป'], ['ot', 'OT ต่อวัน', 'ชม. ไม่เกิน'], ['ont', 'ส่งออกทันวัน', '% ขึ้นไป'], ['acc', 'ส่งถูก', '% ขึ้นไป'], ['cost', 'ค่าของใช้ต่อออเดอร์', 'บาท ไม่เกิน']];
-  function goalD() {
-    var w = why(), cur = c.today.slice(0, 7), ms = c.MS.concat(c.MS.indexOf(cur) < 0 ? [cur] : [], [C.nextMonth(cur)]);
-    open('ตั้งเป้า', '<table class="tgt"><thead><tr><th>ตัวชี้วัด</th><th>เป้า</th><th></th><th class="why">ทำไมเลขนี้</th></tr></thead><tbody>' + GOALS.map(function (x) {
-      var t = C.tg(c.t, x[0], c.m), i = function (n, l) { return '<input inputmode="decimal" autocomplete="off" data-i="' + x[0] + '.' + n + '" value="' + (t[n] === null ? '' : t[n]) + '" aria-label="' + x[1] + l + '">'; };
-      return '<tr><td>' + x[1] + '</td><td class="nw">' + (x[0] === 'load' ? i('lo', ' ต่ำสุด') + ' ถึง ' + i('hi', ' สูงสุด') : i('v', '')) + '</td><td class="u">' + x[2] + '</td><td class="u why">' + w[x[0]] + '</td></tr>';
-    }).join('') + '</tbody></table><div class="rule" id="k-tp" style="margin-top:12px"></div><div class="act" style="margin-top:12px"><label for="k-tf">เริ่มใช้เดือน</label><select class="fld" id="k-tf">' + ms.map(function (m) { return '<option value="' + m + '"' + (m === c.m ? ' selected' : '') + '>' + C.name(m) + ' ' + (+m.slice(0, 4) + 543) + '</option>'; }).join('') + '</select><span class="nt" style="margin:0">เดือนก่อนหน้าใช้เป้าเดิม ผลเก่าไม่เปลี่ยน</span></div>' + BAD, X + pri('goal', 'ใช้เป้านี้'));
-    goalTry();
-  }
-  function goalRead() {
-    var N = {}, wrong = null;
-    $('dlg').querySelectorAll('[data-i]').forEach(function (e) { var a = e.dataset.i.split('.'), s = e.value.trim().replace(',', '.'); N[a[0]] = N[a[0]] || {}; N[a[0]][a[1]] = s === '' ? (a[0] === 'cost' ? null : NaN) : +s; });
-    $('dlg').querySelectorAll('[data-i]').forEach(function (e) { var no = !C.goalOk(e.dataset.i.split('.')[0], N[e.dataset.i.split('.')[0]]); e.classList.toggle('bad', no); if (no && !wrong) wrong = e; });
-    return { N: N, wrong: wrong };
-  }
-  function goalTry() {
-    var e = $('k-tp'), g = goalRead(), l = g.N.load; if (!e) return;
-    e.innerHTML = !C.goalOk('load', l) || !C.goalOk('fit', g.N.fit) ? 'ออเดอร์ต่อคนยังใส่ไม่ถูก' : 'ถ้าใช้ ' + l.lo + '–' + l.hi + ' กับทุกเดือน <b>' + c.MS.slice(-6).map(function (m) { return C.name(m) + ' ' + V.badge(C.month(c.D, m, l, g.N.fit.v))[1]; }).join(' · ') + '</b>';
-  }
-
   /* เพิ่มเป็นงานหัวหน้า */
   function addD(id) {
     var x = todos().filter(function (z) { return z.id === id; })[0]; if (!x) return;
@@ -244,10 +218,9 @@
   /* ══ ปุ่ม ══ */
   var ACT = {
     demo: function () { demo = demo ? null : G.TeamKpiDemo.make(today()); S.m = ''; S.k = 'fit'; S.sim = 0; draw(); },
-    imp: impA, goals: goalD, out: boss, pick: function () { $('k-in').click(); }, xl: excel,
+    imp: impA, goals: function () { G.location.href = '../setup/' + gate.q() + '#goal'; }, out: boss, pick: function () { $('k-in').click(); }, xl: excel,
     'import': function (b) { return busy(b, async function () { var f = file; if (!f) return; await save(K.old, function (v) { return { v: 1, file: f.name, at: Date.now(), by: gate.name(), days: Object.assign({}, v && v.days, f.r.days) }; }); file = null; S.m = ''; shut(); draw(); toast('เอาเข้าแล้ว ' + C.dn(f.r.from) + ' – ' + C.dn(f.r.to)); }); },
     unimp: function (b) { if (b.dataset.sure) return busy(b, async function () { await save(K.old, function () { return { v: 1, days: {} }; }); S.m = ''; shut(); draw(); toast('เอาข้อมูลไฟล์เดิมออกแล้ว'); }); b.dataset.sure = '1'; b.textContent = 'กดอีกครั้งเพื่อเอาออก'; },
-    goal: function (b) { var g = goalRead(), f = $('k-tf').value; if (g.wrong) { g.wrong.focus(); bad('ช่องที่ขึ้นขอบส้มใส่เลขไม่ถูก'); return; } return busy(b, async function () { await saveCfg(function (x) { x.t = C.setGoals(x.t, f, g.N); }); shut(); draw(); toast('ใช้เป้าใหม่ตั้งแต่ ' + C.name(f)); }); },
     task: function (b) { return busy(b, function () { return addTask(b.dataset.id); }); },
     safe: function (b) { var d = $('k-sd').value, t = $('k-st').value.trim(), f = $('k-sf').value.trim(); if (!C.isDate(d) || d > c.today || !t) { bad('ใส่วันที่และเกิดอะไรขึ้นก่อน'); return; } return busy(b, async function () { await save(K.safe, function (v) { return { items: ((v && v.items) || []).concat([{ d: d, t: t, fix: f, by: gate.name(), at: Date.now() }]) }; }); build(); safeD(); dirty = true; toast('จดแล้ว'); }); },
     unsafe: function (b) { if (b.dataset.sure) return busy(b, async function () { await save(K.safe, function (v) { return { items: ((v && v.items) || []).filter(function (x) { return String(+x.at || 0) !== b.dataset.at; }) }; }); build(); safeD(); dirty = true; }); b.dataset.sure = '1'; b.textContent = 'ลบแน่นะ'; },
@@ -273,7 +246,6 @@
     if ((b = on('[data-wait]'))) return waitD(b.dataset.wait);
     if ((b = on('[data-pk]'))) { S.pk = b.dataset.pk; return boss(); }
   });
-  D.addEventListener('input', function (e) { if (e.target.dataset && /^(load|fit)\./.test(e.target.dataset.i || '')) goalTry(); });
   D.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'k-in') { var f = t.files[0]; takeFile(f); t.value = ''; }

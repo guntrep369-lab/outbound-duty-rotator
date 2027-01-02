@@ -77,8 +77,6 @@ html .kp .a4,#kpi-print{--sf:#fff;--sf2:#F8FAFC;--bd:#E2E8F0;--bd2:#CBD5E1;--tx:
 .kp .drop{border:2px dashed var(--bd2);border-radius:12px;padding:34px 16px;text-align:center;width:100%;background:var(--sf2)}.kp .drop.over{border-color:var(--pri);background:var(--pril)}.kp .drop b{display:block;font-size:16px}
 .kp .lst{margin:0;padding:0;list-style:none}.kp .lst li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:1px 8px;padding:8px 0;border-top:1px solid var(--bd)}.kp .lst li:first-child{border:0}.kp .lst small{grid-column:2/-1;color:var(--mu);font-size:12.5px}
 .kp .lst .y{color:var(--okt);font-weight:700}.kp .lst .n{color:var(--hott);font-weight:700}.kp .lst em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:600}
-.kp .tgt{border-collapse:collapse;width:100%}.kp .tgt th,.kp .tgt td{text-align:left;padding:7px 8px;border-top:1px solid var(--bd)}.kp .tgt th{font-size:12.5px;color:var(--mu);font-weight:600;border:0}.kp .tgt td.nw{white-space:nowrap}
-.kp .tgt input{width:70px;height:34px;border:1px solid var(--bd2);border-radius:8px;padding:0 8px;text-align:right;background:var(--sf)}.kp .tgt input.bad{border-color:var(--hot)}.kp .tgt .u{color:var(--mu);font-size:13px}
 .kp .err{color:var(--hott);font-weight:600;margin-top:10px}
 .kp dialog.big-d{width:min(900px,calc(100vw - 24px))}.kp .desk{background:#64748B;padding:18px;overflow:hidden}.kp .fit{transform-origin:0 0}.kp .desk canvas{display:block;margin:0 auto;max-width:100%;height:auto;background:#fff}
 
@@ -102,6 +100,6 @@ html .kp .a4,#kpi-print{--sf:#fff;--sf2:#F8FAFC;--bd:#E2E8F0;--bd2:#CBD5E1;--tx:
  .kp .sc td,.kp .sc th{height:auto;border:0;padding:0}.kp .sc tbody th button{height:auto;min-height:30px;padding-left:14px;border-left:0}.kp .sc tbody th{order:1}.kp .sc .bc{order:4;grid-column:1/-1;padding:4px 0 0 14px}.kp .bul{width:100%}.kp .sc .rs{order:2}.kp .sc .go{display:block;order:3}.kp .sc .go::after{content:"›";color:var(--fa);font-size:20px}
  .kp .wait{grid-template-columns:1fr}.kp .wait button{border-left:0;padding:10px 14px}.kp .wait button+button{border-top:1px solid var(--bd)}.kp .wt{padding-left:14px}
  .kp #ev{display:none}.kp dialog.sheet{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}.kp .sheet .two{gap:18px}.kp .sheet .pan{border:0}.kp .sheet .pd{padding:0}
- .kp .fld,.kp .tgt input{font-size:16px;height:44px}.kp .tgt .why{display:none}.kp .desk{padding:10px}
+ .kp .fld{font-size:16px;height:44px}.kp .desk{padding:10px}
 }
 @media print{@page{size:A4;margin:0}html,body{background:#fff!important}body>*:not(#kpi-print){display:none!important}#kpi-print{display:block}#kpi-print .a4{min-height:1120px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

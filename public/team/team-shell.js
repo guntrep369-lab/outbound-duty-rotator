@@ -31,7 +31,7 @@
  *     opts.onSignOut  กดปุ่ม "ออก"
  *     opts.avatar / opts.onAvatar(id)  รูปประจำตัว ('av-01' … 'av-16' · '' = น้องกล่องเดิม) · กดเลือกแล้วเรียก onAvatar (คืน Promise)
  *       มือถือกดรูปในแผ่นเมนู · จอคอมกดรูปหน้าชื่อท้ายเมนูข้าง · ไม่ส่ง onAvatar = เลือกไม่ได้
- *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / งานหัวหน้า / ทีม / ตั้งค่า เป็นแท็บในหน้า (#home #tasks #team #setup) ไม่โหลดหน้าใหม่
+ *     opts.inPage   หน้าแรกแอปทีม: เมนูวันนี้ / งานหัวหน้า / ทีม เป็นแท็บในหน้า (#home #tasks #team) ไม่โหลดหน้าใหม่
  *   refresh()    วาดใหม่ถ้าเลขงานค้างในสมุดกะ / งานหัวหน้าเปลี่ยน — หน้าตารางกะ / สมุดกะ เรียกหลังเก็บข้อมูลในเครื่อง
  *   hide()       ซ่อนเมนูล่างมือถือ (หน้าแรกแอปทีมเรียกตอนกลับไปหน้าเข้าสู่ระบบ) — mount ครั้งถัดไปเปิดเอง
  *   openCount(raw?)  งานค้างในสมุดกะจากข้อมูลในเครื่อง {n, oldest}
@@ -102,7 +102,7 @@
     { id: 'stats', label: 'สถิติยอดส่ง', icon: 'bars', page: 'stats/', noStaff: true, tip: 'ยอดส่งทุกเดือนทุกปี · โปรไหนหนักแค่ไหน · โปรที่กำลังมา' },
     { id: 'kpi', label: 'KPI ทีม', icon: 'target', page: 'kpi/', noStaff: true, tip: 'คนพอกับงานไหม · วางตรงวันไหม · ใบส่งเจ้านาย' },
     { id: 'tasks', label: 'งานหัวหน้า', icon: 'check', hash: '#tasks', head: true, tip: 'งานประจำที่มีกำหนด · อันไหนยังไม่ได้ทำ' },
-    { id: 'setup', label: 'ตั้งค่า', icon: 'settings', hash: '#setup', head: true, tip: 'ยกข้อมูลเดิม · รหัสหน้า HR / Logis' },
+    { id: 'setup', label: 'ตั้งค่า', icon: 'settings', page: 'setup/', head: true, tip: 'ตั้งค่าของทุกหน้า อยู่ที่นี่ที่เดียว' },
   ] }];
   // บัญชีโลจิส — for = สิทธิ์ที่หัวหน้าติ๊กให้ (team-db.js LOGIS) มีข้อใดข้อหนึ่งก็เห็นเมนูนี้ · ใช้หน้าเดียวกับทีมคลัง
   var LOGIS = [{ name: 'งานส่งของ', items: [
@@ -115,6 +115,7 @@
   var PICS = { roster: 'ic-roster', pickup: 'ic-pickup', scan: 'eq-scanner', pick: 'sk-pick', dash: 'ew-load', orders: 'ew-label', files: 'rs-box', daily: 'tab-report', items: 'pk-boxes', remind: 'btn-bell', store: 'ic-store', fuel: 'ic-fuel', skill: 'tab-medal', stats: 'tab-chart', kpi: 'tab-target', tasks: 'tab-list', announce: 'tab-megaphone', team: 'ic-team', setup: 'ic-setup' };
   var DATA_KEY = 'wms:team:roster';
   var FUEL_KEY = 'wms:team:fuel:me';      // หน้าเติมน้ำมัน / หน้าวันนี้จำไว้: {listed: อยู่ในรายชื่อคนเติม, boss: คนตรวจ, wait: รายการรอตรวจ}
+  var SETUP_KEY = 'wms:team:setup:n';     // หน้าตั้งค่าจำไว้: กี่เรื่องที่ต้องดู (โหมดซ้อม wms:team:demo:setup:n)
   var STORE_KEY = 'wms:team:store:sum';   // หน้าคลังของใช้จำไว้ทุกครั้งที่โหลด: {n: ของหมด + ใกล้หมด + อุปกรณ์เลยกำหนดคืน, late}
 
   /* ── สีหน้าจอ ── */
@@ -160,7 +161,7 @@
     return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[name] || '') + '</svg>';
   }
   function pd(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  /** ลิงก์ของเมนู — หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่ */
+  /** ลิงก์ของเมนู — หน้าแรกแอปทีม: วันนี้ / ทีม เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่ */
   function hrefOf(o, it) {
     var base = o.base || './', q = o.q || '';
     return it.page ? base + it.page + q + (it.hash || '') : o.inPage ? '#' + it.id : base + q + (it.hash || '');
@@ -199,6 +200,10 @@
   function storeCount() {
     try { var s = JSON.parse(G.localStorage.getItem(STORE_KEY) || 'null'); return s && s.n > 0 ? { n: +s.n, late: +s.late || 0 } : { n: 0, late: 0 }; } catch (e) { return { n: 0, late: 0 }; }
   }
+  /** ตั้งค่าที่ต้องดู — จากที่หน้าตั้งค่าจำไว้ในเครื่อง (ไม่รวมในเลขปุ่มเมนู: ไม่ใช่งานด่วนของวันนี้) */
+  function setupCount(o) {
+    try { return +G.localStorage.getItem(o && o.demo ? SETUP_KEY.replace('team:', 'team:demo:') : SETUP_KEY) || 0; } catch (e) { return 0; }
+  }
   /** เติมน้ำมัน: คนนี้อยู่ในรายชื่อไหม · รอตรวจกี่รายการ (คนตรวจ) — จากที่หน้าเติมน้ำมัน / หน้าวันนี้จำไว้ในเครื่อง */
   function fuelMe() {
     try { var f = JSON.parse(G.localStorage.getItem(FUEL_KEY) || 'null'); return f && typeof f === 'object' ? { listed: !!f.listed, boss: !!f.boss, wait: f.boss ? +f.wait || 0 : 0 } : { listed: false, boss: false, wait: 0 }; }
@@ -229,11 +234,12 @@
     var oc = openCount(), age = ageDays(oc.oldest, new Date()), tc = o.head ? taskCount() : { n: 0, late: 0 };
     drawn = sig(o);
     var row = function (it) {
-      // หน้าแรกแอปทีม: วันนี้ / ทีม / ตั้งค่า เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
+      // หน้าแรกแอปทีม: วันนี้ / ทีม เป็นแท็บในหน้า สลับด้วย # ไม่โหลดหน้าใหม่
       var href = hrefOf(o, it);
       var b = it.id === 'team' ? badge(o.head ? o.requests : 0, '', 'รออนุมัติเข้าทีม') :
         it.id === 'tasks' ? badge(tc.n, tc.late ? 'old' : '', 'งานหัวหน้า' + (tc.late ? ' เลยกำหนด ' + tc.late : '') + (tc.n - tc.late ? ' · ถึงวันนี้ ' + (tc.n - tc.late) : '')) :
         it.id === 'shiftlog' ? badge(oc.n, age >= 2 ? 'old' : '', 'งานค้างในสมุดกะ ' + oc.n + ' รายการ' + (age ? ' · เก่าสุดค้างมา ' + age + ' วัน' : '')) :
+        it.id === 'setup' ? badge(o.head ? setupCount(o) : 0, '', 'ตั้งค่าที่ต้องดู') :
         it.id === 'store' ? (function (sc) { return badge(sc.n, sc.late ? 'old' : '', 'ของหมด / ใกล้หมด' + (sc.late ? ' · อุปกรณ์เลยกำหนดคืน ' + sc.late : '')); })(storeCount()) :
         it.id === 'fuel' ? badge(fuelMe().wait, '', 'เติมน้ำมัน รอตรวจ') : '';
       var on = it.id === o.active;
@@ -327,13 +333,13 @@
   /** เลขเตือนของแต่ละช่องในแผ่นเมนู {n, late} — late > 0 = เลขแดง */
   function countOf(it, o) {
     return it.id === 'team' ? { n: o.head ? o.requests || 0 : 0, late: 0 } : it.id === 'tasks' ? (o.head ? taskCount() : { n: 0, late: 0 }) :
-      it.id === 'store' ? storeCount() : it.id === 'fuel' ? { n: fuelMe().wait, late: 0 } : { n: 0, late: 0 };
+      it.id === 'store' ? storeCount() : it.id === 'setup' ? { n: o.head ? setupCount(o) : 0, late: 0 } : it.id === 'fuel' ? { n: fuelMe().wait, late: 0 } : { n: 0, late: 0 };
   }
   /** เลขรวมบนปุ่มเมนู — ของใกล้หมดนับเฉพาะหัวหน้า (คนอื่นสั่งซื้อไม่ได้ เลขจะค้างอยู่ตลอด) · งานค้างมีเลขที่ปุ่มสมุดกะแล้ว */
   function menuCount(o) {
     if (o.role === 'logis') return { n: 0, late: 0 };
     return ITEMS.reduce(function (a, it) {
-      if (!shown(it, o) || (it.id === 'store' && !o.head)) return a;
+      if (!shown(it, o) || it.id === 'setup' || (it.id === 'store' && !o.head)) return a;
       var c = countOf(it, o);
       return { n: a.n + c.n, late: a.late + c.late };
     }, { n: 0, late: 0 });
@@ -581,7 +587,7 @@
   function sig(o) {
     var oc = openCount(), tc = o && o.head ? taskCount() : { n: 0, late: 0 };
     var sc = storeCount(), fm = fuelMe();
-    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late + '/' + sc.n + '/' + sc.late + '/' + fm.listed + '/' + fm.wait;
+    return oc.n + '/' + (ageDays(oc.oldest, new Date()) >= 2) + '/' + tc.n + '/' + tc.late + '/' + sc.n + '/' + sc.late + '/' + fm.listed + '/' + fm.wait + '/' + (o && o.head ? setupCount(o) : 0);
   }
   function refresh() {
     if (!last) return;

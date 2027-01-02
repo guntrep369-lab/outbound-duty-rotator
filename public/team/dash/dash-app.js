@@ -18,7 +18,7 @@
   function to(k, v) {
     switch (k) {
       case 'files': return A.can.send ? url('files') : ''; case 'left': return url('orders', '#left' + (v ? '=' + encodeURIComponent(v) : '')); case 'need': return url('orders', '#need'); case 'day': return url('orders', '#day=' + day()); case 'car': return url('orders', '#car=' + encodeURIComponent(v));
-      case 'cut': return A.head ? url('scan', '#set') : ''; case 'err': return url('shiftlog', '#err'); case 'shift': return url('shiftlog', '#day'); case 'roster': return url('roster'); case 'pickup': return url('pickup'); case 'daily': return url('daily') + (q() ? '&' : '?') + 'day=' + day(); default: return '';
+      case 'cut': return A.head ? url('setup', '#ship') : ''; case 'err': return url('shiftlog', '#err'); case 'shift': return url('shiftlog', '#day'); case 'roster': return url('roster'); case 'pickup': return url('pickup'); case 'daily': return url('daily') + (q() ? '&' : '?') + 'day=' + day(); default: return '';
     }
   }
   const link = (k, v, t, c) => { const h = to(k, v); return h ? '<a class="btn ' + (c || '') + '" href="' + esc(h) + '">' + t + '</a>' : ''; };

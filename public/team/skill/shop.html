@@ -374,7 +374,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
       if (!W.st.people.some(function (x) { return x.name === emp; })) { W = null; WHY = 'norow'; }
     }
     if (WHY && !head) {
-      if (WHY === 'off') return msg('mascot-empty', 'ร้านแลกแต้มยังไม่เปิด', 'รอหัวหน้าเปิดในพาสปอร์ตทักษะ → ⚙ ตั้งค่า');
+      if (WHY === 'off') return msg('mascot-empty', 'ร้านแลกแต้มยังไม่เปิด', 'รอหัวหน้าเปิดร้าน');
       if (WHY === 'noemp') return msg('mascot-empty', 'บัญชีนี้ยังไม่ได้ผูกกับชื่อในตารางกะ', 'บอกหัวหน้าให้ผูกชื่อที่ สมาชิกทีม');
       if (WHY === 'hide') return msg('mascot-empty', 'คุณไม่ได้อยู่ในพาสปอร์ตทักษะ', 'บอกหัวหน้าถ้าอยากเข้าร่วม');
       return msg('mascot-empty', 'ยังไม่เห็นชื่อของคุณในตารางกะในเครื่องนี้', 'กด ↻ โหลดใหม่ · ยังไม่ขึ้นบอกหัวหน้า');
@@ -383,7 +383,7 @@ dialog.sheet::backdrop{background:rgba(15,23,42,.5)}
     $('banner').innerHTML = !WHY ? '' : '<div class="banner"><span>' + (WHY === 'off' ? '🔒 ร้านยังปิด — น้องยังแลกไม่ได้ · เพิ่มสินค้าไว้ก่อนได้'
       : WHY === 'noemp' ? 'บัญชีนี้ไม่ได้ผูกชื่อในตารางกะ — ดูร้านและจัดการได้ แต่แลกเองไม่ได้'
       : WHY === 'hide' ? 'คุณไม่ได้อยู่ในพาสปอร์ตทักษะ — ดูร้านและจัดการได้ แต่แลกเองไม่ได้' : 'ยังไม่เห็นชื่อของคุณในตารางกะในเครื่องนี้ — กด ↻') + '</span>' +
-      (WHY === 'off' ? '<a class="btn sm" href="index.html' + G.q() + '#setup">⚙ เปิดร้าน</a>' : '') + '</div>';
+      (WHY === 'off' ? '<a class="btn sm" href="../setup/' + G.q() + '#pts/p.on">⚙ เปิดร้าน</a>' : '') + '</div>';
     $('card').innerHTML = W ? U.card({ w: W, cfg: cfg, emp: emp, R: R, now: new Date(), base: '../', q: G.q() }) : '';
     renderRules(cfg);
     var seg = $('seg'), tabs = { shop: true, orders: !!W, hist: !!W, manage: head };

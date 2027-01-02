@@ -9,7 +9,7 @@
 
   const D = G.document, $ = (id) => D.getElementById(id), C = G.ScanCore, K = G.DailyCore, M = G.DailyMail, gate = G.TeamGate, RK = 'wms:team:roster', CFG = 'daily/cfg', KEEP = 2;
   const n0 = M.n0, S = { day: '', lang: '', dev: 'pc', note: null, info: null, rev: false, busy: '' };
-  let A = null, db = null, sync = null, roster = null, cfg = {}, cfgRev = 0, picks = [], logo = '', off = '', cut = '';
+  let A = null, db = null, sync = null, roster = null, cfg = {}, picks = [], logo = '', off = '', cut = '';
   const esc = (t) => G.OrdBase.esc(t), btn = (a, t, x, c) => G.OrdBase.btn(a, t, x, c), read = () => { try { return JSON.parse(G.localStorage.getItem(RK) || 'null'); } catch (e) { return null; } };
   const log = () => (roster && roster.shiftLog) || {}, dm = (d) => M.dt(d, 'th', { day: 'numeric', month: 'short' }), can = () => A.can.act, th = (id) => (id === K.PICK ? 'ลูกค้ามารับที่คลัง' : id);
   const SEND = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/></svg>';
@@ -149,24 +149,8 @@
     A.dlg('คัดลอกเนื้ออีเมลแล้ว', '<ol><li><a class="btn sm" target="_blank" rel="noopener" href="' + esc(gmail(d)) + '">เปิด Gmail</a> หัวข้อ' + ((cfg.to || []).length ? 'กับผู้รับ' : '') + 'ใส่ให้แล้ว</li><li>คลิกในช่องเนื้อหา แล้วกด Ctrl + V</li><li>ตรวจแล้วกดส่งใน Gmail</li></ol><div class="end">' + btn('copyh', 'คัดลอกหัวข้อ', '', 'nm') + btn('hand', 'ส่งใน Gmail แล้ว', '', 'pri') + '</div>');
   }
 
-  /* ══ ตั้งค่าอีเมล (หัวหน้า) ══ */
-  function setup() {
-    const f = (id, t, v, p) => '<label class="f">' + t + '<input class="inp" id="' + id + '" value="' + esc(v) + '" placeholder="' + p + '" autocomplete="off" spellcheck="false"></label>', l = cfg.lang || 'en';
-    A.dlg('ตั้งค่าอีเมล', f('c-to', 'ส่งถึง', (cfg.to || []).join(', '), 'name@company.com, ใส่หลายคนคั่นด้วยจุลภาค') + f('c-cc', 'สำเนา (ไม่ใส่ก็ได้)', (cfg.cc || []).join(', '), '') + '<label class="f">ภาษาของอีเมล<select class="inp" id="c-lang"><option value="en">English</option><option value="th"' + (l === 'th' ? ' selected' : '') + '>ไทย</option></select></label>' +
-      f('c-url', 'ลิงก์สคริปต์ในกล่องเมล Outbound', cfg.url || '', 'https://script.google.com/macros/s/…/exec') + '<p class="mu">ไม่ใส่ลิงก์ก็ใช้ได้ ปุ่มส่งจะเป็นคัดลอกไปวางใน Gmail · วิธีตั้งอยู่บนหัวไฟล์ daily-mail.gs</p><p class="er" id="c-er" role="alert"></p><p class="ok" id="c-ok" role="status"></p><div class="end">' + btn('ctest', 'ส่งทดสอบเข้ากล่อง Outbound', '', 'nm') + btn('csave', 'บันทึก', '', 'pri') + '</div>');
-  }
-  function form() {
-    const v = { v: 1, to: K.mails($('c-to').value), cc: K.mails($('c-cc').value), lang: $('c-lang').value, url: $('c-url').value.trim(), at: Date.now(), by: A.name }, bad = v.to.concat(v.cc).filter((x) => !K.isMail(x)); $('c-er').textContent = $('c-ok').textContent = '';
-    if (bad.length) { $('c-er').textContent = 'อีเมลนี้ไม่ถูกต้อง ' + bad.join(', '); return null; } if (v.url && !A.demo && !K.isUrl(v.url)) { $('c-er').textContent = 'ลิงก์ต้องขึ้นต้น https://script.google.com/ และลงท้าย /exec'; return null; } return v;
-  }
-  async function busy(b, f) { b.disabled = true; try { await f(); } catch (e) { const x = $('c-er'); if (x) x.textContent = (e && e.message) || 'ทำไม่สำเร็จ'; else A.toast(A.fail(e), null, true); } finally { b.disabled = false; } }
-  const store = async (v) => { const r = await db.kvSave([{ k: CFG, v, base: cfgRev }], A.name); if (r.conflict) { gotCfg(r.conflict[0]); throw new Error('มีคนแก้ไปก่อน ปิดแล้วเปิดใหม่อีกครั้ง'); } cfg = v; cfgRev = r.revs[CFG]; };
-  const gotCfg = (r) => { if (!r || r.k !== CFG) return; cfg = r.v || {}; cfgRev = r.rev || 0; if (!S.lang) S.lang = cfg.lang === 'th' ? 'th' : 'en'; };
-  async function test() {
-    const v = form(); if (!v) return; if (!v.url) { $('c-er').textContent = 'ใส่ลิงก์สคริปต์ก่อน'; return; } const o = { demo: A.demo }, p = await G.DailySend.call(v.url, { op: 'ping', token: await db.token() }, o); $('c-ok').textContent = 'ต่อได้แล้ว จะส่งจาก ' + p.from;
-    const e = entry(); if (!(e && e.erp)) { $('c-ok').textContent += ' · วางไฟล์ก่อนถึงจะส่งฉบับทดสอบได้'; return; } const d = letter(e, own(e));
-    await G.DailySend.call(v.url, { op: 'send', test: true, token: await db.token(), date: S.day, subject: M.subject(d, v.lang), html: M.page(d, v.lang, { logo: 'cid:logo' }), text: M.text(d, v.lang), logo: await G.DailySend.b64(logo) }, o); $('c-ok').textContent = 'ส่งฉบับทดสอบเข้า ' + p.from + ' แล้ว เปิดดูในกล่องเมลได้เลย';
-  }
+  /* ══ ผู้รับ ภาษา ลิงก์สคริปต์ ══ แก้ที่หน้าตั้งค่า (../setup/#mail) หน้านี้อ่านอย่างเดียว */
+  const gotCfg = (r) => { if (!r || r.k !== CFG) return; cfg = r.v || {}; if (!S.lang) S.lang = cfg.lang === 'th' ? 'th' : 'en'; };
 
   /* ══ ปุ่ม ══ */
   const ACT = {
@@ -175,7 +159,7 @@
     lang: (d) => { S.lang = d.k; draw(); }, dev: (d) => { S.dev = d.k; draw(); setTimeout(size, 260); }, rev: () => { S.rev = true; draw(); }, norev: () => { S.rev = false; draw(); },
     send: () => gaps(ask, 'send2'), send2: () => ask(), copy: () => gaps(copy, 'copy2'), copy2: () => copy(), nogap: (d) => { const e = entry(), m = K.wait(e, own(e)).map((l) => l.id); if (!put((x) => ({ none: (x.none || []).concat(m) }))) return; if (d.go === 'send2') ask(); else copy(); },
     yes: (d, b) => send(b), hand: () => { if (!sentBy('hand')) return; S.rev = false; S.note = null; A.shut(); draw(); A.toast('จดไว้แล้วว่าส่งแล้ว'); }, copyh: () => { const e = entry(); A.copy(M.subject(letter(e, own(e)), S.lang), 'คัดลอกหัวข้อแล้ว'); },
-    cfg: setup, csave: (d, b) => busy(b, async () => { const v = form(); if (!v) return; await store(v); S.lang = v.lang; A.shut(); draw(); A.toast('บันทึกแล้ว'); }), ctest: (d, b) => busy(b, test), dx: () => A.shut(), undo: () => A.undo(),
+    cfg: () => { G.location.href = '../setup/' + (A.demo ? '?team=demo' : '') + '#mail'; }, dx: () => A.shut(), undo: () => A.undo(),
   };
   D.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-a]'); if (b && A && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset, b); });
   let tick = 0;

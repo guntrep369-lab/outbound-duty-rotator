@@ -2616,7 +2616,7 @@ var VIEW_KEY='wms:team:logisCode';
 function logisLink(){
   if(!window.TeamGate)return;
   var code='';try{code=localStorage.getItem(VIEW_KEY)||'';}catch(e){}
-  code=prompt('รหัสหน้า Logis — หัวหน้าตั้งในแอปทีม (แท็บ "ตั้งค่า")',code);
+  code=prompt('รหัสหน้า Logis — หัวหน้าสร้างที่หน้าตั้งค่า',code);
   if(code===null)return;
   code=code.trim();if(!code)return;
   setSaveState('','⏳ กำลังเช็ครหัส Logis…');

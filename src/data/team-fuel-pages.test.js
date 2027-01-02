@@ -63,7 +63,7 @@ describe('หน้าวันนี้ (team/index.html) — การ์ด�
   });
   it('ไฟล์สำรอง ⬇ รวมเติมน้ำมัน · ?next= พากลับหน้าเติมน้ำมันได้', () => {
     expect(html).toContain('fu = await FuelDB.open(db).exportRows();');
-    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|stats|kpi|logis|truck|send|tell)(?:&|$)/');
+    expect(html).toContain('/[?&]next=(roster|shiftlog|skill|remind|fuel|store|announce|scan|pick|orders|files|dash|daily|items|stats|kpi|logis|truck|setup|send|tell)(?:&|$)/');
   });
 });
 
@@ -132,14 +132,13 @@ describe('หน้าเติมน้ำมัน (fuel/index.html)', () => {
     expect(html).toContain('<b>ไม่ต้องเปิดใน Excel</b>');
     expect(html).toContain('<b>ใส่รหัสให้ครบทุกคน</b>');
   });
-  it('เตือนบนมือถือ: หัวหน้าตั้งเวลา 4 เรื่องในตั้งค่า (ส่งไปกับปุ่มบันทึกค่าตั้งค่า) · เห็นว่าใครในรายชื่อเปิดรับแล้ว · น้องที่ยังไม่เปิดรับมีแถบชวน', () => {
+  it('ค่าตั้งค่า คนตรวจ เวลาเตือน ย้ายไปหน้าตั้งค่า — หน้านี้มีแต่ลิงก์ · รายชื่อบนเอกสาร ยกข้อมูล สำรอง ยังอยู่ที่นี่', () => {
+    for (const k of ['#fuel', '#people', '#alert']) expect(html).toContain('href="../setup/\' + esc(location.search) + \'' + k + '"');
+    for (const gone of ['CFG_KEYS', 'bossHtml', 'pushWho', 'data-here', 'data-s="cfg"', 'data-s="boss"']) expect(html, gone).not.toContain(gone);
+    for (const keep of ['data-s="people"', 'data-s="import"', 'data-s="export"', 'data-s="restore"']) expect(html, keep).toContain(keep);
+  });
+  it('เตือนบนมือถือ: น้องในรายชื่อที่ยังไม่เปิดรับเตือน ชวนเปิดจากหน้านี้', () => {
     expect(html).toContain('<script src="../team-remind.js"></script>');
-    for (const k of ['rm_arr', 'rm_ret', 'rm_none', 'rm_hr']) expect(html).toMatch(new RegExp("\\['" + k + "', '[^']+', 'time', '"));
-    expect(html).toMatch(/var CFG_KEYS = \[[^\]]*'rm_arr', 'rm_ret', 'rm_none', 'rm_hr'\];/);
-    expect(html).toContain('CFG_KEYS.forEach(function (k) {');
-    expect(html).toContain("h += '</div>' + (g[2] ? g[2]() : '');");
-    expect(html).toContain('pushWhoHtml]');
-    expect(html).toContain('who = await RM.open(team).pushWho();');
     // ชวนเฉพาะคนในรายชื่อที่ใช้งานอยู่ และเครื่องนี้ยังไม่เปิดรับ · ลิงก์ไปหน้าเตือน (คงโหมดซ้อม)
     expect(html).toContain("if (p && p.active && (sup === 'ok' || sup === 'ios-install')) ask = !(await RM.device(demo, '../'));");
     expect(html).toContain('<a class="rm-ask" href="../remind/\' + esc(location.search) + \'">🔔 เปิดเตือนบนมือถือ');
