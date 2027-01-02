@@ -149,12 +149,25 @@
 
     /* ══ ไฟล์สำรอง ══ ชุดเดียวกับที่สคริปต์เก็บใน Drive ทุกคืน · ส่วนไหนดึงไม่ได้ต้องบอก ไม่ปล่อยให้ไฟล์ขาดเงียบ ๆ */
     async function file() {
-      var rows = await db.kvSince(0), miss = [], more = [['คลังของใช้', function () { return G.StoreDB.open(db); }], ['เติมน้ำมัน', fuel], ['ส่งมอบด่วน', function () { return G.PickupDB.open(db); }], ['คำขอแลกของ', function () { return G.TeamShop.open(db); }]];
+      var rows = await db.kvSince(0), miss = [], more = [['คลังของใช้', function () { return G.StoreDB.open(db); }], ['เติมน้ำมัน', fuel], ['ส่งมอบด่วน', function () { return G.PickupDB.open(db); }], ['คำขอแลกของ', function () { return G.TeamShop.open(db); }], ['ออเดอร์', scan]];
       for (var i = 0; i < more.length; i++) { try { rows = rows.concat((await more[i][1]().exportRows()) || []); } catch (e) { miss.push(more[i][0]); } }
       if (!rows.length) throw fail('แอปยังไม่มีข้อมูลให้สำรอง'); return { name: 'outbound-team-' + o.today + '.json', text: JSON.stringify(G.TeamSync.backupFile(rows, 'browser')), n: rows.length, miss: miss };
     }
 
-    return { D: D, load: load, reload: reload, save: save, note: note, log: function () { return log; }, text: text, rem: rem, link: { url: url, words: words, mine: function (k) { return !!codeOf(k); }, set: setLink }, dev: { read: readDev, set: setDev }, mailTest: mailTest, file: file };
+    /* ══ กู้ออเดอร์จากไฟล์สำรอง ══ เติมเฉพาะที่หายไป ของที่มีอยู่ไม่เปลี่ยน · ส่งทีละ 500 แถว ใบก่อนประวัติ เน็ตหลุดกลางทางกดซ้ำได้ */
+    var RANK = ['item', 'bar', 'label', 'ev', 'ord', 'note', 'pick', 'print', 'file', 'inv', 'invl', 'conf', 'demo'], part = function (r) { return RANK.indexOf(r.k.split('/')[1]); };
+    function orders(t) {
+      var f = null; try { f = JSON.parse(String(t || '').replace(/^\uFEFF/, '')); } catch (e) { f = null; } if (!f || f.kind !== 'outbound-team-backup' || !Array.isArray(f.rows)) throw fail('ไฟล์นี้ไม่ใช่ไฟล์สำรอง');
+      var R = f.rows.filter(function (r) { return r && /^scan\//.test(r.k) && part(r) >= 0 && Array.isArray(r.v); }).sort(function (a, b) { return part(a) - part(b); }), demo = R.some(function (r) { return r.k === 'scan/demo'; });
+      if (!R.length) throw fail('ไฟล์นี้ยังไม่มีออเดอร์ เลือกไฟล์ที่ใหม่กว่านี้'); if (demo !== !!o.demo) throw fail(demo ? 'ไฟล์นี้มาจากโหมดซ้อม ใช้กับของจริงไม่ได้' : 'ไฟล์นี้เป็นของจริง โหมดซ้อมกู้ไม่ได้');
+      return { rows: R, made: f.made, n: R.reduce(function (n, r) { return n + (r.k === 'scan/demo' ? Object.keys(r.v[0].L || {}).length : /^scan\/label\//.test(r.k) ? r.v.length : 0); }, 0) };
+    }
+    async function refill(f, dry, tell) {
+      var q = [], sum = { item: 0, label: 0, ev: 0, ord: 0, more: 0 }; f.rows.forEach(function (r) { if (dry && !/^scan\/(item|label|demo)/.test(r.k)) return; for (var i = 0; i < r.v.length; i += 500) q.push({ k: r.k, v: r.v.slice(i, i + 500) }); });
+      for (var i = 0; i < q.length; i++) { var x = await scan().restore([q[i]], dry); Object.keys(sum).forEach(function (k) { sum[k] += x[k] || 0; }); if (tell) tell(Math.round((i + 1) * 100 / q.length)); } return sum;
+    }
+
+    return { orders: orders, refill: refill, D: D, load: load, reload: reload, save: save, note: note, log: function () { return log; }, text: text, rem: rem, link: { url: url, words: words, mine: function (k) { return !!codeOf(k); }, set: setLink }, dev: { read: readDev, set: setDev }, mailTest: mailTest, file: file };
   }
 
   G.SetupIo = { create: create, K: K };

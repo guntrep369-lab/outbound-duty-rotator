@@ -11,7 +11,7 @@
   var PIC = { need: 'tab-list', ship: 'ew-load', shift: 'ic-roster', fuel: 'ic-fuel', mail: 'tab-report', people: 'ic-team', alert: 'btn-bell', pts: 'tab-gift', goal: 'tab-target', link: 'btn-link', dev: 'eq-pc', back: 'btn-cloud' };
   var GROUP = { scan: 'scan', mail: 'mail', remind: 'remind', task: 'task', fuel: 'fuel', ppl: 'fuel', boss: 'fuel', skill: 'skill', kpi: 'kpi', dev: 'dev' };
   var app = $('s-app'), main = $('s-main'), wide = G.matchMedia('(min-width:1024px)');
-  var db = null, io = null, D = {}, M = { F: {}, ORD: [] }, S = {}, C = {}, at = 'need', q = '', pick = 0, want = '', bad = {}, sure = '', busy = false, tm = 0, err = '', mailMsg = null, roster = null, sync = null, loadedAt = 0, kpiOld = null, push = { sup: 'none', on: false }, backMsg = '';
+  var db = null, io = null, D = {}, M = { F: {}, ORD: [] }, S = {}, C = {}, at = 'need', q = '', pick = 0, want = '', bad = {}, sure = '', busy = false, tm = 0, err = '', mailMsg = null, fill = null, roster = null, sync = null, loadedAt = 0, kpiOld = null, push = { sup: 'none', on: false }, backMsg = '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pic(n) { return '<img src="' + ART + PIC[n] + '.webp" alt="" onerror="this.style.visibility=\'hidden\'">'; }
@@ -115,9 +115,14 @@
       var b = D.backup, good = b && b.used && Date.now() - Date.parse(b.used) < 36 * 36e5, w = b === undefined ? '…' : b && b.err ? 'โหลดไม่ได้' : !b ? 'ยังไม่ได้ตั้ง' : !b.used ? 'สร้างรหัสแล้ว สคริปต์ยังไม่เคยสำรอง' : 'ล่าสุด ' + C0.when(b.used);
       return '<div class="pan">' + line('สำรองไป Google Drive ทุกคืน', 'ทำเองตอนตี 2', '<span class="st ' + (good ? 'g' : b === undefined ? '' : 'w') + '">' + w + '</span>' + (good || b === undefined ? '' : open('#setup', b && b.at ? 'เช็กวิธีตั้ง' : 'ตั้งสำรอง')), 'act.1') +
         '<div class="rw" data-row="act.0"><div><b>ดาวน์โหลดไฟล์สำรอง</b><small>' + (backMsg ? esc(backMsg) : 'ข้อมูลทั้งชุดตอนนี้ ไม่รวมรูป') + '</small></div><div class="ct"><button type="button" class="btn sm" data-act="file"' + (busy ? ' disabled' : '') + '>ดาวน์โหลด</button></div></div>' +
-        '<details data-row="act.2"><summary>กู้ข้อมูลและของที่ทำครั้งเดียว<small>ปกติไม่ต้องเปิด</small></summary>' + line('กู้จากไฟล์สำรอง', 'แทนข้อมูลตอนนี้ทั้งชุด มีถามยืนยันก่อน', open('#setup', 'เปิดหน้ากู้ข้อมูล')) + line('ต่อสำรองเข้า Drive ใหม่', 'เมื่อเปลี่ยนบัญชี Google', open('#setup', 'สร้างรหัส')) + line('กู้เฉพาะเติมน้ำมัน', '', open('fuel/#set', 'เปิดเติมน้ำมัน')) + line('กู้เฉพาะคลังของใช้', '', open('store/', 'เปิดคลังของใช้')) + '</details></div>';
+        '<details data-row="act.2"><summary>กู้ข้อมูลและของที่ทำครั้งเดียว<small>ปกติไม่ต้องเปิด</small></summary>' + line('กู้ตารางกะและสมุดกะ', 'แทนข้อมูลตอนนี้ทั้งชุด มีถามยืนยันก่อน', open('#setup', 'เปิดหน้ากู้ข้อมูล')) + fillRow() + line('ต่อสำรองเข้า Drive ใหม่', 'เมื่อเปลี่ยนบัญชี Google', open('#setup', 'สร้างรหัส')) + line('กู้เฉพาะเติมน้ำมัน', '', open('fuel/#set', 'เปิดเติมน้ำมัน')) + line('กู้เฉพาะคลังของใช้', '', open('store/', 'เปิดคลังของใช้')) + '</details></div>';
     },
   };
+  /** กู้ออเดอร์: เลือกไฟล์ → บอกว่าหายไปกี่ใบ → กดเติม */
+  function fillRow() {
+    var f = fill || {}, b = function (a, t, c) { return '<button type="button" class="btn sm' + (c || '') + '" data-act="' + a + '"' + (busy ? ' disabled' : '') + '>' + t + '</button>'; };
+    return line('กู้ออเดอร์', '<span role="status">' + esc(f.t || 'เติมเฉพาะใบที่หายไป ใบที่มีอยู่ไม่เปลี่ยน') + '</span>', f.go ? b('fillNo', 'ยกเลิก') + b('fillOk', f.go, ' pri') : b('fillPick', 'เลือกไฟล์'));
+  }
   var SAY = { dev: 'มีผลกับเครื่องนี้เครื่องเดียว ใช้ทันที', link: 'คนที่มีลิงก์เปิดได้เลย ไม่ต้องล็อกอิน' };
 
   /** ถ้าใช้เป้านี้กับ 6 เดือนที่ผ่านมา จะออกมาเป็นอย่างไร — เห็นก่อนกดบันทึก */
@@ -207,6 +212,20 @@
       busy = true; backMsg = 'กำลังรวมข้อมูล…'; paint(); try { var f = await io.file(), u = G.URL.createObjectURL(new G.Blob([f.text], { type: 'application/json' })), a = D0.createElement('a'); a.href = u; a.download = f.name; D0.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { G.URL.revokeObjectURL(u); }, 2000); backMsg = f.miss.length ? 'โหลดแล้ว แต่ขาด ' + f.miss.join(' ') + ' ลองกดอีกครั้ง' : 'โหลดแล้ว เก็บไว้นอกเครื่องนี้ด้วย'; } catch (e) { backMsg = io.text(e); } busy = false; paint(true);
     },
   };
+  /** ไฟล์ที่เลือกไว้ → ลองดูก่อนว่าจะเติมอะไร ยังไม่ลงจริง */
+  async function fillTry(file) {
+    busy = true; fill = { t: 'กำลังเทียบกับข้อมูลตอนนี้…' }; paint(true);
+    try { var f = io.orders(await file.text()), n = await io.refill(f, true), miss = (n.label ? ' ' + n.label.toLocaleString() + ' ใบ' : '') + (n.item ? ' สินค้า ' + n.item.toLocaleString() + ' รายการ' : ''); fill = { t: 'ไฟล์ ' + C0.when(f.made) + ' มี ' + f.n.toLocaleString() + ' ใบ ' + (miss ? 'ที่หายไปจากระบบคือ' + miss : 'ในระบบยังอยู่ครบ ไม่ต้องกู้'), f: f, go: miss ? 'เติมที่หายไป' : '' }; } catch (e) { fill = { t: io.text(e) }; }
+    busy = false; paint(true);
+  }
+  Object.assign(ACT, {
+    fillPick: function () { var i = $('s-fill') || D0.body.appendChild(D0.createElement('input')); i.id = 's-fill'; i.type = 'file'; i.accept = '.json,application/json'; i.hidden = true; i.value = ''; i.onchange = function () { if (i.files[0]) fillTry(i.files[0]); }; i.click(); },
+    fillNo: function () { fill = null; paint(true); },
+    fillOk: async function () {
+      var f = fill.f; busy = true; fill = { t: 'กำลังเติม…' }; paint(true); try { var n = await io.refill(f, false, function (p) { fill.t = 'กำลังเติม ' + p + '%'; paint(true); }); fill = { t: 'เติมแล้ว ' + n.label.toLocaleString() + ' ใบ ประวัติยิงตรวจ ' + n.ev.toLocaleString() + ' รายการ' }; toast('กู้ออเดอร์แล้ว'); io.reload('scan'); } catch (e) { fill = { t: 'เติมได้บางส่วน เลือกไฟล์เดิมอีกครั้งเพื่อทำต่อ (' + io.text(e) + ')' }; }
+      busy = false; paint(true);
+    },
+  });
   function here(k, b) {
     if (!G.navigator.geolocation) return toast('เครื่องนี้หาตำแหน่งไม่ได้'); b.disabled = true; b.textContent = 'กำลังหา…';
     G.navigator.geolocation.getCurrentPosition(function (p) { set(k, p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6), true); toast('ได้ตำแหน่งแล้ว คลาดเคลื่อนราว ' + Math.round(p.coords.accuracy) + ' เมตร'); }, function () { paint(); toast('หาตำแหน่งไม่ได้ อนุญาตตำแหน่งให้เบราว์เซอร์ก่อน'); }, { enableHighAccuracy: true, timeout: 15000 });

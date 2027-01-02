@@ -640,11 +640,12 @@ end $$;
 --  สคริปต์เรียกด้วยรหัสสำรอง (หัวหน้ากด "สร้างรหัส" ในแอปทีม · ฐานเก็บแค่ sha256) ได้ทุกก้อนใน team_kv + ก้อนของคลังของใช้ (store_rows)
 --  + ก้อนของลงเวลาเติมน้ำมัน (fuel_rows) + ก้อนของส่งมอบด่วน (pickup_rows · ตัวหนังสือเท่านั้น ไม่มีรูป / ลายเซ็น)
 --  + ก้อนคำขอแลกของ (team_private.redeem_rows · ทุกสถานะ รวมที่ยังรอหัวหน้า · team_v22_redeem_backup)
+--  + ก้อนของออเดอร์กับยิงตรวจ (team_private.scan_rows · ไม่มีข้อมูลลูกค้า รูปสินค้า คลิป · team_v45_scan_backup)
 --  ไม่มีรายชื่อสมาชิก อีเมล หรือรหัสหน้าอื่น · จำเวลา + จำนวนก้อนของครั้งล่าสุด ให้หัวหน้าเห็นในแท็บตั้งค่า
 --  ไฟล์รูปเดียวกับปุ่ม ⬇ ดาวน์โหลด ในแอปทีม (TeamSync.backupFile) — กู้ = ยกจากไฟล์
 -- ════════════════════════════════════════════════════════════════════════════
 create or replace function public.team_backup(p_token text) returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public set statement_timeout to '60s' as $$
 declare h text; items jsonb;
 begin
   select hash into h from public.team_share where kind = 'backup';
@@ -661,7 +662,9 @@ begin
     union all
     select value from jsonb_array_elements(public.pickup_rows())
     union all
-    select value from jsonb_array_elements(team_private.redeem_rows())) s;
+    select value from jsonb_array_elements(team_private.redeem_rows())
+    union all
+    select value from jsonb_array_elements(team_private.scan_rows())) s;
   update public.team_share set used_at = now(), used_n = jsonb_array_length(items) where kind = 'backup';
   return jsonb_build_object('kind', 'outbound-team-backup', 'v', 1, 'made', now(), 'rows', items);
 end $$;
@@ -4092,7 +4095,7 @@ end $$;
 --   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
 --   • ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see · scan_see · หน้า orders/check.html): วางเลขแล้วเห็นแค่สถานะของเลขนั้น ไม่มีข้อมูลลูกค้า
 --   • หยิบของ (หน้า team/pick · scan_pick_do + ord_mark): ออกใบหยิบ แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง · โลจิสที่มีเมนู pick ออกใบได้ด้วย (team_v43_pick) ไม่ได้เปิดให้ก็ไม่ติดขัด คลังออกเองได้
---   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · ไม่อยู่ในไฟล์สำรองทุกคืน (ใหญ่และเก่าเร็ว)
+--   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · อยู่ในไฟล์สำรองทุกคืน (scan_rows) กู้ที่หน้าตั้งค่า (scan_restore)
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
   id        boolean primary key default true check (id),
@@ -5817,6 +5820,89 @@ revoke all on function team_private.see_of(text) from public;
 revoke execute on function public.scan_see_set(text), public.scan_see(text, jsonb) from public, anon, authenticated;
 grant execute on function public.scan_see_set(text) to authenticated;
 grant execute on function public.scan_see(text, jsonb) to anon, authenticated;
+
+-- ── สำรองและกู้ออเดอร์กับประวัติยิงตรวจ (team_v45_scan_backup) ──────────────────────
+--   ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): scan/label/เดือน · scan/ev/เดือน (30 วันหลังสุด ที่เก่ากว่านั้นอยู่ในไฟล์ของคืนก่อน ๆ)
+--     · scan/ord | item | bar | note | pick | print | file | inv | invl | conf
+--   ไม่เอา: ข้อมูลลูกค้า (scan_ord.d กับลายนิ้วมือของมันใน ed.f · PDF ใบปะหน้า) เพราะระบบลบเองใน 7 วัน แต่ไฟล์สำรองอยู่ 60 วัน
+--     · รหัสของลิงก์ · ไฟล์ที่ยังไม่กดรับ · รูปสินค้า · คลิป
+--   คอลัมน์ที่ว่างไม่ใส่ ตารางมีคอลัมน์เพิ่มทีหลังก็กู้ไฟล์เก่าได้ (ช่องที่ไฟล์ไม่มีใช้ค่าตั้งต้น)
+create or replace function team_private.scan_rows() returns jsonb
+language sql stable set search_path = '' as $$
+  with r (k, v, at) as (
+    select 'scan/label/' || to_char(l.day, 'YYYY-MM'), jsonb_agg(jsonb_strip_nulls(to_jsonb(l)) - '{rev,open,open_by}'::text[] order by l.id collate "C"), max(l.up_at) from public.scan_label l group by 1
+    union all select 'scan/ev/' || to_char(team_private.bkk(e.at), 'YYYY-MM'), jsonb_agg(jsonb_strip_nulls(to_jsonb(e)) - 'seq' order by e.seq), max(e.at) from public.scan_ev e where e.at > now() - interval '30 days' group by 1
+    union all select 'scan/ord', jsonb_agg(jsonb_strip_nulls(to_jsonb(o)) - '{rev,d,ed}'::text[] || case when o.ed is null then '{}'::jsonb else jsonb_build_object('ed', o.ed || jsonb_build_object('f',
+        (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(coalesce(o.ed -> 'f', '{}'::jsonb)) f where f.key in ('i', 't', 'h')))) end order by o.k collate "C"), max(o.at)
+      from public.scan_ord o where o.hold is not null or o.ed is not null
+    union all select 'scan/item', jsonb_agg(jsonb_strip_nulls(to_jsonb(i)) - 'rev' order by i.sku collate "C"), max(i.at) from public.scan_item i
+    union all select 'scan/bar', jsonb_agg(jsonb_strip_nulls(to_jsonb(b)) - 'rev' order by b.code collate "C"), max(b.at) from public.scan_bar b
+    union all select 'scan/note', jsonb_agg(jsonb_strip_nulls(to_jsonb(n)) - 'rev' order by n.at, n.code collate "C"), max(n.at) from public.scan_note n
+    union all select 'scan/pick', jsonb_agg(jsonb_strip_nulls(to_jsonb(k)) - 'rev' order by k.at, k.id), max(k.at) from public.scan_pick k
+    union all select 'scan/print', jsonb_agg(jsonb_strip_nulls(to_jsonb(t)) - 'rev' order by t.k collate "C"), max(t.at) from public.scan_print t
+    union all select 'scan/file', jsonb_agg(jsonb_strip_nulls(to_jsonb(f)) - 'rev' order by f.at, f.id), max(f.at) from public.scan_file f
+    union all select 'scan/inv', jsonb_agg(jsonb_strip_nulls(to_jsonb(v)) order by v.day, v.no), max(v.at) from public.scan_inv v
+    union all select 'scan/invl', jsonb_agg(jsonb_strip_nulls(to_jsonb(g)) order by g.label collate "C"), max(g.at) from public.scan_inv_label g
+    union all select 'scan/conf', jsonb_build_array(s.conf), now() from public.scan_state s where s.conf <> '{}'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('k', r.k, 'v', r.v, 'rev', 0, 'at', r.at, 'by', '') order by r.k collate "C"), '[]'::jsonb) from r where r.v is not null
+$$;
+
+-- หัวหน้า: ออเดอร์เป็นก้อนสำหรับไฟล์สำรอง (ปุ่มดาวน์โหลดไฟล์สำรอง)
+create or replace function public.scan_backup() returns jsonb
+language plpgsql stable security definer set search_path = '' set statement_timeout to '60s' as $$
+begin
+  perform public.team_need_head();
+  return team_private.scan_rows();
+end $$;
+
+-- เติมแถวที่ยังไม่มีลงตาราง (แถวที่มีอยู่แล้วไม่แตะ) → เติมกี่แถว · p_ok = เงื่อนไขของแถว x ที่เขียนไว้ในโค้ดเท่านั้น
+create or replace function team_private.scan_put(p_t text, p_v jsonb, p_rev bigint, p_ok text) returns integer
+language plpgsql set search_path = '' as $$
+declare v_c text; v_x text; n integer;
+begin
+  select string_agg(quote_ident(a.attname), ', ' order by a.attnum), string_agg(case when a.attname = 'rev' then '$2' else 'x.' || quote_ident(a.attname) end, ', ' order by a.attnum) into v_c, v_x
+    from pg_catalog.pg_attribute a where a.attrelid = ('public.' || p_t)::regclass and a.attnum > 0 and not a.attisdropped and a.attidentity = ''
+      and (a.attname = 'rev' or exists (select 1 from jsonb_array_elements(p_v) e(v) where e.v ? a.attname::text));
+  execute format('insert into public.%I (%s) select %s from jsonb_populate_recordset(null::public.%I, $1) x where %s on conflict do nothing', p_t, v_c, v_x, p_t, p_ok) using p_v, p_rev;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- หัวหน้ากู้ออเดอร์จากไฟล์สำรอง: เติมเฉพาะที่หายไป ของที่มีอยู่ไม่เปลี่ยน กดซ้ำได้ · p = [ก้อน] ส่งทีละส่วนได้ สินค้าก่อน แล้วใบ แล้วที่เหลือ
+--   p_dry = ลองดูก่อนว่าจะเติมกี่แถว ไม่ลงจริง · → {item, label, ev, ord, more: เรื่องอื่นรวมกัน}
+create or replace function public.scan_restore(p jsonb, p_dry boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' set statement_timeout to '60s' as $$
+declare r record; v jsonb; v_rev bigint; n integer; o jsonb := '{"item": 0, "label": 0, "ev": 0, "ord": 0, "more": 0}';
+begin
+  perform public.team_need_head();
+  if jsonb_typeof(p) is distinct from 'array' or not exists (select 1 from jsonb_array_elements(p) e(v) where e.v ->> 'k' ~ '^scan/(label|ev|ord|item|bar|note|pick|print|file|inv|invl|conf)(/|$)') then
+    raise exception 'ไฟล์นี้ไม่มีออเดอร์' using errcode = 'P0001'; end if;
+  begin
+    update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
+    for r in select t.*, e.v -> 'v' v from (values (1, 'item', 'scan_item', 'true', 'item'), (2, 'bar', 'scan_bar', 'x.sku is null or exists (select 1 from public.scan_item i where i.sku = x.sku)', 'more'),
+        (3, 'label', 'scan_label', 'true', 'label'), (4, 'ev', 'scan_ev', 'x.label is null or exists (select 1 from public.scan_label l where l.id = x.label)', 'ev'), (5, 'ord', 'scan_ord', 'true', 'ord'),
+        (6, 'note', 'scan_note', 'true', 'more'), (6, 'pick', 'scan_pick', 'true', 'more'), (6, 'print', 'scan_print', 'true', 'more'), (6, 'file', 'scan_file', 'true', 'more'), (6, 'inv', 'scan_inv', 'true', 'more'),
+        (7, 'invl', 'scan_inv_label', 'exists (select 1 from public.scan_label l where l.id = x.label)', 'more'), (8, 'conf', '', '', '')) t (i, k, tab, ok, sum)
+      join jsonb_array_elements(p) with ordinality e(v, j) on split_part(e.v ->> 'k', '/', 1) = 'scan' and split_part(e.v ->> 'k', '/', 2) = t.k where jsonb_typeof(e.v -> 'v') = 'array' order by t.i, e.j loop
+      v := r.v;
+      if r.k = 'conf' then
+        if jsonb_typeof(v -> 0) = 'object' then update public.scan_state set conf = (v -> 0) || conf where id; end if;      -- ค่าที่ตั้งอยู่ตอนนี้ชนะ
+        continue;
+      end if;
+      if r.k = 'item' then                                                                                                      -- รูปไม่อยู่ในไฟล์ รหัสรูปที่ไม่มีแล้วตัดออก
+        select jsonb_agg(case when e.v ? 'pic' and not exists (select 1 from public.scan_pic c where c.id = e.v ->> 'pic') then e.v - 'pic' else e.v end) into v from jsonb_array_elements(v) e(v);
+      end if;
+      n := team_private.scan_put(r.tab, coalesce(v, '[]'::jsonb), v_rev, r.ok);
+      o := o || jsonb_build_object(r.sum, (o ->> r.sum)::integer + n);
+    end loop;
+    if p_dry then raise exception 'dry' using errcode = 'P0DRY'; end if;
+  exception when sqlstate 'P0DRY' then null;
+    when others then raise exception 'ไฟล์นี้เสีย กู้ไม่ได้ (%)', sqlerrm using errcode = 'P0001';
+  end;
+  return o;
+end $$;
+revoke execute on function public.scan_backup(), public.scan_restore(jsonb, boolean) from public, anon;
+grant execute on function public.scan_backup(), public.scan_restore(jsonb, boolean) to authenticated;
 
 -- ลบข้อมูลลูกค้าทุกคืน 03:15 น. แม้วันนั้นไม่มีใครวางไฟล์ (pg_cron เปิดไว้แล้วใน team-server.sql)
 do $$

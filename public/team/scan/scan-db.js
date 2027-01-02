@@ -24,6 +24,7 @@
  * ขอคลิปแพ็กของ (scan-clip.js · team_v33_scan_clip):
  *   clipAsk({op: ask | drop, k: ขนส่ง|เลขออเดอร์}, rev) → เหมือน osync · osync มี clips: [{k, id, tok, at, by, exp, seen, c: [{i, l, lab, sn, f, s, t, u: ask | up | miss, url: [ทีละส่วน], why}]} | {k, off}] (โลจิสที่ไม่ได้ติ๊กไม่มีช่องนี้)
  *   inv({op: see | make | get | skip, id}) → ไฟล์ส่ง Inventory ไปตัดสต๊อก (หน้าออเดอร์ · ord-inv.js · ผลดูที่ ord_inv ใน supabase/team.sql) ออเดอร์ที่แพ็กครบเข้าไฟล์ครั้งเดียว
+ *   exportRows() → [{k, v, rev, at, by}] ก้อนสำหรับไฟล์สำรอง ไม่มีข้อมูลลูกค้า · restore([ก้อน], ลองดูก่อน) → {item, label, ev, ord, more} เติมเฉพาะที่หายไป · เฉพาะหัวหน้า
  *   clipUp({op: up, id, i, z, url} | {op: miss, id, i, why}, rev) → delta · clipDue() → [ไฟล์ที่ไม่มีใครใช้แล้ว] · clipOpen(รหัสในลิงก์, {seen}) → {car, so, exp, c}
  *   files = ที่เก็บคลิปบนเว็บ {put(ชื่อ, ก้อน, ชนิด), sign(ชื่อ, วินาที) → ลิงก์, drop([ชื่อ])}
  * ScanDB.outside(รหัสในลิงก์) สำหรับหน้าที่ไม่ล็อกอิน → {send(ก้อน | ไม่ส่ง) → {names, sent} (send.html), tell(ก้อน | ไม่ส่ง) → {res: [{c, r, n}], list: [{c, at, who, act, to, s}]} (tell.html)}
@@ -75,6 +76,8 @@
       clipUp: (p, rev) => rpc('scan_clip_up', { p, p_rev: rev || 0 }),
       clipDue: () => rpc('scan_clip_due', {}),
       inv: (p) => rpc('ord_inv', { p }),
+      exportRows: () => rpc('scan_backup', {}),
+      restore: (rows, dry) => rpc('scan_restore', { p: rows, p_dry: !!dry }),
       files: {
         /* ชื่อซ้ำ = รอบก่อนขึ้นไปแล้วแต่เน็ตหลุดก่อนได้คำตอบ */
         put: async (name, blob, type) => { const r = await box().upload(name, blob, { contentType: type, upsert: false, cacheControl: '3600' }); if (r.error && !/exists|duplicate/i.test(r.error.message || '') && String(r.error.statusCode) !== '409') throw bad(r.error); },
@@ -448,6 +451,21 @@
         });
         keep(); fire();
         return Object.assign(delta(rev), { res });
+      },
+      /* ชื่อก้อนคนละชื่อกับของจริง ไฟล์จากโหมดซ้อมจึงกู้เข้าของจริงไม่ได้ */
+      exportRows: async function () {
+        const m = await member(); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า'); read(); const o = { conf: clone(S.conf) };
+        ['L', 'I', 'B', 'ev', 'F', 'T', 'PK', 'O', 'PR', 'IV', 'IL'].forEach((k) => { if (S[k]) o[k] = clone(S[k]); }); Object.keys(o.O || {}).forEach((k) => { o.O[k].d = null; });
+        return [{ k: 'scan/demo', v: [o], rev: 0, at: iso(clock()), by: '' }];
+      },
+      restore: async function (rows, dry) {
+        const m = await member(); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า'); const f = (rows || []).find((r) => r && r.k === 'scan/demo'), o = f && f.v && f.v[0]; if (!o) throw fail('ไฟล์นี้เป็นของจริง โหมดซ้อมกู้ไม่ได้');
+        read(); const was = clone(S), n = { item: 0, label: 0, ev: 0, ord: 0, more: 0 }, as = { I: 'item', L: 'label', ev: 'ev', O: 'ord' }, id = (x) => x.id || x.b + '|' + x.c; S.rev++;
+        ['I', 'B', 'L', 'ev', 'O', 'T', 'PK', 'PR', 'F', 'IV', 'IL'].forEach((k) => {
+          const a = o[k], add = (x) => { n[as[k] || 'more']++; x = clone(x); if (k !== 'ev' && k !== 'IV' && k !== 'IL') x.rev = S.rev; return x; }; if (!a) return;
+          if (Array.isArray(a)) { S[k] = S[k] || []; const on = new Set(S[k].map(id)); a.forEach((x) => { if (!on.has(id(x))) S[k].push(add(x)); }); } else { S[k] = S[k] || {}; Object.keys(a).forEach((x) => { if (!S[k][x]) S[k][x] = add(a[x]); }); }
+        });
+        S.conf = Object.assign({}, o.conf, S.conf); if (dry) { S = was; return n; } keep(); fire(); return n;
       },
       load: async function (p, rev) {
         const m = await me();
