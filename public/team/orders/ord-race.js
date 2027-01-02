@@ -48,5 +48,5 @@
     };
   }
 
-  G.OrdRace = { run, html, put, sealer, HOLD, MANY };
+  G.OrdRace = { run, html, put, sealer, HOLD, MANY, VAN };
 })(typeof window !== 'undefined' ? window : globalThis);

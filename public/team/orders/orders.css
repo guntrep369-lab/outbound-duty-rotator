@@ -418,4 +418,18 @@ html.tm-dark .oo .si .tri{stroke:#FBBF24}
 .oo .th{--h:44px;flex:none;width:46px;height:46px;padding:0;border:1px solid var(--wms-border);border-radius:9px;background:#fff;display:grid;place-items:center;overflow:hidden}.oo .th:hover{border-color:var(--wms-primary)}.oo .th>svg{height:36px}.oo .dv .bx p{align-items:center}.oo .dv .bx .nm{flex:1;min-width:0}
 .oo .sc-im{position:relative;display:block;width:var(--h);height:var(--h);overflow:hidden}.oo .sc-im img{display:block;width:100%;height:100%;object-fit:contain}.oo .sc-im.z img{object-position:12% 12%}.oo .sc-z{position:absolute;right:0;bottom:0;min-width:1.25em;padding:0 .2em;text-align:center;font-style:normal;font-weight:700;font-size:calc(var(--h)*.3);line-height:1.12;color:#1E293B;background:#fff;border:2px solid #1E293B;border-radius:.24em 0 0 0}.oo .sc-z.lg{font-size:calc(var(--h)*.24)}.oo .sc-z.z6{background:#1E293B;color:#fff}.oo .sc-z.z3{background:repeating-linear-gradient(45deg,#fff 0 5px,#CBD5E1 5px 7px)}.oo .th .sc-z{border-width:1px}
 @media (hover:hover){.oo [data-p]:hover b{text-decoration:underline dotted;text-underline-offset:3px}}
-@media (prefers-reduced-motion:reduce){.oo .rc *,.oo .seal *,.oo tr.seal td,.oo tbody.seal td{transition:none!important;animation:none!important}.oo .seal td{background:var(--okb)}}
+/* น้องกล่องบอกจังหวะ (ord-guide.js) · บอกทีละเรื่อง ปุ่มไม่ทึบ ปุ่มทึบของจอยังมีปุ่มเดียว */
+.oo .gd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:12px;padding:6px 12px 6px 10px}.oo .gd img{width:48px;height:48px;object-fit:contain;flex:none}.oo .gd p{flex:1;min-width:150px;font-size:16px;line-height:1.45}.oo .gd p b{font-weight:700}.oo .gd i{font-style:normal;white-space:nowrap}.oo .gd p span{color:var(--wms-muted);font-size:15px}
+.oo .gd.stop{border-color:var(--bad)}.oo .gd.race,.oo .gd.late{border-color:#D97706}.oo .gd.done{background:var(--okb);border-color:transparent}.oo .gd.pop img{animation:oogd .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes oogd{from{transform:scale(.6) rotate(-9deg)}}
+/* ยิงแล้วเด้งไปหา (ord-jump.js) */
+.oo .hit{outline:3px solid var(--wms-primary);outline-offset:-3px;animation:oohit .55s ease-in-out 2}
+@keyframes oohit{50%{outline-color:transparent}}
+/* สรุปปิดวัน (ord-day.js) · รถวิ่งผ่านแล้วออกไป เหลือรูปที่ก๊อปจริง */
+.oo .dyp{position:relative;overflow:hidden;border:1px solid var(--wms-border);border-radius:12px;animation:oody .35s ease-out}.oo .dyp img{display:block;width:100%;height:auto}
+.oo .dyr{position:absolute;left:0;right:0;top:0;padding-top:35.2%;pointer-events:none}.oo .dyr svg{position:absolute;left:-15%;bottom:5px;width:54px;fill:#C7D2FE;animation:oodr 2.8s .35s ease-in both}
+@keyframes oody{from{transform:scale(.94);opacity:.3}}
+@keyframes oodr{to{left:112%}}
+.oo .dyb .row{margin-top:12px}.oo .dyb .row .btn{flex:1 1 auto}
+@media (max-width:760px){.oo .gd .btn{height:44px}.oo .gd .two{width:100%;margin:4px 0}.oo .gd .two .btn{flex:1}.oo .gd img{width:42px;height:42px}}
+@media (prefers-reduced-motion:reduce){.oo .rc *,.oo .seal *,.oo tr.seal td,.oo tbody.seal td{transition:none!important;animation:none!important}.oo .seal td{background:var(--okb)}.oo .gd.pop img,.oo .hit,.oo .dyp{animation:none}.oo .dyr{display:none}}

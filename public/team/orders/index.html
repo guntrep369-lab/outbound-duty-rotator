@@ -48,7 +48,7 @@ body{margin:0}
         <div>
           <h2>ออเดอร์</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>ออเดอร์ทุกขนส่งที่เดียว · บนการ์ดขนส่ง น้องกล่องคือของที่แพ็กแล้ว รถคือเวลาที่ผ่านไปจนรถออก น้องกล่องอยู่หลังรถ = ต้องเร่ง ถ้านำอยู่แต่ขึ้น อาจไม่ทัน = ชั่วโมงล่าสุดแพ็กช้าลง · ชี้ชื่อสินค้าดูรูป มือถือแตะแถวแล้วแตะรูป · กดแถวดูรายละเอียด แล้วกด ↑ ↓ ไปทีละออเดอร์ · ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว · กดหัวตารางเพื่อเรียง ·
+          <p>ออเดอร์ทุกขนส่งที่เดียว · บนการ์ดขนส่ง น้องกล่องคือของที่แพ็กแล้ว รถคือเวลาที่ผ่านไปจนรถออก น้องกล่องอยู่หลังรถ = ต้องเร่ง ถ้านำอยู่แต่ขึ้น อาจไม่ทัน = ชั่วโมงล่าสุดแพ็กช้าลง · แถบน้องกล่องบอกว่าตอนนี้ควรทำอะไรก่อน กดปุ่มในแถบไปดูได้เลย · เครื่องยิงที่ต่อคอม ยิงใบปะหน้าตอนเปิดหน้านี้อยู่ จะเด้งไปออเดอร์นั้น ไม่นับเป็นการยิงตรวจ · แพ็กครบทุกเจ้าแล้วมีสรุปวันให้ก๊อปส่ง LINE · ชี้ชื่อสินค้าดูรูป มือถือแตะแถวแล้วแตะรูป · กดแถวดูรายละเอียด แล้วกด ↑ ↓ ไปทีละออเดอร์ · ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว · กดหัวตารางเพื่อเรียง ·
             ติดอยู่ = เรื่องที่รอคนกด · ใบ KEX กับ Best ที่มีรายการของในใบ ต้องวาง PDF ที่หน้าวางไฟล์ก่อน · เส้นประ = KEX ที่ยังไม่ได้วาง PDF ระบบไม่รู้ว่าพิมพ์จากเว็บของเขาหรือยัง ·
             มีคนถามในแชท ก๊อปทั้งข้อความมาวางในช่องค้นหา ระบบจับเลขเองแล้วทำคำตอบให้ ไม่มีชื่อหรือเบอร์ลูกค้า · หรือส่ง <button type="button" class="lk" data-a="lk">ลิงก์ให้เซลเช็กเอง</button> · หมุดจำแยกแต่ละเครื่อง ·
             ส่ง Inventory = ไฟล์ Excel ของที่แพ็กครบแล้ว กดกี่รอบของก็ไม่ซ้ำ · ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง
@@ -67,7 +67,7 @@ body{margin:0}
 
   <div class="wrap">
     <p id="o-load" class="mu">กำลังโหลด…</p>
-    <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-note" class="wrap in" hidden></div><div id="o-duo" class="duo"><div class="lf"><div id="o-list"></div><p id="o-link2" class="lk2" hidden><button type="button" class="btn" data-a="lk">ลิงก์ให้เซลเช็กสถานะเอง</button></p><div id="o-pick" class="pk" hidden></div></div><div id="o-dr" hidden></div></div></div>
+    <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-guide" hidden></div><div id="o-note" class="wrap in" hidden></div><div id="o-duo" class="duo"><div class="lf"><div id="o-list"></div><p id="o-link2" class="lk2" hidden><button type="button" class="btn" data-a="lk">ลิงก์ให้เซลเช็กสถานะเอง</button></p><div id="o-pick" class="pk" hidden></div></div><div id="o-dr" hidden></div></div></div>
   </div>
   <dialog id="dlg"></dialog>
   <div id="o-peek" class="pv" aria-live="polite" hidden></div>
@@ -106,6 +106,9 @@ body{margin:0}
 <script src="ord-docs.js"></script>
 <script src="ord-race.js"></script>
 <script src="ord-peek.js"></script>
+<script src="ord-guide.js"></script>
+<script src="ord-jump.js"></script>
+<script src="ord-day.js"></script>
 <script src="ord-clip.js"></script>
 <script src="ord-form.js"></script>
 <script src="ord-inv.js"></script>

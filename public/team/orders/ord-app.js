@@ -3,6 +3,7 @@
  *
  * บนลงล่าง: ขนส่ง 4 เจ้า เหลือกี่ออเดอร์ รถมากี่โมง แพ็กนำหรือตามรถอยู่ (ord-race.js) → ทางเดินงาน (1 ออเดอร์อยู่ช่องเดียว รวมกันตรงยอดทั้งหมด) → ตาราง 1 ออเดอร์ 1 แถว: ถึงไหนแล้ว รอใคร เวลารถ (ord-track.js)
  * ออเดอร์ที่เพิ่งแพ็กครบ กล่องในแถวปิดให้เห็นก่อนย้ายไปรวมกับที่เสร็จแล้ว · ชี้ชื่อสินค้าเห็นรูป (ord-peek.js)
+ * แถบน้องกล่องใต้ขนส่ง: ตอนนี้ควรทำอะไรก่อน บอกทีละเรื่อง (ord-guide.js) · ยิงใบปะหน้าตอนเปิดหน้านี้อยู่ = เด้งไปเปิดออเดอร์นั้น ไม่นับเป็นการตรวจ (ord-jump.js) · แพ็กครบทุกเจ้า = การ์ดสรุปวัน ก๊อปส่ง LINE (ord-day.js)
  * กดแถว = แผ่นรายละเอียด · ติ๊กหลายแถว = แถบทำทีเดียว · หมุด = อยู่บนสุดเสมอ จำเฉพาะเครื่องนี้ · กดเจ้าที่อาจไม่ทันรถ = เห็นเฉพาะที่ยังเหลือของเจ้านั้น
  * ช่องค้นหารับทั้งเลขเดียว ชื่อ เบอร์ และวางข้อความแชททั้งก้อน (จับเลขเอง ติ๊กให้ ทำข้อความตอบให้) · ไม่มีใครต้องพิมพ์เลขออเดอร์เอง
  * ช่อง ติดอยู่: เรื่องของฝั่งตัวเองขึ้นก่อน ปุ่มอยู่ในแถว · คลังทำแทนโลจิสได้ทุกเรื่อง (ไม่ต้องรอใคร)
@@ -12,9 +13,9 @@
 (function (G) {
   'use strict';
 
-  const C = G.ScanCore, O = G.OrdCore, N = G.OrdTrack, S1 = G.OrdLine, E = G.OrdEdit, V = G.ScanView, R1 = G.OrdRace, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60, LOOK = 'wms:team:odLook';
+  const C = G.ScanCore, O = G.OrdCore, N = G.OrdTrack, S1 = G.OrdLine, E = G.OrdEdit, V = G.ScanView, R1 = G.OrdRace, Gd = G.OrdGuide, Jp = G.OrdJump, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60, LOOK = 'wms:team:odLook';
   const st = { day: '', car: '', view: 'all', q: '', sel: new Set(), more: STEP, open: '', from: '', sort: '', full: false, menu: '', his: false };
-  let A = null, P = null, W = null, Fm = null, Iv = null, Lk = null, fx = null, job = null, tale = null, found = null, qt = 0, pin = null, FT = {}, seq = [], spot = 0, main = '', Pk = null, shown = '', stm = 0;      // seq = ออเดอร์ตามที่เรียงบนจอ · spot = ที่ของแถวที่เปิดอยู่ · main = ปุ่มทึบปุ่มเดียวของจอ
+  let A = null, P = null, W = null, Fm = null, Iv = null, Lk = null, fx = null, job = null, tale = null, found = null, qt = 0, pin = null, FT = {}, seq = [], spot = 0, main = '', Pk = null, shown = '', stm = 0, Dy = null, gk = '', kt = 0;      // seq = ออเดอร์ตามที่เรียงบนจอ · spot = ที่ของแถวที่เปิดอยู่ · main = ปุ่มทึบปุ่มเดียวของจอ
 
   const seal = R1.sealer(), at1 = (s) => ' data-p="' + esc(s) + '"';
   const tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', files = (h) => '../files/' + G.TeamGate.q() + (h || ''), by = (k) => A.view().by.get(k), dm = (d) => (d ? C.dm(d) : 'ยังไม่รู้วัน'), left = (m) => (m >= 60 ? Math.floor(m / 60) + ' ชม. ' : '') + (m % 60 || m < 60 ? (m % 60) + ' นาที' : '');
@@ -87,10 +88,19 @@
     const t = A.today(), d = C.nextDay(t); if (day() !== t) return '';
     return A.cars().filter((c) => c.eve && (!st.car || st.car === c.car)).map((c) => { const x = O.tile(A.view().list.filter((o) => O.on(o, d, t)), c.car); return x.all ? '<div class="strip' + (x.left ? '' : ' ok') + '"><span><b>' + c.car + 'พรุ่งนี้เช้า</b> รถออก ' + c.t + ' ' + (x.left ? 'เหลือแพ็ก <b>' + x.left + '</b> จาก ' + x.all + ' ออเดอร์' : 'แพ็กครบ ' + x.all + ' ออเดอร์แล้ว') + '</span>' + btn('eve', 'เปิดดู', ' data-k="' + c.car + '" data-d="' + d + '"') + '</div>' : ''; }).join('');
   }
-  function notes(r) {
+  /** ของรถที่ออกพรุ่งนี้เช้า ต้องแพ็กให้เสร็จก่อนกลับเย็นนี้ */
+  const dawn = () => { const t = A.today(), d = C.nextDay(t), go = A.cars().filter((c) => c.eve).map((c) => c.car); return A.view().list.filter((o) => o.live && o.day > t && go.includes(o.car) && O.on(o, d, t)); };
+  /** น้องกล่องบอกจังหวะ: ดูจากงานวันนี้ทั้งหมดเท่านั้น กรองอะไรอยู่ = ไม่บอก */
+  function guide() {
+    if (day() !== A.today() || st.from || st.q || st.car) return null; const l = base();
+    return Gd.next({ own: A.own, list: l, eve: dawn(), extra: extra(), fate: FT, cars: A.cars(), now: A.now(), lab: (o) => (o.car === O.VAN ? A.can.van : A.can.best), lag: (car) => R1.run(l.filter((o) => o.car === car), { now: A.now(), day: day(), today: A.today(), t: (FT[car] || {}).t || '', ok: !!((FT[car] || {}).v || {}).ok }) });
+  }
+  /** ท่าเปลี่ยนเฉพาะตอนเรื่องเปลี่ยน ตัวเลขขยับเฉย ๆ ไม่เด้ง */
+  function say1(g, inv) { const was = gk; gk = g ? g.k + g.car : ''; put('o-guide', g ? Gd.html(g, { inv, pri: main === 'inv' }) : ''); if (g && was && was !== gk) { const e = $('o-guide').querySelector('.gd'); if (e) e.classList.add('pop'); } }
+  function notes(r, g) {
     let h = P.last(); const f = r.f;
     if (st.from) { const x = A.hist.find((y) => Date.parse((y.n || {}).in) === Date.parse(st.from)); h += '<div class="strip ok"><span>ดูเฉพาะที่เพิ่งเข้า ' + C.hm(st.from) + (x ? ' จาก ' + esc(x.name) : '') + '</span>' + btn('unfrom', 'ดูทั้งหมด') + '</div>'; }
-    if (!st.q && !st.from) h += eve();
+    if (!st.q && !st.from && !(g && g.k === 'eve')) h += eve();
     if (st.view === 'left' && !st.q && !st.from) { const c = FT[st.car]; h += '<div class="strip wr"><span><b>' + (st.car || 'ทุกขนส่ง') + ' เหลือ ' + r.l.length + ' ออเดอร์</b>' + (c && c.t ? ' รถออก ' + c.t + (c.late ? ' เลยเวลารถแล้ว' : c.short ? ' อาจไม่ทัน ' + c.short + ' ใบ' : '') : '') + '</span>' + btn('view', 'ดูทุกสถานะ', ' data-k="all"') + '</div>'; }
     if (st.view === 'lab' && !st.q && A.can.best) { const n = r.l.filter((o) => o.lab.k === 'pdf').length; if (n) h += '<div class="strip no"><span>รอ PDF จาก ' + O.pdfCars(r.l) + ' ' + n + ' ออเดอร์ วางไฟล์แล้วพิมพ์ได้เลย</span><a class="btn sm" href="' + files() + '">ไปวางไฟล์</a></div>'; }
     if (f && f.many) { const n = f.miss.length; h += '<div class="strip ' + (n ? 'wr' : 'ok') + '"><span>วางมา ' + f.n + ' เลข เจอ ' + (f.n - n) + (n ? ' · ไม่มีในระบบ ' + n + ' <b class="c" style="white-space:normal">' + f.miss.slice(0, 12).map(esc).join(' ') + (n > 12 ? ' …' : '') + '</b>' : ' ติ๊กไว้ให้แล้ว') + '</span>' + btn('ans', ic('chat') + 'คัดลอกคำตอบ', ' data-n="1"', main === 'ans' ? 'sm pri' : 'sm') + (n && A.can.tell ? btn('later', 'จำไว้ ยกเลิกตอนไฟล์เข้า', ' data-k="cancel"') + btn('later', 'จำไว้ เลื่อนตอนไฟล์เข้า', ' data-k="post"') : '') + btn('unq', 'ล้างช่องค้นหา') + '<pre class="msg ans" tabindex="0" aria-label="ข้อความตอบ">' + esc(reply(f.hit, f.miss)) + '</pre></div>'; }
@@ -222,7 +232,7 @@
   }
   function paint() {
     A.state(); if (A.missing()) { put('o-list', '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'); return; } if (!A.ready()) return;
-    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); if (st.menu === 'pick' && !st.sel.size) st.menu = ''; FT = fate(); main = solid(); seal.see(base(), day() + st.from, Date.now(), D.hidden); const r = rows(), inv1 = st.from || st.q || day() !== A.today() ? '' : Iv.strip(); if (inv1 && main === 'file') main = 'inv'; days(); R1.put($('o-tiles'), () => put('o-tiles', tiles(base())), day() + st.from); put('o-note', notes(r) + (main === 'inv' ? inv1 : inv1.replace('btn sm pri', 'btn sm')) + vanAsk()); put('o-list', list(r)); shown = look2(); sealed(); clock(); { const i = seq.indexOf(st.open); if (i >= 0) spot = i; } put('o-pick', pick()); put('o-dr', drawer()); $('o-duo').className = 'duo' + (st.open && by(st.open) ? ' two' : ''); if (st.open) fit(); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; $('o-send').className = main === 'file' ? 'btn pri' : 'btn'; $('o-inv').hidden = !A.can.act; $('o-link').hidden = $('o-link2').hidden = !Lk.can; P.draw(); Pk.sync();
+    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); if (st.menu === 'pick' && !st.sel.size) st.menu = ''; FT = fate(); main = solid(); seal.see(base(), day() + st.from, Date.now(), D.hidden); const r = rows(), inv1 = st.from || st.q || day() !== A.today() ? '' : Iv.strip(); if (inv1 && main === 'file') main = 'inv'; const g0 = guide(), g = st.view === 'all' ? g0 : null, inv2 = g && ['done', 'full'].includes(g.k) ? '' : inv1; days(); R1.put($('o-tiles'), () => put('o-tiles', tiles(base())), day() + st.from); say1(g, !!inv1); put('o-note', notes(r, g) + (main === 'inv' ? inv2 : inv2.replace('btn sm pri', 'btn sm')) + vanAsk()); put('o-list', list(r)); shown = look2(); sealed(); clock(); { const i = seq.indexOf(st.open); if (i >= 0) spot = i; } put('o-pick', pick()); put('o-dr', drawer()); $('o-duo').className = 'duo' + (st.open && by(st.open) ? ' two' : ''); if (st.open) fit(); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; $('o-send').className = main === 'file' ? 'btn pri' : 'btn'; $('o-inv').hidden = !A.can.act; $('o-link').hidden = $('o-link2').hidden = !Lk.can; P.draw(); Pk.sync(); if (day() === A.today() && !st.from && !st.q && !st.car) Dy.check(!!g0 && g0.k === 'done');
   }
   /** จอวาดใหม่กลางคัน กล่องปิดต่อจากเดิม ไม่เริ่มใหม่ · ครบเวลาแล้ววาดอีกครั้งให้แถวย้ายไปที่ของมัน */
   function sealed() {
@@ -293,6 +303,7 @@
     print: (d) => P.ask(d.k === 'new' ? base().filter(inCar).filter((o) => O.print(o) && o.left) : chosen(), d.k === 'new'), print1: (d) => P.ask(of(d)), look: (d) => { const o = by(d.k); if (o) P.look(o); }, slip: () => P.ask(base().filter((o) => o.car === O.BI)),
     vjob: (d) => { const t = P.vans()[d.k]; if (!t) return; const s = new Set(t.stops.reduce((a, x) => a.concat(x.orders.map((u) => C.up(u.so))), [])); P.ask(base().filter((o) => o.car === O.VAN && s.has(o.so))); }, vline: async (d) => { const M = P.vans(), t = M[d.k]; if (!t || !await P.told(t)) return; paint(); if (!d.n) return; const n = Object.keys(M).find((k) => k !== d.k && !(P.van(M[k]).line || [])[1]); if (n) vanDlg(n); else A.shut(); }, van: (d) => vanDlg(d.k), vsee: (d) => { const t = P.vans()[d.k]; if (t) P.paper(t); },
     pic: (d, b) => Pk.tap(b),
+    nudge: (d) => { if (d.v === 'day') { Dy.open(); return; } if (d.v === 'eve') { ACT.eve({ k: d.k, d: C.nextDay(A.today()) }); return; } st.car = d.k; st.view = d.v; q0(); const e = D.querySelector('#o-list [data-a=view][data-k=' + d.v + ']'); if (e) e.focus({ preventScroll: true }); },
     copy: () => { const l = chosen(); A.copy(l.map((o) => o.so + (o.trk.length ? '\t' + o.trk.join(' ') : '')).join('\n'), 'คัดลอก ' + l.length + ' เลขแล้ว'); }, copy1: (d) => A.copy(d.k, 'คัดลอก ' + d.k + ' แล้ว'),
     /** วางแชท (n) = ตอบทุกเลขที่วางมา รวมเลขที่ไม่มีในระบบ · แถวเดียว (k) · ที่ติ๊กไว้ = เปิดให้ดูข้อความที่คัดลอกไปแล้วด้วย */
     ans: async (d) => { const f = st.q && !d.k ? O.find(A.view().list, st.q) : null, m = f && f.many ? f : null, one = d.k && by(d.k), t = reply(one ? [one] : d.n && m ? m.hit : chosen(), m ? m.miss : []), ok = await A.copy(t, 'คัดลอกคำตอบแล้ว วางในแชทได้เลย'); if (!one && !d.n) A.dlg(ok ? 'คัดลอกแล้ว วางในแชทได้เลย' : 'กดค้างที่ข้อความเพื่อคัดลอก', '<pre class="msg" tabindex="0">' + esc(t) + '</pre>'); },
@@ -315,6 +326,12 @@
     if (!Fm.leave()) return; const was = st.open, r0 = rowOf(k || was), y = r0 && r0.getBoundingClientRect().top; if (go && !rowOf(k)) st.more += 120; st.open = k; st.menu = ''; tale = null; paint(); const r = rowOf(k || was); if (!r || phone()) return;
     if (go) r.scrollIntoView({ block: 'nearest' }); else if (y !== null && y !== undefined) G.scrollBy(0, r.getBoundingClientRect().top - y);
   }
+  /** ยิงใบปะหน้า: ล้างตัวกรอง ไปที่แถวนั้น เปิดรายละเอียดให้ · เลขที่ไม่เจอไปอยู่ในช่องค้นหา (มีปุ่มหาในออเดอร์เก่า) */
+  function jump(raw) {
+    const r = Jp.at(A.db, A.view().list, raw), o = r.o, t = A.today(); if (!o && !r.q) { if (r.t) A.toast(r.t, null, true); return; } if (Fm.on(st.open) && !Fm.leave()) return;
+    clearTimeout(qt); st.view = 'all'; st.car = st.from = ''; if (!o) { $('o-q').value = r.q; search(r.q, false); if (r.t) A.toast(r.t); return; }
+    if (!O.on(o, day(), t)) st.day = O.on(o, t, t) ? '' : o.day; q0(); const i = seq.indexOf(o.k); if (i >= st.more) st.more = i + 20; show(o.k, true); const e = rowOf(o.k); if (!e) return; if (!phone()) e.scrollIntoView({ block: 'center' }); e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 2200);
+  }
   function q0() { st.q = ''; $('o-q').value = ''; st.more = STEP; found = null; paint(); }
   /** วางหลายเลข = ติ๊กที่เจอให้เลย */
   function search(v, tick) { st.q = v.trim(); st.more = STEP; found = null; if (!st.q) { paint(); return; } const f = O.find(A.view().list, st.q); if (tick && f && f.many) { st.sel.clear(); f.hit.forEach((o) => { if (o.st !== 'erp') st.sel.add(o.k); }); } paint(); }
@@ -331,12 +348,14 @@
     $('o-dr').addEventListener('toggle', (e) => { if (e.target.closest('.his')) st.his = e.target.open; }, true); try { G.matchMedia('(max-width:760px)').addEventListener('change', () => { if (st.full) paint(); }); } catch (e) { /* เบราว์เซอร์เก่า */ }
     $('o-dr').addEventListener('input', Fm.input); $('o-dr').addEventListener('keydown', (e) => { if (e.key === 'Enter') Fm.enter(e); });
     $('dlg').addEventListener('input', (e) => { if (e.target.id === 'o-mq') $('o-ml').innerHTML = matches(e.target.dataset.code, e.target.value); });
+    /* เครื่องยิงตอนเคอร์เซอร์อยู่ในช่องค้นหา: เลขตรงกับออเดอร์เดียว = เด้งไปเหมือนกัน */
+    $('o-q').addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; const v = e.target.value.trim(); if (v && !/\s/.test(v) && Jp.at(A.db, A.view().list, v).o) { e.preventDefault(); jump(v); } });
     $('o-q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => search(e.target.value, false), 160); });
     /* ช่องบรรทัดเดียวทิ้งการขึ้นบรรทัดใหม่ เลขจะติดกัน: แปลงเป็นเว้นวรรคก่อน */
     $('o-q').addEventListener('paste', (e) => { const t = (e.clipboardData || { getData: () => '' }).getData('text/plain'); if (!t) return; e.preventDefault(); clearTimeout(qt); e.target.value = t.replace(/\s+/g, ' ').trim().slice(0, 20000); search(e.target.value, true); });
     D.addEventListener('paste', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $('dlg').open) return; const t = (e.clipboardData || { getData: () => '' }).getData('text/plain'); if (e.clipboardData && e.clipboardData.files.length) { A.toast('ไฟล์วางที่หน้าวางไฟล์', null, true); return; } if (!t) return; e.preventDefault(); $('o-q').value = t.replace(/\s+/g, ' ').trim().slice(0, 20000); search($('o-q').value, true); });
     D.addEventListener('submit', (e) => { e.preventDefault(); Fm.submit(e.target); });
-    D.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg').open && !$('o-see').open) { if (st.menu) { st.menu = ''; lite(); } else if (st.open) ACT.shut(); else if (st.q && D.activeElement === $('o-q')) q0(); } if (/^Arrow(Up|Down)$/.test(e.key) && st.open && !st.menu && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !$('dlg').open && !$('o-see').open && !Fm.on(st.open) && (e.target.type === 'checkbox' || !/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(e.target.tagName))) { e.preventDefault(); ACT.step({ n: e.key === 'ArrowUp' ? -1 : 1 }); } if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !$('dlg').open) { e.preventDefault(); $('o-q').focus(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('#dlg') && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
+    D.addEventListener('keydown', (e) => { const mid = e.timeStamp - kt < 80; kt = e.timeStamp; if (e.key === 'Escape' && !$('dlg').open && !$('o-see').open) { if (st.menu) { st.menu = ''; lite(); } else if (st.open) ACT.shut(); else if (st.q && D.activeElement === $('o-q')) q0(); } if (/^Arrow(Up|Down)$/.test(e.key) && st.open && !st.menu && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !$('dlg').open && !$('o-see').open && !Fm.on(st.open) && (e.target.type === 'checkbox' || !/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(e.target.tagName))) { e.preventDefault(); ACT.step({ n: e.key === 'ArrowUp' ? -1 : 1 }); } if (e.key === '/' && !mid && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !$('dlg').open) { e.preventDefault(); $('o-q').focus(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('#dlg') && e.target.dataset.f) { e.preventDefault(); e.target.blur(); } });
   }
   function route() {
     const h = G.location.hash, m = /^#(find|in|car|left|day)=(.+)$/.exec(h); if (h === '#left') { st.view = 'left'; st.from = st.car = ''; } if (h === '#need') { st.view = 'need'; st.from = ''; } if (h === '#inv' && A.can.act) Iv.open(); if (!m) return; const v = decodeURIComponent(m[2]);
@@ -355,8 +374,9 @@
     Fm = G.OrdForm.create(A, { by, dOf: P.dOf, list: () => A.view().list, paint: (all) => { if (all) st.sel.clear(); A.stale(); paint(); }, show: (k) => { st.open = k; paint(); } });
     { const n = (k) => { const t = A.today(); return O.tile(A.view().list.filter((o) => O.on(o, t, t)), '')[k]; }; Iv = G.OrdInv.create(A, { left: () => n('left'), done: () => n('done'), paint }); }
     Pk = G.OrdPeek.create(A, { list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, day: () => (day() === A.today() ? 'วันนี้' : 'วันที่ ' + C.dm(day()) + ' '), paint });
+    Dy = G.OrdDay.create(A, { lists: () => { const t = A.today(); return [A.view().list.filter((o) => O.on(o, t, t)), dawn()]; }, busy: () => !!(st.open || st.sel.size || st.menu || seal.next(Date.now()) || D.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test((D.activeElement || {}).tagName || '')) }); Object.assign(ACT, Dy.act);
     Lk = G.OrdLink.create(A); W = G.OrdClip.create(A, { paint, open: (k) => { st.open = k; tale = null; paint(); } }); if (A.can.act) setTimeout(() => G.ScanClip.sweep(A.api), 6000);
-    $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); Pk.start(); G.addEventListener('hashchange', () => { route(); paint(); });
+    $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); Pk.start(); Jp.listen({ live: () => A.ready() && !D.hidden && !D.querySelector('dialog[open]'), on: jump }); G.addEventListener('hashchange', () => { route(); paint(); });
     if (!A.ready() && !A.missing()) put('o-list', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');
     setInterval(() => { if (!D.hidden) paint(); }, 60000);
   }
