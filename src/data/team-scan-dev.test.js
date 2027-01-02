@@ -56,6 +56,17 @@ describe('ใช้ยิงอย่างเดียว', () => {
   });
 });
 
+describe('PDA มีแค่หน้าตรวจ', () => {
+  it('เลือกชื่อ PDA บนจอเล็ก = ยิงอย่างเดียวเลยไม่ต้องถาม · ชื่ออื่นยังถาม · เครื่องที่ตอบไว้แล้วไม่ถูกเปลี่ยนเอง', () => {
+    const re = new RegExp(/PDA = \/(.+?)\/i/.exec(app)[1], 'i'); for (const n of ['PDA 1', 'pda2', 'PDA-3', 'PDA']) expect(re.test(n), n).toBe(true); for (const n of ['โต๊ะ 1', 'มือถือ ก', 'เครื่อง PDA', 'pdabc']) expect(re.test(n), n).toBe(false);
+    expect(app).toContain('picked && Dev.small() && PDA.test(n) && !Dev.gun()'); expect(app).toContain('!A.fixed && Dev.small() && PDA.test(A.st.name) && !Dev.asked()'); expect(app).toContain('if (picked && Dev.small() && !Dev.asked()) askGun()');
+  });
+  it('ไม่มีหัวเพจกับแท็บ · แยกช่อง ลองเครื่องยิง ตั้งค่า อยู่หลังปุ่มเดียว · หน้าอื่นมีปุ่มกลับไปยิง', () => {
+    expect(css).toContain('html.sc-gun .sysbar,html.sc-gun .mod-head{display:none!important}'); expect(css).toContain('html.sc-busy .sc-mini,html.sc-gun .sc-mini{display:flex'); expect(css.indexOf('html.sc-gun .mod-head')).toBeGreaterThan(css.indexOf('@media (max-width:1023px){'));
+    const f = app.slice(app.indexOf('function askTools'), app.indexOf('function askGun')); for (const v of ["b('scan'", "b('wall'", "b('set'", "b('test'"]) expect(f).toContain(v); expect(app).toContain('data-go="scan">กลับไปยิง'); expect(app).toContain("Dev.gun() ? '' : '<a class=\"btn sm\" href=\"' + ORD()");
+  });
+});
+
 describe('ล็อกอินตอนไม่มีเน็ต', () => {
   const db = (r) => globalThis.TeamDB.supa({ auth: { getSession: async () => r } });
   it('ต่ออายุไม่ได้เพราะเน็ตหลุด ≠ ยังไม่ล็อกอิน (เฉพาะคนที่ถามแบบเข้ม)', async () => {

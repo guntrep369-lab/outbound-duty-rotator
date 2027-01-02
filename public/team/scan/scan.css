@@ -272,9 +272,10 @@ html.sc-wide [data-team-bar]{display:none}
   html[data-sc-view=scan] .wms-main{min-height:0}html[data-sc-view=scan] .sc-main{overflow:hidden}
   html.sc-busy .sysbar,html.sc-busy .mod-head,html.sc-busy .tsh-tabs,html.sc-busy [data-team-bar]{display:none!important}
   html.sc-busy body{padding-bottom:0!important}html.sc-busy[data-sc-view=scan] .wms-shell{height:var(--sc-h,100vh);height:100dvh}
-  /* เครื่องที่ใช้ยิงอย่างเดียว: ไม่มีเมนูของแอป */
+  /* เครื่องที่ใช้ยิงอย่างเดียว: ไม่มีเมนูของแอป ไม่มีหัวเพจกับแท็บ เหลือแถบบางบนจอแถบเดียว */
+  html.sc-gun .sysbar,html.sc-gun .mod-head{display:none!important}html.sc-gun .sc-mini{position:sticky;top:0;z-index:5}html.sc-gun :is(#s-cam,#s-head,#s-maps){display:none}
   html.sc-gun [data-team-bar],html.sc-gun .tsh-tabs,html.sc-gun .tsh-sheet{display:none!important}html.sc-gun body{padding-bottom:0!important}html.sc-gun[data-sc-view=scan] .wms-shell{height:var(--sc-h,100vh);height:100dvh}
-  html.sc-busy .sc-mini{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 14px;font-size:14px;background:var(--wms-surface);border-bottom:1px solid var(--wms-border)}
+  html.sc-busy .sc-mini,html.sc-gun .sc-mini{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 14px;font-size:14px;background:var(--wms-surface);border-bottom:1px solid var(--wms-border)}
   .sc-mini span{flex:1;font-weight:600}
   .sc-two{grid-template-columns:minmax(0,1fr)}
   .sc-toast{bottom:calc(92px + env(safe-area-inset-bottom))}html.sc-busy .sc-toast,html.sc-gun .sc-toast{bottom:90px}
