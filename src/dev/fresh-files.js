@@ -4,7 +4,9 @@
  * GitHub Pages ให้เบราว์เซอร์จำไฟล์ได้ 10 นาที ตั้งเวลานี้เองไม่ได้ ช่วงนั้นหน้าเดียวกันได้ไฟล์ใหม่ปนไฟล์เก่า
  * ไฟล์ใหม่เรียกของที่ไฟล์เก่ายังไม่มี = เปิดหน้าไม่ขึ้น และกดรีเฟรชก็ไม่หาย (2 ม.ค. 2570: C.eve is not a function หน้าภาพรวม ออเดอร์ วางไฟล์)
  *
- * วิธี: ท้ายไฟล์ .js ทุกไฟล์ประทับเลขรุ่น (คิดจากเนื้อไฟล์) · ท้ายหน้ามีรายการว่าหน้านี้ต้องการรุ่นไหน
+ * ไฟล์หน้าตา (.css) ก็ค้างได้เหมือนกัน ได้หน้าใหม่กับหน้าตาเก่า = หน้าเพี้ยน ปุ่มที่ควรซ่อนยังอยู่ (2 ม.ค. 2570 หน้ายิงตรวจ)
+ *
+ * วิธี: ท้ายไฟล์ .js กับ .css ทุกไฟล์ประทับเลขรุ่น (คิดจากเนื้อไฟล์ .css ประทับเป็นตัวแปร --wv-… ไม่มีผลกับหน้าตา) · ท้ายหน้ามีรายการว่าหน้านี้ต้องการรุ่นไหน
  * เปิดหน้าแล้วไม่ตรง = ถามเซิร์ฟเวอร์ใหม่ทุกไฟล์ของหน้า (ไฟล์ที่ไม่เปลี่ยนไม่โหลดซ้ำ) แล้วเปิดหน้าใหม่ให้เอง 1 ครั้ง (ต่อหน้าต่อนาที ไม่วนซ้ำ)
  * ไม่มีเน็ต โหลดไม่ได้ หรือนานเกิน 20 วินาที = เปิดต่อด้วยของที่มี เหมือนเดิมก่อนมีตัวนี้
  */
@@ -17,7 +19,9 @@ const mark = (text) => crypto.createHash('sha1').update(text).digest('hex').slic
 /** รันในหน้าเว็บ ต่อจากสคริปต์ตัวสุดท้าย · want = {ไฟล์: เลขรุ่น} */
 function check(want) {
   var w = window, d = document, have = w.__wv || {}, key = 'wms:fresh:' + location.pathname, old = 0, k, box, over = false;
-  for (k in want) if (have[k] !== want[k]) old++;
+  /* ไฟล์หน้าตาโหลดเสร็จก่อนสคริปต์นี้เสมอ (อยู่ใน <head>) อ่านเลขรุ่นจากตัวแปรได้เลย */
+  function now(f) { return /\.css$/.test(f) ? w.getComputedStyle(d.documentElement).getPropertyValue('--wv-' + f.replace(/\W/g, '-')).replace(/["'\s]/g, '') : have[f]; }
+  for (k in want) if (now(k) !== want[k]) old++;
   if (!old || navigator.onLine === false || !w.fetch) return;
   try { if (Date.now() - (+sessionStorage.getItem(key) || 0) < 60000) return; sessionStorage.setItem(key, String(Date.now())); } catch (e) { return; }
   var dark = d.documentElement.classList.contains('tm-dark');
@@ -37,13 +41,13 @@ export function freshen(pages, read) {
   const stamp = (file) => {
     if (file in seen) return seen[file];
     const text = read(file); if (text === null) return (seen[file] = '');
-    const v = mark(text); out[file] = text + '\n;(window.__wv=window.__wv||{})[' + JSON.stringify(file) + ']="' + v + '";\n';
+    const v = mark(text); out[file] = text + (file.endsWith('.css') ? '\n:root{--wv-' + file.replace(/\W/g, '-') + ':"' + v + '"}\n' : '\n;(window.__wv=window.__wv||{})[' + JSON.stringify(file) + ']="' + v + '";\n');
     return (seen[file] = v);
   };
   Object.keys(pages).forEach((page) => {
     const html = pages[page], want = {}, end = html.lastIndexOf('</body>'); if (end < 0) return;
-    for (const m of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script src="([^"?#:]+\.js)"/g)) {
-      const file = path.posix.join(path.posix.dirname(page), m[1]), v = stamp(file); if (v) want[file] = v;
+    for (const m of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script src="([^"?#:]+\.js)"|<link rel="stylesheet" href="([^"?#:]+\.css)"\s*\/?>/g)) {
+      const file = path.posix.join(path.posix.dirname(page), m[1] || m[2]), v = stamp(file); if (v) want[file] = v;
     }
     if (Object.keys(want).length) out[page] = html.slice(0, end) + '<script>(' + check + ')(' + JSON.stringify(want) + ')</script>\n' + html.slice(end);
   });
