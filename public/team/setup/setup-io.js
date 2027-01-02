@@ -12,8 +12,8 @@
 (function (G) {
   'use strict';
 
-  var K = { mail: 'daily/cfg', kpi: 'kpi/cfg', skill: 'skill/cfg', log: 'kpi/setlog' }, MAX = 40, TRY = 4;
-  var WHERE = { scan: 'งานส่งของ', mail: 'อีเมลสรุปรายวัน', remind: 'เตือนปิดกะ', task: 'เตือนงานหัวหน้า', fuel: 'เติมน้ำมัน', ppl: 'คนเติมน้ำมัน', boss: 'คนตรวจใบน้ำมัน', skill: 'แต้ม', kpi: 'เป้า KPI' };
+  var K = { mail: 'daily/cfg', kpi: 'kpi/cfg', proof: 'kpi/proof', skill: 'skill/cfg', log: 'kpi/setlog' }, MAX = 40, TRY = 4;
+  var WHERE = { scan: 'งานส่งของ', mail: 'อีเมลสรุปรายวัน', remind: 'เตือนปิดกะ', task: 'เตือนงานหัวหน้า', fuel: 'เติมน้ำมัน', ppl: 'คนเติมน้ำมัน', boss: 'คนตรวจใบน้ำมัน', skill: 'แต้ม', kpi: 'เป้า KPI', proof: 'ผลของแอป' };
   function fail(t) { var e = new Error(t); e.team = true; return e; }
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
 
@@ -28,6 +28,7 @@
     var take = {
       mail: function (r) { rev.mail = r ? r.rev : 0; D.mail = (r && r.v) || {}; },
       kpi: function (r) { rev.kpi = r ? r.rev : 0; D.kpiRaw = (r && r.v) || {}; D.kpi = G.TeamKpi.cfgOf(D.kpiRaw); },
+      proof: function (r) { rev.proof = r ? r.rev : 0; D.proof = (r && r.v) || {}; },
       skill: function (r) { rev.skill = r ? r.rev : 0; D.skill = G.TeamSkill.cfgOf(r && r.v); },
       log: function (r) { rev.log = r ? r.rev : 0; log = r && isObj(r.v) && Array.isArray(r.v.items) ? r.v.items.filter(function (x) { return x && typeof x.t === 'string'; }) : []; },
     };
@@ -43,7 +44,7 @@
       Object.keys(L).forEach(function (k) { if (!L[k]) L[k] = {}; }); D.links = L;
     }
     var SRC = {
-      kv: { f: function () { return kv(['mail', 'kpi', 'skill', 'log']); }, of: ['mail', 'kpi', 'skill'] },
+      kv: { f: function () { return kv(['mail', 'kpi', 'proof', 'skill', 'log']); }, of: ['mail', 'kpi', 'proof', 'skill'] },
       scan: { f: async function () { var r = await scan().peek(); rev.scan = r.rev; D.scan = r.conf; }, of: ['scan'] },
       remind: { f: async function () { D.remind = (await rem().get()) || null; }, of: ['remind'] },
       task: { f: async function () { D.task = await rem().taskGet(); }, of: ['task'] },
@@ -52,20 +53,21 @@
       who: { f: async function () { D.who = await rem().pushWho(); }, of: ['who'] },
       links: { f: links, of: ['links', 'backup'] },
     };
-    var HOME = { mail: 'kv', kpi: 'kv', skill: 'kv', backup: 'links' };
+    var HOME = { mail: 'kv', kpi: 'kv', proof: 'kv', skill: 'kv', backup: 'links' };
     async function one(n) { var s = SRC[n]; try { await s.f(); } catch (e) { s.of.forEach(function (k) { if (D[k] === undefined || (isObj(D[k]) && D[k].err)) D[k] = { err: text(e) }; }); } if (o.changed) o.changed(s.of); }
     function load() { return Promise.all(Object.keys(SRC).map(one)); }
     /** โหลดก้อนเดียวใหม่ · เคลียร์ข้อผิดพลาดเดิมก่อน หน้าจะขึ้นว่ากำลังโหลด */
     function reload(k) { var n = HOME[k] || k; SRC[n].of.forEach(function (x) { if (isObj(D[x]) && D[x].err) D[x] = undefined; }); return one(n); }
 
     /* ══ บันทึก ══ */
-    var FRESH = { scan: SRC.scan.f, remind: SRC.remind.f, task: SRC.task.f, fuel: SRC.fuel.f, ppl: SRC.fuel.f, boss: SRC.fuel.f, mail: function () { return kv(['mail']); }, kpi: function () { return kv(['kpi']); }, skill: function () { return kv(['skill']); } };
-    var NOW = { scan: function () { return D.scan; }, mail: function () { return D.mail; }, remind: function () { return D.remind; }, task: function () { return D.task; }, fuel: function () { return D.fuel; }, ppl: function () { return D.fuel; }, boss: function () { return D.fuel; }, skill: function () { return D.skill; }, kpi: function () { return D.kpiRaw; } };
+    var FRESH = { scan: SRC.scan.f, remind: SRC.remind.f, task: SRC.task.f, fuel: SRC.fuel.f, ppl: SRC.fuel.f, boss: SRC.fuel.f, mail: function () { return kv(['mail']); }, kpi: function () { return kv(['kpi']); }, proof: function () { return kv(['proof']); }, skill: function () { return kv(['skill']); } };
+    var NOW = { scan: function () { return D.scan; }, mail: function () { return D.mail; }, remind: function () { return D.remind; }, task: function () { return D.task; }, fuel: function () { return D.fuel; }, ppl: function () { return D.fuel; }, boss: function () { return D.fuel; }, skill: function () { return D.skill; }, kpi: function () { return D.kpiRaw; }, proof: function () { return D.proof; } };
     async function kvPut(n, v) { var r = await db.kvSave([{ k: K[n], v: v, base: rev[n] || 0 }], o.me()); if (r && r.conflict) return false; rev[n] = r.revs[K[n]]; return true; }
     var PUT = {
       scan: async function (p) { var r = await scan().conf(p, rev.scan); D.scan = (r && r.conf) || Object.assign({}, D.scan, p); if (r && r.rev) rev.scan = r.rev; return true; },
       mail: async function (v) { v.at = Date.now(); v.by = o.me(); if (!await kvPut('mail', v)) return false; D.mail = v; return true; },
       kpi: async function (v) { if (!await kvPut('kpi', v)) return false; D.kpiRaw = v; D.kpi = G.TeamKpi.cfgOf(v); return true; },
+      proof: async function (v) { if (!await kvPut('proof', v)) return false; D.proof = v; return true; },
       skill: async function (v) { if (!await kvPut('skill', v)) return false; D.skill = G.TeamSkill.cfgOf(v); return true; },
       remind: async function (p) { D.remind = (await rem().set(p)) || p; return true; },
       task: async function (p) { D.task = (await rem().taskSet(p)) || p; return true; },
@@ -87,7 +89,7 @@
     async function save(ks, S, now, M) {
       var by = {}, out = { ok: [], clash: [], bad: [] }; now = Object.assign({}, now); ks.forEach(function (k) { var s = M.F[k].src; (by[s] = by[s] || []).push(k); });
       var run = async function (list) { for (var i = 0; i < list.length; i++) { var s = list[i]; if (!by[s]) continue; try { var r = await saveOne(s, by[s], S, now); out.ok = out.ok.concat(r.ok); out.clash = out.clash.concat(r.clash); } catch (e) { out.bad.push([WHERE[s], text(e), by[s]]); } } };
-      await Promise.all([['scan'], ['mail'], ['remind'], ['task'], ['skill'], ['kpi'], ['fuel', 'ppl', 'boss']].map(run));      // น้ำมัน 3 เรื่องอ่านก้อนเดียวกัน ทำทีละเรื่อง
+      await Promise.all([['scan'], ['mail'], ['remind'], ['task'], ['skill'], ['kpi'], ['proof'], ['fuel', 'ppl', 'boss']].map(run));      // น้ำมัน 3 เรื่องอ่านก้อนเดียวกัน ทำทีละเรื่อง
       if (out.ok.indexOf('g.cut') >= 0) { var w = json('wms:team:load'); if (now['g.cut']) w.cut = now['g.cut']; else delete w.cut; put('wms:team:load', JSON.stringify(w)); }      // แท็บภาระงานในเครื่องนี้ใช้วันเดียวกัน
       var lines = out.ok.filter(function (k) { return !(k.slice(0, 2) === 'a.' && out.ok.indexOf('on.' + k) >= 0 && !now['on.' + k]); }).map(function (k) { return C.what(k, S, now, M.F, true); });
       if (lines.length) await note(lines); return out;

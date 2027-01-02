@@ -104,6 +104,12 @@ describe('โหลดและบันทึก (โหมดซ้อม)', (
     expect(v('skill/cfg').rewards).toMatchObject([{ id: 'r9', name: 'น้ำสมมติ' }]); expect(v('skill/cfg').skills).toHaveLength(c.skills.length); expect(v('skill/cfg').auto.cap).toBe(40);
     expect(v('kpi/cfg').cut).toBe('2029-11-25'); expect(v('kpi/cfg').added).toEqual({ q: 't1' });
   });
+  it('ค่าเสียหายต่อใบของแท็บผลของแอป: ยังไม่ตั้ง = ว่าง ไม่ใช่ 500 · บันทึกแล้วเรื่องที่กดแก้แล้วไม่หาย · ลบแล้วกลับไปยังไม่ตั้ง', async () => {
+    const fix = { 'A|B': { w: 'ติดป้ายเตือน', d: '2030-01-05', n: ['เอ', 'บี'] } }; await x.db.kvSave([{ k: 'kpi/proof', v: { fix }, base: 0 }], 'เอ');
+    const io = x.make(); await io.load(); const { S, M } = state(x.C, io); expect([S['v.cost'], S['v.self'], S['v.from']]).toEqual(['', '50', '2027-01-04']); expect(x.C.check('v.from', { 'v.from': '' }, M.F)).not.toBe('');
+    const now = { ...S, 'v.cost': '350', 'v.from': '2030-01-07' }; expect(await io.save(['v.cost', 'v.from'], S, now, M)).toMatchObject({ bad: [], clash: [] });
+    const get = async () => (await x.db.kvGet(['kpi/proof']))[0].v; expect(await get()).toEqual({ fix, cost: 350, from: '2030-01-07' }); await io.save(['v.cost'], now, { ...now, 'v.cost': '' }, M); expect(await get()).toEqual({ fix, from: '2030-01-07' });
+  });
   it('ลิงก์ให้คนนอก: เปิดแล้วได้ลิงก์ · เปลี่ยนแล้วรหัสไม่ซ้ำเดิม · ปิดแล้วลิงก์หาย · รายการแก้ล่าสุดไม่มีรหัส', async () => {
     const io = x.make(); await io.load();
     for (const l of x.C.LINKS) {

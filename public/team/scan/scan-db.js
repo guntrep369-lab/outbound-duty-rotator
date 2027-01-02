@@ -14,6 +14,7 @@
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
  *   pick({op: new, sn, sheets: [{id, kind: big | small | back, x, labs: {ใบ: {รหัส: ชิ้น}}}]} | {op: off, id} | {op: kind, s, k}, rev) → delta   ใบหยิบของ (scan-pick.js)
  *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
+ *   proof(จากวัน, ถึงวัน) → {days: [{d, scan, pass, hand, left, h: {ชั่วโมง: [ยิงครบ, ให้ผ่าน]}, car: {ขนส่ง: [ยิงครบ, หลังรถออก]}, bad: [{t, k, o, s, w, n}], over, loose}], names, trucks} ผลของแอป (../kpi · team_v46_proof)
  *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
  *   tellLink(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้โลจิสแจ้งยกเลิก / เลื่อน · note({op: take | drop | undo, b, c} | {op: add, id, act, to, codes}, rev) → delta
  *   logis(rev, [ไฟล์รอรับที่มีเนื้อในแล้ว]) → {rev, full, now, labels, items, inbox: [{id, at, who, name, n, labels, names}]} หน้างานโลจิส (../logis/) อ่านอย่างเดียว ตามเมนูของบัญชี
@@ -62,6 +63,7 @@
       story: (id) => rpc('scan_story', { p_id: id }),
       find: (q) => rpc('scan_find', { p_q: q }),
       day: (a, b) => rpc('scan_day', { p_from: a, p_to: b }),
+      proof: (a, b) => rpc('scan_proof', { p_from: a, p_to: b }),
       link: (k) => rpc('scan_link_set', k === undefined ? {} : { p_token: k }),
       inbox: (id, drop) => rpc('scan_inbox_get', { p_id: id, p_drop: !!drop }),
       tellLink: (k) => rpc('scan_tell_set', k === undefined ? {} : { p_token: k }),
@@ -344,8 +346,35 @@
       });
       sum.clash = Array.from(no).sort(rank); return sum;
     }
+    /** ยอดของแต่ละวันสำหรับผลของแอป (team_private.scan_sum_of) → {วัน: ยอด} */
+    function sumOf(a, b) {
+      const ms = (d, h) => Date.parse(d + 'T00:00:00Z') + h * 36e5, biz = (t) => C().dayOf(t - 5 * 36e5), today = C().dayOf(clock()), lo = C().dayOf(ms(a, 0) - 7 * 864e5), hi = C().dayOf(ms(b, 0) + 62 * 864e5), G = {}, D = {};
+      const day = (d) => (D[d] = D[d] || { scan: 0, pass: 0, hand: 0, left: 0, h: {}, car: {}, bad: [], over: 0, loose: 0 }), on = (d) => d && d >= a && d <= b, pair = (o, k) => (o[k] = o[k] || [0, 0]), byHand = new Set(S.ev.filter((e) => e.k === 'hand' && !e.no).map((e) => e.l));
+      Object.keys(S.L).map((k) => S.L[k]).filter((l) => l.day >= lo && l.day <= hi && ['wait', 'hold', 'done'].includes(l.st)).forEach((l) => {
+        const k = l.day + '|' + (l.so || l.code), g = G[k] = G[k] || { day: l.day, car: l.car, ok: true, fin: 0, short: false, hand: false };
+        if (l.car < g.car) g.car = l.car; if (l.st !== 'done') g.ok = false; g.fin = Math.max(g.fin, Date.parse(l.at) || 0); if (l.items.some((i) => ((l.got || {})[i.s] || 0) < i.q)) g.short = true; if (byHand.has(l.id)) g.hand = true;
+      });
+      Object.keys(G).map((k) => G[k]).forEach((g) => {
+        const f = g.ok && g.fin && biz(g.fin) <= C().dayOf(ms(g.day, 0) + 7 * 864e5) ? biz(g.fin) : null, t = (S.conf.trucks || {})[g.car];
+        if (!f) { if (on(g.day) && g.day < today) day(g.day).left++; return; }
+        if (on(f)) { const y = day(f); y[g.short ? 'pass' : 'scan']++; if (g.hand && !g.short) y.hand++; pair(y.h, new Date(g.fin + 7 * 36e5).getUTCHours())[g.short ? 1 : 0]++; }
+        if (!g.short && on(g.day)) { const c = pair(day(g.day).car, g.car); c[0]++; if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t || '')) c[1] = null; else if (g.fin > ms(g.day, -7) + (+t.slice(0, 2) * 60 + +t.slice(3)) * 6e4) c[1]++; }
+      });
+      S.ev.forEach((e) => {
+        const d = C().BAD.includes(e.k) && !e.no && biz(Date.parse(e.t)), l = e.l && S.L[e.l], y = on(d) && day(d); if (!y) return;
+        if (e.k === 'over') { y.over++; return; } if (!l) { y.loose++; return; }
+        const o = { t: e.t, k: e.k, o: l.so || l.code, s: e.s || undefined, w: (e.x && e.x.want) || undefined, n: 1 }, had = y.bad.find((x) => x.k === o.k && x.o === o.o && x.s === o.s && x.w === o.w); if (had) { had.n++; if (o.t < had.t) had.t = o.t; } else y.bad.push(o);
+      });
+      Object.keys(D).forEach((d) => D[d].bad.sort((x, y) => rank(x.t, y.t) || rank(x.o, y.o) || rank(x.k, y.k) || rank(x.s || '~', y.s || '~') || rank(x.w || '~', y.w || '~')));
+      return clone(D);
+    }
+    /** เก็บยอดของวันที่ผ่านไป 10 วันแล้ว ก่อนใบถูกลบ (team_private.scan_sum_keep) */
+    function sumKeep() {
+      const to = C().dayOf(clock() - 10 * 864e5), got = Object.keys(S.SM || {}).sort().pop(), min = Object.keys(S.L).map((k) => S.L[k].day).sort()[0], from = got ? C().nextDay(got) : min && C().dayOf(Date.parse(min + 'T00:00:00Z') - 31 * 864e5); if (!from || from > to) return;
+      const D = sumOf(from, to); S.SM = S.SM || {}; Object.keys(D).forEach((d) => { if (!S.SM[d]) S.SM[d] = { d, v: D[d], at: iso(clock()) }; });
+    }
     function pruneDay() {
-      const now = clock(), d = C().dayOf(now); if (S.prune === d) return; const cut = now - (S.conf.keep || 90) * 864e5;
+      const now = clock(), d = C().dayOf(now); if (S.prune === d) return; sumKeep(); const cut = now - (S.conf.keep || 90) * 864e5;
       Object.keys(S.L).forEach((k) => { if (Date.parse(S.L[k].up_at) < cut && !S.L[k].pull) { delete S.L[k]; if (S.IL) delete S.IL[k]; S.ev = S.ev.filter((e) => e.l !== k); } });
       S.ev = S.ev.filter((e) => e.l || Date.parse(e.at) >= cut); S.F = S.F.filter((f) => Date.parse(f.at) >= cut);
       Object.keys(S.B).forEach((k) => { if (!S.B[k].sku && Date.parse(S.B[k].at) < now - 30 * 864e5) delete S.B[k]; });
@@ -455,14 +484,14 @@
       /* ชื่อก้อนคนละชื่อกับของจริง ไฟล์จากโหมดซ้อมจึงกู้เข้าของจริงไม่ได้ */
       exportRows: async function () {
         const m = await member(); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า'); read(); const o = { conf: clone(S.conf) };
-        ['L', 'I', 'B', 'ev', 'F', 'T', 'PK', 'O', 'PR', 'IV', 'IL'].forEach((k) => { if (S[k]) o[k] = clone(S[k]); }); Object.keys(o.O || {}).forEach((k) => { o.O[k].d = null; });
+        ['L', 'I', 'B', 'ev', 'F', 'T', 'PK', 'O', 'PR', 'IV', 'IL', 'SM'].forEach((k) => { if (S[k]) o[k] = clone(S[k]); }); Object.keys(o.O || {}).forEach((k) => { o.O[k].d = null; });
         return [{ k: 'scan/demo', v: [o], rev: 0, at: iso(clock()), by: '' }];
       },
       restore: async function (rows, dry) {
         const m = await member(); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า'); const f = (rows || []).find((r) => r && r.k === 'scan/demo'), o = f && f.v && f.v[0]; if (!o) throw fail('ไฟล์นี้เป็นของจริง โหมดซ้อมกู้ไม่ได้');
         read(); const was = clone(S), n = { item: 0, label: 0, ev: 0, ord: 0, more: 0 }, as = { I: 'item', L: 'label', ev: 'ev', O: 'ord' }, id = (x) => x.id || x.b + '|' + x.c; S.rev++;
-        ['I', 'B', 'L', 'ev', 'O', 'T', 'PK', 'PR', 'F', 'IV', 'IL'].forEach((k) => {
-          const a = o[k], add = (x) => { n[as[k] || 'more']++; x = clone(x); if (k !== 'ev' && k !== 'IV' && k !== 'IL') x.rev = S.rev; return x; }; if (!a) return;
+        ['I', 'B', 'L', 'ev', 'O', 'T', 'PK', 'PR', 'F', 'IV', 'IL', 'SM'].forEach((k) => {
+          const a = o[k], add = (x) => { n[as[k] || 'more']++; x = clone(x); if (k !== 'ev' && k !== 'IV' && k !== 'IL' && k !== 'SM') x.rev = S.rev; return x; }; if (!a) return;
           if (Array.isArray(a)) { S[k] = S[k] || []; const on = new Set(S[k].map(id)); a.forEach((x) => { if (!on.has(id(x))) S[k].push(add(x)); }); } else { S[k] = S[k] || {}; Object.keys(a).forEach((x) => { if (!S[k][x]) S[k][x] = add(a[x]); }); }
         });
         S.conf = Object.assign({}, o.conf, S.conf); if (dry) { S = was; return n; } keep(); fire(); return n;
@@ -660,6 +689,13 @@
         const B = Object.keys(bad).map((k) => bad[k]).sort((x, y) => rank(x.t, y.t) || rank(x.l || '~', y.l || '~') || rank(x.k, y.k) || rank(x.s || '~', y.s || '~')).slice(0, 3000);
         B.forEach((o) => [o.s, o.w].forEach((x) => { const s = x && C().plain(x); if (s && S.I[s]) names[s] = S.I[s].name; }));
         return clone({ days: Object.keys(days).sort().map((d) => days[d]), bad: B, names });
+      },
+      proof: async function (a, b) {
+        const m = await member(); if (!['head', 'lead', 'viewer'].includes(m.role)) throw fail('เฉพาะหัวหน้า', '42501'); read();
+        if (!DAY.test(a) || !DAY.test(b) || b < a || Date.parse(b) - Date.parse(a) > 100 * 864e5) throw fail('ช่วงวันไม่ถูก');
+        const D = sumOf(a, b), K = S.SM || {}, names = {}; Object.keys(K).forEach((d) => { if (d >= a && d <= b) D[d] = clone(K[d].v); });
+        const days = Object.keys(D).sort().map((d) => Object.assign({ d }, D[d])); days.forEach((y) => y.bad.forEach((o) => [o.s, o.w].forEach((x) => { const s = x && C().plain(x); if (s && S.I[s]) names[s] = S.I[s].name; })));
+        return { days, trucks: clone(S.conf.trucks || {}), names };
       },
       link: async function (k) {
         const m = await me(true); if (m.role !== 'head') throw fail('เฉพาะหัวหน้า', '42501'); read();

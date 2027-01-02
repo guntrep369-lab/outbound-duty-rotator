@@ -8,11 +8,12 @@
  *   scan   conf ของยิงตรวจ (ScanDB.conf)              mail   team_kv daily/cfg
  *   remind team_remind_get/set   task team_task_get/set   fuel   fuel_cfg
  *   ppl    fuel_people (ใครไปเติม)   boss fuel_boss (คนตรวจ)   skill  team_kv skill/cfg (แต้ม + คนที่ไม่เข้าร่วม)
+ *   proof  team_kv kpi/proof (แท็บผลของแอปในหน้า KPI ทีม · รูปก้อนอยู่ที่ kpi/kpi-proof.js)
  *   kpi    team_kv kpi/cfg          dev    เครื่องนี้ (localStorage) มีผลทันที ไม่ผ่านปุ่มบันทึก
  *
  * SetupCore.fields(D) → {F: {คีย์: ช่อง}, ORD} · read(D) → {คีย์: ค่า} · check(k, C, M) → '' | ข้อความ · needs · sum · hits · what
  *   pack(src, คีย์ที่แก้, C, ของล่าสุดของ src) → ก้อนที่ส่งไปบันทึก
- * D = {scan, mail, remind, task, fuel, skill, kpi, kpiFrom, dev, members, who, roster, links, backup, bars, today, demo}
+ * D = {scan, mail, remind, task, fuel, skill, kpi, proof, kpiFrom, dev, members, who, roster, links, backup, bars, today, demo}
  *   ก้อนที่ยังไม่โหลด = undefined (ช่องของก้อนนั้นยังไม่ขึ้น) · โหลดไม่ได้ = {err: ข้อความ}
  */
 (function (G) {
@@ -24,7 +25,7 @@
     ['ระบบ', [['link', 'ลิงก์ให้คนนอก'], ['dev', 'เครื่องนี้'], ['back', 'สำรองข้อมูล']]]], NAME = {};
   SEC.forEach(function (g) { g[1].forEach(function (s) { NAME[s[0]] = s[1]; }); });
   /** แต่ละหมวดรอก้อนไหนบ้าง */
-  var USES = { need: ['scan', 'mail', 'remind', 'fuel', 'backup'], ship: ['scan'], shift: [], fuel: ['fuel'], mail: ['mail'], people: ['members', 'fuel', 'skill'], alert: ['remind', 'task', 'fuel'], pts: ['skill'], goal: ['kpi'], link: ['links'], dev: [], back: ['backup'] };
+  var USES = { need: ['scan', 'mail', 'remind', 'fuel', 'backup'], ship: ['scan'], shift: [], fuel: ['fuel'], mail: ['mail'], people: ['members', 'fuel', 'skill'], alert: ['remind', 'task', 'fuel'], pts: ['skill'], goal: ['kpi', 'proof'], link: ['links'], dev: [], back: ['backup'] };
 
   var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], HM = /^([01]\d|2[0-3]):[0-5]\d$/, DATE = /^\d{4}-\d\d-\d\d$/;
   var ROLE = { head: 'หัวหน้า', lead: 'หัวหน้ากะ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' }, RANK = ['head', 'lead', 'staff', 'viewer'];
@@ -77,6 +78,9 @@
     ['g.ont', 'goal', 'kpi', 'num', 'ส่งออกทันวัน', { u: '% ขึ้นไป', lo: 0, hi: 100, dec: 1, h: 'คลังกลุ่มบนสุด 20% ทำได้ 99.5', kw: 'kpi เป้า' }], ['g.acc', 'goal', 'kpi', 'num', 'ส่งถูก', { u: '% ขึ้นไป', lo: 0, hi: 100, dec: 1, h: 'คลังกลุ่มบนสุด 20% ทำได้ 99.7', kw: 'kpi เป้า ส่งผิด' }],
     ['g.cost', 'goal', 'kpi', 'num', 'ค่าของใช้ต่อออเดอร์', { u: 'บาท ไม่เกิน', lo: 0, hi: 9999, dec: 1, blank: 1, h: 'ตั้งหลังเก็บครบ 1 เดือน', kw: 'kpi เป้า เงิน' }],
     ['g.cut', 'goal', 'kpi', 'date', 'วันที่เริ่มลดคน', { h: 'หน้า KPI ทีมใช้เทียบก่อนกับหลัง', blank: 1, kw: 'kpi ภาระงาน' }],
+    ['v.cost', 'goal', 'proof', 'num', 'ส่งผิด 1 ออเดอร์ เสียประมาณ', { u: 'บาท', lo: 0, hi: 100000, dec: 1, blank: 1, h: 'ค่ารับกลับ ค่าส่งใหม่ ค่าแพ็กซ้ำ ยังไม่ใส่ เงินจะไม่ขึ้นในใบส่งเจ้านาย', kw: 'ผลของแอป เงิน ค่าเสียหาย kpi' }],
+    ['v.self', 'goal', 'proof', 'num', 'น้องน่าจะเห็นเองอยู่แล้ว', { u: '%', lo: 0, hi: 100, h: 'ต่อให้ไม่มีเครื่อง ก็คงจับได้บางส่วน', kw: 'ผลของแอป เงิน kpi' }],
+    ['v.from', 'goal', 'proof', 'date', 'เริ่มนับผลของแอปตั้งแต่', { h: 'ก่อนหน้านี้คือช่วงทดลอง ไม่นับ', kw: 'ยิงตรวจ ทดลอง kpi' }],
     ['dev.os', 'goal', 'dev', 'num', 'ค่า OS ต่อคนต่อวัน', { u: 'บาท', lo: 0, hi: 99999, dec: 1, blank: 1, kw: 'ค่าแรง เงิน ขอคน' }], ['dev.otr', 'goal', 'dev', 'num', 'ค่า OT ต่อชั่วโมง', { u: 'บาท', lo: 0, hi: 99999, dec: 1, blank: 1, kw: 'ค่าแรง เงิน โอที ขอคน' }],
     ['dev.theme', 'dev', 'dev', 'seg', 'สีหน้าจอ', { opt: [['auto', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']], kw: 'โหมดมืด dark ธีม' }],
     ['dev.push', 'dev', 'dev', 'sw', 'รับเตือนบนเครื่องนี้', { kw: 'push เด้ง มือถือ แจ้งเตือน' }],
@@ -145,6 +149,7 @@
     }
     if (ok(D.skill)) { var a = D.skill.auto; o['p.on'] = !!a.on; o['p.start'] = str(a.start); Object.keys(PTS).forEach(function (k) { o[k] = str(a[PTS[k]]); }); o['p.team'] = !!a.team.on; o['p.tpts'] = str(a.team.pts); o['p.tpct'] = str(a.team.pct); }
     if (ok(D.kpi) && K) { var t = D.kpi.t, n = D.kpiFrom; GO.forEach(function (k) { o['g.' + k] = str(K.tg(t, k, n).v); }); o['g.lo'] = str(K.tg(t, 'load', n).lo); o['g.hi'] = str(K.tg(t, 'load', n).hi); o['g.cut'] = str(D.kpi.cut); }
+    if (ok(D.proof) && G.TeamKpiProof) { var w = G.TeamKpiProof.cfgOf(D.proof); o['v.cost'] = w.set ? str(w.cost) : ''; o['v.self'] = str(w.self); o['v.from'] = w.from; }
     people(D).forEach(function (p) {
       if (p.emp && ok(D.fuel)) { var q = arr(D.fuel.people).filter(function (x) { return x.emp === p.emp; })[0]; o['w.fuel.' + p.id] = q && q.active !== false ? (q.kind === 'spare' ? 'spare' : 'main') : ''; }
       if (p.emp && ok(D.skill)) o['w.pts.' + p.id] = arr(D.skill.hide).indexOf(p.emp) < 0;
@@ -162,6 +167,7 @@
   function check(k, C, F, demo) {
     var x = F[k], v = C[k]; if (!x || typeof v === 'boolean') return ''; v = String(v === undefined ? '' : v).trim();
     if (AL.indexOf(k) >= 0 && !C['on.' + k]) return ''; if (x.on && !C[x.on]) return '';
+    if (k === 'v.from') return /^\d{4}-\d\d-\d\d$/.test(v) ? '' : 'ใส่วันที่เริ่มนับ';
     if (k === 'p.start') return !v && C['p.on'] ? 'ใส่วันที่เริ่มนับ' : '';
     if (x.ty === 'num') {
       if (!v) return x.blank ? '' : 'ใส่ตัวเลข'; var n = num(v); if (!(n >= x.lo && n <= x.hi)) return 'ใส่ได้ ' + x.lo + ' ถึง ' + nf(x.hi); if (!x.dec && n % 1) return 'ใส่เป็นเลขเต็ม';
@@ -207,6 +213,7 @@
       ks.forEach(function (k) { if (k === 'p.on') a.on = C[k]; else if (k === 'p.start') a.start = v(k); else if (PTS[k]) a[PTS[k]] = num(C[k]); else if (k === 'p.team') a.team.on = C[k]; else if (k === 'p.tpts') a.team.pts = num(C[k]); else if (k === 'p.tpct') a.team.pct = num(C[k]); else if (k.indexOf('w.pts.') === 0) { var e = k.slice(6); hide = hide.filter(function (x) { return x !== e; }); if (!C[k]) hide.push(e); } });
       s.hide = hide; return s;
     }
+    if (src === 'proof') return G.TeamKpiProof.packOf(now, ks.reduce(function (p, k) { p[k.slice(2)] = k === 'v.from' ? v(k) : v(k) === '' ? null : num(v(k)); return p; }, {}));      // เรื่องที่กดแก้แล้วในก้อนเดียวกันต้องไม่หาย
     if (src === 'kpi') {
       var K = G.TeamKpi, N = {}, x = K.cfgOf(now), r = { t: x.t, cut: has('g.cut') ? v('g.cut') : x.cut, added: x.added }, f = D.kpiFrom, goal = ks.some(function (k) { return k !== 'g.cut'; });
       if (goal) { Object.keys(x.t).forEach(function (q) { var c = K.tg(x.t, q, f); N[q] = q === 'load' ? { lo: has('g.lo') ? num(C['g.lo']) : c.lo, hi: has('g.hi') ? num(C['g.hi']) : c.hi } : { v: has('g.' + q) ? (v('g.' + q) === '' ? null : num(C['g.' + q])) : c.v }; }); r.t = K.setGoals(x.t, f, N); }

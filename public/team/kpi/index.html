@@ -20,8 +20,8 @@
 body{margin:0}
 </style>
 <link rel="stylesheet" href="kpi.css">
-<!-- KPI ทีม — คนพอกับงานไหม และวางตรงวันไหม · ตัวเลขจากสมุดกะ + ตารางกะ น้องไม่ต้องกรอกเพิ่ม · หัวหน้าแก้ หัวหน้ากะ / ดูอย่างเดียว เปิดดู
-     เป้า วันเริ่มลดคน ไฟล์เดิม อยู่ในก้อน kpi/* (supabase/team.sql team_v35_kpi) · คู่มือ docs/supabase-team.md -->
+<!-- KPI ทีม — คนพอกับงานไหม และวางตรงวันไหม · แท็บ ผลของแอป (#proof) = ระบบยิงตรวจช่วยอะไรบ้าง · ตัวเลขจากสมุดกะ + ตารางกะ น้องไม่ต้องกรอกเพิ่ม · หัวหน้าแก้ หัวหน้ากะ / ดูอย่างเดียว เปิดดู
+     เป้า วันเริ่มลดคน ไฟล์เดิม อยู่ในก้อน kpi/* (supabase/team.sql team_v35_kpi · ผลของแอป team_v46_proof) · คู่มือ docs/supabase-team.md -->
 <script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
@@ -48,16 +48,18 @@ body{margin:0}
             คน-วัน = 1 คนทำงาน 1 วัน รวม OS ·
             ที่งานต้องการ = ออเดอร์จริงของแต่ละวัน หารด้วยเป้าออเดอร์ต่อคน ·
             ตัวเลขมาจากสมุดกะ ตารางกะ และคลังของใช้ น้องไม่ต้องกรอกเพิ่ม ·
+            ผลของแอป = ของผิดที่เครื่องยิงหยุดไว้ก่อนส่ง นับจากหน้ายิงตรวจสินค้า ·
             หัวหน้า หัวหน้ากะ และคนที่ให้ดูอย่างเดียวเห็นหน้านี้ ไม่มีคะแนนรายคน</p>
         </div>
       </div>
       <span class="sp"></span>
       <span id="k-state" class="state" role="status"></span>
       <div class="act" id="k-acts" hidden>
-        <div class="seg" id="k-vw"><button type="button" data-v="0" aria-pressed="true">ภาพรวม</button><button type="button" data-v="1" aria-pressed="false">ตาราง</button></div>
+        <div class="seg" id="k-vw"><button type="button" data-v="0" aria-pressed="true">ภาพรวม</button><button type="button" data-v="2" aria-pressed="false">ผลของแอป</button><button type="button" data-v="1" aria-pressed="false">ตาราง</button></div>
+        <div class="mo" id="k-mo" hidden><button type="button" data-pfmo="-1" aria-label="เดือนก่อน">‹</button><span aria-live="polite"></span><button type="button" data-pfmo="1" aria-label="เดือนถัดไป">›</button></div>
         <button type="button" class="btn lg" data-a="imp" data-head>วางไฟล์เดิม</button>
         <button type="button" class="btn lg" data-a="goals" data-head>ตั้งเป้า</button>
-        <button type="button" class="btn pri" data-a="out">ส่งเจ้านาย</button>
+        <button type="button" class="btn pri" id="k-out" data-a="out">ส่งเจ้านาย</button>
       </div>
     </div>
   </div>
@@ -70,6 +72,7 @@ body{margin:0}
     <section class="pan sc" id="k-score"></section>
     <section class="ev" id="ev"></section>
   </div>
+  <div class="wrap pf" id="k-v2" hidden></div>
   <div class="wrap" id="k-v1" hidden></div>
 
   <input id="k-in" type="file" accept=".xlsx,.xlsm,.xls" hidden aria-label="เลือกไฟล์ KPI เดิม">
@@ -86,6 +89,7 @@ body{margin:0}
 <script src="../roster/roster-sync.js"></script>
 <script src="../team-sync.js"></script>
 <script src="../team-tasks.js"></script>
+<script src="../team-scan.js"></script>
 <script src="../shiftlog/shiftlog.js"></script>
 <script src="../shiftlog/request.js"></script>
 <script src="../shiftlog/workload.js"></script>
@@ -96,6 +100,9 @@ body{margin:0}
 <script src="kpi-draw.js"></script>
 <script src="kpi-pic.js"></script>
 <script src="kpi-demo.js"></script>
+<script src="kpi-proof.js"></script>
+<script src="kpi-proof-draw.js"></script>
+<script src="kpi-proof-app.js"></script>
 <script src="kpi-app.js"></script>
 </body>
 </html>

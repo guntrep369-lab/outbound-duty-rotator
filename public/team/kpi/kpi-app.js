@@ -5,6 +5,7 @@
  *   kpi/cfg   {t เป้า, cut วันเริ่มลดคน, base คนยืนพื้น, added {เรื่อง: กำหนด|id งานหัวหน้า}}
  *   kpi/old   {v, file, at, by, days: {วัน: [ส่งออก, คน, ยอดเข้า]}}   จากไฟล์ KPI เดิม
  *   kpi/safe  {items: [{d, t เกิดอะไร, fix แก้ยังไง, by, at}]}       ห้ามใส่ชื่อคน
+ *   kpi/proof {cost, self, from, fix}                               แท็บผลของแอป (kpi-proof.js · ปุ่มของแท็บอยู่ใน kpi-proof-app.js)
  * บันทึกได้เฉพาะหัวหน้า (ฐานกันอีกชั้น: kv_save) · หัวหน้ากะ / ดูอย่างเดียว เปิดดูได้ ลองเลื่อนคนได้ แต่ไม่จำ · พนักงานไม่เห็น
  */
 (function (G) {
@@ -13,7 +14,7 @@
   var D = document, C = G.TeamKpi, V = G.TeamKpiDraw, K = C.KEYS, nf = V.nf, esc = V.esc, gate = G.TeamGate, TK = G.TeamTasks;
   var $ = function (i) { return D.getElementById(i); }, RK = 'wms:team:roster', LOADK = 'wms:team:load';
   var db = null, role = null, sync = null, kv = {}, cfg = C.cfgOf(null), roster = null, demo = null, store = null, dirty = false, booted = false;
-  var S = { m: '', k: 'fit', v: 0, sim: 0, ask: true, pk: '', cut: null, base: null }, c = null;
+  var PK = G.TeamKpiProof.KEY, S = { m: '', k: 'fit', v: G.location.hash === '#proof' ? 2 : 0, sim: 0, ask: true, pk: '', cut: null, base: null }, c = null;
 
   function phone() { return G.innerWidth <= 700; }
   function read(k) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
@@ -90,12 +91,13 @@
     if (!booted) return;
     if ($('dlg').open) { dirty = true; return; }
     dirty = false; build();
-    var has = c.MS.length > 0;
-    $('k-load').hidden = true; $('k-acts').hidden = !has; $('k-none').hidden = has; $('k-v0').hidden = !has || !!S.v; $('k-v1').hidden = !has || !S.v;
+    var has = c.MS.length > 0, pf = S.v === 2;
+    $('k-load').hidden = true; $('k-acts').hidden = false; $('k-acts').classList.toggle('pfon', pf); $('k-none').hidden = has || pf; $('k-v0').hidden = !has || !!S.v; $('k-v1').hidden = !has || S.v !== 1; $('k-v2').hidden = $('k-mo').hidden = !pf; $('k-out').hidden = !has && !pf; $('k-out').disabled = false;
     $('k-strip').hidden = !gate.demo();
-    if (gate.demo()) $('k-strip').innerHTML = '<span>' + (demo ? 'โหมดซ้อม ตัวเลขสมมติทั้งหมด' : 'โหมดซ้อม ดูตอนยังไม่มีข้อมูล') + '</span><button type="button" class="btn sm" data-a="demo">' + (demo ? 'ดูตอนยังไม่มีข้อมูล' : 'ใส่ตัวเลขตัวอย่าง') + '</button>';
-    D.querySelectorAll('.kp [data-head]').forEach(function (e) { e.hidden = !head(); });
+    if (gate.demo()) $('k-strip').innerHTML = pf ? proof.strip() : '<span>' + (demo ? 'โหมดซ้อม ตัวเลขสมมติทั้งหมด' : 'โหมดซ้อม ดูตอนยังไม่มีข้อมูล') + '</span><button type="button" class="btn sm" data-a="demo">' + (demo ? 'ดูตอนยังไม่มีข้อมูล' : 'ใส่ตัวเลขตัวอย่าง') + '</button>';
+    D.querySelectorAll('.kp [data-head]').forEach(function (e) { e.hidden = !head() || pf || !has; });
     D.querySelectorAll('#k-vw button').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.v === S.v); });
+    if (pf) return proof.draw();
     if (!has) { $('k-none').innerHTML = '<div class="empty"><b>ยังไม่มีวันที่มีทั้งยอดออเดอร์และจำนวนคน</b>ยอดมาจากสมุดกะ จำนวนคนมาจากตารางกะ' + (head() ? '<div class="act"><button type="button" class="btn pri" data-imp>วางไฟล์ KPI เดิม</button></div>' : '') + '</div>'; return; }
     if (S.v) { $('k-v1').innerHTML = V.table(c); var g = $('k-v1').querySelector('.grid'); if (g) g.scrollLeft = g.scrollWidth; return; }
     $('k-hero').innerHTML = V.hero(c, $('k-hero').clientWidth - (c.phone ? 28 : 36)); drawTodo(); drawScore(); if (!c.phone) V.evidence(c, $('ev'));
@@ -207,6 +209,10 @@
     }
     try { var cv = await G.TeamKpiPic.draw(c, S.ask); if (S.pk !== 'line' || !d.isConnected) return; cv.style.width = '540px'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'รูปสรุป KPI ' + C.name(c.m)); d.appendChild(cv); pic = await G.TeamKpiPic.file(cv, 'KPI-' + c.m + '.png'); var bt = $('dlg').querySelector('[data-a=line]'); if (bt) bt.disabled = false; } catch (e) { bad('ทำรูปไม่ได้ ลองใหม่อีกครั้ง'); }
   }
+  /* แท็บผลของแอป */
+  var proof = G.TeamKpiProofApp.create({ $: $, db: function () { return db; }, kv: function () { return kv[PK] && kv[PK].v; }, save: function (f) { return save(PK, f); }, roster: function () { return roster; }, head: head, phone: phone, today: today, demo: function () { return gate.demo(); }, q: gate.q, redraw: draw, open: open, shut: shut, toast: toast, busy: busy });
+  function view(v) { S.v = v; try { G.history.replaceState(null, '', v === 2 ? '#proof' : G.location.pathname + G.location.search); } catch (e) {} draw(); if (v === 2) proof.load(); }
+
   async function excel(b) {
     await busy(b, async function () {
       var E = await G.TeamKpiFile.xlsx(), w = E.utils.book_new();
@@ -216,9 +222,9 @@
   }
 
   /* ══ ปุ่ม ══ */
-  var ACT = {
+  var ACT = Object.assign({
     demo: function () { demo = demo ? null : G.TeamKpiDemo.make(today()); S.m = ''; S.k = 'fit'; S.sim = 0; draw(); },
-    imp: impA, goals: function () { G.location.href = '../setup/' + gate.q() + '#goal'; }, out: boss, pick: function () { $('k-in').click(); }, xl: excel,
+    imp: impA, goals: function () { G.location.href = '../setup/' + gate.q() + '#goal'; }, out: function () { return S.v === 2 ? proof.boss() : boss(); }, pick: function () { $('k-in').click(); }, xl: excel,
     'import': function (b) { return busy(b, async function () { var f = file; if (!f) return; await save(K.old, function (v) { return { v: 1, file: f.name, at: Date.now(), by: gate.name(), days: Object.assign({}, v && v.days, f.r.days) }; }); file = null; S.m = ''; shut(); draw(); toast('เอาเข้าแล้ว ' + C.dn(f.r.from) + ' – ' + C.dn(f.r.to)); }); },
     unimp: function (b) { if (b.dataset.sure) return busy(b, async function () { await save(K.old, function () { return { v: 1, days: {} }; }); S.m = ''; shut(); draw(); toast('เอาข้อมูลไฟล์เดิมออกแล้ว'); }); b.dataset.sure = '1'; b.textContent = 'กดอีกครั้งเพื่อเอาออก'; },
     task: function (b) { return busy(b, function () { return addTask(b.dataset.id); }); },
@@ -229,25 +235,25 @@
     print: function () { $('kpi-print').innerHTML = V.paper(c, S.ask); G.print(); },
     line: function (b) { return busy(b, async function () { if (!pic) return; var r = await G.TeamKpiPic.send(pic, c.phone && G.TeamKpiPic.canShare()); if (r === 'copy' || r === 'file') toast(r === 'copy' ? 'คัดลอกรูปแล้ว ไปวางใน LINE ได้เลย' : 'โหลดรูปแล้ว เครื่องนี้คัดลอกรูปไม่ได้'); }); },
     retry: function () { boot(); },
-  };
+  }, proof.act);
   D.addEventListener('click', function (e) {
     var on = function (s) { return e.target.closest ? e.target.closest(s) : null; }, b;
     if (e.target === $('dlg') || on('[data-x]')) return shut();
     if ((b = on('[data-a]')) && ACT[b.dataset.a]) return ACT[b.dataset.a](b);
     if (on('[data-imp]')) return impA();
-    if (!c) return;
+    if (!c || proof.on(e)) return;
     if ((b = on('[data-mo]'))) { S.m = b.dataset.mo; draw(); var f = D.querySelector('[data-mo="' + S.m + '"]'); if (f) f.focus({ preventScroll: true }); return; }
     if ((b = on('[data-row]'))) { S.k = c.k = b.dataset.row; if (phone()) return sheet(); drawScore(); V.evidence(c, $('ev')); var q = D.querySelector('[data-row="' + S.k + '"] button'); if (q) q.focus({ preventScroll: true }); return; }
     if ((b = on('[data-go]'))) { S.k = c.k = 'fit'; S.sim = c.sim = b.dataset.go === 'sim' ? 1 : 0; if (phone()) return sheet(); drawScore(); V.evidence(c, $('ev')); $('ev').scrollIntoView({ block: 'start', behavior: G.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return; }
     if ((b = on('[data-sim]'))) { S.sim = c.sim = +b.dataset.sim; return reEv(); }
     if ((b = on('[data-b]'))) { setBase(c.base + +b.dataset.b); if (!phone()) drawTodo(); else dirty = true; reEv(); var z = D.querySelector((phone() ? '#k-es' : '#ev') + ' [data-b="' + b.dataset.b + '"]'); if (z) z.focus({ preventScroll: true }); return; }
-    if ((b = on('#k-vw button'))) { S.v = +b.dataset.v; return draw(); }
+    if ((b = on('#k-vw button'))) return view(+b.dataset.v);
     if ((b = on('[data-add]'))) return addD(b.dataset.add);
     if ((b = on('[data-wait]'))) return waitD(b.dataset.wait);
     if ((b = on('[data-pk]'))) { S.pk = b.dataset.pk; return boss(); }
   });
   D.addEventListener('change', function (e) {
-    var t = e.target;
+    var t = e.target; if (proof.change(t)) return;
     if (t.id === 'k-in') { var f = t.files[0]; takeFile(f); t.value = ''; }
     if (t.id === 'k-cut' && C.isDate(t.value)) { S.cut = c.cut = t.value; c.auto = false; reEv(); if (head()) saveCfg(function (x) { x.cut = S.cut; }).catch(function (er) { toast(errText(er)); }); }
     if (t.id === 'k-ask') { S.ask = t.checked; boss(); }
@@ -264,7 +270,7 @@
     $('k-load').hidden = false; $('k-load').textContent = 'กำลังโหลด…';
     var r = await gate.ready; db = r.db; role = r.role;
     if (role !== 'head' && role !== 'lead' && role !== 'viewer') { $('k-load').innerHTML = '<div class="empty"><b>หน้านี้สำหรับหัวหน้า</b><div class="act"><a class="btn" href="../' + gate.q() + '">กลับหน้าแรก</a></div></div>'; return; }
-    try { (await db.kvGet([K.cfg, K.old, K.safe])).forEach(take); }
+    try { (await db.kvGet([K.cfg, K.old, K.safe, PK])).forEach(take); }
     catch (e) { $('k-load').innerHTML = '<div class="empty"><b>โหลดไม่ได้</b>' + esc(errText(e)) + '<div class="act"><button type="button" class="btn" data-a="retry">ลองใหม่</button></div></div>'; return; }
     roster = read(RK);
     if (gate.demo() && G.TeamKpiDemo) demo = G.TeamKpiDemo.make(today());
@@ -275,10 +281,11 @@
         me: function () { return gate.name(); }, get: function () { return read(RK) || {}; }, put: function (d) { var o = JSON.parse(JSON.stringify(d || {})); o.savedAt = Date.now(); try { localStorage.setItem(RK, JSON.stringify(o)); } catch (e) {} roster = o; draw(); return {}; },
         ask: function (m) { return G.confirm(m); }, canApply: function () { return true; },
         status: function (st, i) { $('k-state').textContent = st === 'offline' || st === 'error' || st === 'login' ? '⚠ ' + ((i && i.error) || 'ซิงก์ไม่ได้') : st === 'saving' || st === 'pending' ? 'กำลังบันทึก…' : ''; if (!booted && st !== 'pending' && st !== 'saving') { booted = true; draw(); } } });
-      sync.start(); D.addEventListener('visibilitychange', function () { if (!D.hidden) sync.poll(); });
+      sync.start(); D.addEventListener('visibilitychange', function () { if (!D.hidden) { sync.poll(); if (S.v === 2) proof.load(); } });
     }
     if (demo || (roster && Array.isArray(roster.employees)) || (kv[K.old] && kv[K.old].v)) booted = true;
-    draw(); loadStore();
+    if (S.v === 2) booted = true;
+    draw(); loadStore(); if (S.v === 2) proof.load();
     if (D.fonts && D.fonts.ready) D.fonts.ready.then(draw);
   }
   G.TeamKpiApp = { state: S, ctx: function () { return c; }, draw: draw, takeFile: takeFile };

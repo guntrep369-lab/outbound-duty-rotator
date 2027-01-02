@@ -9,7 +9,7 @@
 
   var D0 = G.document, C0 = G.SetupCore, gate = G.TeamGate, $ = function (i) { return D0.getElementById(i); }, ART = '../art/', RK = 'wms:team:roster';
   var PIC = { need: 'tab-list', ship: 'ew-load', shift: 'ic-roster', fuel: 'ic-fuel', mail: 'tab-report', people: 'ic-team', alert: 'btn-bell', pts: 'tab-gift', goal: 'tab-target', link: 'btn-link', dev: 'eq-pc', back: 'btn-cloud' };
-  var GROUP = { scan: 'scan', mail: 'mail', remind: 'remind', task: 'task', fuel: 'fuel', ppl: 'fuel', boss: 'fuel', skill: 'skill', kpi: 'kpi', dev: 'dev' };
+  var GROUP = { scan: 'scan', mail: 'mail', remind: 'remind', task: 'task', fuel: 'fuel', ppl: 'fuel', boss: 'fuel', skill: 'skill', kpi: 'kpi', proof: 'proof', dev: 'dev' };
   var app = $('s-app'), main = $('s-main'), wide = G.matchMedia('(min-width:1024px)');
   var db = null, io = null, D = {}, M = { F: {}, ORD: [] }, S = {}, C = {}, at = 'need', q = '', pick = 0, want = '', bad = {}, sure = '', busy = false, tm = 0, err = '', mailMsg = null, fill = null, roster = null, sync = null, loadedAt = 0, kpiOld = null, push = { sup: 'none', on: false }, backMsg = '';
 
@@ -98,7 +98,7 @@
     pts: function () { return rows(['p.on', 'p.start']) + sub('ได้แต้มจาก') + rows(['p.close', 'p.closeH', 'p.orders', 'p.ot', 'p.pick']) + sub('เพดาน') + rows(['p.cap', 'p.budget']) + sub('โบนัสทีม') + rows(C['p.team'] ? ['p.team', 'p.tpts', 'p.tpct'] : ['p.team']) + sub('แก้ในหน้าของมัน') + away('pts'); },
     goal: function () {
       var m = today().slice(0, 7), y = +m.slice(0, 4), n = +m.slice(5, 7), prev = n === 1 ? y - 1 + '-12' : y + '-' + (n < 11 ? '0' : '') + (n - 1);
-      return sub('เป้า KPI ทีม', 'เดือนก่อนหน้าใช้เป้าเดิม ผลเก่าไม่เปลี่ยน') + '<div class="pan"><div class="rw"><div><b>เริ่มใช้เป้าตั้งแต่เดือน</b></div><div class="ct"><select class="inp" id="s-from" aria-label="เริ่มใช้เป้าตั้งแต่เดือน">' + [prev, m, C0.nextM(m)].map(function (x) { return '<option value="' + x + '"' + (x === D.kpiFrom ? ' selected' : '') + '>' + C0.mth(x) + '</option>'; }).join('') + '</select></div></div>' + ['g.fit', 'g.lo', 'g.hi', 'g.fin', 'g.ot', 'g.ont', 'g.acc', 'g.cost'].map(rw).join('') + '</div><p class="s-note" id="s-try">' + tryLine() + '</p>' + rows(['g.cut']) + sub('ค่าแรง', 'เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นแอป') + rows(['dev.os', 'dev.otr']);
+      return sub('เป้า KPI ทีม', 'เดือนก่อนหน้าใช้เป้าเดิม ผลเก่าไม่เปลี่ยน') + '<div class="pan"><div class="rw"><div><b>เริ่มใช้เป้าตั้งแต่เดือน</b></div><div class="ct"><select class="inp" id="s-from" aria-label="เริ่มใช้เป้าตั้งแต่เดือน">' + [prev, m, C0.nextM(m)].map(function (x) { return '<option value="' + x + '"' + (x === D.kpiFrom ? ' selected' : '') + '>' + C0.mth(x) + '</option>'; }).join('') + '</select></div></div>' + ['g.fit', 'g.lo', 'g.hi', 'g.fin', 'g.ot', 'g.ont', 'g.acc', 'g.cost'].map(rw).join('') + '</div><p class="s-note" id="s-try">' + tryLine() + '</p>' + rows(['g.cut']) + sub('ผลของแอป', 'ใช้ในแท็บผลของแอปของหน้า KPI ทีม') + rows(['v.cost', 'v.self', 'v.from']) + sub('ค่าแรง', 'เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นแอป') + rows(['dev.os', 'dev.otr']);
     },
     link: function () {
       return '<div class="pan"><table class="cards links"><thead><tr><th>ลิงก์</th><th>ใช้ล่าสุด</th><th></th></tr></thead><tbody>' + C0.LINKS.map(function (l) {

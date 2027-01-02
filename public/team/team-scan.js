@@ -4,8 +4,9 @@
  * ไม่มีข้อมูล · เน็ตหลุด · ฐานยังไม่มี scan_day = หน้าที่เรียกไม่ขึ้นอะไรเลย ทุกอย่างกรอกเองได้เหมือนเดิม
  * ตัวเลขจากยิงตรวจเป็น "ตัวช่วย" คนกดเองทุกครั้ง ไม่ลงยอดแทนคน และไม่เอาไปรวมในความแม่นยำ · ไม่มีชื่อคน
  *
- *   open(db) → {day(จากวัน, ถึงวัน), look(เลขออเดอร์)} หรือ null
+ *   open(db) → {day(จากวัน, ถึงวัน), sum(จากวัน, ถึงวัน), look(เลขออเดอร์)} หรือ null
  *     day   = ผลของ scan_day (จำไว้ 1 นาที)  {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names}
+ *     sum   = ยอดรายวันของแท็บผลของแอปในหน้า KPI ทีม (scan_proof · หัวหน้า หัวหน้ากะ ดูอย่างเดียว) จำไว้ 1 นาที ไม่เกิน 100 วัน
  *     look  = หลักฐานของออเดอร์ (proof) หรือ null = ไม่มีในยิงตรวจ
  *   of(r, d)          ยอดของวัน → {so, done, left, qty} หรือ null
  *   hits(r, d)        ที่เครื่องยิงจับได้ในวัน d (ไม่ส่ง = ทั้งช่วง) → {n: กล่องที่หยิบผิด, type, text, over, dead} หรือ null
@@ -39,18 +40,21 @@
     if (!db || (db.mode !== 'demo' && typeof db.rpc !== 'function')) return null;
     var got = {}, api = null;
     async function call(name, args) {
-      if (db.mode !== 'demo') return db.rpc('scan_' + name, name === 'day' ? { p_from: args[0], p_to: args[1] } : name === 'find' ? { p_q: args[0] } : { p_id: args[0] });
+      if (db.mode !== 'demo') return db.rpc('scan_' + name, name === 'day' || name === 'proof' ? { p_from: args[0], p_to: args[1] } : name === 'find' ? { p_q: args[0] } : { p_id: args[0] });
       api = api || await demo(db);
       return api ? api[name].apply(api, args) : null;
     }
+    /** จำผลไว้ 1 นาที · พลาด = ครั้งหน้าถามใหม่ */
+    function keep1(name, a, b, none) {
+      var k = name + '|' + a + '|' + b, c = got[k];
+      if (c && Date.now() - c.t < 60000) return c.p;
+      c = got[k] = { t: Date.now(), p: call(name, [a, b]).then(function (r) { return r || none; }) };
+      c.p.catch(function () { if (got[k] === c) delete got[k]; });
+      return c.p;
+    }
     return {
-      day: function (a, b) {
-        var k = a + '|' + b, c = got[k];
-        if (c && Date.now() - c.t < 60000) return c.p;
-        c = got[k] = { t: Date.now(), p: call('day', [a, b]).then(function (r) { return r || { days: [], bad: [], names: {} }; }) };
-        c.p.catch(function () { if (got[k] === c) delete got[k]; });
-        return c.p;
-      },
+      day: function (a, b) { return keep1('day', a, b, { days: [], bad: [], names: {} }); },
+      sum: function (a, b) { return keep1('proof', a, b, { days: [], trucks: {}, names: {} }); },
       look: async function (q) {
         q = up(q); if (q.length < 4) return null;
         var L = pick(await call('find', [q]) || [], q);

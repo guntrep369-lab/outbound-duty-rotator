@@ -4096,6 +4096,7 @@ end $$;
 --   • ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see · scan_see · หน้า orders/check.html): วางเลขแล้วเห็นแค่สถานะของเลขนั้น ไม่มีข้อมูลลูกค้า
 --   • หยิบของ (หน้า team/pick · scan_pick_do + ord_mark): ออกใบหยิบ แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง · โลจิสที่มีเมนู pick ออกใบได้ด้วย (team_v43_pick) ไม่ได้เปิดให้ก็ไม่ติดขัด คลังออกเองได้
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · อยู่ในไฟล์สำรองทุกคืน (scan_rows) กู้ที่หน้าตั้งค่า (scan_restore)
+--   • ผลของแอป (team_v46_proof · scan_proof · หน้า KPI ทีม): หยุดของผิดไว้กี่ออเดอร์ ยิงจริงกี่ % ทันรถไหม · ยอดรายวันเก็บไว้ใน scan_sum ก่อนใบถูกลบ ดูเดือนเก่าได้ตลอด
 -- ════════════════════════════════════════════════════════════════════════════
 create table if not exists public.scan_state (
   id        boolean primary key default true check (id),
@@ -4641,12 +4642,17 @@ begin
   return v_done;
 end $$;
 
--- ลบของเก่า วันละครั้ง ตอนโหลดไฟล์ (ลบใบ = ประวัติของใบไปด้วย)
+-- ลบของเก่า วันละครั้ง ตอนโหลดไฟล์ (ลบใบ = ประวัติของใบไปด้วย) · เก็บยอดรายวันไว้ก่อน เก็บไม่ได้ = วันนี้ยังไม่ลบ การโหลดไฟล์ไม่สะดุด
 create or replace function team_private.scan_prune() returns void
 language plpgsql security definer set search_path = '' as $$
 declare d date := team_private.bkk(now()); v_keep integer;
 begin
   if (select prune_day from public.scan_state where id) is not distinct from d then return; end if;
+  begin
+    perform team_private.scan_sum_keep();
+  exception when others then
+    raise warning 'scan_sum_keep: %', sqlerrm; return;
+  end;
   v_keep := coalesce((select (conf ->> 'keep')::integer from public.scan_state where id), 90);
   delete from public.scan_label where up_at < now() - make_interval(days => v_keep) and not pull;
   delete from public.scan_ev where label is null and at < now() - make_interval(days => v_keep);
@@ -5821,9 +5827,92 @@ revoke execute on function public.scan_see_set(text), public.scan_see(text, json
 grant execute on function public.scan_see_set(text) to authenticated;
 grant execute on function public.scan_see(text, jsonb) to anon, authenticated;
 
+-- ── ผลของแอป (team_v46_proof · หน้า KPI ทีม แท็บผลของแอป) ──────────────────────────
+--   ทุกอย่างมาจากการยิงที่ทำอยู่แล้ว ไม่มีใครต้องกรอกเพิ่ม · ไม่มีชื่อคน · เลขออเดอร์เก็บไว้ ชื่อลูกค้าไม่เก็บ
+--   scan_sum = ยอดของวันที่ผ่านไป 10 วันแล้ว (ใบถูกลบที่ 90 วัน เวลารถเปลี่ยนทีหลังได้ ผลเดือนเก่าต้องไม่เปลี่ยน)
+create table if not exists public.scan_sum (
+  d  date primary key,
+  v  jsonb not null check (jsonb_typeof(v) = 'object'),
+  at timestamptz not null default now()
+);
+alter table public.scan_sum enable row level security;
+revoke all on public.scan_sum from anon, authenticated;
+
+-- ยอดของแต่ละวันจากใบจริง (เฉพาะวันที่มีอะไรเกิดขึ้น) · นับเป็นออเดอร์ ไม่ใช่กล่อง · ไม่นับใบยกเลิก / เลื่อน · วัน = ถึงตี 5 ยังเป็นของวันก่อน (กติกาเดียวกับ scan_day)
+--   scan ยิงครบทุกชิ้น · pass หัวหน้าให้ผ่านโดยไม่ได้ยิงครบ · hand ใน scan มีชิ้นที่กดนับเอง · h {ชั่วโมง: [scan, pass]}        นับวันที่ตรวจเสร็จ
+--   left เลยวันส่งแล้วยังไม่มีใครยิง (เสร็จช้ากว่า 7 วันก็นับเป็น left ยอดที่เก็บไปแล้วจะได้ไม่ขยับ) · car {ขนส่ง: [ยิงครบ, เสร็จหลังรถออก | null = ไม่ได้ตั้งเวลารถ]}   นับวันที่ส่ง
+--   bad [{t, k, o ออเดอร์, s ที่ยิงได้, w ที่ต้องเป็น, n ครั้ง}] · over ยิงเกินกี่ครั้ง · loose ของที่ไม่มีใบไหนใช้กี่ครั้ง                      นับวันที่ยิง
+create or replace function team_private.scan_sum_of(p_from date, p_to date) returns table (d date, v jsonb)
+language sql stable set search_path = '' as $$
+  with g as (
+    select l.day, min(l.car collate "C") car, bool_and(l.st = 'done') ok, max(l.at) fin,
+        bool_or(exists (select 1 from jsonb_array_elements(l.items) i where coalesce((l.got ->> (i ->> 's'))::integer, 0) < (i ->> 'q')::integer)) short,
+        bool_or(exists (select 1 from public.scan_ev e where e.label = l.id and e.k = 'hand' and e.no is null)) hand
+      from public.scan_label l where l.day between p_from - 7 and p_to + 62 and l.st in ('wait', 'hold', 'done')
+      group by l.day, coalesce(nullif(l.so, ''), l.code)
+  ), o as (
+    select g.day, g.car, g.short, g.hand, g.fin, case when g.ok and z.fd <= g.day + 7 then z.fd end f,
+        case when s.t ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then (g.day + s.t::time) at time zone 'Asia/Bangkok' end lim
+      from g cross join lateral (select ((g.fin at time zone 'UTC') + interval '2 hours')::date fd) z
+        left join lateral (select x.conf -> 'trucks' ->> g.car t from public.scan_state x where x.id) s on true
+  ), a as (
+    select o.f d, count(*) filter (where not o.short) scan, count(*) filter (where o.short) pass, count(*) filter (where o.hand and not o.short) hand from o where o.f between p_from and p_to group by 1
+  ), h as (
+    select x.f d, jsonb_object_agg(x.hr, jsonb_build_array(x.a, x.b)) v from (
+      select o.f, extract(hour from o.fin at time zone 'Asia/Bangkok')::integer hr, count(*) filter (where not o.short) a, count(*) filter (where o.short) b from o where o.f between p_from and p_to group by 1, 2) x group by 1
+  ), b as (
+    select o.day d, count(*) n from o where o.f is null and o.day between p_from and p_to and o.day < team_private.bkk(now()) group by 1
+  ), c as (
+    select x.day d, jsonb_object_agg(x.car, jsonb_build_array(x.n, x.late)) v from (
+      select o.day, o.car, count(*) n, case when count(o.lim) > 0 then count(*) filter (where o.fin > o.lim) end late from o where o.f is not null and not o.short and o.day between p_from and p_to group by 1, 2) x group by 1
+  ), e as (
+    select ((ev.t at time zone 'UTC') + interval '2 hours')::date d, ev.t, ev.k, ev.label, coalesce(nullif(l.so, ''), l.code) o, ev.s, ev.x ->> 'want' w
+      from public.scan_ev ev left join public.scan_label l on l.id = ev.label
+      where ev.k in ('size', 'item', 'over', 'cancel', 'post', 'slotbad') and ev.no is null
+        and ev.t >= (p_from::timestamp - interval '2 hours') at time zone 'UTC' and ev.t < (p_to::timestamp + interval '22 hours') at time zone 'UTC'
+  ), q as (
+    select e.d, count(*) filter (where e.k = 'over') ov, count(*) filter (where e.k <> 'over' and e.o is null) loose from e group by 1
+  ), r as (
+    select x.d, jsonb_agg(jsonb_strip_nulls(to_jsonb(x) - 'd') order by x.t, x.o collate "C", x.k collate "C", x.s collate "C", x.w collate "C") v from (
+      select e.d, min(e.t) t, e.k, e.o, e.s, e.w, count(*) n from e where e.k <> 'over' and e.o is not null group by e.d, e.k, e.o, e.s, e.w) x group by 1
+  )
+  select y.d::date, jsonb_build_object('scan', coalesce(a.scan, 0), 'pass', coalesce(a.pass, 0), 'hand', coalesce(a.hand, 0), 'left', coalesce(b.n, 0), 'h', coalesce(h.v, '{}'::jsonb), 'car', coalesce(c.v, '{}'::jsonb),
+      'bad', coalesce(r.v, '[]'::jsonb), 'over', coalesce(q.ov, 0), 'loose', coalesce(q.loose, 0))
+    from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') y(d)
+      left join a on a.d = y.d::date left join h on h.d = y.d::date left join b on b.d = y.d::date left join c on c.d = y.d::date left join q on q.d = y.d::date left join r on r.d = y.d::date
+    where a.d is not null or b.d is not null or c.d is not null or q.d is not null
+$$;
+
+-- เก็บยอดของวันที่ผ่านไป 10 วันแล้วและยังไม่ได้เก็บ (เรียกจาก scan_prune ก่อนลบใบ) · เก็บแล้วไม่แก้อีก
+create or replace function team_private.scan_sum_keep() returns void
+language plpgsql set search_path = '' as $$
+declare v_to date := team_private.bkk(now()) - 10; v_from date;
+begin
+  select coalesce((select max(s.d) + 1 from public.scan_sum s), (select min(l.day) - 31 from public.scan_label l)) into v_from;
+  if v_from is null or v_from > v_to then return; end if;
+  insert into public.scan_sum (d, v) select x.d, x.v from team_private.scan_sum_of(v_from, v_to) x on conflict (d) do nothing;
+end $$;
+
+-- หัวหน้า / หัวหน้ากะ / ดูอย่างเดียว: ยอดรายวันช่วง p_from … p_to (ไม่เกิน 100 วัน) → {days: [{d, …ยอดของวัน}], names: {รหัส: ชื่อ} ของที่อยู่ใน bad, trucks: เวลารถตอนนี้}
+create or replace function public.scan_proof(p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_from date; v_days jsonb;
+begin
+  if coalesce(public.team_role(), '') not in ('head', 'lead', 'viewer') then raise exception 'เฉพาะหัวหน้า' using errcode = '42501'; end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 100 then raise exception 'ช่วงวันไม่ถูก' using errcode = 'P0001'; end if;
+  select min(y.d)::date into v_from from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') y(d) where not exists (select 1 from public.scan_sum s where s.d = y.d::date);
+  select coalesce(jsonb_agg(jsonb_build_object('d', z.d) || z.v order by z.d), '[]'::jsonb) into v_days from (
+    select s.d, s.v from public.scan_sum s where s.d between p_from and p_to
+    union all select x.d, x.v from team_private.scan_sum_of(v_from, p_to) x where v_from is not null and not exists (select 1 from public.scan_sum s where s.d = x.d)) z;
+  return jsonb_build_object('days', v_days, 'trucks', coalesce((select x.conf -> 'trucks' from public.scan_state x where x.id), '{}'::jsonb), 'names', coalesce((select jsonb_object_agg(i.sku, i.name) from public.scan_item i
+    where i.sku in (select regexp_replace(k.s, '#(QA|RT)$', '') from jsonb_array_elements(v_days) y cross join jsonb_array_elements(y -> 'bad') b cross join lateral (values (b ->> 's'), (b ->> 'w')) k(s))), '{}'::jsonb));
+end $$;
+revoke execute on function public.scan_proof(date, date) from public, anon;
+grant execute on function public.scan_proof(date, date) to authenticated;
+
 -- ── สำรองและกู้ออเดอร์กับประวัติยิงตรวจ (team_v45_scan_backup) ──────────────────────
 --   ก้อนในไฟล์สำรอง (รูปเดียวกับก้อนของ team_kv): scan/label/เดือน · scan/ev/เดือน (30 วันหลังสุด ที่เก่ากว่านั้นอยู่ในไฟล์ของคืนก่อน ๆ)
---     · scan/ord | item | bar | note | pick | print | file | inv | invl | conf
+--     · scan/ord | item | bar | note | pick | print | file | inv | invl | sum | conf
 --   ไม่เอา: ข้อมูลลูกค้า (scan_ord.d กับลายนิ้วมือของมันใน ed.f · PDF ใบปะหน้า) เพราะระบบลบเองใน 7 วัน แต่ไฟล์สำรองอยู่ 60 วัน
 --     · รหัสของลิงก์ · ไฟล์ที่ยังไม่กดรับ · รูปสินค้า · คลิป
 --   คอลัมน์ที่ว่างไม่ใส่ ตารางมีคอลัมน์เพิ่มทีหลังก็กู้ไฟล์เก่าได้ (ช่องที่ไฟล์ไม่มีใช้ค่าตั้งต้น)
@@ -5843,6 +5932,7 @@ language sql stable set search_path = '' as $$
     union all select 'scan/file', jsonb_agg(jsonb_strip_nulls(to_jsonb(f)) - 'rev' order by f.at, f.id), max(f.at) from public.scan_file f
     union all select 'scan/inv', jsonb_agg(jsonb_strip_nulls(to_jsonb(v)) order by v.day, v.no), max(v.at) from public.scan_inv v
     union all select 'scan/invl', jsonb_agg(jsonb_strip_nulls(to_jsonb(g)) order by g.label collate "C"), max(g.at) from public.scan_inv_label g
+    union all select 'scan/sum', jsonb_agg(to_jsonb(u) order by u.d), max(u.at) from public.scan_sum u
     union all select 'scan/conf', jsonb_build_array(s.conf), now() from public.scan_state s where s.conf <> '{}'::jsonb)
   select coalesce(jsonb_agg(jsonb_build_object('k', r.k, 'v', r.v, 'rev', 0, 'at', r.at, 'by', '') order by r.k collate "C"), '[]'::jsonb) from r where r.v is not null
 $$;
@@ -5875,13 +5965,13 @@ language plpgsql security definer set search_path = '' set statement_timeout to 
 declare r record; v jsonb; v_rev bigint; n integer; o jsonb := '{"item": 0, "label": 0, "ev": 0, "ord": 0, "more": 0}';
 begin
   perform public.team_need_head();
-  if jsonb_typeof(p) is distinct from 'array' or not exists (select 1 from jsonb_array_elements(p) e(v) where e.v ->> 'k' ~ '^scan/(label|ev|ord|item|bar|note|pick|print|file|inv|invl|conf)(/|$)') then
+  if jsonb_typeof(p) is distinct from 'array' or not exists (select 1 from jsonb_array_elements(p) e(v) where e.v ->> 'k' ~ '^scan/(label|ev|ord|item|bar|note|pick|print|file|inv|invl|sum|conf)(/|$)') then
     raise exception 'ไฟล์นี้ไม่มีออเดอร์' using errcode = 'P0001'; end if;
   begin
     update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
     for r in select t.*, e.v -> 'v' v from (values (1, 'item', 'scan_item', 'true', 'item'), (2, 'bar', 'scan_bar', 'x.sku is null or exists (select 1 from public.scan_item i where i.sku = x.sku)', 'more'),
         (3, 'label', 'scan_label', 'true', 'label'), (4, 'ev', 'scan_ev', 'x.label is null or exists (select 1 from public.scan_label l where l.id = x.label)', 'ev'), (5, 'ord', 'scan_ord', 'true', 'ord'),
-        (6, 'note', 'scan_note', 'true', 'more'), (6, 'pick', 'scan_pick', 'true', 'more'), (6, 'print', 'scan_print', 'true', 'more'), (6, 'file', 'scan_file', 'true', 'more'), (6, 'inv', 'scan_inv', 'true', 'more'),
+        (6, 'note', 'scan_note', 'true', 'more'), (6, 'pick', 'scan_pick', 'true', 'more'), (6, 'print', 'scan_print', 'true', 'more'), (6, 'file', 'scan_file', 'true', 'more'), (6, 'inv', 'scan_inv', 'true', 'more'), (6, 'sum', 'scan_sum', 'true', 'more'),
         (7, 'invl', 'scan_inv_label', 'exists (select 1 from public.scan_label l where l.id = x.label)', 'more'), (8, 'conf', '', '', '')) t (i, k, tab, ok, sum)
       join jsonb_array_elements(p) with ordinality e(v, j) on split_part(e.v ->> 'k', '/', 1) = 'scan' and split_part(e.v ->> 'k', '/', 2) = t.k where jsonb_typeof(e.v -> 'v') = 'array' order by t.i, e.j loop
       v := r.v;

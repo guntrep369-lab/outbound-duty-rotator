@@ -488,3 +488,23 @@ describe('ของที่ต้องเบิกจากทีม QA / ก�
     await load([L('KRT2', { PIL: 4 }, { so: 'SO-RT' })]); expect(lab(await sync([]), 'KRT2').re).toMatchObject({ st: 'done' });
   });
 });
+
+describe('ผลของแอป (team_v46_proof)', () => {
+  it('ผลของแอป: ยิงครบ / ให้ผ่าน / ไม่มีใครยิง แยกกัน · ผิดกี่ครั้งก็นับออเดอร์เดียว · หลังรถออกดูเวลารถของเจ้านั้น · เสร็จช้ากว่า 7 วันไม่ย้ายยอดเก่า', async () => {
+    const day = (n) => C.dayOf(Date.now() + n * 864e5), at = (n, hm) => new Date(day(n) + 'T' + hm + ':00+07:00').toISOString(), X = -5;
+    await both((a) => a.conf({ trucks: { KEX: '15:00', รถบริษัท: '08:00' } }, 0)); const old = ((await both((a) => a.proof(day(X), day(X)))).days[0] || { left: 0 }).left;      // ใบของเทสต์อื่นที่ค้างอยู่วันเดียวกัน
+    await load([L('E01', { BED5: 1 }, { so: 'SO-E1', day: day(X) }), L('E02', { PIL: 1 }, { so: 'SO-E1', day: day(X) }), L('E03', { PIL: 2 }, { so: 'SO-E2', day: day(X) }), L('E04', { PIL: 1 }, { so: 'SO-E3', day: day(X) }), L('E05', { PIL: 1 }, { so: 'SO-E4', day: day(X), st: 'cancel' }),
+      L('E06', { PIL: 1 }, { so: 'SO-E5', day: day(X + 1), car: 'รถบริษัท' }), L('E07', { PIL: 1 }, { so: 'SO-E6', day: day(X), car: 'Best' }), L('E08', { PIL: 1 }, { so: 'SO-E7', day: day(-9) })]);
+    const go = (id, s, q, n, hm, k = 'ok') => sync([ev('open', id, { t: at(n, hm) }), ev(k, id, { s, n: q, t: at(n, hm) }), ev('done', id, { t: at(n, hm) })]);
+    await sync([ev('size', 'E01', { s: 'BED6', x: { want: 'BED5' }, t: at(X, '14:00') }), ev('size', 'E01', { s: 'BED6', x: { want: 'BED5' }, t: at(X, '14:01') }), ev('item', 'E02', { s: 'BED6', x: { want: 'PIL' }, t: at(X, '14:02') }), ev('over', 'E01', { s: 'BED5', t: at(X, '14:03') }), ev('item', null, { s: 'PIL', t: at(X, '14:04') }), ev('cancel', 'E05', { t: at(X + 1, '01:00') })]);
+    await go('E01', 'BED5', 1, X, '14:10', 'hand'); await go('E02', 'PIL', 1, X, '15:20'); await sync([ev('open', 'E03', { t: at(X, '16:30') }), ev('ok', 'E03', { s: 'PIL', n: 1, t: at(X, '16:30') }), ev('pass', 'E03', { s: 'ตรวจด้วยตาแล้ว', t: at(X, '16:31') })]);
+    await go('E06', 'PIL', 1, X, '19:00'); await go('E07', 'PIL', 1, X, '23:50'); await go('E08', 'PIL', 1, -1, '10:00');
+    const r = await both((a) => a.proof(day(-9), day(-1))), of = (n) => r.days.find((y) => y.d === day(n));
+    expect(of(X)).toEqual({ d: day(X), scan: 3, pass: 1, hand: 1, left: old + 1, h: { 15: [1, 0], 16: [0, 1], 19: [1, 0], 23: [1, 0] }, car: { KEX: [1, 1], Best: [1, null] }, over: 1, loose: 1,
+      bad: [{ t: expect.any(String), k: 'size', o: 'SO-E1', s: 'BED6', w: 'BED5', n: 2 }, { t: expect.any(String), k: 'item', o: 'SO-E1', s: 'BED6', w: 'PIL', n: 1 }, { t: expect.any(String), k: 'cancel', o: 'SO-E4', n: 1 }] });
+    expect(of(X + 1)).toEqual({ d: day(X + 1), scan: 0, pass: 0, hand: 0, left: 0, h: {}, car: { รถบริษัท: [1, 0] }, over: 0, loose: 0, bad: [] }); expect(of(-9)).toMatchObject({ scan: 0, left: 1, car: {} }); expect((of(-1) || { scan: 0 }).scan).toBe(0);       // เสร็จช้า 8 วัน ยังเป็น left ของวันส่ง ไม่นับซ้ำ
+    expect(r.names).toEqual({ BED5: 'ที่นอน A 5 ฟุต', BED6: 'ที่นอน A 6 ฟุต', PIL: 'หมอน B' }); expect(r.trucks).toEqual({ KEX: '15:00', รถบริษัท: '08:00' });
+    for (const [a, b] of [[day(0), day(-1)], [day(-101), day(0)], [null, day(0)]]) expect((await both((x) => x.proof(a, b))).code).toBe('P0001');
+    uid = STAFF; expect((await both((x) => x.proof(day(X), day(X)))).code).toBe('42501'); uid = OUT; for (const x of [real, demo]) expect((await x.proof(day(X), day(X)).catch((e) => e)).code).toBe('42501'); uid = VIEW; expect((await both((x) => x.proof(day(X), day(X)))).days.length).toBe(1); uid = HEAD;
+  });
+});
