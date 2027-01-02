@@ -249,7 +249,8 @@ html.tm-dark .hst .h-stg{box-shadow:0 0 0 1px #334155}
 #h-print{display:none}
 @media print{
   @page{size:A4 landscape;margin:8mm}
+  body{padding:0!important}
   body>*:not(#h-print){display:none!important}
   #h-print{display:block}
-  #h-print img{width:100%;display:block}
+  #h-print img{display:block;margin:0 auto;max-width:100%;max-height:192mm}
 }
