@@ -1,7 +1,8 @@
 /**
  * @file ord-app.js — หน้าออเดอร์: ทุกขนส่ง ทุกสถานะ หน้าเดียว ทีมคลังกับโลจิสใช้ร่วมกัน เห็นข้อมูลเดียวกันทันที
  *
- * บนลงล่าง: ขนส่ง 4 เจ้า เหลือกี่ออเดอร์ รถมากี่โมง → ทางเดินงาน (1 ออเดอร์อยู่ช่องเดียว รวมกันตรงยอดทั้งหมด) → ตาราง 1 ออเดอร์ 1 แถว: ถึงไหนแล้ว รอใคร เวลารถ (ord-track.js)
+ * บนลงล่าง: ขนส่ง 4 เจ้า เหลือกี่ออเดอร์ รถมากี่โมง แพ็กนำหรือตามรถอยู่ (ord-race.js) → ทางเดินงาน (1 ออเดอร์อยู่ช่องเดียว รวมกันตรงยอดทั้งหมด) → ตาราง 1 ออเดอร์ 1 แถว: ถึงไหนแล้ว รอใคร เวลารถ (ord-track.js)
+ * ออเดอร์ที่เพิ่งแพ็กครบ กล่องในแถวปิดให้เห็นก่อนย้ายไปรวมกับที่เสร็จแล้ว · ชี้ชื่อสินค้าเห็นรูป (ord-peek.js)
  * กดแถว = แผ่นรายละเอียด · ติ๊กหลายแถว = แถบทำทีเดียว · หมุด = อยู่บนสุดเสมอ จำเฉพาะเครื่องนี้ · กดเจ้าที่อาจไม่ทันรถ = เห็นเฉพาะที่ยังเหลือของเจ้านั้น
  * ช่องค้นหารับทั้งเลขเดียว ชื่อ เบอร์ และวางข้อความแชททั้งก้อน (จับเลขเอง ติ๊กให้ ทำข้อความตอบให้) · ไม่มีใครต้องพิมพ์เลขออเดอร์เอง
  * ช่อง ติดอยู่: เรื่องของฝั่งตัวเองขึ้นก่อน ปุ่มอยู่ในแถว · คลังทำแทนโลจิสได้ทุกเรื่อง (ไม่ต้องรอใคร)
@@ -11,17 +12,18 @@
 (function (G) {
   'use strict';
 
-  const C = G.ScanCore, O = G.OrdCore, N = G.OrdTrack, S1 = G.OrdLine, E = G.OrdEdit, V = G.ScanView, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60, LOOK = 'wms:team:odLook';
+  const C = G.ScanCore, O = G.OrdCore, N = G.OrdTrack, S1 = G.OrdLine, E = G.OrdEdit, V = G.ScanView, R1 = G.OrdRace, D = G.document, $ = (id) => D.getElementById(id), { esc, btn, ic } = G.OrdBase, STEP = 60, LOOK = 'wms:team:odLook';
   const st = { day: '', car: '', view: 'all', q: '', sel: new Set(), more: STEP, open: '', from: '', sort: '', full: false, menu: '', his: false };
-  let A = null, P = null, W = null, Fm = null, Iv = null, Lk = null, fx = null, job = null, tale = null, found = null, qt = 0, pin = null, FT = {}, seq = [], spot = 0, main = '';      // seq = ออเดอร์ตามที่เรียงบนจอ · spot = ที่ของแถวที่เปิดอยู่ · main = ปุ่มทึบปุ่มเดียวของจอ
+  let A = null, P = null, W = null, Fm = null, Iv = null, Lk = null, fx = null, job = null, tale = null, found = null, qt = 0, pin = null, FT = {}, seq = [], spot = 0, main = '', Pk = null, shown = '', stm = 0;      // seq = ออเดอร์ตามที่เรียงบนจอ · spot = ที่ของแถวที่เปิดอยู่ · main = ปุ่มทึบปุ่มเดียวของจอ
 
+  const seal = R1.sealer(), at1 = (s) => ' data-p="' + esc(s) + '"';
   const tag = (c, t) => '<span class="t ' + c + '">' + t + '</span>', files = (h) => '../files/' + G.TeamGate.q() + (h || ''), by = (k) => A.view().by.get(k), dm = (d) => (d ? C.dm(d) : 'ยังไม่รู้วัน'), left = (m) => (m >= 60 ? Math.floor(m / 60) + ' ชม. ' : '') + (m % 60 || m < 60 ? (m % 60) + ' นาที' : '');
   const qa = (s) => (C.src(s) ? '<em class="qa">เบิก ' + C.srcn(s) + '</em> ' : ''), day = () => st.day || A.today(), isVan = () => st.car === O.VAN && !st.q && !st.from && A.can.see, ISO = (o, iso) => { const t = Date.parse(iso); return Date.parse(o.in_at) === t || (!!o.hold && Math.abs(Date.parse(o.at0) - t) < 2000); };
   /* ชื่อหลักกับขนาดตัวหนา ยี่ห้อกับรุ่นตัวปกติ · 2 ชิ้นขึ้นไปมีพื้น เห็นก่อนหยิบ */
   const nm = (i) => '<b>' + esc(i.h) + '</b>' + (i.r ? ' <span>' + esc(i.r) + '</span>' : ''), one1 = (n) => nm(S1.name(n)), gift = '<em class="gf">แถม</em>', qn = (q) => '<span class="qn' + (q > 1 ? ' m' : '') + '">×' + (q || '?') + '</span>';
   function lines(items, max) {
-    const p = S1.pack(items, max), f = p.free.slice(0, 12); return (p.main.length ? '<div class="lns">' + p.main.map((i) => '<span class="nm">' + qa(i.s) + nm(i) + '</span>' + qn(i.q)).join('') + '</div>' : '') + (p.more ? '<div class="fr">อีก ' + p.more + ' รายการ</div>' : '') +
-      (f.length ? '<div class="fr">' + gift + f.map((i) => '<span>' + qa(i.s) + esc(i.h) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '') + '</span>').join(' · ') + (p.free.length > f.length ? ' อีก ' + (p.free.length - f.length) : '') + '</div>' : '');
+    const p = S1.pack(items, max), f = p.free.slice(0, 12); return (p.main.length ? '<div class="lns">' + p.main.map((i) => '<span class="nm"' + at1(i.s) + '>' + qa(i.s) + nm(i) + '</span>' + qn(i.q)).join('') + '</div>' : '') + (p.more ? '<div class="fr">อีก ' + p.more + ' รายการ</div>' : '') +
+      (f.length ? '<div class="fr">' + gift + f.map((i) => '<span' + at1(i.s) + '>' + qa(i.s) + esc(i.h) + (i.q > 1 ? ' <b>×' + i.q + '</b>' : '') + '</span>').join(' · ') + (p.free.length > f.length ? ' อีก ' + (p.free.length - f.length) : '') + '</div>' : '');
   }
   const base = () => { const t = A.today(); return A.view().list.filter((o) => (st.from ? ISO(o, st.from) : O.on(o, day(), t))); }, inCar = (o) => !st.car || o.car === st.car || (!!o.ghost && !st.car);
   /** เรื่องที่ไม่ใช่ออเดอร์: ไฟล์ยังไม่มา · ไฟล์จากลิงก์รอรับ · เลขงานหาย · ยิงของหรือใบที่ระบบไม่รู้จัก → [{a, t, d, w, h}] */
@@ -43,9 +45,11 @@
   /** f = ผลค้นหา · l = ออเดอร์ของช่องที่เลือก · p = ที่ปักหมุดไว้ ขึ้นบนสุดทุกช่อง (ติ๊กทั้งหมดไม่รวม ถ้าไม่ได้อยู่ในช่องนั้น) */
   function rows() {
     const sort = (l, view) => O.sort(l, { cars: A.order(), view, me: A.own ? 'คลัง' : 'โลจิส' }); if (st.q) { const f = O.find(A.view().list, st.q); return { f, l: sort(f ? f.hit : [], ''), p: [] }; }
-    const v = N.VIEWS.find((x) => x[0] === st.view) || N.VIEWS[0], l = sort(base().filter(inCar).filter(v[2]), st.view); if (st.from) return { f: null, l, p: [] };
-    if (st.view === 'need') return { f: null, l: l.filter((o) => pin.has(o.k)).concat(l.filter((o) => !pin.has(o.k))), p: [] }; return { f: null, l, p: sort(pin.list().map(by).filter((o) => o && (!st.car || o.car === st.car)), '') };
+    /* ใบที่เพิ่งแพ็กครบอยู่ที่เดิมครู่หนึ่ง เฉพาะตอนดูจอเดิมค้างไว้ */
+    const same = shown === look2(), hold = (x, own) => (same ? seal.keep(x, seq, by, own) : x), v = N.VIEWS.find((x) => x[0] === st.view) || N.VIEWS[0], l0 = sort(base().filter(inCar).filter(v[2]), st.view), l = st.view === 'need' ? l0 : hold(l0); if (st.from) return { f: null, l, p: [] };
+    if (st.view === 'need') return { f: null, l: l.filter((o) => pin.has(o.k)).concat(l.filter((o) => !pin.has(o.k))), p: [] }; return { f: null, l, p: hold(sort(pin.list().map(by).filter((o) => o && (!st.car || o.car === st.car)), ''), true) };
   }
+  const look2 = () => [day(), st.from, st.view, st.car, st.q, st.sort].join('|');
 
   /* ══ ถึงไหนแล้ว ══ */
   const wh = (t) => (C.dayOf(t) === A.today() ? '' : C.dm(C.dayOf(t)) + ' ') + C.hm(t);
@@ -72,8 +76,10 @@
   /* ══ จอ ══ */
   function tiles(l) {
     const one = (car) => {
-      const t = O.tile(l, car), c = FT[car], soon = c && c.soon && t.left > 0, late1 = c && c.late && t.left > 0, v = c && c.v, no = c && c.short > 0, warn = no || soon || late1;
-      return '<button type="button" class="car" data-a="car" data-k="' + car + '" aria-pressed="' + (st.car === car) + '"><span class="a"><b>' + (car || 'ทุกขนส่ง') + '</b>' + (c && c.t ? '<span>รถ ' + c.t + '</span>' : '') + '</span><span class="b">เหลือ <b>' + t.left + '</b><span class="r' + (warn ? ' wr' : '') + '"' + (v && v.ok ? ' title="ความเร็วตอนนี้ เสร็จราว ' + String(Math.floor(v.at / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(v.at) % 60).padStart(2, '0') + '"' : '') + '>' + (warn ? S1.icon('warn') : '') + (no ? 'อาจไม่ทัน ' + v.short : soon ? 'อีก ' + left(c.m) : late1 ? 'เลยเวลารถ' : 'แพ็ก ' + t.done + '/' + t.all) + '</span></span><i><u style="width:' + (t.all ? Math.round(t.done / t.all * 100) : 0) + '%"></u></i></button>';
+      const t = O.tile(l, car), c = FT[car], soon = c && c.soon && t.left > 0, late1 = c && c.late && t.left > 0, v = c && c.v, no = c && c.short > 0, warn = no || soon || late1, full = t.all > 0 && !t.left;
+      const rc = R1.run(car ? l.filter((o) => o.car === car) : l, { now: A.now(), day: day(), today: A.today(), t: c ? c.t : '', ok: !!(v && v.ok) }), k = warn || (rc.k === 'wr' && !full) ? 'wr' : full || rc.k === 'ok' ? 'ok' : '', two = (n) => String(Math.floor(n)).padStart(2, '0');
+      return '<button type="button" class="car" data-a="car" data-k="' + car + '" aria-pressed="' + (st.car === car) + '" title="แพ็กแล้ว ' + t.done + ' จาก ' + t.all + (v && v.ok && !full ? ' ความเร็วตอนนี้ เสร็จราว ' + two(v.at / 60 % 24) + ':' + two(v.at % 60) : '') + '"><span class="a"><b>' + (car || 'ทุกขนส่ง') + '</b>' + (c && c.t ? '<span>รถ ' + c.t + '</span>' : '') + '</span><span class="b">เหลือ <b>' + t.left + '</b><span class="r' + (k ? ' ' + k : '') + '">' +
+        (warn ? S1.icon('warn') : '') + (no ? 'อาจไม่ทัน ' + v.short : soon ? 'อีก ' + left(c.m) : late1 ? 'เลยเวลารถ' : full ? 'ครบ' : rc.say || 'แพ็ก ' + t.done + '/' + t.all) + '</span></span>' + R1.html(rc, full, k === 'wr') + '</button>';
     }; return '<div class="cars">' + one('') + O.CARS.map(one).join('') + '</div>';
   }
   /** รถที่ออกเช้า: ของพรุ่งนี้ต้องแพ็กตั้งแต่เย็นนี้ บอกไว้ในหน้าวันนี้ กดแล้วไปดูของวันนั้น */
@@ -103,7 +109,7 @@
   const edited = (o) => (o.live || o.st === 'erp') && E.tagged(o) && !o.need.some((n) => n.k === 'chg'), car1 = (o) => A.can.fix && E.can(o).truck, wide = () => st.full && !phone();
   const ck = (o) => (o.st === 'erp' && !(isVan() && car1(o)) ? '' : '<input type="checkbox" data-c="' + esc(o.k) + '" aria-label="เลือก ' + esc(o.so) + '"' + (st.sel.has(o.k) ? ' checked' : '') + '>'), so = (o) => '<button type="button" class="c so1" data-a="open" data-k="' + esc(o.k) + '">' + esc(o.so) + '</button>';
   const pinb = (o) => (pin.has(o.k) ? '<button type="button" class="pin" data-a="pin" data-k="' + esc(o.k) + '" aria-pressed="true" title="เอาหมุดออก" aria-label="เอาหมุดออก ' + esc(o.so) + '">' + ic('pin') + '</button>' : '');
-  const cls = (o) => (st.sel.has(o.k) ? ' on' : '') + (o.live ? '' : ' off') + (st.open === o.k ? ' cur' : '') + (o.st === 'erp' ? ' erp' : '') + (o.st === 'cancel' ? ' cx' : ''), carOf = (o) => (st.car && !st.q ? '' : esc(o.car || 'ไฟล์ยังไม่เข้า')) + (o.car === O.VAN && o.truck && !isVan() ? (st.car ? '' : ' ') + esc(G.TruckRead.carsOf(o.truck).map((c) => c.say).join(' / ')) : '');
+  const cls = (o) => (st.sel.has(o.k) ? ' on' : '') + (o.live ? '' : ' off') + (st.open === o.k ? ' cur' : '') + (seal.has(o.k) ? ' seal' : '') + (o.st === 'erp' ? ' erp' : '') + (o.st === 'cancel' ? ' cx' : ''), carOf = (o) => (st.car && !st.q ? '' : esc(o.car || 'ไฟล์ยังไม่เข้า')) + (o.car === O.VAN && o.truck && !isVan() ? (st.car ? '' : ' ') + esc(G.TruckRead.carsOf(o.truck).map((c) => c.say).join(' / ')) : '');
   const sum = (o) => '<b>' + (S1.qty(o) || '?') + '</b> ชิ้น', nbx = (o) => (o.n > 1 ? o.n + ' กล่อง' : '');
   function line(o) {
     seq.push(o.k); const t = o.trk, u = under(o), c = carOf(o);
@@ -112,7 +118,7 @@
   /** ครบทุกรายการ: 1 สินค้า 1 แถว แยกตามกล่อง มีรหัสสินค้า */
   function whole(o) {
     seq.push(o.k); const G1 = o.bx.length ? o.bx.map((b) => ({ t: b.t, c: o.trk.includes(b.u.code) ? b.u.code : '', l: b.items })) : [{ t: '', c: o.trk[0] || '', l: o.items }], g = G1.filter((x) => x.l.length), n = g.reduce((a, x) => a + x.l.length, 0) || 1, at = ' rowspan="' + n + '"', c = carOf(o), u = under(o); let i = 0; if (!g.length) g.push({ t: '', c: '', l: [null] });
-    return '<tbody class="o' + cls(o) + '" data-o="' + esc(o.k) + '">' + g.map((x) => x.l.map((y, j) => { const z = y && S1.name(y.n); return '<tr>' + (i++ ? '' : '<td class="k"' + at + '>' + ck(o) + pinb(o) + '</td><td class="id"' + at + '>' + so(o) + (c ? '<small class="cr">' + c + '</small>' : '') + '</td>') + (j ? '' : '<td class="trk" rowspan="' + x.l.length + '">' + (x.c ? '<span class="c">' + esc(x.c) + '</span> ' : '') + (x.t ? '<small>' + esc(x.t) + '</small>' : '') + '</td>') + (y ? '<td class="cd c">' + esc(C.plain(y.s) ? V.cd(y.s) : '') + '</td><td class="nm">' + qa(y.s) + (z.g ? gift : '') + nm(z) + '</td><td class="qt">' + qn(y.q) + '</td>' : '<td></td><td></td><td></td>') + (i > 1 ? '' : '<td class="st"' + at + '>' + label(o) + (u ? '<small>' + u + '</small>' : '') + '</td>') + '</tr>'; }).join('')).join('') + '</tbody>';
+    return '<tbody class="o' + cls(o) + '" data-o="' + esc(o.k) + '">' + g.map((x) => x.l.map((y, j) => { const z = y && S1.name(y.n); return '<tr>' + (i++ ? '' : '<td class="k"' + at + '>' + ck(o) + pinb(o) + '</td><td class="id"' + at + '>' + so(o) + (c ? '<small class="cr">' + c + '</small>' : '') + '</td>') + (j ? '' : '<td class="trk" rowspan="' + x.l.length + '">' + (x.c ? '<span class="c">' + esc(x.c) + '</span> ' : '') + (x.t ? '<small>' + esc(x.t) + '</small>' : '') + '</td>') + (y ? '<td class="cd c">' + esc(C.plain(y.s) ? V.cd(y.s) : '') + '</td><td class="nm"' + at1(y.s) + '>' + qa(y.s) + (z.g ? gift : '') + nm(z) + '</td><td class="qt">' + qn(y.q) + '</td>' : '<td></td><td></td><td></td>') + (i > 1 ? '' : '<td class="st"' + at + '>' + label(o) + (u ? '<small>' + u + '</small>' : '') + '</td>') + '</tr>'; }).join('')).join('') + '</tbody>';
   }
   function table(R, pins, full) {
     const none = R.length ? '' : '<div class="emp">' + (st.q ? 'ไม่มีออเดอร์ที่ตรงกับที่ค้น' : A.view().list.length ? 'ไม่มีออเดอร์ในกลุ่มนี้' : 'ยังไม่มีออเดอร์<br><a class="btn pri" style="margin-top:12px" href="' + files() + '">วางไฟล์</a>') + '</div>'; if (none && !pins.length) return none;
@@ -168,7 +174,7 @@
   const canLab = (o) => o.live && ['no', 'old', 'ok'].includes(o.lab.k) && (o.car === O.VAN ? A.can.van : A.can.best);
   function drawer() {
     const o = st.open && by(st.open); if (!o) return ''; if (Fm.on(o.k)) return Fm.html(); const k = ' data-k="' + esc(o.k) + '"', c = A.can.see ? O.cust(o) : [], old = o.L.filter((u) => !o.use.includes(u) && !(u.st === 'cancel' && o.use.some((v) => v.code === u.code))), done = o.L.some((u) => u.st === 'done'), tl = story(o), ce = E.can(o), log = ((o.ed && o.ed.log) || []).slice().reverse(), n = S1.qty(o);
-    const thing = (x) => { const z = S1.name(x.n); return '<p><span class="nm">' + qa(x.s) + (z.g ? gift : '') + nm(z) + (C.plain(x.s) ? '<small class="c">' + esc(V.cd(x.s)) + '</small>' : '') + '</span>' + qn(x.q) + '</p>'; }, code = (t) => '<button type="button" class="tk c" data-a="copy1" data-k="' + esc(t) + '" title="คัดลอก Tracking">' + esc(t) + '</button>', nx = (d, t, w) => '<button type="button" class="ib" data-a="step" data-n="' + d + '" aria-label="' + w + '"' + (next(d) ? '' : ' disabled') + '>' + t + '</button>';
+    const thing = (x) => { const z = S1.name(x.n); return '<p>' + Pk.thumb(x.s, x.n) + '<span class="nm">' + qa(x.s) + (z.g ? gift : '') + nm(z) + (C.plain(x.s) ? '<small class="c">' + esc(V.cd(x.s)) + '</small>' : '') + '</span>' + qn(x.q) + '</p>'; }, code = (t) => '<button type="button" class="tk c" data-a="copy1" data-k="' + esc(t) + '" title="คัดลอก Tracking">' + esc(t) + '</button>', nx = (d, t, w) => '<button type="button" class="ib" data-a="step" data-n="' + d + '" aria-label="' + w + '"' + (next(d) ? '' : ' disabled') + '>' + t + '</button>';
     const box = (b) => '<div class="bx"><div class="hb"><b>' + (b.t ? esc(b.t) : (b.pn || 1) + ' กล่อง') + '</b>' + (b.z ? tag('', 'ใส่กล่อง ' + esc(b.z)) : '') + (b.u.st === 'done' ? '<span class="ok">' + (A.own && C.passed(b.u) ? 'ผ่าน ไม่ได้ยิง ' : 'แพ็กแล้ว ') + C.hm(b.u.at) + '</span>' : b.u.open ? '<span class="mu">กำลังแพ็ก</span>' : '') + (b.u.carton ? '<span class="mu">ใช้กล่อง ' + esc(b.u.carton) + '</span>' : '') + (o.trk.includes(b.u.code) ? code(b.u.code) : '') + '</div>' + b.items.map(thing).join('') + '</div>';
     const car = [o.car, o.truck && (E.show(G.TruckRead.carsOf(o.truck)) || o.truck)].filter(Boolean).join(' '), pr = canLab(o), tl1 = A.can.tell, cp = tl1 && canPost(o), cc = tl1 && canCancel(o), bk = tl1 && canBack(o), seen = tl.map((e) => '<li><time>' + (C.dayOf(e.t) === A.today() ? '' : C.dm(C.dayOf(e.t)) + ' ') + C.hm(e.t) + '</time><span>' + e.h + '</span></li>').join('');
     return '<aside class="dr dv" aria-label="ออเดอร์ ' + esc(o.so) + '"><header><div class="r1"><span class="c">' + esc(o.so) + '</span><button type="button" class="ib" data-a="copy1" data-k="' + esc(o.so) + '" aria-label="คัดลอกเลขออเดอร์">คัดลอก</button><span class="sp"></span>' + nx(-1, '↑', 'ออเดอร์ก่อนหน้า') + nx(1, '↓', 'ออเดอร์ถัดไป') + '<button type="button" class="ib" data-a="shut" aria-label="ปิด">' + ic('x') + '</button></div>' +
@@ -216,7 +222,12 @@
   }
   function paint() {
     A.state(); if (A.missing()) { put('o-list', '<div class="strip bad" role="alert"><span>ฐานข้อมูลยังไม่ได้เปิดใช้หน้านี้ แจ้งหัวหน้า</span></div>'); return; } if (!A.ready()) return;
-    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); if (st.menu === 'pick' && !st.sel.size) st.menu = ''; FT = fate(); main = solid(); const r = rows(), inv1 = st.from || st.q || day() !== A.today() ? '' : Iv.strip(); if (inv1 && main === 'file') main = 'inv'; days(); put('o-tiles', tiles(base())); put('o-note', notes(r) + (main === 'inv' ? inv1 : inv1.replace('btn sm pri', 'btn sm')) + vanAsk()); put('o-list', list(r)); clock(); { const i = seq.indexOf(st.open); if (i >= 0) spot = i; } put('o-pick', pick()); put('o-dr', drawer()); $('o-duo').className = 'duo' + (st.open && by(st.open) ? ' two' : ''); if (st.open) fit(); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; $('o-send').className = main === 'file' ? 'btn pri' : 'btn'; $('o-inv').hidden = !A.can.act; $('o-link').hidden = $('o-link2').hidden = !Lk.can; P.draw();
+    st.sel.forEach((k) => { if (!by(k)) st.sel.delete(k); }); if (st.menu === 'pick' && !st.sel.size) st.menu = ''; FT = fate(); main = solid(); seal.see(base(), day() + st.from, Date.now(), D.hidden); const r = rows(), inv1 = st.from || st.q || day() !== A.today() ? '' : Iv.strip(); if (inv1 && main === 'file') main = 'inv'; days(); R1.put($('o-tiles'), () => put('o-tiles', tiles(base())), day() + st.from); put('o-note', notes(r) + (main === 'inv' ? inv1 : inv1.replace('btn sm pri', 'btn sm')) + vanAsk()); put('o-list', list(r)); shown = look2(); sealed(); clock(); { const i = seq.indexOf(st.open); if (i >= 0) spot = i; } put('o-pick', pick()); put('o-dr', drawer()); $('o-duo').className = 'duo' + (st.open && by(st.open) ? ' two' : ''); if (st.open) fit(); W.mount(); Fm.mount(); const o = st.open && by(st.open); if (o && !Fm.on(o.k)) tell(o); $('o-send').hidden = !A.can.send && !A.can.best; $('o-send').className = main === 'file' ? 'btn pri' : 'btn'; $('o-inv').hidden = !A.can.act; $('o-link').hidden = $('o-link2').hidden = !Lk.can; P.draw(); Pk.sync();
+  }
+  /** จอวาดใหม่กลางคัน กล่องปิดต่อจากเดิม ไม่เริ่มใหม่ · ครบเวลาแล้ววาดอีกครั้งให้แถวย้ายไปที่ของมัน */
+  function sealed() {
+    const now = Date.now(), n = seal.next(now); D.querySelectorAll('#o-list .seal').forEach((e) => { if (e.dataset.sd) return; e.dataset.sd = '1'; e.style.setProperty('--sd', -seal.age(e.dataset.o, now) + 'ms'); });
+    clearTimeout(stm); if (n) stm = setTimeout(paint, n + 20);
   }
   function vanAsk() { if (!isVan()) return ''; const l = P.issues().filter((x) => x.l.length && !['phone', 'addr'].includes(x.k)); return l.length ? '<details class="strip wr"><summary><b>รถบริษัท เรื่องที่ควรดู ' + l.length + '</b></summary>' + l.map((x) => '<p>' + esc(x.t) + ' <span class="c" style="white-space:normal">' + x.l.slice(0, 12).map(esc).join(' ') + (x.l.length > 12 ? ' …' : '') + '</span></p>').join('') + '</details>' : ''; }
 
@@ -281,6 +292,7 @@
     eve: (d) => { st.day = d.d; st.car = d.k; st.view = 'all'; st.from = ''; q0(); }, car: (d) => { const f = FT[d.k], hot = f && (f.late || f.short) && O.tile(base(), d.k).left > 0; st.car = d.k; st.view = hot ? 'left' : st.view === 'left' ? 'all' : st.view; q0(); }, view: (d) => { st.view = d.k; q0(); }, more: () => { st.more += 120; paint(); }, clear: () => { st.sel.clear(); paint(); }, open: (d) => show(st.open === d.k ? '' : d.k), shut: () => show(''), step: (d) => { const k = next(+d.n); if (k) show(k, true); }, menu: (d) => { st.menu = st.menu === d.k ? '' : d.k; lite(); }, by: (d) => { st.sort = st.sort === d.k ? '' : d.k; paint(); }, look1: (d) => { st.full = d.k === 'full'; try { G.localStorage.setItem(LOOK, d.k); } catch (e) { /* เครื่องเต็ม: จำแค่จนปิดหน้า */ } paint(); }, dx: () => A.shut(), undo: () => A.undo(), unfrom: () => { st.from = ''; G.history.replaceState(null, '', G.location.pathname + G.location.search); paint(); }, unq: () => q0(),
     print: (d) => P.ask(d.k === 'new' ? base().filter(inCar).filter((o) => O.print(o) && o.left) : chosen(), d.k === 'new'), print1: (d) => P.ask(of(d)), look: (d) => { const o = by(d.k); if (o) P.look(o); }, slip: () => P.ask(base().filter((o) => o.car === O.BI)),
     vjob: (d) => { const t = P.vans()[d.k]; if (!t) return; const s = new Set(t.stops.reduce((a, x) => a.concat(x.orders.map((u) => C.up(u.so))), [])); P.ask(base().filter((o) => o.car === O.VAN && s.has(o.so))); }, vline: async (d) => { const M = P.vans(), t = M[d.k]; if (!t || !await P.told(t)) return; paint(); if (!d.n) return; const n = Object.keys(M).find((k) => k !== d.k && !(P.van(M[k]).line || [])[1]); if (n) vanDlg(n); else A.shut(); }, van: (d) => vanDlg(d.k), vsee: (d) => { const t = P.vans()[d.k]; if (t) P.paper(t); },
+    pic: (d, b) => Pk.tap(b),
     copy: () => { const l = chosen(); A.copy(l.map((o) => o.so + (o.trk.length ? '\t' + o.trk.join(' ') : '')).join('\n'), 'คัดลอก ' + l.length + ' เลขแล้ว'); }, copy1: (d) => A.copy(d.k, 'คัดลอก ' + d.k + ' แล้ว'),
     /** วางแชท (n) = ตอบทุกเลขที่วางมา รวมเลขที่ไม่มีในระบบ · แถวเดียว (k) · ที่ติ๊กไว้ = เปิดให้ดูข้อความที่คัดลอกไปแล้วด้วย */
     ans: async (d) => { const f = st.q && !d.k ? O.find(A.view().list, st.q) : null, m = f && f.many ? f : null, one = d.k && by(d.k), t = reply(one ? [one] : d.n && m ? m.hit : chosen(), m ? m.miss : []), ok = await A.copy(t, 'คัดลอกคำตอบแล้ว วางในแชทได้เลย'); if (!one && !d.n) A.dlg(ok ? 'คัดลอกแล้ว วางในแชทได้เลย' : 'กดค้างที่ข้อความเพื่อคัดลอก', '<pre class="msg" tabindex="0">' + esc(t) + '</pre>'); },
@@ -339,11 +351,12 @@
   }
   async function boot(x) {
     head(); try { st.full = G.localStorage.getItem(LOOK) === 'full'; } catch (e) { /* อ่านไม่ได้ = แบบย่อ */ }
-    pin = N.pins(() => (A && A.now ? A.now() : Date.now())); A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else if (P) paint(); } }); P = G.OrdDocs.create(A, { day, list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, done: () => { A.stale(); paint(); } });
+    pin = N.pins(() => (A && A.now ? A.now() : Date.now())); A = await G.OrdBase.open(x, { change: (w) => { if (w === 'net') A.state(); else if (P) { if (Pk) Pk.load(); paint(); } } }); P = G.OrdDocs.create(A, { day, list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, done: () => { A.stale(); paint(); } });
     Fm = G.OrdForm.create(A, { by, dOf: P.dOf, list: () => A.view().list, paint: (all) => { if (all) st.sel.clear(); A.stale(); paint(); }, show: (k) => { st.open = k; paint(); } });
     { const n = (k) => { const t = A.today(); return O.tile(A.view().list.filter((o) => O.on(o, t, t)), '')[k]; }; Iv = G.OrdInv.create(A, { left: () => n('left'), done: () => n('done'), paint }); }
+    Pk = G.OrdPeek.create(A, { list: () => { const t = A.today(); return A.view().list.filter((o) => O.on(o, day(), t)); }, day: () => (day() === A.today() ? 'วันนี้' : 'วันที่ ' + C.dm(day()) + ' '), paint });
     Lk = G.OrdLink.create(A); W = G.OrdClip.create(A, { paint, open: (k) => { st.open = k; tale = null; paint(); } }); if (A.can.act) setTimeout(() => G.ScanClip.sweep(A.api), 6000);
-    $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); G.addEventListener('hashchange', () => { route(); paint(); });
+    $('o-load').hidden = true; $('o-main').hidden = false; $('o-send').href = files(); events(); await A.y.pull(); route(); paint(); Pk.start(); G.addEventListener('hashchange', () => { route(); paint(); });
     if (!A.ready() && !A.missing()) put('o-list', '<div class="strip bad" role="alert"><span>ต่อฐานข้อมูลไม่ได้ เช็กเน็ตแล้วรอสักครู่ ลองให้เองเรื่อย ๆ</span></div>');
     setInterval(() => { if (!D.hidden) paint(); }, 60000);
   }

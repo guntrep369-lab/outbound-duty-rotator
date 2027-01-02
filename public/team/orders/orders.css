@@ -338,8 +338,18 @@ html.tm-dark .od.oo{--wms-muted:#A3B1C6;--wms-border2:#6E7F9B;--wrn:#FBBF24;--hi
 /* รูปของสถานะ */
 .oo .si{width:15px;height:15px;flex:none;fill:none;stroke-width:2}.oo .si .l{fill:none;stroke:currentColor}.oo .si .f{fill:currentColor}.oo .si .w{fill:none;stroke:var(--wms-surface);stroke-width:1.9}.oo .si .tri{fill:#FBBF24;stroke:#78350F;stroke-width:1.4;stroke-linejoin:round}.oo .si .tm1{stroke:#451A03;stroke-width:1.7}
 html.tm-dark .oo .si .tri{stroke:#FBBF24}
+.oo .si.sb{width:20px;height:18px;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}.oo .si .bxt{fill:var(--wms-surface)}.oo .st>b .si,.oo .r2>b .si{width:20px}
+/* กล่องปิดเอง: ฝาพับลง เทปติด แถวเขียวแล้วจาง (--sd = เล่นไปแล้วกี่มิลลิวินาที จอวาดใหม่กลางคันเล่นต่อได้) */
+.oo .si .bxl{transform-origin:3px 6.6px}.oo .si .bxr{transform-origin:17px 6.6px}.oo .si .bxt{transform-origin:10px 3.6px}
+.oo .seal .bxl{animation:od-fl .42s cubic-bezier(.3,1.5,.5,1) var(--sd,0ms) backwards}.oo .seal .bxr{animation:od-fr .42s cubic-bezier(.3,1.5,.5,1) var(--sd,0ms) backwards}.oo .seal .bxt{animation:od-tp .24s ease-out calc(var(--sd,0ms) + 340ms) backwards}.oo tr.seal td,.oo tbody.seal td{animation:od-ok 1.7s ease-in var(--sd,0ms) backwards}
+@keyframes od-fl{from{transform:rotate(-128deg)}}@keyframes od-fr{from{transform:rotate(128deg)}}@keyframes od-tp{from{transform:scaleY(0)}}@keyframes od-ok{from{background:var(--okb)}}
 .oo b.no{color:var(--wms-text)}.oo b.no .si{color:var(--wms-muted)}.oo b.gy{color:var(--wms-muted)}
-.oo .car{padding:9px 13px 12px;position:relative;overflow:hidden}.oo .car .b .r.wr{display:inline-flex;align-items:center;gap:5px;color:var(--wrn);font-weight:600}.oo .car .b .r .si{width:14px;height:14px}.oo .car>i{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}.oo .car>i u{background:var(--ok);border-radius:0}.oo .car:hover{border-color:var(--wms-primary)}
+.oo .car{padding:9px 13px 12px;position:relative;overflow:hidden}.oo .car .b .r.wr{display:inline-flex;align-items:center;gap:5px;color:var(--wrn);font-weight:600}.oo .car .b .r .si{width:14px;height:14px}.oo .car:hover{border-color:var(--wms-primary)}.oo .car .r.ok{color:var(--ok);font-weight:600}
+/* แข่งกับรถ (ord-race.js): บนเส้น = แพ็กไปแล้วกี่ส่วน ใต้เส้น = เวลาผ่านไปกี่ส่วน ปลายเส้นประ = รถออก */
+.oo .car{gap:2px;padding-bottom:8px}.oo .rc{position:relative;display:block;height:40px}.oo .rc::after{content:"";position:absolute;right:0;top:12px;bottom:0;border-right:2px dashed var(--wms-border2)}
+.oo .rc i{position:absolute;left:0;right:0;top:25px;height:3px;background:var(--bar)}.oo .rc u{width:calc(100%*var(--g));background:var(--ok);transition:width .6s}
+.oo .rc img{position:absolute;top:0;left:calc((100% - 26px)*var(--g));width:26px;height:26px;object-fit:contain;transition:left .6s;transform-origin:50% 100%}.oo .rc svg{position:absolute;top:28px;left:calc((100% - 22px)*var(--f));width:22px;height:13px;fill:var(--wms-muted);transition:left .6s}.oo .rc svg circle{stroke:var(--wms-surface);stroke-width:2.5}.oo .rc.wr svg{fill:var(--wrn)}
+.oo .hop img{animation:od-hop .34s 2}@keyframes od-hop{50%{transform:translateY(-4px) rotate(-5deg)}}
 .oo .fw{min-width:0;padding:8px 14px 7px}.oo .fw.in{background:var(--wms-primary-light)}.oo .fw.hot b{color:var(--wrn)}.oo .fw.hot.bad b{color:var(--bad)}.oo .fw small{color:var(--wms-muted)}.oo .fg.a{border-right:1px solid var(--wms-border)}.oo .flow{gap:0}.oo .fg.z{border-left:1px solid var(--wms-border)}
 .oo .fa .btn{height:34px}.oo .seg.two button{height:32px;padding:0 12px;color:var(--wms-muted)}.oo .seg.two button[aria-pressed=true]{background:var(--wms-primary-light);color:var(--wms-primary-dark)}
 /* รายการซ้าย แผ่นรายละเอียดขวา */
@@ -351,7 +361,7 @@ html.tm-dark .oo .si .tri{stroke:#FBBF24}
 .oo .sh .id{width:1%;white-space:nowrap}.oo .so1{font-size:14px;font-weight:700}.oo .cx .so1{text-decoration:line-through;font-weight:600}.oo tr.off .c{text-decoration:none}.oo tr.off .so1.c,.oo tbody.off .so1{color:var(--wms-muted)}.oo tr.cx .so1.c{text-decoration:line-through}
 .oo .trk{width:1%;white-space:nowrap}.oo .trk.c{font-weight:500;font-size:13px;line-height:1.6;color:var(--wms-muted)}.oo .trk span{display:block}.oo .tk1,.oo .mo,.oo .nt .trk{display:none!important}
 .oo .tot{width:1%;white-space:nowrap;text-align:right}.oo .tot b{font-weight:700}.oo th.st{width:212px}
-.oo .st>b,.oo .r2>b{display:inline-flex;align-items:baseline;gap:6px;font-weight:600}.oo .st>b .si,.oo .r2>b .si{align-self:flex-start;margin-top:3px}.oo .ns{white-space:nowrap}.oo .st small{padding-left:21px}.oo .st em,.oo .mo em{font-style:normal;font-weight:600}.oo .st em.wr,.oo .mo em.wr{color:var(--wrn)}
+.oo .st>b,.oo .r2>b{display:inline-flex;align-items:baseline;gap:6px;font-weight:600}.oo .st>b .si,.oo .r2>b .si{align-self:flex-start;margin-top:3px}.oo .ns{white-space:nowrap}.oo .st small{padding-left:26px}.oo .st em,.oo .mo em{font-style:normal;font-weight:600}.oo .st em.wr,.oo .mo em.wr{color:var(--wrn)}
 /* ของ: ชื่อหลักหนา จำนวนต่อท้ายชื่อ ตรงแนวกันในออเดอร์เดียว */
 .oo .lns{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;gap:2px 12px;align-items:baseline;line-height:1.5}.oo .fr{line-height:1.6;color:var(--wms-muted)}.oo .fr b{color:var(--wms-text);font-weight:600}.oo .fr>span{white-space:nowrap}
 .oo .nm b{font-weight:700}.oo .nm span{color:var(--wms-muted)}.oo .off .nm b{font-weight:600}
@@ -402,3 +412,10 @@ html.tm-dark .oo .si .tri{stroke:#FBBF24}
   .oo tr.q{display:grid}.oo .nd tr.q,.oo .od-old tr.q{padding:11px 14px;gap:4px}.oo .nd td.wo{display:none}.oo .cur td.k,.oo tr.q.cur td.f1{box-shadow:none}
   .oo .pick .mn{flex:1 1 30%}.oo .pick .mn .btn{width:100%}.oo .pick hr{display:none}.oo .pk .pick .menu{right:auto;left:0}.oo .dv .foot{padding:9px 12px;gap:6px}.oo .pk .pick{overflow:visible}
 }
+/* แตะเห็นของ (ord-peek.js) · รูปจริงกับป้ายไซซ์ใช้กติกาเดียวกับจอยิงตรวจ (scan.css) */
+.oo .pv{position:fixed;z-index:65;width:224px;background:var(--wms-surface);border:1px solid var(--wms-border2);border-radius:13px;box-shadow:0 14px 34px rgba(15,23,42,.26);overflow:hidden;pointer-events:none}
+.oo .pi{--h:172px;background:#fff;display:grid;place-items:center;height:184px;border-bottom:1px solid var(--wms-border)}.oo .pi>svg{height:132px}.oo .pt{padding:10px 13px 12px}.oo .pt b{font-weight:700}.oo .pt small{display:block;color:var(--wms-muted);margin-top:2px}.oo .pt p{margin-top:7px}
+.oo .th{--h:44px;flex:none;width:46px;height:46px;padding:0;border:1px solid var(--wms-border);border-radius:9px;background:#fff;display:grid;place-items:center;overflow:hidden}.oo .th:hover{border-color:var(--wms-primary)}.oo .th>svg{height:36px}.oo .dv .bx p{align-items:center}.oo .dv .bx .nm{flex:1;min-width:0}
+.oo .sc-im{position:relative;display:block;width:var(--h);height:var(--h);overflow:hidden}.oo .sc-im img{display:block;width:100%;height:100%;object-fit:contain}.oo .sc-im.z img{object-position:12% 12%}.oo .sc-z{position:absolute;right:0;bottom:0;min-width:1.25em;padding:0 .2em;text-align:center;font-style:normal;font-weight:700;font-size:calc(var(--h)*.3);line-height:1.12;color:#1E293B;background:#fff;border:2px solid #1E293B;border-radius:.24em 0 0 0}.oo .sc-z.lg{font-size:calc(var(--h)*.24)}.oo .sc-z.z6{background:#1E293B;color:#fff}.oo .sc-z.z3{background:repeating-linear-gradient(45deg,#fff 0 5px,#CBD5E1 5px 7px)}.oo .th .sc-z{border-width:1px}
+@media (hover:hover){.oo [data-p]:hover b{text-decoration:underline dotted;text-underline-offset:3px}}
+@media (prefers-reduced-motion:reduce){.oo .rc *,.oo .seal *,.oo tr.seal td,.oo tbody.seal td{transition:none!important;animation:none!important}.oo .seal td{background:var(--okb)}}

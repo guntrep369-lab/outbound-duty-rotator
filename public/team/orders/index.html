@@ -48,11 +48,11 @@ body{margin:0}
         <div>
           <h2>ออเดอร์</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>ออเดอร์ทุกขนส่งที่เดียว กดแถวดูรายละเอียด แล้วกด ↑ ↓ ไปทีละออเดอร์ · ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว · กดหัวตารางเพื่อเรียง ·
+          <p>ออเดอร์ทุกขนส่งที่เดียว · บนการ์ดขนส่ง น้องกล่องคือของที่แพ็กแล้ว รถคือเวลาที่ผ่านไปจนรถออก น้องกล่องอยู่หลังรถ = ต้องเร่ง ถ้านำอยู่แต่ขึ้น อาจไม่ทัน = ชั่วโมงล่าสุดแพ็กช้าลง · ชี้ชื่อสินค้าดูรูป มือถือแตะแถวแล้วแตะรูป · กดแถวดูรายละเอียด แล้วกด ↑ ↓ ไปทีละออเดอร์ · ติ๊กหลายแถวแล้วพิมพ์ เลื่อน หรือยกเลิกทีเดียว · กดหัวตารางเพื่อเรียง ·
             ติดอยู่ = เรื่องที่รอคนกด · ใบ KEX กับ Best ที่มีรายการของในใบ ต้องวาง PDF ที่หน้าวางไฟล์ก่อน · เส้นประ = KEX ที่ยังไม่ได้วาง PDF ระบบไม่รู้ว่าพิมพ์จากเว็บของเขาหรือยัง ·
             มีคนถามในแชท ก๊อปทั้งข้อความมาวางในช่องค้นหา ระบบจับเลขเองแล้วทำคำตอบให้ ไม่มีชื่อหรือเบอร์ลูกค้า · หรือส่ง <button type="button" class="lk" data-a="lk">ลิงก์ให้เซลเช็กเอง</button> · หมุดจำแยกแต่ละเครื่อง ·
             ส่ง Inventory = ไฟล์ Excel ของที่แพ็กครบแล้ว กดกี่รอบของก็ไม่ซ้ำ · ข้อมูลลูกค้าเก็บ 7 วันแล้วลบเอง
-            <span class="key"><span><b class="no"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><circle class="l" cx="8" cy="8" r="5.6"/></svg></b>งานปกติ</span><span><b class="wr"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="tri" d="M8 1.8 14.8 14H1.2z"/><path class="tm1" d="M8 6v3.6M8 11v1.5"/></svg></b>ต้องเติมข้อมูล หรือใกล้เวลารถ</span><span><b class="bad"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="f" d="M5 .8h6L15.2 5v6L11 15.2H5L.8 11V5z"/><path class="w" d="M8 4v5M8 10.7v1.6"/></svg></b>หยุดก่อน ห้ามส่งออก</span><span><b class="ok"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="m4.9 8.2 2.1 2.1 4.1-4.3"/></svg></b>เสร็จแล้ว</span><span><u></u>กดได้ หรือกำลังเลือกอยู่</span></span></p>
+            <span class="key"><span><b class="no"><svg class="si sb" viewBox="0 0 20 18" aria-hidden="true"><path class="l" d="M4 7.5 1.2 3.9M16 7.5l2.8-3.6M4 7.5h12v8.7H4z"/></svg></b>งานปกติ</span><span><b class="wr"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="tri" d="M8 1.8 14.8 14H1.2z"/><path class="tm1" d="M8 6v3.6M8 11v1.5"/></svg></b>ต้องเติมข้อมูล หรือใกล้เวลารถ</span><span><b class="bad"><svg class="si" viewBox="0 0 16 16" aria-hidden="true"><path class="f" d="M5 .8h6L15.2 5v6L11 15.2H5L.8 11V5z"/><path class="w" d="M8 4v5M8 10.7v1.6"/></svg></b>หยุดก่อน ห้ามส่งออก</span><span><b class="ok"><svg class="si sb" viewBox="0 0 20 18" aria-hidden="true"><path class="f" d="M3 7.4h14v8.4a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 15.8zM3 3.6h14v3H3z"/><path class="bxt" d="M8.7 3.6h2.6v7.2H8.7z"/></svg></b>แพ็กแล้ว</span><span><u></u>กดได้ หรือกำลังเลือกอยู่</span></span></p>
         </div>
       </div>
       <select id="o-day" class="day" aria-label="วันที่ส่ง"></select>
@@ -70,6 +70,7 @@ body{margin:0}
     <div id="o-main" class="wrap in" hidden><div id="o-tiles"></div><div id="o-note" class="wrap in" hidden></div><div id="o-duo" class="duo"><div class="lf"><div id="o-list"></div><p id="o-link2" class="lk2" hidden><button type="button" class="btn" data-a="lk">ลิงก์ให้เซลเช็กสถานะเอง</button></p><div id="o-pick" class="pk" hidden></div></div><div id="o-dr" hidden></div></div></div>
   </div>
   <dialog id="dlg"></dialog>
+  <div id="o-peek" class="pv" aria-live="polite" hidden></div>
   <div id="toast" class="toast" hidden></div>
 </div>
 </div>
@@ -85,6 +86,7 @@ body{margin:0}
 <script src="../scan/scan-sync.js"></script>
 <script src="../scan/scan-clip.js"></script>
 <script src="../scan/scan-key.js"></script>
+<script src="../scan/scan-pic.js"></script>
 <script src="../scan/scan-view.js"></script>
 <script src="../scan/scan-tag.js"></script>
 <script src="../scan/scan-demo.js"></script>
@@ -102,6 +104,8 @@ body{margin:0}
 <script src="ord-fix.js"></script>
 <script src="../files/ord-read.js"></script>
 <script src="ord-docs.js"></script>
+<script src="ord-race.js"></script>
+<script src="ord-peek.js"></script>
 <script src="ord-clip.js"></script>
 <script src="ord-form.js"></script>
 <script src="ord-inv.js"></script>

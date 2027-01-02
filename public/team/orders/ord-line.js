@@ -31,12 +31,13 @@
     if (k === 'lab') return o.lab.k === 'old' ? ['wr', 'warn'] : ['no', 'lab']; if (k === 'wait') return ['no', o.part || o.busy ? 'half' : 'wait'];
     return { done: ['ok', 'done'], post: ['gy', 'post'], off: ['gy', 'off'], erp: ['gy', 'erp'] }[k];
   }
-  const IC = {
-    wait: '<circle class="l" cx="8" cy="8" r="5.6"/>', lab: '<circle class="l" cx="8" cy="8" r="5.6" stroke-dasharray="2.6 1.8"/>', half: '<circle class="l" cx="8" cy="8" r="5.6"/><path class="f" d="M8 4.4a3.6 3.6 0 0 1 0 7.2z"/>',
-    done: '<circle class="f" cx="8" cy="8" r="7"/><path class="w" d="m4.9 8.2 2.1 2.1 4.1-4.3"/>', warn: '<path class="tri" d="M8 1.8 14.8 14H1.2z"/><path class="tm1" d="M8 6v3.6M8 11v1.5"/>', stop: '<path class="f" d="M5 .8h6L15.2 5v6L11 15.2H5L.8 11V5z"/><path class="w" d="M8 4v5M8 10.7v1.6"/>',
+  const LID = '<path class="l" d="M4 7.5 1.2 3.9M16 7.5l2.8-3.6"/>', BOX = ['wait', 'lab', 'half', 'done'], IC = {
+    /* งานปกติเป็นกล่อง: เส้นประ ยังไม่พิมพ์ใบ · เปิดฝา รอแพ็ก · เปิดฝามีของครึ่งกล่อง แพ็กบางส่วน · ปิดฝาติดเทป เสร็จ (ฝา 2 ข้างกับเทปขยับได้ ดู .seal ใน orders.css) */
+    wait: LID + '<path class="l" d="M4 7.5h12v8.7H4z"/>', lab: LID + '<path class="l" d="M4 7.5h12v8.7H4z" stroke-dasharray="2.6 1.9"/>', half: LID + '<path class="l" d="M4 7.5h12v8.7H4z"/><path class="f" d="M4 11.8h12v4.4H4z"/>',
+    done: '<path class="f" d="M3 7.4h14v8.4a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 15.8z"/><path class="f bxl" d="M3 3.6h7v3H3z"/><path class="f bxr" d="M10 3.6h7v3h-7z"/><path class="bxt" d="M8.7 3.6h2.6v7.2H8.7z"/>', warn: '<path class="tri" d="M8 1.8 14.8 14H1.2z"/><path class="tm1" d="M8 6v3.6M8 11v1.5"/>', stop: '<path class="f" d="M5 .8h6L15.2 5v6L11 15.2H5L.8 11V5z"/><path class="w" d="M8 4v5M8 10.7v1.6"/>',
     off: '<path class="l" d="m3.5 3.5 9 9m0-9-9 9"/>', post: '<circle class="l" cx="8" cy="8" r="5.8"/><path class="l" d="M8 4.8V8l2.2 1.6"/>', erp: '<path class="l" d="M3 8h10"/>',
   };
-  const icon = (k) => '<svg class="si" viewBox="0 0 16 16" aria-hidden="true">' + IC[k] + '</svg>';
+  const icon = (k) => '<svg class="si' + (BOX.includes(k) ? ' sb" viewBox="0 0 20 18' : '" viewBox="0 0 16 16') + '" aria-hidden="true">' + IC[k] + '</svg>';
 
   const first = (o) => { const p = pack(o.items); return (p.main[0] || p.free[0] || { n: '' }).n.replace(GIFT, ''); }, BY = { so: (a, b) => a.so.localeCompare(b.so, 'en', { numeric: true }), n: (a, b) => first(a).localeCompare(first(b), 'th', { numeric: true }), q: (a, b) => qty(b) - qty(a) };
   const sort = (l, k) => (BY[k] ? l.map((o, i) => [o, i]).sort((a, b) => BY[k](a[0], b[0]) || a[1] - b[1]).map((x) => x[0]) : l);
