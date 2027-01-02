@@ -4,7 +4,7 @@
  * แอปทีมเป็นแอปแยกจาก WMS จึงไม่ใช้ wms-shell.js / wms-modules.js (เมนูนั้นคือหน้าของ WMS)
  * แต่ใช้ CSS ชุดเดียวกัน: จอคอมเป็นแถบน้ำเงินเข้มกว้าง 240px สูงเต็มจอ
  * จอมือถือ (แคบกว่า 1024px): แถบบนเหลือแค่ชื่อแอป + เมนูล่าง 3 ปุ่ม วันนี้ · เมนู (ปุ่มกลมใหญ่ตรงกลาง) · สมุดกะ
- *   "เมนู" เปิดแผ่นจากล่าง: ชื่อ / รูปของฉัน · ช่องรูปให้เลือกหน้า (ทุกหน้าที่ไม่อยู่ในแถบล่าง) · สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
+ *   "เมนู" เปิดแผ่นจากล่าง: ชื่อ / รูปของฉัน · ช่องรูปให้เลือกหน้า (ทุกหน้าที่ไม่อยู่ในแถบล่าง) · สีหน้าจอ · ดูหนัง (น้องกล่อง) · ติดตั้งแอป · ออกจากระบบ
  *   ตารางกะอยู่ในแผ่นเมนู ไม่อยู่แถบล่าง — หัวหน้าใช้เป็นหลัก น้องเห็นกะตัวเองในหน้าวันนี้อยู่แล้ว
  * เมนูแบ่งเป็นหมวด (GROUPS) ใช้ชุดเดียวกันทั้งเมนูข้างกับแผ่นเมนู: งานกะ · งานส่งของ · ของใช้และรถ · ทีม · หัวหน้า — หมวดที่คนนั้นไม่มีเมนูเลยไม่ขึ้นหัวข้อ
  * บัญชีโลจิส (role = 'logis'): เห็นแค่ ออเดอร์ กับ วางไฟล์ ตามสิทธิ์ที่หัวหน้าติ๊กให้ (opts.menus) มือถืออยู่ในแถบล่างครบ · ไม่เห็นหน้าอื่นของทีมเลย
@@ -55,6 +55,7 @@
     user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+    film: '<rect width="18" height="18" x="3" y="3" rx="3"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
     check: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
@@ -167,6 +168,9 @@
     return it.page ? base + it.page + q + (it.hash || '') : o.inPage ? '#' + it.id : base + q + (it.hash || '');
   }
 
+  /** หนังน้องกล่อง (team-film.js) เปิดที่หน้าแรกของแอป — โลจิสไม่มีหน้าแรก จึงไม่มีปุ่มนี้ */
+  function filmHref(o) { return o.inPage ? '#film' : (o.base || './') + (o.q || '') + '#film'; }
+
   /** งานค้างในสมุดกะ — นับจากข้อมูลในเครื่อง (หน้าตารางกะ / สมุดกะเก็บไว้ทุกครั้งที่ซิงก์) */
   function openCount(raw) {
     var n = 0, oldest = '';
@@ -255,7 +259,7 @@
         '<img class="sysbar-logo" src="' + esc(logo) + '" alt="" width="26" height="26">' +
         '<div class="sysbar-title">Outbound <span class="sysbar-by">Team</span></div></div>' +
       '<nav class="sysbar-mods">' + rows + '</nav>' +
-      '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg() + '</div>' +
+      '<div class="tsh-theme"><span>สีหน้าจอ</span>' + themeSeg() + (o.role === 'logis' ? '' : '<a class="tsh-film" href="' + esc(filmHref(o)) + '" title="ดูหนังน้องกล่อง 41 วินาที" aria-label="ดูหนังน้องกล่อง">' + icon('film', '') + '</a>') + '</div>' +
       (who || chips ? '<div class="sysbar-user">' + (who && o.onAvatar ? '<button type="button" class="tsh-av-b" data-tsh="avatar" title="เลือกรูปของฉัน" aria-label="เลือกรูปของฉัน">' +
         '<img src="' + esc(avSrc(o) || base + 'art/mascot-hello.webp') + '" alt="" width="28" height="28" onerror="this.parentNode.remove()"></button>' : '') + '<span class="sysbar-user-name" title="' + esc(who) + '">' + esc(who) + '</span>' + chips +
         (o.onSignOut ? '<button type="button" class="sysbar-signout" data-tsh="out">ออก</button>' : '') + '</div>' : '');
@@ -387,6 +391,7 @@
       pages +
       '<div class="tsh-acts">' +
       '<button type="button" class="tsh-act" data-tsh="theme" aria-label="' + esc(themeSay()) + '">' + themeCell() + '</button>' +
+      (o.role === 'logis' ? '' : '<a class="tsh-act" href="' + esc(filmHref(o)) + '" data-tsh="go">' + icon('film', '') + '<span>ดูหนัง</span></a>') +
       (inst ? '<button type="button" class="tsh-act" data-tsh="install">' + icon('phone', '') + '<span>ติดตั้งแอป</span>' + (canInstall() ? '<small class="tsh-ok">กดได้เลย</small>' : '') + '</button>' : '') +
       (o.onSignOut ? '<button type="button" class="tsh-act out" data-tsh="out">' + icon('logout', '') + '<span>ออกจากระบบ</span></button>' : '') + '</div>' +
       (inst ? '<p class="tsh-how" data-tsh-how role="status" hidden></p>' : '') + '</div>';
@@ -529,9 +534,9 @@
     '.tsh-ic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--wms-primary,#4F46E5)}' +
     '.tsh-ic img{width:44px;height:44px;object-fit:contain}.tsh-ic svg{width:28px;height:28px}.tsh-ic img+svg{display:none}' +
     '.tsh-tile .tsh-badge{position:absolute;top:6px;right:8px}' +
-    // แถวท้าย: สีหน้าจอ · ติดตั้งแอป · ออกจากระบบ
+    // แถวท้าย: สีหน้าจอ · ดูหนัง · ติดตั้งแอป · ออกจากระบบ
     '.tsh-acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}' +
-    '.tsh-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;padding:6px 4px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:none;' +
+    '.tsh-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;padding:6px 4px;border:1px solid var(--wms-border2,#CBD5E1);border-radius:12px;background:none;text-decoration:none;text-align:center;box-sizing:border-box;' +
       'color:var(--wms-text,#0F172A);font:500 12.5px/1.3 var(--wms-font);cursor:pointer;-webkit-tap-highlight-color:transparent}' +
     '.tsh-act:hover,.tsh-act:active{background:var(--wms-surface2,#F1F5F9)}' +
     '.tsh-act svg{width:19px;height:19px;color:var(--wms-primary,#4F46E5)}' +
@@ -545,6 +550,7 @@
     '.tsh-theme{display:none}' +
     '@media (min-width:1024px){.tsh-theme{display:flex;align-items:center;gap:8px;padding:6px 14px 8px 20px;font-size:12px;color:#94A3B8}}' +
     '.tsh-theme>span{flex:1}' +
+    '.tsh-film{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:#1E293B;color:#94A3B8}.tsh-film svg{width:16px;height:16px}.tsh-film:hover{color:#fff}.tsh-film:focus-visible{outline:2px solid #A5B4FC;outline-offset:1px}' +
     '.tsh-seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:#1E293B}' +
     '.tsh-seg button{display:flex;align-items:center;justify-content:center;gap:6px;width:30px;height:26px;padding:0;border:0;border-radius:7px;background:none;color:#94A3B8;cursor:pointer;font-family:var(--wms-font)}' +
     '.tsh-seg button svg{width:15px;height:15px;flex-shrink:0}' +

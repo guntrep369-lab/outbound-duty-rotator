@@ -92,6 +92,24 @@ body{background:var(--wms-bg);min-height:100vh}
 @keyframes tm-in-up{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){ .tm-intro,.tm-intro-v,.tm-intro-t{animation:none;transition:none} }
 @media print{ .tm-intro{display:none!important} }
+/* หนังน้องกล่อง (team-film.js) — ขึ้นครั้งเดียวต่อคน · ดูซ้ำจากเมนู */
+.tm-film{width:min(100vw,960px);max-width:none;max-height:none;height:fit-content;margin:auto;padding:0 0 calc(20px + env(safe-area-inset-bottom));border:0;background:none;color:#fff;overflow:visible;font-family:var(--wms-font)}
+.tm-film::backdrop{background:#0B1120}html:has(.tm-film[open]){overflow:hidden}
+.tm-film-v{aspect-ratio:16/9;max-height:calc(100dvh - 190px);margin:0 auto;background:#000;overflow:hidden}
+.tm-film-v img,.tm-film-v video{display:block;width:100%;height:100%;object-fit:cover}
+.tm-film-v video{object-fit:contain}
+.tm-film-v img{cursor:pointer}
+.tm-film-t{padding:18px 20px 0;text-align:center}
+.tm-film-t b{display:block;font-size:clamp(22px,3vw,28px);font-weight:800;line-height:1.35}
+.tm-film-t span{display:block;min-height:22px;margin-top:2px;font-size:15px;line-height:1.5;color:#CBD5E1}
+.tm-film-b{display:flex;justify-content:center;gap:10px;padding:14px 20px 0}
+.tm-film-b button{min-height:48px;min-width:120px;padding:0 22px;border:1px solid #475569;border-radius:12px;background:none;color:#E2E8F0;font:600 16px var(--wms-font);cursor:pointer}
+.tm-film-b button.go{border-color:#4F46E5;background:#4F46E5;color:#fff}
+.tm-film-b button[hidden]{display:none}
+.tm-film-b button:hover{background:#1E293B}.tm-film-b button.go:hover{background:#4338CA}
+.tm-film-b button:focus-visible{outline:2px solid #A5B4FC;outline-offset:2px}
+@media (min-width:700px){.tm-film-v{border-radius:16px}}
+@media (max-height:480px){.tm-film{padding-bottom:8px}.tm-film-v{max-height:calc(100dvh - 104px)}.tm-film-t{padding-top:6px}.tm-film-t b{font-size:17px}.tm-film-t span{display:none}.tm-film-b{padding-top:6px}.tm-film-b button{min-height:44px}}
 .tm-brand{display:flex;align-items:center;gap:12px}
 .tm-brand img{width:40px;height:40px;border-radius:10px;display:block;flex-shrink:0}
 .tm-brand b{display:block;font-size:20px;color:#fff;letter-spacing:-.01em}
@@ -974,6 +992,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
 
 <script src="team-shell.js"></script>
 <script src="team-art.js"></script>
+<script src="team-film.js"></script>
 <script src="team-ui.js"></script>
 <script src="team-config.js"></script>
 <script src="team-db.js"></script>
@@ -1120,6 +1139,18 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
     timers.push(setTimeout(function () { if (!(vid.currentTime > 0.1)) close(); }, 3500));
     timers.push(setTimeout(close, 9000));
   }
+  /* ── หนังน้องกล่อง (team-film.js): ขึ้นเองครั้งเดียวต่อคน แทนคลิปทักทายของวันนั้น · เมนู → ดูหนัง (#film) ดูได้ทุกเมื่อ ── */
+  function filmDue() { return !!(window.TeamFilm && sess && introDue(new Date()) && !/[?&]nointro\b/.test(location.search) && TeamFilm.due(sess.uid)); }
+  function film(again) {
+    try { localStorage.setItem(INTRO_KEY, ymd(new Date())); } catch (e) {}   // วันนี้ดูหนังแล้ว ไม่ต้องขึ้นคลิปทักทายซ้อน
+    TeamFilm.open(sess && sess.uid, again);
+  }
+  /** มาจากเมนู → ดูหนัง · เก็บที่อยู่ให้สะอาด กดซ้ำได้ โหลดหน้าใหม่แล้วไม่ขึ้นอีก */
+  function filmHash() {
+    if (location.hash !== '#film' || !window.TeamFilm || !sess) return false;
+    history.replaceState(null, '', location.pathname + location.search + (tab && tab !== 'home' ? '#' + tab : ''));
+    film(true); return true;
+  }
   function isHead() { var m = myMember(); return !!(m && m.role === 'head'); }
   function isStaff() { var m = myMember(); return !!(m && m.role === 'staff'); }
 
@@ -1172,7 +1203,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
         location.replace(({ send: 'files', tell: 'orders', logis: 'orders', truck: 'orders' }[nx[1]] || nx[1]) + '/' + Q + at); return;
       }
       if (location.hash === '#import') history.replaceState(null, '', location.pathname + location.search + '#setup');
-      show('app'); if (!annWant) intro(myMember()); return openTab(tabFromHash());
+      show('app'); if (!filmHash() && !annWant) { if (filmDue()) film(); else intro(myMember()); } return openTab(tabFromHash());
     }
     if (lg && lg.active && lg.menus.length) return logisHome(lg);
     if (me.member || lg) {
@@ -1304,7 +1335,7 @@ html.tm-dark .hm-d.k-hol{background:#3B2332}html.tm-dark .hm-d.k-hol span:first-
   });
 
   /* ── ในแอป ── */
-  window.addEventListener('hashchange', function () { qkHash(); annHash(); if (!$('v-app').hidden) openTab(tabFromHash()); });
+  window.addEventListener('hashchange', function () { qkHash(); annHash(); if (!$('v-app').hidden) { filmHash(); openTab(tabFromHash()); } });
   window.addEventListener('pageshow', function (e) { if (e.persisted && tab === 'home' && !$('v-app').hidden) renderHome(); });   // กดย้อนกลับมาจากสมุดกะ — ข้อมูลในเครื่องอาจใหม่กว่า
   async function openTab(t) {
     tab = t;
