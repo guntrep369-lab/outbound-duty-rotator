@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import { loadStocktake, fakeFifo, stocktakeMtime, loadStockApi, stockMtime, loadBook, bookMtime, fifoFromBook, fakeFireGcp, fireBackupMtime } from './src/dev/fake-gas.js';
+import { freshFiles } from './src/dev/fresh-files.js';
 
 /**
  * GitHub Pages serves public/summary/index.html at /summary/, but Vite's dev
@@ -198,7 +199,7 @@ function demoApi() {
 // base: './' produces relative asset URLs so the built site works whether it is
 // served from a user page (user.github.io) or a project page (user.github.io/repo/).
 export default defineConfig({
-  plugins: [folderIndex(), fakeGas(), demoApi()],
+  plugins: [folderIndex(), fakeGas(), demoApi(), freshFiles()],
   base: './',
   test: {
     // dist/ holds a verbatim copy of public/, so without this a test placed
