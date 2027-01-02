@@ -26,6 +26,14 @@ async function world(labels) {
   return { server, dev, all: async () => (await server.sync(0, [])).labels };
 }
 
+it('กลยุทธ์หยิบของ: เครื่องอื่นได้ตอนที่เปลี่ยน จอวาดใหม่ เปิดเครื่องใหม่ยังอยู่ · เครื่องที่จำไว้ตั้งแต่ก่อนมีกลยุทธ์ รับใหม่ทั้งชุดครั้งเดียว', async () => {
+  const w = await world([L('T0001', { A: 1 })]), a = await w.dev('a', 'โต๊ะ 1'), jobs = [], box = B.mem(), G = { id: 'g1', n: 'ที่นอน', src: [], cats: ['mat'], z: [], add: [], cut: [], cars: [], one: '', mix: true, max: 8 }; expect(a.y.st().strat).toBe(null);
+  const open = (b) => Y.open({ api: { ...w.server, onChange: null, sync: async (rev, e) => { revs.push(rev); return JSON.parse(JSON.stringify(await w.server.sync(rev, e))); } }, box: b, poll: 0, timer: (f, ms) => { if (ms === 1200) jobs.push(f); return 1; }, change: (x) => { said.push(x); } }); let revs = [], said = [];
+  let y = await open(box); await y.flush(); said = []; await a.y.run((api, rev) => api.pick({ op: 'strat', l: [G], was: null }, rev)); expect(a.y.st().strat.l).toEqual([G]); await y.flush(); expect(y.st().strat.l).toEqual([G]); expect(said).toContain('data'); await y.flush(); expect(y.st().strat.l).toEqual([G]);
+  jobs.forEach((f) => f()); y.stop(); y = await open(box); expect(y.st().strat.l).toEqual([G]); revs = []; await y.flush(); expect(revs[0]).toBeGreaterThan(0); y.stop();
+  const old = B.mem(), snap = { ...(await box.get('snap')) }; delete snap.strat; await old.set('snap', snap); revs = []; y = await open(old); expect(y.db.L).toHaveLength(1); await y.flush(); expect(revs[0]).toBe(0); expect(y.st().strat.l).toEqual([G]); revs = []; await y.flush(); expect(revs[0]).toBeGreaterThan(0); y.stop();
+});
+
 it('ใบที่ตรวจไว้นานแล้วแต่ไฟล์วันนี้มีอีก (Business Idea ใช้เลขออเดอร์) ไม่หลุดจากที่จำไว้ในเครื่อง · ใบเก่าทั่วไปตัดทิ้งเหมือนเดิม', async () => {
   const w = await world([L('T0001', { A: 1 })]), box = B.mem(), jobs = [], old = new Date(Date.now() - 9 * 864e5).toISOString(), D = (id, day) => ({ ...L(id, { A: 1 }), st: 'done', at: old, day, rev: 1 });
   const y = await Y.open({ api: { ...w.server, onChange: null, sync: async () => ({ rev: 5, full: true, conf: {}, labels: [D('XX-1', C.dayOf(Date.now())), D('XX-2', C.dayOf(old))], items: [], bars: [], files: [], inbox: [], res: [] }) }, box, poll: 0, timer: (f, ms) => { if (ms === 1200) jobs.push(f); return 1; }, change: () => {} });

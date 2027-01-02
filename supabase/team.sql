@@ -4095,6 +4095,7 @@ end $$;
 --   • ไฟล์ส่ง Inventory (team_v38_order_inv · ord_inv): ออเดอร์ที่แพ็กครบแล้วเข้าไฟล์ครั้งเดียว ของที่เปลี่ยนทีหลังเป็นแถวแก้ · หัวหน้าให้ผ่านโดยไม่ยิงได้ (เหตุการณ์ pass)
 --   • ลิงก์เช็กสถานะให้เซล / แอดมิน (team_v42_see · scan_see · หน้า orders/check.html): วางเลขแล้วเห็นแค่สถานะของเลขนั้น ไม่มีข้อมูลลูกค้า
 --   • หยิบของ (หน้า team/pick · scan_pick_do + ord_mark): ออกใบหยิบ แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง · โลจิสที่มีเมนู pick ออกใบได้ด้วย (team_v43_pick) ไม่ได้เปิดให้ก็ไม่ติดขัด คลังออกเองได้
+--   • กลยุทธ์หยิบของ (team_v47_strat · scan_state.conf.strat = {rev, at, l: [กลยุทธ์]}): ตัวกรองที่หัวหน้าตั้งไว้ว่ากล่องแบบไหนอยู่กองไหน หน้าเว็บเป็นคนคิดว่ากล่องไหนเข้าอันไหน ฐานเก็บให้อย่างเดียว · ยังไม่เคยตั้ง = หน้าเว็บใช้ชุดเริ่มต้น · ใบหยิบชนิด mix = หยิบทั้งกล่องในใบเดียว
 --   • เก็บ 90 วัน (ตั้งได้ 30–180) ลบเองวันละครั้งตอนโหลดไฟล์ · อยู่ในไฟล์สำรองทุกคืน (scan_rows) กู้ที่หน้าตั้งค่า (scan_restore)
 --   • ผลของแอป (team_v46_proof · scan_proof · หน้า KPI ทีม): หยุดของผิดไว้กี่ออเดอร์ ยิงจริงกี่ % ทันรถไหม · ยอดรายวันเก็บไว้ใน scan_sum ก่อนใบถูกลบ ดูเดือนเก่าได้ตลอด
 -- ════════════════════════════════════════════════════════════════════════════
@@ -4264,7 +4265,7 @@ create table if not exists public.scan_pick (
   id   uuid primary key,                                              -- หน้าเว็บสร้างเอง กดซ้ำได้ผลเดิม
   day  date not null,
   no   integer not null,                                              -- ใบที่เท่าไรของวัน (back = 0)
-  kind text not null check (kind in ('big', 'small', 'back')),
+  kind text not null check (kind in ('big', 'small', 'back', 'mix')),       -- mix = ทั้งกล่องในใบเดียว (team_v47_strat) · big / small = ใบแบบเดิม
   x    jsonb not null default '{}'::jsonb,
   labs jsonb not null,
   off  boolean not null default false,                                -- ยกเลิกใบหยิบแล้ว
@@ -4273,6 +4274,8 @@ create table if not exists public.scan_pick (
   sn   text not null default '',
   rev  bigint not null
 );
+alter table public.scan_pick drop constraint if exists scan_pick_kind_check;
+alter table public.scan_pick add constraint scan_pick_kind_check check (kind in ('big', 'small', 'back', 'mix'));
 create index if not exists scan_pick_rev on public.scan_pick (rev);
 alter table public.scan_pick enable row level security;
 revoke all on public.scan_pick from anon, authenticated;
@@ -4336,6 +4339,12 @@ begin
   return r;
 end $$;
 
+-- กลยุทธ์หยิบของ (team_v47_strat) ส่งเฉพาะตอนที่เปลี่ยน ไม่ติดไปกับค่าที่ตั้งไว้ทุกรอบ
+create or replace function team_private.scan_strat(p_conf jsonb, p_rev bigint) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when p_conf ? 'strat' and (p_rev = 0 or (p_conf -> 'strat' ->> 'rev')::bigint > p_rev) then jsonb_build_object('strat', p_conf -> 'strat') else '{}'::jsonb end;
+$$;
+
 -- ของที่เปลี่ยนหลัง p_rev · 0 = ใบที่ยังต้องใช้ทั้งหมด (ยังไม่ตรวจ 14 วัน · ตรวจแล้ว 4 วัน · มีเรื่องค้าง)
 create or replace function team_private.scan_delta(p_rev bigint) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -4343,7 +4352,7 @@ declare s public.scan_state; v bigint; d date := team_private.bkk(now());
 begin
   select * into s from public.scan_state where id;
   v := case when coalesce(p_rev, 0) > s.rev or coalesce(p_rev, 0) < 0 then 0 else coalesce(p_rev, 0) end;
-  return jsonb_build_object('rev', s.rev, 'full', v = 0, 'conf', s.conf, 'now', now(),
+  return team_private.scan_strat(s.conf, v) || jsonb_build_object('rev', s.rev, 'full', v = 0, 'conf', s.conf - 'strat', 'now', now(),
     'labels', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(l) - 'up_at' - 'chg_no' - 'who') order by l.id collate "C") from public.scan_label l
       where l.rev > v and (v > 0 or l.pull or l.chg is not null or l.up_at > now() - interval '4 days' or (l.st <> 'done' and l.day >= d - 14))), '[]'::jsonb),
     'items', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('s', i.sku, 'n', i.name, 'k', nullif(i.kind, ''), 't', nullif(i.st, ''), 'h', nullif(i.hand, false), 'p', i.pic)) order by i.sku collate "C") from public.scan_item i where i.rev > v), '[]'::jsonb),
@@ -5104,22 +5113,37 @@ language sql security definer set search_path = '' as $$
     from jsonb_each(p_labs) n(id, it) where l.id = n.id;
 $$;
 
--- p = {op: new, sn: เครื่อง, sheets: [{id, kind: big | small | back, x: {cars, trucks, day}, labs: {ใบ: {รหัส: ชิ้น}}}]}  ออกใบหยิบทุกใบพร้อมกัน ใบไหนไม่ผ่าน = ไม่ออกเลยสักใบ
+-- p = {op: new, sn: เครื่อง, sheets: [{id, kind: mix | big | small | back, x: {cars, trucks, day, g, by}, labs: {ใบ: {รหัส: ชิ้น}}}]}  ออกใบหยิบทุกใบพร้อมกัน ใบไหนไม่ผ่าน = ไม่ออกเลยสักใบ
 --   back = คืนของที่หยิบมาแล้วไม่ใช้ (ใบถูกยกเลิก / ของเปลี่ยน) · x.g = ชื่อใบ
 --   บัญชีโลจิสที่มีเมนู pick (team_v43_pick): ออกใบได้ ยกเลิกได้เฉพาะใบที่โลจิสออก · คืนของกับเลือกชนิดสินค้าเป็นเรื่องของคลัง
 -- | {op: off, id}  ยกเลิกใบหยิบ = ของกลับไปอยู่ในยอดที่ยังไม่ออกใบ
--- | {op: kind, s: รหัส, k: big | small | ''}  สินค้านี้อยู่ใบไหน (หัวหน้า / หัวหน้ากะ)
+-- | {op: kind, s: รหัส, k: big | small | ''}  สินค้านี้อยู่ใบไหน (หัวหน้า / หัวหน้ากะ) · ใช้กับใบแบบเดิม
+-- | {op: strat, l: [{id, n, src, cats, z, add, cut, cars, one, mix, max}], was: รายการก่อนแก้ | null}  ตั้งกลยุทธ์หยิบของทั้งชุด เรียงตามลำดับ (หัวหน้า / หัวหน้ากะ) · was ไม่ตรงกับที่เก็บอยู่ = มีคนแก้ไปก่อน ไม่ทับ (P0409)
 create or replace function public.scan_pick_do(p jsonb, p_rev bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_op text := coalesce(p ->> 'op', ''); m jsonb; v_own boolean; d date := team_private.bkk(now()); v_rev bigint; s jsonb; k public.scan_pick; v_back boolean; v_bad integer; v_id uuid;
 begin
-  if v_op not in ('new', 'off', 'kind') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
-  if v_op = 'kind' then perform team_private.scan_me(true); v_own := true; else m := team_private.ord_me(array['pick']); v_own := (m ->> 'own')::boolean; end if;
+  if v_op not in ('new', 'off', 'kind', 'strat') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+  if v_op in ('kind', 'strat') then perform team_private.scan_me(true); v_own := true; else m := team_private.ord_me(array['pick']); v_own := (m ->> 'own')::boolean; end if;
   update public.scan_state set rev = rev + 1 where id returning rev into v_rev;
   if v_op = 'kind' then
     if coalesce(p ->> 'k', '-') not in ('', 'big', 'small') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
     update public.scan_item set kind = p ->> 'k', rev = v_rev where sku = upper(btrim(coalesce(p ->> 's', '')));
     if not found then raise exception 'ไม่พบสินค้านี้' using errcode = 'P0001'; end if;
+  elsif v_op = 'strat' then
+    if jsonb_typeof(p -> 'l') is distinct from 'array' or jsonb_array_length(p -> 'l') > 60 or length((p -> 'l')::text) > 120000
+      or exists (select 1 from jsonb_array_elements(p -> 'l') e(v) where case when jsonb_typeof(e.v) <> 'object' then true
+        else coalesce(e.v ->> 'id', '') !~ '^[0-9A-Za-z-]{1,40}$' or length(btrim(coalesce(e.v ->> 'n', ''))) not between 1 and 40 or coalesce(e.v ->> 'one', '-') not in ('', '1', '2')
+          or jsonb_typeof(e.v -> 'mix') is distinct from 'boolean' or coalesce(e.v ->> 'max', '') !~ '^[0-9]{1,3}$'
+          or exists (select 1 from (values ('src', 2, '^(QA|RT)$'), ('cats', 20, '^[a-z]{2,8}$'), ('z', 20, '^[0-9]{1,2}([.][0-9])?$'), ('add', 500, '^.{1,60}$'), ('cut', 500, '^.{1,60}$'), ('cars', 20, '^.{1,40}$')) t(k, n, re)
+            where case when jsonb_typeof(e.v -> t.k) is distinct from 'array' then true when jsonb_array_length(e.v -> t.k) > t.n then true
+              else exists (select 1 from jsonb_array_elements_text(e.v -> t.k) w(x) where w.x is null or w.x !~ t.re) end) end)
+      or (select count(distinct e.v ->> 'id') from jsonb_array_elements(p -> 'l') e(v)) < jsonb_array_length(p -> 'l') then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
+    update public.scan_state set conf = conf || jsonb_build_object('strat', jsonb_build_object('rev', v_rev, 'at', now(), 'l',
+        (select coalesce(jsonb_agg(jsonb_build_object('id', e.v -> 'id', 'n', btrim(e.v ->> 'n'), 'src', e.v -> 'src', 'cats', e.v -> 'cats', 'z', e.v -> 'z', 'add', e.v -> 'add', 'cut', e.v -> 'cut', 'cars', e.v -> 'cars', 'one', e.v -> 'one', 'mix', e.v -> 'mix', 'max', e.v -> 'max') order by e.i), '[]'::jsonb)
+          from jsonb_array_elements(p -> 'l') with ordinality e(v, i))))
+      where id and conf -> 'strat' -> 'l' is not distinct from nullif(p -> 'was', 'null'::jsonb);
+    if not found then raise exception 'มีคนเพิ่งแก้กลยุทธ์ ดูของใหม่แล้วแก้อีกครั้ง' using errcode = 'P0409'; end if;
   elsif v_op = 'off' then
     select * into k from public.scan_pick t where t.id::text = p ->> 'id' and t.at > now() - interval '3 days';
     if not found then raise exception 'ไม่พบใบหยิบนี้' using errcode = 'P0001'; end if;
@@ -5131,7 +5155,7 @@ begin
   else
     if jsonb_typeof(p -> 'sheets') is distinct from 'array' or jsonb_array_length(p -> 'sheets') not between 1 and 100 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
     for s in select t.v from jsonb_array_elements(p -> 'sheets') with ordinality t(v, i) order by t.i loop
-      if coalesce(s ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or coalesce(s ->> 'kind', '') not in ('big', 'small', 'back') or (s ->> 'kind' = 'back' and not v_own)
+      if coalesce(s ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or coalesce(s ->> 'kind', '') not in ('mix', 'big', 'small', 'back') or (s ->> 'kind' = 'back' and not v_own)
         or jsonb_typeof(s -> 'labs') is distinct from 'object' or s -> 'labs' = '{}'::jsonb or length((s -> 'labs')::text) > 400000
         or jsonb_typeof(coalesce(s -> 'x', '{}'::jsonb)) <> 'object' or length(coalesce(s -> 'x', '{}'::jsonb)::text) > 3000 then raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001'; end if;
       v_id := (s ->> 'id')::uuid; v_back := s ->> 'kind' = 'back';
@@ -5318,7 +5342,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- เหมือน scan_sync แต่ได้ของหน้าออเดอร์ด้วย · บัญชีโลจิส (เมนูไหนก็ได้) อ่านได้อย่างเดียว ส่งเหตุการณ์ไม่ได้
---   ใบที่โลจิสได้: ไม่มีชื่อคน เครื่องที่ยิง ของที่ยิงไปแล้ว และหมายเหตุในใบ (เหลือแค่ขนาดกล่อง) · เมนู pick ได้ใบหยิบ กับยอดที่ออกใบไปแล้วในใบ (pk) และชนิดสินค้า (k) เพิ่ม
+--   ใบที่โลจิสได้: ไม่มีชื่อคน เครื่องที่ยิง ของที่ยิงไปแล้ว และหมายเหตุในใบ (เหลือแค่ขนาดกล่อง) · เมนู pick ได้ใบหยิบ กับยอดที่ออกใบไปแล้วในใบ (pk) ชนิดสินค้า (k) และกลยุทธ์หยิบของเพิ่ม (ดูอย่างเดียว)
 create or replace function public.ord_sync(p_rev bigint default 0, p_ev jsonb default '[]'::jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare r jsonb; g public.team_logis; s public.scan_state; v bigint; d date := team_private.bkk(now()); v_pick boolean;
@@ -5345,7 +5369,7 @@ begin
       (select * from public.scan_note n where n.rev > v and (v > 0 or n.st = 'ask' or n.at > now() - interval '3 days' or (n.st = 'on' and cardinality(n.ids) = 0)) order by n.at desc, n.code collate "C" limit 200) t), '[]'::jsonb),
     'acks', coalesce((select jsonb_object_agg(a.k, a.upto) from public.scan_ack a where a.rev > v and (v > 0 or a.at > now() - interval '4 days')), '{}'::jsonb))
     || team_private.ord_more(v, false, g.menus && array['send', 'tag', 'truck']) || case when 'clip' = any (g.menus) then team_private.clip_more(v, false) else '{}'::jsonb end
-    || case when v_pick then jsonb_build_object('picks', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', k.id, 'day', k.day, 'no', k.no, 'kind', k.kind, 'x', k.x, 'labs', case when not k.off then k.labs end, 'off', nullif(k.off, false), 'at', k.at,
+    || case when v_pick then team_private.scan_strat(s.conf, v) || jsonb_build_object('picks', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', k.id, 'day', k.day, 'no', k.no, 'kind', k.kind, 'x', k.x, 'labs', case when not k.off then k.labs end, 'off', nullif(k.off, false), 'at', k.at,
         'by', case when k.by like 'โลจิส%' then k.by else 'คลัง' end)) order by k.at, k.no, k.id::text) from public.scan_pick k where k.rev > v and k.at > now() - interval '3 days'), '[]'::jsonb)) else '{}'::jsonb end;
 end $$;
 
@@ -5976,7 +6000,10 @@ begin
       join jsonb_array_elements(p) with ordinality e(v, j) on split_part(e.v ->> 'k', '/', 1) = 'scan' and split_part(e.v ->> 'k', '/', 2) = t.k where jsonb_typeof(e.v -> 'v') = 'array' order by t.i, e.j loop
       v := r.v;
       if r.k = 'conf' then
-        if jsonb_typeof(v -> 0) = 'object' then update public.scan_state set conf = (v -> 0) || conf where id; end if;      -- ค่าที่ตั้งอยู่ตอนนี้ชนะ
+        if jsonb_typeof(v -> 0) = 'object' then                                                                                  -- ค่าที่ตั้งอยู่ตอนนี้ชนะ · กลยุทธ์ที่กู้มาต้องนับเป็นของใหม่ เครื่องอื่นถึงจะรับ
+          update public.scan_state set conf = (v -> 0) || conf where id;
+          update public.scan_state set conf = jsonb_set(conf, '{strat,rev}', to_jsonb(v_rev)) where id and jsonb_typeof(conf -> 'strat') = 'object';
+        end if;
         continue;
       end if;
       if r.k = 'item' then                                                                                                      -- รูปไม่อยู่ในไฟล์ รหัสรูปที่ไม่มีแล้วตัดออก

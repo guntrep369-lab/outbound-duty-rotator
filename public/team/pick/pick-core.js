@@ -4,8 +4,8 @@
  * S = {db, view: OrdCore.build, prints: Map, picks: [ใบหยิบ], cust: เห็นข้อมูลลูกค้าไหม, me: เลขของเครื่องนี้ (ใบที่เครื่องอื่นถืออยู่ไม่แย่ง)}
  * PickCore.read(S, p, {poor: พิมพ์ใบที่ข้อมูลไม่ครบด้วย}) → {rows, n: {go, same, pdf, poor, off, with, done}, all: ใบที่ใบหยิบนี้ต้องพิมพ์ทั้งหมด, out: ออกแล้วกี่ใบ, more: [{s, q}] ต้องหยิบเพิ่ม, back: [{s, q, why}] ต้องคืน}
  *   rows = [{id, u, o, b, i, k, t: เพราะ, old: ของเปลี่ยนหลังพิมพ์, items: ของในใบหยิบนี้}] เรียงตามลำดับที่ออกจากเครื่องพิมพ์
- *   k = go พิมพ์ได้ · same พิมพ์แล้ว · pdf รอไฟล์จากขนส่ง · poor ข้อมูลไม่ครบ · off ยกเลิก / เลื่อน / หยุดไว้ · with ออกกับใบหยิบที่นอน · done ตรวจไปแล้วไม่ต้องพิมพ์
- * ใบปะหน้าที่มีทั้งที่นอนและของชิ้นเล็ก ออกกับใบหยิบที่นอนใบเดียว ไม่ออกสองรอบ
+ *   k = go พิมพ์ได้ · same พิมพ์แล้ว · pdf รอไฟล์จากขนส่ง · poor ข้อมูลไม่ครบ · off ยกเลิก / เลื่อน / หยุดไว้ · with ออกกับใบหยิบใบอื่น · done ตรวจไปแล้วไม่ต้องพิมพ์
+ * ใบปะหน้าหนึ่งใบพิมพ์ที่ใบหยิบใบเดียว · ใบแบบเก่าที่แยกของชิ้นเล็กไว้ต่างหาก รอออกกับใบที่ถือของใหญ่ของกล่องนั้น
  * PickCore.one(S, r) ใบนี้ยิงของชิ้นเดียวแล้วถือว่าตรวจเลยได้ไหม · next(S, rows, รหัส, Set ที่จองไว้) → ใบที่จะออกให้ชิ้นนี้
  */
 (function (G) {
@@ -14,8 +14,8 @@
   const C = G.ScanCore, O = G.OrdCore, P = G.ScanPick, SEQ = [O.BI, O.VAN, 'KEX', 'Best'], memo = new WeakMap();
   /** ใบปะหน้า → ออเดอร์ของมัน (เฉพาะใบที่ต้องแพ็กรอบนี้) */
   function where(view) { let m = memo.get(view); if (!m) { m = new Map(); view.list.forEach((o) => o.bx.forEach((b, i) => m.set(b.u.id, { o, b, i }))); memo.set(view, m); } return m; }
-  /** ใบหยิบที่นอนที่มีใบปะหน้าเดียวกับใบหยิบของชิ้นเล็กใบนี้ */
-  const mate = (picks, p, id) => (p.kind === 'small' && (picks || []).find((k) => k.kind === 'big' && !k.off && k.labs && k.labs[id])) || null;
+  /** ใบหยิบอื่นที่ถือกล่องเดียวกับใบหยิบของชิ้นเล็ก (ใบแบบเก่า) ใบนี้ */
+  const mate = (picks, p, id) => (p.kind === 'small' && (picks || []).find((k) => k.kind !== 'small' && !k.off && k.labs && k.labs[id])) || null;
   const addr = (o) => { const d = o.d; return !d ? '' : o.car === O.BI ? d.addr : ((d.p || [])[0] || { s: {} }).s.addr; };
 
   function state(S, p, id, poor) {
@@ -37,7 +37,7 @@
     const rows = Object.keys(labs).map((id) => Object.assign(state(S, p, id, o && o.poor), { items: Object.keys(labs[id]).map((s) => ({ s, q: labs[id][s] })) }));
     rows.sort((a, b) => car(a) - car(b) || pos(a) - pos(b) || P.vanSort(a.id, b.id)); rows.forEach((r) => {
       n[r.k]++; if (!r.u) return;
-      P.open(r.u).forEach((i) => { if (P.kind(S.db, i.s).k === p.kind) more[i.s] = (more[i.s] || 0) + i.q; });
+      P.open(r.u).forEach((i) => { if (p.kind === 'mix' || P.kind(S.db, i.s).k === p.kind) more[i.s] = (more[i.s] || 0) + i.q; });
       P.spare(r.u).forEach((i) => { const q = Math.min(i.q, labs[r.id][i.s] || 0); if (!q) return; const b = back[i.s] || (back[i.s] = { s: i.s, q: 0, why: [] }); b.q += q; b.why.push(r.u.so || r.u.code); });
     });
     return { rows, n, all: rows.length - n.off - n.with, out: n.same + n.done, more: Object.keys(more).map((s) => ({ s, q: more[s] })), back: Object.keys(back).map((s) => back[s]) };

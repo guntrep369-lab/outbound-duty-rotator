@@ -8,7 +8,7 @@
  * ScanBox.open(ชื่อ) → ที่เก็บในเครื่อง (IndexedDB · ใช้ไม่ได้ = จำในแรม)
  *   get(k) · set(k, v) · drop(k) · add(e) · all() · del([id]) · bad(e) · bads()
  * ScanSync.open({api, box, now, change(ทำไม), refuse([{id, t, s, bad}]), extra(ก้อนจากฐาน) หน้าออเดอร์รับส่วนของตัวเอง, more(ก้อน) มีของใหม่ในส่วนนั้นไหม}) → {db, st(), flush(), pull(), run(f), now(), stop()}
- *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), notes (ที่โลจิสแจ้ง ใหม่ก่อน · null = ฐานยังไม่มีส่วนนี้), picks (ใบหยิบของ 3 วันล่าสุด ใหม่ก่อน · null เหมือนกัน), acks (เรื่องที่เช็กแล้ว · null เหมือนกัน), bars, rev, bad, msg}
+ *   st() = {net: 'on'|'off'|'auth', wait: ค้างส่ง, conf, files, inbox (ไฟล์จาก 3PL ที่ยังไม่รับ), notes (ที่โลจิสแจ้ง ใหม่ก่อน · null = ฐานยังไม่มีส่วนนี้), picks (ใบหยิบของ 3 วันล่าสุด ใหม่ก่อน · null เหมือนกัน), strat ({rev, l} กลยุทธ์หยิบของ · null = ยังไม่เคยตั้ง), acks (เรื่องที่เช็กแล้ว · null เหมือนกัน), bars, rev, bad, msg}
  */
 (function (G) {
   'use strict';
@@ -60,7 +60,7 @@
   async function open(o) {
     const api = o.api, box = o.box, clock = o.now || Date.now, wait = o.timer || ((f, ms) => setTimeout(f, ms));
     const base = new Map(), bars = new Map(), told = new Map();
-    let q = [], rev = 0, conf = {}, files = [], inbox = [], tells = false, acks = null, picks = null, asks = new Map(), net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
+    let q = [], rev = 0, conf = {}, files = [], inbox = [], tells = false, acks = null, picks = null, strat = null, asks = new Map(), net = 'on', msg = '', busy = null, again = false, fails = 0, solo = false, tm = 0, ptm = 0, stm = 0, skew = 0, badN = 0, dead = false, mapped = [];
     const db = C().create({ on: add });
 
     /* ── รวมของ ── */
@@ -95,6 +95,7 @@
       if (d.inbox) inbox = d.inbox;
       if (d.notes) { tells = true; if (d.full) told.clear(); d.notes.forEach((n) => told.set(n.b + n.c, n)); }
       if (d.picks) { if (d.full || !picks) picks = new Map(); d.picks.forEach((k) => picks.set(k.id, k)); }
+      if (d.full || d.strat) strat = d.strat || null;
       if (d.full) asks.clear(); (d.asks || []).forEach((a) => { if (a.c.length) asks.set(a.id, a); else asks.delete(a.id); });
       if (d.acks) acks = Object.assign(d.full || !acks ? {} : acks, d.acks);
       if (d.full) files = d.files || []; else if (d.files && d.files.length) files = d.files.concat(files).slice(0, 5);
@@ -107,7 +108,7 @@
       stm = wait(() => {
         stm = 0; const old = clock() - 5 * 864e5, oldDay = C().dayOf(old);
         base.forEach((l, id) => { if (l.st === 'done' && !l.pull && !l.chg && Date.parse(l.at) < old && !(l.day > oldDay)) base.delete(id); });
-        box.set('snap', { rev, full: true, conf, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '', t: db.P[s].t || '', h: !!db.P[s].h, p: db.P[s].pic || '' })) }).catch(() => {});
+        box.set('snap', { rev, full: true, conf, strat, files, notes: tells ? talk() : undefined, acks: acks || undefined, picks: picks ? sheets() : undefined, asks: Array.from(asks.values()), labels: Array.from(base.values()), bars: Array.from(bars.values()), items: Object.keys(db.P).map((s) => ({ s, n: db.P[s].n, k: db.P[s].k || '', t: db.P[s].t || '', h: !!db.P[s].h, p: db.P[s].pic || '' })) }).catch(() => {});
       }, 1200);
     }
 
@@ -144,7 +145,7 @@
       const ids = merge(r); batch.forEach((e) => { if (e.l) ids.add(e.l); });
       draw(ids); keepSnap(); if (!q.length) solo = false;
       setNet('on');
-      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || (r.asks || []).length || (o.more && o.more(r)) || batch.length) o.change('data');
+      if (ids.size || (r.bars || []).length || (r.items || []).length || (r.notes || []).length || Object.keys(r.acks || {}).length || (r.picks || []).length || r.strat || (r.asks || []).length || (o.more && o.more(r)) || batch.length) o.change('data');
       const say = why(no.filter((x) => !C().BAD.includes(x.e.k))); if (say.length && o.refuse) o.refuse(say);
       return true;
     }
@@ -170,12 +171,12 @@
 
     const snap = await box.get('snap').catch(() => null);
     q = (await box.all().catch(() => [])) || [];
-    if (snap && snap.labels) draw(merge(snap));
+    if (snap && snap.labels) { draw(merge(snap)); if (snap.strat === undefined) rev = 0; }      // จำไว้ตั้งแต่ก่อนมีกลยุทธ์ = ไม่รู้ว่าตกอะไรไป รับใหม่ทั้งชุดครั้งเดียว
     badN = ((await box.bads().catch(() => [])) || []).length;
     const off = api.onChange ? api.onChange(() => { clearTimeout(ptm); ptm = wait(flush, 180); }) : null;
     const poll = o.poll === 0 ? 0 : setInterval(flush, o.poll || 45000);
 
-    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, notes: tells ? talk() : null, picks: picks ? sheets() : null, asks: Array.from(asks.values()).reduce((l, a) => l.concat(a.c.map((c) => Object.assign({ id: a.id }, c))), []), acks, rev, bad: badN, bars: Array.from(bars.values()) }),
+    return { db, flush, pull: flush, run, api, now: () => clock() + skew, st: () => ({ net, msg, wait: q.length, conf, files, inbox, notes: tells ? talk() : null, picks: picks ? sheets() : null, strat, asks: Array.from(asks.values()).reduce((l, a) => l.concat(a.c.map((c) => Object.assign({ id: a.id }, c))), []), acks, rev, bad: badN, bars: Array.from(bars.values()) }),
       stop: () => { dead = true; clearInterval(poll); clearTimeout(tm); clearTimeout(ptm); if (off) off(); } };
   }
 

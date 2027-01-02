@@ -19,6 +19,26 @@ describe('ที่นอน หรือ ของชิ้นเล็ก', ()
   it('หัวหน้าเลือกเองชนะทุกกฎ', () => { expect(P.kindOf('GEN', NAMES.GEN, 'small')).toEqual({ k: 'small', sure: true }); expect(P.kindOf('FRE1', NAMES.FRE1, 'big')).toEqual({ k: 'big', sure: true }); });
 });
 
+describe('หมวดสินค้าจากชื่อ', () => {
+  const k = (l) => l.map((n) => P.catOf(n).k);
+  it('คำแรกของชื่อบอกชนิด แม้ชื่อมีคำของหมวดอื่นปนอยู่', () => {
+    expect(k(['ที่นอน ตัวอย่าง พร้อมหมอน 6FT', 'ที่นอนสัตว์ ตัวอย่าง M', 'ที่นอนสุนัข ตัวอย่าง', 'ท็อปเปอร์ ตัวอย่าง วางบนที่นอน 5FT', 'ท๊อปเปอร์ ตัวอย่าง 3.5FT', 'เตียงปรับระดับไฟฟ้า ตัวอย่าง พร้อมที่นอน', 'หัวเตียง ตัวอย่าง 6FT', 'โต๊ะปรับระดับ ตัวอย่าง 120x60CM', 'ท็อปโต๊ะ ตัวอย่าง', 'ขาโต๊ะ ตัวอย่าง', 'เก้าอี้ ตัวอย่าง พร้อมหมอนรองคอ', 'โซฟา ตัวอย่าง'])).toEqual(['mat', 'pet', 'pet', 'top', 'top', 'bed', 'bed', 'desk', 'desk', 'desk', 'chair', 'chair']);
+    expect(k(['หมอนสุขภาพ ตัวอย่าง', 'หมอนยางพาราเพื่อสุขภาพ ตัวอย่าง', 'หมอนเทคโนโลยี ตัวอย่าง', 'หมอนหนุน ตัวอย่าง', 'หมอนข้าง ตัวอย่าง', 'หมอนเด็ก ตัวอย่าง', 'หมอน ตัวอย่าง B', 'เบาะรองนั่ง ตัวอย่าง', 'หมอนรองหลัง ตัวอย่าง', 'หมอนพิงหลัง ตัวอย่าง', 'หมอนรองเท้า ตัวอย่าง'])).toEqual(['care', 'care', 'care', 'pil', 'pil', 'pil', 'pil', 'seat', 'seat', 'seat', 'seat']);
+  });
+  it('ผ้าหุ้มที่นอน ปลอกหมอน ล้อโต๊ะ เครื่องนวด ไม่ใช่ที่นอน หมอน หรือโต๊ะ', () => {
+    expect(k(['ผ้าหุ้มที่นอน ตัวอย่าง 6FT', 'ผ้าปูที่นอน ตัวอย่าง', 'ถุงพลาสติกคลุมที่นอน ตัวอย่าง', 'ผ้ารองกันเปื้อนที่นอน ตัวอย่าง 5FT', 'ปลอกหมอน ตัวอย่าง', 'ปลอกหมอนข้าง ตัวอย่าง', 'ปลอกผ้านวม ตัวอย่าง', 'ผ้าห่ม ตัวอย่าง', 'ชุดเครื่องนอน ผ้าปู ปลอกหมอน ตัวอย่าง'])).toEqual(['cov', 'cov', 'cov', 'pro', 'case', 'case', 'duv', 'duv', 'set']);
+    expect(k(['เบาะนวดไฟฟ้า ตัวอย่าง', 'หมอนนวด ตัวอย่าง', 'ปืนนวด ตัวอย่าง', 'รองเท้าบูทนวด ตัวอย่าง', 'แขนจับจอ ตัวอย่าง หนีบโต๊ะ', 'ที่วางโน้ตบุ๊ก ตัวอย่าง', 'ที่วางโน้ตบุ๊ค ตัวอย่าง', 'ล้อสำหรับโต๊ะปรับระดับ', 'แผ่นกันรอยโต๊ะ ตัวอย่าง', 'แผงตั้งโต๊ะ ตัวอย่าง', 'กล่องของขวัญ ตัวอย่าง', ''])).toEqual(['mas', 'mas', 'mas', 'mas', 'arm', 'arm', 'arm', 'etc', 'etc', 'etc', 'etc', 'etc']);
+  });
+  it('คำนำหน้า แถม / Reward / co-promotion / set พร้อมหมอน ไม่นับเป็นชนิดของ · ชื่ออังกฤษล้วนก็อ่านได้', () => {
+    expect(k(['แถม - หมอนหนุน ตัวอย่าง', 'แถม-ผ้ารองกันเปื้อน ตัวอย่าง', 'Reward - เก้าอี้ ตัวอย่าง', 'co-promotion ร้านสมมติ - แถม-ปลอกหมอน ตัวอย่าง', 'set พร้อมหมอน - ที่นอน ตัวอย่าง 5FT'])).toEqual(['pil', 'pro', 'chair', 'case', 'mat']);
+    expect(k(['Sample Mattress 5FT', 'Sample Topper 6FT', 'Sample Guard Protector', 'Sample Massage Boots', 'Sample Massage Chair', 'Sample Seat Cushion', 'Sample Monitor Arm', 'Sample Pillow Case', 'Sample Desk'])).toEqual(['mat', 'top', 'pro', 'mas', 'chair', 'seat', 'arm', 'case', 'desk']);
+  });
+  it('ไซซ์นับเฉพาะที่นอนกับท็อปเปอร์ · รหัสหมวดเดิมต้องอยู่ครบ เพราะเก็บไว้ในกลยุทธ์แล้ว', () => {
+    expect(['ที่นอน ตัวอย่าง 3.5FT', 'ที่นอน ตัวอย่าง 6 ฟุต', 'ที่นอน ตัวอย่าง', 'ผ้าปูที่นอน ตัวอย่าง 6FT'].map((n) => P.catOf(n).z)).toEqual([3.5, 6, null, null]);
+    expect(P.CATS.map((c) => c[0])).toEqual(['mat', 'top', 'pet', 'bed', 'desk', 'chair', 'care', 'seat', 'pil', 'set', 'case', 'duv', 'pro', 'cov', 'mas', 'arm', 'etc']);
+  });
+});
+
 describe('ยังต้องหยิบอะไร', () => {
   const one = (o) => C.mk(L('A', { BED6: 1, FRE1: 3 }, o)), f = (u) => P.open(u).map((i) => i.s + i.q).join(' '), z = (u) => P.spare(u).map((i) => i.s + i.q).join(' ');
   it('ออกใบแล้วไม่ขึ้นซ้ำ · ยิงลงกล่องแล้วไม่ต้องหยิบ · ตรวจจบ / ยกเลิก / เลื่อนไม่ต้องหยิบ', () => {
@@ -34,65 +54,28 @@ describe('ยังต้องหยิบอะไร', () => {
   });
 });
 
-describe('เลือกงานและแบ่งใบ', () => {
+describe('เลือกงาน', () => {
   const db = make([L('K1', { BED6: 1, FRE1: 2 }), L('K2', { FRE1: 1, LNO1: 1 }, { day: '2026-12-24' }), L('B1', { FRE1: 4 }, { car: 'Best' }), L('N1', { BED5: 1 }, { day: '2026-12-26' }), L('D1', { FRE1: 5 }, { st: 'done', at: T + 'T03:00:00Z' }),
     L('V1', { BED6: 1 }, { car: 'รถบริษัท', truck: 'คัน 10' }), L('V2', { BED5: 2, FRE2: 1 }, { car: 'รถบริษัท', truck: 'คัน 2' }), L('X1', { BED6: 9 }, { st: 'cancel' })]);
-  const cars = ['Best', 'KEX', 'รถบริษัท'], ids = (l) => l.map((x) => x.u.id).join(' ');
-  it('วันนี้รวมของค้าง วันถัดไปแยก · เลือกขนส่ง เลือกคัน เว้นออเดอร์ · ทั้งวัน = รวมที่ตรวจแล้ว', () => {
+  const ids = (l) => l.map((x) => x.u.id).join(' ');
+  it('วันนี้รวมของค้าง วันถัดไปแยก · เลือกขนส่ง เลือกคัน · ทั้งวัน = รวมที่ตรวจแล้ว', () => {
     expect(P.days(db, T)).toEqual([T, '2026-12-26']); expect(ids(P.scope(db, all))).toBe('K1 K2 B1 V1 V2'); expect(ids(P.scope(db, { ...all, day: '2026-12-26' }))).toBe('N1');
-    expect(ids(P.scope(db, { ...all, cars: ['KEX', 'Best'] }))).toBe('K1 K2 B1'); expect(ids(P.scope(db, { ...all, trucks: ['คัน 2'] }))).toBe('K1 K2 B1 V2'); expect(ids(P.scope(db, { ...all, skip: new Set(['SO-K1']) }))).toBe('K2 B1 V1 V2');
+    expect(ids(P.scope(db, { ...all, cars: ['KEX', 'Best'] }))).toBe('K1 K2 B1'); expect(ids(P.scope(db, { ...all, trucks: ['คัน 2'] }))).toBe('K1 K2 B1 V2');
     expect(ids(P.scope(db, { ...all, all: true }))).toBe('K1 K2 B1 D1 V1 V2');
   });
-  const plan = (d, l, k, by, o) => P.plan(d, l, k, { by, cars, day: T, ...o });
-  it('รวมใบเดียวบอกยอดแยกขนส่ง · แยกขนส่งเรียงตามรถที่มาก่อน · แยกทีละคัน คัน 2 มาก่อนคัน 10', () => {
-    const l = P.scope(db, all), t = P.tally(db, l, 'small'); expect(t).toMatchObject({ q: 9, n: 4, by: { KEX: 4, Best: 4, รถบริษัท: 1 } }); expect(t.rows.find((r) => r.s === 'FRE1')).toEqual({ s: 'FRE1', q: 7, by: { KEX: 3, Best: 4 } });
-    const s = (k, m) => plan(db, l, k, m);
-    expect(s('small', 'one')).toEqual([{ kind: 'small', x: { cars, trucks: ['คัน 2'], day: T, g: 'ของชิ้นเล็ก' }, labs: { K1: { FRE1: 2 }, K2: { FRE1: 1, LNO1: 1 }, B1: { FRE1: 4 }, V2: { FRE2: 1 } } }]);
-    expect(s('big', 'car').map((x) => [x.x.cars, Object.keys(x.labs)])).toEqual([[['KEX'], ['K1']], [['รถบริษัท'], ['V1', 'V2']]]);
-    expect(s('big', 'van').map((x) => [x.x.cars[0], x.x.trucks, Object.keys(x.labs)])).toEqual([['KEX', [], ['K1']], ['รถบริษัท', ['คัน 2'], ['V2']], ['รถบริษัท', ['คัน 10'], ['V1']]]);
-  });
-  it.each([7, 1234, 98765])('แบ่งแบบไหน ยอดรวมทุกใบเท่ากันเสมอ ไม่มีชิ้นไหนหายหรือซ้ำ · สองชุดรวมกัน = ของทั้งหมด (สุ่มชุด %i)', (seed) => {
-    let z = seed; const R = (n) => Math.floor((z = (z * 1103515245 + 12345) % 2147483648) / 2147483648 * n), S = Object.keys(NAMES), wrong = [], ok = (v, why) => { if (!v) wrong.push(why); };      /* รวมที่ผิดไว้แล้วค่อย expect ทีเดียว เรียก expect เป็นแสนครั้งช้า */
-    for (let t = 0; t < 50; t++) {
-      const d = make(Array.from({ length: 1 + R(30) }, (_, i) => { const it = {}; for (let j = 0; j <= R(4); j++) it[S[R(S.length)]] = 1 + R(4); const pk = {}; Object.keys(it).forEach((s) => { if (!R(3)) pk[s] = 1 + R(it[s]); }); return L('U' + i, it, { car: cars[R(3)], truck: R(2) ? 'คัน ' + R(12) : '', pk: Object.keys(pk).length ? pk : null, st: ['wait', 'wait', 'wait', 'hold', 'done', 'cancel'][R(6)] }); }));
-      const l = P.scope(d, all), want = l.reduce((a, x) => a + x.items.reduce((b, i) => b + i.q, 0), 0), sum = (sh) => sh.reduce((a, x) => a + P.sumOf(P.rowsOf(d, x)), 0);
-      ['one', 'car', 'van'].forEach((m) => [0, 1, 4, 12].forEach((max) => [true, false].forEach((part) => {
-        const big = plan(d, l, 'big', m, { part, max }), small = plan(d, l, 'small', m, { part, max }); ok(sum(big) + sum(small) === want, [t, m, max, part, 'ยอดรวม']);
-        [big, small].forEach((sh, i) => { const ids = sh.flatMap((x) => Object.keys(x.labs)); ok(new Set(ids).size === ids.length, [t, m, max, part, 'ใบซ้ำ']); if (max) sh.forEach((x) => { const n = Object.keys(x.labs).length; ok(n === 1 || (i ? n : P.sumOf(P.rowsOf(d, x))) <= max, [t, m, max, part, 'เกินที่ตั้ง']); }); if (m !== 'one') sh.forEach((x) => ok(x.x.cars.length === 1, [t, m, 'ปนขนส่ง'])); });
-      })));
-      ['big', 'small'].forEach((k) => { const y = P.tally(d, l, k), lay = P.layout(d, y.rows, k); ok(lay.reduce((a, q) => a + q.q, 0) === y.q && lay.flatMap((q) => q.cats.flatMap((c) => c.sizes.flatMap((g) => g.rows))).length === y.rows.length, [t, k, 'จัดหน้า']); });
-    }
-    expect(wrong).toEqual([]);
+  it('ยอดรวมทั้งวันบอกแยกขนส่ง · ของเล็กหรือของใหญ่อย่างเดียวก็ได้ (ใบแบบเดิม)', () => {
+    const l = P.scope(db, all), t = P.tally(db, l, 'mix'); expect(t).toMatchObject({ q: 13, n: 5, by: { KEX: 5, Best: 4, รถบริษัท: 4 } }); expect(t.rows.find((r) => r.s === 'FRE1')).toEqual({ s: 'FRE1', q: 7, by: { KEX: 3, Best: 4 } });
+    expect([P.tally(db, l, 'small').q, P.tally(db, l, 'big').q]).toEqual([9, 4]);
   });
 });
 
-describe('ใบหยิบย่อย', () => {
-  const cars = ['KEX', 'Best', 'Business Idea', 'รถบริษัท'], N = { ...NAMES, BED6B: 'ที่นอน อีกรุ่น 6 ฟุต', B35: 'ที่นอน ตัวอย่าง 3.5 ฟุต' };
-  const mk = (l) => C.create({ products: Object.fromEntries(Object.entries(N).map(([k, n]) => [k, { n }])), labels: l }), go = (d, k, o) => P.plan(d, P.scope(d, { ...all, cars: o.only }), k, { by: 'one', part: true, max: 0, cars, day: T, ...o }).map((s) => [s.x.g, s.x.cars.join('+'), Object.keys(s.labs).join(' ')]);
-  it('ที่นอนแยกไซซ์ใหญ่ไปเล็ก ของไม่มีไซซ์อยู่ท้าย · ใบปะหน้าที่มีหลายไซซ์อยู่ใบหยิบของตัวเอง ไม่ถูกผ่า', () => {
-    const d = mk([L('A', { B35: 1 }), L('B', { BED6: 1 }), L('C', { BED5: 1, BED6: 1 }), L('D', { LEG1: 2 }), L('E', { BED: 1 }), L('F', { TOP: 1 }), L('G', { BED6B: 1, FRE1: 2 })]);
-    expect(go(d, 'big', {})).toEqual([['ที่นอน 6 ฟุต', 'KEX', 'B G'], ['ที่นอน 5 ฟุต', 'KEX', 'F'], ['ที่นอน 3.5 ฟุต', 'KEX', 'A'], ['ที่นอน ไม่ระบุไซซ์', 'KEX', 'E'], ['โต๊ะ เก้าอี้ ของใหญ่', 'KEX', 'D'], ['ที่นอน หลายไซซ์ในใบเดียว', 'KEX', 'C']]);
-    expect(go(d, 'big', { part: false })).toHaveLength(1);
-  });
-  it('ของชิ้นเล็กแยกกล่องละชิ้นกับหลายชิ้น · ของแถมที่ไปกับที่นอนนับเป็นหลายชิ้น', () => {
-    const d = mk([L('A', { FRE1: 1 }), L('B', { FRE1: 2 }), L('C', { LNO1: 1 }), L('D', { BED6: 1, FRE1: 1 })]);
-    expect(go(d, 'small', {})).toEqual([['ของชิ้นเล็ก กล่องละชิ้น', 'KEX', 'A C'], ['ของชิ้นเล็ก หลายชิ้นต่อกล่อง', 'KEX', 'B D']]);
-  });
-  it('เลือกขนส่งเองได้หลายเจ้า ได้เฉพาะที่เลือก · รวมใบเดียวกัน หรือแยกใบตามขนส่ง', () => {
-    const d = mk([L('A', { BED6: 1 }), L('B', { BED6: 1 }, { car: 'Best' }), L('C', { BED6: 1 }, { car: 'รถบริษัท', truck: 'คัน 1' })]);
-    expect(go(d, 'big', { only: ['KEX', 'Best'] })).toEqual([['ที่นอน 6 ฟุต', 'KEX+Best', 'A B']]); expect(go(d, 'big', { only: ['Best', 'รถบริษัท'], by: 'car' })).toEqual([['ที่นอน 6 ฟุต', 'Best', 'B'], ['ที่นอน 6 ฟุต', 'รถบริษัท', 'C']]);
-  });
-  it('ใบละไม่เกินที่กำหนด: รุ่นเดียวกันอยู่ใบเดียวกันก่อน · ที่นอนนับชิ้น ของเล็กนับกล่อง', () => {
-    const d = mk([L('A', { BED6: 1 }), L('B', { BED6B: 1 }), L('C', { BED6: 1 }, { car: 'Best' }), L('D', { BED6B: 1 }), L('E', { BED6: 1 }), L('F', { BED6: 5 }, { car: 'รถบริษัท' })]);
-    expect(go(d, 'big', { max: 3 }).map((x) => x[2])).toEqual(['A E C', 'F', 'B D']);
-    const s = mk(['A', 'B', 'C'].map((i) => L(i, { FRE1: 9 }))); expect(go(s, 'small', { max: 2 }).map((x) => x[2])).toEqual(['A B', 'C']);
-  });
+describe('เลขใบหยิบ', () => {
   it('เลขใบหยิบอ่านกลับได้ตรงใบ · ไม่มีใบนี้ = null · ไม่ใช่เลขใบหยิบ = undefined', () => {
     const l = [{ id: 'x', day: '2027-01-04', no: 2 }, { id: 'y', day: '2027-01-03', no: 2 }, { id: 'z', day: '2027-01-04', no: 104 }], id = (c) => { const p = P.seek(l, c); return p ? p.id : p; };
     expect(l.map(P.num)).toEqual(['PK0401-02', 'PK0301-02', 'PK0401-104']); expect(l.map((p) => id(P.num(p)))).toEqual(['x', 'y', 'z']); expect(id('pk040102')).toBe('x'); expect(id('PK0401-03')).toBe(null); expect(id('SO-12345')).toBe(undefined); expect(P.num({ no: 0, day: T })).toBe('');
   });
   it('ยิงเลขใบหยิบที่โต๊ะตรวจ บอกว่าไปจุดพิมพ์ ไม่จดว่าเป็นของไม่รู้จัก', () => {
-    const d = mk([L('A', { FRE1: 1 })]), st = C.station('s1', 'โต๊ะ 1'), r = C.scan(d, st, 'PK0401-02', Date.now()); expect(r.view).toMatchObject({ t: 'นี่คือเลขใบหยิบ' }); expect(r.sound).toBe('warn'); expect(d.ev).toEqual([]);
+    const d = make([L('A', { FRE1: 1 })]), st = C.station('s1', 'โต๊ะ 1'), r = C.scan(d, st, 'PK0401-02', Date.now()); expect(r.view).toMatchObject({ t: 'นี่คือเลขใบหยิบ' }); expect(r.sound).toBe('warn'); expect(d.ev).toEqual([]);
   });
 });
 
@@ -104,5 +87,9 @@ describe('ลำดับบนใบ', () => {
   it('ของชิ้นเล็กแยกโซน FRE · มีโซนเดียวไม่ต้องขึ้นหัวโซน', () => {
     expect(show('small', [['FRE1', 1], ['FRE2', 9], ['LNO1', 2], ['LNO2', 1]])).toEqual([['โซน FRE', 'หมอน: FRE1', 'อื่น ๆ: FRE2'], ['นอกโซน FRE', 'ผ้ารองกันเปื้อน: LNO2', 'หมอน: LNO1']]);
     expect(show('small', [['LNO1', 2]])).toEqual([['', 'หมอน: LNO1']]);
+  });
+  it('ใบแบบใหม่ (mix): หมวดเรียงของใหญ่ก่อน ที่นอนซอยไซซ์ · โซน FRE อยู่ท้าย · ของเบิกจาก QA / Return อยู่บนสุด', () => {
+    expect(show('mix', [['LNO1', 1], ['BED5', 1], ['BED6', 2], ['TOP', 1], ['LEG2', 1], ['LNO2', 3]])).toEqual([['', 'ที่นอน: 6 ฟุต BED6 | 5 ฟุต BED5', 'ท็อปเปอร์: 5 ฟุต TOP', 'หมอนหนุน หมอนข้าง: LNO1', 'ผ้ารองกันเปื้อน: LNO2', 'อื่น ๆ: LEG2']]);
+    expect(show('mix', [['FRE1', 1], ['BED6', 1], ['BED5#QA', 1]])).toEqual([['เบิกจาก QA', 'ที่นอน: 5 ฟุต BED5#QA'], ['ของปกติ', 'ที่นอน: 6 ฟุต BED6'], ['โซน FRE', 'หมอนหนุน หมอนข้าง: FRE1']]);
   });
 });

@@ -12,7 +12,7 @@
  *   item({op: put, l: [{s, n, k, b}], hand} | {op: off, s} | {op: guard, on}, rev) → delta + {sum} รายชื่อสินค้า (หน้า team/items/) · items ใน delta: {s, n, k, t: ok | off, h: ชื่อแก้เอง}
  *   item({op: pic, l: [{s: [รหัส], d: data URL รูปใหม่ | id: รูปเดิม | ไม่ส่งทั้งคู่ = เอารูปออก}]}, rev) → delta + {sum: {n, miss}} · items[].p = รหัสรูป · pics([รหัสรูป ไม่เกิน 40]) → {รหัสรูป: data URL} (scan-pic.js เก็บไว้ในเครื่อง)
  *   story(id) → {label, ev} · find(ข้อความ) → [ใบ] · onChange(fn) → หยุดฟัง
- *   pick({op: new, sn, sheets: [{id, kind: big | small | back, x, labs: {ใบ: {รหัส: ชิ้น}}}]} | {op: off, id} | {op: kind, s, k}, rev) → delta   ใบหยิบของ (scan-pick.js)
+ *   pick({op: new, sn, sheets: [{id, kind: mix | big | small | back, x, labs: {ใบ: {รหัส: ชิ้น}}}]} | {op: off, id} | {op: kind, s, k} | {op: strat, l: [กลยุทธ์], was: รายการก่อนแก้ | null}, rev) → delta   ใบหยิบของ (scan-pick.js · pick-strat.js) · code P0409 = มีคนแก้กลยุทธ์ไปก่อน
  *   day(จากวัน, ถึงวัน) → {days: [{d, so, done, qty}], bad: [{t, k, l, so, s, w, n}], names} ให้สมุดกะ / ส่งผิด (../team-scan.js)
  *   proof(จากวัน, ถึงวัน) → {days: [{d, scan, pass, hand, left, h: {ชั่วโมง: [ยิงครบ, ให้ผ่าน]}, car: {ขนส่ง: [ยิงครบ, หลังรถออก]}, bad: [{t, k, o, s, w, n}], over, loose}], names, trucks} ผลของแอป (../kpi · team_v46_proof)
  *   link(รหัส | '' | ไม่ส่ง) → {at, by, used} ลิงก์ให้ 3PL อัปไฟล์ · inbox(id, ทิ้ง) → ไฟล์ที่ 3PL ส่งมา
@@ -126,9 +126,12 @@
       const X = S.X || [], took = (b) => S.F.some((f) => f.id === b.id), last = X.filter(took).map((b) => b.at).sort().pop() || '';
       return X.filter((b) => Date.parse(b.at) > now - 3 * 864e5 && !took(b)).slice(0, 20).map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n, old: b.at < last }));
     }
+    /** กลยุทธ์หยิบของ ส่งเฉพาะตอนที่เปลี่ยน */
+    const strat = (v) => { const s = S.conf.strat; return s && (!v || s.rev > v) ? { strat: clone(s) } : {}; };
     function delta(rev) {
       const v = rev > S.rev || !(rev > 0) ? 0 : rev, now = clock(), d = C().dayOf(now), back = C().dayOf(now - 14 * 864e5), pick = (o) => Object.keys(o).sort(rank).map((k) => o[k]).filter((x) => x.rev > v);
-      return { rev: S.rev, full: v === 0, conf: clone(S.conf), now: iso(now),
+      const conf = clone(S.conf); delete conf.strat;
+      return { ...strat(v), rev: S.rev, full: v === 0, conf, now: iso(now),
         labels: pick(S.L).filter((l) => v || l.pull || l.chg || Date.parse(l.up_at) > now - 4 * 864e5 || (l.st !== 'done' && l.day >= back && d)).map(row),
         items: pick(S.I).map((x) => { const o = { s: x.sku, n: x.name }; if (x.kind) o.k = x.kind; if (x.st) o.t = x.st; if (x.hand) o.h = true; if (x.pic) o.p = x.pic; return o; }),
         picks: picks().filter((k) => k.rev > v && Date.parse(k.at) > now - 3 * 864e5).sort((a, b) => rank(a.at, b.at) || a.no - b.no || rank(a.id, b.id)).map((k) => { const o = clone(k); delete o.rev; if (o.off) delete o.labs; else delete o.off; return o; }),
@@ -426,7 +429,7 @@
       if (!g || !g.active || !g.menus.length) throw fail('หัวหน้ายังไม่ได้เปิดเมนูนี้ให้', '42501');
       const r = delta(rev), o = { rev: r.rev, full: r.full, now: r.now, res: [], conf: {}, acks: r.acks };
       ['trucks', 'cuts', 'cartons', 'guard'].forEach((k) => { if (r.conf[k] !== undefined) o.conf[k] = r.conf[k]; });
-      const pk = g.menus.includes('pick'); if (pk) o.picks = r.picks.map((k) => { const x = clone(k); delete x.sn; if (!lgs(x.by)) x.by = 'คลัง'; return x; });
+      const pk = g.menus.includes('pick'); if (pk && r.strat) o.strat = r.strat; if (pk) o.picks = r.picks.map((k) => { const x = clone(k); delete x.sn; if (!lgs(x.by)) x.by = 'คลัง'; return x; });
       o.labels = r.labels.map((l) => Object.assign(slip(S.L[l.id]), pk && l.pk ? { pk: l.pk } : {})); o.items = r.items.map((x) => Object.assign({ s: x.s, n: x.n }, x.t ? { t: x.t } : {}, pk && x.k ? { k: x.k } : {})); o.inbox = r.inbox.map((b) => ({ id: b.id, at: b.at, who: b.who, name: b.name, n: b.n }));
       o.notes = r.notes.map((n) => { const x = clone(n); delete x.by; if (x.own) x.who = 'คลัง'; return x; });
       return Object.assign(o, more(r.full ? 0 : rev, false, g.menus.some((x) => CUST.includes(x))), g.menus.includes('clip') ? clipMore(r.full ? 0 : rev, false) : {});
@@ -494,7 +497,7 @@
           const a = o[k], add = (x) => { n[as[k] || 'more']++; x = clone(x); if (k !== 'ev' && k !== 'IV' && k !== 'IL' && k !== 'SM') x.rev = S.rev; return x; }; if (!a) return;
           if (Array.isArray(a)) { S[k] = S[k] || []; const on = new Set(S[k].map(id)); a.forEach((x) => { if (!on.has(id(x))) S[k].push(add(x)); }); } else { S[k] = S[k] || {}; Object.keys(a).forEach((x) => { if (!S[k][x]) S[k][x] = add(a[x]); }); }
         });
-        S.conf = Object.assign({}, o.conf, S.conf); if (dry) { S = was; return n; } keep(); fire(); return n;
+        S.conf = Object.assign({}, clone(o.conf), S.conf); if (S.conf.strat) S.conf.strat.rev = S.rev; if (dry) { S = was; return n; } keep(); fire(); return n;
       },
       load: async function (p, rev) {
         const m = await me();
@@ -599,10 +602,16 @@
         keep(); fire(); return delta(rev);
       },
       pick: async function (p, rev) {
-        const now = clock(), d = C().dayOf(now), sorry = () => fail('ข้อมูลไม่ครบ'); if (!['new', 'off', 'kind'].includes(p.op)) throw sorry(); let m = { own: true }; if (p.op === 'kind') await me(true); else m = await ordMe(['pick']); read();
+        const now = clock(), d = C().dayOf(now), sorry = () => fail('ข้อมูลไม่ครบ'); if (!['new', 'off', 'kind', 'strat'].includes(p.op)) throw sorry(); let m = { own: true }; if (p.op === 'kind' || p.op === 'strat') await me(true); else m = await ordMe(['pick']); read();
         if (p.op === 'kind') {
           const s = C().up(p.s); if (!['', 'big', 'small'].includes(p.k)) throw sorry(); if (!S.I[s]) throw fail('ไม่พบสินค้านี้');
           S.rev++; S.I[s].kind = p.k; S.I[s].rev = S.rev;
+        } else if (p.op === 'strat') {
+          const list = (v, n, re) => Array.isArray(v) && v.length <= n && v.every((x) => x !== null && re.test(String(x))), l = p.l, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), pure = (s) => ({ id: s.id, n: String(s.n).trim(), src: s.src, cats: s.cats, z: s.z, add: s.add, cut: s.cut, cars: s.cars, one: s.one, mix: s.mix, max: s.max });
+          if (!Array.isArray(l) || l.length > 60 || JSON.stringify(l).length > 120000 || new Set(l.map((s) => s && s.id)).size < l.length || l.some((s) => !isObj(s) || !/^[0-9A-Za-z-]{1,40}$/.test(s.id || '') || !String(s.n || '').trim() || String(s.n).trim().length > 40 || !['', '1', '2'].includes(s.one) || typeof s.mix !== 'boolean' || !/^\d{1,3}$/.test(String(s.max))
+            || !list(s.src, 2, /^(QA|RT)$/) || !list(s.cats, 20, /^[a-z]{2,8}$/) || !list(s.z, 20, /^\d{1,2}(\.\d)?$/) || !list(s.add, 500, /^.{1,60}$/) || !list(s.cut, 500, /^.{1,60}$/) || !list(s.cars, 20, /^.{1,40}$/))) throw sorry();
+          const old = S.conf.strat ? S.conf.strat.l : null, was = p.was === undefined ? null : p.was; if (!(old && was ? Array.isArray(was) && same(old.map(pure), was.map(pure)) : old === was)) throw Object.assign(fail('มีคนเพิ่งแก้กลยุทธ์ ดูของใหม่แล้วแก้อีกครั้ง'), { code: 'P0409' });
+          S.rev++; S.conf.strat = { rev: S.rev, at: iso(now), l: clone(l.map(pure)) };
         } else if (p.op === 'off') {
           const k = picks().find((x) => x.id === p.id && Date.parse(x.at) > now - 3 * 864e5); if (!k) throw fail('ไม่พบใบหยิบนี้'); if (!m.own && !lgs(k.by)) throw fail('ใบนี้คลังเป็นคนออก ให้คลังยกเลิก');
           S.rev++; if (!k.off) { pkAdd(k.labs, k.kind === 'back' ? 1 : -1, S.rev); k.off = true; k.rev = S.rev; }
@@ -613,7 +622,7 @@
             S.rev = rv;
             p.sheets.forEach((s) => {
               const x = s.x === undefined ? {} : s.x, back = s.kind === 'back', L = isObj(s.labs) ? Object.keys(s.labs) : [];
-              if (!UUID.test(s.id || '') || !['big', 'small', 'back'].includes(s.kind) || (back && !m.own) || !L.length || !isObj(x) || JSON.stringify(x).length > 3000) throw sorry();
+              if (!UUID.test(s.id || '') || !['mix', 'big', 'small', 'back'].includes(s.kind) || (back && !m.own) || !L.length || !isObj(x) || JSON.stringify(x).length > 3000) throw sorry();
               if (picks().some((k) => k.id === s.id)) return;                     // กดซ้ำเพราะเน็ตหลุด
               if (L.some((id) => !isObj(s.labs[id]) || !Object.keys(s.labs[id]).length || Object.keys(s.labs[id]).some((i) => !/^[1-9]\d{0,2}$/.test(String(s.labs[id][i]))))) throw sorry();
               const bad = L.some((id) => { const l = S.L[id], pk = (l && l.pk) || {}; return !l || (!back && (l.st === 'done' || C().dead(l))) || Object.keys(s.labs[id]).some((i) => { const n = +s.labs[id][i], w = l.items.find((y) => y.s === i); return back ? (pk[i] || 0) < n : (pk[i] || 0) + n > (w ? w.q : 0); }); });

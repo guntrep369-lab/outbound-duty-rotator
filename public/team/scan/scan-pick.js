@@ -1,8 +1,9 @@
 /**
  * @file scan-pick.js — กติกาใบหยิบของ (ไม่ยุ่งกับหน้าจอ ไม่ยุ่งกับเน็ต) · หน้าจออยู่ใน ../pick/
  *
- * แยกสองชุดเสมอ: big = ที่นอน / ของใหญ่ · small = ของชิ้นเล็ก — แต่ละชุดเลือกขนส่งเอง แล้วแบ่งเป็นใบย่อย (plan): ตามไซซ์ / กล่องละชิ้นกับหลายชิ้น · รวมหรือแยกขนส่ง · ใบละไม่เกินเท่าไร
- * ใบปะหน้าหนึ่งใบไม่ถูกแบ่งไปสองใบหยิบของชุดเดียวกัน ยิงเลขใบหยิบแล้วถึงรู้ว่าต้องพิมพ์ใบปะหน้าใบไหน
+ * ใบหยิบ (mix): กล่องหนึ่งอยู่ใบหยิบใบเดียวทั้งกล่อง ยิงเลขใบหยิบแล้วถึงรู้ว่าต้องพิมพ์ใบปะหน้าใบไหน · เลือกงานและแบ่งใบอยู่ใน ../pick/pick-strat.js
+ * ใบที่ออกก่อน team_v47_strat แยกสองชุด: big = ที่นอน / ของใหญ่ · small = ของชิ้นเล็ก ยังเปิด พิมพ์ และยิงได้เหมือนเดิม
+ * หมวดสินค้า (cat) ดูจากชื่อ: คำแรกของชื่อก่อน แล้วค่อยหาทั้งชื่อ · ชื่อไม่บอก = อื่น ๆ
  * เลขใบหยิบ (num) = PK + วันเดือน + ลำดับของวัน เช่น PK0401-02 คิดจากวันกับลำดับที่ฐานให้มา ไม่ได้เก็บแยก
  * หมวดและลำดับบนใบใช้กฎเดียวกับหน้า "สรุปหยิบของ" เดิม (../../wms-pick.js · แก้ที่นั่นที่เดียว)
  *
@@ -42,6 +43,26 @@
     return { t: plain(c.label), r: W().rankOf(c, list), size: !!c.bySize };
   }
 
+  /* ══ หมวดสินค้า ══ ลำดับนี้คือลำดับบนใบหยิบด้วย · รหัสหมวด (ตัวแรก) ถูกเก็บในกลยุทธ์ เปลี่ยนชื่อที่โชว์ได้ เปลี่ยนรหัสไม่ได้ */
+  const CATS = [['mat', 'ที่นอน'], ['top', 'ท็อปเปอร์'], ['pet', 'ที่นอนสัตว์'], ['bed', 'เตียง'], ['desk', 'โต๊ะ'], ['chair', 'เก้าอี้ โซฟา'], ['care', 'หมอนสุขภาพ'], ['seat', 'เบาะ หมอนรองหลัง'], ['pil', 'หมอนหนุน หมอนข้าง'], ['set', 'ชุดเครื่องนอน'], ['case', 'ปลอกหมอน'],
+    ['duv', 'ผ้านวม ผ้าห่ม'], ['pro', 'ผ้ารองกันเปื้อน'], ['cov', 'ผ้าปู ผ้าหุ้ม'], ['mas', 'เครื่องนวด'], ['arm', 'แขนจับจอ ที่วางโน้ตบุ๊ก'], ['etc', 'อื่น ๆ']], SIZED = ['mat', 'top'], CN = new Map(CATS.map((c, i) => [c[0], { t: c[1], r: i }]));
+  /** คำนำหน้าที่ไม่ใช่ตัวสินค้า */
+  const LEAD = /^\s*(?:(?:แถม|reward|set\s*พร้อมหมอน|co-?promotion[^-]*)\s*-\s*)+/i, TOPPER = 'ท[๊็]?อป\\s*เปอร์';
+  /** คำแรกของชื่อ (ชื่อเกือบทั้งหมดขึ้นต้นด้วยชนิดของ) */
+  const HEAD = [['pet', /^(ที่นอน|เบาะ|เตียง)\s*(สัตว์|น้องหมา|น้องแมว|หมา|แมว|สุนัข)/], ['mas', /^(หมอน|เบาะ|รองเท้า(บู[ทต])?|เครื่อง|ปืน|แผ่น|ที่)?\s*นวด/], ['top', new RegExp('^' + TOPPER)], ['mat', /^ที่นอน/], ['case', /^ปลอกหมอน/], ['duv', /^(ปลอก|ไส้)?ผ้า(นวม|ห่ม)/], ['pro', /^(ผ้า|แผ่น)(รอง|กันเปื้อน)/], ['set', /^ชุด(เครื่องนอน|ผ้าปู)/],
+    ['cov', /^(ผ้า(หุ้ม|ปู|คลุม)|ถุง|ปลอก)/], ['bed', /^((หัว|โครง|กรอบ|ฐาน|ขา)?เตียง|ฐานรองที่นอน)/], ['chair', /^(เก้าอี้|โซฟา)/], ['etc', /^(ล้อ|แผ่นกันรอย|แผง|อุปกรณ์|ชุดล้อ)/], ['arm', /^(แขนจับ|ขาตั้งจอ|(ที่|แท่น)วาง)/], ['desk', /^(โต๊ะ|ท[๊็]?อปโต๊ะ|ขาโต๊ะ)/], ['care', /^หมอน(เทคโนโลยี|.{0,24}สุขภาพ)/], ['seat', /^(เบาะ|หมอน(รอง|พิง))/], ['pil', /^หมอน/]];
+  /** ไม่เจอจากคำแรก: หาทั้งชื่อ ไทยหรืออังกฤษ · ของที่มีคำว่า ที่นอน / หมอน / โต๊ะ ปนอยู่ต้องมาก่อนตัวมันเอง */
+  const ANY = [['pet', /ที่นอนสัตว์|pet\s*bed|dog\s*bed/i], ['case', /ปลอกหมอน|(pillow|bolster)\s*case/i], ['pro', /ผ้ารอง|กันเปื้อน|protector/i], ['set', /ชุดเครื่องนอน|bedding\s*set/i], ['cov', /ผ้าหุ้ม|ผ้าปู|ผ้าคลุม|ถุง.{0,12}คลุม|bed\s*sheet|mattress\s*cover/i], ['duv', /ผ้านวม|ผ้าห่ม|duvet|comforter|blanket/i], ['chair', /massage\s*chair/i], ['mas', /นวด|massag/i],
+    ['arm', /แขนจับ|ขาตั้งจอ|(ที่|แท่น)วาง(โน|แล็ป|จอ)|monitor\s*(arm|stand|mount|riser)|(laptop|notebook)\s*stand/i], ['etc', /caster|desk\s*(mat|pad|tray)/i], ['top', new RegExp(TOPPER + '|topper', 'i')], ['mat', /ที่นอน|mattress/i], ['bed', /เตียง|bed\s*frame|adjustable\s*bed|headboard/i], ['care', /หมอนสุขภาพ/], ['seat', /เบาะ|cushion|หมอน(รอง|พิง)/i], ['pil', /หมอน|pillow|bolster/i], ['chair', /เก้าอี้|โซฟา|chair|sofa/i], ['desk', /โต๊ะ|desk|table/i]];
+  const known = new Map();
+  /** ชื่อสินค้า → {k: รหัสหมวด, t: ชื่อหมวด, r: ลำดับ, size: แยกไซซ์ไหม, z: ไซซ์เป็นฟุต | null} */
+  function catOf(name) {
+    const n = String(name || '').replace(LEAD, '').trim(); let c = known.get(n);
+    if (!c) { const f = (l) => (l.find((x) => x[1].test(n)) || [''])[0], k = (n && (f(HEAD) || f(ANY))) || 'etc', size = SIZED.includes(k); c = { k, t: CN.get(k).t, r: CN.get(k).r, size, z: size ? W().pickSize(n) : null }; if (known.size > 6000) known.clear(); known.set(n, c); }
+    return c;
+  }
+  const cat = (db, x) => { const s = C().plain(x), n = C().prod(db, s).n; return catOf(n === s ? '' : n); };
+
   /* ══ ใบไหนยังต้องหยิบอะไร ══ */
   /** ของที่ยังต้องหยิบของใบนี้ → [{s, q}] */
   function open(u) {
@@ -61,21 +82,21 @@
   const ordOf = (u) => u.so || u.code;
 
   /**
-   * ใบที่เข้าเงื่อนไข → [{u, items}] · o = {day, today, all: ทั้งวัน (รวมที่ออกใบ / ตรวจแล้ว), cars: [], trucks: [], skip: Set เลขออเดอร์}
+   * ใบที่เข้าเงื่อนไข → [{u, items}] · o = {day, today, all: ทั้งวัน (รวมที่ออกใบ / ตรวจแล้ว), cars: [], trucks: []}
    * cars / trucks ว่าง = ทั้งหมด · trucks มีผลกับใบที่มีชื่อรถเท่านั้น
    */
   function scope(db, o) {
-    const cars = o.cars || [], vans = o.trucks || [], skip = o.skip;
+    const cars = o.cars || [], vans = o.trucks || [];
     return db.L.filter((u) => (o.all ? !C().dead(u) && (u.day === o.day || (C().todo(u) && onDay(u, o.day, o.today)) || (u.st === 'done' && C().dayOf(u.at) === o.day && u.day < o.day)) : onDay(u, o.day, o.today)) &&
-      (!cars.length || cars.includes(u.car)) && (!vans.length || !u.truck || vans.includes(u.truck)) && !(skip && skip.has(ordOf(u))))
+      (!cars.length || cars.includes(u.car)) && (!vans.length || !u.truck || vans.includes(u.truck)))
       .map((u) => ({ u, items: o.all ? u.items : open(u) })).filter((x) => x.items.length);
   }
 
-  /** ยอดรวมของชุดหนึ่ง → {rows: [{s, q, by: {ขนส่ง: ชิ้น}}], q, n: กี่ใบ, by: {ขนส่ง: ชิ้น}, labs: {ใบ: {รหัส: ชิ้น}}} */
+  /** ยอดรวมของชุดหนึ่ง (k = mix ทุกอย่าง) → {rows: [{s, q, by: {ขนส่ง: ชิ้น}}], q, n: กี่ใบ, by: {ขนส่ง: ชิ้น}, labs: {ใบ: {รหัส: ชิ้น}}} */
   function tally(db, list, k) {
     const R = new Map(), labs = {}, by = {}; let q = 0;
     list.forEach((x) => x.items.forEach((i) => {
-      if (kind(db, i.s).k !== k) return;
+      if (k !== 'mix' && kind(db, i.s).k !== k) return;
       if (!R.has(i.s)) R.set(i.s, { s: i.s, q: 0, by: {} });
       const r = R.get(i.s), c = x.u.car; r.q += i.q; r.by[c] = (r.by[c] || 0) + i.q; by[c] = (by[c] || 0) + i.q; q += i.q;
       const l = labs[x.u.id] = labs[x.u.id] || {}; l[i.s] = (l[i.s] || 0) + i.q;
@@ -85,36 +106,7 @@
 
   /** ชื่อรถเรียงแบบคนอ่าน: คัน 2 มาก่อน คัน 10 */
   const vanSort = (a, b) => String(a).localeCompare(String(b), 'th', { numeric: true });
-  const TITLE = { big: 'ที่นอน', small: 'ของชิ้นเล็ก' }, NOSIZE = 'ไม่ระบุไซซ์', BULK = 'โต๊ะ เก้าอี้ ของใหญ่';
-  /** ไซซ์ของสินค้าชุดที่นอน → 6 | 5 | 3.5 … · ไม่มีไซซ์ในชื่อ = NOSIZE · ไม่ใช่ที่นอน = BULK */
-  function sizeOf(db, s) { const id = C().plain(s), n = C().prod(db, id).n, name = n === id ? '' : n; if (!groupOf('big', id, name).size) return BULK; const z = W().pickSize(name); return z === null ? NOSIZE : z; }
-  /** ใบปะหน้าใบนี้อยู่ใบหยิบกลุ่มไหน → {t: ชื่อใบหยิบ, r: ลำดับ} */
-  function bunch(db, u, items, k, part) {
-    if (!part) return { t: TITLE[k], r: 0 };
-    if (k === 'small') return C().need(u) === 1 ? { t: TITLE.small + ' กล่องละชิ้น', r: 1 } : { t: TITLE.small + ' หลายชิ้นต่อกล่อง', r: 2 };
-    const z = Array.from(new Set(items.map((i) => sizeOf(db, i.s))));
-    return z.length > 1 ? { t: TITLE.big + ' หลายไซซ์ในใบเดียว', r: 90 } : typeof z[0] === 'number' ? { t: TITLE.big + ' ' + z[0] + ' ฟุต', r: 50 - z[0] } : z[0] === NOSIZE ? { t: TITLE.big + ' ' + NOSIZE, r: 60 } : { t: BULK, r: 70 };
-  }
-  /**
-   * แบ่งเป็นใบหยิบ → [{kind, x: {cars, trucks, day, g: ชื่อใบ}, labs}]
-   * o = {part: แยกไซซ์ (ที่นอน) / แยกกล่องละชิ้นกับหลายชิ้น (ของเล็ก), by: one รวมทุกขนส่ง · car แยกขนส่ง · van แยกขนส่งและแยกทีละคัน,
-   *      max: ใบละไม่เกินกี่ชิ้น (ที่นอน) / กี่กล่อง (ของเล็ก) 0 = ไม่จำกัด, cars: ลำดับขนส่ง (รถมาก่อนอยู่ก่อน), day}
-   * ในกลุ่มเรียงตามสินค้าก่อน รุ่นเดียวกันจึงอยู่ใบเดียวกัน เดินหยิบทีเดียว · ใบปะหน้าที่ของเกิน max ตัวเดียวได้ใบของตัวเอง ไม่ผ่าครึ่ง
-   */
-  function plan(db, list, k, o) {
-    const cars = o.cars || [], M = new Map(), out = [], at = (c) => { const i = cars.indexOf(c); return i < 0 ? 99 : i; }, uniq = (a) => Array.from(new Set(a));
-    list.forEach((x) => {
-      const items = x.items.filter((i) => kind(db, i.s).k === k); if (!items.length) return;
-      const g = bunch(db, x.u, items, k, o.part), c = o.by === 'one' ? '' : x.u.car, v = o.by === 'van' ? x.u.truck || '' : '', key = [g.t, c, v].join('\n'); if (!M.has(key)) M.set(key, { g, c, v, l: [] }); M.get(key).l.push({ u: x.u, items, w: k === 'small' ? 1 : sumOf(items) });
-    });
-    const sheet = (l, g) => out.push({ kind: k, x: { cars: uniq(l.map((x) => x.u.car)).sort((a, b) => at(a) - at(b)), trucks: uniq(l.map((x) => x.u.truck).filter(Boolean)).sort(vanSort), day: o.day, g: g.t }, labs: tally(db, l, k).labs });
-    Array.from(M.values()).sort((a, b) => a.g.r - b.g.r || at(a.c) - at(b.c) || vanSort(a.v, b.v)).forEach((b) => {
-      const seat = {}; let n = 0; layout(db, tally(db, b.l, k).rows, k).forEach((z) => z.cats.forEach((c) => c.sizes.forEach((s) => s.rows.forEach((r) => { seat[r.s] = n++; }))));
-      const pos = (x) => Math.min.apply(null, x.items.map((i) => seat[i.s])); b.l.sort((p, q) => pos(p) - pos(q) || at(p.u.car) - at(q.u.car) || vanSort(p.u.truck || '', q.u.truck || '') || vanSort(p.u.id, q.u.id));
-      let l = [], w = 0; b.l.forEach((x) => { if (o.max && l.length && w + x.w > o.max) { sheet(l, b.g); l = []; w = 0; } l.push(x); w += x.w; }); if (l.length) sheet(l, b.g);
-    });
-    return out;
-  }
+  const TITLE = { big: 'ที่นอน', small: 'ของชิ้นเล็ก', mix: 'ใบหยิบ' };
 
   /* ══ เลขใบหยิบ (บาร์โค้ดมุมใบ) ══ */
   const num = (p) => (p && p.no ? 'PK' + p.day.slice(8, 10) + p.day.slice(5, 7) + '-' + String(p.no).padStart(2, '0') : ''), title = (p) => (p.x && p.x.g) || TITLE[p.kind] || 'คืนของ';
@@ -131,19 +123,19 @@
 
   /**
    * จัดแถวลงหมวดตามลำดับเดินหยิบ → [{zone: '' | ชื่อโซน, q, cats: [{t, q, sizes: [{t: '' | ไซซ์, q, rows}]}]}]
-   * ของชิ้นเล็กแบ่งโซน FRE ก่อน (เก็บอยู่ที่เดียวกัน) · ที่นอนซอยตามไซซ์ ใหญ่ไปเล็ก · จำนวนมากอยู่บน
+   * ของรหัส FRE เก็บอยู่ที่เดียวกัน เลยแยกเป็นโซน (ใบของชิ้นเล็กแบบเดิมอยู่บน · ใบ mix อยู่ท้าย ของหนักขึ้นรถเข็นก่อน) · ที่นอนซอยตามไซซ์ ใหญ่ไปเล็ก · จำนวนมากอยู่บน
    */
   function layout(db, rows, k) {
     const id = (r) => C().plain(r.s), name = (r) => { const n = C().prod(db, r.s).n; return n === id(r) ? '' : n; }, by = (a, b) => b.q - a.q || (name(a) + a.s).localeCompare(name(b) + b.s, 'th', { numeric: true });
     const cats = (L) => {
-      const M = new Map(); L.forEach((r) => { const g = groupOf(k, id(r), name(r)); if (!M.has(g.t)) M.set(g.t, { t: g.t, r: g.r, size: g.size, rows: [] }); M.get(g.t).rows.push(r); });
+      const M = new Map(); L.forEach((r) => { const g = k === 'mix' ? catOf(name(r)) : groupOf(k, id(r), name(r)); if (!M.has(g.t)) M.set(g.t, { t: g.t, r: g.r, size: g.size, rows: [] }); M.get(g.t).rows.push(r); });
       return Array.from(M.values()).sort((a, b) => a.r - b.r).map((g) => {
         const Z = new Map(); g.rows.forEach((r) => { const z = g.size ? W().pickSize(name(r)) : ''; if (!Z.has(z)) Z.set(z, []); Z.get(z).push(r); });
         return { t: g.t, q: sumOf(g.rows), sizes: Array.from(Z.keys()).sort((a, b) => (a === null) - (b === null) || b - a).map((z) => ({ t: z === '' ? '' : z === null ? (Z.size > 1 ? 'ไม่ระบุไซซ์' : '') : z + ' ฟุต', q: sumOf(Z.get(z)), rows: Z.get(z).sort(by) })) };
       });
     };
-    const S = C().SRC, from = Object.keys(S).map((k) => ['เบิกจาก ' + S[k], rows.filter((r) => C().src(r.s) === k), S[k]]), own = rows.filter((r) => !C().src(r.s)), fre = k === 'small' ? own.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = own.filter((r) => !fre.includes(r));
-    return from.concat(fre.length && rest.length ? [['โซน FRE', fre], ['นอกโซน FRE', rest]] : [[own.length < rows.length ? 'ของปกติ' : '', own]]).filter((z) => z[1].length).map((z) => Object.assign({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }, z[2] ? { from: z[2] } : {}));
+    const S = C().SRC, from = Object.keys(S).map((k) => ['เบิกจาก ' + S[k], rows.filter((r) => C().src(r.s) === k), S[k]]), own = rows.filter((r) => !C().src(r.s)), fre = k !== 'big' ? own.filter((r) => W().inFreZone({ sku: r.s })) : [], rest = own.filter((r) => !fre.includes(r)), two = k === 'mix' ? [['ของปกติ', rest], ['โซน FRE', fre]] : [['โซน FRE', fre], ['นอกโซน FRE', rest]];
+    return from.concat(fre.length && rest.length ? two : [[own.length < rows.length ? 'ของปกติ' : '', own]]).filter((z) => z[1].length).map((z) => Object.assign({ zone: z[0], q: sumOf(z[1]), cats: cats(z[1]) }, z[2] ? { from: z[2] } : {}));
   }
 
   /** ของรหัสนี้ใช้ในออเดอร์ไหนบ้าง · labs = {ใบ: {รหัส: ชิ้น}} → [เลขออเดอร์] */
@@ -156,8 +148,5 @@
     return Array.from(R.values()).sort((a, b) => b.q - a.q || (a.s < b.s ? -1 : 1));
   }
 
-  /** รหัสที่ชื่อไม่บอกว่าเป็นที่นอนหรือของชิ้นเล็ก */
-  const unsure = (db, list) => Array.from(new Set([].concat.apply([], list.map((x) => x.items.map((i) => C().plain(i.s)))))).filter((s) => !kind(db, s).sure);
-
-  G.ScanPick = { kindOf, kind, groupOf, open, spare, spares, days, scope, tally, sizeOf, plan, num, title, seek, rowsOf, sumOf, layout, orders, unsure, ordOf, vanSort };
+  G.ScanPick = { CATS, SIZED, catOf, cat, kindOf, kind, groupOf, open, spare, spares, days, scope, tally, num, title, seek, rowsOf, sumOf, layout, orders, ordOf, vanSort };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -302,6 +302,31 @@ describe('ใบหยิบของ (team_v30_scan_pick)', () => {
   }, 60000);
 });
 
+describe('กลยุทธ์หยิบของ (team_v47_strat)', () => {
+  const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, G = (id, o) => ({ id, n: 'กลยุทธ์ ' + id, src: [], cats: ['mat'], z: [6, 3.5], add: ['PIL'], cut: [], cars: ['KEX'], one: '', mix: true, max: 8, ...o });
+  const put = (l, was) => both((a) => a.pick({ op: 'strat', l, was }, 0));
+  it('ใบหยิบแบบทั้งกล่อง (mix) ออกได้ ยกเลิกได้ · ใบชนิดอื่นที่ไม่รู้จักไม่รับ', async () => {
+    await load([L('MX01', { BED5: 1, PIL: 2 })]); const s = { id: C.uid(), kind: 'mix', x: { cars: ['KEX'], trucks: [], day: '2026-12-25', g: 'ที่นอน', by: 'st' }, labs: { MX01: { BED5: 1, PIL: 2 } } }, go = (x) => both((a) => a.pick({ op: 'new', sn: 'หน้าหยิบของ', sheets: [x] }, 0));
+    const r = await go(s); expect(r.picks.find((p) => p.id === s.id)).toMatchObject({ kind: 'mix', x: { g: 'ที่นอน', by: 'st' } }); expect(lab(r, 'MX01').pk).toEqual({ BED5: 1, PIL: 2 }); expect((await go({ ...s, id: C.uid(), kind: 'all' })).code).toBe('P0001'); expect(lab(await both((a) => a.pick({ op: 'off', id: s.id }, 0)), 'MX01').pk).toBeUndefined();
+  });
+  it('ยังไม่ตั้ง = ไม่ส่งอะไร · หัวหน้ากับหัวหน้ากะตั้งได้ พนักงานไม่ได้ · ส่งให้เครื่องอื่นครั้งเดียวตอนที่เปลี่ยน ไม่ติดไปกับค่าที่ตั้งไว้', async () => {
+    expect((await sync([])).strat).toBeUndefined(); expect(await as(STAFF, () => put([G('a')], null))).toMatchObject({ code: '42501' }); expect(await as(OUT, () => put([G('a')], null))).toMatchObject({ code: '42501' });
+    const r = await put([G('b'), G('a', { n: '  ชื่อ  ', junk: 1 })], null); expect(r.strat).toMatchObject({ rev: r.rev }); expect(r.strat.l).toEqual([G('b'), G('a', { n: 'ชื่อ' })]); expect(r.conf.strat).toBeUndefined();
+    expect((await sync([], r.rev)).strat).toBeUndefined(); expect((await sync([], r.rev - 1)).strat.l).toHaveLength(2); const k = await both((a) => a.conf({ keep: 90 }, r.rev)); expect([k.strat, k.conf.strat]).toEqual([undefined, undefined]); expect((await sync([])).strat.l).toHaveLength(2);
+    const two = await as(LEAD, () => put([G('a')], r.strat.l)); expect(two.strat.l).toEqual([G('a')]); expect((await put([], two.strat.l)).strat.l).toEqual([]); expect((await put([G('c')], [])).strat.l).toHaveLength(1);
+  });
+  it('มีคนแก้ไปก่อน ไม่ทับ · ข้อมูลเพี้ยนไม่รับ ไม่กินเลขรุ่น', async () => {
+    const now = (await sync([])).strat.l, v = (await sync([])).rev; for (const was of [null, undefined, [], [G('a')], 'x', { a: 1 }]) expect(await put([G('z')], was), JSON.stringify(was)).toMatchObject({ code: 'P0409' });
+    for (const g of [null, 3, {}, G(''), G('ก'), G('a', { n: ' ' }), G('a', { n: 'ก'.repeat(41) }), G('a', { one: '3' }), G('a', { one: undefined }), G('a', { mix: 'true' }), G('a', { max: -1 }), G('a', { max: 1.5 }), G('a', { max: 1000 }), G('a', { src: ['XX'] }), G('a', { src: 'QA' }), G('a', { cats: ['MAT'] }), G('a', { cats: [null] }), G('a', { z: ['หก'] }), G('a', { add: undefined }), G('a', { add: [''] }), G('a', { cut: Array.from({ length: 501 }, (_, i) => 'A' + i) }), G('a', { cars: [' '.repeat(41)] })]) expect((await put([g], now)).code, JSON.stringify(g).slice(0, 120)).toBe('P0001');
+    for (const l of [undefined, {}, 'x', [G('a'), G('a')], Array.from({ length: 61 }, (_, i) => G('a' + i))]) expect((await put(l, now)).code).toBe('P0001'); expect((await sync([])).rev).toBe(v);
+  });
+  it('โลจิสที่มีเมนูออกใบหยิบ เห็นกลยุทธ์แต่แก้ไม่ได้ · ไม่มีเมนูนี้ไม่เห็น', async () => {
+    const mine = (f) => as(LOG, () => both(f)), set = async (m) => { logi.menus = m; await pg.as('owner'); await pg.q('update public.team_logis set menus = $1, active = true where user_id = $2', [m, LOG]); }, was = logi.menus;
+    await set(['send']); expect((await mine((a) => a.osync(0))).strat).toBeUndefined(); await set(['pick']); const r = await mine((a) => a.osync(0)); expect(r.strat.l).toHaveLength(1); expect((await mine((a) => a.osync(r.rev))).strat).toBeUndefined(); expect(r.conf.strat).toBeUndefined();
+    expect(await mine((a) => a.pick({ op: 'strat', l: [], was: r.strat.l }, 0))).toMatchObject({ code: '42501' }); await set(was);
+  });
+});
+
 describe('โลจิสแจ้งยกเลิก / เลื่อนเอง (โหมดซ้อมเหมือนฐานจริง)', () => {
   const K = 'y'.repeat(30), tell = (p, k = K) => both((api) => (api === real ? (async () => { await pg.as('anon'); try { return (await pg.q('select public.scan_tell($1, $2) r', [k, p ? JSON.stringify(p) : null]))[0].r; } catch (e) { const x = new Error(e.message); x.code = e.code; throw x; } })() : api.tell(k, p)));
   const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, tick = () => new Promise((r) => setTimeout(r, 5));

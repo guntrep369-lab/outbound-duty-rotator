@@ -26,7 +26,7 @@ beforeAll(async () => {
 const as = async (u, f) => { const was = uid; uid = u; try { return await f(); } finally { uid = was; } }, no = async (f) => { try { await f(); } catch (e) { return e.message; } return ''; };
 const nightly = async () => { await pg.as('anon'); return JSON.parse(JSON.stringify((await pg.q('select public.team_backup($1) r', [CODE]))[0].r)); };
 /** ทั้งตารางเรียงแล้ว · ไม่เทียบเลขรอบ ลำดับในฐาน เครื่องที่ถือใบอยู่ และข้อมูลลูกค้าที่ตั้งใจไม่สำรอง */
-const dump = async () => { await pg.as('owner'); const o = {}; for (const t of TABS) o[t] = (await pg.q(`select to_jsonb(rw) - '{rev,seq,open,open_by,d}'::text[] r from public.${t} rw${t === 'scan_ord' ? ' where hold is not null or ed is not null' : ''} order by 1`)).map((x) => x.r); o.conf = (await pg.q('select conf from public.scan_state'))[0].conf; return o; };
+const dump = async () => { await pg.as('owner'); const o = {}; for (const t of TABS) o[t] = (await pg.q(`select to_jsonb(rw) - '{rev,seq,open,open_by,d}'::text[] r from public.${t} rw${t === 'scan_ord' ? ' where hold is not null or ed is not null' : ''} order by 1`)).map((x) => x.r); o.conf = (await pg.q("select conf #- '{strat,rev}' conf from public.scan_state"))[0].conf; return o; };
 const wipe = async () => { await pg.as('owner'); await pg.db.exec(TABS.slice().reverse().map((t) => `delete from public.${t};`).join('') + "update public.scan_state set rev = 0, conf = '{}'"); };
 const L = (i, its, o) => ({ id: i, code: i.split('#')[0], so: i.split('#')[0], car: 'KEX', lab: '', truck: '', day: today, items: Object.keys(its).map((s) => ({ s, q: its[s] })), multi: false, st: 'wait', to: '', note: '', con: '', ...o });
 const ev = (k, l, o) => ({ id: C.uid(), k, l, st: 'a', sn: 'โต๊ะ 1', t: new Date().toISOString(), ...o });
@@ -40,7 +40,7 @@ describe('สำรองแล้วกู้กลับ', () => {
     await db.oload({ id: C.uid(), name: '', edit: true, names: {}, n: {}, labels: [], ords: [{ car: 'Business Idea', so: 'B0001', day: today, d, ed: { f: { i: 'aa', phones: 'bb', addr: 'cc' }, x: ['B0001'], t: 'แก้เบอร์โทร' } }] }, 9e9);
     await db.osync(0, [ev('open', 'K0001'), ev('item', 'K0001', { s: 'BED' }), ev('ok', 'K0001', { s: 'PIL', n: 2 }), ev('ok', 'K0001', { s: 'BED', n: 1 }), ev('done', 'K0001'), ev('unknown', null, { s: '8850000000017' }), ev('open', 'K0002')]);
     await db.match('8850000000017', 'PIL'); await db.note({ op: 'add', id: C.uid(), act: 'post', to: later, codes: ['B0001'] }); await db.omark([{ k: 'lab:B0001', s: 'x1' }]);
-    await db.pick({ op: 'new', sn: 'คอม', sheets: [{ id: C.uid(), kind: 'small', x: { cars: ['KEX'], day: today }, labs: { K0002: { PIL: 1 } } }] }); await db.conf({ keep: 120 }); await db.inv({ op: 'make', id: C.uid() });
+    await db.pick({ op: 'new', sn: 'คอม', sheets: [{ id: C.uid(), kind: 'small', x: { cars: ['KEX'], day: today }, labs: { K0002: { PIL: 1 } } }] }); await db.conf({ keep: 120 }); await db.inv({ op: 'make', id: C.uid() }); await db.pick({ op: 'strat', was: null, l: [{ id: 'a', n: 'ที่นอน', src: [], cats: ['mat'], z: [], add: [], cut: [], cars: [], one: '', mix: true, max: 8 }] });
     before = await dump(); for (const t of TABS) expect(before[t].length, t).toBeGreaterThan(0);
     file = await nightly(); const mine = file.rows.filter((r) => /^scan\//.test(r.k)), txt = JSON.stringify(file); expect(mine.map((r) => r.k)).toEqual(['scan/bar', 'scan/conf', 'scan/ev/' + month, 'scan/file', 'scan/inv', 'scan/invl', 'scan/item', 'scan/label/' + later.slice(0, 7), 'scan/label/' + month, 'scan/note', 'scan/ord', 'scan/pick', 'scan/print'].sort());
     for (const s of [CUST, TEL, ADDR]) expect(txt).not.toContain(s); expect(mine.find((r) => r.k === 'scan/ord').v.find((o) => o.so === 'B0001').ed).toMatchObject({ f: { i: 'aa' }, x: ['B0001'] }); expect(txt).not.toContain('"phones"');
@@ -52,6 +52,7 @@ describe('สำรองแล้วกู้กลับ', () => {
     const n = await io.refill(f, false); expect([n.label, n.item, n.ord, n.ev]).toEqual([4, 2, 2, before.scan_ev.length]);
     const want = { ...before, scan_ord: before.scan_ord.map((o) => (o.so === 'B0001' ? { ...o, ed: { ...o.ed, f: { i: 'aa' } } } : o)) }; expect(await dump()).toEqual(want);
     expect(Object.values(await io.refill(f, false)).reduce((a, x) => a + x, 0)).toBe(0); expect(await dump()).toEqual(want);
+    const st = await db.osync(0); expect(st.strat.l.map((x) => x.n)).toEqual(['ที่นอน']); expect(st.strat.rev).toBe(st.rev);      // กลยุทธ์ที่กู้มานับเป็นของใหม่ เครื่องอื่นถึงจะรับ
     const s = await db.story('K0001'); expect(s.ev.map((e) => e.k).join(' ')).toContain('item ok ok done'); await db.osync(0, [ev('open', 'K0002'), ev('ok', 'K0002', { s: 'PIL', n: 1 }), ev('done', 'K0002')]); expect((await db.osync(0)).labels.find((l) => l.id === 'K0002').st).toBe('done');      // ยิงต่อได้
   });
   it('หายไปบางใบ: เติมเฉพาะใบนั้น ใบที่ทำต่อไปแล้วไม่ถอยกลับ · เครื่องที่เปิดอยู่ได้ใบคืนเอง', async () => {

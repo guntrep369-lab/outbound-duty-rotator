@@ -25,8 +25,8 @@ body{margin:0}
 <link rel="stylesheet" href="../truck/truck.css"><!-- กระดาษ: ป้าย 100×150 กับ A4 -->
 <link rel="stylesheet" href="../logis/bi.css">
 <link rel="stylesheet" href="pick.css">
-<!-- หยิบของ — ออกใบหยิบแบบเลือกขนส่งเอง แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง
-     ข้อมูลเข้าออกทาง ord_sync / scan_pick_do / ord_mark / ord_pdf (supabase/team.sql) · กติกาแบ่งใบ ../scan/scan-pick.js · คู่มือ docs/supabase-team.md -->
+<!-- หยิบของ — ติ๊กงานเองตามกลยุทธ์ / สินค้า / ออเดอร์ เห็นใบก่อนออก แล้วยิงเลขใบหยิบที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง
+     ข้อมูลเข้าออกทาง ord_sync / scan_pick_do / ord_mark / ord_pdf (supabase/team.sql) · กติกาเลือกงาน แบ่งใบ pick-strat.js · หมวดสินค้า ../scan/scan-pick.js · คู่มือ docs/supabase-team.md -->
 <script src="../team-shell.js"></script>
 <script src="../team-config.js"></script>
 <script src="../team-db.js"></script>
@@ -50,9 +50,9 @@ body{margin:0}
         <div>
           <h2>หยิบของ</h2>
           <button type="button" class="mod-info" aria-expanded="false" aria-label="คำอธิบายหน้านี้">i</button>
-          <p>จิ้มชื่อขนส่งที่ต้องการ แล้วกดออกใบหยิบ ที่นอนกับของชิ้นเล็กเลือกแยกกัน · ทุกใบมีบาร์โค้ดเลขใบหยิบ หยิบครบแล้วยิงที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง ·
-            ออกใบแล้วมีออเดอร์ถูกยกเลิก ใบปะหน้าของออเดอร์นั้นไม่ออก และบอกว่าต้องคืนของอะไร · ใบ KEX กับ Best ต้องวาง PDF ก่อนถึงพิมพ์ได้ ·
-            ยิงเลขเดิมซ้ำไม่พิมพ์ซ้ำ ใบไหนเสียแตะที่ใบนั้น · JST ใช้ป้ายของระบบบริษัท ไม่อยู่ในหน้านี้</p>
+          <p>ติ๊กงานได้สามทาง: กลยุทธ์ที่ตั้งไว้ ระบุสินค้า หรือระบุออเดอร์ ใบที่จะออกขึ้นให้ดูก่อน แล้วกดออกใบหยิบ · กล่องหนึ่งอยู่ใบหยิบใบเดียวทั้งกล่อง ·
+            กลยุทธ์คือตัวกรองที่หัวหน้าตั้งไว้ ตั้งครั้งเดียวใช้ได้ทั้งทีม · ทุกใบมีบาร์โค้ด หยิบครบแล้วยิงที่จุดพิมพ์ ใบปะหน้าของใบนั้นออกมาเอง ยิงซ้ำไม่พิมพ์ซ้ำ ใบไหนเสียแตะที่ใบนั้น ·
+            ออกใบแล้วมีออเดอร์ถูกยกเลิก ใบปะหน้าของออเดอร์นั้นไม่ออก และบอกว่าต้องคืนของอะไร · ใบ KEX กับ Best ต้องวาง PDF ก่อนถึงพิมพ์ได้ · JST ใช้ป้ายของระบบบริษัท ไม่อยู่ในหน้านี้</p>
         </div>
       </div>
       <span class="sp"></span>
@@ -68,9 +68,13 @@ body{margin:0}
     <p id="pk-load" class="mu">กำลังโหลด…</p>
     <div id="pk-main" hidden>
       <div id="v-sheet" class="wrap in" hidden>
-        <div id="pk-bar" class="pk-bar"></div><div id="pk-ask"></div>
-        <div class="pk-two"><section id="pk-big" class="pan"></section><section id="pk-small" class="pan"></section></div>
+        <div id="pk-bar" class="pk-bar"></div>
+        <div class="pk-two">
+          <section class="pan pk-left" aria-label="เลือกงาน"><div id="pk-ways" class="pk-ways" role="group" aria-label="เลือกงานจาก"></div><div id="pk-tool" class="pk-tool"></div><div id="pk-list"></div></section>
+          <aside id="pk-side" class="pan pk-side" aria-label="ใบที่จะออก"></aside>
+        </div>
         <div id="pk-made"></div><div id="pk-back"></div>
+        <div id="pk-dock" class="pk-dock"></div>
       </div>
       <div id="v-print" class="wrap in" hidden>
         <div class="pk-st">
@@ -120,7 +124,9 @@ body{margin:0}
 <script src="../orders/ord-item.js"></script>
 <script src="../orders/ord-base.js"></script>
 <script src="../orders/ord-docs.js"></script>
+<script src="pick-strat.js"></script>
 <script src="pick-core.js"></script>
+<script src="pick-edit.js"></script>
 <script src="pick-sheet.js"></script>
 <script src="pick-desk.js"></script>
 <script src="pick-app.js"></script>

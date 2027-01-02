@@ -25,7 +25,7 @@
     $('pk-tabs').hidden = !A.own; const act = Object.assign({ dx: A.shut, undo: A.undo, tab: (d) => go(d.k) }, Sh.act, Dk ? Dk.act : {});
     D.addEventListener('click', (e) => { G.ScanSnd.wake(); const b = e.target.closest && e.target.closest('[data-a]'); if (b && act[b.dataset.a]) act[b.dataset.a](b.dataset, b); });
     $('pk-tabs').addEventListener('click', (e) => { const b = e.target.closest('.mod-tab[data-page]'); if (b) go(b.dataset.page); });
-    D.addEventListener('change', (e) => Sh.change(e.target)); D.addEventListener('input', (e) => Sh.input(e.target)); $('dlg').addEventListener('close', () => { Sh.closed(); if (key) key.focus(); });
+    D.addEventListener('change', (e) => Sh.change(e.target)); D.addEventListener('input', (e) => Sh.input(e.target)); $('dlg').addEventListener('close', () => { if ($('dlg').open) return; Sh.closed(); if (key) key.focus(); });
     $('pk-f').addEventListener('submit', (e) => { e.preventDefault(); const i = $('pk-in'), v = G.ScanKey.fixTh(i.value).trim(); if (!v) return; i.value = ''; i.blur(); Dk.scan(v); });
     if (A.own) key = G.ScanKey.listen({ trap: $('pk-trap'), on: (code) => { if (!A.ready()) return; if (tab === 'print' && !$('dlg').open) Dk.scan(code); else Sh.look(code); }, live: () => true, grab: () => tab === 'print' });
     G.addEventListener('hashchange', () => go(G.location.hash === '#print' ? 'print' : 'sheet')); go(G.location.hash === '#print' ? 'print' : 'sheet');
