@@ -37,6 +37,7 @@ describe('กล่องปิดเอง', () => {
 });
 
 describe('แตะเห็นของ', () => {
+  it('การ์ดติดท้ายชื่อที่ชี้ แม้ช่องจำนวนอยู่ไกลสุดจอ · พ้นชื่อยาวของแถวข้าง ๆ แต่ไม่ไกลเกิน · จะบังจำนวน = ไปหลังช่องจำนวน', () => { const q = { left: 1500, right: 1560 }; expect(K.beside(900, [850, 700], 224, q)).toBe(900); expect(K.beside(900, [980], 224, q)).toBe(980); expect(K.beside(900, [1300], 224, q)).toBe(1060); expect(K.beside(900, [980], 224, { left: 1100, right: 1160 })).toBe(1160); expect(K.beside(900, [], 224, null)).toBe(900); });
   const u = (items, got, st) => ({ st: st || 'wait', items, got: got || {} }), o = (use, x) => ({ live: true, left: true, use, items: [], ...x });
   it('นับเฉพาะชิ้นที่ยังไม่ได้ใส่กล่อง ทุกขนส่ง', () => { const l = [o([u([{ s: 'P', q: 2 }]), u([{ s: 'P', q: 1 }], {}, 'done')]), o([u([{ s: 'P', q: 4 }], { P: 3 }, 'hold')]), o([u([{ s: 'P', q: 9 }], {}, 'done')], { left: false }), o([u([{ s: 'P', q: 9 }], {}, 'cancel')], { live: false }), o([u([{ s: 'X', q: 5 }])])]; expect(K.need(l, 'P')).toEqual({ n: 3, o: 2 }); });
   it('ออเดอร์ที่ยังไม่มีใบ นับจากรายการ · จำนวนที่ยังไม่รู้ไม่ทำให้พัง', () => { expect(K.need([o([], { items: [{ s: 'P', q: 2 }, { s: 'Q' }] })], 'P')).toEqual({ n: 2, o: 1 }); expect(K.need([o([], { items: [{ s: 'Q' }] })], 'Q')).toEqual({ n: 0, o: 0 }); });
