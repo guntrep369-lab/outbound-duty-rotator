@@ -49,7 +49,7 @@
     if (to > endS) to = endS;
     var dates = [];
     for (var c = from; c <= to; c = RC.addD(c, 1)) dates.push(c);
-    var def = SH.at(data.shiftDefs, p.start), hols = data.holidays || [], lastT = RC.lastOf(def);
+    var def = SH.base(data.shiftDefs, p.start), hols = data.holidays || [], lastT = RC.lastOf(def);
     var days = dates.map(function (d) {
       return { d: d, dow: RC.pd(d).getDay(), date: RC.pd(d).getDate(), mon: RC.pd(d).getMonth(),
         hol: RC.isHol(hols, d), holName: RC.holName(hols, d), last: !!lastT && d === endS,
@@ -100,7 +100,7 @@
   var NOTE = {
     hol: ['#FEF2F2', '#DC2626', '#FCA5A5', 'วันหยุด'], promo: ['#FDF2F8', '#BE185D', '#EC4899', 'โปรบริษัท'],
     pro: ['#FFF7ED', '#C2410C', '#FED7AA', 'วันโปรฯ'], event: ['#F0F9FF', '#0369A1', '#7DD3FC', 'กิจกรรม'],
-    day: ['#F8FAFC', '#475569', '#E2E8F0', 'วันสำคัญ'],
+    day: ['#F8FAFC', '#475569', '#E2E8F0', 'วันสำคัญ'], time: ['#F5F3FF', '#6D28D9', '#C4B5FD', 'เวลากะ'],
   };
   /** "ศ 25 ธ.ค." · ช่วง "26–31 ธ.ค." · ข้ามเดือน "30 ธ.ค.–2 ม.ค." */
   function noteDate(a, b) {

@@ -364,3 +364,41 @@ describe('👤 OS ประจำย้ายเป็นพนักงาน �
     expect(read('team/roster/roster-week.js')).toContain('RP.on(x, d) && RP.at(x, d).group === g');
   });
 });
+
+describe('⏰ เวลาพิเศษเฉพาะวัน — ตารางทั้งคาบใช้เวลาของคาบ · วันนั้นใช้เวลาพิเศษ', () => {
+  const w = {};
+  for (const f of ['wms-shifts.js', 'team/roster/roster-people.js', 'team/roster/roster-calc.js']) new Function('window', read(f))(w);
+  const B = w.RosterCalc;
+  const D = {
+    employees: [{ name: 'ก', group: 'A', dayOff: 6 }, { name: 'ข', group: 'B', dayOff: 6 }], outsource: [],
+    periods: [{ id: 'p', start: '2026-12-19', groupA: 'morning' }], holidays: [],
+    shiftDefs: [{ from: '2026-12-19', shifts: { morning: { name: 'กะเช้า', start: '07:00', end: '16:00' }, evening: { name: 'กะบ่าย', start: '14:00', end: '23:00' } } },
+      { day: '2026-12-19', to: '2027-01-04', shifts: { evening: { start: '16:00', end: '23:00' } }, why: 'ของเข้าช้า' }],
+  };
+  it('perAt ได้เวลาของคาบ แม้เวลาพิเศษคลุมวันเริ่มคาบ', () => {
+    expect(w.WmsShifts.timeText(B.perAt(D, '2027-01-02').def.shifts.evening)).toBe('14:00-23:00');
+  });
+  it('บอร์ดรายวันใช้เวลาของวันนั้น + บอกว่าพิเศษ', () => {
+    const s = B.dayBoard(D, '2027-01-02').shifts[1];
+    expect([w.WmsShifts.timeText(s.def), s.def.special]).toEqual(['16:00-23:00', true]);
+    expect(B.dayBoard(D, '2027-01-05').shifts[1].def.special).toBeUndefined();
+  });
+  it('กล่อง 📌 มีป้าย ⏰ เวลากะ ตามช่วงที่ตั้ง (ชื่อกะ + เวลา + หมายเหตุ)', () => {
+    expect(B.periodNotes(D, '2027-01-01', '2027-01-07').filter((n) => n.kind === 'time'))
+      .toEqual([{ from: '2026-12-19', to: '2027-01-04', kind: 'time', name: 'กะบ่าย 16:00-23:00 · ของเข้าช้า' }]);
+    expect(B.periodNotes(D, '2027-01-05', '2027-01-07').some((n) => n.kind === 'time')).toBe(false);
+  });
+  it('หน้าตารางกะ: กล่องเวลาพิเศษในแท็บกะ · มุมม่วงบนช่องจำนวนคน · ป้าย ⏰ ในบอร์ดรายวัน · หัวตารางใช้เวลาคาบ', () => {
+    const html = read('team/roster/index.html');
+    expect(html).toContain('<div id="spt-list"></div>');
+    expect(html).toContain('onclick="stAdd()"');
+    expect(html).toContain("(tm.special?' cnt-tm':'')");
+    expect(html).toContain('⏰ เวลาพิเศษ</span>');
+    expect(html).toContain('function defOf(p){return SH.base(shiftDefs,p?p.start:today());}');
+    expect(html).toContain("var EV_K={time:'⏰ เวลากะ',");
+    // เปิดหน้าใหม่ต้องไม่ทิ้งรายการ day (ไม่มี from) — ไม่งั้นบันทึกครั้งถัดไปลบหายจากทุกเครื่อง
+    expect(html).toContain('x.from===undefined&&SH.days([x]).length>0');
+    expect(read('team/roster/roster-week.js')).toContain("time: ['#F5F3FF', '#6D28D9', '#C4B5FD', 'เวลากะ']");
+    expect(read('team/roster/hr.html')).toContain('def=SH.base(D.shiftDefs,p.start)');
+  });
+});

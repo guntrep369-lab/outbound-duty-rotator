@@ -79,7 +79,7 @@ describe('ตารางกะ', () => {
   });
   it('หัวข้อกล่องเป็นหัวข้อจริงสำหรับโปรแกรมอ่านจอ', () => {
     expect(html).not.toContain('<div class="card-title');
-    expect((html.match(/<div role="heading" aria-level="3" class="card-title/g) || []).length).toBe(8);
+    expect((html.match(/<div role="heading" aria-level="3" class="card-title/g) || []).length).toBe(9);
   });
 });
 

@@ -189,3 +189,45 @@ describe('ค่าตั้งในเครื่อง', () => {
     expect(S.local()).toEqual([]);
   });
 });
+
+describe('⏰ เวลาพิเศษเฉพาะวัน (day แทน from)', () => {
+  // คาบเริ่ม 19 ธ.ค. กะบ่าย 14:00-23:00 (ติ๊กรับงานต่อเอง) · 2–4 ม.ค. กะบ่ายเข้า 16:00
+  const PER = { from: '2026-12-19', shifts: { morning: { name: 'กะเช้า', start: '07:00', end: '16:00' },
+    evening: { name: 'กะบ่าย', start: '14:00', end: '23:00', ack: true } } };
+  const SP = { day: '2027-01-02', to: '2027-01-04', shifts: { evening: { start: '16:00', end: '23:00' } }, why: 'ของเข้าช้า' };
+  const D2 = [PER, SP];
+  it('ในช่วงใช้เวลาพิเศษ · นอกช่วง / กะอื่นใช้ของคาบ · ชื่อกับรับงานต่อเหมือนเดิม', () => {
+    expect(['2027-01-01', '2027-01-02', '2027-01-04', '2027-01-05'].map((d) => S.timeText(S.shift(D2, d, 'evening'))))
+      .toEqual(['14:00-23:00', '16:00-23:00', '16:00-23:00', '14:00-23:00']);
+    const x = S.at(D2, '2027-01-03');
+    expect(x.special).toEqual(['evening']);
+    expect(x.shifts.evening).toMatchObject({ name: 'กะบ่าย', special: true, why: 'ของเข้าช้า', ack: true });
+    expect(x.shifts.morning.special).toBeUndefined();
+    expect(S.timeText(S.base(D2, '2027-01-03').shifts.evening)).toBe('14:00-23:00');
+  });
+  it('หน้ารุ่นเก่า / ฐานข้อมูลดูแค่ from — รายการ day ไม่ถูกนับเป็นคาบ', () => {
+    expect(S.list(D2).map((d) => d.from)).toEqual(['', '2026-12-19']);
+    expect(S.names(D2, '2027-01-01', '2027-01-31')).toEqual(['กะเช้า', 'กะบ่าย']);
+  });
+  it('กะของเวลานี้ตามเวลาพิเศษ — 15:00 วันที่ 2 ยังเป็นกะเช้า (ปกติกะบ่ายเข้าแล้ว)', () => {
+    expect(S.now(D2, new Date(2027, 0, 2, 15, 0))).toEqual({ date: '2027-01-02', shift: 'morning' });
+    expect(S.now(D2, new Date(2027, 0, 1, 15, 0))).toEqual({ date: '2027-01-01', shift: 'evening' });
+    expect(S.now(D2, new Date(2027, 0, 2, 16, 0))).toEqual({ date: '2027-01-02', shift: 'evening' });
+  });
+  it('days: อ่านแต่รายการที่ใช้ได้ · ไม่ใส่ to = วันเดียว · เวลาเพี้ยนข้ามเฉพาะกะนั้น', () => {
+    expect(S.days([PER, { day: '2027-01-09', shifts: { morning: { start: '08:00', end: '17:00' } } },
+      { day: 'x', shifts: { evening: { start: '16:00', end: '23:00' } } },
+      { day: '2027-01-10', to: '2027-01-01', shifts: { evening: { start: '16', end: '23:00' }, morning: { start: '09:00', end: '09:00' } } },
+      { from: '2027-01-11', day: '2027-01-11', shifts: { evening: { start: '16:00', end: '23:00' } } }, null, 5]))
+      .toEqual([{ day: '2027-01-09', to: '2027-01-09', shifts: { morning: { start: '08:00', end: '17:00' } }, why: '' }]);
+  });
+  it('ช่วงซ้อนกัน อันที่เริ่มทีหลังชนะ · วันสุดท้ายคาบ (ค่าเริ่มต้น) กะที่ตั้งเองไม่ใช้เวลาท้ายคาบ', () => {
+    const two = [PER, SP, { day: '2027-01-03', shifts: { evening: { start: '17:00', end: '23:00' } } }];
+    expect(S.timeText(S.shift(two, '2027-01-03', 'evening'))).toBe('17:00-23:00');
+    expect(S.timeText(S.shift(two, '2027-01-04', 'evening'))).toBe('16:00-23:00');
+    const b = S.at([{ day: '2026-11-20', shifts: { evening: { start: '18:00', end: '24:00' } } }], '2026-11-20');
+    expect(b.shifts.evening.last).toBeNull();
+    expect(b.shifts.morning.last).toBeNull();
+    expect(S.at([{ day: '2026-11-20', shifts: { morning: { start: '08:00', end: '16:00' } } }], '2026-11-20').shifts.evening.last).toEqual(S.BASE.shifts.evening.last);
+  });
+});

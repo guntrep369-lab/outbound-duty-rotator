@@ -324,7 +324,7 @@ function renderSchedule(){
   el('sel-per').innerHTML=sp.map(function(p,i){var s=RC.pd(p.start),e=RC.pd(RC.perEnd(p,sp));
     return '<option value="'+i+'">คาบ '+(i+1)+' · '+s.getDate()+' '+MON[s.getMonth()]+' – '+e.getDate()+' '+MON[e.getMonth()]+' '+String(e.getFullYear()+543).slice(2)+'</option>';}).join('');
   el('sel-per').value=CUR;
-  var p=sp[CUR],endS=RC.perEnd(p,sp),dates=RC.datesOf(p,sp),def=SH.at(D.shiftDefs,p.start),lastT=RC.lastOf(def);
+  var p=sp[CUR],endS=RC.perEnd(p,sp),dates=RC.datesOf(p,sp),def=SH.base(D.shiftDefs,p.start),lastT=RC.lastOf(def);
   var names=D.employees.concat(D.outsource).map(function(x){return x.name;}),lv=0,ab=0;
   for(var k in D.overrides){var b=k.indexOf('|'),dk=k.slice(0,b),v=D.overrides[k];
     if(dk>=p.start&&dk<=endS&&names.indexOf(k.slice(b+1))>=0&&RP.isLeave(v)){if(v==='AB')ab++;else lv++;}}

@@ -14,6 +14,12 @@
  * from = วันแรกของคาบที่เริ่มใช้ ใช้ไปจนถึงรายการถัดไป วันก่อนรายการแรกใช้ค่าเริ่มต้น (BASE)
  * คาบที่ผ่านมาแล้วจึงยังเป็นชื่อและเวลาเดิม ไม่เปลี่ยนย้อนหลัง
  *
+ * เวลาพิเศษเฉพาะวัน (เช่น 2–4 ม.ค. กะบ่ายเข้า 16:00) อยู่ในรายการเดียวกัน แต่ใช้ day แทน from:
+ *   { day: 'YYYY-MM-DD', to: 'YYYY-MM-DD', shifts: { evening: {start, end} }, why?: 'หมายเหตุ' }
+ * ช่วง day..to กะนั้นใช้เวลานี้แทนของคาบ (ชื่อกะ / รับงานต่อเหมือนเดิม) — at() shift() order() now() คิดให้เอง
+ * ไม่มี from จึงไม่ปนกับค่าของคาบ: หน้ารุ่นเก่าและฐานข้อมูล (team_shift_defs ของหน้า HR / Logis) ข้ามไปเอง
+ * ของทั้งคาบ (หัวตาราง / ตั้งคาบ) ใช้ base() ที่ไม่ดูเวลาพิเศษ
+ *
  * โหลดเป็น classic script เปิดเป็น window.WmsShifts · wms-badges.js (module) import ไฟล์นี้ตรง ๆ ได้ด้วย
  */
 (function (root) {
@@ -124,8 +130,48 @@
     for (var i = 1; i < L.length; i++) if (L[i].from <= date) cur = L[i];
     return cur;
   }
-  /** ค่าตั้งที่ใช้ ณ วันที่ date ('YYYY-MM-DD') */
-  function at(defs, date) { return atL(list(defs), String(date || '')); }
+
+  /**
+   * เวลาพิเศษเฉพาะวันทั้งหมด เรียงตามวันเริ่ม — รายการเพี้ยนข้ามไป · ไม่ใส่ to = วันเดียว
+   * คืน [{day, to, shifts: {id: {start, end}}, why}]
+   */
+  function days(defs) {
+    var out = [];
+    (Array.isArray(defs) ? defs : []).forEach(function (d) {
+      if (!d || d.from !== undefined || !/^\d{4}-\d{2}-\d{2}$/.test(d.day) || !d.shifts || typeof d.shifts !== 'object') return;
+      var to = /^\d{4}-\d{2}-\d{2}$/.test(d.to) && d.to >= d.day ? d.to : d.day, sh = {}, n = 0;
+      IDS.forEach(function (id) {
+        var s = d.shifts[id];
+        if (!s || !validTime(s.start, false) || !validTime(s.end, true) || mins(s.start) === mins(s.end) % 1440) return;
+        sh[id] = { start: s.start, end: s.end }; n++;
+      });
+      if (n) out.push({ day: d.day, to: to, shifts: sh, why: typeof d.why === 'string' ? d.why.trim() : '' });
+    });
+    return out.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+  }
+  /** ค่าของคาบ b ที่วันนั้นมีเวลาพิเศษ — ช่วงซ้อนกัน อันที่เริ่มทีหลังชนะ (ทีละกะ) */
+  function atLD(L, D, date) {
+    var b = atL(L, date), hit = {}, any = false;
+    D.forEach(function (o) {
+      if (o.day <= date && date <= o.to) IDS.forEach(function (id) { if (o.shifts[id]) { hit[id] = o; any = true; } });
+    });
+    if (!any) return b;
+    var def = { from: b.from, shifts: {} };
+    IDS.forEach(function (id) {
+      var s = b.shifts[id], o = hit[id];
+      def.shifts[id] = { name: s.name, start: o ? o.shifts[id].start : s.start, end: o ? o.shifts[id].end : s.end };
+      if (s.ackSet !== null) def.shifts[id].ack = s.ackSet;
+      if (!o && s.last) def.shifts[id].last = s.last;   // วันสุดท้ายคาบ: กะที่ตั้งเวลาพิเศษเองใช้เวลาที่ตั้ง
+    });
+    var out = build(def);
+    out.special = IDS.filter(function (id) { return hit[id]; });
+    out.special.forEach(function (id) { out.shifts[id].special = true; out.shifts[id].why = hit[id].why; });
+    return out;
+  }
+  /** ค่าตั้งที่ใช้ ณ วันที่ date ('YYYY-MM-DD') — รวมเวลาพิเศษเฉพาะวัน */
+  function at(defs, date) { return atLD(list(defs), days(defs), String(date || '')); }
+  /** ค่าตั้งของคาบ ณ วันที่ date — ไม่ดูเวลาพิเศษเฉพาะวัน (หัวตารางทั้งคาบ / ค่าตั้งต้นของแถวใหม่) */
+  function base(defs, date) { return atL(list(defs), String(date || '')); }
 
   /** กะ id ของวันนั้น — รหัสที่ไม่รู้จักนับเป็นกะที่ 2 เหมือนที่สมุดกะทำมาตลอด */
   function shift(defs, date, id) {
@@ -152,11 +198,11 @@
     return best;
   }
   function when(defs, t, onlyAck) {
-    var L = list(defs), d = ymd(t), id = started(atL(L, d), t.getHours() * 60 + t.getMinutes(), onlyAck);
+    var L = list(defs), D = days(defs), d = ymd(t), id = started(atLD(L, D, d), t.getHours() * 60 + t.getMinutes(), onlyAck);
     if (id) return { date: d, shift: id };
     // ยังไม่ถึงเวลาเข้าของกะแรก = คนกะสุดท้ายของเมื่อวานยังปิดงานอยู่
     var y = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
-    id = started(atL(L, y), 1440, onlyAck);
+    id = started(atLD(L, D, y), 1440, onlyAck);
     return id ? { date: y, shift: id } : null;
   }
 
@@ -173,22 +219,22 @@
    */
   function receiver(defs, t) { return when(defs, t, true); }
 
-  function pos(L, date, id) {
-    var i = atL(L, date).order.indexOf(id);
+  function pos(L, D, date, id) {
+    var i = atLD(L, D, date).order.indexOf(id);
     return i < 0 ? IDS.length : i;
   }
   /** (a.date, a.shift) มาก่อน (b.date, b.shift) ไหม — วันเดียวกันดูจากเวลาเข้างาน */
   function before(defs, a, b) {
     if (a.date !== b.date) return a.date < b.date;
-    var L = list(defs);
-    return pos(L, a.date, a.shift) < pos(L, b.date, b.shift);
+    var L = list(defs), D = days(defs);
+    return pos(L, D, a.date, a.shift) < pos(L, D, b.date, b.shift);
   }
   /** ตัวเรียง: ตามวัน แล้วกะที่เข้าก่อนขึ้นก่อน (0 = วันและกะเดียวกัน) */
   function sorter(defs) {
-    var L = list(defs);
+    var L = list(defs), D = days(defs);
     return function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return a.shift === b.shift ? 0 : pos(L, a.date, a.shift) - pos(L, b.date, b.shift);
+      return a.shift === b.shift ? 0 : pos(L, D, a.date, a.shift) - pos(L, D, b.date, b.shift);
     };
   }
   /** รหัสกะของวันนั้น เรียงตามเวลาเข้า */
@@ -224,7 +270,7 @@
   root.WmsShifts = {
     IDS: IDS, BASE: BASE,
     parseTime: parseTime, check: check, shortName: shortName,
-    list: list, at: at, shift: shift, name: name, order: order, names: names, blank: blank,
+    list: list, at: at, base: base, days: days, shift: shift, name: name, order: order, names: names, blank: blank,
     timeText: timeText, timeShort: timeShort, hoursLabel: hoursLabel,
     now: now, receiver: receiver, before: before, sorter: sorter, local: local,
   };

@@ -178,6 +178,8 @@
 .k-last{color:var(--last);background:var(--last-bg);border-color:var(--last-border)}
 .k-promo{color:#be185d;background:#fdf2f8;border-color:#f9a8d4}
 .k-event{color:#0369a1;background:#f0f9ff;border-color:#7dd3fc}
+.k-time{color:#6d28d9;background:#f5f3ff;border-color:#c4b5fd}
+html.tm-dark .k-time{color:#C4B5FD;background:#2A2145;border-color:#5B3FA0}
 .k-day,.k-per{color:var(--txt2);background:var(--bg);border-color:var(--border)}
 html.tm-dark .k-promo{color:#F9A8D4;background:#3A2032;border-color:#83285A}
 html.tm-dark .k-event{color:#7DD3FC;background:#16304A;border-color:#1E5A85}
@@ -321,6 +323,27 @@ html.tm-dark .hrs-warn{color:#FBBF24}
 .rs-main .sh-tbl input.sh-name{min-width:120px}
 .rs-main .sh-tbl input.sh-time{width:74px;font-variant-numeric:tabular-nums}
 .sh-ack{text-align:center}
+/* เวลาพิเศษเฉพาะวัน — มุมม่วงบนช่องจำนวนคนของวันนั้น · รายการในแท็บกะ */
+tr.cnt-row td.cnt-tm,html.tm-dark tr.cnt-row td.cnt-tm{background-image:linear-gradient(135deg,#7c3aed 0 6px,transparent 6px)}
+.bd-tm{margin-left:6px;font-size:11px;font-weight:700;color:#6d28d9}
+html.tm-dark .bd-tm{color:#C4B5FD}
+.spt-form .spt-time{width:82px}
+.spt-form .spt-why{flex:1;min-width:140px}
+.spt-form label small{font-weight:400;color:var(--txt3)}
+.spt-row{display:grid;grid-template-columns:minmax(96px,auto) minmax(70px,auto) 1fr auto;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--border);font-size:13px}
+.spt-row.past{opacity:.55}
+.spt-row.now{background:var(--primary-l)}
+.spt-d{font-weight:700;white-space:nowrap}
+.spt-t{font-variant-numeric:tabular-nums;font-weight:700;color:#6d28d9}
+html.tm-dark .spt-t{color:#C4B5FD}
+.spt-n small{display:block;color:var(--txt3);font-size:11.5px}
+.spt-row .btn-del{min-height:0;padding:3px 9px;font-size:12px}
+.spt-t{white-space:nowrap}
+@media(max-width:640px){
+  .spt-row{grid-template-columns:auto 1fr auto;row-gap:2px}
+  .spt-row .spt-n{grid-column:1/3;grid-row:2}
+  .spt-row .btn-del{grid-column:3;grid-row:1/3}
+}
 .sh-lk{min-height:0;border:none;background:none;padding:0;font-size:13px}
 button.sh-lk{cursor:pointer}
 .sh-sel{font:inherit;padding:5px 6px;border:1px solid var(--border);border-radius:4px;background:#fff}
@@ -924,7 +947,8 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
       แต่ละแถวใช้ตั้งแต่วันแรกของคาบที่เลือก ไปจนถึงแถวถัดไป · คาบก่อนหน้านั้นไม่เปลี่ยน<br>
       คลิกช่องแล้วพิมพ์แก้ได้เลย · เวลาใส่เป็น 10:00 หรือ 10.00 ก็ได้ · เลิกเที่ยงคืนใส่ 24:00<br>
       <b>รับงานต่อ</b> = กะนี้ต้องกด "รับทราบงานต่อ" ในสมุดกะ · กะที่เข้างานตอนอีกกะยังทำงานอยู่ ระบบไม่ติ๊กให้ (ติ๊กเองได้)<br>
-      สมุดกะลงรายการใหม่ให้กะที่เข้างานล่าสุด · 🔒 = ใช้ไปแล้ว คลิกเพื่อปลดล็อกแก้ · ทุกเครื่องที่ใช้ชีตตารางกะเดียวกันเห็นค่าเดียวกัน
+      สมุดกะลงรายการใหม่ให้กะที่เข้างานล่าสุด · 🔒 = ใช้ไปแล้ว คลิกเพื่อปลดล็อกแก้ · ทุกเครื่องที่ใช้ชีตตารางกะเดียวกันเห็นค่าเดียวกัน<br>
+      เปลี่ยนเวลาแค่บางวัน ไม่ต้องตั้งทั้งคาบ — ใช้กล่อง <b>⏰ เวลาพิเศษเฉพาะวัน</b> ด้านล่าง
     </div>
     <div class="tbl-x">
       <table class="mtbl sh-tbl pcard">
@@ -932,6 +956,20 @@ html.tm-dark .bd-ot{color:#D8B4FE;background:#2E2652}
         <tbody id="sh-body"></tbody>
       </table>
     </div>
+  </div>
+  <div class="card">
+    <div role="heading" aria-level="3" class="card-title">⏰ เวลาพิเศษเฉพาะวัน</div>
+    <div class="info-box no-print">บางวันเข้า-ออกไม่ตรงเวลาปกติ เช่น 2–4 ม.ค. กะบ่ายเข้า 16:00 — ใส่ตรงนี้ วันอื่นในคาบยังเป็นเวลาเดิม · หน้าวันนี้ สมุดกะ เตือนปิดกะ และกล่อง 📌 ใช้เวลานี้เอง</div>
+    <div class="form-row no-print spt-form">
+      <div class="fg"><label for="spt-from">ตั้งแต่</label><input id="spt-from" type="date" onchange="stFill()"></div>
+      <div class="fg"><label for="spt-to">ถึง <small>(วันเดียวเว้นว่าง)</small></label><input id="spt-to" type="date"></div>
+      <div class="fg"><label for="spt-id">กะ</label><select id="spt-id" onchange="stFill()"></select></div>
+      <div class="fg"><label for="spt-start">เข้า</label><input id="spt-start" class="spt-time" type="text" inputmode="decimal" maxlength="8"></div>
+      <div class="fg"><label for="spt-end">ออก</label><input id="spt-end" class="spt-time" type="text" inputmode="decimal" maxlength="8"></div>
+      <div class="fg spt-why"><label for="spt-why">หมายเหตุ <small>(ไม่ใส่ก็ได้)</small></label><input id="spt-why" type="text" maxlength="40" placeholder="เช่น ของเข้าช้า"></div>
+      <div class="fg"><button type="button" class="btn-add" onclick="stAdd()">+ เพิ่ม</button></div>
+    </div>
+    <div id="spt-list"></div>
   </div>
 </div>
 
@@ -1315,7 +1353,8 @@ function useData(d){
      ชุดที่ไม่มีช่องนี้เลยจึงไม่ได้แปลว่ามีคนลบค่าตั้ง (ลบจริงจะได้รายการว่าง) — เก็บของเครื่องนี้ไว้
      แล้วคืน true ให้ส่งกลับขึ้นชีต */
   var keepSh=d.shiftDefs===undefined&&Array.isArray(shiftDefs)&&shiftDefs.length>0;
-  if(!keepSh)shiftDefs=arr(d.shiftDefs,[]).filter(function(x){return x&&/^\d{4}-\d\d-\d\d$/.test(x.from)&&!SH.check(x.shifts);});
+  // ของคาบ (from) + เวลาพิเศษเฉพาะวัน (day) — ดู wms-shifts.js · รายการเพี้ยนทิ้ง
+  if(!keepSh)shiftDefs=arr(d.shiftDefs,[]).filter(function(x){return x&&(/^\d{4}-\d\d-\d\d$/.test(x.from)?!SH.check(x.shifts):x.from===undefined&&SH.days([x]).length>0);});
   var moved=normOS();
   return moved||keepSh;
 }
@@ -1840,7 +1879,7 @@ function leftDay(sc){
 }
 
 /* ค่าตั้งกะของคาบ (ชื่อ เวลา กติกาวันสุดท้าย) — ดูจากวันแรกของคาบ ทั้งคาบจึงใช้ชุดเดียว */
-function defOf(p){return SH.at(shiftDefs,p?p.start:today());}
+function defOf(p){return SH.base(shiftDefs,p?p.start:today());}
 function viewDef(){return defOf(sorted()[curPer]);}
 /* กติกาวันสุดท้ายของคาบ — ดู roster-calc.js */
 function lastOf(def){return RC.lastOf(def);}
@@ -1952,8 +1991,8 @@ function buildSection(def,shift,g,dates,endS,group,osGroup){
   var cr='<tr class="cnt-row"><td colspan="'+NC+'" class="sc0 ec" data-cl="'+shift+'" onclick="openMin(event,'+jsAttr(shift)+')" title="คลิกตั้งจำนวนคนขั้นต่ำของกะนี้">'+(ph?'คนมา':'คนมาทำงาน')+
     '<span class="cnt-min">'+(mn!==null?'ขั้นต่ำ '+mn+' ✎':'ตั้งขั้นต่ำ')+'</span></td>';
   for(var i=0;i<dates.length;i++){
-    var d=dates[i],c=cnt[i],n=c.reg+c.osr+c.osx,hol=isHol(d),low=mn!==null&&!hol&&n<mn,wk=pd(d).getDay()===1;
-    cr+='<td class="'+(low?'cnt-low':hol?'cnt-hol':'cnt-ok')+(wk?' wk-s':'')+(d===td?' tdy':'')+'" data-cd="'+shift+'|'+d+'" title="'+thd(d)+' · พนักงาน '+c.reg+' · OS ประจำ '+c.osr+' · OS เสริม '+c.osx+(c.oxReq?' (ตามที่ขอ)':'')+(mn!==null?' · ขั้นต่ำ '+mn:'')+'">'+n+'</td>';
+    var d=dates[i],c=cnt[i],n=c.reg+c.osr+c.osx,hol=isHol(d),low=mn!==null&&!hol&&n<mn,wk=pd(d).getDay()===1,tm=SH.at(shiftDefs,d).shifts[shift];
+    cr+='<td class="'+(low?'cnt-low':hol?'cnt-hol':'cnt-ok')+(wk?' wk-s':'')+(d===td?' tdy':'')+(tm.special?' cnt-tm':'')+'" data-cd="'+shift+'|'+d+'" title="'+thd(d)+(tm.special?' · ⏰ เวลาพิเศษ '+SH.timeText(tm):'')+' · พนักงาน '+c.reg+' · OS ประจำ '+c.osr+' · OS เสริม '+c.osx+(c.oxReq?' (ตามที่ขอ)':'')+(mn!==null?' · ขั้นต่ำ '+mn:'')+'">'+n+'</td>';
   }
   cr+='</tr>';
   return '<tbody><tr><td colspan="'+cols+'" class="'+(shift==='morning'?'sh-morning':'sh-evening')+'"><span class="sh-t">'+title+'</span></td></tr>'+cr+h+'</tbody>';
@@ -2051,7 +2090,7 @@ function bdChip(d,x){
 function bdCard(b,s){
   var d=b.date,ids=jsAttr(d)+','+jsAttr(s.id),miss=s.min!==null?s.min-s.n:0;
   var h='<section class="bd-card '+(s.id==='morning'?'bd-m':'bd-e')+(s.min===null||b.hol?'':s.short?' low':' ok')+'" aria-label="'+esc(s.def.name)+'">';
-  h+='<header><div><b>'+esc(s.def.name)+'</b><small>'+SH.timeText(s.def)+' · กลุ่ม '+s.group+'</small></div>'+
+  h+='<header><div><b>'+esc(s.def.name)+'</b><small>'+SH.timeText(s.def)+(s.def.special?'<span class="bd-tm" title="'+esc('เวลาพิเศษเฉพาะวัน'+(s.def.why?' · '+s.def.why:''))+'">⏰ เวลาพิเศษ</span>':'')+' · กลุ่ม '+s.group+'</small></div>'+
     '<button type="button" class="bd-cnt" onclick="openMin(event,'+jsAttr(s.id)+')" title="คนมา: พนักงาน '+s.staff+' · OS ประจำ '+s.osr+' · OS เสริม '+s.extra+(s.extraReq?' (ตามที่ขอ)':'')+' — แตะตั้งคนขั้นต่ำ">'+
     '<b>'+s.n+'</b><small>'+(s.min===null?'คนมา · ตั้งขั้นต่ำ':'/ '+s.min+(b.hol?'':s.short?' · ขาด '+miss+' คน':' ✓'))+'</small></button></header>';
   h+='<div class="bd-sec"><div class="bd-lbl">มา '+s.come.length+' คน'+(s.extra?' + OS เสริม '+s.extra+(s.extraReq?' (ตามที่ขอ)':''):'')+'</div><div class="bd-chips">'+
@@ -2066,7 +2105,7 @@ function bdCard(b,s){
   return h+'</section>';
 }
 // ── 📌 ช่วงนี้มีอะไร (ใต้ตารางกะ) + โปร / กิจกรรมบริษัท (events) — รวมรายการที่ RosterCalc.periodNotes ──
-var EV_K={hol:'🏖️ วันหยุด',promo:'🎉 โปรบริษัท',pro:'⚡ วันโปรฯ',event:'📌 กิจกรรม',day:'📅 วันสำคัญ',last:'⏰ ท้ายคาบ',per:'🔄 คาบใหม่'};
+var EV_K={time:'⏰ เวลากะ',hol:'🏖️ วันหยุด',promo:'🎉 โปรบริษัท',pro:'⚡ วันโปรฯ',event:'📌 กิจกรรม',day:'📅 วันสำคัญ',last:'⏰ ท้ายคาบ',per:'🔄 คาบใหม่'};
 var _evK='promo';
 /** โปรบริษัทที่จัดวันนี้ (ชื่อ) — หัววันที่ในตารางมีขีดชมพู */
 function promoOn(d){return events.filter(function(e){return e&&e.kind!=='event'&&e.from<=d&&(e.to||e.from)>=d&&e.name;}).map(function(e){return e.name;});}
@@ -2075,7 +2114,8 @@ function ntDate(a,b){var x=pd(a);if(a===b)return DOW[x.getDay()]+' '+x.getDate()
   var y=pd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MON[x.getMonth()])+'–'+y.getDate()+' '+MON[y.getMonth()];}
 function ntRow(n,td){
   var st=n.to<td?' past':n.from<=td&&td<=n.to?' now':'';
-  var ed=n.id?'<button type="button" class="nt-ed no-print" onclick="openEv('+jsAttr(n.id)+')" aria-label="แก้ '+esc(n.name)+'">✎</button>':'<span></span>';
+  var ed=n.id?'<button type="button" class="nt-ed no-print" onclick="openEv('+jsAttr(n.id)+')" aria-label="แก้ '+esc(n.name)+'">✎</button>':
+    n.kind==='time'?'<button type="button" class="nt-ed no-print" onclick="showPage(\'shifts\')" aria-label="แก้เวลาพิเศษในแท็บกะ">✎</button>':'<span></span>';
   return '<div class="nt-row'+st+'"><span class="nt-d">'+ntDate(n.from,n.to)+'</span><span class="nt-k k-'+n.kind+'">'+EV_K[n.kind]+'</span><span class="nt-n">'+esc(n.name)+'</span>'+ed+'</div>';
 }
 function notesPanel(from,to){
@@ -2648,7 +2688,7 @@ function renderPeriods(){
 }
 // ตัวเลือก "กลุ่ม A อยู่กะ" ใช้ชื่อกะของวันเริ่มที่ใส่ไว้ — ยังไม่ใส่ก็ใช้ชุดล่าสุด เพราะคาบใหม่มักต่อท้าย
 function fillGrpA(){
-  var sel=document.getElementById('pi-grpa'),v=sel.value||'morning',ds=SH.at(shiftDefs,document.getElementById('pi-start').value||'9999-12-31').shifts;
+  var sel=document.getElementById('pi-grpa'),v=sel.value||'morning',ds=SH.base(shiftDefs,document.getElementById('pi-start').value||'9999-12-31').shifts;
   sel.innerHTML=SH.IDS.map(function(id){return '<option value="'+id+'">'+esc(ds[id].name)+' ('+SH.timeText(ds[id])+')</option>';}).join('');
   sel.value=v;
 }
@@ -2765,6 +2805,7 @@ function renderShifts(){
     });
   });
   document.getElementById('sh-body').innerHTML=h;
+  renderSt();
 }
 /* ไม่วาดตารางใหม่หลังแก้ช่อง — ไม่งั้นกด Tab ไปช่องถัดไปแล้วช่องนั้นถูกแทนที่ พิมพ์ต่อไม่ได้ */
 function shEdit(inp){
@@ -2811,11 +2852,63 @@ function shAdd(){
     'คาบที่เหลือมีแถวตั้งค่ากะครบแล้ว — แก้ในแถวนั้น หรือเพิ่มคาบใหม่ในแท็บ "คาบเปลี่ยนกะ" ก่อน':
     'ยังไม่มีคาบถัดไป — เพิ่มคาบใหม่ในแท็บ "คาบเปลี่ยนกะ" ก่อน แล้วค่อยกลับมาตั้งกะ');return;}
   if(!next&&!confirm('ยังไม่มีคาบถัดไปในรายการ\nจะให้ใช้ตั้งแต่คาบที่กำลังเดินอยู่ (เริ่ม '+thd(p.start)+') — วันที่ผ่านมาในคาบนี้จะเปลี่ยนด้วย\n\nถ้าต้องการให้เริ่มคาบหน้า กดยกเลิก แล้วเพิ่มคาบใหม่ในแท็บ "คาบเปลี่ยนกะ" ก่อน'))return;
-  shiftDefs.push({from:p.start,shifts:SH.blank(SH.at(shiftDefs,p.start))});
+  shiftDefs.push({from:p.start,shifts:SH.blank(SH.base(shiftDefs,p.start))});
   if(p.start<=t)_shOpen[p.start]=true;
   changed();renderShifts();
   var inp=document.querySelector('#sh-body input.sh-name[data-from="'+p.start+'"]');
   if(inp){inp.focus();inp.select();}
+}
+
+/* ── ⏰ เวลาพิเศษเฉพาะวัน — {day, to, shifts:{กะ:{start, end}}, why} อยู่ใน shiftDefs (ดู wms-shifts.js)
+   วันอื่นในคาบใช้เวลาของคาบ · ช่องเข้า/ออกว่าง = เวลาปกติของกะนั้น (ใส่แค่ช่องที่เปลี่ยน) ── */
+function stItems(){
+  return shiftDefs.map(function(x,i){return {i:i,o:x&&x.from===undefined&&x.day?SH.days([x])[0]:null};}).filter(function(r){return r.o;})
+    .sort(function(a,b){return a.o.day<b.o.day?-1:a.o.day>b.o.day?1:0;});
+}
+function stFill(){
+  var d=document.getElementById('spt-from').value||today(),b=SH.base(shiftDefs,d),sel=document.getElementById('spt-id'),v=sel.value||'evening';
+  sel.innerHTML=SH.IDS.map(function(id){return '<option value="'+id+'">'+esc(b.shifts[id].name)+'</option>';}).join('');
+  sel.value=v;
+  var s=b.shifts[sel.value];
+  document.getElementById('spt-start').placeholder=s.start;document.getElementById('spt-end').placeholder=s.end;
+}
+function renderSt(){
+  stFill();
+  var t=today(),L=stItems(),h='';
+  L.forEach(function(r){
+    var o=r.o,b=SH.base(shiftDefs,o.day),st=o.to<t?' past':o.day<=t&&t<=o.to?' now':'';
+    SH.IDS.forEach(function(id){
+      if(!o.shifts[id])return;
+      h+='<div class="spt-row'+st+'"><span class="spt-d">'+ntDate(o.day,o.to)+'</span><span>'+esc(b.shifts[id].name)+'</span>'+
+        '<span class="spt-n"><span class="spt-t">'+SH.timeText(o.shifts[id])+'</span><small>ปกติ '+SH.timeText(b.shifts[id])+(o.why?' · '+esc(o.why):'')+'</small></span>'+
+        '<button type="button" class="btn-del no-print" onclick="stDel('+r.i+')">ลบ</button></div>';
+    });
+  });
+  document.getElementById('spt-list').innerHTML=h||'<div class="nt-empty">ยังไม่มี — ทุกวันใช้เวลาของคาบ</div>';
+}
+function stAdd(){
+  var g=function(id){return document.getElementById(id);},from=g('spt-from').value,to=g('spt-to').value||from,id=g('spt-id').value;
+  if(!from){fieldErr('#spt-from','เลือกวันเริ่ม');return;}
+  if(to<from){fieldErr('#spt-to','วันจบต้องไม่ก่อนวันเริ่ม');return;}
+  var b=SH.base(shiftDefs,from).shifts[id],a=g('spt-start').value.trim(),z=g('spt-end').value.trim();
+  var start=a?SH.parseTime(a,false):b.start,end=z?SH.parseTime(z,true):b.end;
+  if(!start){fieldErr('#spt-start','ใส่เวลาเป็น ชั่วโมง:นาที เช่น 16:00');return;}
+  if(!end){fieldErr('#spt-end','ใส่เวลาเป็น ชั่วโมง:นาที เช่น 23:00');return;}
+  if(start===b.start&&end===b.end){fieldErr(a?'#spt-start':'#spt-end','เหมือนเวลาปกติ ('+SH.timeText(b)+') — ใส่เวลาที่เปลี่ยน');return;}
+  var x={shifts:{}},m=SH.blank(SH.base(shiftDefs,from));x.shifts[id]={start:start,end:end};m[id].start=start;m[id].end=end;
+  if(SH.check(m)){fieldErr('#spt-end','เวลาเข้ากับออกต้องไม่เท่ากัน');return;}
+  var clash=stItems().filter(function(r){return r.o.shifts[id]&&r.o.day<=to&&r.o.to>=from;})[0];
+  if(clash){fieldErr('#spt-from','ช่วงนี้มีเวลาพิเศษของ'+b.name+'อยู่แล้ว ('+ntDate(clash.o.day,clash.o.to)+') — ลบอันเดิมก่อน');return;}
+  if(to<today()&&!confirm('ช่วงนี้ผ่านไปแล้ว — สมุดกะของวันนั้นจะแสดงเวลาใหม่\n\nเพิ่มต่อ?'))return;
+  var w=g('spt-why').value.trim(),row={day:from,to:to,shifts:x.shifts};if(w)row.why=w;
+  shiftDefs.push(row);changed();
+  ['spt-from','spt-to','spt-start','spt-end','spt-why'].forEach(function(k){g(k).value='';});
+  renderSt();if(curPage==='schedule')renderSchedule();
+}
+function stDel(i){
+  var o=shiftDefs[i]&&SH.days([shiftDefs[i]])[0];if(!o)return;
+  if(!confirm('ลบเวลาพิเศษ '+ntDate(o.day,o.to)+'?\nวันนั้นจะกลับไปใช้เวลาปกติของคาบ'))return;
+  shiftDefs.splice(i,1);changed();renderSt();
 }
 
 // ── Holidays ──

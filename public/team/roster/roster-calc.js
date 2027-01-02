@@ -97,7 +97,7 @@
   function perAt(data, d) {
     var sp = sorted(data.periods), p = null;
     for (var i = 0; i < sp.length; i++) if (sp[i].start <= d && d <= perEnd(sp[i], sp)) p = sp[i];
-    return p ? { p: p, endS: perEnd(p, sp), def: G.WmsShifts.at(data.shiftDefs, p.start) } : null;
+    return p ? { p: p, endS: perEnd(p, sp), def: G.WmsShifts.base(data.shiftDefs, p.start) } : null;
   }
   /**
    * คนของกะ shift วัน d (คนที่อยู่กลุ่มของกะนั้นวันนั้น) — [{name, nick, os, work}] พนักงานก่อน แล้ว OS ประจำ
@@ -121,7 +121,7 @@
    * บอร์ดรายวัน (มุมมอง "รายวัน" ของหน้าตารางกะ) — วัน d แต่ละกะมีใครมา ใครไม่มา คนพอขั้นต่ำไหม
    * data = ข้อมูลตารางกะ (ใช้ minStaff ด้วย) · null ถ้าวันนั้นไม่อยู่ในคาบไหน
    * คืน {date, hol: ชื่อวันหยุดพิเศษ ('' = ไม่ใช่), pro, last: วันสุดท้ายคาบที่มีเวลาพิเศษ,
-   *   shifts: [{id, def: ค่าตั้งกะ, group, min, n: คนมารวม, staff, osr, extra, extraReq, short, req, got, otOs,
+   *   shifts: [{id, def: ค่าตั้งกะของวันนั้น (รวมเวลาพิเศษ · def.special), group, min, n: คนมารวม, staff, osr, extra, extraReq, short, req, got, otOs,
    *   come: [{name, nick, os, v, av, edited, late, ot}], away: [...]}]}
    * come = ช่องเป็นวันทำงาน (W / เวลาพิเศษ) · away = หยุด / ลา / ขาด · พนักงานก่อน แล้ว OS ประจำ
    * นับคนแบบเดียวกับแถว "มาทำงาน" ในตาราง (headcount) · วันหยุดพิเศษไม่เตือนว่าคนไม่พอ
@@ -129,7 +129,7 @@
   function dayBoard(data, d) {
     var pa = perAt(data, d);
     if (!pa) return null;
-    var hol = isHol(data.holidays, d), ms = data.minStaff || {};
+    var hol = isHol(data.holidays, d), ms = data.minStaff || {}, dayDef = G.WmsShifts.at(data.shiftDefs, d);
     var num = function (v) { return typeof v === 'number' ? v : null; };
     return {
       date: d, hol: hol ? (holName(data.holidays, d) || 'วันหยุด') : '', pro: isPro(d) || isXP(data.extraPro, d),
@@ -147,7 +147,7 @@
         });
         var hc = headcount(data, d, id), min = typeof ms[id] === 'number' ? ms[id] : null;
         var e = (data.osExtra || {})[d + '|' + id] || {};
-        return { id: id, def: pa.def.shifts[id], group: g, min: min, n: hc.total, staff: hc.staff, osr: hc.os,
+        return { id: id, def: dayDef.shifts[id], group: g, min: min, n: hc.total, staff: hc.staff, osr: hc.os,
           extra: hc.extra, extraReq: hc.extraReq, short: min !== null && !hol && hc.total < min,
           req: num(e.req), got: num(e.got), otOs: osOt(e).hours, come: come, away: away };
       }),
@@ -157,13 +157,13 @@
   /**
    * "ช่วงนี้มีอะไร" ใต้ตารางกะ / ป้ายในบอร์ดรายวัน — ช่วงวัน from..to (รวมสองวัน) · คืน [{from, to, kind, name, id?}]
    * kind: hol วันหยุดพิเศษ · promo โปรโมชั่นบริษัท · pro วันโปรฯ · event กิจกรรม · day วันสำคัญ (ปฏิทิน ไม่ใช่วันหยุด)
-   *       · last วันสุดท้ายคาบ (เวลาพิเศษ) · per เริ่มคาบใหม่ (สลับกะ)
+   *       · time เวลากะพิเศษเฉพาะวัน (ตั้งในแท็บ ⏰ กะ) · last วันสุดท้ายคาบ (เวลาพิเศษ) · per เริ่มคาบใหม่ (สลับกะ)
    * events = [{id, from, to, name, kind: 'promo' | 'event'}] หัวหน้าเพิ่มเอง — ช่วงวันคาบเกี่ยว from..to ก็แสดง
    * วันโปรฯ: ที่เพิ่มเอง (extraPro มีชื่อได้) ก่อน ไม่งั้นตามกติกา (เลขเบิ้ล 2.2–12.12 · 15 · 25 · 28)
    * วันสำคัญ = วันที่ตายตัวทุกปี (DAYS) — ช่วงนั้นมีวันหยุดพิเศษอยู่แล้ว (หัวหน้าตั้งไว้) ไม่ขึ้นซ้ำ
    * เรียงตามวันเริ่ม แล้วตามชนิด (วันหยุด → โปรบริษัท → วันโปรฯ → กิจกรรม → วันสำคัญ → วันสุดท้ายคาบ → คาบใหม่)
    */
-  var NOTE_ORDER = { hol: 0, promo: 1, pro: 2, event: 3, day: 4, last: 5, per: 6 };
+  var NOTE_ORDER = { hol: 0, promo: 1, pro: 2, event: 3, time: 4, day: 5, last: 6, per: 7 };
   var DAYS = [['01-01', '01-01', 'วันขึ้นปีใหม่'], ['02-14', '02-14', 'วันวาเลนไทน์'], ['04-13', '04-15', 'วันสงกรานต์'],
     ['05-01', '05-01', 'วันแรงงาน'], ['08-12', '08-12', 'วันแม่'], ['12-05', '12-05', 'วันพ่อ'], ['12-10', '12-10', 'วันรัฐธรรมนูญ'],
     ['12-25', '12-25', 'วันคริสต์มาส'], ['12-31', '12-31', 'วันสิ้นปี']];
@@ -185,6 +185,13 @@
       var t = typeof e.to === 'string' && e.to >= e.from ? e.to : e.from;
       if (e.from <= to && t >= from) out.push({ from: e.from, to: t, kind: e.kind === 'event' ? 'event' : 'promo', name: e.name.trim(), id: e.id });
     });
+    SH.days(data.shiftDefs).forEach(function (o) {
+      if (o.day > to || o.to < from) return;
+      var base = SH.base(data.shiftDefs, o.day);
+      out.push({ from: o.day, to: o.to, kind: 'time', name: SH.IDS.filter(function (id) { return o.shifts[id]; }).map(function (id) {
+        return base.shifts[id].name + ' ' + SH.timeText(o.shifts[id]);
+      }).join(' · ') + (o.why ? ' · ' + o.why : '') });
+    });
     for (var d = from; d <= to; d = addD(d, 1)) {
       var x = xp.filter(function (p) { return p && p.date === d; })[0];
       if (x) out.push({ from: d, to: d, kind: 'pro', name: x.name || 'วันโปรฯ ที่เพิ่มเอง' });
@@ -193,7 +200,7 @@
         out.push({ from: d, to: d, kind: 'pro', name: day === m ? 'วันเลขเบิ้ล ' + m + '.' + m : 'วันโปรฯ วันที่ ' + day });
       }
       for (var i = 0; i < sp.length; i++) {
-        var def = SH.at(data.shiftDefs, sp[i].start), lt = lastOf(def);
+        var def = SH.base(data.shiftDefs, sp[i].start), lt = lastOf(def);
         if (d === perEnd(sp[i], sp) && lt) out.push({ from: d, to: d, kind: 'last', name: 'วันสุดท้ายคาบ · เวลาพิเศษ ' + lt });
         if (d === sp[i].start && i > 0) out.push({ from: d, to: d, kind: 'per', name: 'เริ่มคาบใหม่ · กลุ่ม A ' + def.shifts[sp[i].groupA === 'evening' ? 'evening' : 'morning'].name +
           ' · กลุ่ม B ' + def.shifts[sp[i].groupA === 'evening' ? 'morning' : 'evening'].name });
